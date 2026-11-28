@@ -13,8 +13,8 @@ const globalCss = read("docs-app/app/globals.css");
 const brandColors = read("src/styles/colors.css");
 const source = read("docs-app/source.ts");
 const storyControls = read("docs-app/components/story-controls.tsx");
-const pillMdx = read("docs-app/content/docs/components/pill.mdx");
-const preferenceMdx = read("docs-app/content/docs/components/preference-icon-button.mdx");
+const pillMdx = read("docs-app/content/docs/components/primitives/pill.mdx");
+const preferenceMdx = read("docs-app/content/docs/components/primitives/preference-icon-button.mdx");
 const workflow = read(".github/workflows/docs-pages.yml");
 const migrationDoc = read("docs/component-library/fumadocs-migration.md");
 const smokeScript = read("scripts/fumadocs/smoke-docs.mjs");
@@ -119,7 +119,7 @@ test("the removed compact SearchBar and legacy component showcase leave no refer
   assert.equal(existsSync(new URL("src/component-library/", root)), false);
 
   const story = read("docs-app/components/search-bar.story.tsx");
-  const mdx = read("docs-app/content/docs/components/search-bar.mdx");
+  const mdx = read("docs-app/content/docs/components/search/search-bar.mdx");
   const controls = read("docs-app/components/story-controls.tsx");
   const viteConfig = read("vite.config.ts");
   const packageJson = read("package.json");
@@ -130,7 +130,7 @@ test("the removed compact SearchBar and legacy component showcase leave no refer
   assert.doesNotMatch(viteConfig, /components\.html/);
   assert.doesNotMatch(packageJson, /"components":/);
   assert.doesNotMatch(smokeScript, /21 – 24 Nov/);
-  assert.match(smokeScript, /"components\/search-bar\/index\.html": \["2026-11-21 — 2026-11-24", "Search accommodations"\]/);
+  assert.match(smokeScript, /"components\/search\/search-bar\/index\.html": \["2026-11-21 — 2026-11-24", "Search accommodations"\]/);
   const runtimeTest = read("tests/docsRuntime.test.mjs");
   assert.doesNotMatch(runtimeTest, /page: "search-bar", asset: "assets\/icons\/ui\/arrow-right\.svg"/);
 });
@@ -230,26 +230,29 @@ test("Colors page uses the Figma color swatch for the twelve main colors", () =>
   assert.doesNotMatch(showcase, /Primitive palette|Semantic roles|Contrast pairings|controlColors/);
   // Light palette cards need dark ink, a border and a dark copy icon.
   assert.match(swatch, /foreground: string/);
-  assert.match(swatch, /color: foreground/);
-  assert.match(swatch, /width=\{21\} height=\{23\}/);
+  assert.match(swatch, /const ink = foreground ===/);
+  assert.match(swatch, /width=\{21\}\s+height=\{23\}/);
   assert.match(swatch, /colorToken\.replace\(\/\^--\/, "—"\)/);
   assert.match(read("docs-app/public/icons/color-swatch-copy.svg"), /fill="#F2F2F2"/);
   assert.match(swatchCss, /data-dark-ink="true"\] \{[\s\S]*?border: 1px solid/);
   assert.match(swatchCss, /data-dark-ink="true"\] \.copyIcon/);
   assert.match(swatchCss, /box-shadow:/);
+});
+
 test("color swatch demo has a concrete color and static smoke coverage", () => {
   const component = read("docs-app/components/color-swatch.tsx");
   const story = read("docs-app/components/color-swatch.story.tsx");
   assert.doesNotMatch(component, /color\?:/);
   assert.match(story, /color: "var\(--lake-forest\)"/);
   // next/image warns when a rounded DOM height disagrees with a fractional attribute.
-  assert.match(component, /width=\{21\} height=\{23\}/);
-  assert.match(smokeScript, /"components\/color-swatch\/index\.html",/);
-  assert.match(smokeScript, /"components\/color-swatch\/index\.html": \[/);
+  assert.match(component, /width=\{21\}\s+height=\{23\}/);
+  assert.match(smokeScript, /"components\/design\/color-swatch\/index\.html",/);
+  assert.match(smokeScript, /"components\/design\/color-swatch\/index\.html": \[/);
+  assert.match(smokeScript, /LEGACY_DOC_REDIRECTS/);
 });
 
 test("component-name headings have a distinct docs title style", () => {
-  const mdx = read("docs-app/content/docs/components/search-bar.mdx");
+  const mdx = read("docs-app/content/docs/components/search/search-bar.mdx");
   assert.match(mdx, /<div className="docs-component-heading">\n\n## Expanded search panel/);
   assert.match(globalCss, /\.docs-component-heading h2 \{[\s\S]*?font-family: var\(--font-subheading\)/);
   assert.match(globalCss, /\.docs-component-heading h2::before \{[\s\S]*?background-color: var\(--color-fd-ring\)/);

@@ -1,0 +1,26 @@
+---
+title: FocusAmenity
+description: CMS-backed photo hotspot pin with state, count and detail card.
+---
+
+`FocusAmenity` is the fixed-size pin placed on room photos. It requires an `icon` and a `title`,
+and supports the `Default`, `Hover`, `Active`, `Inactive` and `Disabled` states. The active state
+expands a detail card. Selection stays local to the demo; no booking state or CMS data is written.
+
+## Usage
+
+```tsx
+import { FocusAmenity } from '@/components/rooms/FocusAmenity';
+
+<FocusAmenity
+  icon="outdoor-tub"
+  title="Outdoor soaking tub"
+  count={1}
+  state="Active"
+  tone="standard"
+  cardSide="right"
+  cardAlign="center"
+/>
+```
+
+[View source](https://github.com/REVREBEL/urban-cowboy-booking-engine/blob/main/src/components/rooms/FocusAmenity.tsx)

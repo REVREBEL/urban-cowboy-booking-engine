@@ -1,0 +1,30 @@
+---
+title: PhotoJournal
+description: Four-page photo-first Stay Journal that matches the guest to a room from occasion, features and budget.
+---
+
+`PhotoJournal` is a four-page, photo-first stay journal. Guests pick an occasion, choose must-have
+features, set seclusion and a nightly budget, then see eligible rooms ranked by fit. Only bookable rooms
+matching the verified guest and dog policies appear; no synthetic inventory or fabricated match
+percentages are used. `onDone` returns the chosen `MatchProfile`; `onSkip` shows every room.
+
+## Usage
+
+```tsx
+import { PhotoJournal } from '@/journey/PhotoJournal';
+import type { ShapedRoom } from '@/types/mews';
+
+<PhotoJournal
+  adults={2}
+  children={0}
+  rooms={rooms}
+  imageBaseUrl={imageBaseUrl}
+  galleries={galleries}
+  onDone={onDone}
+  onSkip={onSkip}
+/>
+```
+
+`adults`, `children`, `rooms`, `imageBaseUrl`, `galleries`, `onDone` and `onSkip` are required.
+
+[View source](https://github.com/REVREBEL/urban-cowboy-booking-engine/blob/main/src/journey/PhotoJournal.tsx)

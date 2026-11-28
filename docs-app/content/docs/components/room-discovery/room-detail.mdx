@@ -1,0 +1,87 @@
+---
+title: RoomDetailModal
+description: Room detail dialog shown after selecting a room type, with gallery, pricing, narrative, amenities and a proceed-to-rates action.
+---
+
+import { RoomDetailDemo } from '~/components/room-detail-demo';
+
+`RoomDetailModal` is the room presentation dialog opened from a room card or search result. It
+displays the room gallery, name, tagline and nightly rate, a long description, a signature
+amenities grid rendered as woodcut icons, an optional CMS guest-review quote, and a sticky
+"Proceed to Rate Selection" footer that hands the selected room back to the booking flow. It
+traps focus, restores it on close, and supports Escape and arrow-key gallery navigation.
+
+The modal renders nothing when `room` is null, so the caller controls visibility by passing a
+room or null. All props are required except `review`.
+
+## Live demo
+
+<RoomDetailDemo />
+
+## Usage
+
+```tsx
+import { RoomDetailModal } from '@/components/rooms/RoomDetailModal';
+import type { RoomType, SearchCriteria } from '@/types';
+
+const room: RoomType = {
+  id: "alpine-bathing-suite",
+  buildingId: "alpine",
+  buildingName: "Alpine Haus",
+  name: "Alpine Bathing Suite",
+  eyebrow: "THE ICONIC SOAK.",
+  tagline: "Clawfoot tub by the window overlooking the changing woods",
+  description: "Fill the tub. Put on a robe. Watch the mountain change with the light.",
+  longDescription: "A king bed, a freestanding soaking tub and a forest-facing window.",
+  basePrice: 425,
+  squareFeet: 450,
+  bedType: "King",
+  maxGuests: 2,
+  isDogFriendly: false,
+  ageRestricted21: true,
+  soakType: "clawfoot-window",
+  soakHighlight: "Picture window clawfoot soak facing the hemlocks",
+  images: ["/images/rooms/alpine-1.jpg", "/images/rooms/alpine-2.jpg"],
+  features: ["Clawfoot Tub", "Fireplace"],
+  tags: ["21+", "soak"],
+};
+
+const criteria: SearchCriteria = {
+  property: "Urban Cowboy Catskills",
+  checkIn: "2027-06-20",
+  checkOut: "2027-06-23",
+  nights: 3,
+  guests: 2,
+  rooms: 1,
+};
+
+function onClose() {
+  // return to search results
+}
+
+function onProceedToRates(selected: RoomType) {
+  // open rate selection for the chosen room
+}
+
+<RoomDetailModal
+  room={room}
+  criteria={criteria}
+  onClose={onClose}
+  onProceedToRates={onProceedToRates}
+/>
+```
+
+## Accessibility
+
+The dialog uses `role="dialog"` with `aria-modal`, a generated `aria-labelledby` title, traps
+focus while open, restores focus to the triggering element on close, and dismisses on Escape.
+Left and right arrow keys navigate the gallery when more than one image is present. Each
+thumbnail and the previous/next gallery controls are labelled for assistive technology.
+
+## Responsive behaviour
+
+The gallery and spec card stack on narrow screens and sit side by side on wider viewports.
+Thumbnail strips scroll horizontally on phones. The footer CTA expands full width on phones
+and shrinks to fit on wider screens.
+
+[View source](https://github.com/REVREBEL/urban-cowboy-booking-engine/blob/main/src/components/rooms/RoomDetailModal.tsx)

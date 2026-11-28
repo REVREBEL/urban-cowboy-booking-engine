@@ -1,0 +1,22 @@
+---
+title: PhotoArrival
+description: Photo-first arrival screen collecting dates, party and intent before matching or browsing.
+---
+
+`PhotoArrival` is the Photo Journey arrival screen. It presents editorial intent cards and a date/party
+selector (`SearchBarExpanded` with location, dates, guests and promo dropdowns), then hands the caller a
+"Match me with a room" or "Browse every room" action. Calendar loading is a no-op in the docs harness, so
+no Mews availability or pricing request is made.
+
+## Usage
+
+```tsx
+import { PhotoArrival } from '@/journey/PhotoArrival';
+
+<PhotoArrival />
+```
+
+`PhotoArrival` takes no props: it reads stay criteria from the shared `BookingProvider`. The former
+Storybook calendar/dates/features states are part of the component's internal UI.
+
+[View source](https://github.com/REVREBEL/urban-cowboy-booking-engine/blob/main/src/journey/PhotoArrival.tsx)

@@ -1,0 +1,23 @@
+---
+title: FocusAmenityCard
+description: Selected amenity detail card matching Figma node 1326:191.
+---
+
+`FocusAmenityCard` is the expanded detail card shown when a focus-amenity hotspot is selected. It
+renders a headline and optional description inside the Figma card geometry, using the booking engine's
+typography and semantic colour tokens.
+
+## Usage
+
+```tsx
+import { FocusAmenityCard } from '@/components/rooms/FocusAmenityCard';
+
+<FocusAmenityCard
+  headline="Copper clawfoot soak"
+  description="Freestanding tub before a picture window facing the hemlocks."
+/>
+```
+
+`headline` is required; `description` is optional and omitted when not supplied.
+
+[View source](https://github.com/REVREBEL/urban-cowboy-booking-engine/blob/main/src/components/rooms/FocusAmenityCard.tsx)

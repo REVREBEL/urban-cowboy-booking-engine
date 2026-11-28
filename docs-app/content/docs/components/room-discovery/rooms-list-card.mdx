@@ -1,0 +1,31 @@
+---
+title: RoomsListCard
+description: Shaped room card for the results list, with gallery, pills, price and select/view actions.
+---
+
+`RoomsListCard` presents a shaped room in the results list. It renders the room media gallery (with
+previous/next navigation and a counter), name, tagline, description, amenity pills and a price, plus
+"Select Room" and "View Details" actions. `theme` (`paper`, `copper`, `lake-forest`) drives the button
+colours, and `layout` (`left`/`right`) swaps the media and body columns on wide viewports. Slots let
+callers override any region of the card.
+
+## Usage
+
+```tsx
+import { RoomsListCard } from '@/components/rooms/RoomsListCard';
+import type { ShapedRoom } from '@/types/mews';
+
+<RoomsListCard
+  room={room}
+  imageBaseUrl={imageBaseUrl}
+  theme="copper"
+  layout="left"
+  onSelectRoom={onSelectRoom}
+  onOpenRoomDetails={onOpenRoomDetails}
+/>
+```
+
+`room` (a `ShapedRoom`) and `imageBaseUrl` are required. Actions are optional and recorded locally in
+demos; they never create a reservation.
+
+[View source](https://github.com/REVREBEL/urban-cowboy-booking-engine/blob/main/src/components/rooms/RoomsListCard.tsx)

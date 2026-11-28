@@ -1,0 +1,30 @@
+---
+title: RoomsListBuilding
+description: Building section that lists its rooms as themed RoomsListCards, with woodcut icon and policies.
+---
+
+`RoomsListBuilding` renders one building's section: a `BuildingWoodcut` icon, the building name, subheading,
+description, feature benefits and policies, followed by the building's rooms as themed `RoomsListCard`s.
+Cards alternate `left`/`right` layout and cycle through `paper`, `copper` and `lake-forest` themes. A
+`roomCardSlot` can override how each room card is rendered.
+
+## Usage
+
+```tsx
+import { RoomsListBuilding } from '@/components/rooms/RoomsListBuilding';
+import type { BuildingCms } from '@/types/building-cms';
+import type { ShapedRoom } from '@/types/mews';
+
+<RoomsListBuilding
+  building={building}
+  rooms={rooms}
+  imageBaseUrl={imageBaseUrl}
+  onSelectRoom={onSelectRoom}
+  onOpenRoomDetails={onOpenRoomDetails}
+/>
+```
+
+`building` (`BuildingCms`), `rooms` (`ShapedRoom[]`), `imageBaseUrl` and both selection callbacks are
+required.
+
+[View source](https://github.com/REVREBEL/urban-cowboy-booking-engine/blob/main/src/components/rooms/RoomsListBuilding.tsx)

@@ -1,0 +1,13 @@
+{
+  "title": "Visual Features",
+  "pages": [
+    "amenity-icons",
+    "focus-amenity-icon",
+    "focus-amenity-count",
+    "focus-amenity-card",
+    "focus-amenity-action",
+    "focus-amenity",
+    "cms-amenity-icon",
+    "side-bar-focus-amenity"
+  ]
+}

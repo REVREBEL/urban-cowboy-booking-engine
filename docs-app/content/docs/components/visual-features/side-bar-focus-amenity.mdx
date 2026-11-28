@@ -1,0 +1,28 @@
+---
+title: SideBarFocusAmenity
+description: Slide-out rail listing the amenities not marked on the current photo, with a selected detail card.
+---
+
+`SideBarFocusAmenity` renders a collapsible amenities rail: a trigger button when collapsed, and a panel
+of amenity tiles plus a selected-item detail card when expanded. It deduplicates amenities by `id` and
+title, supports Escape to close, and cycles the selection with the labelled previous/next buttons rather
+than arrow keys. It positions the detail card beside the selected tile and renders `null` when there are
+no amenities.
+
+## Usage
+
+```tsx
+import { SideBarFocusAmenity, type SideFocusAmenityItem } from '@/components/rooms/SideBarFocusAmenity';
+
+const amenities: SideFocusAmenityItem[] = [
+  { id: "tub", title: "Copper clawfoot tub", icon: "indoor-tub" },
+  { id: "fireplace", title: "River stone hearth", icon: "fireplace" },
+];
+
+<SideBarFocusAmenity amenities={amenities} />
+```
+
+Each item needs `id`, `title`, `icon` (a `TourIcon`), plus optional `description`, `iconPath` and
+`imageUrl`. `open`/`onOpenChange` control visibility externally.
+
+[View source](https://github.com/REVREBEL/urban-cowboy-booking-engine/blob/main/src/components/rooms/SideBarFocusAmenity.tsx)

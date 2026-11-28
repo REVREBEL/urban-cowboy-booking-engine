@@ -1,0 +1,21 @@
+---
+title: AmenityIcons
+description: CMS-driven amenity icon with an inline TourIcon fallback.
+---
+
+`AmenityIcons` resolves an amenity glyph in three steps: a Webflow image URL first, a checked-in
+SVG path second, and an inline `TourIcon` last. It is decorative (`aria-hidden`) and inherits its
+colour from the parent, so it reads correctly on light and dark surfaces. The icon fills its
+wrapper fluidly, so provide a sized container.
+
+## Usage
+
+```tsx
+import { AmenityIcons } from '@/components/rooms/AmenityIcons';
+
+<span className="size-10 text-primary">
+  <AmenityIcons icon="outdoor-tub" />
+</span>
+```
+
+[View source](https://github.com/REVREBEL/urban-cowboy-booking-engine/blob/main/src/components/rooms/AmenityIcons.tsx)

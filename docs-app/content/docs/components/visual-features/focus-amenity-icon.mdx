@@ -1,0 +1,25 @@
+---
+title: FocusAmenityIcon
+description: Renders a checked-in Figma amenity icon as a CSS mask, with state-driven colour tokens.
+---
+
+`AmenityIcon` (exported from `FocusAmenityIcon.tsx`) draws a single amenity artwork from the checked-in
+icon registry under `assets/icons/icons-simple/` (and `assets/icons/badges/features/` for badges). The
+icon is applied as a CSS mask filled with a state token: `var(--accent)` for Default/Active on Focus,
+`var(--paper-900)` for Default on Focus/Active, and `var(--primary-foreground)` for Inactive. Names are
+validated against the registry; unknown names render nothing and CMS SVG markup is never injected.
+
+## Usage
+
+```tsx
+import { AmenityIcon } from '@/components/rooms/FocusAmenityIcon';
+
+<AmenityIcon name="wifi_badge" />
+<AmenityIcon name="Cabin Sitting Area" state="Active" className="size-8" />
+<AmenityIcon name="esopus_creek_access" state="Inactive" size={28} />
+```
+
+`state` accepts `Default`, `Default on Focus`, `Active`, `Active on Focus` or `Inactive` (and lowercase
+equivalents). `size` accepts a number (px) or a CSS dimension; without it, `size-6` is used.
+
+[View source](https://github.com/REVREBEL/urban-cowboy-booking-engine/blob/main/src/components/rooms/FocusAmenityIcon.tsx)
