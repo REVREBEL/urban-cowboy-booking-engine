@@ -9,10 +9,25 @@ export type ColorSwatchProps = {
   colorToken: string;
   hexValue: string;
   oklchValue: string;
-  color?: string;
-  /** Light cards need dark ink so the name, token and values stay readable. */
-  foreground?: "light" | "dark";
+  /**
+   * CSS color for the card surface. Required so the label ink is always an
+   * explicit counterpart chosen for contrast with the painted color.
+   */
+  color: string;
+  /**
+   * Label ink. Accepts a raw CSS color (used by the Colors page token data) or
+   * the semantic `light` / `dark` aliases used by the component-library docs.
+   */
+  foreground: string;
+  /**
+   * The checked-in copy icon is white; invert it when the card uses dark ink.
+   * Defaults to `true` for the semantic `dark` foreground.
+   */
+  copyIconDark?: boolean;
 };
+
+const LIGHT_INK = "var(--paper, #f2f2f2)";
+const DARK_INK = "var(--lake-forest, #184428)";
 
 /** Figma color--swatch (1478:813), using the booking engine's real type and color tokens. */
 export function ColorSwatch({
@@ -20,11 +35,13 @@ export function ColorSwatch({
   colorToken,
   hexValue,
   oklchValue,
-  color = "var(--lake-forest-500, #184428)",
-  foreground = "light",
+  color,
+  foreground,
+  copyIconDark,
 }: ColorSwatchProps) {
   const [copied, setCopied] = useState(false);
-  const ink = foreground === "dark" ? "var(--lake-forest)" : "var(--paper, #f2f2f2)";
+  const ink = foreground === "dark" ? DARK_INK : foreground === "light" ? LIGHT_INK : foreground;
+  const invertCopyIcon = copyIconDark ?? foreground === "dark";
 
   async function copyColor() {
     try {
@@ -42,6 +59,7 @@ export function ColorSwatch({
       style={{ backgroundColor: color, color: ink }}
       data-node-id="1478:813"
       data-name="color--swatch"
+      data-dark-ink={invertCopyIcon}
     >
       <div className={styles.container}>
         <div className={styles.wrapper}>
@@ -55,18 +73,16 @@ export function ColorSwatch({
             >
               <Image
                 className={styles.copyIcon}
-                src="/icons/color-swatch-copy.svg"
+                src={`${process.env.NEXT_PUBLIC_DOCS_BASE_PATH ?? ""}/icons/color-swatch-copy.svg`}
                 alt=""
                 width={21}
-                height={24}
-                priority
-                style={foreground === "dark" ? { filter: "brightness(0)" } : undefined}
+                height={23}
               />
               <span className={styles.srOnly} aria-live="polite">{copied ? "Color value copied" : ""}</span>
             </button>
             <div className={styles.itemWrapper}>
               <h3 className={styles.name}>{colorName}</h3>
-              <p className={styles.token}>{colorToken}</p>
+              <p className={styles.token}>{colorToken.replace(/^--/, "—")}</p>
             </div>
           </div>
           <div className={styles.bottomSection}>

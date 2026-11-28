@@ -1,9 +1,11 @@
 #!/usr/bin/env node
 // COW-69 static docs smoke checks. Fails the build if required pages, assets,
-// component markers or safety constraints are missing from the export.
+// component markers, compatibility redirects or safety constraints are missing
+// from the export.
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { resolveDocsBasePath } from "./base-path.mjs";
+import { LEGACY_DOC_REDIRECTS, canonicalUrl, docsUrl } from "./legacy-doc-redirects.mjs";
 
 const out = process.argv[2] ?? "docs-app/out";
 const pages = [
@@ -81,6 +83,8 @@ const pages = [
   "design-tokens/colors/index.html",
   "design-tokens/general-tokens/index.html",
 ];
+// Old component URLs stay live as generated static compatibility pages.
+const legacyPages = LEGACY_DOC_REDIRECTS.map(([from]) => `${from.slice(1)}index.html`);
 const forbidden = [
   /api\.mews\.com/i,
   /CLOUDFLARE_API_TOKEN/,
@@ -100,7 +104,13 @@ for (const page of pages) {
   if (!existsSync(path)) fail(`missing page ${page}`);
   if (statSync(path).size < 1000) fail(`page too small ${page}`);
 }
+for (const page of legacyPages) {
+  const path = join(out, page);
+  if (!existsSync(path)) fail(`missing legacy redirect page ${page}`);
+  if (pages.includes(page)) fail(`legacy redirect overwrote a canonical page ${page}`);
+}
 const htmlByPage = new Map(pages.map((page) => [page, readFileSync(join(out, page), "utf8")]));
+const legacyHtmlByPage = new Map(legacyPages.map((page) => [page, readFileSync(join(out, page), "utf8")]));
 const html = [...htmlByPage.values()].join("\n");
 const markersByPage = {
   "index.html": ["Urban Cowboy Component Library"],
@@ -179,7 +189,9 @@ const markersByPage = {
   "components/room-discovery/room-type-list/index.html": ["RoomTypeList"],
   "components/room-discovery/rooms-list-building/index.html": ["RoomsListBuilding"],
   "design-tokens/typography/index.html": ["Font families", "--font-heading", "DesertRain", "Aa Bb Cc 0123456789"],
-  "design-tokens/colors/index.html": ["Primitive palette", "--paper-500", "--color-primary", "Contrast pairings"],
+  "design-tokens/colors/index.html": [
+    "Main colors", "—lake-forest", "Oxidized Teal", 'data-name="color--swatch"', "#0e301a",
+  ],
   "design-tokens/general-tokens/index.html": ["Radii", "--radius-control", "--shadow-card", "--border-width-medium", "Gaps in the current theme"],
 };
 for (const [page, markers] of Object.entries(markersByPage)) {
@@ -187,7 +199,30 @@ for (const [page, markers] of Object.entries(markersByPage)) {
     if (!htmlByPage.get(page).includes(marker)) fail(`missing rendered marker "${marker}" on ${page}`);
   }
 }
+const basePath = resolveDocsBasePath();
+for (const [from, to] of LEGACY_DOC_REDIRECTS) {
+  const page = `${from.slice(1)}index.html`;
+  const legacyHtml = legacyHtmlByPage.get(page);
+  const target = docsUrl(to, basePath);
+  for (const marker of [
+    'http-equiv="refresh"',
+    `content="0; url=${target}"`,
+    'rel="canonical"',
+    `href="${canonicalUrl(to)}"`,
+    `<a href="${target}">`,
+  ]) {
+    if (!legacyHtml.includes(marker)) fail(`missing "${marker}" on legacy redirect ${page}`);
+  }
+}
 if (!html.includes("View source")) fail("missing rendered marker: View source");
+// The typography page documents component-library faces only. Keep the
+// rate-card-only families out of the static export even though the booking
+// engine still declares them.
+const typographyHtml = htmlByPage.get("design-tokens/typography/index.html");
+const hiddenFonts = JSON.parse(readFileSync(join(process.cwd(), "docs-app", "lib", "hidden-font-families.json"), "utf8"));
+for (const family of hiddenFonts) {
+  if (typographyHtml.includes(family)) fail(`rate-card-only font family rendered on typography page: ${family}`);
+}
 const searchIndex = join(out, "search-index.json");
 if (!existsSync(searchIndex)) fail("missing static search index");
 const searchData = JSON.parse(readFileSync(searchIndex, "utf8"));
@@ -209,8 +244,7 @@ for (const pattern of forbidden) {
 }
 const staticRoot = join(out, "_next", "static");
 if (!existsSync(staticRoot) || readdirSync(staticRoot).length === 0) fail("missing static assets");
-const basePath = resolveDocsBasePath();
 if (basePath && !html.includes(`${basePath}/_next/static/`)) {
   fail(`static assets are missing base path ${basePath}`);
 }
-console.log(`docs smoke passed: ${pages.length} pages, static assets present`);
+console.log(`docs smoke passed: ${pages.length} pages, ${legacyPages.length} legacy redirects, static assets present`);
