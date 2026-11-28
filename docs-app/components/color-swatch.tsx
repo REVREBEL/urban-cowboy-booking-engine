@@ -10,6 +10,10 @@ export type ColorSwatchProps = {
   hexValue: string;
   oklchValue: string;
   color: string;
+  /** Override the card ink for light colors that need a dark label. */
+  foreground: string;
+  /** The checked-in copy icon is white; invert it when the card uses dark ink. */
+  copyIconDark: boolean;
 };
 
 /** Figma color--swatch (1478:813), using the booking engine's real type and color tokens. */
@@ -19,6 +23,8 @@ export function ColorSwatch({
   hexValue,
   oklchValue,
   color,
+  foreground,
+  copyIconDark,
 }: ColorSwatchProps) {
   const [copied, setCopied] = useState(false);
 
@@ -35,9 +41,10 @@ export function ColorSwatch({
   return (
     <article
       className={styles.swatch}
-      style={{ backgroundColor: color }}
+      style={{ backgroundColor: color, color: foreground }}
       data-node-id="1478:813"
       data-name="color--swatch"
+      data-dark-ink={copyIconDark}
     >
       <div className={styles.container}>
         <div className={styles.wrapper}>
@@ -54,7 +61,7 @@ export function ColorSwatch({
             </button>
             <div className={styles.itemWrapper}>
               <h3 className={styles.name}>{colorName}</h3>
-              <p className={styles.token}>{colorToken}</p>
+              <p className={styles.token}>{colorToken.replace(/^--/, "—")}</p>
             </div>
           </div>
           <div className={styles.bottomSection}>
