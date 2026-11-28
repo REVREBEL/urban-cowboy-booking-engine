@@ -7,7 +7,10 @@ type SwatchToken = {
   colorToken: string;
   hexValue: string;
   oklchValue: string;
-  foreground: "light" | "dark";
+  /** Raw CSS ink, or the `light` / `dark` aliases for paper / lake forest. */
+  foreground: string;
+  /** Invert the white copy glyph on cards that use dark ink. */
+  copyIconDark?: boolean;
 };
 
 /**
@@ -58,6 +61,10 @@ const tokens: SwatchToken[] = [
     oklchValue: "oklch(83.522% 0.0518 75.687)",
     foreground: "dark",
   },
+  // --oxblood is a genuine alias for --cowboy-umber-500 in the booking-engine
+  // theme (src/styles/colors.css), so these two Figma-labelled cards resolve to
+  // the same color. Keep the alias and its real values rather than inventing a
+  // distinct Oxblood token.
   {
     colorName: "Cowboy Umber",
     colorToken: "--cowboy-umber",
@@ -84,7 +91,10 @@ const tokens: SwatchToken[] = [
     colorToken: "--bandana-red",
     hexValue: "#d65241",
     oklchValue: "oklch(61.112% 0.16959 30.026)",
-    foreground: "light",
+    // Paper ink is only ~3.9:1 on this mid-tone red and lake forest is darker
+    // still; near-black ink clears WCAG AA (~4.8:1) for the 18px values.
+    foreground: "#0a0a0a",
+    copyIconDark: true,
   },
   {
     colorName: "Lodge Yellow",
@@ -114,6 +124,7 @@ export function ColorSwatchShowcase() {
           oklchValue={token.oklchValue}
           color={`var(${token.colorToken})`}
           foreground={token.foreground}
+          copyIconDark={token.copyIconDark}
         />
       ))}
     </div>

@@ -12,8 +12,13 @@ renders `null` when there are no events.
 
 ```tsx
 import { EventMerchandising } from '@/journey/EventMerchandising';
+import { eventsMerchandisingEnabled } from '@/journey/eventMerchandisingFlag';
 
-<EventMerchandising />
+// Mirror App.tsx: the component fetches whenever stay dates are available,
+// so the caller must gate mounting on the COW-40 flag.
+const showEvents = eventsMerchandisingEnabled(import.meta.env.VITE_EVENTS_MERCHANDISING);
+
+{showEvents ? <EventMerchandising /> : null}
 ```
 
 `EventMerchandising` takes no props: it reads `checkIn`/`checkOut` from the shared `BookingProvider` and

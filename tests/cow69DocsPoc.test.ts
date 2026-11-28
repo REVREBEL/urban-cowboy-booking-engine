@@ -230,22 +230,25 @@ test("Colors page uses the Figma color swatch for the twelve main colors", () =>
   assert.doesNotMatch(showcase, /Primitive palette|Semantic roles|Contrast pairings|controlColors/);
   // Light palette cards need dark ink, a border and a dark copy icon.
   assert.match(swatch, /foreground: string/);
-  assert.match(swatch, /color: foreground/);
-  assert.match(swatch, /width=\{21\} height=\{23\}/);
+  assert.match(swatch, /const ink = foreground ===/);
+  assert.match(swatch, /width=\{21\}\s+height=\{23\}/);
   assert.match(swatch, /colorToken\.replace\(\/\^--\/, "—"\)/);
   assert.match(read("docs-app/public/icons/color-swatch-copy.svg"), /fill="#F2F2F2"/);
   assert.match(swatchCss, /data-dark-ink="true"\] \{[\s\S]*?border: 1px solid/);
   assert.match(swatchCss, /data-dark-ink="true"\] \.copyIcon/);
   assert.match(swatchCss, /box-shadow:/);
+});
+
 test("color swatch demo has a concrete color and static smoke coverage", () => {
   const component = read("docs-app/components/color-swatch.tsx");
   const story = read("docs-app/components/color-swatch.story.tsx");
   assert.doesNotMatch(component, /color\?:/);
   assert.match(story, /color: "var\(--lake-forest\)"/);
   // next/image warns when a rounded DOM height disagrees with a fractional attribute.
-  assert.match(component, /width=\{21\} height=\{23\}/);
-  assert.match(smokeScript, /"components\/color-swatch\/index\.html",/);
-  assert.match(smokeScript, /"components\/color-swatch\/index\.html": \[/);
+  assert.match(component, /width=\{21\}\s+height=\{23\}/);
+  assert.match(smokeScript, /"components\/design\/color-swatch\/index\.html",/);
+  assert.match(smokeScript, /"components\/design\/color-swatch\/index\.html": \[/);
+  assert.match(smokeScript, /LEGACY_DOC_REDIRECTS/);
 });
 
 test("component-name headings have a distinct docs title style", () => {

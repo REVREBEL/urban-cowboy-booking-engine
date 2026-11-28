@@ -7,7 +7,9 @@ import { ColorSwatchShowcase } from '~/components/color-swatch-showcase';
 
 The color swatch presents a named brand color alongside its CSS token, HEX value and OKLCH value. The copy icon on each card copies that color's HEX value.
 
-Below are Cowboy's primary and secondary color tokens as declared in the theme. Each card is painted by its own token, and the foreground ink switches between paper and lake forest so the label and values stay readable on both light and dark colors.
+Below are Cowboy's primary and secondary color tokens as declared in the theme. Each card is painted by its own token, and the foreground ink is chosen per color so the label and values stay readable (Bandana Red uses near-black ink to clear WCAG AA).
+
+`--oxblood` is a genuine alias for `--cowboy-umber-500` in the booking-engine theme, so the Cowboy Umber and Oxblood cards intentionally show the same resolved color. The alias is preserved rather than replaced with a separate Oxblood value.
 
 <ColorSwatchShowcase />
 

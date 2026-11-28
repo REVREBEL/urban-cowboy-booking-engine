@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import test from "node:test";
 import { chromium } from "playwright";
 import { resolveDocsBasePath } from "../scripts/fumadocs/base-path.mjs";
+import { LEGACY_DOC_REDIRECTS, docsUrl } from "../scripts/fumadocs/legacy-doc-redirects.mjs";
 
 const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const out = join(root, "docs-app", "out");
@@ -258,8 +259,8 @@ test("TOC popover stays available at desktop and mobile without the side rail", 
       const link = page.getByRole("link", { name: "Responsive behaviour" }).first();
       await link.waitFor({ state: "visible" });
       await link.click();
-      assert.ok(page.url().includes("#responsive-behaviour") || page.url().includes("#"),
-        "TOC link navigates within the page");
+      assert.ok(page.url().includes("#responsive-behaviour"),
+        "TOC link navigates to the Responsive behaviour section");
       assert.ok((await trigger.count()) > 0, "TOC remains accessible after navigation");
       await page.close();
     }
@@ -424,6 +425,37 @@ test("visual token pages load real fonts and expose copy controls", async () => 
       const overflow = await page.evaluate(() =>
         document.documentElement.scrollWidth - document.documentElement.clientWidth);
       assert.ok(overflow <= 1, `${slug} has no mobile overflow (${overflow}px)`);
+    }
+  } finally {
+    await browser.close();
+    await new Promise((done) => server.close(done));
+  }
+});
+
+test("legacy component URLs redirect to the reorganized pages", async () => {
+  const server = await serve();
+  const browser = await chromium.launch();
+  try {
+    const address = server.address();
+    assert.ok(address && typeof address !== "string");
+    const origin = `http://127.0.0.1:${address.port}`;
+    // Cover flat moves, nested old routes and a family page whose destination
+    // is not the first alphabetical match.
+    for (const route of [
+      "/components/button/",
+      "/components/color-swatch/",
+      "/components/amenity-icons/",
+      "/components/rooms/multi-room-view/",
+      "/components/booking/date-search-dropdown/",
+    ]) {
+      const entry = LEGACY_DOC_REDIRECTS.find(([from]) => from === route);
+      assert.ok(entry, `missing redirect mapping for ${route}`);
+      const destination = docsUrl(entry[1], basePath);
+      const page = await browser.newPage();
+      await page.goto(`${origin}${docsUrl(route, basePath)}`, { waitUntil: "networkidle" });
+      await page.waitForURL(`${origin}${destination}`);
+      assert.equal(await page.locator("#nd-docs-layout").count(), 1, `canonical page rendered for ${route}`);
+      await page.close();
     }
   } finally {
     await browser.close();

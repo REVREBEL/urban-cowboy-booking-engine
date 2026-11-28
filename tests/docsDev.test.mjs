@@ -53,7 +53,7 @@ test("docs:prepare regenerates assets and search index from a clean checkout", (
 });
 
 test("search index refresh changes with MDX content", async () => {
-  const page = join(root, "docs-app", "content", "docs", "components", "button.mdx");
+  const page = join(root, "docs-app", "content", "docs", "components", "primitives", "button.mdx");
   const original = readFileSync(page, "utf8");
   const indexBefore = readFileSync(join(publicDir, "search-index.json"), "utf8");
   try {
