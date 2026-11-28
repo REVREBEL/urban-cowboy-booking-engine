@@ -1,0 +1,28 @@
+---
+title: MultiRoomViewRoomTypeCard
+description: Single room-type card in a multi-room view, with image slot, name, price, bed count and focus state.
+---
+
+`MultiRoomViewRoomTypeCard` is one room-type slot in the multi-room view. It renders a room-type image
+(provided through the `roomTypeImage` slot, matching Figma where production callers control the media),
+plus the building name, room type name, price and bed count. `state` switches between `Default` and
+`Focus`, which inverts the card colours to match the Figma component set.
+
+## Usage
+
+```tsx
+import { MultiRoomViewRoomTypeCard } from '@/components/rooms/MultiRoomViewRoomTypeCard';
+
+<MultiRoomViewRoomTypeCard
+  buildingName="Alpine"
+  roomTypeName="Alpine Bathing Suite"
+  numberOfBeds "King"
+  price="$425"
+  state="Focus"
+/>
+```
+
+`buildingName`, `roomTypeName`, `numberOfBeds` and `price` are required. `roomTypeImage` is an optional
+React node slot; when omitted the component shows a default placeholder image.
+
+[View source](https://github.com/REVREBEL/urban-cowboy-booking-engine/blob/main/src/components/rooms/MultiRoomViewRoomTypeCard.tsx)

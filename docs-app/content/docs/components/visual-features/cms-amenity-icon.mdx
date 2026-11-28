@@ -1,0 +1,27 @@
+---
+title: CmsAmenityIcon
+description: Amenity icon that prefers a Webflow image URL, falls back to a checked-in SVG, then a TourIcon.
+---
+
+`CmsAmenityIcon` resolves an amenity artwork in order: a `https://` Webflow `imageUrl`, then a local
+checked-in SVG via `cmsIconUrl(iconPath)`, then a generic `TourIcon` fallback. Failed URLs are tracked so
+a broken image is retried only once per session. `monochrome` renders the artwork as a current-colour
+mask instead of an `img`.
+
+## Usage
+
+```tsx
+import { CmsAmenityIcon } from '@/components/rooms/CmsAmenityIcon';
+
+<CmsAmenityIcon
+  imageUrl={null}
+  iconPath="assets/icons/icons-simple/hammock.svg"
+  fallback="hammock"
+  className="size-10"
+/>
+<CmsAmenityIcon imageUrl={null} iconPath={null} fallback="outdoor-tub" monochrome />
+```
+
+`fallback` is required and names a `TourIcon` from `@/journey/tour`. No CMS SVG markup is injected.
+
+[View source](https://github.com/REVREBEL/urban-cowboy-booking-engine/blob/main/src/components/rooms/CmsAmenityIcon.tsx)

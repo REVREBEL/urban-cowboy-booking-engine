@@ -1,0 +1,27 @@
+---
+title: MultiRoomViewBuilding
+description: Building section with name, description, tagline and optional icon, in Row / Row Reverse / StackedCenter / StackedLeft layouts.
+---
+
+`MultiRoomViewBuilding` (the BuildingSection component set, exposed as `MultiRoomViewBuilding`) renders a
+building's name, description and tagline with an optional building icon slot. `layout` selects one of four
+Figma variants: `Row`, `Row Reverse`, `StackedCenter` or `StackedLeft`. `displayBuildingIcon` and
+`buildingIconSlot` control the icon, and `buildingName`/`buildingDescription`/`buildingTagline` are the
+editable text properties.
+
+## Usage
+
+```tsx
+import { MultiRoomViewBuilding } from '@/components/rooms/MultiRoomViewBuilding';
+
+<MultiRoomViewBuilding
+  buildingName="Alpine"
+  layout="StackedCenter"
+  displayBuildingIcon
+  buildingIconSlot={<BuildingIcon buildingName="Alpine" />}
+/>
+```
+
+Text properties fall back to Alpine defaults when omitted.
+
+[View source](https://github.com/REVREBEL/urban-cowboy-booking-engine/blob/main/src/components/rooms/MultiRoomViewBuilding.tsx)

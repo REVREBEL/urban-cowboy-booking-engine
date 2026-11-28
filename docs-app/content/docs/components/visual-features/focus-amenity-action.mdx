@@ -1,0 +1,22 @@
+---
+title: FocusAmenityAction
+description: +/- control badge rendered inside a state-styled focus-amenity hotspot frame.
+---
+
+`FocusAmenityAction` renders the focus-amenity hotspot frame with an embedded plus icon that rotates 45°
+to an `X` in the `Active` state. `state` drives the frame's focus variant and `tone` chooses standard or
+faded. It is the toggle/action primitive used by the Focus Amenity family.
+
+## Usage
+
+```tsx
+import { FocusAmenityAction } from '@/components/rooms/FocusAmenityAction';
+
+<FocusAmenityAction state="Default" />
+<FocusAmenityAction state="Active" />
+<FocusAmenityAction state="Hover" tone="faded" />
+```
+
+`state` is one of `Default`, `Hover`, `Active`.
+
+[View source](https://github.com/REVREBEL/urban-cowboy-booking-engine/blob/main/src/components/rooms/FocusAmenityAction.tsx)

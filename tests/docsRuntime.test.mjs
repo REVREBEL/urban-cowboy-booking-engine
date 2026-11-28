@@ -65,7 +65,7 @@ test("dog-toggle icons load under the Pages base path before and after toggling"
       }
     });
 
-    await page.goto(`${origin}${basePath}/components/dog-toggle-button/`, { waitUntil: "networkidle" });
+    await page.goto(`${origin}${basePath}/components/cowboy/dog-toggle-button/`, { waitUntil: "networkidle" });
     const button = page.locator("button[aria-pressed]").first();
     await button.waitFor();
     await assertIconsLoaded(page);
@@ -94,7 +94,7 @@ test("building-icon mask assets resolve under the Pages base path", async () => 
       if (response.url().includes("/assets/icons/buildings/")) buildingResponses.push(response);
     });
 
-    await page.goto(`${origin}${basePath}/components/building-icon/`, { waitUntil: "networkidle" });
+    await page.goto(`${origin}${basePath}/components/room-discovery/building-icon/`, { waitUntil: "networkidle" });
     const maskUrls = await page.waitForFunction(() => {
       const urls = [...new Set([...document.querySelectorAll('[role="img"] [aria-hidden="true"]')]
         .map((node) => {
@@ -138,14 +138,14 @@ test("building-icon mask assets resolve under the Pages base path", async () => 
 });
 
 const docsAssetPages = [
-  { page: "photo-tour-arrow", fragments: ["/assets/icons/ui/ui-arrow-"] },
-  { page: "empty-state", fragments: ["/assets/icons/icons-simple/hammock.svg"] },
+  { path: "journey-layout/photo-tour-arrow", fragments: ["/assets/icons/ui/ui-arrow-"] },
+  { path: "primitives/empty-state", fragments: ["/assets/icons/icons-simple/hammock.svg"] },
   {
-    page: "match-benefits-card",
+    path: "match/match-benefits-card",
     fragments: ["/assets/labels/top_match.svg", "/assets/icons/ui/left_hand_pointing.svg"],
   },
   {
-    page: "room-matcher-page",
+    path: "match/room-matcher-page",
     // Step 1 renders the dog-toggle artwork; step-2 illustrations are not in the initial view.
     fragments: ["/assets/icons/detailed/dog_friendly.svg"],
   },
@@ -153,12 +153,12 @@ const docsAssetPages = [
 
 test("COW-85 inline mask URLs are base-path prefixed and their assets are copied", async () => {
   const cases = [
-    { page: "booking-chrome", asset: "assets/brand/logos/Cowboy.svg" },
-    { page: "arrival", asset: "assets/icons/ui/arrow-right.svg" },
-    { page: "focus-amenity", asset: "assets/icons/badges/features/wifi_badge.svg" },
-    { page: "booking-details", asset: "assets/decoration/backgrounds/background.png" },
+    { slug: "booking/booking-chrome", asset: "assets/brand/logos/Cowboy.svg" },
+    { slug: "journey-layout/arrival", asset: "assets/icons/ui/arrow-right.svg" },
+    { slug: "room-discovery/focus-amenity", asset: "assets/icons/badges/features/wifi_badge.svg" },
+    { slug: "booking/booking-details", asset: "assets/decoration/backgrounds/background.png" },
   ];
-  for (const { page: slug, asset } of cases) {
+  for (const { slug, asset } of cases) {
     const html = await readFile(join(out, "components", slug, "index.html"), "utf8");
     assert.ok(
       html.includes(`${basePath}/${asset}`),
@@ -182,7 +182,7 @@ test("main column fills the removed TOC space without horizontal overflow", asyn
     const origin = `http://127.0.0.1:${address.port}`;
     for (const width of [375, 767, 768, 1433, 1599, 1600, 2400]) {
       const page = await browser.newPage({ viewport: { width, height: 900 } });
-      await page.goto(`${origin}${basePath}/components/arrival/`, { waitUntil: "networkidle" });
+      await page.goto(`${origin}${basePath}/components/journey-layout/arrival/`, { waitUntil: "networkidle" });
       const layout = await page.evaluate(() => {
         const grid = document.querySelector("#nd-docs-layout");
         const main = document.querySelector("main[data-layout-main]");
@@ -249,7 +249,7 @@ test("TOC popover stays available at desktop and mobile without the side rail", 
     const origin = `http://127.0.0.1:${address.port}`;
     for (const viewport of [{ width: 1433, height: 830 }, { width: 375, height: 812 }]) {
       const page = await browser.newPage({ viewport });
-      await page.goto(`${origin}${basePath}/components/arrival/`, { waitUntil: "networkidle" });
+      await page.goto(`${origin}${basePath}/components/journey-layout/arrival/`, { waitUntil: "networkidle" });
       assert.equal(await page.locator("#nd-toc").count(), 0, "side TOC rail removed");
       const trigger = page.locator("[data-toc-popover-trigger]").first();
       assert.ok((await trigger.count()) > 0, "TOC popover trigger present");
@@ -284,7 +284,7 @@ test("documented component images resolve under the Pages base path", async () =
       }
     });
 
-    for (const { page: slug, fragments } of docsAssetPages) {
+    for (const { path: slug, fragments } of docsAssetPages) {
       await page.goto(`${origin}${basePath}/components/${slug}/`, { waitUntil: "networkidle" });
       const sources = await page.$$eval("img", (images) =>
         images.map((image) => image.getAttribute("src")).filter(Boolean));
@@ -320,7 +320,7 @@ test("static catalog search finds a documented component under the Pages base pa
       if (response.url().endsWith("/search-index.json")) indexResponses.push(response);
     });
 
-    await page.goto(`${origin}${basePath}/components/button/`, { waitUntil: "networkidle" });
+    await page.goto(`${origin}${basePath}/components/primitives/button/`, { waitUntil: "networkidle" });
     await page.locator('button[data-search-full]').click();
     const dialog = page.locator('[role="dialog"]');
     await dialog.waitFor();
@@ -332,7 +332,7 @@ test("static catalog search finds a documented component under the Pages base pa
 
     // Activating the result must navigate to the base-path-prefixed deep link.
     await result.click();
-    await page.waitForURL((url) => url.pathname === `${basePath}/components/dog-toggle-button/`);
+    await page.waitForURL((url) => url.pathname === `${basePath}/components/cowboy/dog-toggle-button/`);
     assert.ok(indexResponses.some((response) => response.status() === 200), "search index loaded");
   } finally {
     await browser.close();
@@ -342,10 +342,10 @@ test("static catalog search finds a documented component under the Pages base pa
 
 const deepLinks = [
   { path: "/", heading: "Urban Cowboy Component Library" },
-  { path: "/components/button/", heading: "Button" },
-  { path: "/components/configurable-rate-card/", heading: "ConfigurableRateCard" },
-  { path: "/components/room-photo-tour/", heading: "Room Photo Tour" },
-  { path: "/components/date-range-picker/", heading: "Date Range Picker" },
+  { path: "/components/primitives/button/", heading: "Button" },
+  { path: "/components/rates-offers/configurable-rate-card/", heading: "ConfigurableRateCard" },
+  { path: "/components/journey-layout/room-photo-tour/", heading: "Room Photo Tour" },
+  { path: "/components/search/date-range-picker/", heading: "Date Range Picker" },
   { path: "/design-tokens/typography/", heading: "Typography" },
   { path: "/design-tokens/colors/", heading: "Colors" },
   { path: "/design-tokens/general-tokens/", heading: "General tokens" },

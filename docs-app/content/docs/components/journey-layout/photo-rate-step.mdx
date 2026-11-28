@@ -1,0 +1,22 @@
+---
+title: PhotoRateStep
+description: Photo Journey rate step showing ProductionRateTray cards with a full-width details tray.
+---
+
+`PhotoRateStep` is Photo Journey step 3. It shows the selected room's rate cards inside a
+`ProductionRateTray` over a full-width room photo, with a details tray for nightly breakdown, cancellation
+timeline and policy. Rates come from the selected Mews room and Webflow rate-card CMS; optional CMS
+merchandising failures fall back to an empty config so live Mews rates stay selectable.
+
+## Usage
+
+```tsx
+import { PhotoRateStep } from '@/journey/PhotoRateStep';
+
+<PhotoRateStep />
+```
+
+`PhotoRateStep` takes no props: it reads the selected room, rates, check-in and nights from the shared
+`BookingProvider`. When no room is selected it renders nothing.
+
+[View source](https://github.com/REVREBEL/urban-cowboy-booking-engine/blob/main/src/journey/PhotoRateStep.tsx)

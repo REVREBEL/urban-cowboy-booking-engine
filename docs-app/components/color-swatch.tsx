@@ -10,6 +10,8 @@ export type ColorSwatchProps = {
   hexValue: string;
   oklchValue: string;
   color?: string;
+  /** Light cards need dark ink so the name, token and values stay readable. */
+  foreground?: "light" | "dark";
 };
 
 /** Figma color--swatch (1478:813), using the booking engine's real type and color tokens. */
@@ -19,8 +21,10 @@ export function ColorSwatch({
   hexValue,
   oklchValue,
   color = "var(--lake-forest-500, #184428)",
+  foreground = "light",
 }: ColorSwatchProps) {
   const [copied, setCopied] = useState(false);
+  const ink = foreground === "dark" ? "var(--lake-forest)" : "var(--paper, #f2f2f2)";
 
   async function copyColor() {
     try {
@@ -35,7 +39,7 @@ export function ColorSwatch({
   return (
     <article
       className={styles.swatch}
-      style={{ backgroundColor: color }}
+      style={{ backgroundColor: color, color: ink }}
       data-node-id="1478:813"
       data-name="color--swatch"
     >
@@ -49,7 +53,15 @@ export function ColorSwatch({
               title={copied ? "Copied" : `Copy ${hexValue}`}
               className={styles.copyButton}
             >
-              <Image className={styles.copyIcon} src="/icons/color-swatch-copy.svg" alt="" width={21} height={24} priority />
+              <Image
+                className={styles.copyIcon}
+                src="/icons/color-swatch-copy.svg"
+                alt=""
+                width={21}
+                height={24}
+                priority
+                style={foreground === "dark" ? { filter: "brightness(0)" } : undefined}
+              />
               <span className={styles.srOnly} aria-live="polite">{copied ? "Color value copied" : ""}</span>
             </button>
             <div className={styles.itemWrapper}>

@@ -1,0 +1,9 @@
+{
+  "title": "Booking",
+  "pages": [
+    "booking-chrome",
+    "booking-summary",
+    "booking-details",
+    "guest-review-quote-card"
+  ]
+}

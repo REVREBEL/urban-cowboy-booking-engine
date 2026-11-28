@@ -1,0 +1,17 @@
+{
+  "title": "Room Discovery",
+  "pages": [
+    "focus-amenity",
+    "room-list-card",
+    "multi-room-view",
+    "building-icon",
+    "amenity-icons",
+    "room-detail",
+    "multi-room-view-room-type-card",
+    "multi-room-view-list-item",
+    "multi-room-view-building",
+    "rooms-list-card",
+    "room-type-list",
+    "rooms-list-building"
+  ]
+}

@@ -1,0 +1,31 @@
+---
+title: RoomTypeList
+description: Multi-room list of three building groups, each a Row MultiRoomViewListItem sized to the 1513px list frame.
+---
+
+`RoomTypeList` (exported as `MultiRoomViewList`) is the multi-room list from Figma component 1352:14825.
+It renders up to three `buildingGroup` slots, each defaulting to a `MultiRoomViewListItem` in `Row`
+layout resized to the list frame. Each group pairs room-type cards with a building section (`MultiRoomViewBuilding`).
+
+## Usage
+
+```tsx
+import { MultiRoomViewList } from '@/components/rooms/RoomTypeList';
+import { MultiRoomViewBuilding } from '@/components/rooms/MultiRoomViewBuilding';
+
+<MultiRoomViewList
+  buildingGroup1={
+    <MultiRoomViewListItem layout="Row" roomTypes={roomTypes1} />
+  }
+  buildingGroup2={
+    <MultiRoomViewListItem layout="Row" roomTypes={roomTypes2} />
+  }
+  buildingGroup3={
+    <MultiRoomViewListItem layout="Row" roomTypes={roomTypes3} />
+  }
+/>
+```
+
+Each building group is optional and falls back to a default Alpine group when omitted.
+
+[View source](https://github.com/REVREBEL/urban-cowboy-booking-engine/blob/main/src/components/rooms/RoomTypeList.tsx)

@@ -1,0 +1,39 @@
+---
+title: PhotoExtrasStep
+description: Photo Journey extras step showing available addons with AddonCard and a smart customizer.
+---
+
+`PhotoExtrasStep` is the Photo Journey extras step. It lists available `MerchandisedAddOn`s as `AddonCard`s,
+each with selection, locking, preference scheduling and a customizer modal. It shows the running extra
+count and total, with Back to rate and Review stay / Skip extras actions.
+
+## Usage
+
+```tsx
+import { PhotoExtrasStep } from '@/journey/PhotoExtrasStep';
+import type { MerchandisedAddOn } from '@/types/add-on-cms';
+
+<PhotoExtrasStep
+  products={products}
+  selectedProductIds={selected}
+  selectedDisplayByProduct={displayByProduct}
+  lockedProductIds={locked}
+  preferences={preferences}
+  imageBaseUrl={imageBaseUrl}
+  currency="USD"
+  total={total}
+  roomName="Alpine Bathing Suite"
+  checkIn={checkIn}
+  checkOut={checkOut}
+  nights={nights}
+  guestsCount={guests}
+  onToggle={onToggle}
+  onSavePreference={onSavePreference}
+  onNext={onNext}
+  onBack={onBack}
+/>
+```
+
+All `Props` fields are required; callbacks record selections locally and never call Mews directly.
+
+[View source](https://github.com/REVREBEL/urban-cowboy-booking-engine/blob/main/src/journey/PhotoExtrasStep.tsx)

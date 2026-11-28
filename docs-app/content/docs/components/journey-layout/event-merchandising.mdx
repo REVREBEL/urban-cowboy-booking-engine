@@ -1,0 +1,22 @@
+---
+title: EventMerchandising
+description: Optional event merchandising showing events occurring during the stay, controlled by a feature flag.
+---
+
+`EventMerchandising` (COW-40) reads the stay dates from the booking state and lists events occurring
+during the stay as date, title and venue. It never renders availability, price or a booking claim — Mews
+remains the source of truth for those. Mounting is controlled by `VITE_EVENTS_MERCHANDISING`, and it
+renders `null` when there are no events.
+
+## Usage
+
+```tsx
+import { EventMerchandising } from '@/journey/EventMerchandising';
+
+<EventMerchandising />
+```
+
+`EventMerchandising` takes no props: it reads `checkIn`/`checkOut` from the shared `BookingProvider` and
+fetches event occurrences for the stay window.
+
+[View source](https://github.com/REVREBEL/urban-cowboy-booking-engine/blob/main/src/journey/EventMerchandising.tsx)

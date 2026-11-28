@@ -1,0 +1,23 @@
+---
+title: FocusAmenityCount
+description: Sequential pin number rendered inside a state-styled focus-amenity hotspot frame.
+---
+
+`FocusAmenityCount` renders the focus-amenity hotspot frame (background and inset border SVG) with a
+two-digit formatted count centred on top. `state` drives the frame's focus variant
+(`focus-default`, `focus-hover`, `focus-active`) and `tone` chooses between the standard and faded
+presentations. It is the pin-number primitive used by the Focus Amenity family.
+
+## Usage
+
+```tsx
+import { FocusAmenityCount } from '@/components/rooms/FocusAmenityCount';
+
+<FocusAmenityCount count={3} state="Active" />
+<FocusAmenityCount count={12} state="Hover" tone="faded" />
+<FocusAmenityCount count={7} state="Default" />
+```
+
+`count` is padded with a leading zero (e.g. `1` → `01`). `state` is one of `Default`, `Hover`, `Active`.
+
+[View source](https://github.com/REVREBEL/urban-cowboy-booking-engine/blob/main/src/components/rooms/FocusAmenityCount.tsx)

@@ -1,0 +1,11 @@
+{
+  "title": "Search",
+  "pages": [
+    "date-range-picker",
+    "inline-date-range-picker",
+    "date-search-dropdown",
+    "search-button",
+    "search-bar",
+    "search-dropdowns"
+  ]
+}
