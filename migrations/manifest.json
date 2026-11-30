@@ -105,6 +105,11 @@
       "id": 21,
       "file": "0021_room_source_provenance.sql",
       "sha256": "92257e4f8aefad421c3ac30bde3a2090a390fae04e1ccf9d4960ed2e3d473273"
+    },
+    {
+      "id": 22,
+      "file": "0022_mews_mappings.sql",
+      "sha256": "2bbce860d0729ef06b2b798c22fa67d35ddee27bdc3b081066fe3e943ea1e3a3"
     }
   ]
 }
