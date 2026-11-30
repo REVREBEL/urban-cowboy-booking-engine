@@ -1,0 +1,168 @@
+:root {
+  --ap-scale-spacing: 28px;
+  --ap-scale-unit: 1.75rem;
+  --ap-radius-card: 28px;
+  --ap-radius-pill: 112px;
+  --ap-grid-size: 56px;
+  --ap-grid-subdivision: 28px;
+  --ap-canvas-grid: url(data:image/svg+xml;base64,PHN2ZyB2aWV3Qm94PSIwIDAgNTYgNTYiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+CiAgPHBhdGggZD0iTTAgNTZWME0yOCA1NlYwTTU2IDU2VjBNNTYgMjhIME01NiAyOEgwTTU2IDBIME01NiA1NkgwIiBmaWxsPSJub25lIiBzdHJva2U9IiNlMmU0ZGQiIC8+Cjwvc3ZnPg==);
+  --ap-canvas-grid-deep: url(data:image/svg+xml;base64,PHN2ZyB2aWV3Qm94PSIwIDAgNTYgNTYiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+CiAgPHBhdGggZD0iTTAgNTZWME0yOCA1NlYwTTU2IDU2VjBNNTYgMjhIME01NiAyOEgwTTU2IDBIME01NiA1NkgwIiBmaWxsPSJub25lIiBzdHJva2U9IiNkMGQyYzgiIC8+Cjwvc3ZnPg==);
+  --ap-canvas-grid-white: url(data:image/svg+xml;base64,PHN2ZyB2aWV3Qm94PSIwIDAgNTYgNTYiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+CiAgPHBhdGggZD0iTTAgNTZWME0yOCA1NlYwTTU2IDU2VjBNNTYgMjhIME01NiAyOEgwTTU2IDBIME01NiA1NkgwIiBmaWxsPSJub25lIiBzdHJva2U9IiNmZmYiIC8+Cjwvc3ZnPg==);
+  --ap-canvas-grid-charcoal: url(data:image/svg+xml;base64,PHN2ZyB2aWV3Qm94PSIwIDAgNTYgNTYiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+PHBhdGggZD0iTTAgNTZWME0yOCA1NlYwTTU2IDU2VjBNNTYgMjhIME01NiAyOEgwTTU2IDBIME01NiA1NkgwIiBmaWxsPSJub25lIiBzdHJva2U9IiMyNDI2MjgiIC8+PC9zdmc+);
+  --ap-color-canvas: #e2e4dd;
+  --ap-color-surface: #ffffff;
+  --ap-color-foreground: #000000;
+  --ap-color-muted: #828c97;
+  --ap-color-border: #d0d2c8;
+  --ap-color-accent: #ffb200;
+  --ap-color-accent-secondary: #ff6100;
+  --ap-color-accent-dark: #bd8209;
+  --ap-color-putty-light: #f4f6f4;
+  --ap-color-putty-lighter: #fafaf9;
+  --ap-color-charcoal: #242628;
+  --ap-color-gray-dark: #565e67;
+  --ap-color-gray-text-dark: #adb9c6;
+  --ap-color-gray-underline: #707a85;
+  --ap-color-gray-10: #1b1b1b;
+  --ap-color-gray-16: #292929;
+  --ap-color-gray-20: #323232;
+  --ap-color-gray-22: #383838;
+  --ap-color-gray-27: #444444;
+  --ap-color-gray-40: #666666;
+  --ap-color-gray-47: #777777;
+  --ap-color-gray-60: #999999;
+  --ap-color-gray-70: #b1b1b1;
+  --ap-color-gray-80: #cccccc;
+  --ap-color-gray-91: #e8e8e8;
+  --ap-color-gray-96: #f4f4f4;
+  --ap-color-yellow-neon: #ffdb08;
+  --ap-color-orange-dark: #ba4300;
+  --ap-color-orange-neon: #ff8e0a;
+  --ap-color-red: #ea3737;
+  --ap-color-red-dark: #ba1704;
+  --ap-color-red-neon: #ff5c38;
+  --ap-color-pink: #fa50b5;
+  --ap-color-pink-dark: #b14886;
+  --ap-color-pink-neon: #fb68ec;
+  --ap-color-purple: #ac39f2;
+  --ap-color-purple-dark: #7c32ab;
+  --ap-color-purple-neon: #cb75ff;
+  --ap-color-blue: #0482ff;
+  --ap-color-blue-dark: #004e9b;
+  --ap-color-blue-link: #0c64bc;
+  --ap-color-blue-link-dark: #0091ff;
+  --ap-color-blue-neon: #16a6ff;
+  --ap-color-green: #00be43;
+  --ap-color-green-dark: #00802d;
+  --ap-color-green-link-dark: #00aa3c;
+  --ap-color-green-neon: #1be349;
+  --ap-font-display: "Rotonto", "Rotonto Fallback", Helvetica, sans-serif;
+  --ap-font-body: "Aeonik", "Aeonik Fallback", Helvetica, sans-serif;
+  --ap-font-mono: "JetBrainsMono", "JetBrainsMono Fallback", monaco, monospace;
+  --ap-font-weight-regular: 400;
+  --ap-font-weight-bold: 700;
+  --ap-type-xs: 12px;
+  --ap-type-sm: 14px;
+  --ap-type-base: 16px;
+  --ap-type-md: 18px;
+  --ap-type-lg: 21px;
+  --ap-type-xl: 24px;
+  --ap-type-2xl: 28px;
+  --ap-type-3xl: 32px;
+  --ap-type-4xl: 36px;
+  --ap-type-5xl: 50px;
+  --ap-type-6xl: 66px;
+  --ap-leading-none: 1;
+  --ap-leading-heading-sm: 1.05;
+  --ap-leading-heading: 1.15;
+  --ap-leading-heading-2: 1.2;
+  --ap-leading-heading-4: 1.4;
+  --ap-leading-mono: 1.2;
+  --ap-leading-code: 1.6;
+  --ap-leading-normal: 1.5;
+  --ap-tracking-normal: 0em;
+  --ap-tracking-wide: 0.02em;
+  --ap-breakpoint-sm: 504px;
+  --ap-breakpoint-md: 784px;
+  --ap-breakpoint-lg: 1176px;
+  --ap-breakpoint-xl: 1456px;
+  --ap-motion-ease-in-out: cubic-bezier(0.7, 0, 0.3, 1);
+  --ap-motion-ease-out: cubic-bezier(0.2, 0.3, 0.65, 1);
+  --ap-motion-duration-scale: 0.15s;
+  --ap-motion-duration-fade: 0.2s;
+  --ap-motion-duration-accordion: 0.2s;
+  --ap-motion-duration-cta: 0.12s;
+  --ap-motion-button-throb: 0.5s ease-in-out 2;
+  --ap-cta-hover-lift: -5.25px;
+
+
+  --ap-card-radius: 28px;
+  --ap-card-border: 1px solid #828c97;
+  --ap-card-padding-inline: 28px;
+  --ap-card-padding-block: 56px;
+  --ap-card-background: #ffffff;
+  --ap-card-shadow: none;
+  --ap-card-gap: 0px;
+  --ap-divider: 1px solid #e2e4dd;
+  --ap-cta-height: 56px;
+  --ap-cta-border: #d99500;
+  --ap-cta-text: #111111;
+}
+
+.ap-mux-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  height: var(--ap-cta-height);
+  padding: 0 var(--ap-scale-spacing);
+  font-family: var(--ap-font-mono);
+  font-size: var(--ap-type-sm);
+  font-weight: var(--ap-font-weight-regular);
+  line-height: var(--ap-leading-mono);
+  text-transform: uppercase;
+  text-decoration: none;
+  white-space: nowrap;
+  user-select: none;
+  cursor: pointer;
+  border: 1px solid var(--ap-cta-border);
+  border-radius: var(--ap-radius-pill);
+  background: var(--ap-color-accent);
+  color: var(--ap-cta-text);
+  box-shadow: none;
+  transition: transform var(--ap-motion-duration-cta) var(--ap-motion-ease-in-out), background-color var(--ap-motion-duration-cta) var(--ap-motion-ease-in-out);
+}
+
+.ap-mux-button:hover {
+  transform: translateY(var(--ap-cta-hover-lift));
+}
+
+.ap-mux-button:active {
+  transform: translateY(0);
+}
+
+.ap-mux-button:focus-visible {
+  outline: 2px solid var(--ap-color-accent);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px var(--ap-color-foreground);
+}
+
+.ap-mux-button[aria-disabled="true"],
+.ap-mux-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
+.ap-mux-button--sm {
+  height: calc(var(--ap-cta-height) * 0.75);
+  padding: 0 calc(var(--ap-scale-spacing) * 0.75);
+  font-size: var(--ap-type-xs);
+}
+
+.ap-mux-button--lg {
+  height: calc(var(--ap-cta-height) * 1.25);
+  padding: 0 calc(var(--ap-scale-spacing) * 1.25);
+  font-size: var(--ap-type-md);
+}

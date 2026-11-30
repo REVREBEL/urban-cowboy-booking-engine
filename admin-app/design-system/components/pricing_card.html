@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Design System</title>
+  <!-- Use <link>, not <style>, and point to your compiled CSS output -->
+  <link rel="stylesheet" href="../assets/index.css">
+</head>
+
+<!-- Scoping root: enables .ap .ap-* utilities and ap:* Tailwind variants for all descendants -->
+<body class="ap">
+
+  <!-- Page canvas using your scoped grid utility -->
+  <main class="ap-surface-grid ap:min-h-screen ap:p-8 ap:flex ap:items-start ap:justify-center">
+
+    <!-- Card using your scoped light surface + border utilities -->
+    <div
+      class="ap-surface-light ap-bordered ap:max-w-md ap:rounded-lg ap:overflow-hidden ap:relative ap:grid ap:auto-rows-auto ap:content-start ap:gap-4 ap:p-6">
+
+      <header>
+        <h3 class="ap:text-xl md:ap:text-3xl ap:font-bold">
+          Free
+        </h3>
+      </header>
+
+      <div class="ap:-mt-1">
+        <p class="ap:text-base ap:tracking-wide ap:leading-normal">
+          Kick off your video project. No credit card required to get started.
+        </p>
+      </div>
+
+      <div class="ap:mt-1">
+        <ul class="ap:pl-0 ap:divide-y">
+          <li class="ap:flex ap:items-center ap:gap-2 ap:py-2">
+            <svg role="img" aria-describedby="_S_1p_" xmlns="http://www.w3.org/2000/svg" width="16" height="16"
+              fill="none" viewBox="0 0 16 16" class="ap:shrink-0 ap:w-4 ap:h-4">
+              <text class="ap:sr-only" font-size="0" id="_S_1p_" data-nosnippet="true">Clock</text>
+              <g class="ap:stroke-current">
+                <path vector-effect="non-scaling-stroke" d="M8 3v5l2 2"></path>
+                <circle vector-effect="non-scaling-stroke" cx="8" cy="8" r="7.5"></circle>
+              </g>
+            </svg>
+            <div class="ap:flex ap:w-full ap:flex-wrap ap:items-center">
+              <span class="ap:text-base ap:tracking-wide ap:leading-normal ap:min-w-0 ap:flex-1 ap:break-words">
+                100K free monthly delivery minutes
+              </span>
+            </div>
+          </li>
+
+          <li class="ap:flex ap:items-center ap:gap-2 ap:py-2">
+            <svg role="img" aria-describedby="_S_1q_" xmlns="http://www.w3.org/2000/svg" width="17" height="17"
+              fill="none" viewBox="0 0 17 17" class="ap:shrink-0 ap:w-4 ap:h-4">
+              <text class="ap:sr-only" font-size="0" id="_S_1q_" data-nosnippet="true">Star</text>
+              <path
+                d="m8.076.076.392 2.543C8.871 5.232 11.07 7.304 13.9 7.74l2.176.335-2.176.336c-2.831.437-5.029 2.509-5.432 5.122l-.392 2.542-.392-2.542c-.403-2.613-2.6-4.685-5.432-5.122L.076 8.076l2.176-.335c2.831-.437 5.029-2.51 5.432-5.122z"
+                class="ap:stroke-current" vector-effect="non-scaling-stroke"></path>
+            </svg>
+            <div class="ap:flex ap:w-full ap:flex-wrap ap:items-center">
+              <span class="ap:text-base ap:tracking-wide ap:leading-normal ap:min-w-0 ap:flex-1 ap:break-words">
+                100K free monthly Mux Robots units
+              </span>
+            </div>
+          </li>
+
+          <li class="ap:flex ap:items-center ap:gap-2 ap:py-2">
+            <svg role="img" aria-describedby="_S_23_" xmlns="http://www.w3.org/2000/svg" width="16" height="16"
+              fill="none" viewBox="0 0 16 16" class="ap:shrink-0 ap:w-4 ap:h-4">
+              <text class="ap:sr-only" font-size="0" id="_S_23_" data-nosnippet="true">Video File</text>
+              <path class="ap:stroke-current" vector-effect="non-scaling-stroke"
+                d="M4 4H1M.5.5h15v15H.5zM4 1v14M12 1v14M4 12H1M4 8H1M15 12h-3M15 8h-3M15 4h-3"></path>
+            </svg>
+            <div class="ap:flex ap:w-full ap:flex-wrap ap:items-center">
+              <span class="ap:text-base ap:tracking-wide ap:leading-normal ap:min-w-0 ap:flex-1 ap:break-words">
+                Up to 10 videos stored
+              </span>
+            </div>
+          </li>
+
+          <li class="ap:flex ap:items-center ap:gap-2 ap:py-2">
+            <svg role="img" aria-describedby="_S_25_" xmlns="http://www.w3.org/2000/svg" width="16" height="16"
+              fill="none" viewBox="0 0 16 16" class="ap:shrink-0 ap:w-4 ap:h-4">
+              <text class="ap:sr-only" font-size="0" id="_S_25_" data-nosnippet="true">Play</text>
+              <g class="ap:stroke-current">
+                <path vector-effect="non-scaling-stroke" d="M.5.5h15v15H.5z"></path>
+                <path vector-effect="non-scaling-stroke" d="M6 5v6l5-3-5-3z"></path>
+              </g>
+            </svg>
+            <div class="ap:flex ap:w-full ap:flex-wrap ap:items-center">
+              <span class="ap:text-base ap:tracking-wide ap:leading-normal ap:min-w-0 ap:flex-1 ap:break-words">
+                On-demand videos only
+              </span>
+            </div>
+          </li>
+        </ul>
+      </div>
+
+      <a data-analytics-selector="pricing-video-signup" class="ap:relative group/button ap:inline-block"
+        href="https://dashboard.mux.com/signup?type=video">
+        <span
+          class="ap-surface-subtle ap-bordered ap:min-h-10 ap:flex ap:items-center ap:justify-center ap:cursor-pointer ap:px-4 ap:py-2 ap:text-center ap:rounded ap:select-none">
+          <span class="ap:font-mono ap:text-sm ap:uppercase">Start for free</span>
+        </span>
+        <span
+          class="ap-surface-dark ap-bordered ap:absolute ap:inset-0 ap:min-h-10 ap:flex ap:items-center ap:justify-center ap:cursor-pointer ap:px-4 ap:py-2 ap:text-center ap:rounded ap:transition-transform ap:translate-y-0 group-hover/button:ap:-translate-y-1 group-focus-visible/button:ap:-translate-y-1 group-active/button:ap:translate-y-0"
+          aria-hidden="true">
+          <span class="ap:font-mono ap:text-sm ap:uppercase">Start for free</span>
+        </span>
+      </a>
+
+    </div>
+  </main>
+
+  <!-- Example portal container (works even if rendered outside .ap) -->
+  <div data-portal="ap">
+    <div class="ap-surface-dark ap-bordered ap:fixed ap:bottom-4 ap:right-4 ap:rounded ap:px-4 ap:py-2 ap:text-sm">
+      Portaled toast using <code>data-portal="ap"</code>
+    </div>
+  </div>
+
+</body>
+
+</html>

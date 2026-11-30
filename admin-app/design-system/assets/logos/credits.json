@@ -1,0 +1,14 @@
+{
+  "schema": "open-design.image-credits/v1",
+  "sourcePage": "https://mux.com/ai-sdk",
+  "section": "Trusted by top brands logo grid",
+  "note": "Official brand marks used as layout specimens in the design-system kit; not presented as product imagery.",
+  "images": [
+    { "file": "hubspot.svg", "alt": "HubSpot", "source": "https://cdn.sanity.io/images/2ejqxsnu/production/4757ee271d6a2e12ad8ba30aa942074b91519ed0-1915x543.svg" },
+    { "file": "patreon.svg", "alt": "Patreon", "source": "https://cdn.sanity.io/images/2ejqxsnu/production/1f4d576d59c2ea561b06f20d3f5f221d98fead26-1423x236.svg" },
+    { "file": "substack.svg", "alt": "Substack", "source": "https://cdn.sanity.io/images/2ejqxsnu/production/1d68b6ede8ba2833953d5258e78e817bfab2510d-2303x396.svg" },
+    { "file": "yelp.svg", "alt": "Yelp", "source": "https://cdn.sanity.io/images/2ejqxsnu/production/454c44f419e4f1856ebc18743433c6eefe6d7284-1000x385.svg" },
+    { "file": "uscreen.svg", "alt": "Uscreen", "source": "https://cdn.sanity.io/images/2ejqxsnu/production/72ac22718c91d7540ae7e2ae71b8a3f7eb57e0c4-881x154.svg" },
+    { "file": "ltk.svg", "alt": "LTK", "source": "https://cdn.sanity.io/images/2ejqxsnu/production/870155531f03fab95ae2a8d80a12830a651c6d30-70x25.svg" }
+  ]
+}

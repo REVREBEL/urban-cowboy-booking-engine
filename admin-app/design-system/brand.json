@@ -1,0 +1,142 @@
+{
+  "name": "Admin Portal Design System",
+  "tagline": "> Category: Brands",
+  "description": "> Category: Brands",
+  "sourceUrl": "designmd://admin-portal-design-system",
+  "seed": {
+    "fontSize": 16,
+    "controlHeight": 44
+  },
+  "logo": {
+    "primary": null,
+    "alternates": [],
+    "notes": "No logo supplied in pasted DESIGN.md."
+  },
+  "colors": [
+    {
+      "role": "background",
+      "hex": "#e2e4dd",
+      "oklch": "",
+      "name": "Canvas",
+      "usage": "page canvas"
+    },
+    {
+      "role": "foreground",
+      "hex": "#000000",
+      "oklch": "",
+      "name": "Foreground",
+      "usage": "body text and headings"
+    },
+    {
+      "role": "accent",
+      "hex": "#ffb200",
+      "oklch": "",
+      "name": "Accent",
+      "usage": "primary actions and emphasis"
+    },
+    {
+      "role": "surface",
+      "hex": "#ffffff",
+      "oklch": "",
+      "name": "Surface",
+      "usage": "cards and panels"
+    },
+    {
+      "role": "muted",
+      "hex": "#828c97",
+      "oklch": "",
+      "name": "Muted",
+      "usage": "secondary text and metadata"
+    },
+    {
+      "role": "border",
+      "hex": "#d0d2c8",
+      "oklch": "",
+      "name": "Border",
+      "usage": "rules and dividers"
+    },
+    {
+      "role": "accent-secondary",
+      "hex": "#ff6100",
+      "oklch": "",
+      "name": "Accent secondary",
+      "usage": "secondary actions and links"
+    }
+  ],
+  "typography": {
+    "display": {
+      "family": "SFMono",
+      "fallbacks": [
+        "system-ui",
+        "-apple-system",
+        "Segoe UI",
+        "Helvetica Neue",
+        "Arial",
+        "sans-serif"
+      ],
+      "weights": [
+        400,
+        700
+      ]
+    },
+    "body": {
+      "family": "SFMono",
+      "fallbacks": [
+        "system-ui",
+        "-apple-system",
+        "Segoe UI",
+        "Helvetica Neue",
+        "Arial",
+        "sans-serif"
+      ],
+      "weights": [
+        400,
+        700
+      ]
+    },
+    "mono": {
+      "family": "SFMono",
+      "fallbacks": [
+        "ui-monospace",
+        "SFMono-Regular",
+        "Menlo",
+        "monospace"
+      ],
+      "weights": [
+        400,
+        700
+      ]
+    }
+  },
+  "voice": {
+    "adjectives": [],
+    "tone": "> Category: Brands",
+    "messagingPillars": [
+      "> Category: Brands"
+    ],
+    "vocabulary": {
+      "use": [],
+      "avoid": []
+    }
+  },
+  "imagery": {
+    "style": "",
+    "subjects": [],
+    "treatment": "",
+    "avoid": [],
+    "samples": []
+  },
+  "layout": {
+    "radius": "8px",
+    "borderWeight": "1px",
+    "spacing": "8px baseline grid",
+    "postureRules": [
+      "Extracted source scale is 1.75rem (28px); card radius 28px, CTA pill radius 112px, CTA height 56px.",
+      "Marketing cards are uniform: 1px #828c97 border, 28px inline / 56px block padding, #ffffff surface, no shadow, 0px gap on a #e2e4dd gridded canvas.",
+      "Feature rows use a 1px solid #e2e4dd bottom rule with the last row rule removed.",
+      "CTA: full width, #ffb200 fill, #d99500 border, #111111 text, JetBrains Mono 14px uppercase, translateY(-5.25px) hover.",
+      "Motion uses cubic-bezier(0.7, 0, 0.3, 1); scale 0.15s, fade 0.2s, accordion 0.2s, CTA hover 0.12s.",
+      "Primary buttons use the .ap-mux-button recipe from assets/extracted-tokens.css: tokenized 56px pill, hover lift, focus ring, disabled state, and --sm/--lg modifiers."
+    ]
+  }
+}
