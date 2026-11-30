@@ -115,6 +115,11 @@
       "id": 23,
       "file": "0023_room_bed_types.sql",
       "sha256": "7e8344eb843029c04905ea307e88f7117d9b693624a09c09412dcd2e741084bb"
+    },
+    {
+      "id": 24,
+      "file": "0024_schema_metadata.sql",
+      "sha256": "bd4804a47256a38764407d7ba73163f5bbdb4662cac7da78fc9e5f0501733f6b"
     }
   ]
 }
