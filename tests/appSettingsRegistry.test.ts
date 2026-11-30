@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { DatabaseSync } from "node:sqlite";
 import { listAppSettings, resolveAppSetting, saveAppSetting } from "../worker/app-settings.ts";
+import { writableAppSetting } from "../src/dashboard/appSettingsPayload.ts";
 
 const read = (file: string) => readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
 const TENANT = "urban-cowboy";
@@ -73,6 +74,8 @@ test("setting targets, multi-location scope, and global transition are persisted
   assert.equal(content.items[0].targetTable, "room_types");
   assert.equal(content.items[0].targetId, "feature-1");
   assert.deepEqual(content.items[0].locationIds, [CATS]);
+  const fromList = writableAppSetting(content.items[0]);
+  assert.equal((await saveAppSetting(ctx(db, fromList), id, allow)).status, 200);
   const update = await saveAppSetting(ctx(db, { ...base, targetTable: "app_copy", targetId: "feature-3", locationIds: [CATS,DENVER] }), id, allow);
   assert.equal(update.status, 200);
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM app_setting_locations WHERE setting_id=?").get(id)?.n, 2);

@@ -1,6 +1,7 @@
 /** Manage tenant-scoped application settings independently of legacy site-settings revisions. */
 import { useCallback, useState } from "react";
 import type { DashboardApi } from "./api";
+import { writableAppSetting } from "./appSettingsPayload";
 import { EmptyPanel, ErrorPanel, LoadingPanel } from "./states";
 import { useDashboardResource } from "./useDashboardResource";
 
@@ -66,7 +67,7 @@ export function AppSettingsRegistryPanel({ api }: { api: DashboardApi }) {
     setFormError(null);
     try {
       const body = {
-        ...editing,
+        ...writableAppSetting(editing),
         defaultValue: decodeValue(defaultText, editing.valueType),
         value: valueText.trim() ? decodeValue(valueText, editing.valueType) : null,
         targetTable: editing.targetTable?.trim() || null,
