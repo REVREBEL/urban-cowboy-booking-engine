@@ -37,6 +37,7 @@ import {
 } from "./content-routes.ts";
 import { eventOccurrences, eventPreview, eventVenues } from "./events.ts";
 import { adminSiteSettingsRead, siteSettingsRead } from "./property-settings.ts";
+import { listAppSettings, saveAppSetting } from "./app-settings.ts";
 import { dashboardPageRequest, isAdminPageRoute } from "./admin-pages.ts";
 import {
   createEditorDraft,
@@ -129,6 +130,17 @@ async function handleRequest(request: Request, env: Env, ctx: ExecutionContext):
     if (url.pathname.match(/^\/api\/content\/site-settings\/?$/)) {
       if (request.method !== "GET") return json({ error: "not_found" }, 404);
       return siteSettingsRead({ request, env, waitUntil: (p) => ctx.waitUntil(p) });
+    }
+    // New Admin Portal registry; existing site-settings JSON stays live until cutover.
+    const registryItem = url.pathname.match(/^\/api\/admin\/app-settings\/([^/]+)\/?$/);
+    if (registryItem) {
+      if (request.method !== "PATCH") return json({ error: "not_found" }, 404);
+      return saveAppSetting({ request, env }, registryItem[1]);
+    }
+    if (url.pathname.match(/^\/api\/admin\/app-settings\/?$/)) {
+      if (request.method === "GET") return listAppSettings({ request, env });
+      if (request.method === "POST") return saveAppSetting({ request, env }, null);
+      return json({ error: "not_found" }, 404);
     }
     if (url.pathname.match(/^\/api\/admin\/site-settings\/?$/)) {
       if (request.method !== "GET") return json({ error: "not_found" }, 404);

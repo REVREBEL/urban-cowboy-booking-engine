@@ -5,6 +5,7 @@ import { createDashboardApi } from "./api";
 import { ConfigNeeded, FunnelPanel, Login, Splash } from "./Dashboard";
 import { EventsCalendarPanel } from "./EventsCalendarPanel";
 import { SiteSettingsPanel } from "./SiteSettingsPanel";
+import { AppSettingsRegistryPanel } from "./AppSettingsRegistryPanel";
 import { DashboardShell } from "./DashboardShell";
 import { navItemFor, routeFromHash, type DashboardRouteId } from "./navigation";
 import { PanelErrorBoundary } from "./PanelErrorBoundary";
@@ -59,7 +60,7 @@ export function DashboardApp() {
       <PanelErrorBoundary resetKey={route}>
         {route === "analytics" && <FunnelPanel />}
         {route === "events" && <EventsCalendarPanel api={api} />}
-        {route === "settings" && <SiteSettingsPanel api={api} />}
+        {route === "settings" && <div className="space-y-6"><AppSettingsRegistryPanel api={api} /><SiteSettingsPanel api={api} /></div>}
         {route === "rooms" && <RoomPhotosPanel api={api} />}
         {route === "hotspots" && <RoomHotspotsPanel api={api} />}
         {route === "amenities" && <RoomAmenitiesPanel api={api} />}

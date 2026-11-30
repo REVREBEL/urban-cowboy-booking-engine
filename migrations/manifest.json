@@ -140,6 +140,11 @@
       "id": 28,
       "file": "0028_content_item_wordsmith_metadata.sql",
       "sha256": "86fedcd13d6177cdef3fc554c5766bff8961c9e490b8bc62031e28f11512750d"
+    },
+    {
+      "id": 29,
+      "file": "0029_app_settings_registry.sql",
+      "sha256": "d6da724cf1a4d9c7f8b1eec5f8b3506a80506bfe06f46c2108d37bd8d879fac2"
     }
   ]
 }
