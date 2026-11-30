@@ -110,6 +110,11 @@
       "id": 22,
       "file": "0022_mews_mappings.sql",
       "sha256": "2bbce860d0729ef06b2b798c22fa67d35ddee27bdc3b081066fe3e943ea1e3a3"
+    },
+    {
+      "id": 23,
+      "file": "0023_room_bed_types.sql",
+      "sha256": "7e8344eb843029c04905ea307e88f7117d9b693624a09c09412dcd2e741084bb"
     }
   ]
 }
