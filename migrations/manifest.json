@@ -120,6 +120,21 @@
       "id": 24,
       "file": "0024_schema_metadata.sql",
       "sha256": "bd4804a47256a38764407d7ba73163f5bbdb4662cac7da78fc9e5f0501733f6b"
+    },
+    {
+      "id": 25,
+      "file": "0025_canonical_rates_extras.sql",
+      "sha256": "4fc9e8b0e4fc67cac9665266a54b8c2d57945af33c2256bca6fb5f0319084333"
+    },
+    {
+      "id": 26,
+      "file": "0026_canonical_amenities.sql",
+      "sha256": "4722e51f06abd228c6a92b7416597841374c8a4acd80cd045c135eefe3b6bf7d"
+    },
+    {
+      "id": 27,
+      "file": "0027_review_index_parity.sql",
+      "sha256": "1deefa417a777d5fff4fd2fdb3cbe4fc1f90d7dadd6f411f3b3d52a30a9c67a9"
     }
   ]
 }

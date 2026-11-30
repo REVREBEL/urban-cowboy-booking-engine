@@ -57,6 +57,19 @@ function makeDb() {
     INSERT INTO room_type_amenities (room_type_id, amenity_id, display_order, excluded) VALUES
       ('room-a','tub',0,0), ('room-a','speaker',1,1), ('room-b','tub',0,0);
   `);
+  // Promote pre-redesign fixture values to the canonical amenities columns.
+  db.exec(`
+    ALTER TABLE amenities ADD COLUMN short_name TEXT;
+    ALTER TABLE amenities ADD COLUMN short_description TEXT;
+    ALTER TABLE amenities ADD COLUMN long_description TEXT;
+    ALTER TABLE amenities ADD COLUMN active INTEGER;
+    ALTER TABLE amenities ADD COLUMN updated_at TEXT;
+    UPDATE amenities SET
+      short_name=(SELECT e.short_name FROM amenity_editorial e WHERE e.amenity_id=amenities.id),
+      short_description=(SELECT e.short_description FROM amenity_editorial e WHERE e.amenity_id=amenities.id),
+      long_description=(SELECT e.long_description FROM amenity_editorial e WHERE e.amenity_id=amenities.id),
+      active=COALESCE((SELECT e.active FROM amenity_editorial e WHERE e.amenity_id=amenities.id),1);
+  `);
   return db;
 }
 
@@ -195,7 +208,7 @@ test("amenity content publish updates canonical editorial, icon and snapshot", a
   const pub = await jsonBody(await publishEditorItem(writeCtx(db, {}), created.id, allowAdmin));
   assert.equal(pub.status, "published");
 
-  const editorial = db.prepare("SELECT short_name, short_description, long_description, active FROM amenity_editorial WHERE amenity_id='tub'").get() as any;
+  const editorial = db.prepare("SELECT short_name, short_description, long_description, active FROM amenities WHERE id='tub'").get() as any;
   assert.equal(editorial.short_name, "Bath");
   assert.equal(editorial.short_description, "New short");
   assert.equal(editorial.long_description, "New long");

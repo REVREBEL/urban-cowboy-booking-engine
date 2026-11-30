@@ -5,8 +5,8 @@ type Ctx = { request: Request; env: Env };
 
 const TABLES: Record<string, string> = {
   events: "events",
-  "add-ons": "add_ons",
-  offers: "offers",
+  "add-ons": "extras",
+  offers: "rates",
   upgrades: "upgrades",
 };
 
@@ -45,8 +45,8 @@ function makeList(table: string) {
 }
 
 export const eventsList = makeList("events");
-export const addOnsList = makeList("add_ons");
-export const offersList = makeList("offers");
+export const addOnsList = makeList("extras");
+export const offersList = makeList("rates");
 export const upgradesList = makeList("upgrades");
 
 export async function onRequestGetFactory(

@@ -279,7 +279,7 @@ const BUILDINGS_SELECT =
 const AMENITIES_SELECT =
   "SELECT id, tenant_id, name, image_name, image_path, sort_order, created_at FROM amenities";
 const ADD_ONS_SELECT =
-  "SELECT id, tenant_id, location_id, name, description, mews_product_id, icon_media_asset_id, quantity_cap, sort_order, status, created_at, updated_at FROM add_ons";
+  "SELECT e.id, e.tenant_id, NULL AS location_id, e.name, e.long_description AS description, e.mews_product_id, e.icon_media_asset_id, e.quantity_cap, e.sort_order, e.status, e.created_at, e.updated_at FROM extras e";
 
 /** Tenant-wide or location-scoped reads for the structured editorial tables. */
 export function listScopedRoomTypes(db: D1Database, scope: TenantScope): Promise<RoomTypeContract[]> {
@@ -320,7 +320,7 @@ export function listScopedAmenityEditorial(
 ): Promise<AmenityEditorialContract[]> {
   return allScoped(
     db,
-    "SELECT amenity_id, tenant_id, short_name, short_description, long_description, active, updated_at FROM amenity_editorial WHERE tenant_id = ?1",
+    "SELECT id AS amenity_id, tenant_id, short_name, short_description, long_description, active, COALESCE(updated_at, created_at) AS updated_at FROM amenities WHERE tenant_id = ?1",
     [scope.tenantId],
     amenityEditorialRowSchema,
   );
@@ -416,18 +416,17 @@ export function listRoomAmenityAssignmentsForTenant(
   tenantId: string,
   publishedOnly = false,
 ): Promise<RoomAmenityAssignmentRow[]> {
-  const activeClause = publishedOnly ? " AND (e.active IS NULL OR e.active = 1)" : "";
+  const activeClause = publishedOnly ? " AND (a.active IS NULL OR a.active = 1)" : "";
   return allScoped(
     db,
     `SELECT ra.room_type_id, a.id AS amenity_id, a.name, a.image_name, a.image_path, a.sort_order,
-            COALESCE(e.short_name, a.name) AS short_name,
-            e.short_description, e.long_description,
-            COALESCE(e.active, 1) AS active,
+            COALESCE(a.short_name, a.name) AS short_name,
+            a.short_description, a.long_description,
+            COALESCE(a.active, 1) AS active,
             ra.display_order, ra.excluded
        FROM room_type_amenities ra
        JOIN room_types rt ON rt.id = ra.room_type_id AND rt.tenant_id = ?1
        JOIN amenities a ON a.id = ra.amenity_id AND a.tenant_id = ?1
-       LEFT JOIN amenity_editorial e ON e.amenity_id = a.id AND e.tenant_id = ?1
       WHERE 1 = 1${activeClause}
       ORDER BY ra.room_type_id, ra.display_order, a.sort_order, a.id`,
     [tenantId],
@@ -447,18 +446,17 @@ export function listRoomAmenityAssignments(
   roomTypeId: string,
   publishedOnly = false,
 ): Promise<RoomAmenityAssignmentRow[]> {
-  const activeClause = publishedOnly ? " AND (e.active IS NULL OR e.active = 1)" : "";
+  const activeClause = publishedOnly ? " AND (a.active IS NULL OR a.active = 1)" : "";
   return allScoped(
     db,
     `SELECT ra.room_type_id, a.id AS amenity_id, a.name, a.image_name, a.image_path, a.sort_order,
-            COALESCE(e.short_name, a.name) AS short_name,
-            e.short_description, e.long_description,
-            COALESCE(e.active, 1) AS active,
+            COALESCE(a.short_name, a.name) AS short_name,
+            a.short_description, a.long_description,
+            COALESCE(a.active, 1) AS active,
             ra.display_order, ra.excluded
        FROM room_type_amenities ra
        JOIN room_types rt ON rt.id = ra.room_type_id AND rt.tenant_id = ?2
        JOIN amenities a ON a.id = ra.amenity_id AND a.tenant_id = ?2
-       LEFT JOIN amenity_editorial e ON e.amenity_id = a.id AND e.tenant_id = ?2
       WHERE ra.room_type_id = ?1${activeClause}
       ORDER BY ra.display_order, a.sort_order, a.id`,
     [roomTypeId, tenantId],
@@ -470,8 +468,11 @@ export function listScopedAddOns(db: D1Database, scope: TenantScope): Promise<Ad
   return allScoped(
     db,
     scope.locationId != null
-      ? `${ADD_ONS_SELECT} WHERE tenant_id = ?1 AND location_id = ?2 AND status = 'published' ORDER BY sort_order, id`
-      : `${ADD_ONS_SELECT} WHERE tenant_id = ?1 AND status = 'published' ORDER BY sort_order, id`,
+      ? `${ADD_ONS_SELECT} WHERE e.tenant_id = ?1 AND e.status = 'published'
+         AND (NOT EXISTS (SELECT 1 FROM location_extras le WHERE le.tenant_id=e.tenant_id AND le.extra_id=e.id)
+           OR EXISTS (SELECT 1 FROM location_extras le WHERE le.tenant_id=e.tenant_id AND le.extra_id=e.id AND le.location_id=?2))
+         ORDER BY e.sort_order, e.id`
+      : `${ADD_ONS_SELECT} WHERE e.tenant_id = ?1 AND e.status = 'published' ORDER BY e.sort_order, e.id`,
     scope.locationId != null ? [scope.tenantId, scope.locationId] : [scope.tenantId],
     addOnRowSchema,
   );

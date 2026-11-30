@@ -120,7 +120,20 @@ function checkApply(migrations) {
   const db = new DatabaseSync(":memory:");
   try {
     db.exec("PRAGMA foreign_keys = ON");
-    for (const migration of migrations) db.exec(migration.sql);
+    for (const migration of migrations) {
+      if (/^-- d1-migration: transaction-required$/m.test(migration.sql)) {
+        db.exec("BEGIN IMMEDIATE");
+        try {
+          db.exec(migration.sql);
+          db.exec("COMMIT");
+        } catch (error) {
+          db.exec("ROLLBACK");
+          throw error;
+        }
+      } else {
+        db.exec(migration.sql);
+      }
+    }
     // Migrations that add SQLite columns are applied once by the D1 ledger.
     // Recheck idempotency of other migrations unless explicitly marked.
     for (const migration of migrations) {
