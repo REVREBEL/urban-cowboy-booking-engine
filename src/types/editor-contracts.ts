@@ -81,6 +81,8 @@ export const createDraftSchema = z.object({
   kind: z.enum(EDITOR_KINDS),
   slug: z.string().min(1).max(200),
   locationId: z.string().min(1).nullable().optional(),
+  groupName: z.string().trim().min(1).max(120).nullable().optional(),
+  portalName: z.string().trim().min(1).max(200).nullable().optional(),
   payload: draftPayloadSchema,
 });
 export type CreateDraftInput = z.infer<typeof createDraftSchema>;
@@ -91,6 +93,13 @@ export const saveDraftSchema = z.object({
   expectedRevisionId: z.string().min(1),
 });
 export type SaveDraftInput = z.infer<typeof saveDraftSchema>;
+
+/** Editable organization metadata, separate from publishable revision content. */
+export const contentItemMetadataSchema = z.object({
+  groupName: z.string().trim().min(1).max(120).nullable(),
+  portalName: z.string().trim().min(1).max(200).nullable(),
+}).strict();
+
 
 export const publishSchema = z.object({
   revisionId: z.string().min(1).optional(),
