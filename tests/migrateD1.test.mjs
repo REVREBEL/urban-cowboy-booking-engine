@@ -115,11 +115,34 @@ test("redesign migrates seeded data while retaining existing readers and relatio
       SELECT 'test-extra-content',tenant_id,'add_on',id,'published','test-extra-revision' FROM add_ons LIMIT 1;
       INSERT INTO content_revisions(id,content_item_id,revision,payload_json)
       VALUES ('test-extra-revision','test-extra-content',1,'{"imageUrl":"https://example.com/image.svg","itemName":"Example"}');`);
-    for (const name of paths.filter(n => n >= "0014_")) db.exec(readFileSync(join(root, "migrations", name), "utf8"));
+    for (const name of paths.filter(n => n >= "0014_")) {
+      const sql = readFileSync(join(root, "migrations", name), "utf8");
+      if (/^-- d1-migration: transaction-required$/m.test(sql)) {
+        db.exec("BEGIN IMMEDIATE");
+        try { db.exec(sql); db.exec("COMMIT"); }
+        catch (error) { db.exec("ROLLBACK"); throw error; }
+      } else db.exec(sql);
+    }
     const count = table => db.prepare(`SELECT count(*) AS n FROM ${table}`).get().n;
-    for (const [table,n] of Object.entries({ amenities:76, amenity_editorial:76, room_types:22, buildings:9, offers:8, rates:8, add_ons:9, extras:9, outlets:3, policies:4, rate_policies:4, room_type_reviews:11, content_sections:1, content_section_items:3 })) {
+    for (const [table,n] of Object.entries({ amenities:76, room_types:22, buildings:9, rates:8, extras:9, outlets:3, policies:4, rate_policies:4, room_type_reviews:11, content_sections:1, content_section_items:3 })) {
       assert.equal(count(table), n, table);
     }
+    for (const name of ["offers", "add_ons", "rate_content", "extra_content"]) {
+      assert.equal(db.prepare("SELECT type FROM sqlite_master WHERE name=?").get(name), undefined, name);
+    }
+    for (const name of ["rates", "extras"]) {
+      assert.equal(db.prepare("SELECT type FROM sqlite_master WHERE name=?").get(name)?.type, "table", name);
+    }
+    for (const [name, parent] of [["rate_policies", "rates"], ["rate_card_configuration", "rates"], ["location_extras", "extras"]]) {
+      const parents = db.prepare(`PRAGMA foreign_key_list(${name})`).all().map((row) => row.table);
+      assert.ok(parents.includes(parent), `${name} references ${parent}`);
+    }
+    assert.equal(db.prepare("SELECT COUNT(*) AS n FROM rates WHERE eyebrow IS NOT NULL").get().n > 0, true);
+    assert.equal(db.prepare("SELECT COUNT(*) AS n FROM extras WHERE item_name IS NOT NULL").get().n > 0, true);
+    assert.equal(db.prepare("SELECT type FROM sqlite_master WHERE name='amenity_editorial'").get(), undefined);
+    const amenityFks = db.prepare("PRAGMA foreign_key_list(amenities)").all().map((r) => r.table);
+    assert.ok(amenityFks.includes("amenity_types"));
+    assert.ok(amenityFks.includes("amenity_categories"));
     assert.equal(db.prepare("SELECT count(*) AS n FROM room_types WHERE building_id IS NOT NULL").get().n,22);
     assert.equal(db.prepare("SELECT count(*) AS n FROM media_placements WHERE target_table='extras'").get().n,1);
     const media = db.prepare("SELECT media_asset_id FROM media_placements WHERE target_table='extras'").get().media_asset_id;

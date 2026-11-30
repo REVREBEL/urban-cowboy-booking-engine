@@ -80,6 +80,19 @@ function makeDb() {
       ('room-a','speaker',0,0), ('room-a','tub',1,1), ('room-a','hidden',2,0),
       ('room-b','tub',0,0);
   `);
+  // Promote pre-redesign fixture values to the canonical amenities columns.
+  db.exec(`
+    ALTER TABLE amenities ADD COLUMN short_name TEXT;
+    ALTER TABLE amenities ADD COLUMN short_description TEXT;
+    ALTER TABLE amenities ADD COLUMN long_description TEXT;
+    ALTER TABLE amenities ADD COLUMN active INTEGER;
+    ALTER TABLE amenities ADD COLUMN updated_at TEXT;
+    UPDATE amenities SET
+      short_name=(SELECT e.short_name FROM amenity_editorial e WHERE e.amenity_id=amenities.id),
+      short_description=(SELECT e.short_description FROM amenity_editorial e WHERE e.amenity_id=amenities.id),
+      long_description=(SELECT e.long_description FROM amenity_editorial e WHERE e.amenity_id=amenities.id),
+      active=COALESCE((SELECT e.active FROM amenity_editorial e WHERE e.amenity_id=amenities.id),1);
+  `);
   return db;
 }
 

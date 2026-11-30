@@ -19,8 +19,16 @@ const MIGRATIONS = readdirSync(new URL("migrations/", root))
 
 function applySchema(db: DatabaseSync, seed = true) {
   db.exec("PRAGMA foreign_keys = ON");
-  for (const file of MIGRATIONS) db.exec(read(`migrations/${file}`));
+  for (const file of MIGRATIONS.filter((f) => f < "0014_")) db.exec(read(`migrations/${file}`));
   if (seed) db.exec(read("seed.sql"));
+  for (const file of MIGRATIONS.filter((f) => f >= "0014_")) {
+    const sql = read(`migrations/${file}`);
+    if (/^-- d1-migration: transaction-required$/m.test(sql)) {
+      db.exec("BEGIN IMMEDIATE");
+      try { db.exec(sql); db.exec("COMMIT"); }
+      catch (error) { db.exec("ROLLBACK"); throw error; }
+    } else db.exec(sql);
+  }
 }
 
 test("all migrations plus seed reconcile with the production counts", () => {
@@ -30,9 +38,9 @@ test("all migrations plus seed reconcile with the production counts", () => {
   assert.equal(db.prepare("PRAGMA integrity_check").get().integrity_check, "ok");
   const expected: Record<string, number> = {
     tenants: 1, locations: 4, location_publication: 4, buildings: 9,
-    room_types: 22, room_type_publication: 22, amenities: 76, amenity_editorial: 76,
-    events: 8, offers: 8, add_ons: 9, room_type_amenities: 253,
-    rate_merchandising: 5, content_items: 25, content_revisions: 25,
+    room_types: 22, room_type_publication: 22, amenities: 76,
+    events: 8, rates: 8, extras: 9, room_type_amenities: 253,
+    rate_merchandising: 5, content_items: 28, content_revisions: 28,
   };
   for (const [table, count] of Object.entries(expected)) {
     assert.equal(
@@ -46,7 +54,7 @@ test("all migrations plus seed reconcile with the production counts", () => {
   assert.deepEqual(drafts.map((row) => row.room_type_id), ["6abd4a1debcab0ea7e461c9a"]);
   assert.equal(
     (db.prepare("SELECT COUNT(*) AS n FROM content_provenance").get() as { n: number }).n,
-    190,
+    193,
   );
   db.close();
 });

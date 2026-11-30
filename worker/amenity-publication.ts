@@ -3,7 +3,7 @@
  * canonical amenity tables, plus published snapshot refreshes.
  *
  * Editing always lands in content_revisions first. Only publish/rollback moves
- * values into `amenities`, `amenity_editorial` and `room_type_amenities`, so the
+ * values into `amenities` and `room_type_amenities`, so the
  * guest never observes a draft. These helpers are called from content-editor.ts
  * with prepared statements added to the same atomic D1 batch as the pointer
  * update; the snapshot refresh is best-effort and mirrors the existing editor.
@@ -60,19 +60,14 @@ export async function amenityWriteThrough(
     return {
       statements: [
         db.prepare(
-          `INSERT INTO amenity_editorial
-             (amenity_id, tenant_id, short_name, short_description, long_description, active, updated_at)
-           VALUES (?1, ?2, ?3, ?4, ?5, ?6, datetime('now'))
-           ON CONFLICT (amenity_id) DO UPDATE SET
-             short_name = excluded.short_name,
-             short_description = excluded.short_description,
-             long_description = excluded.long_description,
-             active = excluded.active,
-             updated_at = datetime('now')`,
-        ).bind(slug, tenantId, value.shortName, value.shortDescription, value.longDescription, value.active ? 1 : 0),
-        db.prepare(
-          "UPDATE amenities SET name = COALESCE(?1, name), image_name = ?2, image_path = ?3 WHERE id = ?4 AND tenant_id = ?5",
-        ).bind(value.name ?? null, value.imageName ?? null, value.imagePath ?? null, slug, tenantId),
+          `UPDATE amenities SET
+             short_name = ?3, short_description = ?4, long_description = ?5,
+             active = ?6, name = COALESCE(?7, name),
+             image_name = ?8, image_path = ?9, updated_at = datetime('now')
+           WHERE id = ?1 AND tenant_id = ?2`,
+        ).bind(slug, tenantId, value.shortName, value.shortDescription,
+               value.longDescription, value.active ? 1 : 0,
+               value.name ?? null, value.imageName ?? null, value.imagePath ?? null),
       ],
     };
   }

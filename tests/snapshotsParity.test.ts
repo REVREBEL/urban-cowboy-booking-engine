@@ -41,6 +41,26 @@ function makeDb() {
     "tests/fixtures/d1-contracts-fixture.sql",
     "tests/fixtures/snapshots-fixture.sql",
   ]) db.exec(read(file));
+  // Materialize the normalized Extras read model for this legacy test fixture.
+  db.exec(`
+    CREATE TABLE extras AS SELECT id,tenant_id,name,description AS long_description,
+      mews_product_id,icon_media_asset_id,quantity_cap,sort_order,status,
+      created_at,updated_at FROM add_ons;
+    CREATE TABLE location_extras (tenant_id TEXT NOT NULL, location_id TEXT NOT NULL, extra_id TEXT NOT NULL);
+  `);
+  // Promote pre-redesign fixture values to the canonical amenities columns.
+  db.exec(`
+    ALTER TABLE amenities ADD COLUMN short_name TEXT;
+    ALTER TABLE amenities ADD COLUMN short_description TEXT;
+    ALTER TABLE amenities ADD COLUMN long_description TEXT;
+    ALTER TABLE amenities ADD COLUMN active INTEGER;
+    ALTER TABLE amenities ADD COLUMN updated_at TEXT;
+    UPDATE amenities SET
+      short_name=(SELECT e.short_name FROM amenity_editorial e WHERE e.amenity_id=amenities.id),
+      short_description=(SELECT e.short_description FROM amenity_editorial e WHERE e.amenity_id=amenities.id),
+      long_description=(SELECT e.long_description FROM amenity_editorial e WHERE e.amenity_id=amenities.id),
+      active=COALESCE((SELECT e.active FROM amenity_editorial e WHERE e.amenity_id=amenities.id),1);
+  `);
   return db;
 }
 

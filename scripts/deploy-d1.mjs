@@ -66,6 +66,17 @@ if (!config.startsWith('account_id = "' + accountId + '"\n') ||
     !config.includes('database_id = "' + D1_TARGET.databaseId + '"')) {
   fail("Rendered Wrangler config does not match approved Cloudflare account/D1 database");
 }
+// This legacy Webflow seed targets offers/add_ons/amenity_editorial. Once
+// canonical consolidation is applied, only use the guarded migration runner.
+// Stop before backing up or importing anything into an incompatible schema.
+const schemaCheck = run(cli, [
+  "d1", "execute", dbName, "--remote", "--config", configPath,
+  "--command", "SELECT type FROM sqlite_master WHERE name='rates'", "--json",
+], { env, capture: true });
+if (/"type"\s*:\s*"table"/.test(schemaCheck)) {
+  fail("Canonical rates table detected; legacy deploy:d1 seed is incompatible. Use d1:migrate:remote and the canonical CMS ingestion workflow.");
+}
+
 const seed = readFileSync(seedPath, "utf8");
 if (!seed.includes("ON CONFLICT") || seed.includes("placeholder-media")) {
   fail("Seed is not the reviewed idempotent import or includes invalid media IDs");
