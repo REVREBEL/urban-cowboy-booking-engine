@@ -145,6 +145,16 @@
       "id": 29,
       "file": "0029_app_settings_registry.sql",
       "sha256": "d6da724cf1a4d9c7f8b1eec5f8b3506a80506bfe06f46c2108d37bd8d879fac2"
+    },
+    {
+      "id": 30,
+      "file": "0030_icon_amenities_registry.sql",
+      "sha256": "7c7fdd312d36178386dae28c63f1a62476432582b23d054cf93f30bcecbfd037"
+    },
+    {
+      "id": 31,
+      "file": "0031_users.sql",
+      "sha256": "0e695a73bc0cd847b80f5510b30002f5ebd0f397ac1ec6f6906caf0eb59a5ded"
     }
   ]
 }

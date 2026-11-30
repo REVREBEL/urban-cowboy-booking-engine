@@ -22,6 +22,7 @@ export const ROUTE_CAPABILITY: Readonly<Record<DashboardRouteId, AdminCapability
   rooms: "edit",
   hotspots: "edit",
   amenities: "edit",
+  icons: "edit",
   media: "read",
   rates: "read",
   policies: "read",

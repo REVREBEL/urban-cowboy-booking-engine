@@ -2,6 +2,8 @@
 export function cmsIconUrl(raw: unknown): string | null {
   if (typeof raw !== "string") return null;
   const path = raw.trim().replace(/^\/+/, "").replace(/^public\//i, "");
+  // Registry-backed SVGs are served by our own Worker with strict validation.
+  if (/^api\/icons\/[0-9a-f-]+\.svg(?:\?location=[a-z0-9_-]+)?$/i.test(path)) return `/${path}`;
   if (!/^assets\/icons\/[a-z0-9_-]+(?:\/[a-z0-9_-]+)*\.svg$/i.test(path)) return null;
   return `/${path}`;
 }

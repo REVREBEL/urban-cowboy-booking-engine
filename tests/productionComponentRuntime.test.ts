@@ -122,8 +122,21 @@ test("production component runtime fixtures render without browser errors", asyn
       await page.route("**/api/mews/hotel?*", (route) =>
         route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(hotelFixture) }),
       );
-      await page.route("**/api/content/locations?*", (route) =>
+      await page.route("**/api/content/locations*", (route) =>
         route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ locations: {} }) }),
+      );
+      // Standalone fixtures must not depend on a Worker running at localhost:8787.
+      await page.route("**/api/content/site-settings*", (route) =>
+        route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
+          source: "webflow", settings: {productionLayout:"card",demoLayout:"card",enableDemoEngine:false,
+            enableEventDatesQuickSelection:false,enableFeatureSection:false},
+        }) }),
+      );
+      await page.route("**/api/mews/geo*", (route) =>
+        route.fulfill({ status: 200, contentType: "application/json", body: "{}" }),
+      );
+      await page.route("**/api/mews/track*", (route) =>
+        route.fulfill({ status: 200, contentType: "application/json", body: "{}" }),
       );
 
       try {

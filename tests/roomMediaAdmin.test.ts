@@ -151,8 +151,8 @@ test("listRooms returns only rooms in the Worker-bound tenant, ordered", async (
   assert.equal(res.status, 200);
   const body = await jsonBody(res);
   assert.deepEqual(body.items, [
-    { id: "room-b", name: "Suite B", slug: "suite-b" },
-    { id: "room-a", name: "Suite A", slug: "suite-a" },
+    { id: "room-b", name: "Suite B", slug: "suite-b", locationId: null },
+    { id: "room-a", name: "Suite A", slug: "suite-a", locationId: null },
   ]);
   assert.equal(body.items.some((room: any) => room.id === "room-other"), false);
 });

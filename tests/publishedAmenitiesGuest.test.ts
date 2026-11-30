@@ -93,6 +93,11 @@ function makeDb() {
       long_description=(SELECT e.long_description FROM amenity_editorial e WHERE e.amenity_id=amenities.id),
       active=COALESCE((SELECT e.active FROM amenity_editorial e WHERE e.amenity_id=amenities.id),1);
   `);
+  // This fixture selects legacy migrations; mirror the canonical post-0030 table name.
+  db.exec("ALTER TABLE amenities RENAME TO amenities_features");
+  db.exec("ALTER TABLE amenities_features ADD COLUMN is_global INTEGER NOT NULL DEFAULT 1");
+  db.exec("ALTER TABLE amenities_features ADD COLUMN icon_id TEXT");
+  db.exec("CREATE TABLE amenity_feature_locations(tenant_id TEXT,amenities_features_id TEXT,location_id TEXT,enabled INTEGER DEFAULT 1)");
   return db;
 }
 
@@ -195,7 +200,7 @@ test("restricted amenities rejoin the general list when tagged on a room photo",
 
 test("valid icon name resolves to a site-local asset when the path is blank", async () => {
   const db = makeDb();
-  db.prepare("UPDATE amenities SET image_path = NULL, image_name = 'marshall_speaker.svg' WHERE id = 'speaker'").run();
+  db.prepare("UPDATE amenities_features SET image_path = NULL, image_name = 'marshall_speaker.svg' WHERE id = 'speaker'").run();
   await publish(db);
   const result = await applyPublishedAmenities(
     { DB: d1(db), TENANT_ID: TENANT } as any, TENANT, payload(),

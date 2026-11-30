@@ -302,7 +302,7 @@ export async function listRoomHotspots(
         ORDER BY media_asset_id, display_order, id`,
     ).bind(tenant, roomId).all(),
     db.prepare(
-      `SELECT a.id, a.name FROM amenities a
+      `SELECT a.id, a.name FROM amenities_features a
         JOIN room_type_amenities rta ON rta.amenity_id = a.id
         JOIN room_types rt ON rt.id = rta.room_type_id AND rt.tenant_id = ?2
        WHERE rta.room_type_id = ?1 AND a.tenant_id = ?2 AND rta.excluded = 0
@@ -355,7 +355,7 @@ export async function createRoomHotspot(
   if (!version) return json({ error: "version_not_found" }, 404, "no-store");
   const eligible = await db.prepare(
     `SELECT 1 FROM room_type_amenities rta
-       JOIN amenities a ON a.id = rta.amenity_id AND a.tenant_id = ?3
+       JOIN amenities_features a ON a.id = rta.amenity_id AND a.tenant_id = ?3
        JOIN room_types rt ON rt.id = rta.room_type_id AND rt.tenant_id = ?3
       WHERE rta.room_type_id = ?1 AND rta.amenity_id = ?2 AND rta.excluded = 0`,
   ).bind(roomId, input.amenityId, tenant).first();
@@ -417,7 +417,7 @@ export async function updateRoomHotspot(
   if (input.amenityId && input.amenityId !== before.amenityId) {
     const eligible = await db.prepare(
       `SELECT 1 FROM room_type_amenities rta
-         JOIN amenities a ON a.id = rta.amenity_id AND a.tenant_id = ?3
+         JOIN amenities_features a ON a.id = rta.amenity_id AND a.tenant_id = ?3
          JOIN room_types rt ON rt.id = rta.room_type_id AND rt.tenant_id = ?3
         WHERE rta.room_type_id = ?1 AND rta.amenity_id = ?2 AND rta.excluded = 0`,
     ).bind(roomId, input.amenityId, tenant).first();

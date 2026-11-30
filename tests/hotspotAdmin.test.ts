@@ -73,6 +73,11 @@ function makeDb() {
       ('place-1','${TENANT}','media-1','room_types','room-a','gallery',1),
       ('place-2','${TENANT}','media-1','room_types','room-b','gallery',1);
   `);
+  // This fixture selects legacy migrations; mirror the canonical post-0030 table name.
+  db.exec("ALTER TABLE amenities RENAME TO amenities_features");
+  db.exec("ALTER TABLE amenities_features ADD COLUMN is_global INTEGER NOT NULL DEFAULT 1");
+  db.exec("ALTER TABLE amenities_features ADD COLUMN icon_id TEXT");
+  db.exec("CREATE TABLE amenity_feature_locations(tenant_id TEXT,amenities_features_id TEXT,location_id TEXT,enabled INTEGER DEFAULT 1)");
   return db;
 }
 

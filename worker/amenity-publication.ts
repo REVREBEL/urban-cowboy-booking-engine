@@ -53,14 +53,14 @@ export async function amenityWriteThrough(
     const parsed = amenityContentPayloadSchema.safeParse(payload);
     if (!parsed.success) return fail("invalid_amenity_content");
     const amenity = await db.prepare(
-      "SELECT id FROM amenities WHERE id = ?1 AND tenant_id = ?2",
+      "SELECT id FROM amenities_features WHERE id = ?1 AND tenant_id = ?2",
     ).bind(slug, tenantId).first();
     if (!amenity) return fail("amenity_not_found", 404);
     const value = parsed.data;
     return {
       statements: [
         db.prepare(
-          `UPDATE amenities SET
+          `UPDATE amenities_features SET
              short_name = ?3, short_description = ?4, long_description = ?5,
              active = ?6, name = COALESCE(?7, name),
              image_name = ?8, image_path = ?9, updated_at = datetime('now')
@@ -76,18 +76,27 @@ export async function amenityWriteThrough(
     const parsed = roomAmenitiesPayloadSchema.safeParse(payload);
     if (!parsed.success) return fail("invalid_room_amenities");
     const room = await db.prepare(
-      "SELECT id FROM room_types WHERE id = ?1 AND tenant_id = ?2",
+      "SELECT id,location_id FROM room_types WHERE id = ?1 AND tenant_id = ?2",
     ).bind(slug, tenantId).first();
     if (!room) return fail("room_not_found", 404);
+    const roomLocation = (room as {location_id?:string|null}).location_id ?? null;
 
     const ids = parsed.data.items.map((item) => item.amenityId);
     if (ids.length) {
       const placeholders = ids.map((_, index) => `?${index + 2}`).join(", ");
       const found = await db.prepare(
-        `SELECT id FROM amenities WHERE tenant_id = ?1 AND id IN (${placeholders})`,
-      ).bind(tenantId, ...ids).all();
+        `SELECT a.id FROM amenities_features a WHERE a.tenant_id = ?1 AND a.id IN (${placeholders})
+          AND (a.is_global=1 OR EXISTS(SELECT 1 FROM amenity_feature_locations f
+            WHERE f.tenant_id=a.tenant_id AND f.amenities_features_id=a.id
+            AND f.location_id=?${ids.length+2} AND f.enabled=1))`,
+      ).bind(tenantId, ...ids, roomLocation).all();
       const foundIds = new Set((found.results ?? []).map((row: any) => row.id as string));
-      if (foundIds.size !== ids.length) return fail("amenity_not_in_tenant");
+      if (foundIds.size !== ids.length) {
+        const allTenantRows = await db.prepare(`SELECT id FROM amenities_features
+          WHERE tenant_id=?1 AND id IN (${placeholders})`).bind(tenantId,...ids).all();
+        if ((allTenantRows.results??[]).length !== ids.length) return fail("amenity_not_in_tenant");
+        return fail("amenity_not_available_for_room");
+      }
     }
 
     const statements: D1PreparedStatement[] = [
