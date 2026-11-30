@@ -160,3 +160,18 @@ test("new amenities/features can be created and their icon upload linked automat
   }),admin)).status,409);
   db.close();
 });
+
+
+test("saving feature scope preserves retained location overrides and enabled state", async () => {
+  const db = makeDb();
+  const feature = (db.prepare("SELECT id FROM amenities_features WHERE tenant_id=? AND icon_id IS NULL LIMIT 1").get(TENANT) as any).id;
+  await updateFeatureScope(ctx(db, {isGlobal:false, locationIds:[CATS]}, "PATCH"), feature, admin);
+  db.prepare("UPDATE amenity_feature_locations SET enabled=0, overrides_json=? WHERE tenant_id=? AND amenities_features_id=? AND location_id=?").run(JSON.stringify({short_name:"Local"}), TENANT, feature, CATS);
+  const response = await updateFeatureScope(ctx(db, {isGlobal:false, locationIds:[CATS,DENVER]}, "PATCH"), feature, admin);
+  assert.equal(response.status, 200);
+  const row = db.prepare("SELECT enabled,overrides_json FROM amenity_feature_locations WHERE tenant_id=? AND amenities_features_id=? AND location_id=?").get(TENANT,feature,CATS) as any;
+  assert.equal(row.enabled, 0);
+  assert.deepEqual(JSON.parse(row.overrides_json), {short_name:"Local"});
+  assert.equal(db.prepare("SELECT count(*) AS n FROM amenity_feature_locations WHERE tenant_id=? AND amenities_features_id=?").get(TENANT,feature)?.n, 2);
+  db.close();
+});
