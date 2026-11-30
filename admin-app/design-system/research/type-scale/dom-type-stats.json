@@ -1,0 +1,28 @@
+{
+  "source": "pricing.html",
+  "method": "Count of opening tags whose class attribute contains the utility token (including responsive variants ending in :token).",
+  "byTag": {
+    "h1": { "text-3xl": 1, "text-4xl": 1, "text-5xl": 1, "text-6xl": 1, "font-display": 1, "font-normal": 1, "leading-heading": 1, "tracking-wide": 1, "uppercase": 1 },
+    "h2": { "text-sm": 1, "font-mono": 1, "font-normal": 6, "leading-mono": 1, "uppercase": 1, "text-2xl": 1, "text-3xl": 6, "font-body": 2, "font-display": 5, "font-bold": 2, "leading-heading": 2, "leading-heading-2": 5, "tracking-wide": 5, "normal-case": 6, "text-5xl": 4, "text-xl": 1 },
+    "h3": { "text-xl": 17, "text-3xl": 9, "font-body": 26, "font-bold": 24, "leading-heading": 20, "normal-case": 26, "font-normal": 2, "text-lg": 3, "text-base": 6, "leading-normal": 6, "tracking-wide": 6 },
+    "h4": { "text-xl": 1, "text-3xl": 1, "font-body": 6, "font-bold": 6, "leading-heading": 6, "normal-case": 6, "text-md": 5, "text-lg": 5 },
+    "h5": {},
+    "h6": {},
+    "p": { "text-base": 51, "font-body": 61, "font-normal": 49, "leading-normal": 61, "tracking-wide": 61, "normal-case": 61, "text-sm": 6, "text-md": 21, "font-bold": 12 },
+    "button": { "text-sm": 13, "font-mono": 13, "font-normal": 15, "leading-mono": 13, "uppercase": 13, "text-xs": 9, "normal-case": 6, "text-md": 3, "text-lg": 3, "font-body": 3, "font-bold": 1, "leading-heading-4": 3 },
+    "label": { "text-base": 1, "font-body": 1, "font-bold": 1, "leading-normal": 1, "tracking-wide": 1, "normal-case": 1 },
+    "a": { "normal-case": 80, "text-base": 4, "font-body": 4, "font-normal": 5, "leading-normal": 4, "tracking-wide": 4, "text-sm": 1, "font-mono": 1, "leading-mono": 1, "uppercase": 1 },
+    "span": { "text-base": 16, "font-body": 16, "font-normal": 49, "leading-normal": 16, "tracking-wide": 18, "normal-case": 36, "text-sm": 30, "font-mono": 31, "leading-mono": 31, "uppercase": 31, "text-xs": 1, "font-bold": 6, "text-3xl": 2, "text-5xl": 2, "font-display": 2, "leading-heading-2": 2 },
+    "dd": {},
+    "dt": {}
+  },
+  "elementCounts": { "h1": 1, "h2": 8, "h3": 31, "h4": 6, "h5": 0, "h6": 0, "p": 61, "button": 55, "label": 17, "a": 100 },
+  "representativeClassStrings": {
+    "h1": "font-display text-3xl tracking-wide sm:text-4xl md:text-5xl lg:text-6xl leading-heading font-normal uppercase",
+    "h2Section": "font-display text-3xl tracking-wide md:text-5xl leading-heading-2 font-normal normal-case",
+    "h3Card": "font-body text-xl md:text-3xl leading-heading font-bold normal-case",
+    "h4": "font-body leading-heading font-bold normal-case text-md sm:text-lg",
+    "p": "font-body text-base tracking-wide leading-normal font-normal normal-case",
+    "buttonCtaLabel": "font-mono text-sm leading-mono font-normal uppercase"
+  }
+}

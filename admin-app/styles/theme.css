@@ -49,6 +49,55 @@
     margin-inline: auto;
     padding-inline: var(--ap-gutter);
   }
+
+  /* Verified source tokens — mux.com/pricing (research: extracted-tokens.json) */
+  .ap,
+  [data-portal="ap"] {
+    --ap-scale-spacing: 28px;
+    --ap-scale-unit: 1.75rem;
+    --ap-spacing-half-px: 0.5px;
+    --ap-radius-1: var(--ap-scale-spacing);
+    --ap-radius-card: 28px;
+    --ap-grid-size: 56px;
+    --ap-grid-subdivision: 28px;
+
+    --ap-canvas-grid: url(data:image/svg+xml;base64,PHN2ZyB2aWV3Qm94PSIwIDAgNTYgNTYiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+CiAgPHBhdGggZD0iTTAgNTZWME0yOCA1NlYwTTU2IDU2VjBNNTYgMjhIME01NiAyOEgwTTU2IDBIME01NiA1NkgwIiBmaWxsPSJub25lIiBzdHJva2U9IiNlMmU0ZGQiIC8+Cjwvc3ZnPg==);
+    --ap-canvas-grid-deep: url(data:image/svg+xml;base64,PHN2ZyB2aWV3Qm94PSIwIDAgNTYgNTYiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+CiAgPHBhdGggZD0iTTAgNTZWME0yOCA1NlYwTTU2IDU2VjBNNTYgMjhIME01NiAyOEgwTTU2IDBIME01NiA1NkgwIiBmaWxsPSJub25lIiBzdHJva2U9IiNkMGQyYzgiIC8+Cjwvc3ZnPg==);
+    --ap-canvas-grid-white: url(data:image/svg+xml;base64,PHN2ZyB2aWV3Qm94PSIwIDAgNTYgNTYiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+CiAgPHBhdGggZD0iTTAgNTZWME0yOCA1NlYwTTU2IDU2VjBNNTYgMjhIME01NiAyOEgwTTU2IDBIME01NiA1NkgwIiBmaWxsPSJub25lIiBzdHJva2U9IiNmZmYiIC8+Cjwvc3ZnPg==);
+    --ap-canvas-grid-charcoal: url(data:image/svg+xml;base64,PHN2ZyB2aWV3Qm94PSIwIDAgNTYgNTYiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+PHBhdGggZD0iTTAgNTZWME0yOCA1NlYwTTU2IDU2VjBNNTYgMjhIME01NiAyOEgwTTU2IDBIME01NiA1NkgwIiBmaWxsPSJub25lIiBzdHJva2U9IiMyNDI2MjgiIC8+PC9zdmc+);
+
+    --ap-breakpoint-sm: 504px;
+    --ap-breakpoint-md: 784px;
+    --ap-breakpoint-lg: 1176px;
+    --ap-breakpoint-xl: 1456px;
+
+    --ap-motion-ease-in-out: cubic-bezier(0.7, 0, 0.3, 1);
+    --ap-motion-ease-out: cubic-bezier(0.2, 0.3, 0.65, 1);
+    --ap-motion-duration-scale: 0.15s;
+    --ap-motion-duration-fade: 0.2s;
+    --ap-motion-duration-accordion: 0.2s;
+    --ap-motion-duration-cta: 0.12s;
+    --ap-motion-button-throb: 0.5s ease-in-out 2;
+    --ap-cta-hover-lift: -5.25px;
+
+    --ap-card-radius: 28px;
+    --ap-card-border: 1px solid #828c97;
+    --ap-card-padding-inline: 28px;
+    --ap-card-padding-block: 56px;
+    --ap-card-background: #ffffff;
+    --ap-card-shadow: none;
+    --ap-card-gap: 0px;
+    --ap-divider: 1px solid #e2e4dd;
+    --ap-cta-height: 56px;
+    --ap-cta-border: #d99500;
+    --ap-cta-text: #111111;
+
+    --ap-form-control-height: 44px;
+    --ap-form-control-padding-inline: 14px;
+    --ap-form-gap: var(--ap-space-2);
+    --ap-focus-ring-width: 2px;
+    --ap-focus-ring-offset: 2px;
+  }
 }
 
 @theme inline {
@@ -74,10 +123,21 @@
   --color-ap-accent-link: var(--ap-accent-link);
   --color-ap-accent-focus: var(--ap-accent-focus);
 
+  --color-ap-color-canvas: var(--ap-color-canvas);
+  --color-ap-color-surface: var(--ap-color-surface);
+  --color-ap-color-foreground: var(--ap-color-foreground);
+  --color-ap-color-muted: var(--ap-color-muted);
+  --color-ap-color-border: var(--ap-color-border);
+  --color-ap-color-accent: var(--ap-color-accent);
+  --color-ap-color-accent-secondary: var(--ap-color-accent-secondary);
+  --color-ap-color-accent-dark: var(--ap-color-accent-dark);
+
   --font-ap-sans: var(--ap-font-sans);
   --font-ap-display: var(--ap-font-display);
+  --font-ap-body: var(--ap-font-body);
   --font-ap-mono: var(--ap-font-mono);
-
+  --font-weight-ap-regular: var(--ap-font-weight-regular);
+  --font-weight-ap-bold: var(--ap-font-weight-bold);
   --text-ap-xs: var(--ap-text-xs);
   --text-ap-sm: var(--ap-text-sm);
   --text-ap-base: var(--ap-text-base);
@@ -86,6 +146,19 @@
   --text-ap-xl: var(--ap-text-xl);
   --text-ap-2xl: var(--ap-text-2xl);
   --text-ap-3xl: var(--ap-text-3xl);
+  --text-ap-4xl: var(--ap-type-4xl);
+  --text-ap-5xl: var(--ap-type-5xl);
+  --text-ap-6xl: var(--ap-type-6xl);
+
+  --leading-ap-heading: var(--ap-leading-heading);
+  --leading-ap-heading-2: var(--ap-leading-heading-2);
+  --leading-ap-mono: var(--ap-leading-mono);
+  --leading-ap-normal: var(--ap-leading-normal);
+
+  --breakpoint-ap-sm: var(--ap-breakpoint-sm);
+  --breakpoint-ap-md: var(--ap-breakpoint-md);
+  --breakpoint-ap-lg: var(--ap-breakpoint-lg);
+  --breakpoint-ap-xl: var(--ap-breakpoint-xl);
 
   --spacing-ap-1: var(--ap-space-1);
   --spacing-ap-2: var(--ap-space-2);
@@ -104,8 +177,11 @@
   --radius-ap-sm: var(--ap-radius-sm);
   --radius-ap-md: var(--ap-radius-md);
   --radius-ap-lg: var(--ap-radius-lg);
+  --radius-ap-1: var(--ap-radius-1);
+  --radius-ap-card: var(--ap-radius-card);
   --radius-ap-pill: var(--ap-radius-pill);
   --radius-ap-full: var(--ap-radius-full);
 
   --ease-ap-out: var(--ap-ease-out);
+  --ease-ap-in-out: var(--ap-motion-ease-in-out);
 }

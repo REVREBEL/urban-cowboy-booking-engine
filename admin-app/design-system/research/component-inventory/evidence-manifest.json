@@ -1,0 +1,94 @@
+{
+  "operation": "extract_component_inventory",
+  "requestedTarget": {
+    "tab": "mux.com",
+    "url": "https://mux.com/pricing",
+    "projectId": "brand-admin-portal-design-system-0aafe6"
+  },
+  "evidenceBasis": {
+    "liveBrowserToolAvailable": false,
+    "liveTabConfirmed": false,
+    "liveTabNote": "No browser-automation tool mounted; tab state and getComputedStyle could not be read. Target identity confirmed from saved mirror title + og:url.",
+    "sourceMirror": "/Users/garystringham/github-revrebel/urban-cowboy-booking-engine/webflow_backend/mux/pricing.html",
+    "sourceMirrorBytes": 730053,
+    "compiledCssPrimary": "/Users/garystringham/github-revrebel/urban-cowboy-booking-engine/webflow_backend/mux/_next/static/immutable/chunks/37pyuc_dwm6w6.css",
+    "compiledCssReferenced": [
+      "0oe448f2cxpye.css",
+      "1894woaavr3-y.css",
+      "1bqfwb6wq7sjn.css",
+      "34rwq52225lgs.css",
+      "37pyuc_dwm6w6.css",
+      "3cufj_-fnmmsj.css",
+      "3p765pf_16knh.css"
+    ],
+    "verificationMethod": "Exact compiled CSS declarations + verbatim DOM class strings; no values inferred from utility class names."
+  },
+  "outputs": {
+    "inventory": "research/component-inventory/component-inventory.md",
+    "specimens": "research/component-inventory/specimens.html",
+    "domStats": "research/component-inventory/dom-stats.json",
+    "cleanBody": "research/component-inventory/body-clean.html",
+    "manifest": "research/component-inventory/evidence-manifest.json",
+    "screenshots": "unavailable — no browser tool"
+  },
+  "counts": {
+    "planCards_primaryRowSpan4": 3,
+    "planCardContainerClassInstances": 8,
+    "featureRows_lastBorderB0": 13,
+    "ctaAnchors_groupButton": 16,
+    "faqAccordionTriggers": 8,
+    "faqAccordionPanels": 12,
+    "faqChevrons": 8,
+    "tablists": 2,
+    "tabs": 7,
+    "tabpanels": 7,
+    "sliderThumbs": 3,
+    "ariaPressedToggles": 10,
+    "tables": 1,
+    "th": 9,
+    "td": 14,
+    "dt": 29,
+    "dd": 29,
+    "monoUppercaseBadges": 14,
+    "svgRoleImg": 74,
+    "srOnly": 189,
+    "sections": 13,
+    "headers": 7,
+    "footers": 1,
+    "uniqueClasses": 643,
+    "totalOpeningTags": 1614,
+    "repeatedExactClassStrings_gte3": 132
+  },
+  "keySelectors": {
+    "card": "div.rounded-1.overflow-hidden.border-ctx-gray.bg-white.relative.row-span-4.grid.auto-rows-auto.gap-1.px-1.py-2",
+    "sectionCanvas": "div.relative.-my-px.border-y.grid.bg-putty.border-ctx-gray.text-black.set-bg-ctx-putty",
+    "featureRow": "li.-my-px.flex.min-h-1.items-center.gap-0.5.border-putty.py-0.125.border-b.last:border-b-0",
+    "cta": "a.relative.group\\/button.inline-block > span + span.absolute.inset-0",
+    "accordionPanel": "div.overflow-hidden.data-state-open:animate-radix-accordion-content-down",
+    "tab": "button[role=tab]",
+    "slider": "span[role=slider]",
+    "tableCell": "td.relative.px-0.75.py-0.5.text-center"
+  },
+  "verifiedTokens": {
+    "spacing": "1.75rem (28px)",
+    "canvas": "#e2e4dd",
+    "surface": "#ffffff",
+    "border": "#828c97 (ctx-gray) / #d0d2c8 (putty-deep)",
+    "accentYellow": "#ffb200",
+    "accentYellowDark": "#bd8209",
+    "accentOrange": "#ff6100",
+    "fontBody": "Aeonik, Aeonik Fallback, Helvetica, sans-serif",
+    "fontDisplay": "Rotonto, Rotonto Fallback, Helvetica, sans-serif",
+    "fontMono": "JetBrains Mono, JetBrains Mono Fallback, monaco, monospace",
+    "easeEnergetic": "cubic-bezier(.7, 0, .3, 1)"
+  },
+  "unverified": [
+    "live tab URL/title confirmation via browser",
+    "screenshots / visual render",
+    "computed styles via window.getComputedStyle()",
+    "responsive breakpoint-resolved geometry",
+    "runtime context overrides of --mux-bg-ctx / --mux-border-ctx",
+    "active tab indicator color and width",
+    "canonical plan-card count (3 primary vs 4 headings incl. Enterprise)"
+  ]
+}

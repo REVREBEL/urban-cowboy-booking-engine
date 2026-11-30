@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mux /pricing — verified type scale specimen</title>
+<style>
+  :root{
+    --text-xs:.75rem; --text-sm:.875rem; --text-base:1rem; --text-md:1.125rem;
+    --text-lg:1.3125rem; --text-xl:1.5rem; --text-2xl:1.75rem; --text-3xl:2rem;
+    --text-4xl:2.25rem; --text-5xl:3.125rem; --text-6xl:4.125rem;
+    --leading-none:1; --leading-heading-sm:1.05; --leading-heading:1.15;
+    --leading-heading-2:1.2; --leading-heading-4:1.4; --leading-mono:1.2;
+    --leading-normal:1.5; --tracking-normal:0em; --tracking-wide:.02em;
+    --font-body:"Aeonik","Aeonik Fallback",Helvetica,sans-serif;
+    --font-display:"Rotonto","Rotonto Fallback",Helvetica,sans-serif;
+    --font-mono:"JetBrains Mono","JetBrains Mono Fallback",monaco,monospace;
+    --canvas:#e2e4dd; --surface:#fff; --ink:#000; --muted:#828c97; --line:#d0d2c8; --accent:#ffb200;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--canvas);color:var(--ink);font-family:var(--font-body);padding:48px 24px}
+  main{max-width:960px;margin:0 auto}
+  h1.doc{font-family:var(--font-mono);font-size:var(--text-sm);line-height:var(--leading-mono);text-transform:uppercase;letter-spacing:var(--tracking-wide);margin:0 0 8px}
+  .lede{font-size:var(--text-base);line-height:var(--leading-normal);max-width:65ch;margin:0 0 32px;color:var(--muted)}
+  section{background:var(--surface);border:1px solid var(--muted);padding:28px;margin-bottom:24px}
+  section > h2{font-family:var(--font-mono);font-size:var(--text-sm);line-height:var(--leading-mono);text-transform:uppercase;letter-spacing:var(--tracking-wide);margin:0 0 20px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+  .row{display:grid;grid-template-columns:96px 64px 64px 1fr;gap:12px;align-items:baseline;padding:10px 0;border-bottom:1px solid var(--canvas)}
+  .row:last-child{border-bottom:0}
+  .row .name{font-family:var(--font-mono);font-size:var(--text-sm);line-height:var(--leading-mono)}
+  .row .px,.row .ratio{font-family:var(--font-mono);font-size:var(--text-sm);line-height:var(--leading-mono);color:var(--muted)}
+  .sample{font-family:var(--font-body);white-space:nowrap}
+  .specimen{margin-top:20px;padding-top:20px;border-top:1px solid var(--line)}
+  .specimen h1{font-family:var(--font-display);font-size:var(--text-6xl);line-height:var(--leading-heading);font-weight:400;text-transform:uppercase;letter-spacing:var(--tracking-wide);margin:0 0 4px}
+  .specimen h1.sm{font-size:var(--text-3xl)}
+  .specimen h2{font-family:var(--font-display);font-size:var(--text-5xl);line-height:var(--leading-heading-2);font-weight:400;letter-spacing:var(--tracking-wide);margin:16px 0 4px}
+  .specimen h3{font-family:var(--font-body);font-size:var(--text-3xl);line-height:var(--leading-heading);font-weight:700;margin:16px 0 4px}
+  .specimen h4{font-family:var(--font-body);font-size:var(--text-lg);line-height:var(--leading-heading);font-weight:700;margin:16px 0 4px}
+  .specimen p{font-family:var(--font-body);font-size:var(--text-base);line-height:var(--leading-normal);max-width:65ch;margin:8px 0}
+  .cta{display:inline-flex;align-items:center;justify-content:center;min-height:56px;padding:14px 56px;background:var(--accent);border:1px solid var(--accent);border-radius:112px;font-family:var(--font-mono);font-size:var(--text-sm);line-height:var(--leading-mono);font-weight:400;text-transform:uppercase;color:var(--ink);margin-top:12px}
+  .note{font-family:var(--font-mono);font-size:var(--text-xs);line-height:var(--leading-mono);color:var(--muted);margin-top:12px}
+</style>
+</head>
+<body>
+<main>
+  <h1 class="doc">Verified type scale — mux.com/pricing</h1>
+  <p class="lede">Values resolved from the compiled CSS token block and utility rules of the saved pricing mirror. Pixel values assume a 16px root. This is a stepped scale, not a single modular ratio.</p>
+
+  <section>
+    <h2>Token steps</h2>
+    <div class="row"><span class="name">xs</span><span class="px">12px</span><span class="ratio">—</span><span class="sample" style="font-size:var(--text-xs)">The quick brown fox</span></div>
+    <div class="row"><span class="name">sm</span><span class="px">14px</span><span class="ratio">1.167</span><span class="sample" style="font-size:var(--text-sm)">The quick brown fox</span></div>
+    <div class="row"><span class="name">base</span><span class="px">16px</span><span class="ratio">1.143</span><span class="sample" style="font-size:var(--text-base)">The quick brown fox</span></div>
+    <div class="row"><span class="name">md</span><span class="px">18px</span><span class="ratio">1.125</span><span class="sample" style="font-size:var(--text-md)">The quick brown fox</span></div>
+    <div class="row"><span class="name">lg</span><span class="px">21px</span><span class="ratio">1.167</span><span class="sample" style="font-size:var(--text-lg)">The quick brown fox</span></div>
+    <div class="row"><span class="name">xl</span><span class="px">24px</span><span class="ratio">1.143</span><span class="sample" style="font-size:var(--text-xl)">The quick brown fox</span></div>
+    <div class="row"><span class="name">2xl</span><span class="px">28px</span><span class="ratio">1.167</span><span class="sample" style="font-size:var(--text-2xl)">The quick brown fox</span></div>
+    <div class="row"><span class="name">3xl</span><span class="px">32px</span><span class="ratio">1.143</span><span class="sample" style="font-size:var(--text-3xl)">The quick brown fox</span></div>
+    <div class="row"><span class="name">4xl</span><span class="px">36px</span><span class="ratio">1.125</span><span class="sample" style="font-size:var(--text-4xl)">The quick brown fox</span></div>
+    <div class="row"><span class="name">5xl</span><span class="px">50px</span><span class="ratio">1.389</span><span class="sample" style="font-size:var(--text-5xl)">Quick brown</span></div>
+    <div class="row"><span class="name">6xl</span><span class="px">66px</span><span class="ratio">1.320</span><span class="sample" style="font-size:var(--text-6xl)">Quick brown</span></div>
+  </section>
+
+  <section>
+    <h2>Effective element pairings</h2>
+    <div class="specimen">
+      <h1 class="sm">Smart video, surprisingly affordable</h1>
+      <p class="note">h1 base 32px → sm 36px → md 50px → lg 66px · Rotonto · 400 · 1.15 · uppercase · .02em</p>
+      <h2>Scalable and affordable</h2>
+      <p class="note">h2 section 32px → md 50px · Rotonto · 400 · 1.2 · .02em</p>
+      <h3>Free</h3>
+      <p class="note">h3 card 24px → md 32px · Aeonik · 700 · 1.15 · normal-case</p>
+      <h4>Base Pricing</h4>
+      <p class="note">h4 18px → sm 21px · Aeonik · 700 · 1.15</p>
+      <p>Kick off your video project. No credit card required to get started. Body copy is Aeonik 16px at 1.5 line-height with .02em tracking.</p>
+      <p class="note">p · Aeonik · 400 · 16px / 24px · .02em</p>
+      <span class="cta">Start for free</span>
+      <p class="note">CTA · JetBrains Mono · 14px / 16.8px · 400 · uppercase</p>
+    </div>
+  </section>
+</main>
+</body>
+</html>

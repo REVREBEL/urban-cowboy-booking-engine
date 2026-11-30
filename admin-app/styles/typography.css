@@ -29,4 +29,39 @@
     letter-spacing: var(--ap-tracking-base);
     color: var(--ap-text-primary);
   }
+
+  /* Verified source typography — mux.com/pricing (research: extracted-tokens.json) */
+  .ap,
+  [data-portal="ap"] {
+    --ap-font-display: "Rotonto", "Rotonto Fallback", Helvetica, sans-serif;
+    --ap-font-body: "Aeonik", "Aeonik Fallback", Helvetica, sans-serif;
+    --ap-font-mono: "JetBrainsMono", "JetBrainsMono Fallback", monaco, monospace;
+
+    --ap-font-weight-regular: 400;
+    --ap-font-weight-bold: 700;
+
+    --ap-type-xs: 12px;
+    --ap-type-sm: 14px;
+    --ap-type-base: 16px;
+    --ap-type-md: 18px;
+    --ap-type-lg: 21px;
+    --ap-type-xl: 24px;
+    --ap-type-2xl: 28px;
+    --ap-type-3xl: 32px;
+    --ap-type-4xl: 36px;
+    --ap-type-5xl: 50px;
+    --ap-type-6xl: 66px;
+
+    --ap-leading-none: 1;
+    --ap-leading-heading-sm: 1.05;
+    --ap-leading-heading: 1.15;
+    --ap-leading-heading-2: 1.2;
+    --ap-leading-heading-4: 1.4;
+    --ap-leading-mono: 1.2;
+    --ap-leading-code: 1.6;
+    --ap-leading-normal: 1.5;
+
+    --ap-tracking-normal: 0em;
+    --ap-tracking-wide: 0.02em;
+  }
 }

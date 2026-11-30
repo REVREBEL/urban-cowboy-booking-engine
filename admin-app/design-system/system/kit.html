@@ -1,0 +1,1329 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Admin Portal Design System - component kit</title>
+  <link rel="stylesheet" href="../assets/extracted-tokens.css">
+
+  <style>
+    :root {
+      --ap-color-primary: #ffb200;
+      --ap-color-primary-bg: #ffb200;
+      --ap-color-primary-bg-hover: #fff0a3;
+      --ap-color-primary-border:#d99000;
+      --ap-color-primary-border-hover:  #ffb200;
+      --ap-color-primary-hover: #ffc529;
+      --ap-color-primary-active: #d99000;
+      --ap-color-primary-text: #000000;
+      --ap-color-success: #64b537;
+      --ap-color-success-bg: #64b537;
+      --ap-color-success-border: #304d20;
+      --ap-color-success-hover: #87ca5c;
+      --ap-color-success-active: #518f2f;
+      --ap-color-warning: #fa50b5;
+      --ap-color-warning-bg: #fa50b5;
+      --ap-color-warning-border:#b14886;
+      --ap-color-warning-hover:#fb68ec;
+      --ap-color-warning-active: #b14886;
+      --ap-color-error: #ff4d4f;
+      --ap-color-error-bg: #ff4d4f;
+      --ap-color-error-border:#d9363d;
+      --ap-color-error-hover: #ff7875;
+      --ap-color-error-active: #d9363d;
+      --ap-color-info: #c0c2bc;
+      --ap-color-info-bg:#c0c2bc;
+      --ap-color-info-border:  #7c7d7a;
+      --ap-color-link: #ff6100;
+      --ap-color-link-hover: #ff8129;
+      --ap-color-link-active: #d94b00;
+      --ap-color-text: #1b1b1b;
+      --ap-color-text-secondary: #4f504d;
+      --ap-color-text-tertiary: #7c7d7a;
+      --ap-color-text-quaternary: #aaaba6;
+      --ap-color-fill: #c0c2bc;
+      --ap-color-fill-secondary: #d4d6d0;
+      --ap-color-fill-tertiary: #d9dbd4;
+      --ap-color-fill-quaternary: #dddfd9;
+      --ap-color-bg-layout: #d9dbd4;
+      --ap-color-bg-container: #e2e4dd;
+      --ap-color-bg-elevated: #e2e4dd;
+      --ap-color-border: #c0c2bc;
+      --ap-color-border-secondary: #d4d6d0;
+      --ap-radius-pill: 112px;
+      --ap-color-canvas: #e2e4dd;
+      --ap-color-surface: #ffffff;
+      --ap-color-foreground: #000000;
+      --ap-color-muted: #828c97;
+      --ap-color-border: #d0d2c8;
+      --ap-color-accent: #ffb200;
+      --ap-color-accent-secondary: #ff6100;
+      --ap-color-accent-dark: #bd8209;
+      --ap-color-putty-light: #f4f6f4;
+      --ap-color-putty-lighter: #fafaf9;
+      --ap-color-charcoal: #242628;
+      --ap-color-gray-dark: #565e67;
+      --ap-color-gray-text-dark: #adb9c6;
+      --ap-color-gray-underline: #707a85;
+
+      --ap-font-family: SFMono, system-ui, -apple-system, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans', sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
+      --ap-font-family-code: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, Courier, monospace;
+      --ap-font-size: 16px;
+      --ap-font-size-sm: 14px;
+      --ap-font-size-lg: 20px;
+      --ap-font-size-xl: 24px;
+      --ap-font-size-heading-1: 44px;
+      --ap-font-size-heading-2: 36px;
+      --ap-font-size-heading-3: 30px;
+      --ap-font-size-heading-4: 24px;
+      --ap-font-size-heading-5: 20px;
+      --ap-line-height: 1.5;
+      --ap-line-height-heading: 1.2222222222222223;
+      --ap-font-weight-strong: 600;
+      --ap-size-xxs: 4px;
+      --ap-size-xs: 8px;
+      --ap-size-sm: 12px;
+      --ap-size: 16px;
+      --ap-size-md: 20px;
+      --ap-size-lg: 24px;
+      --ap-size-xl: 32px;
+      --ap-size-xxl: 48px;
+      --ap-border-radius-xs: 3px;
+      --ap-border-radius-sm: 5px;
+      --ap-border-radius: 8px;
+      --ap-border-radius-lg: 10px;
+      --ap-line-width: 1px;
+      --ap-control-height-xs: 22px;
+      --ap-control-height-sm: 33px;
+      --ap-control-height: 44px;
+      --ap-control-height-lg: 55px;
+      --ap-motion-duration-fast: 0.1s;
+      --ap-motion-duration-mid: 0.2s;
+      --ap-motion-duration-slow: 0.3s;
+      --ap-motion-ease-in-out: cubic-bezier(0.645, 0.045, 0.355, 1);
+      --ap-motion-ease-out: cubic-bezier(0.215, 0.61, 0.355, 1);
+      --ap-primary-palette-1: #fffce6;
+      --ap-primary-palette-2: #fff0a3;
+      --ap-primary-palette-3: #ffe47a;
+      --ap-primary-palette-4: #ffd652;
+      --ap-primary-palette-5: #ffc529;
+      --ap-primary-palette-6: #ffb200;
+      --ap-primary-palette-7: #d99000;
+      --ap-primary-palette-8: #b37100;
+      --ap-primary-palette-9: #8c5400;
+      --ap-primary-palette-10: #663a00;
+      --ap-presets-red-1: #fff1f0;
+      --ap-presets-red-2: #ffcbc7;
+      --ap-presets-red-3: #ffa39e;
+      --ap-presets-red-4: #ff7775;
+      --ap-presets-red-5: #ff4d50;
+      --ap-presets-red-6: #f5222d;
+      --ap-presets-red-7: #cf1323;
+      --ap-presets-red-8: #a8071a;
+      --ap-presets-red-9: #820014;
+      --ap-presets-red-10: #5c0011;
+      --ap-presets-volcano-1: #fff2e8;
+      --ap-presets-volcano-2: #ffd8bf;
+      --ap-presets-volcano-3: #ffbb96;
+      --ap-presets-volcano-4: #ff9c6e;
+      --ap-presets-volcano-5: #ff7a45;
+      --ap-presets-volcano-6: #fa541c;
+      --ap-presets-volcano-7: #d4380d;
+      --ap-presets-volcano-8: #ad2202;
+      --ap-presets-volcano-9: #871500;
+      --ap-presets-volcano-10: #610c00;
+      --ap-presets-orange-1: #fff7e6;
+      --ap-presets-orange-2: #ffe7ba;
+      --ap-presets-orange-3: #ffd591;
+      --ap-presets-orange-4: #ffc069;
+      --ap-presets-orange-5: #ffa940;
+      --ap-presets-orange-6: #fa8c16;
+      --ap-presets-orange-7: #d46b08;
+      --ap-presets-orange-8: #ad4e00;
+      --ap-presets-orange-9: #873800;
+      --ap-presets-orange-10: #612500;
+      --ap-presets-gold-1: #fffbe6;
+      --ap-presets-gold-2: #fff1b8;
+      --ap-presets-gold-3: #ffe58f;
+      --ap-presets-gold-4: #ffd666;
+      --ap-presets-gold-5: #ffc53d;
+      --ap-presets-gold-6: #faad14;
+      --ap-presets-gold-7: #d48806;
+      --ap-presets-gold-8: #ad6800;
+      --ap-presets-gold-9: #874c00;
+      --ap-presets-gold-10: #613400;
+      --ap-presets-yellow-1: #feffe6;
+      --ap-presets-yellow-2: #ffffb8;
+      --ap-presets-yellow-3: #fffb8f;
+      --ap-presets-yellow-4: #fff566;
+      --ap-presets-yellow-5: #ffeb3d;
+      --ap-presets-yellow-6: #fadb14;
+      --ap-presets-yellow-7: #d4b106;
+      --ap-presets-yellow-8: #ad8a00;
+      --ap-presets-yellow-9: #876700;
+      --ap-presets-yellow-10: #614700;
+      --ap-presets-lime-1: #fcffe6;
+      --ap-presets-lime-2: #f4ffb8;
+      --ap-presets-lime-3: #eaff8f;
+      --ap-presets-lime-4: #d3f261;
+      --ap-presets-lime-5: #bae637;
+      --ap-presets-lime-6: #a0d911;
+      --ap-presets-lime-7: #7bb305;
+      --ap-presets-lime-8: #5b8c00;
+      --ap-presets-lime-9: #3f6600;
+      --ap-presets-lime-10: #254000;
+      --ap-presets-green-1: #f6ffed;
+      --ap-presets-green-2: #d9f7be;
+      --ap-presets-green-3: #b6eb8f;
+      --ap-presets-green-4: #94de64;
+      --ap-presets-green-5: #72d13d;
+      --ap-presets-green-6: #52c41a;
+      --ap-presets-green-7: #389e0d;
+      --ap-presets-green-8: #227804;
+      --ap-presets-green-9: #135200;
+      --ap-presets-green-10: #092b00;
+      --ap-presets-cyan-1: #e6fffb;
+      --ap-presets-cyan-2: #b5f5ec;
+      --ap-presets-cyan-3: #87e8de;
+      --ap-presets-cyan-4: #5cdbd3;
+      --ap-presets-cyan-5: #36cfc9;
+      --ap-presets-cyan-6: #13c2c2;
+      --ap-presets-cyan-7: #08979c;
+      --ap-presets-cyan-8: #006d75;
+      --ap-presets-cyan-9: #00474f;
+      --ap-presets-cyan-10: #002329;
+      --ap-presets-blue-1: #e6f4ff;
+      --ap-presets-blue-2: #bae0ff;
+      --ap-presets-blue-3: #91caff;
+      --ap-presets-blue-4: #69b1ff;
+      --ap-presets-blue-5: #4096ff;
+      --ap-presets-blue-6: #1677ff;
+      --ap-presets-blue-7: #0958d9;
+      --ap-presets-blue-8: #003eb3;
+      --ap-presets-blue-9: #002c8c;
+      --ap-presets-blue-10: #001d66;
+      --ap-presets-geekblue-1: #f0f5ff;
+      --ap-presets-geekblue-2: #d6e4ff;
+      --ap-presets-geekblue-3: #adc6ff;
+      --ap-presets-geekblue-4: #85a5ff;
+      --ap-presets-geekblue-5: #597df7;
+      --ap-presets-geekblue-6: #2f54eb;
+      --ap-presets-geekblue-7: #1d39c4;
+      --ap-presets-geekblue-8: #10229e;
+      --ap-presets-geekblue-9: #061178;
+      --ap-presets-geekblue-10: #030852;
+      --ap-presets-purple-1: #f9f0ff;
+      --ap-presets-purple-2: #efdbff;
+      --ap-presets-purple-3: #d4adf7;
+      --ap-presets-purple-4: #b37feb;
+      --ap-presets-purple-5: #9254de;
+      --ap-presets-purple-6: #722ed1;
+      --ap-presets-purple-7: #531dab;
+      --ap-presets-purple-8: #391085;
+      --ap-presets-purple-9: #22075e;
+      --ap-presets-purple-10: #120338;
+      --ap-presets-magenta-1: #fff0f6;
+      --ap-presets-magenta-2: #ffd6e7;
+      --ap-presets-magenta-3: #ffadd2;
+      --ap-presets-magenta-4: #ff85bf;
+      --ap-presets-magenta-5: #f759aa;
+      --ap-presets-magenta-6: #eb2f96;
+      --ap-presets-magenta-7: #c41d7e;
+      --ap-presets-magenta-8: #9e1067;
+      --ap-presets-magenta-9: #780650;
+      --ap-presets-magenta-10: #520339;
+      --ap-presets-grey-1: #a6a6a6;
+      --ap-presets-grey-2: #999999;
+      --ap-presets-grey-3: #8c8c8c;
+      --ap-presets-grey-4: #808080;
+      --ap-presets-grey-5: #737373;
+      --ap-presets-grey-6: #666666;
+      --ap-presets-grey-7: #404040;
+      --ap-presets-grey-8: #1a1a1a;
+      --ap-presets-grey-9: #000000;
+      --ap-presets-grey-10: #000000;
+    }
+
+    * {
+      box-sizing: border-box
+    }
+
+    html,
+    body {
+      margin: 0;
+      padding: 0
+    }
+
+    body {
+      font-family: var(--ap-font-family);
+      font-size: var(--ap-font-size);
+      line-height: var(--ap-line-height);
+      color: var(--ap-color-text);
+      background: var(--ap-color-bg-layout);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    h1,
+    h2,
+    h3 {
+      font-family: SFMono, system-ui, -apple-system, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif, var(--ap-font-family)
+    }
+
+    a {
+      color: inherit
+    }
+
+    a[role="button"] {
+      transition: filter .15s ease, transform .15s ease
+    }
+
+    a[role="button"]:hover {
+      filter: brightness(1.07)
+    }
+
+    a[role="button"]:active {
+      filter: brightness(.95);
+      transform: translateY(0.5px)
+    }
+
+    input:focus,
+    textarea:focus,
+    select:focus {
+      border-color: var(--ap-color-primary) !important;
+      box-shadow: 0 0 0 3px var(--ap-color-primary-bg);
+      outline: none
+    }
+
+    details.kit-acc>summary {
+      list-style: none;
+      cursor: pointer
+    }
+
+    details.kit-acc>summary::-webkit-details-marker {
+      display: none
+    }
+
+    details.kit-acc .kit-acc-icon {
+      transition: transform .18s ease
+    }
+
+    details.kit-acc[open] .kit-acc-icon {
+      transform: rotate(45deg)
+    }
+
+    .wrap {
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: var(--ap-size-xxl) var(--ap-size-lg)
+    }
+
+    .panel {
+      background: var(--ap-color-bg-container);
+      border: var(--ap-line-width) solid var(--ap-color-border-secondary);
+      border-radius: var(--ap-border-radius-lg);
+      padding: var(--ap-size-xl);
+      margin-bottom: var(--ap-size-xl);
+    }
+  </style>
+</head>
+
+<body>
+  <div class="wrap">
+    <header style="margin-bottom:var(--ap-size-xxl)">
+      <div
+        style="display:inline-flex;align-items:center;gap:var(--ap-size-xs);padding:var(--ap-size-xxs) var(--ap-size-sm);border-radius:var(--ap-border-radius);background:var(--ap-color-primary-bg);color:var(--ap-color-primary);font-size:var(--ap-font-size-sm);font-weight:var(--ap-font-weight-strong)">
+        Admin Portal Design System · default theme</div>
+      <h1
+        style="margin:var(--ap-size) 0 var(--ap-size-xxs);font-size:var(--ap-font-size-heading-1);font-weight:var(--ap-font-weight-strong);line-height:var(--ap-line-height-heading);color:var(--ap-color-text)">
+        Admin Portal Design System - component kit</h1>
+      <p style="margin:0;max-width:60ch;font-size:var(--ap-font-size-lg);color:var(--ap-color-text-secondary)">
+        Every component below is colored only by <code style="font-family:var(--ap-font-family-code)">var(--ap-*)</code>
+        custom properties derived from one
+        seed.</p>
+    </header>
+
+    <div class="panel">
+      <section style="margin-bottom:var(--ap-size-xxl)">
+        <h2
+          style="margin:0;font-size:var(--ap-font-size-heading-4);font-weight:var(--ap-font-weight-strong);line-height:var(--ap-line-height-heading);color:var(--ap-color-text)">
+          Buttons</h2>
+        <p
+          style="margin:var(--ap-size-xxs) 0 var(--ap-size-lg);font-size:var(--ap-font-size);color:var(--ap-color-text-tertiary)">
+          Five types across three sizes.</p>
+        <div style="display:flex;flex-wrap:wrap;gap:var(--ap-size);align-items:center">
+          <a role="button" tabindex="0" class="ap-mux-button">Primary</a>
+          <a role="button" tabindex="0"
+            style="display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;cursor:pointer;white-space:nowrap;user-select:none;font-family:var(--ap-font-family);font-weight:var(--ap-font-weight-strong);line-height:1;text-decoration:none;transition:all var(--ap-motion-duration-mid) var(--ap-motion-ease-in-out);height:var(--ap-control-height);padding:0 var(--ap-size);font-size:var(--ap-font-size);border-radius:var(--ap-radius-pill);border:var(--ap-line-width) solid transparent;background:var(--ap-color-bg-container);color:var(--ap-color-text);border-color:var(--ap-color-border)">Default</a>
+          <a role="button" tabindex="0"
+            style="display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;cursor:pointer;white-space:nowrap;user-select:none;font-family:var(--ap-font-family);font-weight:var(--ap-font-weight-strong);line-height:1;text-decoration:none;transition:all var(--ap-motion-duration-mid) var(--ap-motion-ease-in-out);height:var(--ap-control-height);padding:0 var(--ap-size);font-size:var(--ap-font-size);border-radius:var(--ap-radius-pill);border:var(--ap-line-width) solid transparent;background:var(--ap-color-bg-container);color:var(--ap-color-text);border-color:var(--ap-color-border);border-style:dashed">Dashed</a>
+          <a role="button" tabindex="0"
+            style="display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;cursor:pointer;white-space:nowrap;user-select:none;font-family:var(--ap-font-family);font-weight:var(--ap-font-weight-strong);line-height:1;text-decoration:none;transition:all var(--ap-motion-duration-mid) var(--ap-motion-ease-in-out);height:var(--ap-control-height);padding:0 var(--ap-size);font-size:var(--ap-font-size);border-radius:var(--ap-radius-pill);border:var(--ap-line-width) solid transparent;background:transparent;color:var(--ap-color-text);border-color:transparent">Text</a>
+          <a role="button" tabindex="0"
+            style="display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;cursor:pointer;white-space:nowrap;user-select:none;font-family:var(--ap-font-family);font-weight:var(--ap-font-weight-strong);line-height:1;text-decoration:none;transition:all var(--ap-motion-duration-mid) var(--ap-motion-ease-in-out);height:var(--ap-control-height);padding:0 var(--ap-size);font-size:var(--ap-font-size);border-radius:var(--ap-radius-pill);border:var(--ap-line-width) solid transparent;background:transparent;color:var(--ap-color-link);border-color:transparent">Link</a>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:var(--ap-size);align-items:center;margin-top:var(--ap-size)">
+          <a role="button" tabindex="0" class="ap-mux-button ap-mux-button--sm">Small</a>
+          <a role="button" tabindex="0" class="ap-mux-button">Medium</a>
+          <a role="button" tabindex="0" class="ap-mux-button ap-mux-button--lg">Large</a>
+        </div>
+      </section>
+    </div>
+    <div class="panel">
+      <section style="margin-bottom:var(--ap-size-xxl)">
+        <h2
+          style="margin:0;font-size:var(--ap-font-size-heading-4);font-weight:var(--ap-font-weight-strong);line-height:var(--ap-line-height-heading);color:var(--ap-color-text)">
+          Form controls</h2>
+        <p
+          style="margin:var(--ap-size-xxs) 0 var(--ap-size-lg);font-size:var(--ap-font-size);color:var(--ap-color-text-tertiary)">
+          Inputs, selects, textareas, checkboxes and switches share control height, radius and focus ring.</p>
+        <div
+          style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:var(--ap-size-lg);max-width:1240px">
+          <div><label
+              style="display:block;margin-bottom:var(--ap-size-xxs);font-family:var(--ap-font-family);font-size:var(--ap-font-size-sm);color:var(--ap-color-text-secondary)">Email</label><input
+              type="text" placeholder="you@example.com"
+              style="box-sizing:border-box;width:100%;height:var(--ap-control-height);padding:0 var(--ap-size-sm);font-family:var(--ap-font-family);font-size:var(--ap-font-size);line-height:var(--ap-line-height);color:var(--ap-color-text);background:var(--ap-color-bg-container);border:var(--ap-line-width) solid var(--ap-color-border);border-radius:var(--ap-border-radius);outline:none;transition:border-color var(--ap-motion-duration-mid) var(--ap-motion-ease-in-out)">
+          </div>
+          <div><label
+              style="display:block;margin-bottom:var(--ap-size-xxs);font-family:var(--ap-font-family);font-size:var(--ap-font-size-sm);color:var(--ap-color-text-secondary)">Project
+              name</label><input type="text" value="Admin Portal Design System"
+              style="box-sizing:border-box;width:100%;height:var(--ap-control-height);padding:0 var(--ap-size-sm);font-family:var(--ap-font-family);font-size:var(--ap-font-size);line-height:var(--ap-line-height);color:var(--ap-color-text);background:var(--ap-color-bg-container);border:var(--ap-line-width) solid var(--ap-color-border);border-radius:var(--ap-border-radius);outline:none;transition:border-color var(--ap-motion-duration-mid) var(--ap-motion-ease-in-out)">
+          </div>
+          <div><label
+              style="display:block;margin-bottom:var(--ap-size-xxs);font-family:var(--ap-font-family);font-size:var(--ap-font-size-sm);color:var(--ap-color-text-secondary)">Team
+              size</label><select
+              style="box-sizing:border-box;width:100%;height:var(--ap-control-height);padding:0 var(--ap-size-sm);font-family:var(--ap-font-family);font-size:var(--ap-font-size);color:var(--ap-color-text);background:var(--ap-color-bg-container);border:var(--ap-line-width) solid var(--ap-color-border);border-radius:var(--ap-border-radius);outline:none">
+              <option>Just me</option>
+              <option selected>2–10</option>
+              <option>11–50</option>
+              <option>50+</option>
+            </select></div>
+          <div><label
+              style="display:block;margin-bottom:var(--ap-size-xxs);font-family:var(--ap-font-family);font-size:var(--ap-font-size-sm);color:var(--ap-color-text-secondary)">Message</label><textarea
+              rows="3" placeholder="Tell us what you're building…"
+              style="box-sizing:border-box;display:block;width:100%;padding:var(--ap-size-xs) var(--ap-size-sm);font-family:var(--ap-font-family);font-size:var(--ap-font-size);line-height:var(--ap-line-height);color:var(--ap-color-text);background:var(--ap-color-bg-container);border:var(--ap-line-width) solid var(--ap-color-border);border-radius:var(--ap-border-radius);resize:vertical;outline:none"></textarea>
+          </div>
+        </div>
+        <div
+          style="display:flex;flex-wrap:wrap;gap:var(--ap-size);align-items:center;margin-top:var(--ap-size-lg);gap:var(--ap-size-lg)">
+          <label
+            style="display:inline-flex;align-items:flex-start;gap:var(--ap-size-xs);font-family:var(--ap-font-family);font-size:var(--ap-font-size);line-height:var(--ap-line-height);color:var(--ap-color-text-secondary);cursor:pointer"><input
+              type="checkbox" checked
+              style="accent-color:var(--ap-color-primary);width:16px;height:16px;margin:3px 0 0;flex:0 0 auto"><span>Email
+              me product updates</span></label>
+          <label
+            style="display:inline-flex;align-items:flex-start;gap:var(--ap-size-xs);font-family:var(--ap-font-family);font-size:var(--ap-font-size);line-height:var(--ap-line-height);color:var(--ap-color-text-secondary);cursor:pointer"><input
+              type="checkbox"
+              style="accent-color:var(--ap-color-primary);width:16px;height:16px;margin:3px 0 0;flex:0 0 auto"><span>I
+              agree to the terms</span></label>
+          <span style="display:inline-flex;align-items:center;gap:var(--ap-size-xs);"><span
+              style="display:inline-flex;align-items:center;flex:0 0 auto;width:44px;height:24px;padding:2px;border-radius:12px;box-sizing:border-box;transition:background var(--ap-motion-duration-mid) var(--ap-motion-ease-in-out);background:var(--ap-color-primary);justify-content:flex-end"><span
+                style="width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,0.2);"></span></span><span
+              style="font-family:var(--ap-font-family);font-size:var(--ap-font-size);color:var(--ap-color-text-secondary);">Notifications</span></span>
+          <span style="display:inline-flex;align-items:center;gap:var(--ap-size-xs);"><span
+              style="display:inline-flex;align-items:center;flex:0 0 auto;width:44px;height:24px;padding:2px;border-radius:12px;box-sizing:border-box;transition:background var(--ap-motion-duration-mid) var(--ap-motion-ease-in-out);background:var(--ap-color-fill);justify-content:flex-start"><span
+                style="width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,0.2);"></span></span><span
+              style="font-family:var(--ap-font-family);font-size:var(--ap-font-size);color:var(--ap-color-text-secondary);">Public
+              profile</span></span>
+        </div>
+      </section>
+    </div>
+    <div class="panel">
+      <section style="margin-bottom:var(--ap-size-xxl)">
+        <h2
+          style="margin:0;font-size:var(--ap-font-size-heading-4);font-weight:var(--ap-font-weight-strong);line-height:var(--ap-line-height-heading);color:var(--ap-color-text)">
+          Navigation</h2>
+        <p
+          style="margin:var(--ap-size-xxs) 0 var(--ap-size-lg);font-size:var(--ap-font-size);color:var(--ap-color-text-tertiary)">
+          Tabs, breadcrumbs, pagination and steps for app shells and flows.</p>
+        <div
+          style="display:flex;gap:var(--ap-size-lg);border-bottom:var(--ap-line-width) solid var(--ap-color-border-secondary)">
+          <span
+            style="padding:var(--ap-size-xs) 2px;margin-bottom:calc(-1 * var(--ap-line-width));font-family:var(--ap-font-family);font-size:var(--ap-font-size);cursor:pointer;white-space:nowrap;color:var(--ap-color-primary);font-weight:var(--ap-font-weight-strong);border-bottom:2px solid var(--ap-color-primary)">Overview</span><span
+            style="padding:var(--ap-size-xs) 2px;margin-bottom:calc(-1 * var(--ap-line-width));font-family:var(--ap-font-family);font-size:var(--ap-font-size);cursor:pointer;white-space:nowrap;color:var(--ap-color-text-secondary);border-bottom:2px solid transparent">Analytics</span><span
+            style="padding:var(--ap-size-xs) 2px;margin-bottom:calc(-1 * var(--ap-line-width));font-family:var(--ap-font-family);font-size:var(--ap-font-size);cursor:pointer;white-space:nowrap;color:var(--ap-color-text-secondary);border-bottom:2px solid transparent">Reports</span><span
+            style="padding:var(--ap-size-xs) 2px;margin-bottom:calc(-1 * var(--ap-line-width));font-family:var(--ap-font-family);font-size:var(--ap-font-size);cursor:pointer;white-space:nowrap;color:var(--ap-color-text-secondary);border-bottom:2px solid transparent">Settings</span>
+        </div>
+        <div
+          style="display:flex;flex-wrap:wrap;gap:var(--ap-size);align-items:center;margin-top:var(--ap-size-lg);justify-content:space-between;gap:var(--ap-size-lg)">
+          <nav
+            style="display:inline-flex;align-items:center;gap:var(--ap-size-xs);font-family:var(--ap-font-family);font-size:var(--ap-font-size);">
+            <span style="color:var(--ap-color-text-tertiary);">Admin Portal Design System</span><span
+              style="color:var(--ap-color-text-quaternary);">/</span><span
+              style="color:var(--ap-color-text-tertiary);">Projects</span><span
+              style="color:var(--ap-color-text-quaternary);">/</span><span style="color:var(--ap-color-text);">Brand
+              system</span>
+          </nav>
+          <div style="display:inline-flex;gap:var(--ap-size-xxs);align-items:center;"><span
+              style="display:inline-flex;align-items:center;justify-content:center;min-width:var(--ap-control-height-sm);height:var(--ap-control-height-sm);padding:0 var(--ap-size-xxs);border-radius:var(--ap-border-radius-sm);font-family:var(--ap-font-family);font-size:var(--ap-font-size-sm);cursor:pointer;user-select:none;box-sizing:border-box;border:var(--ap-line-width) solid var(--ap-color-border-secondary);background:var(--ap-color-bg-container);color:var(--ap-color-text-secondary)">&lsaquo;</span><span
+              style="display:inline-flex;align-items:center;justify-content:center;min-width:var(--ap-control-height-sm);height:var(--ap-control-height-sm);padding:0 var(--ap-size-xxs);border-radius:var(--ap-border-radius-sm);font-family:var(--ap-font-family);font-size:var(--ap-font-size-sm);cursor:pointer;user-select:none;box-sizing:border-box;border:var(--ap-line-width) solid var(--ap-color-border-secondary);background:var(--ap-color-bg-container);color:var(--ap-color-text-secondary)">1</span><span
+              style="display:inline-flex;align-items:center;justify-content:center;min-width:var(--ap-control-height-sm);height:var(--ap-control-height-sm);padding:0 var(--ap-size-xxs);border-radius:var(--ap-border-radius-sm);font-family:var(--ap-font-family);font-size:var(--ap-font-size-sm);cursor:pointer;user-select:none;box-sizing:border-box;border:var(--ap-line-width) solid var(--ap-color-primary);background:var(--ap-color-primary);color:#fff">2</span><span
+              style="display:inline-flex;align-items:center;justify-content:center;min-width:var(--ap-control-height-sm);height:var(--ap-control-height-sm);padding:0 var(--ap-size-xxs);border-radius:var(--ap-border-radius-sm);font-family:var(--ap-font-family);font-size:var(--ap-font-size-sm);cursor:pointer;user-select:none;box-sizing:border-box;border:var(--ap-line-width) solid var(--ap-color-border-secondary);background:var(--ap-color-bg-container);color:var(--ap-color-text-secondary)">3</span><span
+              style="display:inline-flex;align-items:center;justify-content:center;min-width:var(--ap-control-height-sm);height:var(--ap-control-height-sm);padding:0 var(--ap-size-xxs);border-radius:var(--ap-border-radius-sm);font-family:var(--ap-font-family);font-size:var(--ap-font-size-sm);cursor:pointer;user-select:none;box-sizing:border-box;border:var(--ap-line-width) solid var(--ap-color-border-secondary);background:var(--ap-color-bg-container);color:var(--ap-color-text-secondary)">4</span><span
+              style="display:inline-flex;align-items:center;justify-content:center;min-width:var(--ap-control-height-sm);height:var(--ap-control-height-sm);padding:0 var(--ap-size-xxs);border-radius:var(--ap-border-radius-sm);font-family:var(--ap-font-family);font-size:var(--ap-font-size-sm);cursor:pointer;user-select:none;box-sizing:border-box;border:var(--ap-line-width) solid var(--ap-color-border-secondary);background:var(--ap-color-bg-container);color:var(--ap-color-text-secondary)">5</span><span
+              style="display:inline-flex;align-items:center;justify-content:center;min-width:var(--ap-control-height-sm);height:var(--ap-control-height-sm);padding:0 var(--ap-size-xxs);border-radius:var(--ap-border-radius-sm);font-family:var(--ap-font-family);font-size:var(--ap-font-size-sm);cursor:pointer;user-select:none;box-sizing:border-box;border:var(--ap-line-width) solid var(--ap-color-border-secondary);background:var(--ap-color-bg-container);color:var(--ap-color-text-secondary)">&rsaquo;</span>
+          </div>
+        </div>
+        <div style="margin-top:var(--ap-size-xl);">
+          <div
+            style="display:flex;gap:var(--ap-size-sm);align-items:flex-start;flex-wrap:wrap;font-family:var(--ap-font-family);">
+            <div style="flex:0 1 auto;min-width:140px;display:flex;gap:var(--ap-size-sm);align-items:flex-start">
+              <span
+                style="display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:28px;height:28px;border-radius:50%;font-size:var(--ap-font-size-sm);font-weight:var(--ap-font-weight-strong);box-sizing:border-box;border:var(--ap-line-width) solid var(--ap-color-primary);background:var(--ap-color-primary);color:#fff">&#10003;</span>
+              <div style="min-width:0;padding-top:4px;">
+                <div
+                  style="font-weight:var(--ap-font-weight-strong);font-size:var(--ap-font-size);color:var(--ap-color-text);line-height:1.3">
+                  Connect</div>
+                <div
+                  style="margin-top:2px;font-size:var(--ap-font-size-sm);color:var(--ap-color-text-tertiary);line-height:var(--ap-line-height)">
+                  Point at a source</div>
+              </div>
+            </div>
+            <div
+              style="flex:1 1 var(--ap-size-xl);min-width:var(--ap-size-md);height:var(--ap-line-width);background:var(--ap-color-border-secondary);margin-top:14px">
+            </div>
+            <div style="flex:0 1 auto;min-width:140px;display:flex;gap:var(--ap-size-sm);align-items:flex-start">
+              <span
+                style="display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:28px;height:28px;border-radius:50%;font-size:var(--ap-font-size-sm);font-weight:var(--ap-font-weight-strong);box-sizing:border-box;border:var(--ap-line-width) solid var(--ap-color-primary);background:var(--ap-color-primary);color:#fff">2</span>
+              <div style="min-width:0;padding-top:4px;">
+                <div
+                  style="font-weight:var(--ap-font-weight-strong);font-size:var(--ap-font-size);color:var(--ap-color-text);line-height:1.3">
+                  Derive</div>
+                <div
+                  style="margin-top:2px;font-size:var(--ap-font-size-sm);color:var(--ap-color-text-tertiary);line-height:var(--ap-line-height)">
+                  Seed to tokens</div>
+              </div>
+            </div>
+            <div
+              style="flex:1 1 var(--ap-size-xl);min-width:var(--ap-size-md);height:var(--ap-line-width);background:var(--ap-color-border-secondary);margin-top:14px">
+            </div>
+            <div style="flex:0 1 auto;min-width:140px;display:flex;gap:var(--ap-size-sm);align-items:flex-start">
+              <span
+                style="display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:28px;height:28px;border-radius:50%;font-size:var(--ap-font-size-sm);font-weight:var(--ap-font-weight-strong);box-sizing:border-box;border:var(--ap-line-width) solid var(--ap-color-border);background:var(--ap-color-bg-container);color:var(--ap-color-text-tertiary)">3</span>
+              <div style="min-width:0;padding-top:4px;">
+                <div
+                  style="font-weight:var(--ap-font-weight-strong);font-size:var(--ap-font-size);color:var(--ap-color-text);line-height:1.3">
+                  Ship</div>
+                <div
+                  style="margin-top:2px;font-size:var(--ap-font-size-sm);color:var(--ap-color-text-tertiary);line-height:var(--ap-line-height)">
+                  Export everywhere</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+    <div class="panel">
+      <section style="margin-bottom:var(--ap-size-xxl)">
+        <h2
+          style="margin:0;font-size:var(--ap-font-size-heading-4);font-weight:var(--ap-font-weight-strong);line-height:var(--ap-line-height-heading);color:var(--ap-color-text)">
+          Cards</h2>
+        <p
+          style="margin:var(--ap-size-xxs) 0 var(--ap-size-lg);font-size:var(--ap-font-size);color:var(--ap-color-text-tertiary)">
+          Elevated content surfaces with optional header &amp; footer.</p>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:var(--ap-size-lg)">
+          <div
+            style="display:flex;flex-direction:column;background:var(--ap-color-bg-container);border:var(--ap-line-width) solid var(--ap-color-border-secondary);border-radius:var(--ap-border-radius-lg);overflow:hidden;font-family:var(--ap-font-family);color:var(--ap-color-text);box-shadow:0 1px 2px var(--ap-color-fill-quaternary)">
+            <div
+              style="padding:var(--ap-size-md) var(--ap-size-lg);border-bottom:var(--ap-line-width) solid var(--ap-color-border-secondary);font-size:var(--ap-font-size-lg);font-weight:var(--ap-font-weight-strong);color:var(--ap-color-text)">
+              Overview</div>
+            <div
+              style="padding:var(--ap-size-lg);font-size:var(--ap-font-size);line-height:var(--ap-line-height);color:var(--ap-color-text-secondary);flex:1">
+              Cards group related content on an elevated surface. Radius, border and shadow all read from the derived
+              tokens.</div>
+            <div
+              style="padding:var(--ap-size-md) var(--ap-size-lg);border-top:var(--ap-line-width) solid var(--ap-color-border-secondary);background:var(--ap-color-fill-quaternary)">
+              <a role="button" tabindex="0"
+                style="display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;cursor:pointer;white-space:nowrap;user-select:none;font-family:var(--ap-font-family);font-weight:var(--ap-font-weight-strong);line-height:1;text-decoration:none;transition:all var(--ap-motion-duration-mid) var(--ap-motion-ease-in-out);height:var(--ap-control-height-sm);padding:0 var(--ap-size-xs);font-size:var(--ap-font-size-sm);border-radius:var(--ap-border-radius);border:var(--ap-line-width) solid transparent;background:transparent;color:var(--ap-color-link);border-color:transparent">Learn
+                more</a>
+            </div>
+          </div>
+          <div
+            style="display:flex;flex-direction:column;background:var(--ap-color-bg-container);border:var(--ap-line-width) solid var(--ap-color-border-secondary);border-radius:var(--ap-border-radius-lg);overflow:hidden;font-family:var(--ap-font-family);color:var(--ap-color-text);box-shadow:0 1px 2px var(--ap-color-fill-quaternary)">
+            <div
+              style="padding:var(--ap-size-md) var(--ap-size-lg);border-bottom:var(--ap-line-width) solid var(--ap-color-border-secondary);font-size:var(--ap-font-size-lg);font-weight:var(--ap-font-weight-strong);color:var(--ap-color-text)">
+              Usage</div>
+            <div
+              style="padding:var(--ap-size-lg);font-size:var(--ap-font-size);line-height:var(--ap-line-height);color:var(--ap-color-text-secondary);flex:1">
+              Drop the same component into a dark or compact theme and it re-skins automatically — no per-variant
+              markup.</div>
+          </div>
+          <div
+            style="display:flex;flex-direction:column;background:var(--ap-color-bg-container);border:var(--ap-line-width) solid var(--ap-color-border-secondary);border-radius:var(--ap-border-radius-lg);overflow:hidden;font-family:var(--ap-font-family);color:var(--ap-color-text);box-shadow:0 1px 2px var(--ap-color-fill-quaternary)">
+            <div
+              style="padding:var(--ap-size-lg);font-size:var(--ap-font-size);line-height:var(--ap-line-height);color:var(--ap-color-text-secondary);flex:1">
+              A bodyonly card. <span
+                style="display:inline-flex;align-items:center;height:var(--ap-control-height-sm);padding:0 var(--ap-size-xs);font-family:var(--ap-font-family);font-size:var(--ap-font-size-sm);line-height:1;color:var(--ap-color-primary);background:var(--ap-color-primary-bg);border:var(--ap-line-width) solid var(--ap-color-primary-border);border-radius:var(--ap-border-radius-sm)">live</span>
+              <span
+                  style="display:inline-flex;align-items:center;height:var(--ap-control-height-sm);padding:0 var(--ap-size-xs);font-family:var(--ap-font-family);font-size:var(--ap-font-size-sm);line-height:1;color:var(--ap-color-primary);background:var(--ap-color-primary-bg);border:var(--ap-line-width) solid var(--ap-color-primary-border);border-radius:var(--ap-border-radius-sm)">beta</span>
+            </div>
+          </div>
+        </div>
+        <div
+          style="border-top:var(--ap-card-border);border-bottom:var(--ap-card-border);background-color:var(--ap-color-canvas);background-image:var(--ap-canvas-grid);background-size:var(--ap-grid-size) var(--ap-grid-size);padding:var(--ap-scale-spacing)">
+          <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0">
+            <div
+              style="display:flex;flex-direction:column;box-sizing:border-box;min-width:0;padding:calc(var(--ap-scale-spacing) * 2) var(--ap-scale-spacing);background:var(--ap-card-background);border:var(--ap-card-border);border-radius:var(--ap-card-radius);box-shadow:none;font-family:var(--ap-font-body);color:var(--ap-color-foreground)">
+              <div style="margin-bottom:var(--ap-scale-spacing)">
+                <svg width="56" height="56" viewBox="0 0 56 56" fill="none" stroke="currentColor" stroke-width="2"
+                  aria-hidden="true">
+                  <rect x="3" y="8" width="50" height="40" rx="2"></rect>
+                  <path d="M3 16h50M10 12h4"></path>
+                  <path d="m24 25-7 7 7 7M32 25l7 7-7 7"></path>
+                </svg>
+              </div>
+              <div style="margin-bottom:calc(var(--ap-scale-spacing) * .5)">
+                <h4
+                  style="margin:0;font-family:var(--ap-font-body);font-size:24px;font-weight:var(--ap-font-weight-bold);line-height:var(--ap-leading-heading)">
+                  Developer friendly video API</h4>
+              </div>
+              <div style="margin-bottom:var(--ap-scale-spacing);max-width:calc(var(--ap-scale-spacing) * 26)">
+                <p
+                  style="margin:0;font-family:var(--ap-font-body);font-size:16px;font-weight:var(--ap-font-weight-regular);line-height:var(--ap-leading-normal);letter-spacing:var(--ap-tracking-wide)">
+                  Upload and retrieve videos, create clips or monitor video delivery all from an API call. DevEx is core
+                  to our product philosophy. We take pride in great docs, tooling, and best-in-class developer support.
+                </p>
+              </div>
+            </div>
+            <div
+              style="display:flex;flex-direction:column;box-sizing:border-box;min-width:0;margin-left:-1px;padding:calc(var(--ap-scale-spacing) * 2) var(--ap-scale-spacing);background:var(--ap-card-background);border:var(--ap-card-border);border-radius:var(--ap-card-radius);box-shadow:none;font-family:var(--ap-font-body);color:var(--ap-color-foreground)">
+              <div style="margin-bottom:var(--ap-scale-spacing)">
+                <svg width="56" height="56" viewBox="0 0 56 56" fill="none" stroke="currentColor" stroke-width="2"
+                  aria-hidden="true">
+                  <rect x="3" y="14" width="36" height="30" rx="2"></rect>
+                  <path d="M39 24l14-10v28L39 32z"></path>
+                </svg>
+              </div>
+              <div style="margin-bottom:calc(var(--ap-scale-spacing) * .5)">
+                <h4
+                  style="margin:0;font-family:var(--ap-font-body);font-size:24px;font-weight:var(--ap-font-weight-bold);line-height:var(--ap-leading-heading)">
+                  Video experts</h4>
+              </div>
+              <div style="margin-bottom:var(--ap-scale-spacing);max-width:calc(var(--ap-scale-spacing) * 26)">
+                <p
+                  style="margin:0;font-family:var(--ap-font-body);font-size:16px;font-weight:var(--ap-font-weight-regular);line-height:var(--ap-leading-normal);letter-spacing:var(--ap-tracking-wide)">
+                  We serve billions of streams for thousands of customers. Mux is battle-hardened having handled
+                  everything from volume spikes to Internet outages, so your mission-critical streams are safe with us.
+                </p>
+              </div>
+            </div>
+            <div
+              style="display:flex;flex-direction:column;box-sizing:border-box;min-width:0;margin-left:-1px;padding:calc(var(--ap-scale-spacing) * 2) var(--ap-scale-spacing);background:var(--ap-card-background);border:var(--ap-card-border);border-radius:var(--ap-card-radius);box-shadow:none;font-family:var(--ap-font-body);color:var(--ap-color-foreground)">
+              <div style="margin-bottom:var(--ap-scale-spacing)">
+                <svg width="56" height="56" viewBox="0 0 56 56" fill="none" stroke="currentColor" stroke-width="2"
+                  aria-hidden="true">
+                  <path d="M28 4 4 28l24 24 24-24L28 4z"></path>
+                  <path d="M20 20h.5M28 20h.5M36 20h.5M20 28h.5M28 28h.5M36 28h.5M20 36h.5M28 36h.5M36 36h.5"></path>
+                </svg>
+              </div>
+              <div style="margin-bottom:calc(var(--ap-scale-spacing) * .5)">
+                <h4
+                  style="margin:0;font-family:var(--ap-font-body);font-size:24px;font-weight:var(--ap-font-weight-bold);line-height:var(--ap-leading-heading)">
+                  Affordable, flexible pricing</h4>
+              </div>
+              <div style="margin-bottom:var(--ap-scale-spacing);max-width:calc(var(--ap-scale-spacing) * 26)">
+                <p
+                  style="margin:0;font-family:var(--ap-font-body);font-size:16px;font-weight:var(--ap-font-weight-regular);line-height:var(--ap-leading-normal);letter-spacing:var(--ap-tracking-wide)">
+                  Start for free with no credit card required. Pay only for what you use with transparent usage-based
+                  pricing. Receive automatic discounts as usage grows and see your costs decrease as you scale.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div
+          style="border-top:var(--ap-card-border);border-bottom:var(--ap-card-border);background-color:var(--ap-color-canvas);background-image:var(--ap-canvas-grid);background-size:var(--ap-grid-size) var(--ap-grid-size)">
+          <div style="display:flex;justify-content:center;padding:var(--ap-scale-spacing);text-align:center">
+            <p
+              style="margin:0;font-family:var(--ap-font-mono);font-size:14px;line-height:var(--ap-leading-mono);font-weight:var(--ap-font-weight-regular);text-transform:uppercase">
+              Trusted by top brands</p>
+          </div>
+        </div>
+        <div
+          style="display:grid;grid-template-columns:repeat(6,minmax(0,1fr));background-color:var(--ap-color-canvas);background-image:var(--ap-canvas-grid);background-size:var(--ap-grid-size) var(--ap-grid-size)">
+          <div style="margin:-.5px;border:var(--ap-card-border);display:flex;align-items:center;justify-content:center;padding:var(--ap-scale-spacing)">
+            <img src="../assets/logos/hubspot.svg" alt="HubSpot" style="height:28px;width:auto;max-width:100%;object-fit:contain">
+          </div>
+          <div style="margin:-.5px;border:var(--ap-card-border);display:flex;align-items:center;justify-content:center;padding:var(--ap-scale-spacing)">
+            <img src="../assets/logos/patreon.svg" alt="Patreon" style="height:28px;width:auto;max-width:100%;object-fit:contain">
+          </div>
+          <div style="margin:-.5px;border:var(--ap-card-border);display:flex;align-items:center;justify-content:center;padding:var(--ap-scale-spacing)">
+            <img src="../assets/logos/substack.svg" alt="Substack" style="height:28px;width:auto;max-width:100%;object-fit:contain">
+          </div>
+          <div style="margin:-.5px;border:var(--ap-card-border);display:flex;align-items:center;justify-content:center;padding:var(--ap-scale-spacing)">
+            <img src="../assets/logos/yelp.svg" alt="Yelp" style="height:28px;width:auto;max-width:100%;object-fit:contain">
+          </div>
+          <div style="margin:-.5px;border:var(--ap-card-border);display:flex;align-items:center;justify-content:center;padding:var(--ap-scale-spacing)">
+            <img src="../assets/logos/uscreen.svg" alt="Uscreen" style="height:28px;width:auto;max-width:100%;object-fit:contain">
+          </div>
+          <div style="margin:-.5px;border:var(--ap-card-border);display:flex;align-items:center;justify-content:center;padding:var(--ap-scale-spacing)">
+            <img src="../assets/logos/ltk.svg" alt="LTK" style="height:28px;width:auto;max-width:100%;object-fit:contain">
+          </div>
+        </div>
+      </section>
+    </div>
+    <div class="panel">
+      <section style="margin-bottom:var(--ap-size-xxl)">
+        <h2
+          style="margin:0;font-size:var(--ap-font-size-heading-4);font-weight:var(--ap-font-weight-strong);line-height:var(--ap-line-height-heading);color:var(--ap-color-text)">
+          Data display</h2>
+        <p
+          style="margin:var(--ap-size-xxs) 0 var(--ap-size-lg);font-size:var(--ap-font-size);color:var(--ap-color-text-tertiary)">
+          Tables, stats, avatars and a no-JS accordion for structured content.</p>
+        <div
+          style="border:var(--ap-line-width) solid var(--ap-color-border-secondary);border-radius:var(--ap-border-radius-lg);overflow:hidden;background:var(--ap-color-bg-container)">
+          <table style="width:100%;border-collapse:collapse;font-family:var(--ap-font-family);">
+            <thead>
+              <tr>
+                <th
+                  style="text-align:left;padding:var(--ap-size-sm) var(--ap-size-md);font-size:var(--ap-font-size-sm);font-weight:var(--ap-font-weight-strong);color:var(--ap-color-text-secondary);background:var(--ap-color-fill-quaternary);border-bottom:var(--ap-line-width) solid var(--ap-color-border-secondary);white-space:nowrap">
+                  Token</th>
+                <th
+                  style="text-align:left;padding:var(--ap-size-sm) var(--ap-size-md);font-size:var(--ap-font-size-sm);font-weight:var(--ap-font-weight-strong);color:var(--ap-color-text-secondary);background:var(--ap-color-fill-quaternary);border-bottom:var(--ap-line-width) solid var(--ap-color-border-secondary);white-space:nowrap">
+                  Role</th>
+                <th
+                  style="text-align:left;padding:var(--ap-size-sm) var(--ap-size-md);font-size:var(--ap-font-size-sm);font-weight:var(--ap-font-weight-strong);color:var(--ap-color-text-secondary);background:var(--ap-color-fill-quaternary);border-bottom:var(--ap-line-width) solid var(--ap-color-border-secondary);white-space:nowrap">
+                  Value</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td
+                  style="padding:var(--ap-size-sm) var(--ap-size-md);font-size:var(--ap-font-size);color:var(--ap-color-text);border-bottom:var(--ap-line-width) solid var(--ap-color-border-secondary)">
+                  colorPrimary</td>
+                <td
+                  style="padding:var(--ap-size-sm) var(--ap-size-md);font-size:var(--ap-font-size);color:var(--ap-color-text);border-bottom:var(--ap-line-width) solid var(--ap-color-border-secondary)">
+                  Brand accent</td>
+                <td
+                  style="padding:var(--ap-size-sm) var(--ap-size-md);font-size:var(--ap-font-size);color:var(--ap-color-text);border-bottom:var(--ap-line-width) solid var(--ap-color-border-secondary)">
+                  seed</td>
+              </tr>
+              <tr>
+                <td
+                  style="padding:var(--ap-size-sm) var(--ap-size-md);font-size:var(--ap-font-size);color:var(--ap-color-text);border-bottom:var(--ap-line-width) solid var(--ap-color-border-secondary)">
+                  fontSize</td>
+                <td
+                  style="padding:var(--ap-size-sm) var(--ap-size-md);font-size:var(--ap-font-size);color:var(--ap-color-text);border-bottom:var(--ap-line-width) solid var(--ap-color-border-secondary)">
+                  Body type base</td>
+                <td
+                  style="padding:var(--ap-size-sm) var(--ap-size-md);font-size:var(--ap-font-size);color:var(--ap-color-text);border-bottom:var(--ap-line-width) solid var(--ap-color-border-secondary)">
+                  derived</td>
+              </tr>
+              <tr>
+                <td
+                  style="padding:var(--ap-size-sm) var(--ap-size-md);font-size:var(--ap-font-size);color:var(--ap-color-text)">
+                  borderRadius</td>
+                <td
+                  style="padding:var(--ap-size-sm) var(--ap-size-md);font-size:var(--ap-font-size);color:var(--ap-color-text)">
+                  Corner rounding</td>
+                <td
+                  style="padding:var(--ap-size-sm) var(--ap-size-md);font-size:var(--ap-font-size);color:var(--ap-color-text)">
+                  derived</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div
+          style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:var(--ap-size-lg);margin-top:var(--ap-size-xl)">
+          <div style="font-family:var(--ap-font-family);min-width:0">
+            <div
+              style="font-size:var(--ap-font-size-heading-2);font-weight:var(--ap-font-weight-strong);line-height:1.1;color:var(--ap-color-text);letter-spacing:-0.01em">
+              10k+</div>
+            <div
+              style="margin-top:var(--ap-size-xxs);font-size:var(--ap-font-size-sm);color:var(--ap-color-text-tertiary)">
+              Teams onboard</div>
+          </div>
+          <div style="font-family:var(--ap-font-family);min-width:0">
+            <div
+              style="font-size:var(--ap-font-size-heading-2);font-weight:var(--ap-font-weight-strong);line-height:1.1;color:var(--ap-color-text);letter-spacing:-0.01em">
+              99.9%</div>
+            <div
+              style="margin-top:var(--ap-size-xxs);font-size:var(--ap-font-size-sm);color:var(--ap-color-text-tertiary)">
+              Uptime SLA</div>
+          </div>
+          <div style="font-family:var(--ap-font-family);min-width:0">
+            <div
+              style="font-size:var(--ap-font-size-heading-2);font-weight:var(--ap-font-weight-strong);line-height:1.1;color:var(--ap-color-text);letter-spacing:-0.01em">
+              4.9/5</div>
+            <div
+              style="margin-top:var(--ap-size-xxs);font-size:var(--ap-font-size-sm);color:var(--ap-color-text-tertiary)">
+              Average rating</div>
+          </div>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:var(--ap-size);align-items:center;margin-top:var(--ap-size-xl)">
+          <span
+            style="display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:var(--ap-control-height-lg);height:var(--ap-control-height-lg);border-radius:50%;background:var(--ap-color-primary-bg);color:var(--ap-color-primary-text);font-family:var(--ap-font-family);font-size:var(--ap-font-size-sm);font-weight:var(--ap-font-weight-strong);letter-spacing:0.02em;user-select:none">AP</span>
+          <span
+            style="display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:var(--ap-control-height);height:var(--ap-control-height);border-radius:50%;background:var(--ap-color-primary-bg);color:var(--ap-color-primary-text);font-family:var(--ap-font-family);font-size:var(--ap-font-size-sm);font-weight:var(--ap-font-weight-strong);letter-spacing:0.02em;user-select:none">AL</span>
+          <span
+            style="display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:var(--ap-control-height-sm);height:var(--ap-control-height-sm);border-radius:50%;background:var(--ap-color-primary-bg);color:var(--ap-color-primary-text);font-family:var(--ap-font-family);font-size:var(--ap-font-size-sm);font-weight:var(--ap-font-weight-strong);letter-spacing:0.02em;user-select:none">TB</span>
+          <span
+            style="display:inline-flex;align-items:center;height:var(--ap-control-height-sm);padding:0 var(--ap-size-xs);font-family:var(--ap-font-family);font-size:var(--ap-font-size-sm);line-height:1;color:var(--ap-color-primary);background:var(--ap-color-primary-bg);border:var(--ap-line-width) solid var(--ap-color-primary-border);border-radius:var(--ap-border-radius-sm)">design</span>
+          <span
+            style="display:inline-flex;align-items:center;height:var(--ap-control-height-sm);padding:0 var(--ap-size-xs);font-family:var(--ap-font-family);font-size:var(--ap-font-size-sm);line-height:1;color:var(--ap-color-success);background:var(--ap-color-primary-bg);border:var(--ap-line-width) solid var(--ap-color-primary-border);border-radius:var(--ap-border-radius-sm)">ops</span>
+        </div>
+        <div style="margin-top:var(--ap-size-xl);">
+          <div>
+            <details class="kit-acc" open
+              style="border-bottom:var(--ap-line-width) solid var(--ap-color-border-secondary)">
+              <summary
+                style="display:flex;align-items:center;justify-content:space-between;gap:var(--ap-size-md);padding:var(--ap-size-md) 0;font-family:var(--ap-font-family);font-size:var(--ap-font-size-lg);font-weight:var(--ap-font-weight-strong);color:var(--ap-color-text)">
+                <span style="min-width:0;">What is a seed token?</span><span class="kit-acc-icon"
+                  style="flex:0 0 auto;color:var(--ap-color-primary);font-size:var(--ap-font-size-xl);line-height:1;font-weight:400">+</span>
+              </summary>
+              <div
+                style="padding:0 0 var(--ap-size-md);font-family:var(--ap-font-family);font-size:var(--ap-font-size);line-height:var(--ap-line-height);color:var(--ap-color-text-secondary);max-width:70ch">
+                The ~20-field input every other token is derived from. Change one field and the whole system follows.
+              </div>
+            </details>
+            <details class="kit-acc" style="border-bottom:var(--ap-line-width) solid var(--ap-color-border-secondary)">
+              <summary
+                style="display:flex;align-items:center;justify-content:space-between;gap:var(--ap-size-md);padding:var(--ap-size-md) 0;font-family:var(--ap-font-family);font-size:var(--ap-font-size-lg);font-weight:var(--ap-font-weight-strong);color:var(--ap-color-text)">
+                <span style="min-width:0;">Can I theme dark mode separately?</span><span class="kit-acc-icon"
+                  style="flex:0 0 auto;color:var(--ap-color-primary);font-size:var(--ap-font-size-xl);line-height:1;font-weight:400">+</span>
+              </summary>
+              <div
+                style="padding:0 0 var(--ap-size-md);font-family:var(--ap-font-family);font-size:var(--ap-font-size);line-height:var(--ap-line-height);color:var(--ap-color-text-secondary);max-width:70ch">
+                No need — dark is the same seed run through a different algorithm, so it can never drift from the light
+                theme.</div>
+            </details>
+          </div>
+        </div>
+      </section>
+    </div>
+    <div class="panel">
+      <section style="margin-bottom:var(--ap-size-xxl)">
+        <h2
+          style="margin:0;font-size:var(--ap-font-size-heading-4);font-weight:var(--ap-font-weight-strong);line-height:var(--ap-line-height-heading);color:var(--ap-color-text)">
+          Marketing blocks</h2>
+        <p
+          style="margin:var(--ap-size-xxs) 0 var(--ap-size-lg);font-size:var(--ap-font-size);color:var(--ap-color-text-tertiary)">
+          Three uniform pricing cards on the gridded canvas — no highlighted tier, no price in the header, no badge.
+          Every CTA is the tokenized Mux pill.</p>
+        <div
+          style="background:var(--ap-color-canvas);background-image:var(--ap-canvas-grid);background-size:var(--ap-grid-size) var(--ap-grid-size);padding:56px 28px;border-radius:28px">
+          <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;align-items:stretch">
+            <div
+              style="display:flex;flex-direction:column;box-sizing:border-box;min-width:0;padding:56px 28px;background:var(--ap-card-background);border:var(--ap-card-border);border-radius:var(--ap-card-radius);box-shadow:none;font-family:var(--ap-font-body);color:var(--ap-color-foreground)">
+              <h3
+                style="margin:0 0 16px;font-family:var(--ap-font-body);font-size:var(--ap-type-3xl);font-weight:var(--ap-font-weight-bold);line-height:var(--ap-leading-heading);text-transform:none;color:var(--ap-color-foreground)">
+                Free</h3>
+              <p
+                style="margin:0 0 28px;font-size:16px;line-height:1.5;letter-spacing:var(--ap-tracking-wide);color:var(--ap-color-foreground)">
+                Kick off your video project. No credit card required to get started.</p>
+              <ul style="list-style:none;margin:0 0 56px;padding:0;flex:1">
+                <li
+                  style="display:flex;align-items:center;gap:14px;min-height:28px;padding:3.5px 0;border-bottom:var(--ap-divider);font-size:16px;line-height:1.5;letter-spacing:var(--ap-tracking-wide)">
+                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"
+                    aria-hidden="true">
+                    <circle cx="8" cy="8" r="6"></circle>
+                    <path d="M8 4.5V8l2.5 1.5"></path>
+                  </svg><span>100K free monthly delivery minutes</span>
+                </li>
+                <li
+                  style="display:flex;align-items:center;gap:14px;min-height:28px;padding:3.5px 0;border-bottom:var(--ap-divider);font-size:16px;line-height:1.5;letter-spacing:var(--ap-tracking-wide)">
+                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"
+                    aria-hidden="true">
+                    <path d="M8 1.5 9.6 6.4 14.5 8 9.6 9.6 8 14.5 6.4 9.6 1.5 8 6.4 6.4Z"></path>
+                  </svg><span>100K free monthly Mux Robots units</span>
+                </li>
+                <li
+                  style="display:flex;align-items:center;gap:14px;min-height:28px;padding:3.5px 0;border-bottom:var(--ap-divider);font-size:16px;line-height:1.5;letter-spacing:var(--ap-tracking-wide)">
+                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"
+                    aria-hidden="true">
+                    <rect x="2" y="2.5" width="12" height="11" rx="1"></rect>
+                    <path d="M5.5 2.5v11M10.5 2.5v11"></path>
+                  </svg><span>Up to 10 videos stored</span>
+                </li>
+                <li
+                  style="display:flex;align-items:center;gap:14px;min-height:28px;padding:3.5px 0;font-size:16px;line-height:1.5;letter-spacing:var(--ap-tracking-wide)">
+                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"
+                    aria-hidden="true">
+                    <circle cx="8" cy="8" r="6"></circle>
+                    <path d="M6.5 5.5 10.5 8 6.5 10.5Z"></path>
+                  </svg><span>On-demand videos only</span>
+                </li>
+              </ul>
+              <a role="button" tabindex="0" class="ap-mux-button" style="width:100%">Start for free</a>
+            </div>
+            <div
+              style="display:flex;flex-direction:column;box-sizing:border-box;min-width:0;margin-left:-1px;padding:56px 28px;background:var(--ap-card-background);border:var(--ap-card-border);border-radius:var(--ap-card-radius);box-shadow:none;font-family:var(--ap-font-body);color:var(--ap-color-foreground)">
+              <h3
+                style="margin:0 0 16px;font-family:var(--ap-font-body);font-size:var(--ap-type-3xl);font-weight:var(--ap-font-weight-bold);line-height:var(--ap-leading-heading);text-transform:none;color:var(--ap-color-foreground)">
+                Pay as you go</h3>
+              <p
+                style="margin:0 0 28px;font-size:16px;line-height:1.5;letter-spacing:var(--ap-tracking-wide);color:var(--ap-color-foreground)">
+                Build what you need with usage-based pricing. Includes all API features.</p>
+              <ul style="list-style:none;margin:0 0 56px;padding:0;flex:1">
+                <li
+                  style="display:flex;align-items:center;gap:14px;min-height:28px;padding:3.5px 0;border-bottom:var(--ap-divider);font-size:16px;line-height:1.5;letter-spacing:var(--ap-tracking-wide)">
+                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"
+                    aria-hidden="true">
+                    <circle cx="8" cy="8" r="6"></circle>
+                    <path d="M8 4.5V8l2.5 1.5"></path>
+                  </svg><span>100K minutes delivered before credits</span>
+                </li>
+                <li
+                  style="display:flex;align-items:center;gap:14px;min-height:28px;padding:3.5px 0;border-bottom:var(--ap-divider);font-size:16px;line-height:1.5;letter-spacing:var(--ap-tracking-wide)">
+                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"
+                    aria-hidden="true">
+                    <path d="M8 1.5 9.6 6.4 14.5 8 9.6 9.6 8 14.5 6.4 9.6 1.5 8 6.4 6.4Z"></path>
+                  </svg><span>100K free monthly Mux Robots units</span>
+                </li>
+                <li
+                  style="display:flex;align-items:center;gap:14px;min-height:28px;padding:3.5px 0;border-bottom:var(--ap-divider);font-size:16px;line-height:1.5;letter-spacing:var(--ap-tracking-wide)">
+                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"
+                    aria-hidden="true">
+                    <rect x="2" y="2.5" width="12" height="11" rx="1"></rect>
+                    <path d="M5.5 2.5v11M10.5 2.5v11"></path>
+                  </svg><span>No storage limit</span>
+                </li>
+                <li
+                  style="display:flex;align-items:center;gap:14px;min-height:28px;padding:3.5px 0;border-bottom:var(--ap-divider);font-size:16px;line-height:1.5;letter-spacing:var(--ap-tracking-wide)">
+                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"
+                    aria-hidden="true">
+                    <circle cx="8" cy="8" r="6"></circle>
+                    <path d="M6.5 5.5 10.5 8 6.5 10.5Z"></path>
+                  </svg><span>On-demand and live videos</span>
+                </li>
+                <li
+                  style="display:flex;align-items:center;gap:14px;min-height:28px;padding:3.5px 0;font-size:16px;line-height:1.5;letter-spacing:var(--ap-tracking-wide)">
+                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"
+                    aria-hidden="true">
+                    <circle cx="8" cy="8" r="6"></circle>
+                    <path
+                      d="M8 2v12M10.2 5.2c-.5-.9-1.3-1.4-2.2-1.4-1.3 0-2.2.7-2.2 1.8 0 2.5 4.5 1 4.5 3.7 0 1.1-.9 1.9-2.3 1.9-1.1 0-2-.5-2.6-1.4">
+                    </path>
+                  </svg><span>$20 monthly usage credit</span>
+                </li>
+              </ul>
+              <a role="button" tabindex="0" class="ap-mux-button" style="width:100%">Start building</a>
+            </div>
+            <div
+              style="display:flex;flex-direction:column;box-sizing:border-box;min-width:0;margin-left:-1px;padding:56px 28px;background:var(--ap-card-background);border:var(--ap-card-border);border-radius:var(--ap-card-radius);box-shadow:none;font-family:var(--ap-font-body);color:var(--ap-color-foreground)">
+              <h3
+                style="margin:0 0 16px;font-family:var(--ap-font-body);font-size:var(--ap-type-3xl);font-weight:var(--ap-font-weight-bold);line-height:var(--ap-leading-heading);text-transform:none;color:var(--ap-color-foreground)">
+                Pre-pay</h3>
+              <p
+                style="margin:0 0 28px;font-size:16px;line-height:1.5;letter-spacing:var(--ap-tracking-wide);color:var(--ap-color-foreground)">
+                Credit-based plans for growing apps. Includes all features from Pay as you go.</p>
+              <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:28px">
+                <div
+                  style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:14px;background:var(--ap-color-putty-light);border:var(--ap-card-border);border-radius:7px;font-size:14px;line-height:1.4">
+                  <span><strong>Launch:</strong> $20/mo for $100 in credit</span><span
+                    style="flex:0 0 auto;padding:4px 8px;background:var(--ap-color-accent);color:var(--ap-cta-text);font-family:var(--ap-font-mono);font-size:12px;line-height:1.2;text-transform:uppercase;letter-spacing:.08em;border-radius:2px">Popular</span>
+                </div>
+                <div
+                  style="display:flex;align-items:center;padding:14px;background:var(--ap-color-putty-light);border:var(--ap-card-border);border-radius:7px;font-size:14px;line-height:1.4">
+                  <span><strong>Scale:</strong> $500/mo for $1,000 in credit</span>
+                </div>
+              </div>
+              <p
+                style="margin:0 0 56px;font-size:16px;line-height:1.5;letter-spacing:var(--ap-tracking-wide);color:var(--ap-color-foreground)">
+                Plans include 100K delivery minutes and 100K Mux Robots units monthly. After the credits are used,
+                usage-based billing applies.</p>
+              <div style="flex:1"></div>
+              <a role="button" tabindex="0" class="ap-mux-button" style="width:100%">Start with credits</a>
+            </div>
+          </div>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:14px;margin-top:28px">
+          <span
+            style="font-family:var(--ap-font-mono);font-size:12px;line-height:1.2;text-transform:uppercase;letter-spacing:.08em;color:var(--ap-color-foreground)">CTA
+            states</span>
+          <a role="button" tabindex="0" class="ap-mux-button">Default</a>
+          <a role="button" tabindex="0" class="ap-mux-button" aria-disabled="true">Disabled</a>
+        </div>
+      </section>
+    </div>
+    <div class="panel">
+      <section style="margin-bottom:var(--ap-size-xxl)">
+        <h2
+          style="margin:0;font-size:var(--ap-font-size-heading-4);font-weight:var(--ap-font-weight-strong);line-height:var(--ap-line-height-heading);color:var(--ap-color-text)">
+          Tags</h2>
+        <p
+          style="margin:var(--ap-size-xxs) 0 var(--ap-size-lg);font-size:var(--ap-font-size);color:var(--ap-color-text-tertiary)">
+          Compact labels keyed to functional colors.</p>
+        <div style="display:flex;flex-wrap:wrap;gap:var(--ap-size);align-items:center">
+          <span
+            style="display:inline-flex;align-items:center;height:var(--ap-control-height-sm);padding:0 var(--ap-size-xs);font-family:var(--ap-font-family);font-size:var(--ap-font-size-sm);line-height:1;color:var(--ap-color-foreground);background:var(--ap-color-primary-bg);border:var(--ap-line-width) solid var(--ap-color-primary-border);border-radius:var(--ap-radius-pill)">Primary</span>
+          <span
+            style="display:inline-flex;align-items:center;height:var(--ap-control-height-sm);padding:0 var(--ap-size-xs);font-family:var(--ap-font-family);font-size:var(--ap-font-size-sm);line-height:1;color:var(--ap-color-foreground);background:var(--ap-color-success-bg);border:var(--ap-line-width) solid var(--ap-color-success-border);border-radius:var(--ap-radius-pill)">Success</span>
+          <span
+            style="display:inline-flex;align-items:center;height:var(--ap-control-height-sm);padding:0 var(--ap-size-xs);font-family:var(--ap-font-family);font-size:var(--ap-font-size-sm);line-height:1;color:var(--ap-color-foreground);background:var(--ap-color-warning-bg);border:var(--ap-line-width) solid var(--ap-color-warning-border);border-radius:var(--ap-radius-pill)">Warning</span>
+          <span
+            style="display:inline-flex;align-items:center;height:var(--ap-control-height-sm);padding:0 var(--ap-size-xs);font-family:var(--ap-font-family);font-size:var(--ap-font-size-sm);line-height:1;color:var(--ap-color-foreground);background:var(--ap-color-error-bg);border:var(--ap-line-width) solid var(--ap-color-error-border);border-radius:var(--ap-radius-pill)">Error</span>
+          <span
+            style="display:inline-flex;align-items:center;height:var(--ap-control-height-sm);padding:0 var(--ap-size-xs);font-family:var(--ap-font-family);font-size:var(--ap-font-size-sm);line-height:1;color:var(--ap-color-foreground);background:var(--ap-color-info-bg);border:var(--ap-line-width) solid var(--ap-color-info-border);border-radius:var(--ap-radius-pill)">Info</span>
+        </div>
+      </section>
+    </div>
+    <div class="panel">
+      <section style="margin-bottom:var(--ap-size-xxl)">
+        <h2
+          style="margin:0;font-size:var(--ap-font-size-heading-4);font-weight:var(--ap-font-weight-strong);line-height:var(--ap-line-height-heading);color:var(--ap-color-text)">
+          Alerts &amp; progress</h2>
+        <p
+          style="margin:var(--ap-size-xxs) 0 var(--ap-size-lg);font-size:var(--ap-font-size);color:var(--ap-color-text-tertiary)">
+          Semantic feedback states.</p>
+        <div style="display:flex;flex-direction:column;gap:var(--ap-size)">
+          <div
+            style="display:flex;gap:var(--ap-size-sm);align-items:flex-start;padding:var(--ap-size-sm) var(--ap-size);font-family:var(--ap-font-family);background:var(--ap-color-success-bg);border:var(--ap-line-width) solid var(--ap-color-success-border);border-radius:var(--ap-border-radius-lg)">
+            <span
+              style="flex:0 0 auto;margin-top:2px;color:var(--ap-color-success);font-size:var(--ap-font-size-lg);line-height:1">&#10003;</span>
+            <div style="flex:1">
+              <div
+                style="font-size:var(--ap-font-size);font-weight:var(--ap-font-weight-strong);color:var(--ap-color-text);line-height:var(--ap-line-height)">
+                Brand system generated</div>
+              <div
+                style="margin-top:var(--ap-size-xxs);font-size:var(--ap-font-size);color:var(--ap-color-text-secondary);line-height:var(--ap-line-height)">
+                All design tokens were derived from a single seed color.</div>
+            </div>
+          </div>
+          <div
+            style="display:flex;gap:var(--ap-size-sm);align-items:flex-start;padding:var(--ap-size-sm) var(--ap-size);font-family:var(--ap-font-family);background:var(--ap-color-info-bg);border:var(--ap-line-width) solid var(--ap-color-info-border);border-radius:var(--ap-border-radius-lg)">
+            <span
+              style="flex:0 0 auto;margin-top:2px;color:var(--ap-color-info);font-size:var(--ap-font-size-lg);line-height:1">&#8505;</span>
+            <div style="flex:1">
+              <div
+                style="font-size:var(--ap-font-size);font-weight:inherit;color:var(--ap-color-text);line-height:var(--ap-line-height)">
+                Tokens map 1:1 onto CSS custom properties.</div>
+            </div>
+          </div>
+          <div
+            style="display:flex;gap:var(--ap-size-sm);align-items:flex-start;padding:var(--ap-size-sm) var(--ap-size);font-family:var(--ap-font-family);background:var(--ap-color-warning-bg);border:var(--ap-line-width) solid var(--ap-color-warning-border);border-radius:var(--ap-border-radius-lg)">
+            <span
+              style="flex:0 0 auto;margin-top:2px;color:var(--ap-color-warning);font-size:var(--ap-font-size-lg);line-height:1">&#9888;</span>
+            <div style="flex:1">
+              <div
+                style="font-size:var(--ap-font-size);font-weight:var(--ap-font-weight-strong);color:var(--ap-color-text);line-height:var(--ap-line-height)">
+                Wireframe mode is off</div>
+              <div
+                style="margin-top:var(--ap-size-xxs);font-size:var(--ap-font-size);color:var(--ap-color-text-secondary);line-height:var(--ap-line-height)">
+                Filled surfaces are in use for this theme.</div>
+            </div>
+          </div>
+          <div
+            style="display:flex;gap:var(--ap-size-sm);align-items:flex-start;padding:var(--ap-size-sm) var(--ap-size);font-family:var(--ap-font-family);background:var(--ap-color-error-bg);border:var(--ap-line-width) solid var(--ap-color-error-border);border-radius:var(--ap-border-radius-lg)">
+            <span
+              style="flex:0 0 auto;margin-top:2px;color:var(--ap-color-error);font-size:var(--ap-font-size-lg);line-height:1">&#10005;</span>
+            <div style="flex:1">
+              <div
+                style="font-size:var(--ap-font-size);font-weight:inherit;color:var(--ap-color-text);line-height:var(--ap-line-height)">
+                Could not reach the source URL.</div>
+            </div>
+          </div>
+        </div>
+        <div
+          style="display:flex;flex-direction:column;gap:var(--ap-size-sm);margin-top:var(--ap-size-xl);max-width:480px">
+          <div style="display:flex;align-items:center;gap:var(--ap-size-sm);font-family:var(--ap-font-family);">
+            <div style="flex:1;height:8px;border-radius:4px;background:var(--ap-color-fill-secondary);overflow:hidden">
+              <div
+                style="width:72%;height:100%;border-radius:4px;background:var(--ap-color-primary);transition:width var(--ap-motion-duration-slow) var(--ap-motion-ease-out)">
+              </div>
+            </div>
+            <span style="flex:0 0 auto;font-size:var(--ap-font-size-sm);color:var(--ap-color-text-secondary)">72%</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:var(--ap-size-sm);font-family:var(--ap-font-family);">
+            <div style="flex:1;height:8px;border-radius:4px;background:var(--ap-color-fill-secondary);overflow:hidden">
+              <div
+                style="width:100%;height:100%;border-radius:4px;background:var(--ap-color-success);transition:width var(--ap-motion-duration-slow) var(--ap-motion-ease-out)">
+              </div>
+            </div>
+            <span style="flex:0 0 auto;font-size:var(--ap-font-size-sm);color:var(--ap-color-success)">&#10003;</span>
+          </div>
+        </div>
+      </section>
+    </div>
+    <div class="panel">
+      <section style="margin-bottom:var(--ap-size-xxl)">
+        <h2
+          style="margin:0;font-size:var(--ap-font-size-heading-4);font-weight:var(--ap-font-weight-strong);line-height:var(--ap-line-height-heading);color:var(--ap-color-text)">
+          Color</h2>
+        <p
+          style="margin:var(--ap-size-xxs) 0 var(--ap-size-lg);font-size:var(--ap-font-size);color:var(--ap-color-text-tertiary)">
+          The full derived palette and neutrals.</p>
+        <div style="margin-bottom:var(--ap-size-lg)">
+          <div
+            style="margin-bottom:var(--ap-size-sm);font-size:var(--ap-font-size-sm);font-weight:var(--ap-font-weight-strong);letter-spacing:0.04em;text-transform:uppercase;color:var(--ap-color-text-tertiary)">
+            Primary palette</div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:var(--ap-size-sm)">
+            <div style="display:flex;flex-direction:column;gap:var(--ap-size-xxs)">
+              <div
+                style="height:48px;border-radius:var(--ap-border-radius-sm);border:var(--ap-line-width) solid var(--ap-color-border-secondary);background:#fffce6">
+              </div>
+              <span
+                style="font-size:11px;font-family:var(--ap-font-family-code);color:var(--ap-color-text-tertiary)">50</span>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:var(--ap-size-xxs)">
+              <div
+                style="height:48px;border-radius:var(--ap-border-radius-sm);border:var(--ap-line-width) solid var(--ap-color-border-secondary);background:#fff0a3">
+              </div>
+              <span
+                style="font-size:11px;font-family:var(--ap-font-family-code);color:var(--ap-color-text-tertiary)">200</span>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:var(--ap-size-xxs)">
+              <div
+                style="height:48px;border-radius:var(--ap-border-radius-sm);border:var(--ap-line-width) solid var(--ap-color-border-secondary);background:#ffe47a">
+              </div>
+              <span
+                style="font-size:11px;font-family:var(--ap-font-family-code);color:var(--ap-color-text-tertiary)">300</span>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:var(--ap-size-xxs)">
+              <div
+                style="height:48px;border-radius:var(--ap-border-radius-sm);border:var(--ap-line-width) solid var(--ap-color-border-secondary);background:#ffd652">
+              </div>
+              <span
+                style="font-size:11px;font-family:var(--ap-font-family-code);color:var(--ap-color-text-tertiary)">400</span>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:var(--ap-size-xxs)">
+              <div
+                style="height:48px;border-radius:var(--ap-border-radius-sm);border:var(--ap-line-width) solid var(--ap-color-border-secondary);background:#ffc529">
+              </div>
+              <span
+                style="font-size:11px;font-family:var(--ap-font-family-code);color:var(--ap-color-text-tertiary)">500</span>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:var(--ap-size-xxs)">
+              <div
+                style="height:48px;border-radius:var(--ap-border-radius-sm);border:var(--ap-line-width) solid var(--ap-color-border-secondary);background:#ffb200">
+              </div>
+              <span
+                style="font-size:11px;font-family:var(--ap-font-family-code);color:var(--ap-color-text-tertiary)">600</span>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:var(--ap-size-xxs)">
+              <div
+                style="height:48px;border-radius:var(--ap-border-radius-sm);border:var(--ap-line-width) solid var(--ap-color-border-secondary);background:#d99000">
+              </div>
+              <span
+                style="font-size:11px;font-family:var(--ap-font-family-code);color:var(--ap-color-text-tertiary)">700</span>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:var(--ap-size-xxs)">
+              <div
+                style="height:48px;border-radius:var(--ap-border-radius-sm);border:var(--ap-line-width) solid var(--ap-color-border-secondary);background:#b37100">
+              </div>
+              <span
+                style="font-size:11px;font-family:var(--ap-font-family-code);color:var(--ap-color-text-tertiary)">800</span>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:var(--ap-size-xxs)">
+              <div
+                style="height:48px;border-radius:var(--ap-border-radius-sm);border:var(--ap-line-width) solid var(--ap-color-border-secondary);background:#8c5400">
+              </div>
+              <span
+                style="font-size:11px;font-family:var(--ap-font-family-code);color:var(--ap-color-text-tertiary)">900</span>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:var(--ap-size-xxs)">
+              <div
+                style="height:48px;border-radius:var(--ap-border-radius-sm);border:var(--ap-line-width) solid var(--ap-color-border-secondary);background:#663a00">
+              </div>
+              <span
+                style="font-size:11px;font-family:var(--ap-font-family-code);color:var(--ap-color-text-tertiary)">1050</span>
+            </div>
+          </div>
+        </div>
+        <div style="margin-bottom:var(--ap-size-lg)">
+          <div
+            style="margin-bottom:var(--ap-size-sm);font-size:var(--ap-font-size-sm);font-weight:var(--ap-font-weight-strong);letter-spacing:0.04em;text-transform:uppercase;color:var(--ap-color-text-tertiary)">
+            Functional</div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:var(--ap-size-sm)">
+            <div style="display:flex;flex-direction:column;gap:var(--ap-size-xxs)">
+              <div
+                style="height:48px;border-radius:var(--ap-border-radius-sm);border:var(--ap-line-width) solid var(--ap-color-border-secondary);background:#ffb200">
+              </div>
+              <span
+                style="font-size:11px;font-family:var(--ap-font-family-code);color:var(--ap-color-text-tertiary)">primary</span>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:var(--ap-size-xxs)">
+              <div
+                style="height:48px;border-radius:var(--ap-border-radius-sm);border:var(--ap-line-width) solid var(--ap-color-border-secondary);background:#52c41a">
+              </div>
+              <span
+                style="font-size:11px;font-family:var(--ap-font-family-code);color:var(--ap-color-text-tertiary)">success</span>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:var(--ap-size-xxs)">
+              <div
+                style="height:48px;border-radius:var(--ap-border-radius-sm);border:var(--ap-line-width) solid var(--ap-color-border-secondary);background:#faad14">
+              </div>
+              <span
+                style="font-size:11px;font-family:var(--ap-font-family-code);color:var(--ap-color-text-tertiary)">warning</span>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:var(--ap-size-xxs)">
+              <div
+                style="height:48px;border-radius:var(--ap-border-radius-sm);border:var(--ap-line-width) solid var(--ap-color-border-secondary);background:#ff4d4f">
+              </div>
+              <span
+                style="font-size:11px;font-family:var(--ap-font-family-code);color:var(--ap-color-text-tertiary)">error</span>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:var(--ap-size-xxs)">
+              <div
+                style="height:48px;border-radius:var(--ap-border-radius-sm);border:var(--ap-line-width) solid var(--ap-color-border-secondary);background:#ffb200">
+              </div>
+              <span
+                style="font-size:11px;font-family:var(--ap-font-family-code);color:var(--ap-color-text-tertiary)">info</span>
+            </div>
+          </div>
+        </div>
+        <div style="margin-bottom:var(--ap-size-lg)">
+          <div
+            style="margin-bottom:var(--ap-size-sm);font-size:var(--ap-font-size-sm);font-weight:var(--ap-font-weight-strong);letter-spacing:0.04em;text-transform:uppercase;color:var(--ap-color-text-tertiary)">
+            Neutral text</div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:var(--ap-size-sm)">
+            <div style="display:flex;flex-direction:column;gap:var(--ap-size-xxs)">
+              <div
+                style="height:48px;border-radius:var(--ap-border-radius-sm);border:var(--ap-line-width) solid var(--ap-color-border-secondary);background:#1b1b1b">
+              </div>
+              <span
+                style="font-size:11px;font-family:var(--ap-font-family-code);color:var(--ap-color-text-tertiary)">text</span>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:var(--ap-size-xxs)">
+              <div
+                style="height:48px;border-radius:var(--ap-border-radius-sm);border:var(--ap-line-width) solid var(--ap-color-border-secondary);background:#4f504d">
+              </div>
+              <span
+                style="font-size:11px;font-family:var(--ap-font-family-code);color:var(--ap-color-text-tertiary)">text/2</span>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:var(--ap-size-xxs)">
+              <div
+                style="height:48px;border-radius:var(--ap-border-radius-sm);border:var(--ap-line-width) solid var(--ap-color-border-secondary);background:#7c7d7a">
+              </div>
+              <span
+                style="font-size:11px;font-family:var(--ap-font-family-code);color:var(--ap-color-text-tertiary)">text/3</span>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:var(--ap-size-xxs)">
+              <div
+                style="height:48px;border-radius:var(--ap-border-radius-sm);border:var(--ap-line-width) solid var(--ap-color-border-secondary);background:#aaaba6">
+              </div>
+              <span
+                style="font-size:11px;font-family:var(--ap-font-family-code);color:var(--ap-color-text-tertiary)">text/4</span>
+            </div>
+          </div>
+        </div>
+        <div style="margin-bottom:var(--ap-size-lg)">
+          <div
+            style="margin-bottom:var(--ap-size-sm);font-size:var(--ap-font-size-sm);font-weight:var(--ap-font-weight-strong);letter-spacing:0.04em;text-transform:uppercase;color:var(--ap-color-text-tertiary)">
+            Surfaces &amp; borders</div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:var(--ap-size-sm)">
+            <div style="display:flex;flex-direction:column;gap:var(--ap-size-xxs)">
+              <div
+                style="height:48px;border-radius:var(--ap-border-radius-sm);border:var(--ap-line-width) solid var(--ap-color-border-secondary);background:#d9dbd4">
+              </div>
+              <span
+                style="font-size:11px;font-family:var(--ap-font-family-code);color:var(--ap-color-text-tertiary)">layout</span>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:var(--ap-size-xxs)">
+              <div
+                style="height:48px;border-radius:var(--ap-border-radius-sm);border:var(--ap-line-width) solid var(--ap-color-border-secondary);background:#e2e4dd">
+              </div>
+              <span
+                style="font-size:11px;font-family:var(--ap-font-family-code);color:var(--ap-color-text-tertiary)">container</span>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:var(--ap-size-xxs)">
+              <div
+                style="height:48px;border-radius:var(--ap-border-radius-sm);border:var(--ap-line-width) solid var(--ap-color-border-secondary);background:#e2e4dd">
+              </div>
+              <span
+                style="font-size:11px;font-family:var(--ap-font-family-code);color:var(--ap-color-text-tertiary)">elevated</span>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:var(--ap-size-xxs)">
+              <div
+                style="height:48px;border-radius:var(--ap-border-radius-sm);border:var(--ap-line-width) solid var(--ap-color-border-secondary);background:#c0c2bc">
+              </div>
+              <span
+                style="font-size:11px;font-family:var(--ap-font-family-code);color:var(--ap-color-text-tertiary)">border</span>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:var(--ap-size-xxs)">
+              <div
+                style="height:48px;border-radius:var(--ap-border-radius-sm);border:var(--ap-line-width) solid var(--ap-color-border-secondary);background:#d4d6d0">
+              </div>
+              <span
+                style="font-size:11px;font-family:var(--ap-font-family-code);color:var(--ap-color-text-tertiary)">border/2</span>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+    <div class="panel">
+      <section style="margin-bottom:var(--ap-size-xxl)">
+        <h2
+          style="margin:0;font-size:var(--ap-font-size-heading-4);font-weight:var(--ap-font-weight-strong);line-height:var(--ap-line-height-heading);color:var(--ap-color-text)">
+          Type scale</h2>
+        <p
+          style="margin:var(--ap-size-xxs) 0 var(--ap-size-lg);font-size:var(--ap-font-size);color:var(--ap-color-text-tertiary)">
+          A modular ramp derived from the base font size.</p>
+        <div
+          style="display:flex;align-items:baseline;gap:var(--ap-size-lg);padding:var(--ap-size-sm) 0;border-bottom:var(--ap-line-width) solid var(--ap-color-border-secondary)">
+          <span
+            style="flex:0 0 96px;font-family:var(--ap-font-family-code);font-size:var(--ap-font-size-sm);color:var(--ap-color-text-tertiary)">Heading
+            1 · 44px</span>
+          <span
+            style="font-family:var(--ap-font-family);font-size:44px;font-weight:var(--ap-font-weight-strong);line-height:var(--ap-line-height-heading);color:var(--ap-color-text)">The
+            quick brown fox</span>
+        </div>
+        <div
+          style="display:flex;align-items:baseline;gap:var(--ap-size-lg);padding:var(--ap-size-sm) 0;border-bottom:var(--ap-line-width) solid var(--ap-color-border-secondary)">
+          <span
+            style="flex:0 0 96px;font-family:var(--ap-font-family-code);font-size:var(--ap-font-size-sm);color:var(--ap-color-text-tertiary)">Heading
+            2 · 36px</span>
+          <span
+            style="font-family:var(--ap-font-family);font-size:36px;font-weight:var(--ap-font-weight-strong);line-height:var(--ap-line-height-heading);color:var(--ap-color-text)">The
+            quick brown fox</span>
+        </div>
+        <div
+          style="display:flex;align-items:baseline;gap:var(--ap-size-lg);padding:var(--ap-size-sm) 0;border-bottom:var(--ap-line-width) solid var(--ap-color-border-secondary)">
+          <span
+            style="flex:0 0 96px;font-family:var(--ap-font-family-code);font-size:var(--ap-font-size-sm);color:var(--ap-color-text-tertiary)">Heading
+            3 · 30px</span>
+          <span
+            style="font-family:var(--ap-font-family);font-size:30px;font-weight:var(--ap-font-weight-strong);line-height:var(--ap-line-height-heading);color:var(--ap-color-text)">The
+            quick brown fox</span>
+        </div>
+        <div
+          style="display:flex;align-items:baseline;gap:var(--ap-size-lg);padding:var(--ap-size-sm) 0;border-bottom:var(--ap-line-width) solid var(--ap-color-border-secondary)">
+          <span
+            style="flex:0 0 96px;font-family:var(--ap-font-family-code);font-size:var(--ap-font-size-sm);color:var(--ap-color-text-tertiary)">Heading
+            4 · 24px</span>
+          <span
+            style="font-family:var(--ap-font-family);font-size:24px;font-weight:var(--ap-font-weight-strong);line-height:var(--ap-line-height-heading);color:var(--ap-color-text)">The
+            quick brown fox</span>
+        </div>
+        <div
+          style="display:flex;align-items:baseline;gap:var(--ap-size-lg);padding:var(--ap-size-sm) 0;border-bottom:var(--ap-line-width) solid var(--ap-color-border-secondary)">
+          <span
+            style="flex:0 0 96px;font-family:var(--ap-font-family-code);font-size:var(--ap-font-size-sm);color:var(--ap-color-text-tertiary)">Heading
+            5 · 20px</span>
+          <span
+            style="font-family:var(--ap-font-family);font-size:20px;font-weight:var(--ap-font-weight-strong);line-height:var(--ap-line-height-heading);color:var(--ap-color-text)">The
+            quick brown fox</span>
+        </div>
+        <div
+          style="display:flex;align-items:baseline;gap:var(--ap-size-lg);padding:var(--ap-size-sm) 0;border-bottom:var(--ap-line-width) solid var(--ap-color-border-secondary)">
+          <span
+            style="flex:0 0 96px;font-family:var(--ap-font-family-code);font-size:var(--ap-font-size-sm);color:var(--ap-color-text-tertiary)">Large
+            · 20px</span>
+          <span
+            style="font-family:var(--ap-font-family);font-size:20px;font-weight:inherit;line-height:var(--ap-line-height);color:var(--ap-color-text)">The
+            quick brown fox</span>
+        </div>
+        <div
+          style="display:flex;align-items:baseline;gap:var(--ap-size-lg);padding:var(--ap-size-sm) 0;border-bottom:var(--ap-line-width) solid var(--ap-color-border-secondary)">
+          <span
+            style="flex:0 0 96px;font-family:var(--ap-font-family-code);font-size:var(--ap-font-size-sm);color:var(--ap-color-text-tertiary)">Body
+            · 16px</span>
+          <span
+            style="font-family:var(--ap-font-family);font-size:16px;font-weight:inherit;line-height:var(--ap-line-height);color:var(--ap-color-text)">The
+            quick brown fox</span>
+        </div>
+        <div
+          style="display:flex;align-items:baseline;gap:var(--ap-size-lg);padding:var(--ap-size-sm) 0;border-bottom:var(--ap-line-width) solid var(--ap-color-border-secondary)">
+          <span
+            style="flex:0 0 96px;font-family:var(--ap-font-family-code);font-size:var(--ap-font-size-sm);color:var(--ap-color-text-tertiary)">Small
+            · 14px</span>
+          <span
+            style="font-family:var(--ap-font-family);font-size:14px;font-weight:inherit;line-height:var(--ap-line-height);color:var(--ap-color-text)">The
+            quick brown fox</span>
+        </div>
+      </section>
+    </div>
+  </div>
+</body>
+
+</html>

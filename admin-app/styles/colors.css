@@ -41,5 +41,57 @@
     --ap-status-warn-text: #8a5a00;
     --ap-status-danger-bg: #fdf0ef;
     --ap-status-danger-text: #a6261d;
+
+    /* Verified source palette — mux.com/pricing (research: extracted-tokens.json) */
+    --ap-color-canvas: #e2e4dd;
+    --ap-color-surface: #ffffff;
+    --ap-color-foreground: #000000;
+    --ap-color-muted: #828c97;
+    --ap-color-border: #d0d2c8;
+    --ap-color-accent: #ffb200;
+    --ap-color-accent-secondary: #ff6100;
+    --ap-color-accent-dark: #bd8209;
+
+    --ap-color-putty-light: #f4f6f4;
+    --ap-color-putty-lighter: #fafaf9;
+    --ap-color-charcoal: #242628;
+    --ap-color-gray-dark: #565e67;
+    --ap-color-gray-text-dark: #adb9c6;
+    --ap-color-gray-underline: #707a85;
+
+    --ap-color-gray-10: #1b1b1b;
+    --ap-color-gray-16: #292929;
+    --ap-color-gray-20: #323232;
+    --ap-color-gray-22: #383838;
+    --ap-color-gray-27: #444444;
+    --ap-color-gray-40: #666666;
+    --ap-color-gray-47: #777777;
+    --ap-color-gray-60: #999999;
+    --ap-color-gray-70: #b1b1b1;
+    --ap-color-gray-80: #cccccc;
+    --ap-color-gray-91: #e8e8e8;
+    --ap-color-gray-96: #f4f4f4;
+
+    --ap-color-yellow-neon: #ffdb08;
+    --ap-color-orange-dark: #ba4300;
+    --ap-color-orange-neon: #ff8e0a;
+    --ap-color-red: #ea3737;
+    --ap-color-red-dark: #ba1704;
+    --ap-color-red-neon: #ff5c38;
+    --ap-color-pink: #fa50b5;
+    --ap-color-pink-dark: #b14886;
+    --ap-color-pink-neon: #fb68ec;
+    --ap-color-purple: #ac39f2;
+    --ap-color-purple-dark: #7c32ab;
+    --ap-color-purple-neon: #cb75ff;
+    --ap-color-blue: #0482ff;
+    --ap-color-blue-dark: #004e9b;
+    --ap-color-blue-link: #0c64bc;
+    --ap-color-blue-link-dark: #0091ff;
+    --ap-color-blue-neon: #16a6ff;
+    --ap-color-green: #00be43;
+    --ap-color-green-dark: #00802d;
+    --ap-color-green-link-dark: #00aa3c;
+    --ap-color-green-neon: #1be349;
   }
 }

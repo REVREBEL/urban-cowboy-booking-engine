@@ -1,0 +1,164 @@
+{
+  "name": "Admin Portal Design System — extracted source tokens",
+  "status": "verified",
+  "provenance": {
+    "source": "https://mux.com/pricing",
+    "computedStyles": "computed-elements.txt — live getComputedStyle dump (40 labeled elements + :root custom-property block)",
+    "compiledCss": "_next/static/immutable/chunks/37pyuc_dwm6w6.css",
+    "research": [
+      "research/type-scale/type-scale.md",
+      "research/component-inventory/component-inventory.md"
+    ]
+  },
+  "scale": {
+    "spacing": { "value": "1.75rem", "px": 28, "cssVar": "--spacing" },
+    "radiusCard": { "value": "1.75rem", "px": 28, "cssVar": "--radius-1" },
+    "radiusPill": { "px": 112, "basis": "compiled rounded-4 utility" },
+    "gridAutoRows": { "value": "1.75rem", "px": 28, "cssVar": "--grid-auto-rows-build" },
+    "gridCanvas": {
+      "size": "56px × 56px",
+      "subdivision": "28px",
+      "stroke": "#e2e4dd",
+      "cssVar": "--background-image-build-putty"
+    }
+  },
+  "color": {
+    "core": {
+      "canvas": "#e2e4dd",
+      "surface": "#ffffff",
+      "foreground": "#000000",
+      "muted": "#828c97",
+      "border": "#d0d2c8",
+      "accent": "#ffb200",
+      "accentSecondary": "#ff6100",
+      "accentDark": "#bd8209"
+    },
+    "sourcePalette": {
+      "putty": "#e2e4dd",
+      "puttyDeep": "#d0d2c8",
+      "puttyLight": "#f4f6f4",
+      "puttyLighter": "#fafaf9",
+      "gray": "#828c97",
+      "grayDark": "#565e67",
+      "grayTextDark": "#adb9c6",
+      "grayUnderline": "#707a85",
+      "charcoal": "#242628",
+      "gray10": "#1b1b1b",
+      "gray16": "#292929",
+      "gray20": "#323232",
+      "gray22": "#383838",
+      "gray27": "#444444",
+      "gray40": "#666666",
+      "gray47": "#777777",
+      "gray60": "#999999",
+      "gray70": "#b1b1b1",
+      "gray80": "#cccccc",
+      "gray91": "#e8e8e8",
+      "gray96": "#f4f4f4",
+      "white": "#ffffff",
+      "black": "#000000",
+      "docsChrome": "#fafaf9",
+      "yellow": "#ffb200",
+      "yellowDark": "#bd8209",
+      "yellowNeon": "#ffdb08",
+      "orange": "#ff6100",
+      "orangeDark": "#ba4300",
+      "orangeNeon": "#ff8e0a",
+      "red": "#ea3737",
+      "redDark": "#ba1704",
+      "redNeon": "#ff5c38",
+      "pink": "#fa50b5",
+      "pinkDark": "#b14886",
+      "pinkNeon": "#fb68ec",
+      "purple": "#ac39f2",
+      "purpleDark": "#7c32ab",
+      "purpleNeon": "#cb75ff",
+      "blue": "#0482ff",
+      "blueDark": "#004e9b",
+      "blueLink": "#0c64bc",
+      "blueLinkDark": "#0091ff",
+      "blueNeon": "#16a6ff",
+      "green": "#00be43",
+      "greenDark": "#00802d",
+      "greenLinkDark": "#00aa3c",
+      "greenNeon": "#1be349"
+    }
+  },
+  "typography": {
+    "families": {
+      "display": "\"Rotonto\", \"Rotonto Fallback\", Helvetica, sans-serif",
+      "body": "\"Aeonik\", \"Aeonik Fallback\", Helvetica, sans-serif",
+      "mono": "\"JetBrainsMono\", \"JetBrainsMono Fallback\", monaco, monospace"
+    },
+    "weights": [400, 700],
+    "steps": {
+      "xs": { "rem": 0.75, "px": 12 },
+      "sm": { "rem": 0.875, "px": 14 },
+      "base": { "rem": 1, "px": 16 },
+      "md": { "rem": 1.125, "px": 18 },
+      "lg": { "rem": 1.3125, "px": 21 },
+      "xl": { "rem": 1.5, "px": 24 },
+      "2xl": { "rem": 1.75, "px": 28 },
+      "3xl": { "rem": 2, "px": 32 },
+      "4xl": { "rem": 2.25, "px": 36 },
+      "5xl": { "rem": 3.125, "px": 50 },
+      "6xl": { "rem": 4.125, "px": 66 }
+    },
+    "lineHeight": {
+      "none": 1,
+      "headingSm": 1.05,
+      "heading": 1.15,
+      "heading2": 1.2,
+      "heading4": 1.4,
+      "mono": 1.2,
+      "code": 1.6,
+      "normal": 1.5
+    },
+    "computedPairings": {
+      "h1": { "family": "display", "px": 66, "weight": 400, "lineHeightPx": 75.9, "letterSpacingPx": 1.32, "case": "uppercase" },
+      "h2Section": { "family": "display", "px": 50, "weight": 400, "lineHeightPx": 60, "letterSpacingPx": 1 },
+      "cardTitle": { "family": "body", "px": 32, "weight": 700, "lineHeightPx": 36.8, "case": "none" },
+      "faqTitle": { "family": "body", "px": 24, "weight": 700, "lineHeightPx": 27.6 },
+      "body": { "family": "body", "px": 16, "weight": 400, "lineHeightPx": 24 },
+      "eyebrowCta": { "family": "mono", "px": 14, "weight": 400, "lineHeightPx": 16.8, "case": "uppercase" }
+    },
+    "tracking": { "normal": "0em", "wide": "0.02em" },
+    "breakpoints": { "sm": 504, "md": 784, "lg": 1176, "xl": 1456 }
+  },
+  "motion": {
+    "easeInOutEnergetic": "cubic-bezier(0.7, 0, 0.3, 1)",
+    "easeOutEnergetic": "cubic-bezier(0.2, 0.3, 0.65, 1)",
+    "fade": "0.2s",
+    "accordion": "0.2s",
+    "scale": "0.15s",
+    "buttonThrob": "0.5s ease-in-out 2",
+    "ctaHover": { "duration": "0.12s", "easing": "cubic-bezier(0.7, 0, 0.3, 1)", "translateY": "-5.25px" }
+  },
+  "componentAnatomy": {
+    "pricingCard": {
+      "radius": "28px",
+      "border": "1px solid #828c97",
+      "paddingInline": "28px",
+      "paddingBlock": "56px",
+      "background": "#ffffff",
+      "boxShadow": "none",
+      "gap": "0px"
+    },
+    "featureRowDivider": { "borderBottom": "1px solid #e2e4dd", "last": "border-bottom: 0" },
+    "cta": {
+      "width": "100%",
+      "height": "56px",
+      "radius": "112px",
+      "fill": "#ffb200",
+      "border": "#d99500",
+      "text": "#111111",
+      "font": "JetBrains Mono, 14px, 400, uppercase",
+      "hoverTransform": "translateY(-5.25px)"
+    }
+  },
+  "notes": [
+    "Source-palette values are recorded as provenance; the registered brand palette remains the seven roles in DESIGN.md.",
+    "CTA border #d99500 and text #111111 are confirmed project overrides; the live source resolves yellow-dark #bd8209 and black #000000.",
+    "CSS-ready variables live in assets/extracted-tokens.css and are mirrored into system/variables.css for kit use."
+  ]
+}

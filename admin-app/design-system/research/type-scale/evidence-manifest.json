@@ -1,0 +1,61 @@
+{
+  "operation": "extract_type_scale",
+  "requestedTarget": {
+    "tab": "mux.com",
+    "url": "https://mux.com/pricing",
+    "projectId": "brand-admin-portal-design-system-0aafe6"
+  },
+  "evidenceBasis": {
+    "liveBrowserToolAvailable": false,
+    "liveTabConfirmed": false,
+    "liveTabNote": "No browser tool mounted; tab identity re-confirmed from the saved mirror's title and og:url.",
+    "sourceMirror": "/Users/garystringham/github-revrebel/urban-cowboy-booking-engine/webflow_backend/mux/pricing.html",
+    "compiledCssPrimary": "/Users/garystringham/github-revrebel/urban-cowboy-booking-engine/webflow_backend/mux/_next/static/immutable/chunks/37pyuc_dwm6w6.css",
+    "tokenBlock": ":root,:host in 37pyuc_dwm6w6.css",
+    "rootFontSizeAssumptionPx": 16,
+    "verificationMethod": "Exact compiled CSS declarations for size/weight/leading/tracking/case classes; verbatim DOM class strings for effective usage. No value inferred from a utility class name alone."
+  },
+  "outputs": {
+    "scale": "research/type-scale/type-scale.md",
+    "specimen": "research/type-scale/type-specimen.html",
+    "domStats": "research/type-scale/dom-type-stats.json",
+    "manifest": "research/type-scale/evidence-manifest.json",
+    "screenshots": "unavailable — no browser tool"
+  },
+  "tokenScalePx": {
+    "xs": 12, "sm": 14, "base": 16, "md": 18, "lg": 21,
+    "xl": 24, "2xl": 28, "3xl": 32, "4xl": 36, "5xl": 50, "6xl": 66
+  },
+  "adjacentRatios": {
+    "sm/xs": 1.167, "base/sm": 1.143, "md/base": 1.125, "lg/md": 1.167,
+    "xl/lg": 1.143, "2xl/xl": 1.167, "3xl/2xl": 1.143, "4xl/3xl": 1.125,
+    "5xl/4xl": 1.389, "6xl/5xl": 1.32,
+    "note": "Stepped custom scale; no single modular ratio."
+  },
+  "lineHeights": {
+    "none": 1, "heading-sm": 1.05, "heading": 1.15, "heading-2": 1.2,
+    "heading-4": 1.4, "mono": 1.2, "code": 1.6, "normal": 1.5
+  },
+  "weights": { "normal": 400, "bold": 700 },
+  "families": {
+    "display": "var(--display, Rotonto, Rotonto Fallback, Helvetica, sans-serif)",
+    "body": "var(--body, Aeonik, Aeonik Fallback, Helvetica, sans-serif)",
+    "mono": "var(--mono, JetBrains Mono, JetBrains Mono Fallback, monaco, monospace)"
+  },
+  "tracking": {
+    "normal": "0em", "wide": ".02em",
+    "notes": [".tracking-wide also sets font-feature-settings: kern, dlig", ".text-base separately applies letter-spacing:.02em"]
+  },
+  "breakpointsPx": { "sm": 504, "md": 784, "lg": 1176, "xl": 1456 },
+  "caveats": [
+    ".text-6xl has no base utility rule; only lg:text-6xl and xl:text-6xl are compiled.",
+    "The .825em font-size rule is scoped to descendants of an arbitrary-variant class, not global .font-mono.",
+    "h5 and h6 elements do not occur on this page."
+  ],
+  "unverified": [
+    "live tab state and getComputedStyle values",
+    "runtime overrides of --body/--display/--mono",
+    "webfont load success",
+    "screenshots"
+  ]
+}

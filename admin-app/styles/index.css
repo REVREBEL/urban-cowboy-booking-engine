@@ -1,4 +1,5 @@
 /* admin-app/styles/index.css */
+/* Token values follow the verified mux.com/pricing research export. */
 @import "tailwindcss";
 @custom-variant ap (&:where(.ap *, [data-portal="ap"] *));
 
