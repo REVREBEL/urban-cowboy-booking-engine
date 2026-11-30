@@ -313,10 +313,15 @@ test("Wordsmith group and portal name are editable without publishing a revision
   assert.equal((await first.json() as any).items[0].groupName, "Guest Messaging");
   const before = db.prepare("SELECT current_revision_id, group_name, portal_name FROM content_items WHERE id=?").get(id) as any;
   assert.equal(before.portal_name, "Welcome Letter");
+  db.prepare("UPDATE content_items SET updated_at = ? WHERE id = ?").run("2000-01-01 00:00:00", id);
+  const pointer = db.prepare("SELECT working_revision_id FROM content_item_pointers WHERE content_item_id = ?").get(id) as any;
   const update = await updateEditorItemMetadata(ctx(db, {
     groupName: "Pre-Arrival", portalName: "Pre-Arrival Welcome",
   }), id, allowAdmin);
   assert.equal(update.status, 200);
+  const updatedItem = (await update.json() as any).item;
+  assert.equal(updatedItem.workingRevisionId, pointer.working_revision_id);
+  assert.notEqual(updatedItem.updatedAt, "2000-01-01 00:00:00");
   const after = db.prepare("SELECT current_revision_id, group_name, portal_name FROM content_items WHERE id=?").get(id) as any;
   assert.equal(after.current_revision_id, before.current_revision_id);
   assert.equal(after.group_name, "Pre-Arrival");

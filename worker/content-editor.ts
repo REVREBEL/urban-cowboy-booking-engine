@@ -187,7 +187,10 @@ export async function updateEditorItemMetadata(
   await db.prepare(
     "UPDATE content_items SET group_name = ?1, portal_name = ?2, updated_at = datetime('now') WHERE id = ?3 AND tenant_id = ?4",
   ).bind(input.groupName, input.portalName, id, principal.tenantId).run();
-  return json({ item: { ...toEditorItemSummary(previous), groupName: input.groupName, portalName: input.portalName } });
+  const updated = await ownedItem(db, id, principal.tenantId);
+  if (!updated) return json({ error: "not_found" }, 404);
+  const workingId = await workingRevisionId(db, principal.tenantId, updated);
+  return json({ item: toEditorItemSummary(updated, workingId) });
 }
 
 export async function getEditorItem(
