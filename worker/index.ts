@@ -41,6 +41,7 @@ import { dashboardPageRequest, isAdminPageRoute } from "./admin-pages.ts";
 import {
   createEditorDraft,
   getEditorItem,
+  updateEditorItemMetadata,
   listEditorItems,
   publishEditorItem,
   rollbackEditorItem,
@@ -145,6 +146,11 @@ async function handleRequest(request: Request, env: Env, ctx: ExecutionContext):
       return editorAction[2] === "publish"
         ? publishEditorItem(editorCtx, editorAction[1])
         : rollbackEditorItem(editorCtx, editorAction[1]);
+    }
+    const editorMetadata = url.pathname.match(/^\/api\/content\/editor\/items\/([^/]+)\/metadata\/?$/);
+    if (editorMetadata) {
+      if (request.method !== "PATCH") return json({ error: "not_found" }, 404);
+      return updateEditorItemMetadata({ request, env, waitUntil: (p: Promise<unknown>) => ctx.waitUntil(p) }, editorMetadata[1]);
     }
     const editorItem = url.pathname.match(/^\/api\/content\/editor\/items\/([^/]+)\/?$/);
     if (editorItem) {

@@ -10,6 +10,7 @@ import {
   publishEditorItem,
   rollbackEditorItem,
   saveEditorDraft,
+  updateEditorItemMetadata,
   type Authorize,
   type EditorCtx,
 } from "../worker/content-editor.ts";
@@ -32,6 +33,7 @@ function makeDb() {
     "migrations/0006_working_revision_pointer.sql",
     "migrations/0007_amenity_editorial.sql",
   ]) db.exec(read(file));
+  db.exec(read("migrations/0028_content_item_wordsmith_metadata.sql"));
   db.exec("INSERT INTO tenants (id, slug, name) VALUES ('urban-cowboy','urban-cowboy','Urban Cowboy')");
   db.exec("INSERT INTO locations (id, tenant_id, slug, name) VALUES ('catskills','urban-cowboy','catskills','Catskills')");
   return db;
@@ -295,5 +297,37 @@ test("staged payloads are validated before any write", async () => {
   }), allowAdmin);
   assert.equal(tooLarge.status, 400);
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM content_items").get().n, 0);
+  db.close();
+});
+
+
+test("Wordsmith group and portal name are editable without publishing a revision", async () => {
+  const db = makeDb();
+  const res = await createEditorDraft(ctx(db, {
+    kind: "policy", slug: "welcome-letter", groupName: "Guest Messaging",
+    portalName: "Welcome Letter", payload: { title: "Hello" },
+  }), allowAdmin);
+  assert.equal(res.status, 201);
+  const { id } = await res.json() as any;
+  const first = await listEditorItems(ctx(db), allowAdmin);
+  assert.equal((await first.json() as any).items[0].groupName, "Guest Messaging");
+  const before = db.prepare("SELECT current_revision_id, group_name, portal_name FROM content_items WHERE id=?").get(id) as any;
+  assert.equal(before.portal_name, "Welcome Letter");
+  db.prepare("UPDATE content_items SET updated_at = ? WHERE id = ?").run("2000-01-01 00:00:00", id);
+  const pointer = db.prepare("SELECT working_revision_id FROM content_item_pointers WHERE content_item_id = ?").get(id) as any;
+  const update = await updateEditorItemMetadata(ctx(db, {
+    groupName: "Pre-Arrival", portalName: "Pre-Arrival Welcome",
+  }), id, allowAdmin);
+  assert.equal(update.status, 200);
+  const updatedItem = (await update.json() as any).item;
+  assert.equal(updatedItem.workingRevisionId, pointer.working_revision_id);
+  assert.notEqual(updatedItem.updatedAt, "2000-01-01 00:00:00");
+  const after = db.prepare("SELECT current_revision_id, group_name, portal_name FROM content_items WHERE id=?").get(id) as any;
+  assert.equal(after.current_revision_id, before.current_revision_id);
+  assert.equal(after.group_name, "Pre-Arrival");
+  assert.equal(after.portal_name, "Pre-Arrival Welcome");
+  const denied: Authorize = async () => new Response("forbidden", { status: 403 });
+  assert.equal((await updateEditorItemMetadata(ctx(db, { groupName: null, portalName: null }), id, denied)).status, 403);
+  assert.equal((await updateEditorItemMetadata(ctx(db, { groupName: "   ", portalName: "X" }), id, allowAdmin)).status, 400);
   db.close();
 });

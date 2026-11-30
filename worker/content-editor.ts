@@ -17,6 +17,7 @@ import {
   ROOM_GALLERY_KIND,
   amenityContentPayloadSchema,
   createDraftSchema,
+  contentItemMetadataSchema,
   publishSchema,
   rollbackSchema,
   roomAmenitiesPayloadSchema,
@@ -107,6 +108,8 @@ function toEditorItemSummary(row: any, workingRevisionId?: string | null) {
     id: row.id,
     kind: row.kind,
     slug: row.slug,
+    groupName: row.group_name ?? null,
+    portalName: row.portal_name ?? null,
     status: row.status,
     currentRevisionId: row.current_revision_id ?? null,
     workingRevisionId: workingRevisionId ?? null,
@@ -128,7 +131,7 @@ async function workingRevisionId(
 
 async function ownedItem(db: D1Database, id: string, tenantId: string): Promise<any | null> {
   return await db.prepare(
-    "SELECT id, tenant_id, location_id, kind, slug, status, current_revision_id, created_at, updated_at FROM content_items WHERE id = ?1 AND tenant_id = ?2",
+    "SELECT id, tenant_id, location_id, kind, slug, group_name, portal_name, status, current_revision_id, created_at, updated_at FROM content_items WHERE id = ?1 AND tenant_id = ?2",
   ).bind(id, tenantId).first() ?? null;
 }
 
@@ -162,9 +165,32 @@ export async function listEditorItems(
   const db = ctx.env.DB;
   if (!db) return json({ error: "D1 not configured" }, 503);
   const result = await db.prepare(
-    "SELECT ci.id, ci.kind, ci.slug, ci.status, ci.current_revision_id, ci.updated_at, p.working_revision_id FROM content_items ci LEFT JOIN content_item_pointers p ON p.tenant_id = ci.tenant_id AND p.content_item_id = ci.id WHERE ci.tenant_id = ?1 ORDER BY ci.updated_at DESC, ci.id",
+    "SELECT ci.id, ci.kind, ci.slug, ci.group_name, ci.portal_name, ci.status, ci.current_revision_id, ci.updated_at, p.working_revision_id FROM content_items ci LEFT JOIN content_item_pointers p ON p.tenant_id = ci.tenant_id AND p.content_item_id = ci.id WHERE ci.tenant_id = ?1 ORDER BY ci.group_name COLLATE NOCASE, ci.portal_name COLLATE NOCASE, ci.updated_at DESC, ci.id",
   ).bind(principal.tenantId).all();
   return json({ items: (result.results ?? []).map((row: any) => toEditorItemSummary(row, row.working_revision_id)) });
+}
+
+/** Update Wordsmith grouping/display metadata without creating a content revision. */
+export async function updateEditorItemMetadata(
+  ctx: EditorCtx,
+  id: string,
+  authorize: Authorize = authorizeScopedRequest,
+): Promise<Response> {
+  const principal = await admin(ctx, authorize);
+  if (principal instanceof Response) return principal;
+  const input = await readBody(ctx.request, contentItemMetadataSchema);
+  if (input instanceof Response) return input;
+  const db = ctx.env.DB;
+  if (!db) return json({ error: "D1 not configured" }, 503);
+  const previous = await ownedItem(db, id, principal.tenantId);
+  if (!previous) return json({ error: "not_found" }, 404);
+  await db.prepare(
+    "UPDATE content_items SET group_name = ?1, portal_name = ?2, updated_at = datetime('now') WHERE id = ?3 AND tenant_id = ?4",
+  ).bind(input.groupName, input.portalName, id, principal.tenantId).run();
+  const updated = await ownedItem(db, id, principal.tenantId);
+  if (!updated) return json({ error: "not_found" }, 404);
+  const workingId = await workingRevisionId(db, principal.tenantId, updated);
+  return json({ item: toEditorItemSummary(updated, workingId) });
 }
 
 export async function getEditorItem(
@@ -241,8 +267,8 @@ export async function createEditorDraft(
   try {
   await db.batch([
     db.prepare(
-      "INSERT INTO content_items (id, tenant_id, location_id, kind, slug, status, current_revision_id) VALUES (?1, ?2, ?3, ?4, ?5, 'draft', NULL)",
-    ).bind(id, principal.tenantId, input.locationId ?? null, input.kind, input.slug),
+      "INSERT INTO content_items (id, tenant_id, location_id, kind, slug, group_name, portal_name, status, current_revision_id) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 'draft', NULL)",
+    ).bind(id, principal.tenantId, input.locationId ?? null, input.kind, input.slug, input.groupName ?? null, input.portalName ?? null),
     db.prepare(
       "INSERT INTO content_revisions (id, content_item_id, revision, payload_json, created_by) VALUES (?1, ?2, 1, ?3, ?4)",
     ).bind(revisionId, id, JSON.stringify(input.payload), actor),

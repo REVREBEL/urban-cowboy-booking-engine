@@ -30,6 +30,7 @@ function makeDb() {
     "migrations/0007_amenity_editorial.sql", "migrations/0008_durable_hotspots.sql",
     "migrations/0009_media_placement_flags.sql",
   ]) db.exec(read(file));
+  db.exec(read("migrations/0028_content_item_wordsmith_metadata.sql"));
   db.exec(`
     INSERT INTO tenants (id, slug, name) VALUES
       ('${TENANT}','${TENANT}','Urban Cowboy'), ('${OTHER}','${OTHER}','Other');

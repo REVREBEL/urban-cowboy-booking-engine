@@ -135,6 +135,11 @@
       "id": 27,
       "file": "0027_review_index_parity.sql",
       "sha256": "1deefa417a777d5fff4fd2fdb3cbe4fc1f90d7dadd6f411f3b3d52a30a9c67a9"
+    },
+    {
+      "id": 28,
+      "file": "0028_content_item_wordsmith_metadata.sql",
+      "sha256": "86fedcd13d6177cdef3fc554c5766bff8961c9e490b8bc62031e28f11512750d"
     }
   ]
 }

@@ -37,6 +37,7 @@ function makeDb() {
     "migrations/0012_editorial_publication_state.sql",
   ]) db.exec(read(file));
   db.exec(read("seed.sql"));
+  db.exec(read("migrations/0028_content_item_wordsmith_metadata.sql"));
   return db;
 }
 
