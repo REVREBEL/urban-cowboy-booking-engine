@@ -238,3 +238,54 @@ test("rate target catalog exactly matches required flags and protects global set
   assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(),[]);
   db.close();
 });
+
+test("policy consolidation preserves original policies and every rate assignment", () => {
+  const db=makeDb();
+  db.exec(read("migrations/0002_rate_card_theme_fields.sql"));
+  db.exec(read("migrations/0003_rate_geo_targets.sql"));
+  db.exec("INSERT INTO rates(id,tenant_id,name) VALUES ('rate-a','urban-cowboy','Rate A'),('rate-b','urban-cowboy','Rate B')");
+  db.exec("INSERT INTO policies(id,tenant_id,type_id,name,active,sort_order,cancellation_penalty_window,cancellation_penalty_period_source_id,cancellation_full_forfeit_window,cancellation_full_forfeit_period_source_id) VALUES ('p','urban-cowboy','rate','Cancellation Policy',1,5,14,'a9907e83d9c4b7a0dd29301f0f99eaeb',5,'430cad6b7405352504dbf34e0d49da7c')");
+  db.exec("INSERT INTO rate_policies(tenant_id,rate_id,policy_id,display_order) VALUES ('urban-cowboy','rate-a','p',3),('urban-cowboy','rate-b','p',4)");
+  db.exec(read("migrations/0004_policy_and_mews_collections.sql"));
+  const rows=db.prepare("SELECT id,policy_id,policy_type,target_table,target_id,display_order,slug_name,enabled,is_global,sort,cancellation_penalty_timeline_id,cancellation_full_forfeit_timeline_id FROM policies ORDER BY target_id").all();
+  assert.equal(rows.length,2);
+  assert.equal(rows[0].id,"p");
+  for(const [i,row] of rows.entries()){
+    assert.equal(row.policy_id,"p");assert.equal(row.policy_type,"rate");assert.equal(row.target_table,"rates");
+    assert.equal(row.target_id,i===0?"rate-a":"rate-b");assert.equal(row.display_order,i+3);
+    assert.equal(row.slug_name,"cancellation_policy");assert.equal(row.enabled,1);assert.equal(row.is_global,0);assert.equal(row.sort,5);
+    assert.equal(row.cancellation_penalty_timeline_id,"days");assert.equal(row.cancellation_full_forfeit_timeline_id,"days");
+  }
+  assert.equal(db.prepare("SELECT count(*) AS n FROM sqlite_schema WHERE type='table' AND name='rate_policies'").get()?.n,0);
+  assert.throws(()=>db.exec("UPDATE policies SET is_global=1 WHERE id='p'"),/invalid_policy_scope_or_reference/);
+  assert.throws(()=>db.exec("UPDATE policies SET target_id='missing' WHERE id='p'"),/invalid_policy_scope_or_reference/);
+  assert.throws(()=>db.exec("UPDATE policies SET cancellation_penalty_timeline_id='unknown' WHERE id='p'"),/FOREIGN KEY/);
+  assert.throws(()=>db.exec("DELETE FROM rates WHERE id='rate-a'"),/policy_target_in_use|FOREIGN KEY/);
+  assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(),[]);
+  db.close();
+});
+
+test("Mews mapping vocabulary and member rate settings are referentially enforced", async () => {
+  const db=makeDb();
+  db.exec(read("migrations/0002_rate_card_theme_fields.sql"));
+  db.exec(read("migrations/0003_rate_geo_targets.sql"));
+  db.exec("INSERT INTO mews_mappings(id,tenant_id,location_id,type,mews_id,mews_name,internal_id,internal_name) VALUES ('mapping-1','urban-cowboy','catskills','rate','mews-rate','Rate','internal-rate','Internal Rate')");
+  const original=db.prepare("SELECT * FROM mews_mappings").all();
+  db.exec(read("migrations/0004_policy_and_mews_collections.sql"));
+  assert.deepEqual(db.prepare("SELECT * FROM mews_mappings").all(),original);
+  const expected=["rate","room_type","space","extra","policy","amenity","feature","location","outlet","availability_block","company_contract","voucher"];
+  assert.deepEqual(db.prepare("SELECT id FROM mews_data_collection ORDER BY sort_order").all().map(r=>r.id),expected);
+  assert.deepEqual(db.prepare("SELECT name FROM policy_timeline ORDER BY sort_order").all().map(r=>r.name),["Hours","Days","Months","Full Commitment"]);
+  for(const type of expected)db.prepare("UPDATE mews_mappings SET type=? WHERE id='mapping-1'").run(type);
+  assert.throws(()=>db.exec("UPDATE mews_mappings SET type='not_a_collection'"),/FOREIGN KEY/);
+  assert.throws(()=>db.exec("DELETE FROM mews_data_collection WHERE id='voucher'"),/FOREIGN KEY/);
+  db.exec("INSERT INTO rates(id,tenant_id,name,promo_code,rate_access_code) VALUES ('rate-code','urban-cowboy','Rate Code','PROMO','ACCESS')");
+  assert.equal(db.prepare("SELECT promo_code FROM rates WHERE id='rate-code'").get()?.promo_code,"PROMO");
+  assert.equal(db.prepare("SELECT rate_access_code FROM rates WHERE id='rate-code'").get()?.rate_access_code,"ACCESS");
+  assert.deepEqual(await resolveAppSetting(d1(db),TENANT,"booking.member_rates",CATS),{enabled:true,value:false,source:"default"});
+  assert.throws(()=>db.exec("UPDATE app_settings SET is_global=0 WHERE setting_key='booking.member_rates'"),/member_rates_global_boolean_required/);
+  db.exec("INSERT INTO tenants(id,slug,name) VALUES ('new-member-tenant','new-member','New Member')");
+  assert.equal(db.prepare("SELECT count(*) AS n FROM app_settings WHERE tenant_id='new-member-tenant' AND setting_key='booking.member_rates'").get()?.n,1);
+  assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(),[]);
+  db.close();
+});
