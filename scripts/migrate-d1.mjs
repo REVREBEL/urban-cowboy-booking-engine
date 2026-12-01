@@ -116,6 +116,32 @@ function assertManifest(migrations, manifest) {
   });
 }
 
+// Boolean domains are column-local in SQLite. Detect conventional flag names
+// and explicitly named legacy flags; nullable imports may preserve unknown.
+function checkBooleanDomains(db) {
+  const tables = db.prepare("SELECT name,sql FROM sqlite_schema WHERE type='table' AND name NOT LIKE 'sqlite_%'").all();
+  const flags = /^(?:is_|has_|allow_|show_|hide_|enable_|disable_|source_is_|active$|enabled$|excluded$|member_only$|default_card$|display_flag$|component_room$)/i;
+  const quote = name => '"' + name.replaceAll('"', '""') + '"';
+  const compact = sql => sql.toLowerCase().replace(/["\[\]`\s]/g, "");
+  for (const table of tables) {
+    const ddl = compact(table.sql);
+    const triggers = db.prepare("SELECT sql FROM sqlite_schema WHERE type='trigger' AND tbl_name=?").all(table.name).map(row => compact(row.sql));
+    const columns = db.prepare("PRAGMA table_xinfo(" + quote(table.name) + ")").all();
+    for (const column of columns) {
+      if (!/^(?:BOOL(?:EAN)?|INT(?:EGER)?)$/i.test(column.type) ||
+          (!flags.test(column.name) && !/^BOOL/i.test(column.type))) continue;
+      const name = column.name.toLowerCase();
+      const checked = ddl.includes("check(" + name + "in(0,1))") || ddl.includes("check(" + name + "in(1,0))");
+      const predicate = "new." + name + "notin(0,1)";
+      const guarded = ["insert", "update"].every(op => triggers.some(sql =>
+        sql.includes("before" + op) && sql.includes(predicate) && sql.includes("raise(abort,")));
+      if (!checked && !guarded) fail("Unconstrained Boolean column: " + table.name + "." + column.name);
+      const invalid = db.prepare("SELECT count(*) AS n FROM " + quote(table.name) + " WHERE " + quote(column.name) + " NOT IN (0,1)").get().n;
+      if (invalid) fail("Invalid Boolean values: " + table.name + "." + column.name);
+    }
+  }
+}
+
 function checkApply(migrations) {
   const db = new DatabaseSync(":memory:");
   try {
@@ -137,6 +163,7 @@ function checkApply(migrations) {
       // rename or retire its tables. The D1 ledger never replays historical SQL.
       if (!/^-- d1-migration: apply-once$/m.test(migration.sql)) db.exec(migration.sql);
     }
+    checkBooleanDomains(db);
     const violations = db.prepare("PRAGMA foreign_key_check").all();
     if (violations.length) fail("foreign_key_check failed: " + JSON.stringify(violations));
     const integrity = db.prepare("PRAGMA integrity_check").get().integrity_check;
