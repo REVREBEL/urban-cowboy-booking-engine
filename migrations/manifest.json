@@ -10,6 +10,11 @@
       "id": 2,
       "file": "0002_rate_card_theme_fields.sql",
       "sha256": "4383e6652461ae04a34a37a605aa2305deca500e78dddb29e88c32135c5b1437"
+    },
+    {
+      "id": 3,
+      "file": "0003_rate_geo_targets.sql",
+      "sha256": "6ac5327189104df0fc03304ae87dadcd6e2c6d816c5732cba1d5ab34a10ac029"
     }
   ]
 }

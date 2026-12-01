@@ -192,3 +192,49 @@ test("theme migration preserves records, derives slugs, validates enum and color
   assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(),[]);
   db.close();
 });
+
+test("geographic consolidation preserves existing rule modes and legacy switch values", () => {
+  const db=makeDb();
+  db.exec(read("migrations/0002_rate_card_theme_fields.sql"));
+  db.exec("INSERT INTO rate_card_global_settings(tenant_id,configurable_rate_cards) VALUES ('urban-cowboy',1)");
+  const columns=db.prepare("PRAGMA table_info(rates)").all();
+  assert.ok(columns.some(c=>c.name==="id"));
+  db.exec("INSERT INTO rates(id,tenant_id,name) VALUES ('rate-a','urban-cowboy','Rate A'),('rate-b','urban-cowboy','Rate B')");
+  db.exec("INSERT INTO rate_card_configuration(tenant_id,rate_id) VALUES ('urban-cowboy','rate-a'),('urban-cowboy','rate-b')");
+  db.exec("INSERT INTO rate_card_geographic_settings(tenant_id,rate_id,mode) VALUES ('urban-cowboy','rate-a','international_selected'),('urban-cowboy','rate-b','none')");
+  db.exec("INSERT INTO rate_card_eligible_regions(tenant_id,rate_id,region) VALUES ('urban-cowboy','rate-a','asia'),('urban-cowboy','rate-a','canada')");
+  db.exec(read("migrations/0003_rate_geo_targets.sql"));
+  const rule=(id:string)=>JSON.parse((db.prepare("SELECT value FROM app_settings WHERE target_table='rates' AND target_id=?").get(id) as any).value);
+  assert.deepEqual(rule("rate-a"),{mode:"international_selected",regions:["asia","canada"]});
+  assert.deepEqual(rule("rate-b"),{mode:"none",regions:[]});
+  assert.equal(db.prepare("SELECT value FROM app_settings WHERE setting_key='booking.configurable_rate_cards' AND tenant_id='urban-cowboy'").get()?.value,"true");
+  assert.equal(db.prepare("SELECT value FROM app_settings WHERE setting_key='booking.rate_geo_targeting' AND tenant_id='urban-cowboy'").get()?.value,"true");
+  assert.equal(db.prepare("SELECT count(*) AS n FROM sqlite_schema WHERE type='table' AND name IN ('rate_card_global_settings','rate_card_geographic_settings','rate_card_eligible_regions')").get()?.n,0);
+  assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(),[]);
+  db.close();
+});
+
+test("rate target catalog exactly matches required flags and protects global settings", async () => {
+  const db=makeDb();
+  db.exec(read("migrations/0002_rate_card_theme_fields.sql"));
+  db.exec(read("migrations/0003_rate_geo_targets.sql"));
+  const expected=[
+    ["all","Worldwide",1,1,1],["asia","Region",0,0,1],["canada","Region",0,1,1],
+    ["europe","Region",0,0,1],["international","Mega Region",0,1,1],
+    ["mexico","Region",0,1,1],["north_america","Mega Region",0,1,1],
+    ["united_states","Region",1,1,0]
+  ];
+  const actual=db.prepare("SELECT slug_name,geo_group,is_domestic,is_north_america,is_international FROM rate_geo_targets WHERE tenant_id='urban-cowboy' ORDER BY slug_name").all();
+  assert.deepEqual(actual.map(r=>Object.values(r)),expected);
+  assert.equal(db.prepare("SELECT count(*) AS n FROM rate_geo_targets t JOIN app_settings s ON s.tenant_id=t.tenant_id AND s.id=t.app_setting_id WHERE s.setting_key='booking.rate_geo_targeting' AND s.is_global=1").get()?.n,16);
+  const id="rate-geo-targeting:urban-cowboy";
+  assert.throws(()=>db.prepare("UPDATE app_settings SET is_global=0 WHERE id=?").run(id),/rate_card_global_boolean_required/);
+  assert.throws(()=>db.prepare("UPDATE rate_geo_targets SET app_setting_id=? WHERE tenant_id='urban-cowboy' AND slug_name='all'").run("configurable-rate-cards:urban-cowboy"),/rate_geo_target_setting_required/);
+  assert.throws(()=>db.exec("UPDATE rate_geo_targets SET geo_group='Country'"),/CHECK/);
+  assert.throws(()=>db.exec("UPDATE rate_geo_targets SET is_international=2"),/CHECK/);
+  assert.deepEqual(await resolveAppSetting(d1(db),TENANT,"booking.rate_geo_targeting",CATS),{enabled:true,value:false,source:"default"});
+  db.exec("INSERT INTO tenants(id,slug,name) VALUES ('new-geo-tenant','new-geo','New Geography')");
+  assert.equal(db.prepare("SELECT count(*) AS n FROM rate_geo_targets WHERE tenant_id='new-geo-tenant'").get()?.n,8);
+  assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(),[]);
+  db.close();
+});

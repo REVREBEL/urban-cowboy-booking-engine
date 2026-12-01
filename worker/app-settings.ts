@@ -20,9 +20,9 @@ const settingInput = z.object({
   targetId: z.string().trim().min(1).max(200).nullable(),
   locationIds: z.array(z.string().min(1).max(200)).max(100),
 }).strict().superRefine((value, ctx) => {
-  if (value.settingKey === "booking.visual_rate_product_card" &&
+  if (["booking.visual_rate_product_card", "booking.rate_geo_targeting", "booking.configurable_rate_cards"].includes(value.settingKey) &&
       (!value.isGlobal || value.valueType !== "boolean" || value.targetTable !== null)) {
-    ctx.addIssue({ code: "custom", message: "visual_rate_product_card_global_boolean_required" });
+    ctx.addIssue({ code: "custom", message: "rate_card_global_boolean_required" });
   }
   if ((value.targetTable === null) !== (value.targetId === null)) {
     ctx.addIssue({ code: "custom", message: "target_table_and_id_required_together" });
@@ -169,7 +169,7 @@ export async function saveAppSetting(
   try { await db.batch(statements); }
   catch (error) {
     if (/UNIQUE constraint failed/i.test(String(error))) return respond({ error: "setting_key_conflict" }, 409);
-    if (/FOREIGN KEY constraint failed|global_setting_cannot_have_locations|visual_rate_product_card_global_boolean_required/i.test(String(error))) {
+    if (/FOREIGN KEY constraint failed|global_setting_cannot_have_locations|visual_rate_product_card_global_boolean_required|rate_card_global_boolean_required/i.test(String(error))) {
       return respond({ error: "invalid_setting_relationship" }, 400);
     }
     throw error;
