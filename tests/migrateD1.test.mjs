@@ -124,7 +124,7 @@ test("redesign migrates seeded data while retaining existing readers and relatio
       } else db.exec(sql);
     }
     const count = table => db.prepare(`SELECT count(*) AS n FROM ${table}`).get().n;
-    for (const [table,n] of Object.entries({ amenities:76, room_types:22, buildings:9, rates:8, extras:9, outlets:3, policies:4, rate_policies:4, room_type_reviews:11, content_sections:1, content_section_items:3 })) {
+    for (const [table,n] of Object.entries({ amenities:76, amenities_features:76, room_types:22, buildings:9, rates:8, extras:9, outlets:3, policies:4, rate_policies:4, room_type_reviews:11, content_sections:1, content_section_items:3 })) {
       assert.equal(count(table), n, table);
     }
     for (const name of ["offers", "add_ons", "rate_content", "extra_content"]) {
@@ -140,7 +140,7 @@ test("redesign migrates seeded data while retaining existing readers and relatio
     assert.equal(db.prepare("SELECT COUNT(*) AS n FROM rates WHERE eyebrow IS NOT NULL").get().n > 0, true);
     assert.equal(db.prepare("SELECT COUNT(*) AS n FROM extras WHERE item_name IS NOT NULL").get().n > 0, true);
     assert.equal(db.prepare("SELECT type FROM sqlite_master WHERE name='amenity_editorial'").get(), undefined);
-    const amenityFks = db.prepare("PRAGMA foreign_key_list(amenities)").all().map((r) => r.table);
+    const amenityFks = db.prepare("PRAGMA foreign_key_list(amenities_features)").all().map((r) => r.table);
     assert.ok(amenityFks.includes("amenity_types"));
     assert.ok(amenityFks.includes("amenity_categories"));
     assert.equal(db.prepare("SELECT count(*) AS n FROM room_types WHERE building_id IS NOT NULL").get().n,22);

@@ -234,3 +234,26 @@ test("API route verifies the session before invoking the server proxy", () => {
   assert.match(source, /proxyDashboardRequest\(request, assertion\)/);
   assert.doesNotMatch(source, /API_BASE_URL/);
 });
+
+
+test("registry previews proxy only SVG reads and retain SVG security headers", async () => {
+  await withProxyEnv(BOOKING_API_ORIGIN, async () => {
+    const path="/api/icons/12345678-1234-1234-1234-123456789abc.svg";
+    assert.equal(isAllowedDashboardApiPath(path),true);
+    assert.equal(isAllowedDashboardApiPath("/api/icons/not-an-id.svg"),false);
+    let calls=0;
+    const fetchImpl:typeof fetch=async(input)=>{
+      calls++;
+      assert.equal(String(input),`${BOOKING_API_ORIGIN}${path}?location=catskills`);
+      return new Response("<svg></svg>",{headers:{"content-type":"image/svg+xml","x-content-type-options":"nosniff","content-security-policy":"default-src 'none'; sandbox"}});
+    };
+    const res=await proxyDashboardRequest(dashboardRequest(`${path}?location=catskills`),"verified",{fetchImpl});
+    assert.equal(res.status,200);
+    assert.equal(res.headers.get("content-type"),"image/svg+xml");
+    assert.equal(res.headers.get("x-content-type-options"),"nosniff");
+    assert.match(res.headers.get("content-security-policy")??"",/sandbox/);
+    const denied=await proxyDashboardRequest(dashboardRequest(path,{method:"POST",headers:{origin:"https://admin.example"}}),"verified",{fetchImpl});
+    assert.equal(denied.status,405);
+    assert.equal(calls,1);
+  });
+});

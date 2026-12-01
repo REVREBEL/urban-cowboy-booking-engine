@@ -76,6 +76,7 @@ function makeDb() {
   db.exec("ALTER TABLE amenities_features ADD COLUMN is_global INTEGER NOT NULL DEFAULT 1");
   db.exec("ALTER TABLE amenities_features ADD COLUMN icon_id TEXT");
   db.exec("CREATE TABLE amenity_feature_locations(tenant_id TEXT,amenities_features_id TEXT,location_id TEXT,enabled INTEGER DEFAULT 1)");
+  db.exec("CREATE TABLE amenity_registry_assertions(valid INTEGER NOT NULL CHECK(valid=1)); CREATE TABLE amenity_registry_revision(id INTEGER PRIMARY KEY, revision INTEGER NOT NULL); INSERT INTO amenity_registry_revision VALUES(1,0)");
   return db;
 }
 

@@ -135,8 +135,9 @@ async function handleRequest(request: Request, env: Env, ctx: ExecutionContext):
     }
     const publicIcon = url.pathname.match(/^\/api\/icons\/([0-9a-f-]+)\.svg$/i);
     if (publicIcon) {
-      if (request.method !== "GET") return json({error:"not_found"},404);
-      return serveIcon({request,env},publicIcon[1]);
+      if (request.method !== "GET" && request.method !== "HEAD") return json({error:"not_found"},404);
+      const icon = await serveIcon({request,env},publicIcon[1]);
+      return request.method === "HEAD" ? new Response(null, {status: icon.status, headers: icon.headers}) : icon;
     }
     const editIconScope = url.pathname.match(/^\/api\/admin\/icons\/([0-9a-f-]+)\/scope\/?$/i);
     if (editIconScope) {

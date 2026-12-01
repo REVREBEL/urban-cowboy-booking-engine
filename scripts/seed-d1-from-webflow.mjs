@@ -17,8 +17,10 @@
  * With --write it writes the SQL and report files. It never contacts D1 directly;
  * apply the SQL with the normal Wrangler migration/seed workflow after review.
  *
- * Source of truth: Webflow CMS for editorial content; Mews for availability,
- * rates and reservations. IDs from the CMS are preserved as stable D1 IDs.
+ * Historical bootstrap only: seed.sql targets the pre-0014 schema, before
+ * canonical migrations. Do not apply this seed to the current D1 schema.
+ * The generated field map describes canonical amenity destinations after 0030.
+ * Mews remains authoritative for availability, rates and reservations.
  */
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";

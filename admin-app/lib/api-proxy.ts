@@ -7,7 +7,7 @@ const ALLOWED_PREFIXES = ["/api/admin/", "/api/content/", "/api/d1/", "/api/anal
 const ALLOWED_EXACT_PATHS = new Set(["/api/recovery"]);
 const ALLOWED_METHODS = new Set(["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"]);
 const FORWARDED_REQUEST_HEADERS = ["accept", "content-type"] as const;
-const FORWARDED_RESPONSE_HEADERS = ["content-type", "x-content-source", "retry-after"] as const;
+const FORWARDED_RESPONSE_HEADERS = ["content-type", "x-content-source", "retry-after", "x-content-type-options", "content-security-policy"] as const;
 
 /**
  * Preview always targets the local booking Worker on its dev port. It is a
@@ -47,7 +47,7 @@ export function isAllowedDashboardApiPath(pathname: string): boolean {
   if (decoded.includes("\\") || decoded.split("/").some((segment) => segment === "." || segment === "..")) {
     return false;
   }
-  return ALLOWED_EXACT_PATHS.has(pathname) || ALLOWED_PREFIXES.some((prefix) => pathname.startsWith(prefix));
+  return /^\/api\/icons\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.svg$/i.test(pathname) || ALLOWED_EXACT_PATHS.has(pathname) || ALLOWED_PREFIXES.some((prefix) => pathname.startsWith(prefix));
 }
 
 function upstreamUrl(requestUrl: string, apiBaseUrl: string): URL | null {
@@ -94,6 +94,7 @@ export async function proxyDashboardRequest(
   assertion: string,
   options: AdminProxyOptions = {},
 ): Promise<Response> {
+  if (new URL(request.url).pathname.startsWith("/api/icons/") && !["GET", "HEAD"].includes(request.method)) return jsonError(405, "method_not_allowed", { Allow: "GET, HEAD" });
   // Local preview talks only to the local booking Worker, which gates the
   // marker header on a loopback host + local-only binding and reads the seeded
   // local D1. No Access assertion, cookie or authorization is forwarded, and

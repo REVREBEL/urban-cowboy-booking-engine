@@ -103,7 +103,7 @@ export function RoomAmenitiesPanel({ api }: { api: DashboardApi }) {
     if (!roomId && rooms.data?.length) setRoomId(rooms.data[0].id);
   }, [roomId, rooms.data]);
 
-  if (rooms.loading || catalog.loading) return <LoadingPanel label="Loading room amenities" />;
+  if ((rooms.loading && !rooms.data) || (catalog.loading && !catalog.data)) return <LoadingPanel label="Loading room amenities" />;
   if (rooms.error) return <ErrorPanel message={rooms.error} onRetry={rooms.reload} />;
   if (catalog.error) return <ErrorPanel message={catalog.error} onRetry={catalog.reload} />;
   if (!rooms.data?.length) return <EmptyPanel message="No room types are available in D1 yet." />;

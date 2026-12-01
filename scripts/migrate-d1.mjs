@@ -133,10 +133,8 @@ function checkApply(migrations) {
       } else {
         db.exec(migration.sql);
       }
-    }
-    // Migrations that add SQLite columns are applied once by the D1 ledger.
-    // Recheck idempotency of other migrations unless explicitly marked.
-    for (const migration of migrations) {
+      // Replay against the schema this migration owns, before later migrations
+      // rename or retire its tables. The D1 ledger never replays historical SQL.
       if (!/^-- d1-migration: apply-once$/m.test(migration.sql)) db.exec(migration.sql);
     }
     const violations = db.prepare("PRAGMA foreign_key_check").all();

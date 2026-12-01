@@ -61,6 +61,7 @@ test("panels are reused, not reimplemented, and the legacy hotspot wiring defect
     assert.match(host, new RegExp(panel), `${panel} is reused`);
     assert.match(host, /\.\.\/\.\.\/src\/dashboard\//);
   }
+  assert.match(host, /icons:\s*IconRegistryPanel/);
   assert.doesNotMatch(host, /async function|fetch\(/);
   const legacy = read("src/dashboard/DashboardApp.tsx");
   assert.match(legacy, /route !== "hotspots"/);

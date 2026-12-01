@@ -1,6 +1,10 @@
 # Webflow Photo Hotspots and Room Amenities
 
-The Photo booking engine now reads published editorial content from the **Room Types**, **Amenities**, and **Photo Hotspots** Webflow CMS collections. Mews still controls availability, occupancy and rates.
+The Photo booking engine retains Webflow as a legacy fallback. After migration 0030, D1 `amenities_features`, `amenity_feature_locations`, `room_type_amenities` and `icons` own the migrated catalog, scopes, assignments and artwork. A room uses D1 guest amenities only after its own room-amenities document is published; until then the published Webflow list remains the fallback. Mews still controls availability, occupancy and rates.
+
+**Current D1 authoring:** Create and edit features in the admin portal. Feature availability is global or restricted to selected locations; a scoped feature cannot be assigned to an ineligible room, and narrowing scope must not strand existing assignments. Upload SVGs into the tenant registry (strict validation, exact/normalized hash uniqueness, and duplicate review); use an existing icon where appropriate. The Worker serves validated SVGs as images via `/api/icons/<id>.svg` with a location query for scoped access. Legacy editable `image-path` values remain validated local asset paths. No SVG markup is injected into guest pages. Publish the room's amenity document to switch its guest data source. Admin changes are not synchronized back to Webflow.
+
+The Webflow workflow below describes the historical fallback and import baseline, not a requirement to create Webflow records for D1-authored features. `seed.sql` is a historical bootstrap for the pre-0014 schema, not a current-schema import; the canonical field map targets `amenities_features`.
 
 ## Existing CMS relationships
 
@@ -42,7 +46,7 @@ No automatic coordinate guesses are made, and no Photo Hotspot items are created
 
 ## Amenity data contract and icon resolution (implementation reference)
 
-**Architecture decision:** Webflow is the authoritative source for which amenities belong to a room and for their editorial content. Figma's `AmenityIcons` component set documents visual appearance; it must not become a second hardcoded amenity catalog. The local asset library supplies the SVG files referenced by the CMS, and is also the fallback source.
+**Legacy fallback contract:** For rooms not yet migrated to published D1 amenities, Webflow supplies room membership and editorial content. Figma's `AmenityIcons` component set documents visual appearance; it must not become a second hardcoded amenity catalog. The local asset library supplies the SVG files referenced by the CMS, and is also the fallback source.
 
 1. **Room Types CMS collection:** Read the published `features-amenities` multi-reference for the Mews-matched room type. An amenity must belong to that room type before it can appear in the room's amenity list or as a photo hotspot.
 2. **Amenities CMS collection:** Resolve each linked item and use its `short-name`, `name`, `short-description`, `long-description`, `image-path`, `image-name` and `active` fields. The CMS is authoritative for visible names, accessible descriptions, short detail and expanded detail; avoid duplicating these strings in React.

@@ -11,6 +11,20 @@ type Icon = {
   is_global: number; locationIds: string[]; linked_ids: Record<string,string[]>;
 };
 type Registry = { items: Icon[] };
+type SnapshotResult = { snapshotRefreshed?: boolean };
+function SnapshotRefreshWarning({api, onRecovered}: {api: DashboardApi; onRecovered: ()=>void}) {
+  const [retrying,setRetrying]=useState(false);
+  const [error,setError]=useState("");
+  return <div role="alert" className="space-y-2 text-sm">
+    <p>Saved, but guest snapshot refresh failed. Guest values may be stale.</p>
+    <button type="button" className="oc-input" disabled={retrying} onClick={()=>{
+      setRetrying(true);setError("");
+      void api.post("/api/content/snapshots",{collection:"amenities"})
+        .then(onRecovered).catch(e=>setError(e instanceof Error?e.message:String(e))).finally(()=>setRetrying(false));
+    }}>Retry guest snapshot refresh</button>
+    {error && <p>{error}</p>}
+  </div>;
+}
 type Defaults = {
   items: Array<{settingKey:string;value:unknown;defaultValue:unknown;enabled:boolean}>;
   locations: Location[];
@@ -41,6 +55,7 @@ export function IconUploadControl({api, feature, onSaved}: {
   const [locationIds,setLocationIds]=useState<string[]>([]);
   const [matches,setMatches]=useState<Match[]|null>(null);
   const [status,setStatus]=useState("");
+  const [snapshotFailed,setSnapshotFailed]=useState(false);
   const [busy,setBusy]=useState(false);
   const [scopeInitialized,setScopeInitialized]=useState(false);
   useEffect(()=>{
@@ -51,7 +66,7 @@ export function IconUploadControl({api, feature, onSaved}: {
     setLocationIds(feature?.isGlobal?[]:feature?.locationIds ?? []);
     setScopeInitialized(true);
   },[data,feature?.id,scopeInitialized]);
-  useEffect(()=>{setScopeInitialized(false);setMatches(null);setStatus("");},[feature?.id]);
+  useEffect(()=>{setScopeInitialized(false);setMatches(null);setStatus("");},[feature?.id,feature?.isGlobal,feature?.locationIds.join("|")]);
   const available=data?.registry.items.filter(icon=>{
     if (!feature) return true;
     return icon.is_global===1 || (!feature.isGlobal && feature.locationIds.every(id=>icon.locationIds.includes(id)));
@@ -60,8 +75,8 @@ export function IconUploadControl({api, feature, onSaved}: {
     if (!feature) {setStatus("Existing icon selected. No duplicate was created.");setMatches(null);return;}
     setBusy(true);setStatus("");
     try {
-      await api.patch(`/api/admin/amenities-features/${encodeURIComponent(feature.id)}/icon`,{iconId});
-      setStatus("Existing icon linked to this feature.");setMatches(null);reload();onSaved?.();
+      const result=await api.patch<SnapshotResult>(`/api/admin/amenities-features/${encodeURIComponent(feature.id)}/icon`,{iconId});
+      setSnapshotFailed(result.snapshotRefreshed===false);setStatus("Existing icon linked to this feature.");setMatches(null);reload();onSaved?.();
     } catch(e) {setStatus(e instanceof Error?e.message:String(e));}
     finally {setBusy(false);}
   }
@@ -75,17 +90,17 @@ export function IconUploadControl({api, feature, onSaved}: {
         });
         if (result.matches.length) {setMatches(result.matches);return;}
       }
-      await api.post<{id:string}>("/api/admin/icons",{
+      const result=await api.post<{id:string} & SnapshotResult>("/api/admin/icons",{
         name,slug,category:feature?"amenities":"general",svgContent:svg,
         isGlobal,locationIds:isGlobal?[]:locationIds,
         ...(feature?{amenitiesFeaturesId:feature.id}:{}),confirmUnique,
       });
-      setStatus(`SVG uploaded as ${name}. ${feature?"Icon linked to feature.":""}`);
+      setSnapshotFailed(result.snapshotRefreshed===false);setStatus(`SVG uploaded as ${name}. ${feature?"Icon linked to feature.":""}`);
       setMatches(null);setSvg("");reload();onSaved?.();
     } catch(e) {setStatus(e instanceof Error?e.message:String(e));}
     finally {setBusy(false);}
   }
-  if (loading) return <LoadingPanel label="Loading icon registry"/>;
+  if (loading && !data) return <LoadingPanel label="Loading icon registry"/>;
   if (error) return <ErrorPanel message={error} onRetry={reload}/>;
   return <div className="space-y-3 rounded-md border border-border p-3">
     <h4 className="font-heading text-base">{feature?"Feature icon":"Upload SVG icon"}</h4>
@@ -103,7 +118,7 @@ export function IconUploadControl({api, feature, onSaved}: {
         if (file.size>100_000){setStatus("SVG files must be 100 KB or smaller.");return;}
         void file.text().then(text=>{setSvg(text);setMatches(null);
           const n=file.name.replace(/\.svg$/i,"").replace(/[-_]+/g," ");setName(n);setSlug(slugify(file.name));
-        });
+        }).catch(e=>setStatus(e instanceof Error?e.message:String(e)));
       }}/>
     </label>
     {svg && <div className="grid gap-3 sm:grid-cols-2">
@@ -137,9 +152,12 @@ export function IconUploadControl({api, feature, onSaved}: {
         <span className="flex-1 text-sm">{match.name} — {match.matchType.replaceAll("_"," ")}</span>
         <button type="button" className="oc-input" disabled={busy} onClick={()=>void chooseExisting(match.id)}>Reuse</button>
       </div>)}
-      <button type="button" className="oc-input" disabled={busy||(!isGlobal&&!locationIds.length)} onClick={()=>void submit(true)}>None match — upload unique SVG</button>
+      {matches.some(match=>match.matchType!=="similar_name")
+        ? <p className="text-sm">Identical SVG content must reuse the existing icon.</p>
+        : <button type="button" className="oc-input" disabled={busy||(!isGlobal&&!locationIds.length)} onClick={()=>void submit(true)}>None match — upload unique SVG</button>}
     </div>}
     {status && <p role="status" className="text-sm">{status}</p>}
+    {snapshotFailed && <SnapshotRefreshWarning api={api} onRecovered={()=>setSnapshotFailed(false)}/>}
   </div>;
 }
 
@@ -152,8 +170,9 @@ export function IconRegistryPanel({api}: {api:DashboardApi}) {
   const [global,setGlobal]=useState(true);
   const [assigned,setAssigned]=useState<string[]>([]);
   const [status,setStatus]=useState("");
+  const [snapshotFailed,setSnapshotFailed]=useState(false);
   const [busy,setBusy]=useState(false);
-  if (loading) return <LoadingPanel label="Loading SVG icons"/>;
+  if (loading && !data) return <LoadingPanel label="Loading SVG icons"/>;
   if (error) return <ErrorPanel message={error} onRetry={reload}/>;
   return <div className="space-y-5">
     <div><h2 className="font-heading text-xl">Icons</h2>
@@ -179,13 +198,14 @@ export function IconRegistryPanel({api}: {api:DashboardApi}) {
         </label>)}</div>}
         <div className="flex gap-3">
           <button type="button" className="oc-input" disabled={busy||(!global&&!assigned.length)} onClick={()=>{
-            setBusy(true);void api.patch(`/api/admin/icons/${selected.id}/scope`,{isGlobal:global,locationIds:global?[]:assigned})
-              .then(()=>{setSelected(null);reload();}).catch(e=>setStatus(String(e))).finally(()=>setBusy(false));
+            setBusy(true);void api.patch<SnapshotResult>(`/api/admin/icons/${selected.id}/scope`,{isGlobal:global,locationIds:global?[]:assigned})
+              .then(result=>{setSnapshotFailed(result.snapshotRefreshed===false);setStatus("Icon visibility updated.");setSelected(null);reload();}).catch(e=>setStatus(String(e))).finally(()=>setBusy(false));
           }}>Save visibility</button>
           <button type="button" className="oc-input" onClick={()=>setSelected(null)}>Cancel</button>
         </div>
-        {status && <p role="alert" className="text-sm">{status}</p>}
       </div>}
+      {status && <p role="status" className="text-sm">{status}</p>}
+      {snapshotFailed && <SnapshotRefreshWarning api={api} onRecovered={()=>setSnapshotFailed(false)}/>}
     </section>
   </div>;
 }
@@ -199,8 +219,9 @@ export function FeatureAssetsPanel({api,feature,onSaved}: {
   const [global,setGlobal]=useState(feature.isGlobal);
   const [locations,setLocations]=useState(feature.locationIds);
   const [message,setMessage]=useState("");
+  const [snapshotFailed,setSnapshotFailed]=useState(false);
   const [busy,setBusy]=useState(false);
-  useEffect(()=>{setGlobal(feature.isGlobal);setLocations(feature.locationIds);setMessage("");},[feature.id,feature.isGlobal,feature.locationIds.join("|")]);
+  useEffect(()=>{setGlobal(feature.isGlobal);setLocations(feature.locationIds);},[feature.id,feature.isGlobal,feature.locationIds.join("|")]);
   if (loading) return <LoadingPanel label="Loading feature visibility"/>;
   if (error) return <ErrorPanel message={error}/>;
   return <section className="space-y-4">
@@ -212,11 +233,12 @@ export function FeatureAssetsPanel({api,feature,onSaved}: {
       </label>)}</div>}
       <button type="button" className="oc-input" disabled={busy||(!global&&!locations.length)} onClick={()=>{
         setBusy(true);setMessage("");
-        void api.patch(`/api/admin/amenities-features/${encodeURIComponent(feature.id)}/scope`,{isGlobal:global,locationIds:global?[]:locations})
-          .then(()=>{setMessage("Feature availability updated.");onSaved();})
+        void api.patch<SnapshotResult>(`/api/admin/amenities-features/${encodeURIComponent(feature.id)}/scope`,{isGlobal:global,locationIds:global?[]:locations})
+          .then(result=>{setSnapshotFailed(result.snapshotRefreshed===false);setMessage("Feature availability updated.");onSaved();})
           .catch(e=>setMessage(e instanceof Error?e.message:String(e))).finally(()=>setBusy(false));
       }}>Save availability</button>
       {message && <p role="status" className="text-sm">{message}</p>}
+      {snapshotFailed && <SnapshotRefreshWarning api={api} onRecovered={()=>setSnapshotFailed(false)}/>}
     </div>
     <IconUploadControl key={feature.id} api={api} feature={feature} onSaved={onSaved}/>
   </section>;

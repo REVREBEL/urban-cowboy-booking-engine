@@ -17,6 +17,8 @@ import {
   type PublishedRecord,
 } from "./content-provider.ts";
 import {
+  amenitySnapshotRevision,
+  saveAmenitySnapshotBatch,
   getSnapshot,
   getSnapshotPointer,
   rollbackSnapshot,
@@ -140,9 +142,20 @@ export async function snapshotsRefresh(ctx: ContentCtx): Promise<Response> {
 
   const db = dbForContent(ctx.env);
   const scope = scopeFor(ctx.request, ctx.env);
-  const records = await loadAll(db, ctx.env, scope, collections);
+  const amenityCollections = ["amenities", "roomAmenities"] as const;
+  const hasAmenities = collections.some(collection => amenityCollections.some(name => name === collection));
+  const refreshCollections = hasAmenities ? [...new Set([...collections, ...amenityCollections])] : collections;
+  const revision = hasAmenities ? await amenitySnapshotRevision(db) : null;
+  const records = await loadAll(db, ctx.env, scope, refreshCollections);
   const versions: Record<string, string> = {};
-  for (const collection of collections) {
+  if (revision !== null) {
+    const entries = await Promise.all(amenityCollections.map(async collection => ({collection, built: await buildSnapshot(collection, records[collection])})));
+    try { await saveAmenitySnapshotBatch(db, scope, revision, entries); }
+    catch (cause) { console.error("[snapshotsRefresh] amenity batch rejected", cause); return error(409, "amenity_snapshot_refresh_conflict"); }
+    for (const {collection, built} of entries) versions[collection] = built.version;
+  }
+  for (const collection of refreshCollections) {
+    if (amenityCollections.some(name => name === collection)) continue;
     const built = await buildSnapshot(collection, records[collection]);
     await saveSnapshot(db, scope, collection, built);
     versions[collection] = built.version;
@@ -150,7 +163,7 @@ export async function snapshotsRefresh(ctx: ContentCtx): Promise<Response> {
   if (contentSource(ctx.env) === "shadow") {
     ctx.waitUntil(
       (async () => {
-        for (const collection of collections) {
+        for (const collection of refreshCollections) {
           await shadowCompareCollection(db, ctx.env, scope, collection, records[collection]);
         }
       })(),

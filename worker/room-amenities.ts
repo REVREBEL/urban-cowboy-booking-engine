@@ -108,7 +108,7 @@ export async function listAdminAmenities(
   if (!db) return json({ error: "D1 not configured" }, 503, "no-store");
 
   const [amenities, editorial, drafts, scopes, locationAssignments] = await Promise.all([
-    listScopedAmenities(db, { tenantId: scope }),
+    listScopedAmenities(db, { tenantId: scope }, true),
     listScopedAmenityEditorial(db, { tenantId: scope }),
     (async () => {
       const result = await db.prepare(

@@ -79,6 +79,38 @@ export async function saveSnapshot(
   return pointer;
 }
 
+/** Source generation for the related amenities/roomAmenities snapshots. */
+export async function amenitySnapshotRevision(db: D1Database): Promise<number> {
+  const row = await db.prepare("SELECT revision FROM amenity_registry_revision WHERE id=1").first() as { revision: number } | null;
+  if (!row) throw new Error("amenity_registry_revision_missing");
+  return row.revision;
+}
+
+/** Publish both immutable snapshots and their pointers as one transaction.
+ * A source mutation between load and commit aborts rather than publishing stale data.
+ */
+export async function saveAmenitySnapshotBatch(
+  db: D1Database, scope: TenantScope, revision: number,
+  entries: Array<{ collection: ContentCollection; built: BuiltSnapshot }>,
+): Promise<void> {
+  const statements = [db.prepare("INSERT INTO amenity_registry_assertions(valid) SELECT EXISTS(SELECT 1 FROM amenity_registry_revision WHERE id=1 AND revision=?1)").bind(revision)];
+  for (const { collection, built } of entries) {
+    const key = [scope.tenantId, loc(scope), collection, built.version] as const;
+    statements.push(
+      db.prepare("INSERT INTO published_snapshots (tenant_id, location_id, collection, version, payload_json, item_count, checksum) VALUES (?1,?2,?3,?4,?5,?6,?7) ON CONFLICT (tenant_id,location_id,collection,version) DO NOTHING")
+        .bind(...key, built.payloadJson, built.itemCount, built.checksum),
+      db.prepare("INSERT INTO amenity_registry_assertions(valid) SELECT EXISTS(SELECT 1 FROM published_snapshots WHERE tenant_id=?1 AND location_id=?2 AND collection=?3 AND version=?4 AND payload_json=?5 AND item_count=?6 AND checksum=?7)")
+        .bind(...key, built.payloadJson, built.itemCount, built.checksum),
+      db.prepare(`INSERT INTO snapshot_pointers(tenant_id,location_id,collection,current_version,previous_version) VALUES (?1,?2,?3,?4,NULL)
+        ON CONFLICT(tenant_id,location_id,collection) DO UPDATE SET
+          previous_version=CASE WHEN snapshot_pointers.current_version<>excluded.current_version THEN snapshot_pointers.current_version ELSE snapshot_pointers.previous_version END,
+          current_version=excluded.current_version,updated_at=datetime('now')`).bind(...key),
+    );
+  }
+  statements.push(db.prepare("DELETE FROM amenity_registry_assertions"));
+  await db.batch(statements);
+}
+
 export async function getSnapshot(
   db: D1Database,
   scope: TenantScope,

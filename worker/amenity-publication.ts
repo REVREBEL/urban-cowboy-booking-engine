@@ -20,7 +20,7 @@ import {
   loadPublishedCollection,
   type ContentCollection,
 } from "./content-provider.ts";
-import { saveSnapshot } from "./published-snapshots.ts";
+import { amenitySnapshotRevision, saveAmenitySnapshotBatch, saveSnapshot } from "./published-snapshots.ts";
 
 export type WriteThroughResult =
   | { statements: D1PreparedStatement[] }
@@ -79,6 +79,7 @@ export async function amenityWriteThrough(
       "SELECT id,location_id FROM room_types WHERE id = ?1 AND tenant_id = ?2",
     ).bind(slug, tenantId).first();
     if (!room) return fail("room_not_found", 404);
+    // Rooms without an assigned location may use global features only.
     const roomLocation = (room as {location_id?:string|null}).location_id ?? null;
 
     const ids = parsed.data.items.map((item) => item.amenityId);
@@ -132,7 +133,15 @@ export async function refreshAmenitySnapshots(
   if (!collections.length) return true;
   try {
     const scope = { tenantId };
+    if (collections.some(collection => collection === "amenities" || collection === "roomAmenities")) {
+      const revision = await amenitySnapshotRevision(db);
+      const entries = await Promise.all((["amenities", "roomAmenities"] as const).map(async collection => ({
+        collection, built: await buildSnapshot(collection, await loadPublishedCollection(db, scope, collection)),
+      })));
+      await saveAmenitySnapshotBatch(db, scope, revision, entries);
+    }
     for (const collection of collections) {
+      if (collection === "amenities" || collection === "roomAmenities") continue;
       const records = await loadPublishedCollection(db, scope, collection);
       await saveSnapshot(db, scope, collection, await buildSnapshot(collection, records));
     }

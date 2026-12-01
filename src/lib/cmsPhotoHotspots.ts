@@ -1,4 +1,4 @@
-/** Only site-local SVG paths in our checked-in public icon library are accepted. */
+/** Only validated Worker registry URLs and checked-in site-local SVG paths are accepted. */
 export function cmsIconUrl(raw: unknown): string | null {
   if (typeof raw !== "string") return null;
   const path = raw.trim().replace(/^\/+/, "").replace(/^public\//i, "");
