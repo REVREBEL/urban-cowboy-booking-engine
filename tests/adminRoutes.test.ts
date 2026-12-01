@@ -38,7 +38,7 @@ test("route capabilities cover all sections and gate mutations by role", () => {
     assert.ok(ROUTE_CAPABILITY[id], `${id} must declare a capability`);
     assert.equal(can(admin, ROUTE_CAPABILITY[id]), true, `admin must access ${id}`);
   }
-  for (const id of ["rooms", "hotspots", "amenities", "settings", "recovery"] as const) {
+  for (const id of ["rooms", "hotspots", "amenities", "icons", "settings", "recovery"] as const) {
     assert.notEqual(ROUTE_CAPABILITY[id], "read", `${id} is admin-only at the Worker API`);
     assert.equal(can(viewer, ROUTE_CAPABILITY[id]), false);
   }
@@ -54,12 +54,14 @@ test("panels are reused, not reimplemented, and the legacy hotspot wiring defect
     "RoomPhotosPanel",
     "RoomHotspotsPanel",
     "RoomAmenitiesPanel",
+    "IconRegistryPanel",
     "EventsCalendarPanel",
     "SiteSettingsPanel",
   ]) {
     assert.match(host, new RegExp(panel), `${panel} is reused`);
     assert.match(host, /\.\.\/\.\.\/src\/dashboard\//);
   }
+  assert.match(host, /icons:\s*IconRegistryPanel/);
   assert.doesNotMatch(host, /async function|fetch\(/);
   const legacy = read("src/dashboard/DashboardApp.tsx");
   assert.match(legacy, /route !== "hotspots"/);

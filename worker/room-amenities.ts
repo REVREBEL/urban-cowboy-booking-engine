@@ -107,8 +107,8 @@ export async function listAdminAmenities(
   const db = getDb(ctx.env);
   if (!db) return json({ error: "D1 not configured" }, 503, "no-store");
 
-  const [amenities, editorial, drafts] = await Promise.all([
-    listScopedAmenities(db, { tenantId: scope }),
+  const [amenities, editorial, drafts, scopes, locationAssignments] = await Promise.all([
+    listScopedAmenities(db, { tenantId: scope }, true),
     listScopedAmenityEditorial(db, { tenantId: scope }),
     (async () => {
       const result = await db.prepare(
@@ -131,7 +131,17 @@ export async function listAdminAmenities(
       }
       return byId;
     })(),
+    db.prepare("SELECT id,is_global,icon_id FROM amenities_features WHERE tenant_id=?1")
+      .bind(scope).all(),
+    db.prepare("SELECT amenities_features_id,location_id FROM amenity_feature_locations WHERE tenant_id=?1 AND enabled=1")
+      .bind(scope).all(),
   ]);
+  const scopeById = new Map((scopes.results??[]).map(row=>[String(row.id), row]));
+  const locationIdsById = new Map<string,string[]>();
+  for (const row of locationAssignments.results??[]) {
+    const id=String(row.amenities_features_id), list=locationIdsById.get(id)??[];
+    list.push(String(row.location_id)); locationIdsById.set(id,list);
+  }
   const editorialById = new Map(editorial.map((row) => [row.amenityId, row]));
 
   // One query for every amenity's revision history instead of one per amenity.
@@ -174,6 +184,9 @@ export async function listAdminAmenities(
       sortOrder: amenity.sortOrder,
       imageName: amenity.imageName,
       imagePath: amenity.imagePath,
+      iconId: scopeById.get(amenity.id)?.icon_id ?? null,
+      isGlobal: scopeById.get(amenity.id)?.is_global === 1,
+      locationIds: locationIdsById.get(amenity.id) ?? [],
       shortName: content?.shortName ?? amenity.name,
       shortDescription: content?.shortDescription ?? null,
       longDescription: content?.longDescription ?? null,

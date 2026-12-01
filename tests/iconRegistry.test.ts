@@ -1,0 +1,263 @@
+import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
+import test from "node:test";
+import { DatabaseSync } from "node:sqlite";
+import {
+  checkIconDuplicates, createIcon, createAmenityFeature, listIcons, serveIcon,
+  setFeatureIcon, updateFeatureScope, updateIconScope, validateSvg,
+} from "../worker/icon-registry.ts";
+
+import { listScopedAmenities, listRoomAmenityAssignments } from "../worker/d1.ts";
+import { buildSnapshot } from "../worker/content-provider.ts";
+import { amenitySnapshotRevision, getSnapshotPointer, saveAmenitySnapshotBatch } from "../worker/published-snapshots.ts";
+
+const read = (name: string) => readFileSync(new URL(`../${name}`, import.meta.url), "utf8");
+const MIGRATIONS = readdirSync(new URL("../migrations/", import.meta.url)).filter(f=>f.endsWith(".sql")).sort();
+const TENANT = "urban-cowboy";
+const CATS = "6abc9142d98b325b2821ca23";
+const DENVER = "6abd3af61c527fc4985231ee";
+const SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="none" stroke="black" d="M2 2 L20 20"/></svg>';
+function makeDb() {
+  const db = new DatabaseSync(":memory:");
+  db.exec("PRAGMA foreign_keys=ON");
+  for (const file of MIGRATIONS.filter(f=>f<"0014_")) db.exec(read(`migrations/${file}`));
+  db.exec(read("seed.sql"));
+  for (const file of MIGRATIONS.filter(f=>f>="0014_")) {
+    const sql=read(`migrations/${file}`);
+    if (/^-- d1-migration: transaction-required$/m.test(sql)) {
+      db.exec("BEGIN IMMEDIATE");
+      try { db.exec(sql); db.exec("COMMIT"); }
+      catch(e) {db.exec("ROLLBACK");throw e;}
+    } else db.exec(sql);
+  }
+  return db;
+}
+function d1(db: DatabaseSync): any {
+  return {
+    prepare(sql: string) {
+      let args: any[]=[];
+      return {
+        bind(...values: any[]) { args=values;return this; },
+        async first() {return db.prepare(sql).get(...args) ?? null;},
+        async all() {return {results:db.prepare(sql).all(...args)};},
+        async run() {db.prepare(sql).run(...args);return {success:true};},
+      };
+    },
+    async batch(statements: any[]) {
+      db.exec("BEGIN IMMEDIATE");
+      try {for(const statement of statements) await statement.run(); db.exec("COMMIT");}
+      catch(e){db.exec("ROLLBACK");throw e;}
+      return [];
+    },
+  };
+}
+const admin = async () => ({tenantId:TENANT, roles:["admin"],sub:"s",email:"admin@example.test"} as any);
+const viewer = async () => ({tenantId:TENANT, roles:["viewer"],sub:"s",email:"viewer@example.test"} as any);
+const forbidden = async () => new Response("forbidden", {status:403});
+function ctx(db:DatabaseSync, body: unknown, requestMethod="POST") : any {
+  return { env:{DB:d1(db),TENANT_ID:TENANT}, request:new Request("https://example.test/api/admin/icons",{
+    method:requestMethod,headers:{"Content-Type":"application/json"},body:JSON.stringify(body),
+  }) };
+}
+function input(name="Copper Tub", overrides:Record<string,unknown>={}) {
+  return {name,slug:name.toLowerCase().replaceAll(" ","-"),category:"amenities",svgContent:SVG,
+    isGlobal:true,locationIds:[],...overrides};
+}
+
+test("SVG validation rejects executable markup and external resources", () => {
+  assert.ok(validateSvg(SVG));
+  for(const invalid of [
+    '<svg onload="alert(1)"></svg>',
+    '<svg><script>alert(1)</script></svg>',
+    '<svg><image href="https://example.org/p.png"/></svg>',
+    '<svg><path style="fill:url(https://example.org/x)"/></svg>',
+    '<svg><foreignObject/></svg>',
+  ]) assert.equal(validateSvg(invalid),null,invalid);
+});
+
+test("upload requires explicit duplicate confirmation; confirmed upload updates linked IDs", async () => {
+  const db=makeDb();
+  const feature = db.prepare("SELECT id FROM amenities_features WHERE tenant_id=? LIMIT 1").get(TENANT) as {id:string};
+  assert.ok(feature.id);
+  const first=await createIcon(ctx(db,input("Icon A",{amenitiesFeaturesId:feature.id})),admin);
+  assert.equal(first.status,201,JSON.stringify(await first.clone().json()));
+  const firstId=(await first.json() as any).id;
+  assert.equal(db.prepare("SELECT icon_id FROM amenities_features WHERE id=?").get(feature.id)?.icon_id,firstId);
+  const refs=db.prepare("SELECT linked_ids FROM icons WHERE id=?").get(firstId) as any;
+  assert.deepEqual(JSON.parse(refs.linked_ids),{amenities_features:[feature.id]});
+  const duplicate=await createIcon(ctx(db,input("Icon B")),admin);
+  assert.equal(duplicate.status,409);
+  assert.equal((await duplicate.json() as any).matches[0].matchType,"exact_svg");
+  assert.equal((await checkIconDuplicates(d1(db),TENANT,"Icon B",SVG)).matches.length,1);
+  const retry=await createIcon(ctx(db,input("Icon B",{confirmUnique:true})),admin);
+  assert.equal(retry.status,409);
+  const differentSvg=SVG.replace("L20 20","L19 19");
+  const unique=await createIcon(ctx(db,input("Icon B",{confirmUnique:true,svgContent:differentSvg})),admin);
+  assert.equal(unique.status,201);
+  const firstAfter=db.prepare("SELECT linked_ids FROM icons WHERE id=?").get(firstId) as any;
+  assert.deepEqual(JSON.parse(firstAfter.linked_ids),{amenities_features:[feature.id]});
+  const secondId=(await unique.json() as any).id;
+  const link=await setFeatureIcon(ctx(db,{iconId:secondId},"PATCH"),feature.id,admin);
+  assert.equal(link.status,200);
+  assert.deepEqual(JSON.parse((db.prepare("SELECT linked_ids FROM icons WHERE id=?").get(firstId) as any).linked_ids),{});
+  assert.deepEqual(JSON.parse((db.prepare("SELECT linked_ids FROM icons WHERE id=?").get(secondId) as any).linked_ids),{amenities_features:[feature.id]});
+  const served=await serveIcon({request:new Request(`https://example.test/api/icons/${secondId}.svg`),env:{DB:d1(db),TENANT_ID:TENANT} as any},secondId);
+  assert.equal(served.status,200);
+  assert.equal(await served.text(),differentSvg);
+  assert.equal((await listIcons({request:new Request("https://example.test/api/admin/icons"),env:{DB:d1(db)} as any},viewer)).status,200);
+  assert.equal((await createIcon(ctx(db,input("Icon C")),forbidden)).status,403);
+  db.close();
+});
+
+test("property-scoped icons, features and user locations enforce tenant and global rules", async () => {
+  const db=makeDb();
+  const feature=(db.prepare("SELECT id FROM amenities_features WHERE tenant_id=? LIMIT 1").get(TENANT) as any).id;
+  const featureLocal=await updateFeatureScope(ctx(db,{isGlobal:false,locationIds:[CATS]},"PATCH"),feature,admin);
+  assert.equal(featureLocal.status,200);
+  const created=await createIcon(ctx(db,input("Local Icon",{isGlobal:false,locationIds:[CATS],amenitiesFeaturesId:feature})),admin);
+  assert.equal(created.status,201,JSON.stringify(await created.clone().json()));
+  const iconId=(await created.json() as any).id;
+  const denyOther=await updateIconScope(ctx(db,{isGlobal:false,locationIds:[DENVER]},"PATCH"),iconId,admin);
+  assert.equal(denyOther.status,409);
+  const enableGlobalFeature=await updateFeatureScope(ctx(db,{isGlobal:true,locationIds:[]},"PATCH"),feature,admin);
+  assert.equal(enableGlobalFeature.status,400);
+  const scopedResult=await listIcons({request:new Request(`https://example.test/api/admin/icons?location=${DENVER}`),env:{DB:d1(db)} as any},viewer);
+  assert.equal((await scopedResult.json() as any).items.some((x:any)=>x.id===iconId),false);
+  const served=await serveIcon({request:new Request(`https://example.test/api/icons/${iconId}.svg?location=${DENVER}`),env:{DB:d1(db),TENANT_ID:TENANT} as any},iconId);
+  assert.equal(served.status,404);
+  const local=await serveIcon({request:new Request(`https://example.test/api/icons/${iconId}.svg?location=${CATS}`),env:{DB:d1(db),TENANT_ID:TENANT} as any},iconId);
+  assert.equal(local.status,200);
+  assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(),[]);
+  db.close();
+});
+
+test("users are tenant-scoped, unique by provider subject and email, with global/location controls",()=>{
+  const db=makeDb();
+  db.prepare(`INSERT INTO users(id,tenant_id,auth_provider,external_subject,email,display_name,role,status)
+     VALUES ('u1',?,'cloudflare_access','subject-1','person@example.com','Person','editor','active')`).run(TENANT);
+  db.prepare("INSERT INTO user_locations(tenant_id,user_id,location_id) VALUES(?,?,?)").run(TENANT,"u1",CATS);
+  db.exec("INSERT INTO tenants(id,slug,name) VALUES('foreign-tenant','foreign-tenant','Foreign'); INSERT INTO locations(id,tenant_id,slug,name) VALUES('foreign-id','foreign-tenant','foreign','Foreign');");
+  assert.throws(()=>db.prepare("INSERT INTO user_locations(tenant_id,user_id,location_id) VALUES(?,?,?)").run(TENANT,"u1","foreign-id"),/FOREIGN KEY/);
+  db.prepare("UPDATE users SET is_global=1 WHERE id='u1'").run();
+  assert.equal((db.prepare("SELECT COUNT(*) AS n FROM user_locations WHERE user_id='u1'").get() as any).n,0);
+  assert.throws(()=>db.prepare("INSERT INTO user_locations(tenant_id,user_id,location_id) VALUES(?,?,?)").run(TENANT,"u1",CATS),/global_user_cannot_have_locations/);
+  assert.throws(()=>db.prepare(`INSERT INTO users(id,tenant_id,auth_provider,external_subject,email) VALUES ('u2',?,?,?,?)`)
+    .run(TENANT,"cloudflare_access","subject-1","different@example.com"),/UNIQUE/);
+  assert.throws(()=>db.prepare(`INSERT INTO users(id,tenant_id,auth_provider,external_subject,email) VALUES ('u3',?,?,?,?)`)
+    .run(TENANT,"cloudflare_access","subject-3","person@example.com"),/UNIQUE/);
+  assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(),[]);
+  db.close();
+});
+
+
+test("new amenities/features can be created and their icon upload linked automatically", async () => {
+  const db=makeDb();
+  const created=await createAmenityFeature(ctx(db,{
+    name:"Copper Tub Test",slug:"copper-tub-test",typeId:"feature",categoryId:"rooms",isGlobal:true,locationIds:[],
+  }),admin);
+  assert.equal(created.status,201,JSON.stringify(await created.clone().json()));
+  const featureId=(await created.json() as any).id;
+  const upload=await createIcon(ctx(db,input("Unique Copper Tub",{
+    amenitiesFeaturesId:featureId,svgContent:'<svg viewBox="0 0 24 24"><rect x="2" y="2" width="18" height="18"/></svg>',
+  })),admin);
+  assert.equal(upload.status,201,JSON.stringify(await upload.clone().json()));
+  const iconId=(await upload.json() as any).id;
+  assert.equal((db.prepare("SELECT icon_id FROM amenities_features WHERE id=?").get(featureId) as any).icon_id,iconId);
+  assert.deepEqual(JSON.parse((db.prepare("SELECT linked_ids FROM icons WHERE id=?").get(iconId) as any).linked_ids),
+    {amenities_features:[featureId]});
+  assert.equal((await createAmenityFeature(ctx(db,{
+    name:"Second",slug:"copper-tub-test",typeId:"amenity",categoryId:"rooms",isGlobal:true,locationIds:[],
+  }),admin)).status,409);
+  db.close();
+});
+
+
+test("saving feature scope preserves retained location overrides and enabled state", async () => {
+  const db = makeDb();
+  const feature = (db.prepare("SELECT id FROM amenities_features a WHERE tenant_id=? AND icon_id IS NULL AND NOT EXISTS(SELECT 1 FROM room_type_amenities ra WHERE ra.amenity_id=a.id) LIMIT 1").get(TENANT) as any).id;
+  await updateFeatureScope(ctx(db, {isGlobal:false, locationIds:[CATS]}, "PATCH"), feature, admin);
+  db.prepare("UPDATE amenity_feature_locations SET enabled=0, overrides_json=? WHERE tenant_id=? AND amenities_features_id=? AND location_id=?").run(JSON.stringify({short_name:"Local"}), TENANT, feature, CATS);
+  const response = await updateFeatureScope(ctx(db, {isGlobal:false, locationIds:[CATS,DENVER]}, "PATCH"), feature, admin);
+  assert.equal(response.status, 200);
+  const row = db.prepare("SELECT enabled,overrides_json FROM amenity_feature_locations WHERE tenant_id=? AND amenities_features_id=? AND location_id=?").get(TENANT,feature,CATS) as any;
+  assert.equal(row.enabled, 0);
+  assert.deepEqual(JSON.parse(row.overrides_json), {short_name:"Local"});
+  assert.equal(db.prepare("SELECT count(*) AS n FROM amenity_feature_locations WHERE tenant_id=? AND amenities_features_id=?").get(TENANT,feature)?.n, 2);
+  db.close();
+});
+
+
+test("scoped catalog and room icon reads preserve editable local paths and enforce location", async () => {
+  const db=makeDb();
+  const feature=(db.prepare("SELECT id FROM amenities_features WHERE tenant_id=? LIMIT 1").get(TENANT) as any).id;
+  const legacyPath="assets/icons/icons-simple/marshall_speaker.svg";
+  db.prepare("UPDATE amenities_features SET image_path=? WHERE id=?").run(legacyPath,feature);
+  const local=await updateFeatureScope(ctx(db,{isGlobal:false,locationIds:[CATS]},"PATCH"),feature,admin);
+  assert.equal(local.status,200);
+  const created=await createIcon(ctx(db,input("Scoped test",{isGlobal:false,locationIds:[CATS],amenitiesFeaturesId:feature})),admin);
+  assert.equal(created.status,201);
+  const {id}=await created.json() as any;
+  const api=d1(db);
+  assert.equal((await listScopedAmenities(api,{tenantId:TENANT})).some(row=>row.id===feature),false);
+  assert.equal((await listScopedAmenities(api,{tenantId:TENANT,locationId:DENVER})).some(row=>row.id===feature),false);
+  assert.equal((await listScopedAmenities(api,{tenantId:TENANT,locationId:CATS})).find(row=>row.id===feature)?.imagePath,`api/icons/${id}.svg?location=${CATS}`);
+  assert.equal((await listScopedAmenities(api,{tenantId:TENANT},true)).find(row=>row.id===feature)?.imagePath,legacyPath);
+  db.close();
+});
+
+test("scope edits cannot strand room assignments and assignment writes reject ineligible locations", async () => {
+  const db=makeDb();
+  const assigned=db.prepare("SELECT ra.amenity_id,ra.room_type_id FROM room_type_amenities ra JOIN room_types rt ON rt.id=ra.room_type_id WHERE rt.location_id=? LIMIT 1").get(CATS) as any;
+  const deny=await updateFeatureScope(ctx(db,{isGlobal:false,locationIds:[DENVER]},"PATCH"),assigned.amenity_id,admin);
+  assert.equal(deny.status,409);
+  assert.equal(db.prepare("SELECT is_global FROM amenities_features WHERE id=?").get(assigned.amenity_id)?.is_global,1);
+  const local=await updateFeatureScope(ctx(db,{isGlobal:false,locationIds:[CATS]},"PATCH"),assigned.amenity_id,admin);
+  assert.equal(local.status,200);
+  db.prepare("INSERT INTO room_types(id,tenant_id,mews_room_category_id,name,slug) VALUES('no-location',?,'no-location-mews','No Location','no-location')").run(TENANT);
+  assert.throws(()=>db.prepare("INSERT INTO room_type_amenities(room_type_id,amenity_id,display_order,excluded) VALUES('no-location',?,0,0)").run(assigned.amenity_id),/amenity_not_available_for_room/);
+  const globalFeature=(db.prepare("SELECT id FROM amenities_features WHERE tenant_id=? AND is_global=1 LIMIT 1").get(TENANT) as any).id;
+  const icon=await createIcon(ctx(db,input("Global room icon",{amenitiesFeaturesId:globalFeature})),admin);
+  assert.equal(icon.status,201);
+  const {id}=await icon.json() as any;
+  db.prepare("INSERT INTO room_type_amenities(room_type_id,amenity_id,display_order,excluded) VALUES('no-location',?,0,0)").run(globalFeature);
+  assert.equal((await listRoomAmenityAssignments(d1(db),TENANT,"no-location",true))[0].imagePath,`api/icons/${id}.svg`);
+  db.close();
+});
+
+test("a concurrent icon scope change cannot commit an incompatible feature link", async () => {
+  const db=makeDb();
+  const feature=(db.prepare("SELECT id FROM amenities_features WHERE tenant_id=? LIMIT 1").get(TENANT) as any).id;
+  assert.equal((await updateFeatureScope(ctx(db,{isGlobal:false,locationIds:[CATS]},"PATCH"),feature,admin)).status,200);
+  const created=await createIcon(ctx(db,input("Concurrent icon")),admin);
+  const {id}=await created.json() as any;
+  const request=ctx(db,{iconId:id},"PATCH");
+  const batch=request.env.DB.batch.bind(request.env.DB);
+  let inject=true;
+  request.env.DB.batch=async(statements:any[])=>{
+    if(inject){inject=false;db.prepare("UPDATE icons SET is_global=0 WHERE id=?").run(id);db.prepare("INSERT INTO icon_locations(tenant_id,icon_id,location_id) VALUES(?,?,?)").run(TENANT,id,DENVER);}
+    return batch(statements);
+  };
+  const response=await setFeatureIcon(request,feature,admin);
+  assert.equal(response.status,409);
+  assert.equal(db.prepare("SELECT icon_id FROM amenities_features WHERE id=?").get(feature)?.icon_id,null);
+  db.close();
+});
+
+test("snapshot pair publication is atomic and rejects stale source generations", async () => {
+  const db=makeDb(), api=d1(db), scope={tenantId:TENANT};
+  const entries=async(name:string)=>Promise.all((["amenities","roomAmenities"] as const).map(async collection=>({collection,built:await buildSnapshot(collection,[{id:"test",collection,payload:{name}}])})));
+  const before=await amenitySnapshotRevision(api);
+  const original=await entries("Original");
+  await saveAmenitySnapshotBatch(api,scope,before,original);
+  db.prepare("UPDATE amenities_features SET name=name||' updated' WHERE id=(SELECT id FROM amenities_features LIMIT 1)").run();
+  const current=await amenitySnapshotRevision(api);
+  const newer=await entries("Newer");
+  await saveAmenitySnapshotBatch(api,scope,current,newer);
+  await assert.rejects(()=>saveAmenitySnapshotBatch(api,scope,before,original),/CHECK constraint/);
+  const bad=await entries("Broken");
+  bad[1].built.version=newer[1].built.version;
+  await assert.rejects(()=>saveAmenitySnapshotBatch(api,scope,current,bad),/CHECK constraint/);
+  for(const entry of newer) assert.equal((await getSnapshotPointer(api,scope,entry.collection))?.currentVersion,entry.built.version);
+  assert.equal(db.prepare("SELECT count(*) AS n FROM published_snapshots WHERE version=?").get(bad[0].built.version)?.n,0);
+  db.close();
+});

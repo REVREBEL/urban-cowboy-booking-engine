@@ -7,11 +7,13 @@ import { Pill } from "@/components/ui/Pill";
 import type { DashboardApi } from "./api";
 import { EmptyPanel, ErrorPanel, LoadingPanel } from "./states";
 import { useDashboardResource } from "./useDashboardResource";
+import { FeatureAssetsPanel } from "./IconRegistryPanel";
 
 interface Room {
   id: string;
   name: string;
   slug: string | null;
+  locationId: string | null;
 }
 
 interface RevisionSummary {
@@ -37,6 +39,9 @@ interface CatalogAmenity {
   sortOrder: number;
   imageName: string | null;
   imagePath: string | null;
+  iconId: string | null;
+  isGlobal: boolean;
+  locationIds: string[];
   shortName: string;
   shortDescription: string | null;
   longDescription: string | null;
@@ -98,7 +103,7 @@ export function RoomAmenitiesPanel({ api }: { api: DashboardApi }) {
     if (!roomId && rooms.data?.length) setRoomId(rooms.data[0].id);
   }, [roomId, rooms.data]);
 
-  if (rooms.loading || catalog.loading) return <LoadingPanel label="Loading room amenities" />;
+  if ((rooms.loading && !rooms.data) || (catalog.loading && !catalog.data)) return <LoadingPanel label="Loading room amenities" />;
   if (rooms.error) return <ErrorPanel message={rooms.error} onRetry={rooms.reload} />;
   if (catalog.error) return <ErrorPanel message={catalog.error} onRetry={catalog.reload} />;
   if (!rooms.data?.length) return <EmptyPanel message="No room types are available in D1 yet." />;
@@ -159,6 +164,7 @@ export function RoomAmenitiesPanel({ api }: { api: DashboardApi }) {
               key={roomId}
               api={api}
               roomId={roomId}
+              locationId={rooms.data.find(room=>room.id===roomId)?.locationId ?? null}
               amenities={catalog.data ?? []}
               onPublished={catalog.reload}
             />
@@ -176,10 +182,11 @@ export function RoomAmenitiesPanel({ api }: { api: DashboardApi }) {
 }
 
 function RoomAssignments({
-  api, roomId, amenities, onPublished,
+  api, roomId, locationId, amenities, onPublished,
 }: {
   api: DashboardApi;
   roomId: string;
+  locationId: string | null;
   amenities: CatalogAmenity[];
   onPublished: () => void;
 }) {
@@ -206,7 +213,9 @@ function RoomAssignments({
 
   const nameFor = (id: string) => amenities.find((amenity) => amenity.id === id)?.name ?? id;
   const assigned = useMemo(() => new Set(items.map((item) => item.amenityId)), [items]);
-  const available = amenities.filter((amenity) => !assigned.has(amenity.id));
+  const available = amenities.filter((amenity) =>
+    !assigned.has(amenity.id) &&
+    (amenity.isGlobal || (locationId !== null && amenity.locationIds.includes(locationId))));
 
   const change = (next: Assignment[], message: string) => {
     // Keep the server's display_order values; only an explicit move swaps them.
@@ -481,8 +490,29 @@ function AmenityContentEditor({
   const [feedback, setFeedback] = useState<Feedback>(null);
   const [saving, setSaving] = useState(false);
   const [contentDirty, setContentDirty] = useState(false);
+  const [adding,setAdding]=useState(false);
+  const [newName,setNewName]=useState("");
+  const [newType,setNewType]=useState("feature");
+  const [newCategory,setNewCategory]=useState("rooms");
+  const [createBusy,setCreateBusy]=useState(false);
+  const [createFeedback,setCreateFeedback]=useState("");
 
   const selected = amenities.find((amenity) => amenity.id === selectedId) ?? null;
+
+  async function createFeature() {
+    const name=newName.trim();
+    const slug=name.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
+    if (!name||!slug) {setCreateFeedback("Enter a valid feature name.");return;}
+    setCreateBusy(true);setCreateFeedback("");
+    try {
+      const created=await api.post<{id:string}>("/api/admin/amenities-features",{
+        name,slug,typeId:newType,categoryId:newCategory,isGlobal:true,locationIds:[],
+      });
+      setAdding(false);setNewName("");setSelectedId(created.id);onSaved();
+    } catch(e) {setCreateFeedback(e instanceof Error?e.message:String(e));}
+    finally {setCreateBusy(false);}
+  }
+
 
   useEffect(() => {
     if (!selected) {
@@ -638,7 +668,22 @@ function AmenityContentEditor({
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(14rem,1fr)_2fr]">
       <section aria-labelledby="amenity-list-heading" className="space-y-2">
-        <h3 id="amenity-list-heading" className="font-heading text-lg">Amenity</h3>
+        <div className="flex items-center justify-between gap-2">
+          <h3 id="amenity-list-heading" className="font-heading text-lg">Amenities & Features</h3>
+          <button type="button" className="oc-input" onClick={()=>setAdding(x=>!x)}>{adding?"Cancel":"Add"}</button>
+        </div>
+        {adding && <form className="space-y-2 rounded-md border border-border p-3" onSubmit={e=>{e.preventDefault();void createFeature();}}>
+          <label className="flex flex-col gap-1 text-sm">Feature name<input className="oc-input" required value={newName} onChange={e=>setNewName(e.target.value)}/></label>
+          <label className="flex flex-col gap-1 text-sm">Type<select className="oc-input" value={newType} onChange={e=>setNewType(e.target.value)}>
+            {[["feature","Feature"],["amenity","Amenity"],["accessibility","Accessibility"],["wellness","Wellness"],["nature_environment","Nature / Environment"]].map(([id,name])=><option value={id} key={id}>{name}</option>)}
+          </select></label>
+          <label className="flex flex-col gap-1 text-sm">Category<select className="oc-input" value={newCategory} onChange={e=>setNewCategory(e.target.value)}>
+            {[["rooms","Rooms"],["property","Property"],["outlet","Outlet"],["location","Location"],["other","Other"]].map(([id,name])=><option value={id} key={id}>{name}</option>)}
+          </select></label>
+          <p className="text-xs text-muted-foreground">New features start global. Change location scope after creating them.</p>
+          <button type="submit" className="oc-input" disabled={createBusy}>Create feature</button>
+          {createFeedback && <p role="alert" className="text-sm">{createFeedback}</p>}
+        </form>}
         <ul className="flex max-h-125 flex-col gap-1 overflow-y-auto rounded-md border border-border p-2">
           {amenities.map((amenity) => (
             <li key={amenity.id}>
@@ -708,6 +753,9 @@ function AmenityContentEditor({
                 value={form.longDescription ?? ""}
                 onChange={(event) => set("longDescription", event.target.value || null)} />
             </label>
+            <FeatureAssetsPanel key={selected.id} api={api} feature={{
+              id:selected.id,isGlobal:selected.isGlobal,locationIds:selected.locationIds,iconId:selected.iconId,
+            }} onSaved={onSaved}/>
             <div className="flex flex-wrap gap-3">
               <Button variant="outline" colorScheme="lake-forest" size="small" textCase="title"
                 isLoading={saving} onClick={() => void saveDraft()}>

@@ -5,6 +5,7 @@ import { createDashboardApi } from "./api";
 import { ConfigNeeded, FunnelPanel, Login, Splash } from "./Dashboard";
 import { EventsCalendarPanel } from "./EventsCalendarPanel";
 import { SiteSettingsPanel } from "./SiteSettingsPanel";
+import { IconRegistryPanel } from "./IconRegistryPanel";
 import { AppSettingsRegistryPanel } from "./AppSettingsRegistryPanel";
 import { DashboardShell } from "./DashboardShell";
 import { navItemFor, routeFromHash, type DashboardRouteId } from "./navigation";
@@ -64,7 +65,8 @@ export function DashboardApp() {
         {route === "rooms" && <RoomPhotosPanel api={api} />}
         {route === "hotspots" && <RoomHotspotsPanel api={api} />}
         {route === "amenities" && <RoomAmenitiesPanel api={api} />}
-        {route !== "analytics" && route !== "events" && route !== "settings" && route !== "rooms" && route !== "hotspots" && route !== "amenities" && (
+        {route === "icons" && <IconRegistryPanel api={api} />}
+        {route !== "analytics" && route !== "events" && route !== "settings" && route !== "rooms" && route !== "hotspots" && route !== "amenities" && route !== "icons" && (
           <EmptyPanel message={`${current.label} panel is not wired yet. Navigation and route protection are available now.`} />
         )}
       </PanelErrorBoundary>

@@ -387,7 +387,7 @@ export async function publishEditorItem(
   if ("error" in writeThrough) return json({ error: writeThrough.error }, writeThrough.status);
 
   const actor = principal.email || principal.sub || "unknown";
-  await db.batch([
+  try { await db.batch([
     db.prepare("UPDATE content_revisions SET published_at = datetime('now') WHERE id = ?1").bind(revisionId),
     db.prepare(
       "UPDATE content_items SET status = 'published', current_revision_id = ?1, updated_at = datetime('now') WHERE id = ?2 AND tenant_id = ?3",
@@ -399,7 +399,11 @@ export async function publishEditorItem(
       "INSERT INTO audit_log (id, tenant_id, actor, action, target_type, target_id, metadata_json) VALUES (?1, ?2, ?3, 'content_published', 'content_item', ?4, ?5)",
     ).bind(crypto.randomUUID(), principal.tenantId, actor, id, JSON.stringify({ revisionId })),
     ...writeThrough.statements,
-  ]);
+  ]); }
+  catch (cause) {
+    if (/amenity_not_available_for_room/.test(String(cause))) return json({error:"amenity_not_available_for_room"},409);
+    throw cause;
+  }
   const refreshed = await refreshPublishedSnapshot(db, ctx.env, principal.tenantId, item.location_id);
   const amenityRefreshed = await refreshAmenitySnapshots(
     db, principal.tenantId, snapshotsFor(item.kind),
@@ -433,7 +437,7 @@ export async function rollbackEditorItem(
   if ("error" in writeThrough) return json({ error: writeThrough.error }, writeThrough.status);
 
   const actor = principal.email || principal.sub || "unknown";
-  await db.batch([
+  try { await db.batch([
     db.prepare("UPDATE content_revisions SET published_at = datetime('now') WHERE id = ?1").bind(input.revisionId),
     db.prepare(
       "UPDATE content_items SET status = 'published', current_revision_id = ?1, updated_at = datetime('now') WHERE id = ?2 AND tenant_id = ?3",
@@ -447,7 +451,11 @@ export async function rollbackEditorItem(
       fromRevisionId: item.current_revision_id, toRevisionId: input.revisionId,
     })),
     ...writeThrough.statements,
-  ]);
+  ]); }
+  catch (cause) {
+    if (/amenity_not_available_for_room/.test(String(cause))) return json({error:"amenity_not_available_for_room"},409);
+    throw cause;
+  }
   const refreshed = await refreshPublishedSnapshot(db, ctx.env, principal.tenantId, item.location_id);
   const amenityRefreshed = await refreshAmenitySnapshots(
     db, principal.tenantId, snapshotsFor(item.kind),

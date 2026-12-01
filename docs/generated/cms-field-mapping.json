@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-23T22:41:19.975Z",
+  "generatedAt": "2026-12-01T00:04:29.036Z",
   "snapshotDate": "2026-11-15",
   "sourceDirectory": "webflow_cms_export",
   "tenantId": "urban-cowboy",
@@ -659,8 +659,7 @@
       "sourceFile": "2026-11-15 - Amenities.csv",
       "sourceRows": 76,
       "d1Targets": [
-        "amenities",
-        "amenity_editorial",
+        "amenities_features",
         "content_provenance"
       ],
       "fields": [
@@ -668,8 +667,7 @@
           "field": "id",
           "status": "mapped",
           "targets": [
-            "amenities.id",
-            "amenity_editorial.amenity_id"
+            "amenities_features.id"
           ]
         },
         {
@@ -712,97 +710,97 @@
           "field": "active",
           "status": "mapped",
           "targets": [
-            "amenity_editorial.active"
+            "amenities_features.active"
           ]
         },
         {
           "field": "full-name",
           "status": "unmapped",
           "targets": [],
-          "reason": "The export has no image-name/image-path columns; icons are admin-authored from checked-in SVGs. Other marketing fields stay in Webflow."
+          "reason": "The export has no image-name/image-path columns; icons are admin-authored through the validated D1 SVG registry or the legacy checked-in library. Other marketing fields stay in Webflow."
         },
         {
           "field": "short-name",
           "status": "mapped",
           "targets": [
-            "amenity_editorial.short_name",
-            "amenities.name (fallback)"
+            "amenities_features.short_name",
+            "amenities_features.name (fallback)"
           ]
         },
         {
           "field": "type",
           "status": "unmapped",
           "targets": [],
-          "reason": "The export has no image-name/image-path columns; icons are admin-authored from checked-in SVGs. Other marketing fields stay in Webflow."
+          "reason": "The export has no image-name/image-path columns; icons are admin-authored through the validated D1 SVG registry or the legacy checked-in library. Other marketing fields stay in Webflow."
         },
         {
           "field": "marketing-headline",
           "status": "unmapped",
           "targets": [],
-          "reason": "The export has no image-name/image-path columns; icons are admin-authored from checked-in SVGs. Other marketing fields stay in Webflow."
+          "reason": "The export has no image-name/image-path columns; icons are admin-authored through the validated D1 SVG registry or the legacy checked-in library. Other marketing fields stay in Webflow."
         },
         {
           "field": "marketing-subheadline",
           "status": "unmapped",
           "targets": [],
-          "reason": "The export has no image-name/image-path columns; icons are admin-authored from checked-in SVGs. Other marketing fields stay in Webflow."
+          "reason": "The export has no image-name/image-path columns; icons are admin-authored through the validated D1 SVG registry or the legacy checked-in library. Other marketing fields stay in Webflow."
         },
         {
           "field": "short-description",
           "status": "mapped",
           "targets": [
-            "amenity_editorial.short_description"
+            "amenities_features.short_description"
           ]
         },
         {
           "field": "long-description",
           "status": "mapped",
           "targets": [
-            "amenity_editorial.long_description"
+            "amenities_features.long_description"
           ]
         },
         {
           "field": "key-benefit-or-selling-point-headline",
           "status": "unmapped",
           "targets": [],
-          "reason": "The export has no image-name/image-path columns; icons are admin-authored from checked-in SVGs. Other marketing fields stay in Webflow."
+          "reason": "The export has no image-name/image-path columns; icons are admin-authored through the validated D1 SVG registry or the legacy checked-in library. Other marketing fields stay in Webflow."
         },
         {
           "field": "key-benefit-or-selling-point-description",
           "status": "unmapped",
           "targets": [],
-          "reason": "The export has no image-name/image-path columns; icons are admin-authored from checked-in SVGs. Other marketing fields stay in Webflow."
+          "reason": "The export has no image-name/image-path columns; icons are admin-authored through the validated D1 SVG registry or the legacy checked-in library. Other marketing fields stay in Webflow."
         },
         {
           "field": "category",
           "status": "unmapped",
           "targets": [],
-          "reason": "The export has no image-name/image-path columns; icons are admin-authored from checked-in SVGs. Other marketing fields stay in Webflow."
+          "reason": "The export has no image-name/image-path columns; icons are admin-authored through the validated D1 SVG registry or the legacy checked-in library. Other marketing fields stay in Webflow."
         },
         {
           "field": "location",
           "status": "unmapped",
           "targets": [],
-          "reason": "The export has no image-name/image-path columns; icons are admin-authored from checked-in SVGs. Other marketing fields stay in Webflow."
+          "reason": "The export has no image-name/image-path columns; icons are admin-authored through the validated D1 SVG registry or the legacy checked-in library. Other marketing fields stay in Webflow."
         },
         {
           "field": "global-amenity",
           "status": "unmapped",
           "targets": [],
-          "reason": "The export has no image-name/image-path columns; icons are admin-authored from checked-in SVGs. Other marketing fields stay in Webflow."
+          "reason": "The export has no image-name/image-path columns; icons are admin-authored through the validated D1 SVG registry or the legacy checked-in library. Other marketing fields stay in Webflow."
         },
         {
           "field": "name",
           "status": "mapped",
           "targets": [
-            "amenities.name"
+            "amenities_features.name"
           ]
         },
         {
           "field": "slug",
           "status": "unmapped",
           "targets": [],
-          "reason": "The export has no image-name/image-path columns; icons are admin-authored from checked-in SVGs. Other marketing fields stay in Webflow."
+          "reason": "The export has no image-name/image-path columns; icons are admin-authored through the validated D1 SVG registry or the legacy checked-in library. Other marketing fields stay in Webflow."
         }
       ]
     },

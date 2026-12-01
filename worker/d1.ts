@@ -276,8 +276,8 @@ const ROOM_TYPES_SELECT =
   "SELECT id, tenant_id, location_id, mews_room_category_id, name, slug, sort_order, created_at FROM room_types";
 const BUILDINGS_SELECT =
   "SELECT id, tenant_id, location_id, name, slug, sort_order, created_at FROM buildings";
-const AMENITIES_SELECT =
-  "SELECT id, tenant_id, name, image_name, image_path, sort_order, created_at FROM amenities";
+const AMENITIES_SELECT = (scope: TenantScope, editorial = false) =>
+  `SELECT id, tenant_id, name, image_name, ${editorial ? "image_path" : `COALESCE(CASE WHEN icon_id IS NOT NULL THEN 'api/icons/' || icon_id || '.svg'${scope.locationId != null ? " || '?location=' || ?2" : ""} END, image_path)`} AS image_path, sort_order, created_at FROM amenities_features`;
 const ADD_ONS_SELECT =
   "SELECT e.id, e.tenant_id, NULL AS location_id, e.name, e.long_description AS description, e.mews_product_id, e.icon_media_asset_id, e.quantity_cap, e.sort_order, e.status, e.created_at, e.updated_at FROM extras e";
 
@@ -304,11 +304,16 @@ export function listScopedBuildings(db: D1Database, scope: TenantScope): Promise
   );
 }
 
-export function listScopedAmenities(db: D1Database, scope: TenantScope): Promise<AmenityContract[]> {
+export function listScopedAmenities(db: D1Database, scope: TenantScope, editorial = false): Promise<AmenityContract[]> {
   return allScoped(
     db,
-    `${AMENITIES_SELECT} WHERE tenant_id = ?1 ORDER BY sort_order, id`,
-    [scope.tenantId],
+    scope.locationId != null
+      ? `${AMENITIES_SELECT(scope, editorial)} WHERE tenant_id = ?1 AND (is_global = 1 OR EXISTS
+          (SELECT 1 FROM amenity_feature_locations afl WHERE afl.tenant_id = ?1
+           AND afl.amenities_features_id = amenities_features.id AND afl.location_id = ?2 AND afl.enabled=1))
+         ORDER BY sort_order, id`
+      : `${AMENITIES_SELECT(scope, editorial)} WHERE tenant_id = ?1${editorial ? "" : " AND is_global = 1"} ORDER BY sort_order, id`,
+    scope.locationId != null ? [scope.tenantId,scope.locationId] : [scope.tenantId],
     amenityRowSchema,
   );
 }
@@ -320,7 +325,7 @@ export function listScopedAmenityEditorial(
 ): Promise<AmenityEditorialContract[]> {
   return allScoped(
     db,
-    "SELECT id AS amenity_id, tenant_id, short_name, short_description, long_description, active, COALESCE(updated_at, created_at) AS updated_at FROM amenities WHERE tenant_id = ?1",
+    "SELECT id AS amenity_id, tenant_id, short_name, short_description, long_description, active, COALESCE(updated_at, created_at) AS updated_at FROM amenities_features WHERE tenant_id = ?1",
     [scope.tenantId],
     amenityEditorialRowSchema,
   );
@@ -416,17 +421,21 @@ export function listRoomAmenityAssignmentsForTenant(
   tenantId: string,
   publishedOnly = false,
 ): Promise<RoomAmenityAssignmentRow[]> {
-  const activeClause = publishedOnly ? " AND (a.active IS NULL OR a.active = 1)" : "";
+  const activeClause = publishedOnly
+    ? " AND (a.active IS NULL OR a.active = 1) AND (a.is_global=1 OR EXISTS (SELECT 1 FROM amenity_feature_locations afl WHERE afl.tenant_id=a.tenant_id AND afl.amenities_features_id=a.id AND afl.location_id=rt.location_id AND afl.enabled=1))"
+    : "";
   return allScoped(
     db,
-    `SELECT ra.room_type_id, a.id AS amenity_id, a.name, a.image_name, a.image_path, a.sort_order,
+    `SELECT ra.room_type_id, a.id AS amenity_id, a.name, a.image_name,
+            COALESCE(CASE WHEN a.icon_id IS NOT NULL THEN 'api/icons/' || a.icon_id || '.svg' || CASE WHEN rt.location_id IS NULL THEN '' ELSE '?location=' || rt.location_id END END, a.image_path) AS image_path,
+            a.sort_order,
             COALESCE(a.short_name, a.name) AS short_name,
             a.short_description, a.long_description,
             COALESCE(a.active, 1) AS active,
             ra.display_order, ra.excluded
        FROM room_type_amenities ra
        JOIN room_types rt ON rt.id = ra.room_type_id AND rt.tenant_id = ?1
-       JOIN amenities a ON a.id = ra.amenity_id AND a.tenant_id = ?1
+       JOIN amenities_features a ON a.id = ra.amenity_id AND a.tenant_id = ?1
       WHERE 1 = 1${activeClause}
       ORDER BY ra.room_type_id, ra.display_order, a.sort_order, a.id`,
     [tenantId],
@@ -446,17 +455,21 @@ export function listRoomAmenityAssignments(
   roomTypeId: string,
   publishedOnly = false,
 ): Promise<RoomAmenityAssignmentRow[]> {
-  const activeClause = publishedOnly ? " AND (a.active IS NULL OR a.active = 1)" : "";
+  const activeClause = publishedOnly
+    ? " AND (a.active IS NULL OR a.active = 1) AND (a.is_global=1 OR EXISTS (SELECT 1 FROM amenity_feature_locations afl WHERE afl.tenant_id=a.tenant_id AND afl.amenities_features_id=a.id AND afl.location_id=rt.location_id AND afl.enabled=1))"
+    : "";
   return allScoped(
     db,
-    `SELECT ra.room_type_id, a.id AS amenity_id, a.name, a.image_name, a.image_path, a.sort_order,
+    `SELECT ra.room_type_id, a.id AS amenity_id, a.name, a.image_name,
+            COALESCE(CASE WHEN a.icon_id IS NOT NULL THEN 'api/icons/' || a.icon_id || '.svg' || CASE WHEN rt.location_id IS NULL THEN '' ELSE '?location=' || rt.location_id END END, a.image_path) AS image_path,
+            a.sort_order,
             COALESCE(a.short_name, a.name) AS short_name,
             a.short_description, a.long_description,
             COALESCE(a.active, 1) AS active,
             ra.display_order, ra.excluded
        FROM room_type_amenities ra
        JOIN room_types rt ON rt.id = ra.room_type_id AND rt.tenant_id = ?2
-       JOIN amenities a ON a.id = ra.amenity_id AND a.tenant_id = ?2
+       JOIN amenities_features a ON a.id = ra.amenity_id AND a.tenant_id = ?2
       WHERE ra.room_type_id = ?1${activeClause}
       ORDER BY ra.display_order, a.sort_order, a.id`,
     [roomTypeId, tenantId],

@@ -38,7 +38,7 @@ test("all migrations plus seed reconcile with the production counts", () => {
   assert.equal(db.prepare("PRAGMA integrity_check").get().integrity_check, "ok");
   const expected: Record<string, number> = {
     tenants: 1, locations: 4, location_publication: 4, buildings: 9,
-    room_types: 22, room_type_publication: 22, amenities: 76,
+    room_types: 22, room_type_publication: 22, amenities_features: 76,
     events: 8, rates: 8, extras: 9, room_type_amenities: 253,
     rate_merchandising: 5, content_items: 28, content_revisions: 28,
   };

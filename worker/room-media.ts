@@ -69,7 +69,7 @@ export async function listRooms(
   if (!db) return json({ error: "D1 not configured" }, 503, "no-store");
   const rows = await listScopedRoomTypes(db, { tenantId: scope });
   return json({
-    items: rows.map((room) => ({ id: room.id, name: room.name, slug: room.slug })),
+    items: rows.map((room) => ({ id: room.id, name: room.name, slug: room.slug, locationId: room.locationId })),
   }, 200, "no-store");
 }
 

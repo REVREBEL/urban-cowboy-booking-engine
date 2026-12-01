@@ -38,6 +38,8 @@ import {
 import { eventOccurrences, eventPreview, eventVenues } from "./events.ts";
 import { adminSiteSettingsRead, siteSettingsRead } from "./property-settings.ts";
 import { listAppSettings, saveAppSetting } from "./app-settings.ts";
+import { createIcon, iconDuplicatePreview, listIcons, serveIcon,
+  createAmenityFeature, setFeatureIcon, updateFeatureScope, updateIconScope } from "./icon-registry.ts";
 import { dashboardPageRequest, isAdminPageRoute } from "./admin-pages.ts";
 import {
   createEditorDraft,
@@ -130,6 +132,36 @@ async function handleRequest(request: Request, env: Env, ctx: ExecutionContext):
     if (url.pathname.match(/^\/api\/content\/site-settings\/?$/)) {
       if (request.method !== "GET") return json({ error: "not_found" }, 404);
       return siteSettingsRead({ request, env, waitUntil: (p) => ctx.waitUntil(p) });
+    }
+    const publicIcon = url.pathname.match(/^\/api\/icons\/([0-9a-f-]+)\.svg$/i);
+    if (publicIcon) {
+      if (request.method !== "GET" && request.method !== "HEAD") return json({error:"not_found"},404);
+      const icon = await serveIcon({request,env},publicIcon[1]);
+      return request.method === "HEAD" ? new Response(null, {status: icon.status, headers: icon.headers}) : icon;
+    }
+    const editIconScope = url.pathname.match(/^\/api\/admin\/icons\/([0-9a-f-]+)\/scope\/?$/i);
+    if (editIconScope) {
+      if (request.method !== "PATCH") return json({error:"not_found"},404);
+      return updateIconScope({request,env},editIconScope[1]);
+    }
+    if (url.pathname.match(/^\/api\/admin\/amenities-features\/?$/)) {
+      if (request.method !== "POST") return json({error:"not_found"},404);
+      return createAmenityFeature({request,env});
+    }
+    const editFeature = url.pathname.match(/^\/api\/admin\/amenities-features\/([^/]+)\/(scope|icon)\/?$/);
+    if (editFeature) {
+      if (request.method !== "PATCH") return json({error:"not_found"},404);
+      return editFeature[2]==="scope" ? updateFeatureScope({request,env},editFeature[1])
+        : setFeatureIcon({request,env},editFeature[1]);
+    }
+    if (url.pathname.match(/^\/api\/admin\/icons\/check\/?$/)) {
+      if (request.method !== "POST") return json({error:"not_found"},404);
+      return iconDuplicatePreview({request,env});
+    }
+    if (url.pathname.match(/^\/api\/admin\/icons\/?$/)) {
+      if (request.method === "GET") return listIcons({request,env});
+      if (request.method === "POST") return createIcon({request,env});
+      return json({error:"not_found"},404);
     }
     // New Admin Portal registry; existing site-settings JSON stays live until cutover.
     const registryItem = url.pathname.match(/^\/api\/admin\/app-settings\/([^/]+)\/?$/);

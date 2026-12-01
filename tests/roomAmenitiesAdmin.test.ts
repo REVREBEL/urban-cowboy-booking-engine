@@ -71,6 +71,12 @@ function makeDb() {
       long_description=(SELECT e.long_description FROM amenity_editorial e WHERE e.amenity_id=amenities.id),
       active=COALESCE((SELECT e.active FROM amenity_editorial e WHERE e.amenity_id=amenities.id),1);
   `);
+  // This fixture selects legacy migrations; mirror the canonical post-0030 table name.
+  db.exec("ALTER TABLE amenities RENAME TO amenities_features");
+  db.exec("ALTER TABLE amenities_features ADD COLUMN is_global INTEGER NOT NULL DEFAULT 1");
+  db.exec("ALTER TABLE amenities_features ADD COLUMN icon_id TEXT");
+  db.exec("CREATE TABLE amenity_feature_locations(tenant_id TEXT,amenities_features_id TEXT,location_id TEXT,enabled INTEGER DEFAULT 1)");
+  db.exec("CREATE TABLE amenity_registry_assertions(valid INTEGER NOT NULL CHECK(valid=1)); CREATE TABLE amenity_registry_revision(id INTEGER PRIMARY KEY, revision INTEGER NOT NULL); INSERT INTO amenity_registry_revision VALUES(1,0)");
   return db;
 }
 
@@ -209,12 +215,12 @@ test("amenity content publish updates canonical editorial, icon and snapshot", a
   const pub = await jsonBody(await publishEditorItem(writeCtx(db, {}), created.id, allowAdmin));
   assert.equal(pub.status, "published");
 
-  const editorial = db.prepare("SELECT short_name, short_description, long_description, active FROM amenities WHERE id='tub'").get() as any;
+  const editorial = db.prepare("SELECT short_name, short_description, long_description, active FROM amenities_features WHERE id='tub'").get() as any;
   assert.equal(editorial.short_name, "Bath");
   assert.equal(editorial.short_description, "New short");
   assert.equal(editorial.long_description, "New long");
   assert.equal(editorial.active, 0);
-  const amenity = db.prepare("SELECT image_path, image_name FROM amenities WHERE id='tub'").get() as any;
+  const amenity = db.prepare("SELECT image_path, image_name FROM amenities_features WHERE id='tub'").get() as any;
   assert.equal(amenity.image_path, "assets/icons/icons-simple/marshall_speaker.svg");
   assert.equal(amenity.image_name, null);
 
