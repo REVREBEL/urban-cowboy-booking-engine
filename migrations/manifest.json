@@ -5,6 +5,26 @@
       "id": 1,
       "file": "0001_baseline.sql",
       "sha256": "7754c3b974e4d5b30238922f1b82594a45eb19b0da201ff1fa44734819b18add"
+    },
+    {
+      "id": 2,
+      "file": "0002_rate_card_theme_fields.sql",
+      "sha256": "4383e6652461ae04a34a37a605aa2305deca500e78dddb29e88c32135c5b1437"
+    },
+    {
+      "id": 3,
+      "file": "0003_rate_geo_targets.sql",
+      "sha256": "6ac5327189104df0fc03304ae87dadcd6e2c6d816c5732cba1d5ab34a10ac029"
+    },
+    {
+      "id": 4,
+      "file": "0004_policy_and_mews_collections.sql",
+      "sha256": "fa50b65a85a30c200a37fad2dca5096bf15ee782e17fd2dae0fe3cce714613e1"
+    },
+    {
+      "id": 5,
+      "file": "0005_boolean_constraints.sql",
+      "sha256": "0a09be798725e6b6e85a5fdbeec08acbfce3c501e08348b7bf42b08729d87376"
     }
   ]
 }

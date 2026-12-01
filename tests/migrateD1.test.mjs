@@ -177,3 +177,36 @@ test("baseline creates the production schema and no production content", async (
     assert.equal(db.prepare("SELECT count(*) AS n FROM sqlite_schema WHERE name='d1_migrations'").get().n, 0);
   } finally { db.close(); }
 });
+
+test("migration validator rejects unconstrained Boolean fields", () => {
+  const dir = fixture({ "0001_flags.sql": "CREATE TABLE IF NOT EXISTS flags (id INTEGER PRIMARY KEY, is_active INTEGER NOT NULL DEFAULT 0);" });
+  try {
+    assert.equal(migrate(dir, "--record").status, 0);
+    const result = migrate(dir, "--check");
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /Unconstrained Boolean column: flags.is_active/);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("legacy Boolean guards reject invalid inserts and updates while preserving nullable imports", async () => {
+  const { DatabaseSync } = await import("node:sqlite");
+  const db = new DatabaseSync(":memory:");
+  try {
+    for (const name of ["events","media_placement_flags","rates","room_type_amenities","room_types"]) {
+      const cols = {events:["display_flag"],media_placement_flags:["excluded"],rates:["member_only"],room_type_amenities:["excluded"],room_types:["is_suite","is_room","component_room","active"]}[name];
+      db.exec("CREATE TABLE "+name+" (id INTEGER PRIMARY KEY,"+cols.map(c=>c+" INTEGER").join(",")+")");
+    }
+    db.exec("CREATE TABLE amenity_registry_assertions(valid INTEGER CHECK(valid=1));");
+    db.exec(readFileSync(join(root,"migrations","0005_boolean_constraints.sql"),"utf8"));
+    for (const [table,cols] of Object.entries({events:["display_flag"],media_placement_flags:["excluded"],rates:["member_only"],room_type_amenities:["excluded"],room_types:["is_suite","is_room","component_room","active"]})) {
+      db.exec("INSERT INTO "+table+"(id) VALUES(1)");
+      for (const col of cols) {
+        for (const val of [2,-1,0.5,"true"]) {
+          assert.throws(()=>db.prepare("INSERT INTO "+table+"("+col+") VALUES(?)").run(val),/invalid_boolean_value/);
+          assert.throws(()=>db.prepare("UPDATE "+table+" SET "+col+"=? WHERE id=1").run(val),/invalid_boolean_value/);
+        }
+        for (const val of [0,1,null]) db.prepare("UPDATE "+table+" SET "+col+"=? WHERE id=1").run(val);
+      }
+    }
+  } finally { db.close(); }
+});
