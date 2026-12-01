@@ -24,10 +24,10 @@ const { DatabaseSync } = await import("node:sqlite");
 const DEFAULT_TENANT = "urban-cowboy";
 const DEFAULT_LOCATION = "6abc9142d98b325b2821ca23";
 const MIGRATIONS = [
-  "migrations/0001_init.sql",
-  "migrations/0003_property_scoped_contracts.sql",
-  "migrations/0005_media_registry.sql",
-  "migrations/0009_media_placement_flags.sql",
+  "migration-history/0001-0031/0001_init.sql",
+  "migration-history/0001-0031/0003_property_scoped_contracts.sql",
+  "migration-history/0001-0031/0005_media_registry.sql",
+  "migration-history/0001-0031/0009_media_placement_flags.sql",
 ];
 
 function argValue(name) {

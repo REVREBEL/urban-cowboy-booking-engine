@@ -12,7 +12,7 @@ import { buildSnapshot } from "../worker/content-provider.ts";
 import { amenitySnapshotRevision, getSnapshotPointer, saveAmenitySnapshotBatch } from "../worker/published-snapshots.ts";
 
 const read = (name: string) => readFileSync(new URL(`../${name}`, import.meta.url), "utf8");
-const MIGRATIONS = readdirSync(new URL("../migrations/", import.meta.url)).filter(f=>f.endsWith(".sql")).sort();
+const MIGRATIONS = readdirSync(new URL("../migration-history/0001-0031/", import.meta.url)).filter(f=>f.endsWith(".sql")).sort();
 const TENANT = "urban-cowboy";
 const CATS = "6abc9142d98b325b2821ca23";
 const DENVER = "6abd3af61c527fc4985231ee";
@@ -20,10 +20,10 @@ const SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path f
 function makeDb() {
   const db = new DatabaseSync(":memory:");
   db.exec("PRAGMA foreign_keys=ON");
-  for (const file of MIGRATIONS.filter(f=>f<"0014_")) db.exec(read(`migrations/${file}`));
+  for (const file of MIGRATIONS.filter(f=>f<"0014_")) db.exec(read(`migration-history/0001-0031/${file}`));
   db.exec(read("seed.sql"));
   for (const file of MIGRATIONS.filter(f=>f>="0014_")) {
-    const sql=read(`migrations/${file}`);
+    const sql=read(`migration-history/0001-0031/${file}`);
     if (/^-- d1-migration: transaction-required$/m.test(sql)) {
       db.exec("BEGIN IMMEDIATE");
       try { db.exec(sql); db.exec("COMMIT"); }

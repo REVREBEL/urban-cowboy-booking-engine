@@ -39,10 +39,10 @@ import {
 const root = new URL("../", import.meta.url);
 const read = (path: string) => readFileSync(new URL(path, root), "utf8");
 const sql = {
-  init: read("migrations/0001_init.sql"),
-  moduleIndexes: read("migrations/0002_module_list_indexes.sql"),
+  init: read("migration-history/0001-0031/0001_init.sql"),
+  moduleIndexes: read("migration-history/0001-0031/0002_module_list_indexes.sql"),
   moduleIndexesDown: read("scripts/d1-rollback/0002_module_list_indexes_down.sql"),
-  contracts: read("migrations/0003_property_scoped_contracts.sql"),
+  contracts: read("migration-history/0001-0031/0003_property_scoped_contracts.sql"),
   contractsDown: read("scripts/d1-rollback/0003_property_scoped_contracts_down.sql"),
   fixture: read("tests/fixtures/d1-contracts-fixture.sql"),
 };

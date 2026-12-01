@@ -13,9 +13,9 @@ const DENVER = "denver";
 function makeDb() {
   const db = new DatabaseSync(":memory:");
   db.exec("PRAGMA foreign_keys=ON");
-  db.exec(read("migrations/0001_init.sql"));
-  db.exec(read("migrations/0012_editorial_publication_state.sql"));
-  db.exec(read("migrations/0029_app_settings_registry.sql"));
+  db.exec(read("migration-history/0001-0031/0001_init.sql"));
+  db.exec(read("migration-history/0001-0031/0012_editorial_publication_state.sql"));
+  db.exec(read("migration-history/0001-0031/0029_app_settings_registry.sql"));
   db.exec(`
     INSERT INTO tenants(id,slug,name) VALUES
       ('${TENANT}','urban-cowboy','Urban Cowboy'),('other-tenant','other','Other');

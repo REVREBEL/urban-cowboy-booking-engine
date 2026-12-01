@@ -8,11 +8,11 @@ import { DatabaseSync } from "node:sqlite";
 const root = new URL("../", import.meta.url);
 const read = (path: string) => readFileSync(new URL(path, root), "utf8");
 const sql = {
-  init: read("migrations/0001_init.sql"),
-  moduleIndexes: read("migrations/0002_module_list_indexes.sql"),
-  contracts: read("migrations/0003_property_scoped_contracts.sql"),
-  snapshots: read("migrations/0004_published_snapshots.sql"),
-  registry: read("migrations/0005_media_registry.sql"),
+  init: read("migration-history/0001-0031/0001_init.sql"),
+  moduleIndexes: read("migration-history/0001-0031/0002_module_list_indexes.sql"),
+  contracts: read("migration-history/0001-0031/0003_property_scoped_contracts.sql"),
+  snapshots: read("migration-history/0001-0031/0004_published_snapshots.sql"),
+  registry: read("migration-history/0001-0031/0005_media_registry.sql"),
   registryDown: read("scripts/d1-rollback/0005_media_registry_down.sql"),
   fixture: read("tests/fixtures/d1-contracts-fixture.sql"),
 };

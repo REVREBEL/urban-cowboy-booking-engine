@@ -1,4 +1,4 @@
-// Guards the D1 module-list indexes added in migrations/0002_module_list_indexes.sql.
+// Guards the D1 module-list indexes added in migration-history/0001-0031/0002_module_list_indexes.sql.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -17,9 +17,9 @@ const moduleQueries: Array<[string, string, string]> = [
 function makeDb(withIndexes: boolean) {
   const db = new DatabaseSync(":memory:");
   db.exec("PRAGMA foreign_keys = ON");
-  db.exec(read("migrations/0001_init.sql"));
+  db.exec(read("migration-history/0001-0031/0001_init.sql"));
   db.exec("INSERT INTO tenants (id, slug, name) VALUES ('urban-cowboy', 'urban-cowboy', 'Urban Cowboy')");
-  if (withIndexes) db.exec(read("migrations/0002_module_list_indexes.sql"));
+  if (withIndexes) db.exec(read("migration-history/0001-0031/0002_module_list_indexes.sql"));
   return db;
 }
 
@@ -82,7 +82,7 @@ test("without 0002 the same queries scan and sort (baseline)", () => {
 test("0002 is idempotent", () => {
   const db = makeDb(true);
   const before = db.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE type = 'index' AND name LIKE 'idx_%'").get().n;
-  db.exec(read("migrations/0002_module_list_indexes.sql"));
+  db.exec(read("migration-history/0001-0031/0002_module_list_indexes.sql"));
   const after = db.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE type = 'index' AND name LIKE 'idx_%'").get().n;
   assert.equal(after, before);
   db.close();
