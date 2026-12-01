@@ -47,10 +47,10 @@ function makeDb() {
   const db = new DatabaseSync(":memory:");
   db.exec("PRAGMA foreign_keys = ON");
   for (const file of [
-    "migrations/0001_init.sql",
-    "migrations/0004_published_snapshots.sql",
-    "migrations/0007_amenity_editorial.sql",
-    "migrations/0012_editorial_publication_state.sql",
+    "migration-history/0001-0031/0001_init.sql",
+    "migration-history/0001-0031/0004_published_snapshots.sql",
+    "migration-history/0001-0031/0007_amenity_editorial.sql",
+    "migration-history/0001-0031/0012_editorial_publication_state.sql",
   ]) db.exec(read(file));
   db.exec(`
     INSERT INTO tenants (id, slug, name) VALUES ('${TENANT}','${TENANT}','Urban Cowboy');

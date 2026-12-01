@@ -13,13 +13,13 @@ const TENANT = "urban-cowboy";
 function makeDb() {
   const db = new DatabaseSync(":memory:");
   db.exec("PRAGMA foreign_keys = ON");
-  db.exec(read("migrations/0001_init.sql"));
+  db.exec(read("migration-history/0001-0031/0001_init.sql"));
   // 0003 creates the provenance/alias tables that the regenerated seed fills.
-  db.exec(read("migrations/0003_property_scoped_contracts.sql"));
+  db.exec(read("migration-history/0001-0031/0003_property_scoped_contracts.sql"));
   // COW-73: seed.sql now imports published amenity editorial values.
-  db.exec(read("migrations/0007_amenity_editorial.sql"));
+  db.exec(read("migration-history/0001-0031/0007_amenity_editorial.sql"));
   // COW-97: publication state for room types and locations.
-  db.exec(read("migrations/0012_editorial_publication_state.sql"));
+  db.exec(read("migration-history/0001-0031/0012_editorial_publication_state.sql"));
   db.exec(read("seed.sql"));
   return db;
 }

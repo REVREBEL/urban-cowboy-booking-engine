@@ -13,16 +13,16 @@ import { applyBatch, toApiStatements } from "../scripts/lib/d1-api.mjs";
 
 const root = new URL("../", import.meta.url);
 const read = (path: string) => readFileSync(new URL(path, root), "utf8");
-const MIGRATIONS = readdirSync(new URL("migrations/", root))
+const MIGRATIONS = readdirSync(new URL("migration-history/0001-0031/", root))
   .filter((file) => file.endsWith(".sql"))
   .sort();
 
 function applySchema(db: DatabaseSync, seed = true) {
   db.exec("PRAGMA foreign_keys = ON");
-  for (const file of MIGRATIONS.filter((f) => f < "0014_")) db.exec(read(`migrations/${file}`));
+  for (const file of MIGRATIONS.filter((f) => f < "0014_")) db.exec(read(`migration-history/0001-0031/${file}`));
   if (seed) db.exec(read("seed.sql"));
   for (const file of MIGRATIONS.filter((f) => f >= "0014_")) {
-    const sql = read(`migrations/${file}`);
+    const sql = read(`migration-history/0001-0031/${file}`);
     if (/^-- d1-migration: transaction-required$/m.test(sql)) {
       db.exec("BEGIN IMMEDIATE");
       try { db.exec(sql); db.exec("COMMIT"); }

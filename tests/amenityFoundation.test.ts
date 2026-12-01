@@ -6,7 +6,7 @@ import test from 'node:test';
 function database() {
   const db = new DatabaseSync(':memory:');
   db.exec('PRAGMA foreign_keys=ON');
-  const dir = new URL('../migrations/', import.meta.url);
+  const dir = new URL('../migration-history/0001-0031/', import.meta.url);
   for (const name of readdirSync(dir).filter(n => /^\d{4}_.*\.sql$/.test(n) && n < '0013_').sort()) {
     db.exec(readFileSync(new URL(name, dir), 'utf8'));
   }
@@ -34,7 +34,7 @@ test('property assignments enforce tenant ownership, uniqueness, and inherited d
 test('lookup defaults exist for existing and future tenants without overwriting edits', () => {
   const db = database();
   db.exec("UPDATE amenity_types SET name='Custom feature' WHERE tenant_id='t1' AND id='feature'");
-  db.exec(readFileSync(new URL('../migrations/0013_amenity_foundation.sql', import.meta.url), 'utf8'));
+  db.exec(readFileSync(new URL('../migration-history/0001-0031/0013_amenity_foundation.sql', import.meta.url), 'utf8'));
   db.exec("INSERT INTO tenants(id,slug,name) VALUES ('t3','c','C')");
   for (const tenant of ['t1','t3']) {
     assert.equal(db.prepare('SELECT count(*) AS n FROM amenity_types WHERE tenant_id=?').get(tenant)!.n, 5);

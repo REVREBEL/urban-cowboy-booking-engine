@@ -26,9 +26,9 @@ function makeDb() {
   const db = new DatabaseSync(":memory:");
   db.exec("PRAGMA foreign_keys = ON");
   for (let id = 1; id <= 11; id += 1) {
-    const name = readdirSync(new URL("../migrations/", import.meta.url))
+    const name = readdirSync(new URL("../migration-history/0001-0031/", import.meta.url))
       .find((file) => file.startsWith(`${String(id).padStart(4, "0")}_`) && file.endsWith(".sql"));
-    if (name) db.exec(read(`migrations/${name}`));
+    if (name) db.exec(read(`migration-history/0001-0031/${name}`));
   }
   db.exec(`
     INSERT INTO tenants (id, slug, name) VALUES

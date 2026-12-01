@@ -27,8 +27,8 @@ import { loadPublishedCollection } from "../worker/content-provider.ts";
 const root = new URL("../", import.meta.url);
 const read = (path: string) => readFileSync(new URL(path, root), "utf8");
 const sql = {
-  init: read("migrations/0001_init.sql"),
-  publication: read("migrations/0012_editorial_publication_state.sql"),
+  init: read("migration-history/0001-0031/0001_init.sql"),
+  publication: read("migration-history/0001-0031/0012_editorial_publication_state.sql"),
   down: read("scripts/d1-rollback/0012_editorial_publication_state_down.sql"),
   fixture: read("tests/fixtures/editorial-publication-fixture.sql"),
 };
@@ -179,9 +179,9 @@ test("admin reads return contract-shaped publication rows; guest reads use them"
 test("backfill placeholders on an already-seeded database are replaced by source state", async () => {
   const db = new DatabaseSync(":memory:");
   db.exec("PRAGMA foreign_keys = ON");
-  db.exec(read("migrations/0001_init.sql"));
-  db.exec(read("migrations/0003_property_scoped_contracts.sql"));
-  db.exec(read("migrations/0007_amenity_editorial.sql"));
+  db.exec(read("migration-history/0001-0031/0001_init.sql"));
+  db.exec(read("migration-history/0001-0031/0003_property_scoped_contracts.sql"));
+  db.exec(read("migration-history/0001-0031/0007_amenity_editorial.sql"));
   // Reconstruct the pre-0012 seeded database: everything except publication rows.
   const prePublicationSeed = read("seed.sql").split("\n").filter(
     (line) => !line.startsWith("INSERT INTO room_type_publication")

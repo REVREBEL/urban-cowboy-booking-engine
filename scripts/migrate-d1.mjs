@@ -158,6 +158,7 @@ function printPlan(migrations, manifest) {
 
 function remoteApply(migrations, manifest) {
   assertManifest(migrations, manifest);
+  if (dirArg) fail("Remote apply only supports the active migrations directory");
   const { accountId, token } = assertApprovedTarget(envPath);
   if (!existsSync(cli)) fail("Install dependencies before applying remote migrations");
   run(process.execPath, [join(root, "scripts/deploy-worker.mjs"), "--render-only"]);
@@ -178,6 +179,24 @@ function remoteApply(migrations, manifest) {
     CLOUDFLARE_ACCOUNT_ID: accountId,
     CI: "1", // skip Wrangler's interactive confirmation in automation
   };
+  // Production is an existing, baselined database. Never replay a baseline
+  // or an archived migration history against its application tables.
+  const ledgerOutput = run(cli, ["d1", "execute", D1_TARGET.dbName, "--remote",
+    "--config", configPath, "--command", "SELECT name FROM d1_migrations ORDER BY id", "--json"],
+    { env, capture: true });
+  let applied;
+  try { applied = JSON.parse(ledgerOutput)[0].results.map(row => row.name); }
+  catch { fail("Could not read the remote migration ledger"); }
+  const expected = migrations.map(migration => migration.file);
+  if (!applied.length || applied[0] !== "0001_baseline.sql" ||
+      applied.some((name, index) => name !== expected[index])) {
+    fail("Remote ledger does not match the active baseline/history; refusing to apply migrations");
+  }
+  if (applied.length === expected.length) {
+    console.log("Remote migration ledger is current. No migrations applied.");
+    return;
+  }
+
   console.log("Backing up remote D1 before schema changes...");
   run(cli, ["d1", "export", D1_TARGET.dbName, "--remote", "--config", configPath, "--output", backup], { env });
   if (!existsSync(backup) || statSync(backup).size < 1000) {

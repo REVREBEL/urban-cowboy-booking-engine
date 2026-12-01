@@ -30,14 +30,14 @@ function makeDb() {
   const db = new DatabaseSync(":memory:");
   db.exec("PRAGMA foreign_keys = ON");
   for (const file of [
-    "migrations/0001_init.sql", "migrations/0002_module_list_indexes.sql",
-    "migrations/0003_property_scoped_contracts.sql", "migrations/0004_published_snapshots.sql",
-    "migrations/0005_media_registry.sql", "migrations/0006_working_revision_pointer.sql",
-    "migrations/0007_amenity_editorial.sql",
-    "migrations/0012_editorial_publication_state.sql",
+    "migration-history/0001-0031/0001_init.sql", "migration-history/0001-0031/0002_module_list_indexes.sql",
+    "migration-history/0001-0031/0003_property_scoped_contracts.sql", "migration-history/0001-0031/0004_published_snapshots.sql",
+    "migration-history/0001-0031/0005_media_registry.sql", "migration-history/0001-0031/0006_working_revision_pointer.sql",
+    "migration-history/0001-0031/0007_amenity_editorial.sql",
+    "migration-history/0001-0031/0012_editorial_publication_state.sql",
   ]) db.exec(read(file));
   db.exec(read("seed.sql"));
-  db.exec(read("migrations/0028_content_item_wordsmith_metadata.sql"));
+  db.exec(read("migration-history/0001-0031/0028_content_item_wordsmith_metadata.sql"));
   return db;
 }
 

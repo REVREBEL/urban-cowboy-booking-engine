@@ -303,10 +303,10 @@ test("Mews handlers and D1/content layers keep the authority boundary in source"
 
   // No D1 table models ARI. Match only CREATE TABLE declarations, not comments.
   const ariTable = /availability|inventor(y|ies)|restriction|pric(e|ing)|quote|reservation|booking/i;
-  const migrations = readdirSync(new URL("migrations/", root)).filter((file) => file.endsWith(".sql"));
+  const migrations = readdirSync(new URL("migration-history/0001-0031/", root)).filter((file) => file.endsWith(".sql"));
   assert.ok(migrations.length > 0, "expected migration files to scan");
   for (const file of migrations) {
-    const src = read(`migrations/${file}`);
+    const src = read(`migration-history/0001-0031/${file}`);
     for (const match of src.matchAll(
       /CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?["'`]?([A-Za-z0-9_]+)["'`]?\s*\(/gi,
     )) {

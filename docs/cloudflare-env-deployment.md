@@ -102,7 +102,7 @@ file instead. The runner rejects drift, sequence gaps and conflict markers.
 
 ```bash
 npm run d1:migrate:plan     # ordered list + checksums; makes no changes
-npm run d1:migrate:check    # apply every migration twice to a fresh in-memory DB with FK enforcement
+npm run d1:migrate:check    # validate migrations on a fresh in-memory DB with FK enforcement
 npm run d1:migrate:record   # regenerate the manifest after adding and reviewing a migration
 npm run d1:migrate:remote   # guarded apply to the approved production D1
 ```
@@ -113,6 +113,22 @@ npm run d1:migrate:remote   # guarded apply to the approved production D1
 the remote `d1_migrations` ledger and rolls back a failing migration. Verify remote state
 with `wrangler d1 migrations list urban-cowboy-content --remote --config .wrangler.generated.toml`.
 CI runs `npm run test:migrate` and `npm run d1:migrate:check` on every PR.
+
+### Production baseline
+
+The active history starts at `migrations/0001_baseline.sql`, captured from the
+actual production D1 schema. It contains schema definitions and only the required
+initial registry revision singleton, not production content. The superseded
+0001–0031 migrations and their original checksum manifest are retained in
+`migration-history/0001-0031/` outside Wrangler's active migrations directory.
+Historical migration and seed fixtures intentionally use that archive.
+
+Existing production must record `0001_baseline.sql` in its D1 migration ledger
+without executing the baseline SQL. The guarded remote runner requires the
+recorded baseline and an exact prefix of the active migration filenames before
+applying anything. An empty database can initialize from the baseline normally.
+The next migration filename is `0002_<name>.sql`. Never run the archived
+migrations or the legacy bootstrap seed against the baselined production database.
 
 ## CI and local development
 

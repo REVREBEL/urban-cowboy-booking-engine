@@ -108,15 +108,15 @@ test("redesign migrates seeded data while retaining existing readers and relatio
   const db = new DatabaseSync(":memory:");
   db.exec("PRAGMA foreign_keys=ON");
   try {
-    const paths = readdirSync(join(root, "migrations")).filter(n => /^\d{4}_.*\.sql$/.test(n)).sort();
-    for (const name of paths.filter(n => n < "0014_")) db.exec(readFileSync(join(root, "migrations", name), "utf8"));
+    const paths = readdirSync(join(root, "migration-history/0001-0031")).filter(n => /^\d{4}_.*\.sql$/.test(n)).sort();
+    for (const name of paths.filter(n => n < "0014_")) db.exec(readFileSync(join(root, "migration-history/0001-0031", name), "utf8"));
     db.exec(readFileSync(join(root, "seed.sql"), "utf8"));
     db.exec(`INSERT INTO content_items(id,tenant_id,kind,slug,status,current_revision_id)
       SELECT 'test-extra-content',tenant_id,'add_on',id,'published','test-extra-revision' FROM add_ons LIMIT 1;
       INSERT INTO content_revisions(id,content_item_id,revision,payload_json)
       VALUES ('test-extra-revision','test-extra-content',1,'{"imageUrl":"https://example.com/image.svg","itemName":"Example"}');`);
     for (const name of paths.filter(n => n >= "0014_")) {
-      const sql = readFileSync(join(root, "migrations", name), "utf8");
+      const sql = readFileSync(join(root, "migration-history/0001-0031", name), "utf8");
       if (/^-- d1-migration: transaction-required$/m.test(sql)) {
         db.exec("BEGIN IMMEDIATE");
         try { db.exec(sql); db.exec("COMMIT"); }
@@ -156,5 +156,24 @@ test("redesign migrates seeded data while retaining existing readers and relatio
     assert.throws(() => db.exec("UPDATE rate_card_geographic_settings SET mode='invalid'"));
     assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);
     assert.equal(db.prepare("PRAGMA integrity_check").get().integrity_check,"ok");
+  } finally { db.close(); }
+});
+
+test("baseline creates the production schema and no production content", async () => {
+  const { DatabaseSync } = await import("node:sqlite");
+  const db = new DatabaseSync(":memory:");
+  try {
+    db.exec("PRAGMA foreign_keys=ON");
+    db.exec(readFileSync(join(root, "migrations", "0001_baseline.sql"), "utf8"));
+    const count = type => db.prepare("SELECT count(*) AS n FROM sqlite_schema WHERE type=? AND name NOT LIKE 'sqlite_%'").get(type).n;
+    assert.equal(count("table"), 78);
+    assert.equal(count("index"), 79);
+    assert.equal(count("trigger"), 71);
+    assert.equal(db.prepare("SELECT count(*) AS n FROM tenants").get().n, 0);
+    assert.equal(db.prepare("SELECT count(*) AS n FROM room_types").get().n, 0);
+    assert.equal(db.prepare("SELECT type FROM sqlite_schema WHERE name='idx_amenity_feature_slug'").get().type, "index");
+    assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);
+    assert.equal(db.prepare("PRAGMA integrity_check").get().integrity_check, "ok");
+    assert.equal(db.prepare("SELECT count(*) AS n FROM sqlite_schema WHERE name='d1_migrations'").get().n, 0);
   } finally { db.close(); }
 });
