@@ -5,6 +5,11 @@
       "id": 1,
       "file": "0001_baseline.sql",
       "sha256": "7754c3b974e4d5b30238922f1b82594a45eb19b0da201ff1fa44734819b18add"
+    },
+    {
+      "id": 2,
+      "file": "0002_rate_card_theme_fields.sql",
+      "sha256": "4383e6652461ae04a34a37a605aa2305deca500e78dddb29e88c32135c5b1437"
     }
   ]
 }

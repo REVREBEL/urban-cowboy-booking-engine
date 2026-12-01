@@ -20,6 +20,10 @@ const settingInput = z.object({
   targetId: z.string().trim().min(1).max(200).nullable(),
   locationIds: z.array(z.string().min(1).max(200)).max(100),
 }).strict().superRefine((value, ctx) => {
+  if (value.settingKey === "booking.visual_rate_product_card" &&
+      (!value.isGlobal || value.valueType !== "boolean" || value.targetTable !== null)) {
+    ctx.addIssue({ code: "custom", message: "visual_rate_product_card_global_boolean_required" });
+  }
   if ((value.targetTable === null) !== (value.targetId === null)) {
     ctx.addIssue({ code: "custom", message: "target_table_and_id_required_together" });
   }
@@ -85,7 +89,7 @@ export async function listAppSettings(
   const [settings, assignments, locations] = await Promise.all([
     db.prepare("SELECT * FROM app_settings WHERE tenant_id = ?1 ORDER BY group_name COLLATE NOCASE, portal_name COLLATE NOCASE, id")
       .bind(principal.tenantId).all(),
-    db.prepare("SELECT setting_id, location_id FROM app_setting_locations WHERE tenant_id = ?1 ORDER BY location_id")
+    db.prepare("SELECT setting_id, location_id FROM app_settings_locations WHERE tenant_id = ?1 ORDER BY location_id")
       .bind(principal.tenantId).all(),
     db.prepare("SELECT id, slug, name FROM locations WHERE tenant_id = ?1 ORDER BY name, id")
       .bind(principal.tenantId).all(),
@@ -155,17 +159,17 @@ export async function saveAppSetting(
           value_type, default_value, value, enabled, is_global, target_table, target_id, id, tenant_id)
           VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13)`)
           .bind(...bindings, settingId, principal.tenantId),
-    db.prepare("DELETE FROM app_setting_locations WHERE setting_id=?1 AND tenant_id=?2")
+    db.prepare("DELETE FROM app_settings_locations WHERE setting_id=?1 AND tenant_id=?2")
       .bind(settingId, principal.tenantId),
   ];
   if (!input.isGlobal) for (const locationId of input.locationIds) {
-    statements.push(db.prepare("INSERT INTO app_setting_locations(tenant_id,setting_id,location_id) VALUES (?1,?2,?3)")
+    statements.push(db.prepare("INSERT INTO app_settings_locations(tenant_id,setting_id,location_id) VALUES (?1,?2,?3)")
       .bind(principal.tenantId, settingId, locationId));
   }
   try { await db.batch(statements); }
   catch (error) {
     if (/UNIQUE constraint failed/i.test(String(error))) return respond({ error: "setting_key_conflict" }, 409);
-    if (/FOREIGN KEY constraint failed|global_setting_cannot_have_locations/i.test(String(error))) {
+    if (/FOREIGN KEY constraint failed|global_setting_cannot_have_locations|visual_rate_product_card_global_boolean_required/i.test(String(error))) {
       return respond({ error: "invalid_setting_relationship" }, 400);
     }
     throw error;
@@ -181,7 +185,7 @@ export async function resolveAppSetting(
 ): Promise<{ enabled: boolean; value: unknown; source: "custom" | "default" } | null> {
   const row = await db.prepare(`
     SELECT s.*, EXISTS (
-      SELECT 1 FROM app_setting_locations l
+      SELECT 1 FROM app_settings_locations l
       WHERE l.tenant_id=s.tenant_id AND l.setting_id=s.id AND l.location_id=?3
     ) AS location_allowed
     FROM app_settings s

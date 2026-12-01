@@ -13,9 +13,7 @@ const DENVER = "denver";
 function makeDb() {
   const db = new DatabaseSync(":memory:");
   db.exec("PRAGMA foreign_keys=ON");
-  db.exec(read("migration-history/0001-0031/0001_init.sql"));
-  db.exec(read("migration-history/0001-0031/0012_editorial_publication_state.sql"));
-  db.exec(read("migration-history/0001-0031/0029_app_settings_registry.sql"));
+  db.exec(read("migrations/0001_baseline.sql"));
   db.exec(`
     INSERT INTO tenants(id,slug,name) VALUES
       ('${TENANT}','urban-cowboy','Urban Cowboy'),('other-tenant','other','Other');
@@ -78,11 +76,11 @@ test("setting targets, multi-location scope, and global transition are persisted
   assert.equal((await saveAppSetting(ctx(db, fromList), id, allow)).status, 200);
   const update = await saveAppSetting(ctx(db, { ...base, targetTable: "app_copy", targetId: "feature-3", locationIds: [CATS,DENVER] }), id, allow);
   assert.equal(update.status, 200);
-  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM app_setting_locations WHERE setting_id=?").get(id)?.n, 2);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM app_settings_locations WHERE setting_id=?").get(id)?.n, 2);
   const global = await saveAppSetting(ctx(db, { ...base, isGlobal: true, locationIds: [], enabled: true }), id, allow);
   assert.equal(global.status, 200);
-  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM app_setting_locations WHERE setting_id=?").get(id)?.n, 0);
-  assert.throws(() => db.prepare("INSERT INTO app_setting_locations(tenant_id,setting_id,location_id) VALUES (?,?,?)")
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM app_settings_locations WHERE setting_id=?").get(id)?.n, 0);
+  assert.throws(() => db.prepare("INSERT INTO app_settings_locations(tenant_id,setting_id,location_id) VALUES (?,?,?)")
     .run(TENANT,id,CATS), /global_setting_cannot_have_locations/);
   assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);
   db.close();
@@ -117,14 +115,14 @@ test("database constraints prevent global relationships and cross-tenant referen
   const db = makeDb();
   db.prepare(`INSERT INTO app_settings(id,tenant_id,setting_key,portal_name,is_global,enabled)
      VALUES ('g',?,'global','Global',1,1),('p',?,'property','Property',0,1)`).run(TENANT,TENANT);
-  assert.throws(() => db.prepare("INSERT INTO app_setting_locations(tenant_id,setting_id,location_id) VALUES(?,?,?)")
+  assert.throws(() => db.prepare("INSERT INTO app_settings_locations(tenant_id,setting_id,location_id) VALUES(?,?,?)")
     .run(TENANT,"g",CATS), /global_setting_cannot_have_locations/);
-  assert.throws(() => db.prepare("INSERT INTO app_setting_locations(tenant_id,setting_id,location_id) VALUES(?,?,?)")
+  assert.throws(() => db.prepare("INSERT INTO app_settings_locations(tenant_id,setting_id,location_id) VALUES(?,?,?)")
     .run(TENANT,"p","foreign-location"), /FOREIGN KEY constraint failed/);
-  db.prepare("INSERT INTO app_setting_locations(tenant_id,setting_id,location_id) VALUES(?,?,?)")
+  db.prepare("INSERT INTO app_settings_locations(tenant_id,setting_id,location_id) VALUES(?,?,?)")
     .run(TENANT,"p",CATS);
   db.prepare("UPDATE app_settings SET is_global=1 WHERE id='p'").run();
-  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM app_setting_locations").get()?.n,0);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM app_settings_locations").get()?.n,0);
   db.close();
 });
 
@@ -147,5 +145,50 @@ test("runtime resolver honors global and selected-property scope", async () => {
   assert.deepEqual(await resolveAppSetting(adapter, TENANT, base.settingKey, CATS),
     { enabled: false, value: false, source: "default" });
   assert.equal(await resolveAppSetting(adapter, TENANT, "unknown", CATS), null);
+  db.close();
+});
+
+test("visual rate product card is a global-only Boolean setting for existing and new tenants", async () => {
+  const db = makeDb();
+  db.exec(read("migrations/0002_rate_card_theme_fields.sql"));
+  const key = "booking.visual_rate_product_card";
+  const setting = db.prepare("SELECT * FROM app_settings WHERE tenant_id=? AND setting_key=?").get(TENANT,key) as any;
+  assert.equal(setting.is_global,1);
+  assert.equal(setting.value_type,"boolean");
+  assert.equal(setting.default_value,"false");
+  assert.deepEqual(await resolveAppSetting(d1(db),TENANT,key,null),{enabled:true,value:false,source:"default"});
+  assert.throws(()=>db.prepare("UPDATE app_settings SET is_global=0 WHERE id=?").run(setting.id),/global_boolean_required/);
+  assert.throws(()=>db.prepare("UPDATE app_settings SET value='123' WHERE id=?").run(setting.id),/global_boolean_required/);
+  assert.throws(()=>db.prepare("INSERT INTO app_settings_locations(tenant_id,setting_id,location_id) VALUES (?,?,?)").run(TENANT,setting.id,CATS),/global_setting_cannot_have_locations/);
+  const result = await listAppSettings(ctx(db),allow);
+  const visual = (await result.json() as any).items.find((item:any)=>item.settingKey===key);
+  assert.equal((await saveAppSetting(ctx(db,{...writableAppSetting(visual),value:true}),setting.id,allow)).status,200);
+  assert.equal((await saveAppSetting(ctx(db,{...writableAppSetting(visual),isGlobal:false}),setting.id,allow)).status,400);
+  assert.deepEqual(await resolveAppSetting(d1(db),TENANT,key,DENVER),{enabled:true,value:true,source:"custom"});
+  db.exec("INSERT INTO tenants(id,slug,name) VALUES ('new-tenant','new','New')");
+  assert.equal(db.prepare("SELECT is_global FROM app_settings WHERE tenant_id='new-tenant' AND setting_key=?").get(key)?.is_global,1);
+  db.close();
+});
+
+test("theme migration preserves records, derives slugs, validates enum and color fields", () => {
+  const db=makeDb();
+  db.exec("INSERT INTO rate_card_themes(id,tenant_id,name,accent_color_2,button_color,text_color) VALUES ('theme-1','urban-cowboy','Mountain Lodge','#112233','#abcdef','#ABCDEF')");
+  db.exec(read("migrations/0002_rate_card_theme_fields.sql"));
+  const row=db.prepare("SELECT * FROM rate_card_themes WHERE id='theme-1'").get() as any;
+  assert.equal(row.slug_name,"mountain_lodge");
+  assert.equal(row.accent_color,"#112233");
+  assert.equal(row.button_style,"Filled");
+  assert.equal(row.border_options,"None");
+  assert.equal(row.desktop_overlay_position,"Normal");
+  assert.equal(row.mobile_overlay_position,"Normal");
+  assert.equal(row.is_default_theme,0);
+  for (const [col,val] of [["button_color","blue"],["button_color","#12345G"],["text_color","123456"],["button_style","Solid"],["border_options","Dashed"],["desktop_overlay_position","Middle"],["mobile_overlay_position","Bottom"],["is_default_theme",2]]) {
+    assert.throws(()=>db.prepare("UPDATE rate_card_themes SET "+col+"=? WHERE id='theme-1'").run(val));
+  }
+  db.exec("UPDATE rate_card_themes SET name='New Theme',button_style='Outline',border_options='Double Solid Line',desktop_overlay_position='High',mobile_overlay_position='Low',is_default_theme=1 WHERE id='theme-1'");
+  assert.equal(db.prepare("SELECT slug_name FROM rate_card_themes WHERE id='theme-1'").get()?.slug_name,"new_theme");
+  assert.throws(()=>db.exec("INSERT INTO rate_card_themes(id,tenant_id,name,is_default_theme) VALUES ('theme-2','urban-cowboy','Second',1)"),/UNIQUE/);
+  assert.throws(()=>db.exec("INSERT INTO rate_card_themes(id,tenant_id,name,text_color) VALUES ('theme-3','urban-cowboy','Bad','#GGGGGG')"),/invalid_hex/);
+  assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(),[]);
   db.close();
 });
