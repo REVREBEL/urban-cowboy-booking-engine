@@ -210,3 +210,31 @@ test("legacy Boolean guards reject invalid inserts and updates while preserving 
     }
   } finally { db.close(); }
 });
+
+test("schema coverage preserves new fields and rejects cross-tenant hotspot links", async () => {
+  const { DatabaseSync } = await import("node:sqlite");
+  const db = new DatabaseSync(":memory:");
+  try {
+    db.exec("PRAGMA foreign_keys=ON");
+    for (const migration of committed.migrations) db.exec(readFileSync(join(root, "migrations", migration.file), "utf8"));
+    for (const [table, fields] of Object.entries({ locations: ["full_name", "postal_code", "privacy_policy"], amenities_features: ["full_name", "marketing_headline", "marketing_subheadline"], events: ["slug", "adults_only_21"], rates: ["slug"] })) {
+      const actual = db.prepare(`PRAGMA table_xinfo(${table})`).all().map(row => row.name);
+      for (const field of fields) assert.ok(actual.includes(field), `${table}.${field}`);
+    }
+    for (const tenant of ["a", "b"]) {
+      db.prepare("INSERT INTO tenants(id,slug,name) VALUES (?,?,?)").run(tenant, tenant, tenant);
+      db.prepare("INSERT INTO amenities_features(id,tenant_id,name) VALUES (?,?,?)").run(`amenity-${tenant}`, tenant, tenant);
+      db.prepare("INSERT INTO media_assets(id,tenant_id,kind) VALUES (?,?,?)").run(`asset-${tenant}`, tenant, "photo");
+      db.prepare("INSERT INTO media_versions(id,media_asset_id,version,squarespace_asset_id,squarespace_url) VALUES (?,?,?,?,?)").run(`version-${tenant}`, `asset-${tenant}`, 1, tenant, `https://example.invalid/${tenant}`);
+    }
+    const insert = "INSERT INTO photo_hotspot_mappings(id,tenant_id,media_asset_id,amenity_id,source_x,source_y,source_version_id,derived_from,duplicate_of,placement_id) VALUES (?,?,?,?,?,?,?,?,?,?)";
+    const row = (id, tenant = "a", amenity = `amenity-${tenant}`, version = `version-${tenant}`, derived = null, duplicate = null, placement = null) => [id, tenant, `asset-${tenant}`, amenity, .2, .3, version, derived, duplicate, placement];
+    db.prepare(insert).run(...row("valid-a")); db.prepare(insert).run(...row("valid-b", "b"));
+    for (const invalid of [row("bad1", "a", "amenity-b"), row("bad2", "a", "amenity-a", "version-b"), row("bad3", "a", "amenity-a", "version-a", "valid-b"), row("bad4", "a", "amenity-a", "version-a", null, "valid-b"), row("bad5", "a", "amenity-a", "version-a", null, null, "missing")]) {
+      assert.throws(() => db.prepare(insert).run(...invalid), /invalid_hotspot_relationship/);
+    }
+    assert.throws(() => db.prepare("UPDATE photo_hotspot_mappings SET amenity_id=? WHERE id=?").run("amenity-b", "valid-a"), /invalid_hotspot_relationship/);
+    assert.throws(() => db.prepare(insert + " ON CONFLICT(id) DO UPDATE SET amenity_id=excluded.amenity_id").run(...row("valid-a", "a", "amenity-b")), /invalid_hotspot_relationship/);
+    assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);
+  } finally { db.close(); }
+});
