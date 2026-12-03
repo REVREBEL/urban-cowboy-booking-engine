@@ -1,5 +1,7 @@
 # M4 standards-aligned proposal — DB-01 / DB-02
 
+**Historical proposal:** See [the canonical ownership revision](../m4-ownership/README.md) for the latest review candidate.
+
 This supersedes the earlier M4 **schema proposal** for the next review, not its historical evidence. It is empty and trigger-free; no operational database deployment or application integration has occurred. The earlier review database and populated M3 candidate remain unchanged.
 
 ## Open the current proposal

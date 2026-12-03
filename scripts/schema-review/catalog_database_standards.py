@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Generate the updated catalog and explicit previous-proposal dispositions."""
 import argparse,collections,csv,html,json,pathlib,re,sqlite3
-p=argparse.ArgumentParser();p.add_argument('prior',type=pathlib.Path);p.add_argument('candidate',type=pathlib.Path);p.add_argument('prior_catalog',type=pathlib.Path);p.add_argument('output',type=pathlib.Path);a=p.parse_args()
+p=argparse.ArgumentParser();p.add_argument('prior',type=pathlib.Path);p.add_argument('candidate',type=pathlib.Path);p.add_argument('prior_catalog',type=pathlib.Path);p.add_argument('output',type=pathlib.Path);p.add_argument('--dispositions',type=pathlib.Path);a=p.parse_args()
 def connect(p):
     c=sqlite3.connect(p.resolve().as_uri()+'?mode=ro',uri=True);c.row_factory=sqlite3.Row;return c
 old,db=connect(a.prior),connect(a.candidate)
@@ -12,10 +12,13 @@ def write(f,rows):
 def qi(s):return '"'+s.replace('"','""')+'"'
 def inv(c):return {r['name']:{x['name']:x for x in c.execute('PRAGMA table_xinfo('+qi(r['name'])+')')} for r in c.execute("SELECT name FROM sqlite_schema WHERE type='table'")}
 before,after=inv(old),inv(db)
-renames={r['previous_table']:r['proposed_table'] for r in read(a.output/'reference-dispositions.csv') if r['previous_table'] and '.' not in r['proposed_table']}
+explicit={(r['previous_table'],r['previous_column']):r['proposed_destination'] for r in read(a.dispositions)} if a.dispositions else {}
+renames={} if explicit else {r['previous_table']:r['proposed_table'] for r in read(a.output/'reference-dispositions.csv') if r['previous_table'] and '.' not in r['proposed_table']}
+def valid(t,k):return k in {r['name'] for r in db.execute('PRAGMA table_xinfo('+qi(t)+')')}
 direct={'room_type_group_memberships':'room_type_group_id','room_type_classes':'room_class_id','room_type_bed_configurations':'bed_configuration_id'}
 style={'button_color':'button_color_code','text_color':'text_color_code','accent_color':'accent_color_code','rate_font':'font_pair_code','button_style':'button_style_code','border_options':'border_style_code','desktop_overlay_position':'desktop_overlay_position_code','mobile_overlay_position':'mobile_overlay_position_code'}
 def path(t,k):
+    if explicit:return explicit.get((t,k),t+'.'+k)
     if t in direct:
         if k in ('tenant_id','location_id'):return 'room_types.'+k
         if k=='room_type_id':return 'room_types.id'
@@ -27,9 +30,9 @@ changes=[]
 for t,cs in before.items():
     for k in cs:
         dest=path(t,k);dt,dk=dest.split('.')
-        assert dk in after[dt],(t,k,dest)
+        assert valid(dt,dk),(t,k,dest)
         changes.append(dict(previous_table=t,previous_column=k,proposed_destination=dest,disposition='retain or strengthen constraint' if dest==t+'.'+k else 'merge direct FK' if t in direct else 'rename or map reference code',note='Named configuration values do not establish atomic bed counts; review mapping before M5.' if t=='room_type_beds' and k=='bed_type_id' else ''))
-write('prior-m4-column-dispositions.csv',changes)
+if not explicit:write('prior-m4-column-dispositions.csv',changes)
 prior={r['table']:r for r in read(a.prior_catalog/'tables.csv')}
 reverse={v:k for k,v in renames.items()}
 new_defs={
@@ -66,6 +69,8 @@ for t,cs in sorted(after.items()):
         origins=dest_orig[t+'.'+k];prior_def=next((prior_cols[z]['definition'] for z in origins if z in prior_cols),'')
         refs=[r for r in tr if k in r['child_columns'].split(';')]
         definition=prior_def or ('Reference to '+', '.join(r['parent_table']+'('+r['parent_columns']+')' for r in refs) if refs else k.replace('_',' ').capitalize()+' for '+purpose)
+        if explicit and k in ('status','publication_state_source','publication_source_snapshot_date','publication_updated_at','working_revision_id','working_revision_updated_at','file_facts_created_at','target_scope_id','country_code'):
+            definition={'status':'Lifecycle state as constrained in this table; independent of active/visibility flags.','publication_state_source':'Origin of current publication state: backfill, import, or editor.','publication_source_snapshot_date':'Date of historical source evidence for the publication state.','publication_updated_at':'Timestamp of publication-state modification, distinct from other record edits.','working_revision_id':'Current draft revision belonging to this content item.','working_revision_updated_at':'Time the working revision pointer changed.','file_facts_created_at':'When optional file/delivery facts were recorded, distinct from version creation.','target_scope_id':'Generated property scope for property-scoped group placements; empty for globally unique owner IDs.','country_code':'Two-letter uppercase country code; unknown stays NULL.'}[k]
         if t.startswith('ref_') and k=='code':definition='Stable reusable reference code, independent of display label.'
         if k.endswith('_code') and refs:definition='Stable reference code; resolve display value from '+', '.join(r['parent_table'] for r in refs)+'.'
         if t=='published_snapshots' and k=='property_scope_id':definition='Generated nullable property FK: empty legacy tenant-wide scope maps to NULL.'
@@ -79,7 +84,7 @@ for r in source:
     for target in r['proposed_target'].split(';'):
         physical,sep,suffix=target.partition(':')
         if physical:
-            t,k=physical.split('.',1);new=path(t,k);dt,dk=new.split('.');assert dk in after[dt],(target,new)
+            t,k=physical.split('.',1);new=path(t,k);dt,dk=new.split('.');assert valid(dt,dk),(target,new)
             dest.append(new+sep+suffix)
     r['proposed_target']=';'.join(dest)
 write('source-field-dispositions.csv',source)
@@ -92,5 +97,24 @@ for t in tables:
     parts.append('<article id="'+h(name)+'" data-search="'+h(' '.join([name,t['domain'],t['purpose']]+[x['column'] for x in cs]).lower())+'"><small>'+h(t['domain'])+'</small><h2>'+h(name)+'</h2><p>'+h(t['purpose'])+'</p>'+table(['Field','Type','Required','Meaning','Reference'],[[h(x['column']),h(x['declared_type']),h(x['required']),h(x['definition']),h(x['references'])] for x in cs])+'<h3>Relationships</h3>'+table(['Child','Columns','Parent','Columns','On delete'],[['<a href="#'+h(r['child_table'])+'">'+h(r['child_table'])+'</a>',h(r['child_columns']),'<a href="#'+h(r['parent_table'])+'">'+h(r['parent_table'])+'</a>',h(r['parent_columns']),h(r['on_delete'])] for r in rs])+'<details><summary>Exact SQL</summary><pre>'+h(t['ddl'])+'</pre></details></article>')
 style='body{font:14px/1.5 system-ui;margin:0;background:#f5f6f8;color:#263236}header{background:#173438;color:white;padding:22px}main{max-width:1350px;margin:auto;padding:18px}input{padding:10px;width:min(90%,500px);font:inherit}article{background:white;border:1px solid #d8dfe2;border-radius:8px;margin:16px 0;padding:18px}table{border-collapse:collapse;width:100%;font-size:12px;overflow-wrap:anywhere}td,th{padding:7px;text-align:left;border-bottom:1px solid #dce1e5;vertical-align:top}th{background:#edf1f2}pre{white-space:pre-wrap;overflow-wrap:anywhere}a{color:#175e64}small{color:#596570}summary{cursor:pointer}.hidden{display:none}'
 js="const s=document.querySelector('input');s.oninput=()=>document.querySelectorAll('article').forEach(x=>x.classList.toggle('hidden',!x.dataset.search.includes(s.value.toLowerCase())));document.addEventListener('click',e=>{if(e.target.closest('a[href^=\"#\"]')){s.value='';s.oninput()}})"
-(a.output/'schema-review.html').write_text('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Urban Cowboy · Trigger-free schema review</title><style>'+style+'</style></head><body><header><h1>Urban Cowboy — DB-01 / DB-02 review</h1><p>'+str(len(tables))+' tables · '+str(len(columns))+' columns · '+str(len(rels))+' foreign keys · zero triggers</p></header><main><p>Schema-only candidate; workflow hooks remain contractual. Search the catalog or follow foreign-key links.</p><input aria-label="Search tables and fields" placeholder="Search tables, fields, domains">'+''.join(parts)+'</main><script>'+js+'</script></body></html>')
+(a.output/'schema-review.html').write_text('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Urban Cowboy · Database schema review</title><style>'+style+'</style></head><body><header><h1>Urban Cowboy — database architecture review</h1><p>'+str(len(tables))+' tables · '+str(len(columns))+' columns · '+str(len(rels))+' foreign keys · zero triggers</p></header><main><p>Schema-only candidate; workflow hooks remain contractual. Search the catalog or follow foreign-key links.</p><input aria-label="Search tables and fields" placeholder="Search tables, fields, domains">'+''.join(parts)+'</main><script>'+js+'</script></body></html>')
 print('Accounted for',len(changes),'previous columns;',len(source),'source fields;',len(tables),'tables;',len(columns),'columns;',len(rels),'foreign keys')
+
+# Actual FK diagrams, including a full diagram and one per domain.
+diagram_dir=a.output/'erd';diagram_dir.mkdir(exist_ok=True)
+def diagram(name,members):
+    lines=['erDiagram']
+    for t in sorted(members):
+        lines.append('  '+t+' {')
+        for x in columns:
+            if x['table']==t and (x['pk_position'] or x['references']):
+                lines.append('    '+(x['declared_type'] or 'TEXT').replace(' ','_')+' '+x['column']+(' PK' if x['pk_position'] else ' FK'))
+        lines.append('  }')
+    for r in rels:
+        if r['child_table'] in members and r['parent_table'] in members:
+            lines.append('  '+r['parent_table']+' '+('||' if r['child_to_parent']=='1' else '|o')+'--'+('o|' if r['parent_to_child']=='0..1' else 'o{')+' '+r['child_table']+' : "'+r['child_columns'].replace(';',',')+'"')
+    (diagram_dir/(name+'.mmd')).write_text('\n'.join(lines)+'\n')
+diagram('00-all-tables',set(after))
+for g in sorted({x['domain'] for x in tables}):
+    members={x['table'] for x in tables if x['domain']==g}
+    diagram(re.sub('[^a-z0-9]+','-',g.lower()).strip('-'),members|{r['parent_table'] for r in rels if r['child_table'] in members})

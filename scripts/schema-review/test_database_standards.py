@@ -25,8 +25,8 @@ def detect(label,view,sql,v=()):
 assert run("SELECT count(*) FROM sqlite_schema WHERE type='trigger'").fetchone()[0]==0
 for t in ('a','b'):
     run('INSERT INTO tenants(id,slug,name) VALUES(?,?,?)',(t,t,t))
-    run('INSERT INTO locations(id,tenant_id,slug,name) VALUES(?,?,?,?)',(t+'1',t,'one','One'))
-    run('INSERT INTO locations(id,tenant_id,slug,name) VALUES(?,?,?,?)',(t+'2',t,'two','Two'))
+    run('INSERT INTO locations(id,tenant_id,slug,name,time_zone) VALUES(?,?,?,?,?)',(t+'1',t,'one','One','America/New_York'))
+    run('INSERT INTO locations(id,tenant_id,slug,name,time_zone) VALUES(?,?,?,?,?)',(t+'2',t,'two','Two','America/New_York'))
     run('INSERT INTO room_type_groups(tenant_id,location_id,id,name,sort_order,section_status) VALUES(?,?,?,?,?,?)',(t,t+'1','group','Group',0,'designed'))
     run('INSERT INTO ref_room_classes(tenant_id,id,name,sort_order) VALUES(?,?,?,?)',(t,'suite','Suite',0))
     run('INSERT INTO ref_bed_configurations(tenant_id,id,name) VALUES(?,?,?)',(t,'mixed','King and Queen Mixed'))
@@ -70,7 +70,8 @@ bad('Cross-tenant snapshot property','UPDATE published_snapshots SET location_id
 bad('Referenced snapshot property cannot delete','DELETE FROM locations WHERE id=?',('a2',))
 good('Same-tenant room amenity','INSERT INTO room_type_amenities(tenant_id,room_type_id,amenity_id) VALUES(?,?,?)',('a','ar','aam'))
 bad('Excluded flag CHECK','UPDATE room_type_amenities SET excluded=3 WHERE room_type_id=?',('ar',))
-detect('Global availability restriction detected','global_scope_violations','INSERT INTO amenity_feature_locations(tenant_id,amenity_feature_id,location_id) VALUES(?,?,?)',('a','aam','a1'))
+amenity_column='amenity_id' if any(r[1]=='amenity_id' for r in run('PRAGMA table_xinfo(amenity_feature_locations)')) else 'amenity_feature_id'
+detect('Global availability restriction detected','global_scope_violations','INSERT INTO amenity_feature_locations(tenant_id,'+amenity_column+',location_id) VALUES(?,?,?)',('a','aam','a1'))
 detect('Property availability violation detected','room_amenity_scope_violations','UPDATE amenities_features SET is_global=0 WHERE id=?',('aam',))
 detect('One-time event weekday detected','event_recurrence_violations','INSERT INTO event_recurrence_weekdays VALUES(?,?,?)',('a','aev',1))
 detect('Physical component parent detected','room_component_violations','INSERT INTO room_components VALUES(?,?,?,?)',('a','a1','physical','virtual'))

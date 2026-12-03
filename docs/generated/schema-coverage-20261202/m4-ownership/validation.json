@@ -1,0 +1,162 @@
+{
+  "tests": 33,
+  "passed": 33,
+  "integrity_check": "pass",
+  "foreign_key_check": "pass",
+  "triggers": 0,
+  "fixture_data": "synthetic only",
+  "results": [
+    {
+      "test": "Property timezone required",
+      "outcome": "pass",
+      "rejection": "NOT NULL constraint failed: locations.time_zone"
+    },
+    {
+      "test": "Timezone cannot be blank",
+      "outcome": "pass",
+      "rejection": "CHECK constraint failed: length(trim(time_zone))>0"
+    },
+    {
+      "test": "Country code format",
+      "outcome": "pass",
+      "rejection": "CHECK constraint failed: country_code IS NULL OR (length(country_code)=2 AND country_code NOT GLOB '*[^A-Z]*')"
+    },
+    {
+      "test": "Valid country code",
+      "outcome": "pass"
+    },
+    {
+      "test": "New property defaults to draft",
+      "outcome": "pass"
+    },
+    {
+      "test": "Room publication and provenance directly owned",
+      "outcome": "pass"
+    },
+    {
+      "test": "Invalid room publication state",
+      "outcome": "pass",
+      "rejection": "CHECK constraint failed: status IN ('draft','published','archived')"
+    },
+    {
+      "test": "Invalid property provenance",
+      "outcome": "pass",
+      "rejection": "CHECK constraint failed: publication_state_source IN ('backfill','import','editor')"
+    },
+    {
+      "test": "Draft pointer belongs to same content item",
+      "outcome": "pass"
+    },
+    {
+      "test": "Draft pointer cannot point to another item",
+      "outcome": "pass",
+      "rejection": "FOREIGN KEY constraint failed"
+    },
+    {
+      "test": "Working revision protected from deletion",
+      "outcome": "pass",
+      "rejection": "FOREIGN KEY constraint failed"
+    },
+    {
+      "test": "Rate directly references theme",
+      "outcome": "pass"
+    },
+    {
+      "test": "Cross-tenant theme",
+      "outcome": "pass",
+      "rejection": "FOREIGN KEY constraint failed"
+    },
+    {
+      "test": "Negative radius",
+      "outcome": "pass",
+      "rejection": "CHECK constraint failed: miles_from_center>=0"
+    },
+    {
+      "test": "Invalid rate presentation Boolean",
+      "outcome": "pass",
+      "rejection": "CHECK constraint failed: default_card IN (0,1)"
+    },
+    {
+      "test": "File facts belong to immutable version",
+      "outcome": "pass"
+    },
+    {
+      "test": "File fingerprint shape",
+      "outcome": "pass",
+      "rejection": "CHECK constraint failed: sha256 IS NULL OR (length(sha256)=64 AND sha256 NOT GLOB '*[^0-9a-fA-F]*')"
+    },
+    {
+      "test": "File orientation range",
+      "outcome": "pass",
+      "rejection": "CHECK constraint failed: exif_orientation BETWEEN 1 AND 8"
+    },
+    {
+      "test": "Provider file requires provider",
+      "outcome": "pass",
+      "rejection": "CHECK constraint failed: provider_file_id IS NULL OR delivery_provider IS NOT NULL"
+    },
+    {
+      "test": "Group building projection has separate property scopes",
+      "outcome": "pass"
+    },
+    {
+      "test": "Group imagery scoped to property",
+      "outcome": "pass"
+    },
+    {
+      "test": "Same group code at second property can use same asset",
+      "outcome": "pass"
+    },
+    {
+      "test": "Cross-tenant group artwork",
+      "outcome": "pass",
+      "rejection": "FOREIGN KEY constraint failed"
+    },
+    {
+      "test": "Group artwork needs property key",
+      "outcome": "pass",
+      "rejection": "CHECK constraint failed: (room_type_group_id IS NULL)=(group_location_id IS NULL)"
+    },
+    {
+      "test": "Placement has only one owner",
+      "outcome": "pass",
+      "rejection": "CHECK constraint failed: (room_type_group_id IS NOT NULL)+(room_type_id IS NOT NULL)+(extra_id IS NOT NULL)+(building_id IS NOT NULL)+(location_id IS NOT NULL)+(rate_id IS NOT NULL)+(amenity_id IS NOT NULL)+(outlet_id IS NOT NULL)+(event_id IS NOT NULL)+(policy_id IS NOT NULL)+(activity_id IS NOT NULL)+(content_item_id IS NOT NULL)+(upgrade_id IS NOT NULL)=1"
+    },
+    {
+      "test": "Generated target retains actual group identity",
+      "outcome": "pass"
+    },
+    {
+      "test": "Tenant audit record with valid JSON",
+      "outcome": "pass"
+    },
+    {
+      "test": "Audit tenant required",
+      "outcome": "pass",
+      "rejection": "NOT NULL constraint failed: audit_logs.tenant_id"
+    },
+    {
+      "test": "Audit tenant exists",
+      "outcome": "pass",
+      "rejection": "FOREIGN KEY constraint failed"
+    },
+    {
+      "test": "Audit metadata object required",
+      "outcome": "pass",
+      "rejection": "CHECK constraint failed: metadata_json IS NULL OR (json_valid(metadata_json) AND json_type(metadata_json)='object')"
+    },
+    {
+      "test": "Amenity property availability uses canonical FK name",
+      "outcome": "pass"
+    },
+    {
+      "test": "Scoped amenity assignment",
+      "outcome": "pass"
+    },
+    {
+      "test": "Cross-tenant extra icon",
+      "outcome": "pass",
+      "rejection": "FOREIGN KEY constraint failed"
+    }
+  ]
+}

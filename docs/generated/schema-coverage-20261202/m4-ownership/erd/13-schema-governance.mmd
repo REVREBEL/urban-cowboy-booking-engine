@@ -1,0 +1,15 @@
+erDiagram
+  schema_fields {
+    TEXT tenant_id PK
+    TEXT table_name PK
+    TEXT field_name PK
+  }
+  schema_tables {
+    TEXT tenant_id PK
+    TEXT table_name PK
+  }
+  tenants {
+    TEXT id PK
+  }
+  schema_tables ||--o{ schema_fields : "tenant_id,table_name"
+  tenants ||--o{ schema_tables : "tenant_id"

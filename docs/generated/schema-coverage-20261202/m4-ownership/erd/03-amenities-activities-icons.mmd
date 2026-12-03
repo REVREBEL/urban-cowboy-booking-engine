@@ -1,0 +1,83 @@
+erDiagram
+  activities {
+    TEXT id PK
+    TEXT tenant_id FK
+  }
+  activity_locations {
+    TEXT tenant_id PK
+    TEXT activity_id PK
+    TEXT location_id PK
+  }
+  amenities_features {
+    TEXT id PK
+    TEXT tenant_id FK
+    TEXT type_id FK
+    TEXT category_id FK
+    TEXT icon_id FK
+  }
+  amenity_feature_locations {
+    TEXT tenant_id PK
+    TEXT amenity_id PK
+    TEXT location_id PK
+  }
+  amenity_registry_revisions {
+    TEXT tenant_id PK
+  }
+  icon_locations {
+    TEXT tenant_id PK
+    TEXT icon_id PK
+    TEXT location_id PK
+  }
+  icons {
+    TEXT id PK
+    TEXT tenant_id FK
+  }
+  locations {
+    TEXT id PK
+    TEXT tenant_id FK
+  }
+  ref_amenity_feature_categories {
+    TEXT tenant_id PK
+    TEXT id PK
+  }
+  ref_amenity_feature_types {
+    TEXT tenant_id PK
+    TEXT id PK
+  }
+  room_type_amenities {
+    TEXT tenant_id FK
+    TEXT room_type_id PK
+    TEXT amenity_id PK
+  }
+  room_types {
+    TEXT room_type_group_id FK
+    TEXT room_class_id FK
+    TEXT bed_configuration_id FK
+    TEXT id PK
+    TEXT tenant_id FK
+    TEXT location_id FK
+    TEXT building_id FK
+  }
+  tenants {
+    TEXT id PK
+  }
+  tenants ||--o{ activities : "tenant_id"
+  locations ||--o{ activity_locations : "tenant_id,location_id"
+  activities ||--o{ activity_locations : "tenant_id,activity_id"
+  icons |o--o{ amenities_features : "tenant_id,icon_id"
+  ref_amenity_feature_categories |o--o{ amenities_features : "tenant_id,category_id"
+  ref_amenity_feature_types |o--o{ amenities_features : "tenant_id,type_id"
+  tenants ||--o{ amenities_features : "tenant_id"
+  locations ||--o{ amenity_feature_locations : "tenant_id,location_id"
+  amenities_features ||--o{ amenity_feature_locations : "tenant_id,amenity_id"
+  tenants ||--o| amenity_registry_revisions : "tenant_id"
+  locations ||--o{ icon_locations : "tenant_id,location_id"
+  icons ||--o{ icon_locations : "tenant_id,icon_id"
+  tenants ||--o{ icons : "tenant_id"
+  tenants ||--o{ locations : "tenant_id"
+  tenants ||--o{ ref_amenity_feature_categories : "tenant_id"
+  tenants ||--o{ ref_amenity_feature_types : "tenant_id"
+  room_types ||--o{ room_type_amenities : "tenant_id,room_type_id"
+  amenities_features ||--o{ room_type_amenities : "tenant_id,amenity_id"
+  locations ||--o{ room_types : "tenant_id,location_id"
+  tenants ||--o{ room_types : "tenant_id"
