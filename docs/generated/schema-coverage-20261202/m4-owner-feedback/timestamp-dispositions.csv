@@ -1,0 +1,99 @@
+table,action
+activities,standardize
+activity_locations,add
+amenities_features,standardize
+amenity_feature_locations,add
+amenity_registry_revisions,add
+analytics_daily,standardize
+app_copy,standardize
+app_copy_locations,standardize
+app_settings,standardize
+app_settings_locations,standardize
+booking_cart_extras,add
+booking_cart_rooms,add
+booking_carts,add
+booking_recovery_tokens,add
+booking_reservation_links,add
+buildings,standardize
+content_items,standardize
+content_section_items,add
+content_sections,add
+editorial_entity_links,add
+event_recurrence_weekdays,add
+events,standardize
+extras,standardize
+guest_contacts,add
+guest_email_deliveries,add
+guest_sessions,standardize
+icon_locations,add
+icons,standardize
+location_extras,add
+locations,standardize
+match_feature_amenities,add
+media_aliases,add
+media_assets,standardize
+media_placements,standardize
+media_versions,add
+mews_reference_sync,add
+outlets,standardize
+photo_hotspot_drafts,standardize
+photo_hotspot_mappings,standardize
+policies,standardize
+policy_assignments,standardize
+policy_availability_locations,add
+rates,standardize
+recovery_campaigns,standardize
+ref_amenity_feature_categories,add
+ref_amenity_feature_types,add
+ref_bed_configurations,standardize
+ref_bed_types,add
+ref_border_styles,add
+ref_button_styles,add
+ref_colors,add
+ref_font_pairs,add
+ref_fonts,add
+ref_geo_regions,add
+ref_geo_rule_regions,add
+ref_geo_rules,add
+ref_match_features,add
+ref_match_interests,add
+ref_outlet_types,add
+ref_overlay_positions,add
+ref_policy_types,add
+ref_review_sources,add
+ref_room_classes,add
+ref_themes,standardize
+ref_time_units,add
+reviews,standardize
+room_components,add
+room_match_features,add
+room_match_interest_scores,add
+room_match_party_scores,add
+room_match_profiles,add
+room_type_amenities,add
+room_type_bed_types,add
+room_type_groups,standardize
+room_type_name_aliases,add
+room_types,standardize
+rooms,standardize
+saved_match_shares,add
+schema_fields,standardize
+schema_tables,standardize
+snapshot_pointers,standardize
+spaces,standardize
+tenants,standardize
+upgrades,standardize
+user_locations,add
+users,standardize
+analytics_events,immutable evidence exemption
+audit_logs,immutable evidence exemption
+content_revisions,immutable evidence exemption
+email_captures,immutable evidence exemption
+guest_consent_events,immutable evidence exemption
+media_revisions,immutable evidence exemption
+photo_hotspot_deletions,immutable evidence exemption
+photo_hotspot_mapping_revisions,immutable evidence exemption
+published_snapshots,immutable evidence exemption
+saved_match_interests,immutable evidence exemption
+saved_match_results,immutable evidence exemption
+saved_room_matches,immutable evidence exemption

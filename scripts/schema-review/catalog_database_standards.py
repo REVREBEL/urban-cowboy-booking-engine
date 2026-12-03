@@ -35,7 +35,16 @@ for t,cs in before.items():
 if not explicit:write('prior-m4-column-dispositions.csv',changes)
 prior={r['table']:r for r in read(a.prior_catalog/'tables.csv')}
 reverse={v:k for k,v in renames.items()}
+if explicit:
+    for (old_t,old_k),dest in explicit.items():
+        new_t,new_k=dest.split('.')
+        if old_t not in after and new_t in after and new_t not in before and old_k==new_k:
+            reverse.setdefault(new_t,old_t)
 new_defs={
+'ref_themes':('04 Policies & merchandising','Reusable presentation theme: color, font pair, button and border references. No rate-specific overlay/default attributes.'),
+'ref_geo_rules':('04 Policies & merchandising','Rate-scoped mutually exclusive geographic rule assignment, not a master lookup.'),
+'ref_geo_rule_regions':('04 Policies & merchandising','Selected geographic region assignments for a rate-specific rule.'),
+'reviews':('02 Accommodation & space','Property-level guest reviews with an optional same-property room type.'),
 'ref_bed_types':('02 Accommodation & space','Reusable individual bed categories, independent of named sleeping configurations.'),
 'ref_bed_configurations':('02 Accommodation & space','Reusable named sleeping configuration vocabulary; legacy compound descriptions preserved.'),
 'room_type_bed_types':('02 Accommodation & space','Genuine room-type-to-bed-type junction; quantity counts atomic beds only.'),

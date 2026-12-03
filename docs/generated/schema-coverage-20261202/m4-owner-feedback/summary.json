@@ -1,0 +1,29 @@
+{
+  "index": 355,
+  "table": 98,
+  "view": 10,
+  "trigger": 0,
+  "columns": 1002,
+  "foreign_keys": 218,
+  "previous_columns": 959,
+  "reference_keys_renamed": {
+    "ref_themes": "id",
+    "ref_amenity_feature_categories": "id",
+    "ref_amenity_feature_types": "id",
+    "ref_bed_configurations": "id",
+    "ref_geo_regions": "id",
+    "ref_match_features": "feature_key",
+    "ref_match_interests": "id",
+    "ref_outlet_types": "id",
+    "ref_policy_types": "id",
+    "ref_review_sources": "id",
+    "ref_room_classes": "id",
+    "ref_time_units": "id"
+  },
+  "index_actions": {
+    "partial": 13,
+    "remove": 18
+  },
+  "mutable_tables": 86,
+  "immutable_exemptions": 12
+}

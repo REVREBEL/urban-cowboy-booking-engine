@@ -42,6 +42,16 @@ All operational writes must pass through the canonical database access layer. Co
 
 The [canonical ownership proposal](../generated/schema-coverage-20261202/m4-ownership/README.md) applies these candidate rules while retaining the prior zero-trigger and reference naming standards. It is not yet owner-approved. The detailed ownership review register identifies unresolved domain semantics and potential further consolidation.
 
+## DB-05 — Owner review refinements
+
+- Use `code` as the primary reference key for reusable master vocabularies; tenant-owned vocabularies use `(tenant_id, code)`. Junction and assignment keys describe their actual relationships; do not invent reference codes for assignments. Reference lookup tables are the sole vocabulary authority; avoid duplicate enum CHECKs unless a fixed technical discriminator actually determines a structural invariant.
+- Nullable typed-owner FK indexes must be partial on non-null owner values. Reuse matching partial unique indexes rather than duplicating them. Nullable-scope uniqueness must explicitly protect the global NULL case.
+- Mutable tables require `updated_at TEXT NOT NULL DEFAULT (datetime('now'))`; the canonical write layer sets it explicitly on update. Append-only/immutable history is exempt. Use tenant-first composite keys on tenant-scoped junctions.
+- Keep reusable styling in `ref_themes`, `ref_fonts`, `ref_font_pairs` and the style/color reference tables; rate-specific overlay and default-theme selection belong on `rates`. No duplicate flat typography fields. Use property-scoped reviews with an optional same-property room type. Require draft default for editorial status fields.
+- Use one strongest scoped FK when overlapping FK paths represent the same relationship. Retention cascades must be tested with actual deletes and all relevant dependents, including session/cart analytics.
+
+See [owner-feedback candidate](../generated/schema-coverage-20261202/m4-owner-feedback/README.md) for implementation choices, evidence, and the remaining publication-provenance decision. The two owner-requested names `ref_geo_rules` and `ref_geo_rule_regions` denote rate assignments, not master lookup tables.
+
 ## Review gate
 
 The original M4 candidate contained 88 triggers. The [standards-aligned review candidate](../generated/schema-coverage-20261202/m4-standards/README.md) implements zero triggers, neutral reference naming and direct foreign keys for the identified single-choice relationships. Its trigger replacement register maps 19 triggers to declarative constraints and 69 to nine shared application-hook contracts. Hook implementation and atomic/concurrent mutation validation are required before operational use. Reference data, remaining domain ownership and final cardinality decisions remain subject to owner review. Continue to expand this working document with the remaining naming, identity, lifecycle, authority, security, retention and governance rules as the owner reviews them.

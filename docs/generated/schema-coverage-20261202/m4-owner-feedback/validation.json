@@ -1,0 +1,192 @@
+{
+  "tests": 42,
+  "passed": 42,
+  "integrity_check": "pass",
+  "foreign_key_check": "pass",
+  "triggers": 0,
+  "fixture_data": "synthetic",
+  "results": [
+    {
+      "test": "Theme shared by rate",
+      "result": "pass"
+    },
+    {
+      "test": "Cross-tenant theme FK",
+      "result": "pass",
+      "rejection": "FOREIGN KEY constraint failed"
+    },
+    {
+      "test": "Overlay and theme defaults on rate",
+      "result": "pass"
+    },
+    {
+      "test": "Rate-level overlay choice",
+      "result": "pass"
+    },
+    {
+      "test": "Unknown overlay option",
+      "result": "pass",
+      "rejection": "FOREIGN KEY constraint failed"
+    },
+    {
+      "test": "Default theme Boolean",
+      "result": "pass",
+      "rejection": "CHECK constraint failed: is_default_theme IN (0,1)"
+    },
+    {
+      "test": "No legacy flat font fields or rate overlay fields on ref_themes",
+      "result": "pass"
+    },
+    {
+      "test": "Property review does not require room type",
+      "result": "pass"
+    },
+    {
+      "test": "Room-specific review optional association",
+      "result": "pass"
+    },
+    {
+      "test": "Review cannot reference another property room",
+      "result": "pass",
+      "rejection": "FOREIGN KEY constraint failed"
+    },
+    {
+      "test": "Review cannot reference another tenant room",
+      "result": "pass",
+      "rejection": "FOREIGN KEY constraint failed"
+    },
+    {
+      "test": "Review can revert to general property review",
+      "result": "pass"
+    },
+    {
+      "test": "Review defaults draft",
+      "result": "pass"
+    },
+    {
+      "test": "Review status required",
+      "result": "pass",
+      "rejection": "NOT NULL constraint failed: reviews.status"
+    },
+    {
+      "test": "Building default status",
+      "result": "pass"
+    },
+    {
+      "test": "Outlet default status",
+      "result": "pass"
+    },
+    {
+      "test": "Building draft",
+      "result": "pass"
+    },
+    {
+      "test": "Outlet draft",
+      "result": "pass"
+    },
+    {
+      "test": "Building status required",
+      "result": "pass",
+      "rejection": "NOT NULL constraint failed: buildings.status"
+    },
+    {
+      "test": "Outlet status required",
+      "result": "pass",
+      "rejection": "NOT NULL constraint failed: outlets.status"
+    },
+    {
+      "test": "New lookup feature accepted without DDL rebuild",
+      "result": "pass"
+    },
+    {
+      "test": "Feature must exist in reference table",
+      "result": "pass",
+      "rejection": "FOREIGN KEY constraint failed"
+    },
+    {
+      "test": "New region accepted without DDL rebuild",
+      "result": "pass"
+    },
+    {
+      "test": "Selected geography rule",
+      "result": "pass"
+    },
+    {
+      "test": "Selected region references master",
+      "result": "pass"
+    },
+    {
+      "test": "Unknown geography reference",
+      "result": "pass",
+      "rejection": "FOREIGN KEY constraint failed"
+    },
+    {
+      "test": "Mode cannot conflict with selected regions",
+      "result": "pass",
+      "rejection": "FOREIGN KEY constraint failed"
+    },
+    {
+      "test": "Same-property analytics cart must match session",
+      "result": "pass",
+      "rejection": "FOREIGN KEY constraint failed"
+    },
+    {
+      "test": "Cart retention deletion",
+      "result": "pass"
+    },
+    {
+      "test": "Cart event cascades",
+      "result": "pass"
+    },
+    {
+      "test": "Session retention deletion",
+      "result": "pass"
+    },
+    {
+      "test": "Session cascades cart and analytics event",
+      "result": "pass"
+    },
+    {
+      "test": "Global content slug",
+      "result": "pass"
+    },
+    {
+      "test": "Duplicate global content slug rejected",
+      "result": "pass",
+      "rejection": "UNIQUE constraint failed: content_items.tenant_id, content_items.kind, content_items.slug"
+    },
+    {
+      "test": "Same slug in another tenant",
+      "result": "pass"
+    },
+    {
+      "test": "Same slug in a property",
+      "result": "pass"
+    },
+    {
+      "test": "Tenant-first amenity PK",
+      "result": "pass"
+    },
+    {
+      "test": "media_placements nullable owner FK indexes are partial only",
+      "result": "pass"
+    },
+    {
+      "test": "editorial_entity_links nullable owner FK indexes are partial only",
+      "result": "pass"
+    },
+    {
+      "test": "Every master reference vocabulary uses code",
+      "result": "pass"
+    },
+    {
+      "test": "Required timestamp default",
+      "result": "pass"
+    },
+    {
+      "test": "Updated timestamp required",
+      "result": "pass",
+      "rejection": "NOT NULL constraint failed: reviews.updated_at"
+    }
+  ]
+}
