@@ -1,0 +1,38 @@
+# Database Architecture & Governance Standards
+
+**Status:** Living working standard — M4 owner review, 2026-12-02.
+
+This document governs the clean SQLite / Cloudflare D1 schema proposal. Owner-directed rules are recorded as requirements; additional recommendations remain proposed until approved. The [database decision log](database-decision-log.md) preserves historical decisions. The [M4 schema review](../generated/schema-coverage-20261202/m4-review/README.md) is the candidate to evaluate against these standards, not an approved deployment.
+
+## DB-01 — Reference data and naming (owner-directed)
+
+Reusable reference vocabularies belong to the business concept, not their first consumer. Use neutral plural `ref_*` names: `ref_bed_types`, `ref_colors`, `ref_fonts`, `ref_button_styles`. Entity-specific names are appropriate for truly exclusive vocabularies (e.g. `offer_statuses`). Reference codes remain stable independently of labels. Naming does not determine scope: system-wide, tenant-owned and property availability are distinct decisions.
+
+A single-choice relationship uses a direct foreign key on the consuming entity. A genuine many-to-many relationship uses a junction named after both participants. For example, `room_type_bed_types(room_type_id, bed_type_code, quantity)` references `room_types` and `ref_bed_types`. Quantity belongs to the relationship. Other consumers can reference `ref_bed_types` directly without depending on room types. Enforce uniqueness and scope in the database. Do not introduce junctions for a single-valued relationship merely to avoid a direct foreign key.
+
+Review each lookup against this rule across every domain. The master bed vocabulary represents individual bed categories; a named sleeping configuration (such as King and Queen Mixed) requires a distinct documented representation. Do not invent component quantities from ambiguous source labels.
+
+## DB-02 — Trigger-free operational schema (owner-directed)
+
+Target: **zero SQLite triggers**. Shared mutation behavior moves to a centralized database access layer. Keep declarative structural integrity: primary keys, foreign keys, NOT NULL, UNIQUE, CHECK, generated columns where appropriate, and explicit referential actions. Preserve tenant/property integrity with composite keys and constraints wherever expressible.
+
+Proposed module boundaries follow the owner's framework:
+
+- `src/db/index.ts`: D1 binding and typed database helpers.
+- `src/db/tables/`: table-specific CRUD and authorized mutation entry points.
+- `src/db/hooks/`: reusable cross-table mutation/validation helpers returning prepared statements.
+- `src/db/lookups/`: reusable reference-data queries.
+
+All operational writes must pass through the canonical database access layer. Combine the primary mutation and dependent statements in one `db.batch()` on the same database; hooks must not execute independent transactions. Restrict direct console and script writes to controlled maintenance/import operations that enforce equivalent rules and run integrity reconciliation. A trigger-free target does not waive any existing invariant: inventory every trigger and assign its replacement to a declarative constraint, derived view, shared write hook or explicit retirement with justification. Test inserts, updates, deletes, parent mutations, rollback, concurrent/stale writes and tenant isolation. Application integration follows schema approval.
+
+## DB-03 — Proposed refinements for owner review
+
+- One writable authority per business fact. Prefer a derived query/view over a materialized backlink or duplicated fact unless a measured requirement justifies materialization. The current `icon_links` view derives backlinks from canonical icon foreign keys; retain it unless materialization is necessary.
+- Hooks must not assume a successful statement affected a row. Guard dependent writes with the persisted parent state and the same tenant/authorization/version conditions as the primary mutation; test no-op and stale mutations. A read before a batch is not a substitute for an in-batch concurrency guard. Use explicit conflict handling, not broad error suppression. D1 rolls back a failed batch but a zero-row update is not a statement failure.
+- Do not create a lookup for every fixed Boolean or technical state. Review whether each vocabulary is configurable, reusable business data or a closed implementation discriminator.
+
+## Review gate
+
+The current M4 candidate has 88 triggers and several reference/relationship names that require re-evaluation under DB-01 and DB-02. These are architecture review requirements, not a claim that the candidate already complies. Complete the trigger replacement register and reference/junction cardinality review before approving the target. Continue to expand this working document with the remaining naming, identity, lifecycle, authority, security, retention and governance rules as the owner reviews them.
+
+Technical references: [SQLite CREATE TRIGGER](https://www.sqlite.org/lang_createtrigger.html), [D1 Database API — batch](https://developers.cloudflare.com/d1/worker-api/d1-database/).
