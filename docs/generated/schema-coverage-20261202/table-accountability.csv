@@ -1,0 +1,80 @@
+table,domain,rows,disposition,review_note
+amenities_features,Amenities and icons,76,modify,"Marketing and full name added; resolve source type/category, global flags, and location overrides."
+amenity_feature_categories,Amenities and icons,5,retain_candidate,"Purpose recognized; column semantics, source lineage and relationships still require review."
+amenity_feature_locations,Amenities and icons,0,retain_candidate,"Purpose recognized; column semantics, source lineage and relationships still require review."
+amenity_feature_types,Amenities and icons,5,retain_candidate,"Purpose recognized; column semantics, source lineage and relationships still require review."
+amenity_registry_assertions,Amenities and icons,0,review,Transactional scratch mechanism; no business PK required.
+amenity_registry_revisions,Amenities and icons,1,review,Registry concurrency mechanism; preserve until publication model resolved.
+analytics_daily,Guest and analytics,0,retain_candidate,"Purpose recognized; column semantics, source lineage and relationships still require review."
+analytics_events,Guest and analytics,0,retain_candidate,"Purpose recognized; column semantics, source lineage and relationships still require review."
+app_copy,Editorial and publication,0,review,"Confirm scope, fallback and amenity-name duplication."
+app_settings,Editorial and publication,13,review,Confirm scope and publication; remove stale name duplication only after ownership review.
+app_settings_locations,Editorial and publication,0,retain_candidate,"Purpose recognized; column semantics, source lineage and relationships still require review."
+audit_logs,Governance,4,retain_candidate,"Purpose recognized; column semantics, source lineage and relationships still require review."
+bed_types,Accommodation,0,retain_candidate,"Purpose recognized; column semantics, source lineage and relationships still require review."
+buildings,Accommodation,9,review,Confirm equivalence or distinction between building and Room Type Group; preserve prior decisions.
+cart_abandonments,Guest and analytics,0,retain_candidate,"Purpose recognized; column semantics, source lineage and relationships still require review."
+content_item_pointers,Editorial and publication,28,retain_candidate,"Purpose recognized; column semantics, source lineage and relationships still require review."
+content_items,Editorial and publication,57,review,Existing duplicate structured extra/outlet records and generic content; confirm canonical publication store.
+content_provenance,Editorial and publication,193,retain_candidate,"Purpose recognized; column semantics, source lineage and relationships still require review."
+content_revisions,Editorial and publication,58,retain_candidate,"Purpose recognized; column semantics, source lineage and relationships still require review."
+content_section_items,Editorial and publication,3,retain_candidate,"Purpose recognized; column semantics, source lineage and relationships still require review."
+content_sections,Editorial and publication,1,retain_candidate,"Purpose recognized; column semantics, source lineage and relationships still require review."
+d1_migrations,System,5,system,Managed infrastructure; excluded from domain redesign
+email_captures,Guest and analytics,0,review,"Resolve identity, email duplication, consent and retention."
+events,Property,8,modify,Five fields added; normalize venue identity/recurrence rules.
+extras,Commercial,9,retain_candidate,"Purpose recognized; column semantics, source lineage and relationships still require review."
+guest_sessions,Guest and analytics,0,review,"Resolve identity, email duplication, consent and retention."
+icon_links,Amenities and icons,0,retain_candidate,"Purpose recognized; column semantics, source lineage and relationships still require review."
+icon_locations,Amenities and icons,0,retain_candidate,"Purpose recognized; column semantics, source lineage and relationships still require review."
+icons,Amenities and icons,0,retain_candidate,"Purpose recognized; column semantics, source lineage and relationships still require review."
+location_extras,Property,0,retain_candidate,"Purpose recognized; column semantics, source lineage and relationships still require review."
+location_policies,Property,0,review,Reconcile with generic policy targeting.
+location_publications,Property,4,retain_candidate,"Purpose recognized; column semantics, source lineage and relationships still require review."
+locations,Property,4,modify,34-field migration includes 25 property profile attributes; confirm multiple contacts and policy-copy ownership.
+media_aliases,Media and hotspots,274,retain_candidate,"Purpose recognized; column semantics, source lineage and relationships still require review."
+media_assets,Media and hotspots,131,modify,Provider-specific columns and duplicated dimensions/alt require review.
+media_assets_metadata,Media and hotspots,131,review,Potential overlap with asset master; preserve lifecycle semantics.
+media_placement_flags,Media and hotspots,0,retain_candidate,"Purpose recognized; column semantics, source lineage and relationships still require review."
+media_placements,Media and hotspots,165,retain_candidate,"Purpose recognized; column semantics, source lineage and relationships still require review."
+media_revisions,Media and hotspots,0,retain_candidate,"Purpose recognized; column semantics, source lineage and relationships still require review."
+media_version_files,Media and hotspots,0,retain_candidate,"Purpose recognized; column semantics, source lineage and relationships still require review."
+media_version_fingerprints,Media and hotspots,0,retain_candidate,"Purpose recognized; column semantics, source lineage and relationships still require review."
+media_versions,Media and hotspots,122,modify,Provider-specific required columns; establish vendor-neutral identity.
+mews_data_collection,External identity,12,retain_candidate,"Purpose recognized; column semantics, source lineage and relationships still require review."
+mews_mappings,External identity,0,review,Reconcile external identity with direct IDs and reference sync.
+mews_reference_sync,External identity,0,review,Stable reference data only; no ARI or transactional authority.
+outlet_types,Property,2,retain_candidate,"Purpose recognized; column semantics, source lineage and relationships still require review."
+outlets,Property,3,retain_candidate,"Purpose recognized; column semantics, source lineage and relationships still require review."
+parity_reports,Editorial and publication,0,retain_candidate,"Purpose recognized; column semantics, source lineage and relationships still require review."
+photo_hotspot_deletions,Media and hotspots,0,retain_candidate,"Purpose recognized; column semantics, source lineage and relationships still require review."
+photo_hotspot_drafts,Media and hotspots,0,retain_candidate,"Purpose recognized; column semantics, source lineage and relationships still require review."
+photo_hotspot_mapping_revisions,Media and hotspots,0,retain_candidate,"Purpose recognized; column semantics, source lineage and relationships still require review."
+photo_hotspot_mappings,Media and hotspots,0,modify,Tenant/asset relationship guard added; decide target identity and import geometry.
+photo_hotspots,Media and hotspots,0,retirement_candidate,"Empty in current D1; superseded by photo_hotspot_mappings, verify historical import and dependencies."
+policies,Commercial,4,review,Separate definition and assignment semantics; reconcile prior approved policy scope.
+policy_timeline,Commercial,4,retain_candidate,"Purpose recognized; column semantics, source lineage and relationships still require review."
+policy_types,Commercial,3,retain_candidate,"Purpose recognized; column semantics, source lineage and relationships still require review."
+published_snapshots,Editorial and publication,15,retain_candidate,"Purpose recognized; column semantics, source lineage and relationships still require review."
+rate_card_configuration,Commercial,8,retain_candidate,"Purpose recognized; column semantics, source lineage and relationships still require review."
+rate_card_themes,Commercial,8,retain_candidate,"Purpose recognized; column semantics, source lineage and relationships still require review."
+rate_geo_targets,Commercial,8,retain_candidate,"Purpose recognized; column semantics, source lineage and relationships still require review."
+rate_merchandising,Commercial,5,merge_candidate,"Review overlap with themes, geo settings, policies and rate ordering."
+rates,Commercial,8,modify,"Slug added; reconcile ordering, targeting, Mews mapping and rate policy scope."
+recovery_campaigns,Guest and analytics,0,retain_candidate,"Purpose recognized; column semantics, source lineage and relationships still require review."
+room_type_amenities,Accommodation,253,retain_candidate,"Purpose recognized; column semantics, source lineage and relationships still require review."
+room_type_beds,Accommodation,0,retain_candidate,"Purpose recognized; column semantics, source lineage and relationships still require review."
+room_type_policies,Accommodation,0,review,Reconcile with generic policy targeting and 17 source refs.
+room_type_publications,Accommodation,22,retain_candidate,"Purpose recognized; column semantics, source lineage and relationships still require review."
+room_type_reviews,Accommodation,11,retain_candidate,"Purpose recognized; column semantics, source lineage and relationships still require review."
+room_type_source_metadata,Accommodation,22,review,Resolve retention; prior decision to separate source metadata.
+room_types,Accommodation,22,modify,"Preserve square_feet display text by prior decision; resolve group/class, component and legacy policy refs."
+saved_room_matches,Guest and analytics,0,modify,"Account for alternate rooms, interests, party, dog and share selection."
+schema_fields,Governance,6,review,Data dictionary metadata; reconcile against final DDL.
+schema_tables,Governance,4,review,Data dictionary metadata; reconcile against final DDL.
+snapshot_pointers,Editorial and publication,11,retain_candidate,"Purpose recognized; column semantics, source lineage and relationships still require review."
+sqlite_sequence,System,1,system,Managed infrastructure; excluded from domain redesign
+tenants,Governance,1,retain_candidate,"Purpose recognized; column semantics, source lineage and relationships still require review."
+upgrades,Commercial,0,retain_candidate,"Purpose recognized; column semantics, source lineage and relationships still require review."
+user_locations,Governance,0,retain_candidate,"Purpose recognized; column semantics, source lineage and relationships still require review."
+users,Governance,0,retain_candidate,"Purpose recognized; column semantics, source lineage and relationships still require review."

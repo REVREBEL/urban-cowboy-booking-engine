@@ -1,0 +1,65 @@
+{
+  "source_snapshot": "2026-11-15",
+  "collections": {
+    "Locations": {
+      "table": "locations",
+      "fields": {
+        "full-location-name": "full_name",
+        "short-location-name": "short_name",
+        "street-address-line-1": "address_line_1",
+        "street-address-line-2": "address_line_2",
+        "city": "city",
+        "state": "state",
+        "postal-code": "postal_code",
+        "primary-phone": "primary_phone",
+        "front-desk-operations-emails": "front_desk_operations_emails",
+        "reservations-email": "reservations_email",
+        "sales-email": "sales_email",
+        "general-email": "general_email",
+        "website": "website",
+        "instagram": "instagram",
+        "facebook": "facebook",
+        "trip-advisor": "tripadvisor_url",
+        "short-description": "short_description",
+        "long-description": "long_description",
+        "location-details": "location_details",
+        "google-maps-link": "google_maps_url",
+        "instagram-handle": "instagram_handle",
+        "privacy-policy": "privacy_policy",
+        "terms-conditions": "terms_conditions",
+        "accessibility": "accessibility",
+        "youtube": "youtube"
+      }
+    },
+    "Amenities": {
+      "table": "amenities_features",
+      "fields": {
+        "full-name": "full_name",
+        "marketing-headline": "marketing_headline",
+        "marketing-subheadline": "marketing_subheadline"
+      }
+    },
+    "Events": {
+      "table": "events",
+      "fields": {
+        "slug": "slug",
+        "short-description": "short_description",
+        "long-description": "long_description",
+        "read-more": "read_more_url",
+        "adults-only-21": "adults_only_21"
+      }
+    },
+    "Offers": {
+      "table": "rates",
+      "fields": {
+        "slug": "slug"
+      }
+    }
+  },
+  "populated_values": {
+    "locations": 33,
+    "amenities_features": 164,
+    "events": 32,
+    "rates": 8
+  }
+}
