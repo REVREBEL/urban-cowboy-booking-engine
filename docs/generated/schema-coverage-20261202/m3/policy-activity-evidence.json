@@ -1,0 +1,306 @@
+{
+  "legacy_policy_records_moved": 3,
+  "legacy_activity_records_moved": 1,
+  "existing_rate_policies_preserved": 4,
+  "source_room_policy_reference_counts": {
+    "source_conflicts_with_verified_match_profile": 3,
+    "assigned": 25
+  },
+  "room_policy_source_references": [
+    {
+      "tenant_id": "urban-cowboy",
+      "room_type_id": "6abd502ef996502133a61ac0",
+      "policy_id": "6abc8c9ca5f47abed271d0f7",
+      "source_ordinal": 0,
+      "dog_policy": "unknown",
+      "age_policy": "none",
+      "disposition": "source_conflicts_with_verified_match_profile"
+    },
+    {
+      "tenant_id": "urban-cowboy",
+      "room_type_id": "6abd502ef996502133a61ac0",
+      "policy_id": "6acb3c6dd423991cbf6a43ec",
+      "source_ordinal": 1,
+      "dog_policy": "unknown",
+      "age_policy": "none",
+      "disposition": "assigned"
+    },
+    {
+      "tenant_id": "urban-cowboy",
+      "room_type_id": "6abd4ef9a4e38259878f2727",
+      "policy_id": "6abc8c9ca5f47abed271d0f7",
+      "source_ordinal": 0,
+      "dog_policy": "allowed",
+      "age_policy": "adult21Required",
+      "disposition": "assigned"
+    },
+    {
+      "tenant_id": "urban-cowboy",
+      "room_type_id": "6abd4a24eea80f91a64d01d1",
+      "policy_id": "6abc8c9ca5f47abed271d0f7",
+      "source_ordinal": 0,
+      "dog_policy": "allowed",
+      "age_policy": "none",
+      "disposition": "assigned"
+    },
+    {
+      "tenant_id": "urban-cowboy",
+      "room_type_id": "6abd4a24eea80f91a64d01d1",
+      "policy_id": "6acb3c6dd423991cbf6a43ec",
+      "source_ordinal": 1,
+      "dog_policy": "allowed",
+      "age_policy": "none",
+      "disposition": "assigned"
+    },
+    {
+      "tenant_id": "urban-cowboy",
+      "room_type_id": "6abd4a24b799b47be46fb0e7",
+      "policy_id": "6abc8c9ca5f47abed271d0f7",
+      "source_ordinal": 0,
+      "dog_policy": "notAllowed",
+      "age_policy": "none",
+      "disposition": "source_conflicts_with_verified_match_profile"
+    },
+    {
+      "tenant_id": "urban-cowboy",
+      "room_type_id": "6abd4a22b6febadd9de10f2b",
+      "policy_id": "6abc8c9ca5f47abed271d0f7",
+      "source_ordinal": 0,
+      "dog_policy": "allowed",
+      "age_policy": "adult21Required",
+      "disposition": "assigned"
+    },
+    {
+      "tenant_id": "urban-cowboy",
+      "room_type_id": "6abd4a22b6febadd9de10f2b",
+      "policy_id": "6acb3c6dd423991cbf6a43ec",
+      "source_ordinal": 1,
+      "dog_policy": "allowed",
+      "age_policy": "adult21Required",
+      "disposition": "assigned"
+    },
+    {
+      "tenant_id": "urban-cowboy",
+      "room_type_id": "6abd4a22d0f78074502c9047",
+      "policy_id": "6abc8c9ca5f47abed271d0f7",
+      "source_ordinal": 0,
+      "dog_policy": "allowed",
+      "age_policy": "adult21Required",
+      "disposition": "assigned"
+    },
+    {
+      "tenant_id": "urban-cowboy",
+      "room_type_id": "6abd4a215ef0918ac0281f5b",
+      "policy_id": "6abc8c9ca5f47abed271d0f7",
+      "source_ordinal": 0,
+      "dog_policy": "allowed",
+      "age_policy": "adult21Required",
+      "disposition": "assigned"
+    },
+    {
+      "tenant_id": "urban-cowboy",
+      "room_type_id": "6abd4a209dd47278e0fd475d",
+      "policy_id": "6abc8c9ca5f47abed271d0f7",
+      "source_ordinal": 0,
+      "dog_policy": "notAllowed",
+      "age_policy": "none",
+      "disposition": "source_conflicts_with_verified_match_profile"
+    },
+    {
+      "tenant_id": "urban-cowboy",
+      "room_type_id": "6abd4a209dd47278e0fd475d",
+      "policy_id": "6acb3c6dd423991cbf6a43ec",
+      "source_ordinal": 1,
+      "dog_policy": "notAllowed",
+      "age_policy": "none",
+      "disposition": "assigned"
+    },
+    {
+      "tenant_id": "urban-cowboy",
+      "room_type_id": "6abd4a1f9b8749a160b00989",
+      "policy_id": "6abc8c9ca5f47abed271d0f7",
+      "source_ordinal": 0,
+      "dog_policy": "allowed",
+      "age_policy": "none",
+      "disposition": "assigned"
+    },
+    {
+      "tenant_id": "urban-cowboy",
+      "room_type_id": "6abd4a1f9b8749a160b00989",
+      "policy_id": "6acb3c6dd423991cbf6a43ec",
+      "source_ordinal": 1,
+      "dog_policy": "allowed",
+      "age_policy": "none",
+      "disposition": "assigned"
+    },
+    {
+      "tenant_id": "urban-cowboy",
+      "room_type_id": "6abd4a1fd0f78074502c8f17",
+      "policy_id": "6abc8c9ca5f47abed271d0f7",
+      "source_ordinal": 0,
+      "dog_policy": "allowed",
+      "age_policy": "none",
+      "disposition": "assigned"
+    },
+    {
+      "tenant_id": "urban-cowboy",
+      "room_type_id": "6abd4a1ee1a11fa225d6b50c",
+      "policy_id": "6abc8c9c09f60a24832b181d",
+      "source_ordinal": 0,
+      "dog_policy": "allowed",
+      "age_policy": "adultsOnly21",
+      "disposition": "assigned"
+    },
+    {
+      "tenant_id": "urban-cowboy",
+      "room_type_id": "6abd4a1ee1a11fa225d6b50c",
+      "policy_id": "6abc8c9ca5f47abed271d0f7",
+      "source_ordinal": 1,
+      "dog_policy": "allowed",
+      "age_policy": "adultsOnly21",
+      "disposition": "assigned"
+    },
+    {
+      "tenant_id": "urban-cowboy",
+      "room_type_id": "6abd4a1d2bf84a273d30378a",
+      "policy_id": "6abc8c9c09f60a24832b181d",
+      "source_ordinal": 0,
+      "dog_policy": "allowed",
+      "age_policy": "adultsOnly21",
+      "disposition": "assigned"
+    },
+    {
+      "tenant_id": "urban-cowboy",
+      "room_type_id": "6abd4a1d2bf84a273d30378a",
+      "policy_id": "6abc8c9ca5f47abed271d0f7",
+      "source_ordinal": 1,
+      "dog_policy": "allowed",
+      "age_policy": "adultsOnly21",
+      "disposition": "assigned"
+    },
+    {
+      "tenant_id": "urban-cowboy",
+      "room_type_id": "6abd4a1debcab0ea7e461c9a",
+      "policy_id": "6abc8c9c09f60a24832b181d",
+      "source_ordinal": 0,
+      "dog_policy": "notAllowed",
+      "age_policy": "adultsOnly21",
+      "disposition": "assigned"
+    },
+    {
+      "tenant_id": "urban-cowboy",
+      "room_type_id": "6abd4a1a4a8b01c0179853c1",
+      "policy_id": "6abc8c9c09f60a24832b181d",
+      "source_ordinal": 0,
+      "dog_policy": "allowed",
+      "age_policy": "adultsOnly21",
+      "disposition": "assigned"
+    },
+    {
+      "tenant_id": "urban-cowboy",
+      "room_type_id": "6abd4a1a4a8b01c0179853c1",
+      "policy_id": "6abc8c9ca5f47abed271d0f7",
+      "source_ordinal": 1,
+      "dog_policy": "allowed",
+      "age_policy": "adultsOnly21",
+      "disposition": "assigned"
+    },
+    {
+      "tenant_id": "urban-cowboy",
+      "room_type_id": "6abd4a19b81d023e2f3d1138",
+      "policy_id": "6abc8c9c09f60a24832b181d",
+      "source_ordinal": 0,
+      "dog_policy": "allowed",
+      "age_policy": "adultsOnly21",
+      "disposition": "assigned"
+    },
+    {
+      "tenant_id": "urban-cowboy",
+      "room_type_id": "6abd4a19b81d023e2f3d1138",
+      "policy_id": "6abc8c9ca5f47abed271d0f7",
+      "source_ordinal": 1,
+      "dog_policy": "allowed",
+      "age_policy": "adultsOnly21",
+      "disposition": "assigned"
+    },
+    {
+      "tenant_id": "urban-cowboy",
+      "room_type_id": "6abd4a18f2574f2ecab86e33",
+      "policy_id": "6abc8c9c09f60a24832b181d",
+      "source_ordinal": 0,
+      "dog_policy": "allowed",
+      "age_policy": "adultsOnly21",
+      "disposition": "assigned"
+    },
+    {
+      "tenant_id": "urban-cowboy",
+      "room_type_id": "6abd4a18f2574f2ecab86e33",
+      "policy_id": "6abc8c9ca5f47abed271d0f7",
+      "source_ordinal": 1,
+      "dog_policy": "allowed",
+      "age_policy": "adultsOnly21",
+      "disposition": "assigned"
+    },
+    {
+      "tenant_id": "urban-cowboy",
+      "room_type_id": "6abd3f70ebcab0ea7e3e68a5",
+      "policy_id": "6abc8c9c09f60a24832b181d",
+      "source_ordinal": 0,
+      "dog_policy": "allowed",
+      "age_policy": "adultsOnly21",
+      "disposition": "assigned"
+    },
+    {
+      "tenant_id": "urban-cowboy",
+      "room_type_id": "6abd3f70ebcab0ea7e3e68a5",
+      "policy_id": "6abc8c9ca5f47abed271d0f7",
+      "source_ordinal": 1,
+      "dog_policy": "allowed",
+      "age_policy": "adultsOnly21",
+      "disposition": "assigned"
+    }
+  ],
+  "legacy_classification_metadata": [
+    {
+      "id": "6abc8c9ac276b0bf8312e42a",
+      "tenant_id": "urban-cowboy",
+      "category_id": "location",
+      "type_id": null,
+      "is_global": 0,
+      "auto_include_in_rooms": null
+    },
+    {
+      "id": "6abc8c9c09f60a24832b181d",
+      "tenant_id": "urban-cowboy",
+      "category_id": "rooms",
+      "type_id": null,
+      "is_global": 0,
+      "auto_include_in_rooms": null
+    },
+    {
+      "id": "6abc8c9ca5f47abed271d0f7",
+      "tenant_id": "urban-cowboy",
+      "category_id": "rooms",
+      "type_id": null,
+      "is_global": 0,
+      "auto_include_in_rooms": null
+    },
+    {
+      "id": "6acb3c6dd423991cbf6a43ec",
+      "tenant_id": "urban-cowboy",
+      "category_id": "rooms",
+      "type_id": null,
+      "is_global": 0,
+      "auto_include_in_rooms": null
+    }
+  ],
+  "policy_assignment_model": "One reusable definition, one typed assignment table, and separate definition availability. No duplicated policy text on assignment rows. One assignment per target and policy proposed; date overrides are represented by separate definitions if required.",
+  "retired_tables": [
+    "location_policies",
+    "room_type_policies"
+  ],
+  "retired_column": "room_types.webflow_policy_ids",
+  "historical_snapshot_handling": "Immutable snapshot payloads remain as evidence; regenerate and review active pointers during M5, after schema approval.",
+  "integrity_check": "pass",
+  "foreign_key_check": "pass"
+}

@@ -1,0 +1,327 @@
+table,index,unique,origin,partial,key_columns,sql,disposition
+activities,sqlite_autoindex_activities_3,1,u,0,tenant_id ASC COLLATE BINARY;slug ASC COLLATE BINARY,,review_pending
+activities,sqlite_autoindex_activities_2,1,u,0,tenant_id ASC COLLATE BINARY;id ASC COLLATE BINARY,,review_pending
+activities,sqlite_autoindex_activities_1,1,pk,0,id ASC COLLATE BINARY,,review_pending
+activity_locations,idx_activity_locations_location,0,c,0,tenant_id ASC COLLATE BINARY;location_id ASC COLLATE BINARY,"CREATE INDEX idx_activity_locations_location ON activity_locations(tenant_id,location_id)",review_pending
+activity_locations,sqlite_autoindex_activity_locations_1,1,pk,0,tenant_id ASC COLLATE BINARY;activity_id ASC COLLATE BINARY;location_id ASC COLLATE BINARY,,review_pending
+amenities_features,idx_amenities_features_tenant_id_icon_id,0,c,0,tenant_id ASC COLLATE BINARY;icon_id ASC COLLATE BINARY,"CREATE INDEX ""idx_amenities_features_tenant_id_icon_id"" ON ""amenities_features"" (""tenant_id"", ""icon_id"")",review_pending
+amenities_features,idx_amenities_features_tenant_sort,0,c,0,tenant_id ASC COLLATE BINARY;sort_order ASC COLLATE BINARY;id ASC COLLATE BINARY,"CREATE INDEX [idx_amenities_features_tenant_sort]
+ON [amenities_features] (
+  [tenant_id] ASC,
+  [sort_order] ASC,
+  [id] ASC
+)",review_pending
+amenities_features,idx_amenities_features_slug,1,c,0,tenant_id ASC COLLATE BINARY;slug ASC COLLATE BINARY,"CREATE UNIQUE INDEX [idx_amenities_features_slug]
+ON [amenities_features] (
+  [tenant_id] ASC,
+  [slug] ASC
+)",review_pending
+amenities_features,idx_amenities_features_by_scope,0,c,0,tenant_id ASC COLLATE BINARY;is_global ASC COLLATE BINARY;active ASC COLLATE BINARY;type_id ASC COLLATE BINARY;category_id ASC COLLATE BINARY,"CREATE INDEX [idx_amenities_features_by_scope]
+ON [amenities_features] (
+  [tenant_id] ASC,
+  [is_global] ASC,
+  [active] ASC,
+  [type_id] ASC,
+  [category_id] ASC
+)",review_pending
+amenities_features,sqlite_autoindex_amenities_features_2,1,u,0,tenant_id ASC COLLATE BINARY;id ASC COLLATE BINARY,,review_pending
+amenities_features,sqlite_autoindex_amenities_features_1,1,pk,0,id ASC COLLATE BINARY,,review_pending
+amenity_feature_categories,sqlite_autoindex_amenity_feature_categories_1,1,pk,0,tenant_id ASC COLLATE BINARY;id ASC COLLATE BINARY,,review_pending
+amenity_feature_locations,idx_amenity_feature_locations_location,0,c,0,tenant_id ASC COLLATE BINARY;location_id ASC COLLATE BINARY;amenity_feature_id ASC COLLATE BINARY,"CREATE INDEX idx_amenity_feature_locations_location ON amenity_feature_locations(tenant_id,location_id,""amenity_feature_id"")",review_pending
+amenity_feature_locations,sqlite_autoindex_amenity_feature_locations_1,1,pk,0,tenant_id ASC COLLATE BINARY;amenity_feature_id ASC COLLATE BINARY;location_id ASC COLLATE BINARY,,review_pending
+amenity_feature_types,sqlite_autoindex_amenity_feature_types_1,1,pk,0,tenant_id ASC COLLATE BINARY;id ASC COLLATE BINARY,,review_pending
+analytics_daily,sqlite_autoindex_analytics_daily_2,1,u,0,tenant_id ASC COLLATE BINARY;location_id ASC COLLATE BINARY;day ASC COLLATE BINARY;metric ASC COLLATE BINARY,,review_pending
+analytics_daily,sqlite_autoindex_analytics_daily_1,1,pk,0,id ASC COLLATE BINARY,,review_pending
+analytics_events,sqlite_autoindex_analytics_events_1,1,pk,0,id ASC COLLATE BINARY,,review_pending
+app_copy,idx_app_copy_tenant_id_icon_id,0,c,0,tenant_id ASC COLLATE BINARY;icon_id ASC COLLATE BINARY,"CREATE INDEX ""idx_app_copy_tenant_id_icon_id"" ON ""app_copy"" (""tenant_id"", ""icon_id"")",review_pending
+app_copy,sqlite_autoindex_app_copy_2,1,u,0,tenant_id ASC COLLATE BINARY;copy_key ASC COLLATE BINARY,,review_pending
+app_copy,sqlite_autoindex_app_copy_1,1,pk,0,id ASC COLLATE BINARY,,review_pending
+app_settings,idx_app_settings_tenant_id_amenities_features_id,0,c,0,tenant_id ASC COLLATE BINARY;amenities_features_id ASC COLLATE BINARY,"CREATE INDEX ""idx_app_settings_tenant_id_amenities_features_id"" ON ""app_settings"" (""tenant_id"", ""amenities_features_id"")",review_pending
+app_settings,idx_app_settings_tenant_id_icon_id,0,c,0,tenant_id ASC COLLATE BINARY;icon_id ASC COLLATE BINARY,"CREATE INDEX ""idx_app_settings_tenant_id_icon_id"" ON ""app_settings"" (""tenant_id"", ""icon_id"")",review_pending
+app_settings,idx_app_settings_target,0,c,0,tenant_id ASC COLLATE BINARY;target_table ASC COLLATE BINARY;target_id ASC COLLATE BINARY,"CREATE INDEX idx_app_settings_target ON ""app_settings""(tenant_id,target_table,target_id)",review_pending
+app_settings,idx_app_settings_group,0,c,0,tenant_id ASC COLLATE BINARY;group_name ASC COLLATE BINARY;portal_name ASC COLLATE BINARY;setting_key ASC COLLATE BINARY,"CREATE INDEX idx_app_settings_group ON ""app_settings""(tenant_id,group_name,portal_name,setting_key)",review_pending
+app_settings,sqlite_autoindex_app_settings_3,1,u,0,tenant_id ASC COLLATE BINARY;id ASC COLLATE BINARY,,review_pending
+app_settings,sqlite_autoindex_app_settings_2,1,u,0,tenant_id ASC COLLATE BINARY;setting_key ASC COLLATE BINARY,,review_pending
+app_settings,sqlite_autoindex_app_settings_1,1,pk,0,id ASC COLLATE BINARY,,review_pending
+app_settings_locations,idx_app_settings_locations_location,0,c,0,tenant_id ASC COLLATE BINARY;location_id ASC COLLATE BINARY;setting_id ASC COLLATE BINARY,"CREATE INDEX idx_app_settings_locations_location ON ""app_settings_locations""(tenant_id,location_id,setting_id)",review_pending
+app_settings_locations,sqlite_autoindex_app_settings_locations_1,1,pk,0,tenant_id ASC COLLATE BINARY;setting_id ASC COLLATE BINARY;location_id ASC COLLATE BINARY,,review_pending
+audit_logs,sqlite_autoindex_audit_logs_1,1,pk,0,id ASC COLLATE BINARY,,review_pending
+bed_types,sqlite_autoindex_bed_types_2,1,u,0,tenant_id ASC COLLATE BINARY;source_system ASC COLLATE BINARY;source_id ASC COLLATE BINARY,,review_pending
+bed_types,sqlite_autoindex_bed_types_1,1,pk,0,tenant_id ASC COLLATE BINARY;id ASC COLLATE BINARY,,review_pending
+buildings,idx_buildings_tenant_id_id,1,c,0,tenant_id ASC COLLATE BINARY;id ASC COLLATE BINARY,"CREATE UNIQUE INDEX ""idx_buildings_tenant_id_id"" ON ""buildings""(""tenant_id"",""id"")",review_pending
+buildings,idx_buildings_tenant_id_image_media_asset_id,0,c,0,tenant_id ASC COLLATE BINARY;image_media_asset_id ASC COLLATE BINARY,"CREATE INDEX ""idx_buildings_tenant_id_image_media_asset_id"" ON ""buildings"" (""tenant_id"", ""image_media_asset_id"")",review_pending
+buildings,idx_buildings_tenant_location_id,1,c,0,tenant_id ASC COLLATE BINARY;location_id ASC COLLATE BINARY;id ASC COLLATE BINARY,"CREATE UNIQUE INDEX idx_buildings_tenant_location_id ON buildings(tenant_id,location_id,id)",review_pending
+buildings,idx_buildings_scope_sort,0,c,0,tenant_id ASC COLLATE BINARY;location_id ASC COLLATE BINARY;sort_order ASC COLLATE BINARY;id ASC COLLATE BINARY,"CREATE INDEX idx_buildings_scope_sort
+  ON ""buildings"" (tenant_id, location_id, sort_order, id)",review_pending
+buildings,sqlite_autoindex_buildings_1,1,pk,0,id ASC COLLATE BINARY,,review_pending
+cart_abandonments,sqlite_autoindex_cart_abandonments_1,1,pk,0,id ASC COLLATE BINARY,,review_pending
+content_item_pointers,idx_content_item_pointers_content_item_id_working_revision_id,0,c,0,content_item_id ASC COLLATE BINARY;working_revision_id ASC COLLATE BINARY,"CREATE INDEX ""idx_content_item_pointers_content_item_id_working_revision_id"" ON ""content_item_pointers"" (""content_item_id"", ""working_revision_id"")",review_pending
+content_item_pointers,idx_content_item_pointers_working,0,c,0,tenant_id ASC COLLATE BINARY;working_revision_id ASC COLLATE BINARY,"CREATE INDEX idx_content_item_pointers_working
+  ON ""content_item_pointers"" (tenant_id, working_revision_id)",review_pending
+content_item_pointers,sqlite_autoindex_content_item_pointers_1,1,pk,0,tenant_id ASC COLLATE BINARY;content_item_id ASC COLLATE BINARY,,review_pending
+content_items,idx_content_items_id_current_revision_id,0,c,0,id ASC COLLATE BINARY;current_revision_id ASC COLLATE BINARY,"CREATE INDEX ""idx_content_items_id_current_revision_id"" ON ""content_items"" (""id"", ""current_revision_id"")",review_pending
+content_items,idx_content_items_global_slug,1,c,1,tenant_id ASC COLLATE BINARY;kind ASC COLLATE BINARY;slug ASC COLLATE BINARY,"CREATE UNIQUE INDEX idx_content_items_global_slug ON content_items(tenant_id,kind,slug) WHERE location_id IS NULL",review_pending
+content_items,idx_content_items_tenant_id_id,1,c,0,tenant_id ASC COLLATE BINARY;id ASC COLLATE BINARY,"CREATE UNIQUE INDEX ""idx_content_items_tenant_id_id"" ON ""content_items"" (""tenant_id"", ""id"")",review_pending
+content_items,idx_content_items_wordsmith_group,0,c,0,tenant_id ASC COLLATE BINARY;group_name ASC COLLATE BINARY;portal_name ASC COLLATE BINARY;id ASC COLLATE BINARY,"CREATE INDEX idx_content_items_wordsmith_group
+  ON content_items (tenant_id, group_name, portal_name, id)",review_pending
+content_items,idx_content_items_tenant_status_updated,0,c,0,tenant_id ASC COLLATE BINARY;status ASC COLLATE BINARY;updated_at DESC COLLATE BINARY;id ASC COLLATE BINARY,"CREATE INDEX idx_content_items_tenant_status_updated
+  ON content_items (tenant_id, status, updated_at DESC, id)",review_pending
+content_items,idx_content_items_tenant_kind,0,c,0,tenant_id ASC COLLATE BINARY;kind ASC COLLATE BINARY,"CREATE INDEX idx_content_items_tenant_kind ON content_items (tenant_id, kind)",review_pending
+content_items,idx_content_items_scope_location_kind_status_updated,0,c,0,tenant_id ASC COLLATE BINARY;location_id ASC COLLATE BINARY;kind ASC COLLATE BINARY;status ASC COLLATE BINARY;updated_at DESC COLLATE BINARY;id ASC COLLATE BINARY,"CREATE INDEX idx_content_items_scope_location_kind_status_updated
+  ON content_items (tenant_id, location_id, kind, status, updated_at DESC, id)",review_pending
+content_items,idx_content_items_scope_kind_status_updated,0,c,0,tenant_id ASC COLLATE BINARY;kind ASC COLLATE BINARY;status ASC COLLATE BINARY;updated_at DESC COLLATE BINARY;id ASC COLLATE BINARY,"CREATE INDEX idx_content_items_scope_kind_status_updated
+  ON content_items (tenant_id, kind, status, updated_at DESC, id)",review_pending
+content_items,idx_content_items_scope_kind,1,c,0,tenant_id ASC COLLATE BINARY;location_id ASC COLLATE BINARY;id ASC COLLATE BINARY;kind ASC COLLATE BINARY,"CREATE UNIQUE INDEX idx_content_items_scope_kind
+  ON content_items (tenant_id,location_id,id,kind)",review_pending
+content_items,idx_content_items_loc_status_updated,0,c,0,tenant_id ASC COLLATE BINARY;location_id ASC COLLATE BINARY;status ASC COLLATE BINARY;updated_at DESC COLLATE BINARY;id ASC COLLATE BINARY,"CREATE INDEX idx_content_items_loc_status_updated
+  ON content_items (tenant_id, location_id, status, updated_at DESC, id)",review_pending
+content_items,sqlite_autoindex_content_items_2,1,u,0,tenant_id ASC COLLATE BINARY;location_id ASC COLLATE BINARY;kind ASC COLLATE BINARY;slug ASC COLLATE BINARY,,review_pending
+content_items,sqlite_autoindex_content_items_1,1,pk,0,id ASC COLLATE BINARY,,review_pending
+content_provenance,idx_content_provenance_source,0,c,0,tenant_id ASC COLLATE BINARY;source_system ASC COLLATE BINARY;source_collection ASC COLLATE BINARY,"CREATE INDEX idx_content_provenance_source
+  ON content_provenance (tenant_id, source_system, source_collection)",review_pending
+content_provenance,idx_content_provenance_location,0,c,0,tenant_id ASC COLLATE BINARY;location_id ASC COLLATE BINARY,"CREATE INDEX idx_content_provenance_location
+  ON content_provenance (tenant_id, location_id)",review_pending
+content_provenance,sqlite_autoindex_content_provenance_1,1,pk,0,tenant_id ASC COLLATE BINARY;target_table ASC COLLATE BINARY;target_id ASC COLLATE BINARY,,review_pending
+content_revisions,idx_content_revisions_content_item_id_id,1,c,0,content_item_id ASC COLLATE BINARY;id ASC COLLATE BINARY,"CREATE UNIQUE INDEX ""idx_content_revisions_content_item_id_id"" ON ""content_revisions"" (""content_item_id"", ""id"")",review_pending
+content_revisions,idx_content_revisions_item,0,c,0,content_item_id ASC COLLATE BINARY,CREATE INDEX idx_content_revisions_item ON content_revisions (content_item_id),review_pending
+content_revisions,sqlite_autoindex_content_revisions_2,1,u,0,content_item_id ASC COLLATE BINARY;revision ASC COLLATE BINARY,,review_pending
+content_revisions,sqlite_autoindex_content_revisions_1,1,pk,0,id ASC COLLATE BINARY,,review_pending
+content_section_items,sqlite_autoindex_content_section_items_1,1,pk,0,tenant_id ASC COLLATE BINARY;location_id ASC COLLATE BINARY;section_id ASC COLLATE BINARY;content_item_id ASC COLLATE BINARY,,review_pending
+content_sections,sqlite_autoindex_content_sections_2,1,u,0,tenant_id ASC COLLATE BINARY;location_id ASC COLLATE BINARY;slug ASC COLLATE BINARY,,review_pending
+content_sections,sqlite_autoindex_content_sections_1,1,pk,0,tenant_id ASC COLLATE BINARY;location_id ASC COLLATE BINARY;id ASC COLLATE BINARY,,review_pending
+email_captures,sqlite_autoindex_email_captures_1,1,pk,0,id ASC COLLATE BINARY,,review_pending
+event_recurrence_weekdays,sqlite_autoindex_event_recurrence_weekdays_1,1,pk,0,tenant_id ASC COLLATE BINARY;event_id ASC COLLATE BINARY;weekday ASC COLLATE BINARY,,review_pending
+events,idx_events_venue_building,0,c,0,tenant_id ASC COLLATE BINARY;venue_building_id ASC COLLATE BINARY,"CREATE INDEX idx_events_venue_building ON events(tenant_id,venue_building_id)",review_pending
+events,idx_events_venue_outlet,0,c,0,tenant_id ASC COLLATE BINARY;venue_outlet_id ASC COLLATE BINARY,"CREATE INDEX idx_events_venue_outlet ON events(tenant_id,venue_outlet_id)",review_pending
+events,idx_events_scope_status_starts,0,c,0,tenant_id ASC COLLATE BINARY;location_id ASC COLLATE BINARY;status ASC COLLATE BINARY;display_flag ASC COLLATE BINARY;starts_at ASC COLLATE BINARY;id ASC COLLATE BINARY,"CREATE INDEX idx_events_scope_status_starts ON events(tenant_id,location_id,status,display_flag,starts_at,id)",review_pending
+events,sqlite_autoindex_events_2,1,u,0,tenant_id ASC COLLATE BINARY;id ASC COLLATE BINARY,,review_pending
+events,sqlite_autoindex_events_1,1,pk,0,id ASC COLLATE BINARY,,review_pending
+extras,idx_extras_tenant_id,1,c,0,tenant_id ASC COLLATE BINARY;id ASC COLLATE BINARY,"CREATE UNIQUE INDEX idx_extras_tenant_id ON extras (tenant_id,id)",review_pending
+extras,idx_extras_status_sort,0,c,0,tenant_id ASC COLLATE BINARY;status ASC COLLATE BINARY;sort_order ASC COLLATE BINARY;id ASC COLLATE BINARY,"CREATE INDEX idx_extras_status_sort ON extras (tenant_id,status,sort_order,id)",review_pending
+extras,sqlite_autoindex_extras_1,1,pk,0,id ASC COLLATE BINARY,,review_pending
+guest_sessions,sqlite_autoindex_guest_sessions_1,1,pk,0,id ASC COLLATE BINARY,,review_pending
+icon_links,idx_icon_links_target,0,c,0,tenant_id ASC COLLATE BINARY;target_table ASC COLLATE BINARY;target_id ASC COLLATE BINARY,"CREATE INDEX idx_icon_links_target ON ""icon_links""(tenant_id,target_table,target_id)",review_pending
+icon_links,sqlite_autoindex_icon_links_1,1,pk,0,tenant_id ASC COLLATE BINARY;icon_id ASC COLLATE BINARY;target_table ASC COLLATE BINARY;target_id ASC COLLATE BINARY,,review_pending
+icon_locations,idx_icon_locations_location,0,c,0,tenant_id ASC COLLATE BINARY;location_id ASC COLLATE BINARY;icon_id ASC COLLATE BINARY,"CREATE INDEX idx_icon_locations_location ON ""icon_locations""(tenant_id,location_id,icon_id)",review_pending
+icon_locations,sqlite_autoindex_icon_locations_1,1,pk,0,tenant_id ASC COLLATE BINARY;icon_id ASC COLLATE BINARY;location_id ASC COLLATE BINARY,,review_pending
+icons,idx_icons_by_normalized_hash,1,c,0,tenant_id ASC COLLATE BINARY;normalized_svg_hash ASC COLLATE BINARY,"CREATE UNIQUE INDEX idx_icons_by_normalized_hash ON icons(tenant_id,normalized_svg_hash)",review_pending
+icons,idx_icons_by_hash,1,c,0,tenant_id ASC COLLATE BINARY;svg_hash ASC COLLATE BINARY,"CREATE UNIQUE INDEX idx_icons_by_hash ON icons(tenant_id,svg_hash)",review_pending
+icons,idx_icons_by_category,0,c,0,tenant_id ASC COLLATE BINARY;category ASC COLLATE BINARY;is_global ASC COLLATE BINARY;status ASC COLLATE BINARY;name ASC COLLATE BINARY,"CREATE INDEX idx_icons_by_category ON icons(tenant_id,category,is_global,status,name)",review_pending
+icons,sqlite_autoindex_icons_3,1,u,0,tenant_id ASC COLLATE BINARY;slug ASC COLLATE BINARY,,review_pending
+icons,sqlite_autoindex_icons_2,1,u,0,tenant_id ASC COLLATE BINARY;id ASC COLLATE BINARY,,review_pending
+icons,sqlite_autoindex_icons_1,1,pk,0,id ASC COLLATE BINARY,,review_pending
+location_extras,sqlite_autoindex_location_extras_1,1,pk,0,tenant_id ASC COLLATE BINARY;location_id ASC COLLATE BINARY;extra_id ASC COLLATE BINARY,,review_pending
+location_publications,idx_location_publications_status,0,c,0,tenant_id ASC COLLATE BINARY;status ASC COLLATE BINARY,"CREATE INDEX [idx_location_publications_status]
+ON [location_publications] (
+  [tenant_id] ASC,
+  [status] ASC
+)",review_pending
+location_publications,sqlite_autoindex_location_publications_1,1,pk,0,tenant_id ASC COLLATE BINARY;location_id ASC COLLATE BINARY,,review_pending
+locations,idx_locations_tenant_id,1,c,0,tenant_id ASC COLLATE BINARY;id ASC COLLATE BINARY,"CREATE UNIQUE INDEX idx_locations_tenant_id
+  ON locations (tenant_id, id)",review_pending
+locations,sqlite_autoindex_locations_2,1,u,0,tenant_id ASC COLLATE BINARY;slug ASC COLLATE BINARY,,review_pending
+locations,sqlite_autoindex_locations_1,1,pk,0,id ASC COLLATE BINARY,,review_pending
+match_interests,sqlite_autoindex_match_interests_1,1,pk,0,tenant_id ASC COLLATE BINARY;id ASC COLLATE BINARY,,review_pending
+media_alias_conflicts,idx_media_alias_conflicts_asset,0,c,0,tenant_id ASC COLLATE BINARY;media_asset_id ASC COLLATE BINARY,"CREATE INDEX idx_media_alias_conflicts_asset ON media_alias_conflicts(tenant_id,media_asset_id)",review_pending
+media_alias_conflicts,sqlite_autoindex_media_alias_conflicts_1,1,pk,0,tenant_id ASC COLLATE BINARY;alias_type ASC COLLATE BINARY;alias_value ASC COLLATE BINARY;media_asset_id ASC COLLATE BINARY;claim_source ASC COLLATE BINARY;claim_id ASC COLLATE BINARY,,review_pending
+media_aliases,idx_media_aliases_asset,0,c,0,media_asset_id ASC COLLATE BINARY;alias_type ASC COLLATE BINARY,"CREATE INDEX idx_media_aliases_asset
+  ON media_aliases (media_asset_id, alias_type)",review_pending
+media_aliases,sqlite_autoindex_media_aliases_2,1,u,0,tenant_id ASC COLLATE BINARY;alias_type ASC COLLATE BINARY;alias_value ASC COLLATE BINARY,,review_pending
+media_aliases,sqlite_autoindex_media_aliases_1,1,pk,0,id ASC COLLATE BINARY,,review_pending
+media_assets,idx_media_assets_tenant_status,0,c,0,tenant_id ASC COLLATE BINARY;status ASC COLLATE BINARY,"CREATE INDEX idx_media_assets_tenant_status ON media_assets(tenant_id,status)",review_pending
+media_assets,idx_media_assets_tenant_kind,0,c,0,tenant_id ASC COLLATE BINARY;kind ASC COLLATE BINARY;id ASC COLLATE BINARY,"CREATE INDEX idx_media_assets_tenant_kind ON media_assets(tenant_id,kind,id)",review_pending
+media_assets,idx_media_assets_scope_kind,0,c,0,tenant_id ASC COLLATE BINARY;location_id ASC COLLATE BINARY;kind ASC COLLATE BINARY;id ASC COLLATE BINARY,"CREATE INDEX idx_media_assets_scope_kind ON media_assets(tenant_id,location_id,kind,id)",review_pending
+media_assets,sqlite_autoindex_media_assets_2,1,u,0,tenant_id ASC COLLATE BINARY;id ASC COLLATE BINARY,,review_pending
+media_assets,sqlite_autoindex_media_assets_1,1,pk,0,id ASC COLLATE BINARY,,review_pending
+media_placement_flags,idx_media_placement_flags_tenant,0,c,0,tenant_id ASC COLLATE BINARY;excluded ASC COLLATE BINARY,"CREATE INDEX idx_media_placement_flags_tenant
+  ON media_placement_flags (tenant_id, excluded)",review_pending
+media_placement_flags,sqlite_autoindex_media_placement_flags_1,1,pk,0,placement_id ASC COLLATE BINARY,,review_pending
+media_placements,idx_media_placements_upgrade_id,0,c,0,tenant_id ASC COLLATE BINARY;upgrade_id ASC COLLATE BINARY,"CREATE INDEX idx_media_placements_upgrade_id ON media_placements(tenant_id,upgrade_id)",review_pending
+media_placements,idx_media_placements_content_item_id,0,c,0,tenant_id ASC COLLATE BINARY;content_item_id ASC COLLATE BINARY,"CREATE INDEX idx_media_placements_content_item_id ON media_placements(tenant_id,content_item_id)",review_pending
+media_placements,idx_media_placements_activity_id,0,c,0,tenant_id ASC COLLATE BINARY;activity_id ASC COLLATE BINARY,"CREATE INDEX idx_media_placements_activity_id ON media_placements(tenant_id,activity_id)",review_pending
+media_placements,idx_media_placements_policy_id,0,c,0,tenant_id ASC COLLATE BINARY;policy_id ASC COLLATE BINARY,"CREATE INDEX idx_media_placements_policy_id ON media_placements(tenant_id,policy_id)",review_pending
+media_placements,idx_media_placements_event_id,0,c,0,tenant_id ASC COLLATE BINARY;event_id ASC COLLATE BINARY,"CREATE INDEX idx_media_placements_event_id ON media_placements(tenant_id,event_id)",review_pending
+media_placements,idx_media_placements_outlet_id,0,c,0,tenant_id ASC COLLATE BINARY;outlet_id ASC COLLATE BINARY,"CREATE INDEX idx_media_placements_outlet_id ON media_placements(tenant_id,outlet_id)",review_pending
+media_placements,idx_media_placements_amenity_id,0,c,0,tenant_id ASC COLLATE BINARY;amenity_id ASC COLLATE BINARY,"CREATE INDEX idx_media_placements_amenity_id ON media_placements(tenant_id,amenity_id)",review_pending
+media_placements,idx_media_placements_rate_id,0,c,0,tenant_id ASC COLLATE BINARY;rate_id ASC COLLATE BINARY,"CREATE INDEX idx_media_placements_rate_id ON media_placements(tenant_id,rate_id)",review_pending
+media_placements,idx_media_placements_location_id,0,c,0,tenant_id ASC COLLATE BINARY;location_id ASC COLLATE BINARY,"CREATE INDEX idx_media_placements_location_id ON media_placements(tenant_id,location_id)",review_pending
+media_placements,idx_media_placements_building_id,0,c,0,tenant_id ASC COLLATE BINARY;building_id ASC COLLATE BINARY,"CREATE INDEX idx_media_placements_building_id ON media_placements(tenant_id,building_id)",review_pending
+media_placements,idx_media_placements_extra_id,0,c,0,tenant_id ASC COLLATE BINARY;extra_id ASC COLLATE BINARY,"CREATE INDEX idx_media_placements_extra_id ON media_placements(tenant_id,extra_id)",review_pending
+media_placements,idx_media_placements_room_type_id,0,c,0,tenant_id ASC COLLATE BINARY;room_type_id ASC COLLATE BINARY,"CREATE INDEX idx_media_placements_room_type_id ON media_placements(tenant_id,room_type_id)",review_pending
+media_placements,idx_media_placements_asset,0,c,0,tenant_id ASC COLLATE BINARY;media_asset_id ASC COLLATE BINARY,"CREATE INDEX idx_media_placements_asset ON media_placements(tenant_id,media_asset_id)",review_pending
+media_placements,sqlite_autoindex_media_placements_5,1,u,0,tenant_id ASC COLLATE BINARY;target_table ASC COLLATE BINARY;target_id ASC COLLATE BINARY;placement_type ASC COLLATE BINARY;display_order ASC COLLATE BINARY,,review_pending
+media_placements,sqlite_autoindex_media_placements_4,1,u,0,tenant_id ASC COLLATE BINARY;target_table ASC COLLATE BINARY;target_id ASC COLLATE BINARY;placement_type ASC COLLATE BINARY;media_asset_id ASC COLLATE BINARY,,review_pending
+media_placements,sqlite_autoindex_media_placements_3,1,u,0,tenant_id ASC COLLATE BINARY;media_asset_id ASC COLLATE BINARY;id ASC COLLATE BINARY,,review_pending
+media_placements,sqlite_autoindex_media_placements_2,1,u,0,tenant_id ASC COLLATE BINARY;id ASC COLLATE BINARY,,review_pending
+media_placements,sqlite_autoindex_media_placements_1,1,pk,0,id ASC COLLATE BINARY,,review_pending
+media_revisions,idx_media_revisions_media_asset_id_to_version_id,0,c,0,media_asset_id ASC COLLATE BINARY;to_version_id ASC COLLATE BINARY,"CREATE INDEX ""idx_media_revisions_media_asset_id_to_version_id"" ON ""media_revisions"" (""media_asset_id"", ""to_version_id"")",review_pending
+media_revisions,idx_media_revisions_media_asset_id_from_version_id,0,c,0,media_asset_id ASC COLLATE BINARY;from_version_id ASC COLLATE BINARY,"CREATE INDEX ""idx_media_revisions_media_asset_id_from_version_id"" ON ""media_revisions"" (""media_asset_id"", ""from_version_id"")",review_pending
+media_revisions,idx_media_revisions_tenant_action,0,c,0,tenant_id ASC COLLATE BINARY;action ASC COLLATE BINARY;created_at DESC COLLATE BINARY,"CREATE INDEX idx_media_revisions_tenant_action
+  ON media_revisions (tenant_id, action, created_at DESC)",review_pending
+media_revisions,idx_media_revisions_asset,0,c,0,tenant_id ASC COLLATE BINARY;media_asset_id ASC COLLATE BINARY;created_at DESC COLLATE BINARY,"CREATE INDEX idx_media_revisions_asset
+  ON media_revisions (tenant_id, media_asset_id, created_at DESC)",review_pending
+media_revisions,sqlite_autoindex_media_revisions_1,1,pk,0,id ASC COLLATE BINARY,,review_pending
+media_source_references,idx_media_source_references_file,0,c,0,tenant_id ASC COLLATE BINARY;source_file_id ASC COLLATE BINARY,"CREATE INDEX idx_media_source_references_file ON media_source_references(tenant_id,source_file_id)",review_pending
+media_source_references,idx_media_source_references_asset,0,c,0,tenant_id ASC COLLATE BINARY;candidate_media_asset_id ASC COLLATE BINARY,"CREATE INDEX idx_media_source_references_asset ON media_source_references(tenant_id,candidate_media_asset_id)",review_pending
+media_source_references,sqlite_autoindex_media_source_references_1,1,pk,0,tenant_id ASC COLLATE BINARY;source_system ASC COLLATE BINARY;source_collection ASC COLLATE BINARY;source_item_id ASC COLLATE BINARY;source_field ASC COLLATE BINARY;source_ordinal ASC COLLATE BINARY,,review_pending
+media_version_files,sqlite_autoindex_media_version_files_3,1,u,0,tenant_id ASC COLLATE BINARY;media_asset_id ASC COLLATE BINARY;version_id ASC COLLATE BINARY,,review_pending
+media_version_files,sqlite_autoindex_media_version_files_2,1,u,0,tenant_id ASC COLLATE BINARY;delivery_provider ASC COLLATE BINARY;provider_file_id ASC COLLATE BINARY;provider_version ASC COLLATE BINARY,,review_pending
+media_version_files,sqlite_autoindex_media_version_files_1,1,pk,0,version_id ASC COLLATE BINARY,,review_pending
+media_versions,sqlite_autoindex_media_versions_4,1,u,0,tenant_id ASC COLLATE BINARY;media_asset_id ASC COLLATE BINARY;id ASC COLLATE BINARY,,review_pending
+media_versions,sqlite_autoindex_media_versions_3,1,u,0,media_asset_id ASC COLLATE BINARY;id ASC COLLATE BINARY,,review_pending
+media_versions,sqlite_autoindex_media_versions_2,1,u,0,media_asset_id ASC COLLATE BINARY;version ASC COLLATE BINARY,,review_pending
+media_versions,sqlite_autoindex_media_versions_1,1,pk,0,id ASC COLLATE BINARY,,review_pending
+mews_data_collection,sqlite_autoindex_mews_data_collection_3,1,u,0,sort_order ASC COLLATE BINARY,,review_pending
+mews_data_collection,sqlite_autoindex_mews_data_collection_2,1,u,0,name ASC COLLATE BINARY,,review_pending
+mews_data_collection,sqlite_autoindex_mews_data_collection_1,1,pk,0,id ASC COLLATE BINARY,,review_pending
+mews_mappings,idx_mews_mappings_lookup,0,c,0,tenant_id ASC COLLATE BINARY;location_id ASC COLLATE BINARY;type ASC COLLATE BINARY;mapping_status ASC COLLATE BINARY,"CREATE INDEX idx_mews_mappings_lookup ON mews_mappings(tenant_id,location_id,type,mapping_status)",review_pending
+mews_mappings,idx_mews_mappings_internal,0,c,0,tenant_id ASC COLLATE BINARY;location_id ASC COLLATE BINARY;type ASC COLLATE BINARY;internal_id ASC COLLATE BINARY,"CREATE INDEX idx_mews_mappings_internal ON mews_mappings(tenant_id,location_id,type,internal_id)",review_pending
+mews_mappings,sqlite_autoindex_mews_mappings_2,1,u,0,tenant_id ASC COLLATE BINARY;location_id ASC COLLATE BINARY;type ASC COLLATE BINARY;mews_id ASC COLLATE BINARY,,review_pending
+mews_mappings,sqlite_autoindex_mews_mappings_1,1,pk,0,id ASC COLLATE BINARY,,review_pending
+mews_reference_sync,idx_mews_reference_sync_type,0,c,0,tenant_id ASC COLLATE BINARY;reference_type ASC COLLATE BINARY;reference_id ASC COLLATE BINARY,"CREATE INDEX idx_mews_reference_sync_type
+  ON mews_reference_sync (tenant_id, reference_type, reference_id)",review_pending
+mews_reference_sync,sqlite_autoindex_mews_reference_sync_2,1,u,0,tenant_id ASC COLLATE BINARY;reference_type ASC COLLATE BINARY;reference_id ASC COLLATE BINARY,,review_pending
+mews_reference_sync,sqlite_autoindex_mews_reference_sync_1,1,pk,0,id ASC COLLATE BINARY,,review_pending
+outlet_types,sqlite_autoindex_outlet_types_1,1,pk,0,tenant_id ASC COLLATE BINARY;id ASC COLLATE BINARY,,review_pending
+outlets,idx_outlets_tenant_id_location_id_id,1,c,0,tenant_id ASC COLLATE BINARY;location_id ASC COLLATE BINARY;id ASC COLLATE BINARY,"CREATE UNIQUE INDEX ""idx_outlets_tenant_id_location_id_id"" ON ""outlets""(""tenant_id"",""location_id"",""id"")",review_pending
+outlets,idx_outlets_tenant_id_id,1,c,0,tenant_id ASC COLLATE BINARY;id ASC COLLATE BINARY,"CREATE UNIQUE INDEX ""idx_outlets_tenant_id_id"" ON ""outlets""(""tenant_id"",""id"")",review_pending
+outlets,sqlite_autoindex_outlets_1,1,pk,0,id ASC COLLATE BINARY,,review_pending
+parity_reports,idx_parity_reports_collection,0,c,0,tenant_id ASC COLLATE BINARY;collection ASC COLLATE BINARY;created_at DESC COLLATE BINARY,"CREATE INDEX idx_parity_reports_collection
+  ON parity_reports (tenant_id, collection, created_at DESC)",review_pending
+parity_reports,sqlite_autoindex_parity_reports_1,1,pk,0,id ASC COLLATE BINARY,,review_pending
+photo_hotspot_deletions,idx_photo_hotspot_deletions_tenant_id_media_asset_id_mapping_id,0,c,0,tenant_id ASC COLLATE BINARY;media_asset_id ASC COLLATE BINARY;mapping_id ASC COLLATE BINARY,"CREATE INDEX ""idx_photo_hotspot_deletions_tenant_id_media_asset_id_mapping_id"" ON ""photo_hotspot_deletions"" (""tenant_id"", ""media_asset_id"", ""mapping_id"")",review_pending
+photo_hotspot_deletions,idx_photo_hotspot_deletions_tenant_asset,0,c,0,tenant_id ASC COLLATE BINARY;media_asset_id ASC COLLATE BINARY,"CREATE INDEX idx_photo_hotspot_deletions_tenant_asset
+  ON photo_hotspot_deletions (tenant_id, media_asset_id)",review_pending
+photo_hotspot_deletions,sqlite_autoindex_photo_hotspot_deletions_1,1,pk,0,mapping_id ASC COLLATE BINARY,,review_pending
+photo_hotspot_drafts,idx_photo_hotspot_drafts_tenant_id_media_asset_id_mapping_id,0,c,0,tenant_id ASC COLLATE BINARY;media_asset_id ASC COLLATE BINARY;mapping_id ASC COLLATE BINARY,"CREATE INDEX ""idx_photo_hotspot_drafts_tenant_id_media_asset_id_mapping_id"" ON ""photo_hotspot_drafts"" (""tenant_id"", ""media_asset_id"", ""mapping_id"")",review_pending
+photo_hotspot_drafts,idx_photo_hotspot_drafts_tenant_asset,0,c,0,tenant_id ASC COLLATE BINARY;media_asset_id ASC COLLATE BINARY,"CREATE INDEX idx_photo_hotspot_drafts_tenant_asset
+  ON photo_hotspot_drafts (tenant_id, media_asset_id)",review_pending
+photo_hotspot_drafts,sqlite_autoindex_photo_hotspot_drafts_1,1,pk,0,mapping_id ASC COLLATE BINARY,,review_pending
+photo_hotspot_import_queue,idx_photo_hotspot_import_queue_asset,0,c,0,tenant_id ASC COLLATE BINARY;candidate_media_asset_id ASC COLLATE BINARY,"CREATE INDEX idx_photo_hotspot_import_queue_asset ON photo_hotspot_import_queue(tenant_id,candidate_media_asset_id)",review_pending
+photo_hotspot_import_queue,sqlite_autoindex_photo_hotspot_import_queue_1,1,pk,0,tenant_id ASC COLLATE BINARY;source_id ASC COLLATE BINARY,,review_pending
+photo_hotspot_mapping_revisions,idx_photo_hotspot_mapping_revisions_media_asset_id_to_version_id,0,c,0,media_asset_id ASC COLLATE BINARY;to_version_id ASC COLLATE BINARY,"CREATE INDEX ""idx_photo_hotspot_mapping_revisions_media_asset_id_to_version_id"" ON ""photo_hotspot_mapping_revisions"" (""media_asset_id"", ""to_version_id"")",review_pending
+photo_hotspot_mapping_revisions,idx_photo_hotspot_mapping_revisions_media_asset_id_from_version_id,0,c,0,media_asset_id ASC COLLATE BINARY;from_version_id ASC COLLATE BINARY,"CREATE INDEX ""idx_photo_hotspot_mapping_revisions_media_asset_id_from_version_id"" ON ""photo_hotspot_mapping_revisions"" (""media_asset_id"", ""from_version_id"")",review_pending
+photo_hotspot_mapping_revisions,idx_photo_hotspot_mapping_revisions_tenant_id_media_asset_id_mapping_id,0,c,0,tenant_id ASC COLLATE BINARY;media_asset_id ASC COLLATE BINARY;mapping_id ASC COLLATE BINARY,"CREATE INDEX ""idx_photo_hotspot_mapping_revisions_tenant_id_media_asset_id_mapping_id"" ON ""photo_hotspot_mapping_revisions"" (""tenant_id"", ""media_asset_id"", ""mapping_id"")",review_pending
+photo_hotspot_mapping_revisions,idx_photo_hotspot_mapping_revisions_mapping,0,c,0,tenant_id ASC COLLATE BINARY;mapping_id ASC COLLATE BINARY;created_at DESC COLLATE BINARY,"CREATE INDEX idx_photo_hotspot_mapping_revisions_mapping
+  ON photo_hotspot_mapping_revisions (tenant_id, mapping_id, created_at DESC)",review_pending
+photo_hotspot_mapping_revisions,idx_photo_hotspot_mapping_revisions_asset,0,c,0,tenant_id ASC COLLATE BINARY;media_asset_id ASC COLLATE BINARY;to_version_id ASC COLLATE BINARY,"CREATE INDEX idx_photo_hotspot_mapping_revisions_asset
+  ON photo_hotspot_mapping_revisions (tenant_id, media_asset_id, to_version_id)",review_pending
+photo_hotspot_mapping_revisions,sqlite_autoindex_photo_hotspot_mapping_revisions_1,1,pk,0,id ASC COLLATE BINARY,,review_pending
+photo_hotspot_mappings,idx_photo_hotspot_mappings_media_asset_id_source_version_id,0,c,0,media_asset_id ASC COLLATE BINARY;source_version_id ASC COLLATE BINARY,"CREATE INDEX ""idx_photo_hotspot_mappings_media_asset_id_source_version_id"" ON ""photo_hotspot_mappings"" (""media_asset_id"", ""source_version_id"")",review_pending
+photo_hotspot_mappings,idx_photo_hotspot_mappings_tenant_id_derived_from,0,c,0,tenant_id ASC COLLATE BINARY;derived_from ASC COLLATE BINARY,"CREATE INDEX ""idx_photo_hotspot_mappings_tenant_id_derived_from"" ON ""photo_hotspot_mappings"" (""tenant_id"", ""derived_from"")",review_pending
+photo_hotspot_mappings,idx_photo_hotspot_mappings_tenant_id_media_asset_id_id,1,c,0,tenant_id ASC COLLATE BINARY;media_asset_id ASC COLLATE BINARY;id ASC COLLATE BINARY,"CREATE UNIQUE INDEX ""idx_photo_hotspot_mappings_tenant_id_media_asset_id_id"" ON ""photo_hotspot_mappings"" (""tenant_id"", ""media_asset_id"", ""id"")",review_pending
+photo_hotspot_mappings,idx_photo_hotspot_mappings_tenant_review,0,c,0,tenant_id ASC COLLATE BINARY;review_state ASC COLLATE BINARY;status ASC COLLATE BINARY,"CREATE INDEX idx_photo_hotspot_mappings_tenant_review
+  ON photo_hotspot_mappings (tenant_id, review_state, status)",review_pending
+photo_hotspot_mappings,idx_photo_hotspot_mappings_tenant_media,0,c,0,tenant_id ASC COLLATE BINARY;media_asset_id ASC COLLATE BINARY;placement_id ASC COLLATE BINARY;status ASC COLLATE BINARY;display_order ASC COLLATE BINARY,"CREATE INDEX idx_photo_hotspot_mappings_tenant_media
+  ON photo_hotspot_mappings (tenant_id, media_asset_id, placement_id, status, display_order)",review_pending
+photo_hotspot_mappings,idx_photo_hotspot_mappings_tenant_id,1,c,0,tenant_id ASC COLLATE BINARY;id ASC COLLATE BINARY,"CREATE UNIQUE INDEX idx_photo_hotspot_mappings_tenant_id
+  ON photo_hotspot_mappings (tenant_id, id)",review_pending
+photo_hotspot_mappings,idx_photo_hotspot_mappings_tenant_amenity,0,c,0,tenant_id ASC COLLATE BINARY;amenity_id ASC COLLATE BINARY,"CREATE INDEX idx_photo_hotspot_mappings_tenant_amenity
+  ON photo_hotspot_mappings (tenant_id, amenity_id)",review_pending
+photo_hotspot_mappings,idx_photo_hotspot_mappings_duplicate,0,c,0,tenant_id ASC COLLATE BINARY;duplicate_of ASC COLLATE BINARY,"CREATE INDEX idx_photo_hotspot_mappings_duplicate
+  ON photo_hotspot_mappings (tenant_id, duplicate_of)",review_pending
+photo_hotspot_mappings,sqlite_autoindex_photo_hotspot_mappings_1,1,pk,0,id ASC COLLATE BINARY,,review_pending
+policies,idx_policies_icon,0,c,0,tenant_id ASC COLLATE BINARY;icon_id ASC COLLATE BINARY,"CREATE INDEX idx_policies_icon ON policies(tenant_id,icon_id)",review_pending
+policies,idx_policies_type,0,c,0,tenant_id ASC COLLATE BINARY;type_id ASC COLLATE BINARY;active ASC COLLATE BINARY;sort_order ASC COLLATE BINARY,"CREATE INDEX idx_policies_type ON policies(tenant_id,type_id,active,sort_order)",review_pending
+policies,idx_policies_tenant_slug,0,c,0,tenant_id ASC COLLATE BINARY;slug ASC COLLATE BINARY,"CREATE INDEX idx_policies_tenant_slug ON policies(tenant_id,slug)",review_pending
+policies,sqlite_autoindex_policies_3,1,u,0,tenant_id ASC COLLATE BINARY;id ASC COLLATE BINARY;type_id ASC COLLATE BINARY,,review_pending
+policies,sqlite_autoindex_policies_2,1,u,0,tenant_id ASC COLLATE BINARY;id ASC COLLATE BINARY,,review_pending
+policies,sqlite_autoindex_policies_1,1,pk,0,id ASC COLLATE BINARY,,review_pending
+policy_assignments,idx_policy_assignments_rate_lookup,0,c,0,tenant_id ASC COLLATE BINARY;rate_id ASC COLLATE BINARY;enabled ASC COLLATE BINARY;override_priority DESC COLLATE BINARY;display_order ASC COLLATE BINARY,"CREATE INDEX idx_policy_assignments_rate_lookup ON policy_assignments(tenant_id,rate_id,enabled,override_priority DESC,display_order)",review_pending
+policy_assignments,idx_policy_assignments_room,0,c,0,tenant_id ASC COLLATE BINARY;room_type_id ASC COLLATE BINARY;enabled ASC COLLATE BINARY;override_priority DESC COLLATE BINARY;display_order ASC COLLATE BINARY,"CREATE INDEX idx_policy_assignments_room ON policy_assignments(tenant_id,room_type_id,enabled,override_priority DESC,display_order)",review_pending
+policy_assignments,idx_policy_assignments_location,0,c,0,tenant_id ASC COLLATE BINARY;location_id ASC COLLATE BINARY;enabled ASC COLLATE BINARY;override_priority DESC COLLATE BINARY;display_order ASC COLLATE BINARY,"CREATE INDEX idx_policy_assignments_location ON policy_assignments(tenant_id,location_id,enabled,override_priority DESC,display_order)",review_pending
+policy_assignments,idx_policy_assignments_policy,0,c,0,tenant_id ASC COLLATE BINARY;policy_id ASC COLLATE BINARY;policy_type_id ASC COLLATE BINARY,"CREATE INDEX idx_policy_assignments_policy ON policy_assignments(tenant_id,policy_id,policy_type_id)",review_pending
+policy_assignments,idx_policy_assignments_rate,1,c,1,tenant_id ASC COLLATE BINARY;policy_id ASC COLLATE BINARY;rate_id ASC COLLATE BINARY,"CREATE UNIQUE INDEX idx_policy_assignments_rate ON policy_assignments(tenant_id,policy_id,rate_id) WHERE rate_id IS NOT NULL",review_pending
+policy_assignments,idx_policy_assignments_room_type,1,c,1,tenant_id ASC COLLATE BINARY;policy_id ASC COLLATE BINARY;room_type_id ASC COLLATE BINARY,"CREATE UNIQUE INDEX idx_policy_assignments_room_type ON policy_assignments(tenant_id,policy_id,room_type_id) WHERE room_type_id IS NOT NULL",review_pending
+policy_assignments,idx_policy_assignments_property,1,c,1,tenant_id ASC COLLATE BINARY;policy_id ASC COLLATE BINARY;location_id ASC COLLATE BINARY,"CREATE UNIQUE INDEX idx_policy_assignments_property ON policy_assignments(tenant_id,policy_id,location_id) WHERE location_id IS NOT NULL",review_pending
+policy_assignments,idx_policy_assignments_global,1,c,1,tenant_id ASC COLLATE BINARY;policy_id ASC COLLATE BINARY,"CREATE UNIQUE INDEX idx_policy_assignments_global ON policy_assignments(tenant_id,policy_id) WHERE is_global=1",review_pending
+policy_assignments,sqlite_autoindex_policy_assignments_1,1,pk,0,id ASC COLLATE BINARY,,review_pending
+policy_availability_locations,idx_policy_availability_locations_location,0,c,0,tenant_id ASC COLLATE BINARY;location_id ASC COLLATE BINARY,"CREATE INDEX idx_policy_availability_locations_location ON policy_availability_locations(tenant_id,location_id)",review_pending
+policy_availability_locations,sqlite_autoindex_policy_availability_locations_1,1,pk,0,tenant_id ASC COLLATE BINARY;policy_id ASC COLLATE BINARY;location_id ASC COLLATE BINARY,,review_pending
+policy_timeline,sqlite_autoindex_policy_timeline_3,1,u,0,sort_order ASC COLLATE BINARY,,review_pending
+policy_timeline,sqlite_autoindex_policy_timeline_2,1,u,0,name ASC COLLATE BINARY,,review_pending
+policy_timeline,sqlite_autoindex_policy_timeline_1,1,pk,0,id ASC COLLATE BINARY,,review_pending
+policy_types,sqlite_autoindex_policy_types_1,1,pk,0,tenant_id ASC COLLATE BINARY;id ASC COLLATE BINARY,,review_pending
+published_snapshots,idx_published_snapshots_lookup,0,c,0,tenant_id ASC COLLATE BINARY;location_id ASC COLLATE BINARY;collection ASC COLLATE BINARY;created_at DESC COLLATE BINARY,"CREATE INDEX idx_published_snapshots_lookup
+  ON published_snapshots (tenant_id, location_id, collection, created_at DESC)",review_pending
+published_snapshots,sqlite_autoindex_published_snapshots_1,1,pk,0,tenant_id ASC COLLATE BINARY;location_id ASC COLLATE BINARY;collection ASC COLLATE BINARY;version ASC COLLATE BINARY,,review_pending
+rate_card_configuration,sqlite_autoindex_rate_card_configuration_1,1,pk,0,tenant_id ASC COLLATE BINARY;rate_id ASC COLLATE BINARY,,review_pending
+rate_card_themes,idx_rate_card_themes_default,1,c,1,tenant_id ASC COLLATE BINARY,CREATE UNIQUE INDEX idx_rate_card_themes_default ON rate_card_themes(tenant_id) WHERE is_default_theme=1,review_pending
+rate_card_themes,sqlite_autoindex_rate_card_themes_2,1,u,0,tenant_id ASC COLLATE BINARY;id ASC COLLATE BINARY,,review_pending
+rate_card_themes,sqlite_autoindex_rate_card_themes_1,1,pk,0,id ASC COLLATE BINARY,,review_pending
+rate_geo_targets,idx_rate_geo_targets_setting,0,c,0,tenant_id ASC COLLATE BINARY;app_setting_id ASC COLLATE BINARY,"CREATE INDEX idx_rate_geo_targets_setting ON rate_geo_targets(tenant_id,app_setting_id)",review_pending
+rate_geo_targets,sqlite_autoindex_rate_geo_targets_1,1,pk,0,tenant_id ASC COLLATE BINARY;slug_name ASC COLLATE BINARY,,review_pending
+rates,idx_rates_tenant_id_location_id,0,c,0,tenant_id ASC COLLATE BINARY;location_id ASC COLLATE BINARY,"CREATE INDEX ""idx_rates_tenant_id_location_id"" ON ""rates"" (""tenant_id"", ""location_id"")",review_pending
+rates,idx_rates_tenant_id,1,c,0,tenant_id ASC COLLATE BINARY;id ASC COLLATE BINARY,"CREATE UNIQUE INDEX idx_rates_tenant_id ON ""rates"" (tenant_id, id)",review_pending
+rates,sqlite_autoindex_rates_1,1,pk,0,id ASC COLLATE BINARY,,review_pending
+recovery_campaigns,sqlite_autoindex_recovery_campaigns_1,1,pk,0,id ASC COLLATE BINARY,,review_pending
+review_sources,sqlite_autoindex_review_sources_2,1,u,0,tenant_id ASC COLLATE BINARY;name ASC COLLATE BINARY,,review_pending
+review_sources,sqlite_autoindex_review_sources_1,1,pk,0,tenant_id ASC COLLATE BINARY;id ASC COLLATE BINARY,,review_pending
+room_classes,sqlite_autoindex_room_classes_2,1,u,0,tenant_id ASC COLLATE BINARY;name ASC COLLATE BINARY,,review_pending
+room_classes,sqlite_autoindex_room_classes_1,1,pk,0,tenant_id ASC COLLATE BINARY;id ASC COLLATE BINARY,,review_pending
+room_components,idx_room_components_component,0,c,0,tenant_id ASC COLLATE BINARY;location_id ASC COLLATE BINARY;component_room_id ASC COLLATE BINARY,"CREATE INDEX idx_room_components_component ON room_components(tenant_id,location_id,component_room_id)",review_pending
+room_components,sqlite_autoindex_room_components_1,1,pk,0,tenant_id ASC COLLATE BINARY;location_id ASC COLLATE BINARY;room_id ASC COLLATE BINARY;component_room_id ASC COLLATE BINARY,,review_pending
+room_match_features,sqlite_autoindex_room_match_features_1,1,pk,0,tenant_id ASC COLLATE BINARY;room_type_id ASC COLLATE BINARY;feature_key ASC COLLATE BINARY,,review_pending
+room_match_interest_scores,sqlite_autoindex_room_match_interest_scores_1,1,pk,0,tenant_id ASC COLLATE BINARY;room_type_id ASC COLLATE BINARY;interest_id ASC COLLATE BINARY,,review_pending
+room_match_party_scores,sqlite_autoindex_room_match_party_scores_1,1,pk,0,tenant_id ASC COLLATE BINARY;room_type_id ASC COLLATE BINARY;party_type ASC COLLATE BINARY,,review_pending
+room_match_profiles,sqlite_autoindex_room_match_profiles_2,1,u,0,tenant_id ASC COLLATE BINARY;profile_key ASC COLLATE BINARY,,review_pending
+room_match_profiles,sqlite_autoindex_room_match_profiles_1,1,pk,0,tenant_id ASC COLLATE BINARY;room_type_id ASC COLLATE BINARY,,review_pending
+room_type_amenities,idx_room_type_amenities_tenant_id_room_type_id,0,c,0,tenant_id ASC COLLATE BINARY;room_type_id ASC COLLATE BINARY,"CREATE INDEX ""idx_room_type_amenities_tenant_id_room_type_id"" ON ""room_type_amenities"" (""tenant_id"", ""room_type_id"")",review_pending
+room_type_amenities,idx_room_type_amenities_tenant_id_amenity_id,0,c,0,tenant_id ASC COLLATE BINARY;amenity_id ASC COLLATE BINARY,"CREATE INDEX ""idx_room_type_amenities_tenant_id_amenity_id"" ON ""room_type_amenities"" (""tenant_id"", ""amenity_id"")",review_pending
+room_type_amenities,idx_room_type_amenities_room_order,0,c,0,room_type_id ASC COLLATE BINARY;display_order ASC COLLATE BINARY,"CREATE INDEX idx_room_type_amenities_room_order
+  ON room_type_amenities (room_type_id, display_order)",review_pending
+room_type_amenities,idx_room_type_amenities_amenities_features,0,c,0,amenity_id ASC COLLATE BINARY,"CREATE INDEX [idx_room_type_amenities_amenities_features]
+ON [room_type_amenities] (
+  [amenity_id] ASC
+)",review_pending
+room_type_amenities,sqlite_autoindex_room_type_amenities_1,1,pk,0,room_type_id ASC COLLATE BINARY;amenity_id ASC COLLATE BINARY,,review_pending
+room_type_bed_configurations,sqlite_autoindex_room_type_bed_configurations_1,1,pk,0,tenant_id ASC COLLATE BINARY;room_type_id ASC COLLATE BINARY,,review_pending
+room_type_beds,idx_room_type_beds_by_type,0,c,0,tenant_id ASC COLLATE BINARY;bed_type_id ASC COLLATE BINARY;room_type_id ASC COLLATE BINARY,"CREATE INDEX idx_room_type_beds_by_type
+  ON room_type_beds (tenant_id, bed_type_id, room_type_id)",review_pending
+room_type_beds,sqlite_autoindex_room_type_beds_1,1,pk,0,tenant_id ASC COLLATE BINARY;room_type_id ASC COLLATE BINARY;bed_type_id ASC COLLATE BINARY,,review_pending
+room_type_classes,sqlite_autoindex_room_type_classes_1,1,pk,0,tenant_id ASC COLLATE BINARY;room_type_id ASC COLLATE BINARY,,review_pending
+room_type_group_buildings,sqlite_autoindex_room_type_group_buildings_1,1,pk,0,tenant_id ASC COLLATE BINARY;location_id ASC COLLATE BINARY;group_id ASC COLLATE BINARY;building_id ASC COLLATE BINARY,,review_pending
+room_type_group_memberships,idx_room_type_group_memberships_group,0,c,0,tenant_id ASC COLLATE BINARY;location_id ASC COLLATE BINARY;group_id ASC COLLATE BINARY,"CREATE INDEX idx_room_type_group_memberships_group ON room_type_group_memberships(tenant_id,location_id,group_id)",review_pending
+room_type_group_memberships,sqlite_autoindex_room_type_group_memberships_1,1,pk,0,tenant_id ASC COLLATE BINARY;location_id ASC COLLATE BINARY;room_type_id ASC COLLATE BINARY,,review_pending
+room_type_groups,sqlite_autoindex_room_type_groups_1,1,pk,0,tenant_id ASC COLLATE BINARY;location_id ASC COLLATE BINARY;id ASC COLLATE BINARY,,review_pending
+room_type_name_aliases,sqlite_autoindex_room_type_name_aliases_1,1,pk,0,tenant_id ASC COLLATE BINARY;room_type_id ASC COLLATE BINARY;alias ASC COLLATE BINARY,,review_pending
+room_type_publications,idx_room_type_publications_status,0,c,0,tenant_id ASC COLLATE BINARY;status ASC COLLATE BINARY,"CREATE INDEX idx_room_type_publications_status
+  ON ""room_type_publications"" (tenant_id, status)",review_pending
+room_type_publications,sqlite_autoindex_room_type_publications_1,1,pk,0,tenant_id ASC COLLATE BINARY;room_type_id ASC COLLATE BINARY,,review_pending
+room_type_reviews,idx_room_type_reviews_room,0,c,0,tenant_id ASC COLLATE BINARY;room_type_id ASC COLLATE BINARY,"CREATE INDEX idx_room_type_reviews_room
+  ON room_type_reviews (tenant_id,room_type_id)",review_pending
+room_type_reviews,sqlite_autoindex_room_type_reviews_1,1,pk,0,id ASC COLLATE BINARY,,review_pending
+room_type_source_metadata,sqlite_autoindex_room_type_source_metadata_1,1,pk,0,tenant_id ASC COLLATE BINARY;room_type_id ASC COLLATE BINARY;source_system ASC COLLATE BINARY,,review_pending
+room_types,idx_room_types_tenant_id_location_id_building_id,0,c,0,tenant_id ASC COLLATE BINARY;location_id ASC COLLATE BINARY;building_id ASC COLLATE BINARY,"CREATE INDEX ""idx_room_types_tenant_id_location_id_building_id"" ON ""room_types"" (""tenant_id"", ""location_id"", ""building_id"")",review_pending
+room_types,idx_room_types_tenant_location_id,1,c,0,tenant_id ASC COLLATE BINARY;location_id ASC COLLATE BINARY;id ASC COLLATE BINARY,"CREATE UNIQUE INDEX idx_room_types_tenant_location_id ON room_types(tenant_id,location_id,id)",review_pending
+room_types,idx_room_types_tenant_id,1,c,0,tenant_id ASC COLLATE BINARY;id ASC COLLATE BINARY,"CREATE UNIQUE INDEX idx_room_types_tenant_id
+  ON ""room_types"" (tenant_id, id)",review_pending
+room_types,idx_room_types_scope_sort,0,c,0,tenant_id ASC COLLATE BINARY;location_id ASC COLLATE BINARY;sort_order ASC COLLATE BINARY;id ASC COLLATE BINARY,"CREATE INDEX idx_room_types_scope_sort
+  ON ""room_types"" (tenant_id, location_id, sort_order, id)",review_pending
+room_types,sqlite_autoindex_room_types_1,1,pk,0,id ASC COLLATE BINARY,,review_pending
+rooms,idx_rooms_room_type,0,c,0,tenant_id ASC COLLATE BINARY;location_id ASC COLLATE BINARY;room_type_id ASC COLLATE BINARY,"CREATE INDEX idx_rooms_room_type ON rooms(tenant_id,location_id,room_type_id)",review_pending
+rooms,sqlite_autoindex_rooms_2,1,u,0,tenant_id ASC COLLATE BINARY;location_id ASC COLLATE BINARY;mews_resource_id ASC COLLATE BINARY,,review_pending
+rooms,sqlite_autoindex_rooms_1,1,pk,0,tenant_id ASC COLLATE BINARY;location_id ASC COLLATE BINARY;id ASC COLLATE BINARY,,review_pending
+saved_room_matches,sqlite_autoindex_saved_room_matches_1,1,pk,0,id ASC COLLATE BINARY,,review_pending
+schema_fields,idx_schema_fields_display_order,0,c,0,tenant_id ASC COLLATE BINARY;table_name ASC COLLATE BINARY;sort_order ASC COLLATE BINARY;field_name ASC COLLATE BINARY,"CREATE INDEX idx_schema_fields_display_order
+  ON schema_fields (tenant_id, table_name, sort_order, field_name)",review_pending
+schema_fields,sqlite_autoindex_schema_fields_1,1,pk,0,tenant_id ASC COLLATE BINARY;table_name ASC COLLATE BINARY;field_name ASC COLLATE BINARY,,review_pending
+schema_tables,sqlite_autoindex_schema_tables_1,1,pk,0,tenant_id ASC COLLATE BINARY;table_name ASC COLLATE BINARY,,review_pending
+snapshot_pointers,idx_snapshot_pointers_tenant_id_location_id_collection_previous_version,0,c,0,tenant_id ASC COLLATE BINARY;location_id ASC COLLATE BINARY;collection ASC COLLATE BINARY;previous_version ASC COLLATE BINARY,"CREATE INDEX ""idx_snapshot_pointers_tenant_id_location_id_collection_previous_version"" ON ""snapshot_pointers"" (""tenant_id"", ""location_id"", ""collection"", ""previous_version"")",review_pending
+snapshot_pointers,idx_snapshot_pointers_tenant_id_location_id_collection_current_version,0,c,0,tenant_id ASC COLLATE BINARY;location_id ASC COLLATE BINARY;collection ASC COLLATE BINARY;current_version ASC COLLATE BINARY,"CREATE INDEX ""idx_snapshot_pointers_tenant_id_location_id_collection_current_version"" ON ""snapshot_pointers"" (""tenant_id"", ""location_id"", ""collection"", ""current_version"")",review_pending
+snapshot_pointers,sqlite_autoindex_snapshot_pointers_1,1,pk,0,tenant_id ASC COLLATE BINARY;location_id ASC COLLATE BINARY;collection ASC COLLATE BINARY,,review_pending
+tenants,sqlite_autoindex_tenants_2,1,u,0,slug ASC COLLATE BINARY,,review_pending
+tenants,sqlite_autoindex_tenants_1,1,pk,0,id ASC COLLATE BINARY,,review_pending
+upgrades,idx_upgrades_tenant_id_id,1,c,0,tenant_id ASC COLLATE BINARY;id ASC COLLATE BINARY,"CREATE UNIQUE INDEX ""idx_upgrades_tenant_id_id"" ON ""upgrades""(""tenant_id"",""id"")",review_pending
+upgrades,idx_upgrades_tenant_id_location_id,0,c,0,tenant_id ASC COLLATE BINARY;location_id ASC COLLATE BINARY,"CREATE INDEX ""idx_upgrades_tenant_id_location_id"" ON ""upgrades"" (""tenant_id"", ""location_id"")",review_pending
+upgrades,idx_upgrades_tenant_id_media_asset_id,0,c,0,tenant_id ASC COLLATE BINARY;media_asset_id ASC COLLATE BINARY,"CREATE INDEX ""idx_upgrades_tenant_id_media_asset_id"" ON ""upgrades"" (""tenant_id"", ""media_asset_id"")",review_pending
+upgrades,idx_upgrades_tenant_status_created,0,c,0,tenant_id ASC COLLATE BINARY;status ASC COLLATE BINARY;created_at ASC COLLATE BINARY,"CREATE INDEX idx_upgrades_tenant_status_created
+  ON upgrades (tenant_id, status, created_at)",review_pending
+upgrades,sqlite_autoindex_upgrades_1,1,pk,0,id ASC COLLATE BINARY,,review_pending
+user_locations,idx_user_locations_location,0,c,0,tenant_id ASC COLLATE BINARY;location_id ASC COLLATE BINARY;user_id ASC COLLATE BINARY,"CREATE INDEX idx_user_locations_location ON user_locations(tenant_id,location_id,user_id)",review_pending
+user_locations,sqlite_autoindex_user_locations_1,1,pk,0,tenant_id ASC COLLATE BINARY;user_id ASC COLLATE BINARY;location_id ASC COLLATE BINARY,,review_pending
+users,idx_users_tenant_status_role,0,c,0,tenant_id ASC COLLATE BINARY;status ASC COLLATE BINARY;role ASC COLLATE BINARY;email ASC COLLATE NOCASE,"CREATE INDEX idx_users_tenant_status_role ON users(tenant_id,status,role,email)",review_pending
+users,sqlite_autoindex_users_4,1,u,0,tenant_id ASC COLLATE BINARY;email ASC COLLATE NOCASE,,review_pending
+users,sqlite_autoindex_users_3,1,u,0,tenant_id ASC COLLATE BINARY;auth_provider ASC COLLATE BINARY;external_subject ASC COLLATE BINARY,,review_pending
+users,sqlite_autoindex_users_2,1,u,0,tenant_id ASC COLLATE BINARY;id ASC COLLATE BINARY,,review_pending
+users,sqlite_autoindex_users_1,1,pk,0,id ASC COLLATE BINARY,,review_pending

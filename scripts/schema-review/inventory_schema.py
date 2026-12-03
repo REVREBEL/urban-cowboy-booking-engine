@@ -48,7 +48,8 @@ new = {
 }
 source = defaultdict(list)
 for r in load('source-field-accountability.csv'):
-    source[r['target'].split(':')[0]].append(f"{r['collection']}.{r['source_field']} [{r['status']}]")
+    for target in r['target'].split(';'):
+        if target: source[target.split(':')[0]].append(f"{r['collection']}.{r['source_field']} [{r['status']}]")
 
 tables = []; columns = []; fks = []; indexes = []; triggers = []
 objects = db.execute("SELECT type,name,tbl_name,sql FROM sqlite_schema ORDER BY type,name").fetchall()

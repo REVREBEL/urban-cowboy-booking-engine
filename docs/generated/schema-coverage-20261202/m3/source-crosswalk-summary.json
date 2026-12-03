@@ -1,0 +1,16 @@
+{
+  "fields": 322,
+  "status_counts": {
+    "value_verified": 235,
+    "metadata_retention_decision": 34,
+    "source_archived_domain_decision": 1,
+    "publication_state_difference": 2,
+    "configuration_difference": 2,
+    "source_empty_scope_decision": 9,
+    "intentional_mews_authority": 1,
+    "source_staged": 35,
+    "policy_conflict_preserved": 1,
+    "empty_source_field": 2
+  },
+  "all_physical_targets_exist": true
+}

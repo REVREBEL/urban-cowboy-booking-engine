@@ -1,0 +1,125 @@
+{
+  "alias_conflicts": 9,
+  "alias_conflict_claims": 18,
+  "source_identity_matches_before": 215,
+  "source_identity_matches_after": 206,
+  "hotspot_identity_matches_before": 177,
+  "hotspot_identity_matches_after": 177,
+  "media_assets": 131,
+  "media_versions": 131,
+  "extra_versions_added": 9,
+  "alternate_asset_urls_preserved": 9,
+  "media_placements": 165,
+  "event_records": 8,
+  "event_recurrence_weekdays": 4,
+  "event_source_proofs": [
+    {
+      "id": "6abe646235f0a4e4952b2971",
+      "source_anchor": "2026-12-31T13:30:00.000Z",
+      "source_recurrence_end": null,
+      "local_start_date": "2026-12-31",
+      "local_time": "08:30",
+      "until_local_date": null,
+      "recurrence_type": "one_time",
+      "weekdays": [],
+      "venue_outlet_id": "6abd3b53ce8fc8aa2a71c282"
+    },
+    {
+      "id": "6abe63c112dd81af179bee8e",
+      "source_anchor": "2026-11-13T13:43:00.000Z",
+      "source_recurrence_end": null,
+      "local_start_date": "2026-11-13",
+      "local_time": "08:43",
+      "until_local_date": null,
+      "recurrence_type": "one_time",
+      "weekdays": [],
+      "venue_outlet_id": "6abd3c4be1b90d342b55ec9b"
+    },
+    {
+      "id": "6abe636f7cce3058cc2b10c4",
+      "source_anchor": "2027-01-14T13:30:00.000Z",
+      "source_recurrence_end": null,
+      "local_start_date": "2027-01-14",
+      "local_time": "08:30",
+      "until_local_date": null,
+      "recurrence_type": "one_time",
+      "weekdays": [],
+      "venue_outlet_id": "6abd3b53ce8fc8aa2a71c282"
+    },
+    {
+      "id": "6abe630cb8d821676cbd1b55",
+      "source_anchor": "2027-02-01T13:40:00.000Z",
+      "source_recurrence_end": "2027-03-31T13:40:00.000Z",
+      "local_start_date": "2027-02-01",
+      "local_time": "08:40",
+      "until_local_date": "2027-03-31",
+      "recurrence_type": "weekly",
+      "weekdays": [
+        6
+      ],
+      "venue_outlet_id": "6abd3c4be1b90d342b55ec9b"
+    },
+    {
+      "id": "6abe622badfbe31876583843",
+      "source_anchor": "2026-11-05T13:30:00.000Z",
+      "source_recurrence_end": "2027-01-31T13:30:00.000Z",
+      "local_start_date": "2026-11-05",
+      "local_time": "08:30",
+      "until_local_date": "2027-01-31",
+      "recurrence_type": "weekly",
+      "weekdays": [
+        4
+      ],
+      "venue_outlet_id": "6abd3c4be1b90d342b55ec9b"
+    },
+    {
+      "id": "6abe61d712dd81af179a5a5f",
+      "source_anchor": "2026-10-06T15:30:00.000Z",
+      "source_recurrence_end": "2027-10-31T15:30:00.000Z",
+      "local_start_date": "2026-10-06",
+      "local_time": "11:30",
+      "until_local_date": "2027-10-31",
+      "recurrence_type": "weekly",
+      "weekdays": [
+        2
+      ],
+      "venue_outlet_id": "6abd3c05fea807987f2c8b7c"
+    },
+    {
+      "id": "6abe612efe455d71023a33fe",
+      "source_anchor": "2026-10-04T12:30:00.000Z",
+      "source_recurrence_end": "2027-12-31T13:32:00.000Z",
+      "local_start_date": "2026-10-04",
+      "local_time": "08:30",
+      "until_local_date": "2027-12-31",
+      "recurrence_type": "daily",
+      "weekdays": [],
+      "venue_outlet_id": "6abd3c4be1b90d342b55ec9b"
+    },
+    {
+      "id": "6abe5ae09f4b5dbb49c5cb39",
+      "source_anchor": "2026-10-06T00:00:00.000Z",
+      "source_recurrence_end": "2027-03-30T00:00:00.000Z",
+      "local_start_date": "2026-10-05",
+      "local_time": "20:00",
+      "until_local_date": "2027-03-29",
+      "recurrence_type": "weekly",
+      "weekdays": [
+        2
+      ],
+      "venue_outlet_id": "6abd3c05fea807987f2c8b7c"
+    }
+  ],
+  "retired_tables": [
+    "media_assets_metadata",
+    "media_version_fingerprints"
+  ],
+  "design_decisions": [
+    "Asset identity and editorial metadata are one record; source provider references belong to versions. Delivery and fingerprint facts are optional, one row per version; dimensions on version.",
+    "Media targets are typed FKs; target table and ID are derived. Source-only references and geometry remain staged.",
+    "Event recurrence is an anchored UTC instant with IANA timezone, normalized frequency/interval/day set, and exact recurrence end. The local wall-time contract remains DST-safe when derived by the application.",
+    "Event publication status and display visibility are distinct. Venue IDs refer to same-tenant entities and onsite venues to the same property."
+  ],
+  "foreign_key_check": "pass",
+  "integrity_check": "pass"
+}
