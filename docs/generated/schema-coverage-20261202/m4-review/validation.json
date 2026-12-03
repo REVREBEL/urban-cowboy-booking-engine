@@ -1,0 +1,281 @@
+{
+  "tests": 59,
+  "passed": 59,
+  "fresh_schema_replay": "pass",
+  "integrity_check": "pass",
+  "foreign_key_check": "pass",
+  "fixture_data": "synthetic only",
+  "results": [
+    {
+      "test": "Required entity identity",
+      "result": "pass",
+      "rejection": "NOT NULL constraint failed: tenants.id"
+    },
+    {
+      "test": "Room type requires a property",
+      "result": "pass",
+      "rejection": "NOT NULL constraint failed: room_types.location_id"
+    },
+    {
+      "test": "Cross-property building",
+      "result": "pass",
+      "rejection": "FOREIGN KEY constraint failed"
+    },
+    {
+      "test": "Duplicate room category within property",
+      "result": "pass",
+      "rejection": "UNIQUE constraint failed: room_types.tenant_id, room_types.location_id, room_types.mews_room_category_id"
+    },
+    {
+      "test": "Shared amenity assignment",
+      "result": "pass"
+    },
+    {
+      "test": "Cross-tenant room amenity",
+      "result": "pass",
+      "rejection": "amenity_not_available_for_room"
+    },
+    {
+      "test": "Typed media placement",
+      "result": "pass"
+    },
+    {
+      "test": "Cross-tenant media placement",
+      "result": "pass",
+      "rejection": "FOREIGN KEY constraint failed"
+    },
+    {
+      "test": "Version belongs to correct asset",
+      "result": "pass",
+      "rejection": "FOREIGN KEY constraint failed"
+    },
+    {
+      "test": "Draft pin without verified geometry",
+      "result": "pass"
+    },
+    {
+      "test": "Unknown geometry cannot publish",
+      "result": "pass",
+      "rejection": "CHECK constraint failed: status<>'published' OR (review_state IN ('none','approved') AND source_width IS NOT NULL AND source_height IS NOT NULL AND source_width>0 AND source_height>0 AND exif_orientation BETWEEN 1 AND 8)"
+    },
+    {
+      "test": "Pending geometry cannot publish",
+      "result": "pass",
+      "rejection": "CHECK constraint failed: status<>'published' OR (review_state IN ('none','approved') AND source_width IS NOT NULL AND source_height IS NOT NULL AND source_width>0 AND source_height>0 AND exif_orientation BETWEEN 1 AND 8)"
+    },
+    {
+      "test": "Publish eligible reviewed pin",
+      "result": "pass"
+    },
+    {
+      "test": "Cannot exclude active pin placement",
+      "result": "pass",
+      "rejection": "unpublish_room_hotspot_first"
+    },
+    {
+      "test": "Cannot remove active pin amenity",
+      "result": "pass",
+      "rejection": "unpublish_room_hotspot_first"
+    },
+    {
+      "test": "Cross-tenant pin version",
+      "result": "pass",
+      "rejection": "FOREIGN KEY constraint failed"
+    },
+    {
+      "test": "Pin crop must lie within source",
+      "result": "pass",
+      "rejection": "CHECK constraint failed: (crop_left IS NULL AND crop_top IS NULL AND crop_width IS NULL AND crop_height IS NULL) OR (crop_left IS NOT NULL AND crop_top IS NOT NULL AND crop_width IS NOT NULL AND crop_height IS NOT NULL AND crop_left>=0 AND crop_top>=0 AND crop_width>0 AND crop_height>0 AND source_width IS NOT NULL AND crop_left+crop_width<=source_width AND crop_top+crop_height<=source_height)"
+    },
+    {
+      "test": "Typed policy definition",
+      "result": "pass"
+    },
+    {
+      "test": "Definition availability",
+      "result": "pass"
+    },
+    {
+      "test": "Typed policy assignment",
+      "result": "pass"
+    },
+    {
+      "test": "Policy assignment type mismatch",
+      "result": "pass",
+      "rejection": "FOREIGN KEY constraint failed"
+    },
+    {
+      "test": "Scoped policy not global",
+      "result": "pass",
+      "rejection": "policy_assignment_outside_location_scope"
+    },
+    {
+      "test": "Policy availability cannot disappear",
+      "result": "pass",
+      "rejection": "policy_availability_in_use"
+    },
+    {
+      "test": "Tenant setting valid Boolean",
+      "result": "pass"
+    },
+    {
+      "test": "Invalid typed setting",
+      "result": "pass",
+      "rejection": "CHECK constraint failed: value IS NULL OR value_type='json' OR (value_type='boolean' AND json_type(value) IN ('true','false')) OR (value_type='string' AND json_type(value)='text') OR (value_type='number' AND json_type(value) IN ('integer','real'))"
+    },
+    {
+      "test": "Global setting cannot have override",
+      "result": "pass",
+      "rejection": "FOREIGN KEY constraint failed"
+    },
+    {
+      "test": "Per-location setting definition",
+      "result": "pass"
+    },
+    {
+      "test": "Valid property override",
+      "result": "pass"
+    },
+    {
+      "test": "Wrong override value type",
+      "result": "pass",
+      "rejection": "FOREIGN KEY constraint failed"
+    },
+    {
+      "test": "One rate geography mode",
+      "result": "pass"
+    },
+    {
+      "test": "Selected region",
+      "result": "pass"
+    },
+    {
+      "test": "Cannot mix international all and individual regions",
+      "result": "pass",
+      "rejection": "FOREIGN KEY constraint failed"
+    },
+    {
+      "test": "Obsolete per-rate generic setting key rejected",
+      "result": "pass",
+      "rejection": "CHECK constraint failed: setting_key NOT LIKE 'booking.rate_geo_targeting.rate.%'"
+    },
+    {
+      "test": "Structured publication requires real owner",
+      "result": "pass",
+      "rejection": "structured_content_owner_required"
+    },
+    {
+      "test": "Cross-tenant editorial owner",
+      "result": "pass",
+      "rejection": "editorial_owner_scope_mismatch"
+    },
+    {
+      "test": "Structured content owner link",
+      "result": "pass"
+    },
+    {
+      "test": "Linked structured content publication pointer",
+      "result": "pass"
+    },
+    {
+      "test": "Published editor cannot lose its owner",
+      "result": "pass",
+      "rejection": "archive_structured_content_first"
+    },
+    {
+      "test": "Published editor scope cannot change",
+      "result": "pass",
+      "rejection": "editorial_owner_scope_immutable"
+    },
+    {
+      "test": "Same-property onsite event",
+      "result": "pass"
+    },
+    {
+      "test": "Cross-property onsite event",
+      "result": "pass",
+      "rejection": "FOREIGN KEY constraint failed"
+    },
+    {
+      "test": "One-time event no weekday",
+      "result": "pass",
+      "rejection": "one_time_event_has_no_weekdays"
+    },
+    {
+      "test": "Wrong contact scope",
+      "result": "pass",
+      "rejection": "FOREIGN KEY constraint failed"
+    },
+    {
+      "test": "Short encryption nonce",
+      "result": "pass",
+      "rejection": "CHECK constraint failed: length(email_nonce)=12"
+    },
+    {
+      "test": "Purpose-specific consent",
+      "result": "pass"
+    },
+    {
+      "test": "Saved match inputs",
+      "result": "pass"
+    },
+    {
+      "test": "Saved match wrong property",
+      "result": "pass",
+      "rejection": "FOREIGN KEY constraint failed"
+    },
+    {
+      "test": "Saved match top result",
+      "result": "pass"
+    },
+    {
+      "test": "No fourth recommendation slot",
+      "result": "pass",
+      "rejection": "CHECK constraint failed: rank BETWEEN 1 AND 3"
+    },
+    {
+      "test": "Hashed share token",
+      "result": "pass"
+    },
+    {
+      "test": "Share cannot persist raw short token",
+      "result": "pass",
+      "rejection": "CHECK constraint failed: length(token_hash)=32"
+    },
+    {
+      "test": "Recovery cart intent",
+      "result": "pass"
+    },
+    {
+      "test": "Selected live room reference",
+      "result": "pass"
+    },
+    {
+      "test": "Negative extras quantity",
+      "result": "pass",
+      "rejection": "CHECK constraint failed: quantity>0"
+    },
+    {
+      "test": "Encrypted reservation reference",
+      "result": "pass"
+    },
+    {
+      "test": "Pseudonymous analytics event",
+      "result": "pass"
+    },
+    {
+      "test": "Analytics cart must match session",
+      "result": "pass",
+      "rejection": "FOREIGN KEY constraint failed"
+    },
+    {
+      "test": "Mews live availability cannot be mirrored",
+      "result": "pass",
+      "rejection": "CHECK constraint failed: reference_type IN ('hotel','rate_group','rate','product','room_category','age_category','resource')"
+    },
+    {
+      "test": "Stable Mews category reference",
+      "result": "pass"
+    }
+  ]
+}

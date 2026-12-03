@@ -1,0 +1,24 @@
+erDiagram
+  audit_logs {
+    TEXT id PK
+  }
+  locations {
+    TEXT id PK
+    TEXT tenant_id FK
+  }
+  tenants {
+    TEXT id PK
+  }
+  user_locations {
+    TEXT tenant_id PK
+    TEXT user_id PK
+    TEXT location_id PK
+  }
+  users {
+    TEXT id PK
+    TEXT tenant_id FK
+  }
+  tenants ||--o{ locations : "tenant_id"
+  locations ||--o{ user_locations : "tenant_id,location_id"
+  users ||--o{ user_locations : "tenant_id,user_id"
+  tenants ||--o{ users : "tenant_id"
