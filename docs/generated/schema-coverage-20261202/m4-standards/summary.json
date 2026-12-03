@@ -1,0 +1,23 @@
+{
+  "index": 380,
+  "table": 104,
+  "view": 9,
+  "trigger": 0,
+  "columns": 954,
+  "foreign_keys": 227,
+  "trigger_dispositions": {
+    "constraint": 19,
+    "hook": 69
+  },
+  "hook_families": [
+    "editorialOwnership",
+    "eventRecurrence",
+    "hotspotEligibility",
+    "immutableIdentity",
+    "policyScope",
+    "registryRevision",
+    "roomComposition",
+    "scopeAssignments",
+    "tenantProvisioning"
+  ]
+}

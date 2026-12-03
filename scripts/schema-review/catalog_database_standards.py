@@ -1,0 +1,96 @@
+#!/usr/bin/env python3
+"""Generate the updated catalog and explicit previous-proposal dispositions."""
+import argparse,collections,csv,html,json,pathlib,re,sqlite3
+p=argparse.ArgumentParser();p.add_argument('prior',type=pathlib.Path);p.add_argument('candidate',type=pathlib.Path);p.add_argument('prior_catalog',type=pathlib.Path);p.add_argument('output',type=pathlib.Path);a=p.parse_args()
+def connect(p):
+    c=sqlite3.connect(p.resolve().as_uri()+'?mode=ro',uri=True);c.row_factory=sqlite3.Row;return c
+old,db=connect(a.prior),connect(a.candidate)
+def read(f):return list(csv.DictReader(f.open()))
+def write(f,rows):
+    with (a.output/f).open('w',newline='') as h:
+        w=csv.DictWriter(h,fieldnames=list(rows[0]),lineterminator='\n');w.writeheader();w.writerows(rows)
+def qi(s):return '"'+s.replace('"','""')+'"'
+def inv(c):return {r['name']:{x['name']:x for x in c.execute('PRAGMA table_xinfo('+qi(r['name'])+')')} for r in c.execute("SELECT name FROM sqlite_schema WHERE type='table'")}
+before,after=inv(old),inv(db)
+renames={r['previous_table']:r['proposed_table'] for r in read(a.output/'reference-dispositions.csv') if r['previous_table'] and '.' not in r['proposed_table']}
+direct={'room_type_group_memberships':'room_type_group_id','room_type_classes':'room_class_id','room_type_bed_configurations':'bed_configuration_id'}
+style={'button_color':'button_color_code','text_color':'text_color_code','accent_color':'accent_color_code','rate_font':'font_pair_code','button_style':'button_style_code','border_options':'border_style_code','desktop_overlay_position':'desktop_overlay_position_code','mobile_overlay_position':'mobile_overlay_position_code'}
+def path(t,k):
+    if t in direct:
+        if k in ('tenant_id','location_id'):return 'room_types.'+k
+        if k=='room_type_id':return 'room_types.id'
+        return 'room_types.'+direct[t]
+    if t=='room_type_beds' and k=='bed_type_id':return 'room_type_bed_types.bed_type_code'
+    if t in ('rate_card_themes','rate_card_configuration'):k=style.get(k,k)
+    return renames.get(t,t)+'.'+k
+changes=[]
+for t,cs in before.items():
+    for k in cs:
+        dest=path(t,k);dt,dk=dest.split('.')
+        assert dk in after[dt],(t,k,dest)
+        changes.append(dict(previous_table=t,previous_column=k,proposed_destination=dest,disposition='retain or strengthen constraint' if dest==t+'.'+k else 'merge direct FK' if t in direct else 'rename or map reference code',note='Named configuration values do not establish atomic bed counts; review mapping before M5.' if t=='room_type_beds' and k=='bed_type_id' else ''))
+write('prior-m4-column-dispositions.csv',changes)
+prior={r['table']:r for r in read(a.prior_catalog/'tables.csv')}
+reverse={v:k for k,v in renames.items()}
+new_defs={
+'ref_bed_types':('02 Accommodation & space','Reusable individual bed categories, independent of named sleeping configurations.'),
+'ref_bed_configurations':('02 Accommodation & space','Reusable named sleeping configuration vocabulary; legacy compound descriptions preserved.'),
+'room_type_bed_types':('02 Accommodation & space','Genuine room-type-to-bed-type junction; quantity counts atomic beds only.'),
+'ref_colors':('04 Policies & merchandising','Tenant-owned reusable palette with validated hexadecimal values.'),
+'ref_fonts':('04 Policies & merchandising','Reusable individual font definitions and CSS family references.'),
+'ref_font_pairs':('04 Policies & merchandising','Reusable named typography pair linking individual fonts.'),
+'ref_button_styles':('04 Policies & merchandising','Reusable button style vocabulary.'),
+'ref_border_styles':('04 Policies & merchandising','Reusable border style vocabulary.'),
+'ref_overlay_positions':('04 Policies & merchandising','Reusable price-overlay position vocabulary.')}
+prior_cols={(r['table'],r['column']):r for r in read(a.prior_catalog/'columns.csv')}
+dest_orig=collections.defaultdict(list)
+for r in changes:dest_orig[r['proposed_destination']].append((r['previous_table'],r['previous_column']))
+tables=[];columns=[];rels=[];indexes=[];views=[]
+for t,cs in sorted(after.items()):
+    domain,purpose=new_defs.get(t,(prior.get(reverse.get(t,t),{}).get('domain','Reference data'),prior.get(reverse.get(t,t),{}).get('purpose','Reusable vocabulary.')))
+    groups=collections.defaultdict(list)
+    ix=[]
+    for r in db.execute('PRAGMA index_list('+qi(t)+')'):
+        ks=tuple(x['name'] for x in db.execute('PRAGMA index_xinfo('+qi(r['name'])+')') if x['key']);ix.append((r,ks))
+        indexes.append(dict(table=t,index=r['name'],unique=r['unique'],partial=r['partial'],key_columns=';'.join(k or '<expression>' for k in ks)))
+    for r in db.execute('PRAGMA foreign_key_list('+qi(t)+')'):groups[r['id']].append(r)
+    tr=[]
+    for i,g in groups.items():
+        g.sort(key=lambda x:x['seq']);cc=[r['from'] for r in g];pc=[r['to'] for r in g]
+        optional=any(not cs[k]['notnull'] and not cs[k]['pk'] for k in cc)
+        single=any(r['unique'] and not r['partial'] and None not in ks and set(ks)<=set(cc) for r,ks in ix)
+        row=dict(child_table=t,fk_id=i,child_columns=';'.join(cc),parent_table=g[0]['table'],parent_columns=';'.join(pc),child_to_parent='0..1' if optional else '1',parent_to_child='0..1' if single else '0..N',on_update=g[0]['on_update'],on_delete=g[0]['on_delete'])
+        rels.append(row);tr.append(row)
+    tables.append(dict(table=t,domain=domain,purpose=purpose,columns=len(cs),foreign_keys=len(tr),primary_key=';'.join(x['name'] for x in sorted(cs.values(),key=lambda x:x['pk']) if x['pk']),ddl=db.execute('SELECT sql FROM sqlite_schema WHERE name=?',(t,)).fetchone()[0]))
+    for k,x in cs.items():
+        origins=dest_orig[t+'.'+k];prior_def=next((prior_cols[z]['definition'] for z in origins if z in prior_cols),'')
+        refs=[r for r in tr if k in r['child_columns'].split(';')]
+        definition=prior_def or ('Reference to '+', '.join(r['parent_table']+'('+r['parent_columns']+')' for r in refs) if refs else k.replace('_',' ').capitalize()+' for '+purpose)
+        if t.startswith('ref_') and k=='code':definition='Stable reusable reference code, independent of display label.'
+        if k.endswith('_code') and refs:definition='Stable reference code; resolve display value from '+', '.join(r['parent_table'] for r in refs)+'.'
+        if t=='published_snapshots' and k=='property_scope_id':definition='Generated nullable property FK: empty legacy tenant-wide scope maps to NULL.'
+        columns.append(dict(table=t,domain=domain,column=k,declared_type=x['type'],required=bool(x['notnull'] or x['pk']),default=x['dflt_value'] or '',pk_position=x['pk'],generated=bool(x['hidden']),definition=definition,references=' | '.join(r['parent_table']+'('+r['parent_columns']+')' for r in refs),previous_columns=';'.join('.'.join(z) for z in origins)))
+for r in db.execute("SELECT name,sql FROM sqlite_schema WHERE type='view' ORDER BY name"):views.append(dict(view=r['name'],ddl=r['sql']))
+write('tables.csv',tables);write('columns.csv',columns);write('relationships.csv',rels);write('indexes.csv',indexes);write('views.csv',views)
+# Preserve complete source lineage with physical destination checks; no import.
+source=read(a.prior_catalog/'source-field-dispositions.csv')
+for r in source:
+    dest=[]
+    for target in r['proposed_target'].split(';'):
+        physical,sep,suffix=target.partition(':')
+        if physical:
+            t,k=physical.split('.',1);new=path(t,k);dt,dk=new.split('.');assert dk in after[dt],(target,new)
+            dest.append(new+sep+suffix)
+    r['proposed_target']=';'.join(dest)
+write('source-field-dispositions.csv',source)
+# Offline browser with exact DDL and clickable inbound/outbound relationships.
+h=lambda v:html.escape(str(v or ''))
+def table(head,body):return '<table><thead><tr>'+''.join('<th>'+h(v)+'</th>' for v in head)+'</tr></thead><tbody>'+''.join('<tr>'+''.join('<td>'+v+'</td>' for v in row)+'</tr>' for row in body)+'</tbody></table>'
+parts=[]
+for t in tables:
+    name=t['table'];cs=[x for x in columns if x['table']==name];rs=[r for r in rels if r['child_table']==name or r['parent_table']==name]
+    parts.append('<article id="'+h(name)+'" data-search="'+h(' '.join([name,t['domain'],t['purpose']]+[x['column'] for x in cs]).lower())+'"><small>'+h(t['domain'])+'</small><h2>'+h(name)+'</h2><p>'+h(t['purpose'])+'</p>'+table(['Field','Type','Required','Meaning','Reference'],[[h(x['column']),h(x['declared_type']),h(x['required']),h(x['definition']),h(x['references'])] for x in cs])+'<h3>Relationships</h3>'+table(['Child','Columns','Parent','Columns','On delete'],[['<a href="#'+h(r['child_table'])+'">'+h(r['child_table'])+'</a>',h(r['child_columns']),'<a href="#'+h(r['parent_table'])+'">'+h(r['parent_table'])+'</a>',h(r['parent_columns']),h(r['on_delete'])] for r in rs])+'<details><summary>Exact SQL</summary><pre>'+h(t['ddl'])+'</pre></details></article>')
+style='body{font:14px/1.5 system-ui;margin:0;background:#f5f6f8;color:#263236}header{background:#173438;color:white;padding:22px}main{max-width:1350px;margin:auto;padding:18px}input{padding:10px;width:min(90%,500px);font:inherit}article{background:white;border:1px solid #d8dfe2;border-radius:8px;margin:16px 0;padding:18px}table{border-collapse:collapse;width:100%;font-size:12px;overflow-wrap:anywhere}td,th{padding:7px;text-align:left;border-bottom:1px solid #dce1e5;vertical-align:top}th{background:#edf1f2}pre{white-space:pre-wrap;overflow-wrap:anywhere}a{color:#175e64}small{color:#596570}summary{cursor:pointer}.hidden{display:none}'
+js="const s=document.querySelector('input');s.oninput=()=>document.querySelectorAll('article').forEach(x=>x.classList.toggle('hidden',!x.dataset.search.includes(s.value.toLowerCase())));document.addEventListener('click',e=>{if(e.target.closest('a[href^=\"#\"]')){s.value='';s.oninput()}})"
+(a.output/'schema-review.html').write_text('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Urban Cowboy · Trigger-free schema review</title><style>'+style+'</style></head><body><header><h1>Urban Cowboy — DB-01 / DB-02 review</h1><p>'+str(len(tables))+' tables · '+str(len(columns))+' columns · '+str(len(rels))+' foreign keys · zero triggers</p></header><main><p>Schema-only candidate; workflow hooks remain contractual. Search the catalog or follow foreign-key links.</p><input aria-label="Search tables and fields" placeholder="Search tables, fields, domains">'+''.join(parts)+'</main><script>'+js+'</script></body></html>')
+print('Accounted for',len(changes),'previous columns;',len(source),'source fields;',len(tables),'tables;',len(columns),'columns;',len(rels),'foreign keys')

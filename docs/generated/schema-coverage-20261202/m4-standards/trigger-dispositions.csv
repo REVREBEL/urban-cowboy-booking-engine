@@ -1,0 +1,282 @@
+trigger,previous_table,disposition,replacement,contract,previous_sql
+amenities_features_icon_validate_insert,amenities_features,constraint,compositeForeignKey,"Existing tenant-aware composite FK protects child writes, parent key changes and deletes.","CREATE TRIGGER amenities_features_icon_validate_insert BEFORE INSERT ON ""amenities_features""
+ WHEN NEW.icon_id IS NOT NULL AND NOT EXISTS(SELECT 1 FROM icons WHERE id=NEW.icon_id AND tenant_id=NEW.tenant_id)
+ BEGIN SELECT RAISE(ABORT,'invalid_icon_tenant'); END"
+amenities_features_icon_validate_update,amenities_features,constraint,compositeForeignKey,"Existing tenant-aware composite FK protects child writes, parent key changes and deletes.","CREATE TRIGGER amenities_features_icon_validate_update BEFORE UPDATE OF icon_id ON ""amenities_features""
+ WHEN NEW.icon_id IS NOT NULL AND NOT EXISTS(SELECT 1 FROM icons WHERE id=NEW.icon_id AND tenant_id=NEW.tenant_id)
+ BEGIN SELECT RAISE(ABORT,'invalid_icon_tenant'); END"
+amenity_feature_global_clears_locations,amenities_features,hook,scopeAssignments,On global transition remove location restrictions atomically; reject scoped child writes for global parent. Check all dependent records before changing scope.,"CREATE TRIGGER amenity_feature_global_clears_locations AFTER UPDATE OF is_global ON ""amenities_features""
+WHEN NEW.is_global=1
+BEGIN DELETE FROM amenity_feature_locations WHERE tenant_id=NEW.tenant_id AND ""amenity_feature_id""=NEW.id; END"
+amenity_feature_locations_guard_insert,amenity_feature_locations,hook,scopeAssignments,On global transition remove location restrictions atomically; reject scoped child writes for global parent. Check all dependent records before changing scope.,"CREATE TRIGGER amenity_feature_locations_guard_insert BEFORE INSERT ON amenity_feature_locations
+WHEN (SELECT is_global FROM ""amenities_features"" WHERE tenant_id=NEW.tenant_id AND id=NEW.""amenity_feature_id"")=1
+BEGIN SELECT RAISE(ABORT,'global_feature_cannot_have_locations'); END"
+amenity_feature_locations_guard_update,amenity_feature_locations,hook,scopeAssignments,On global transition remove location restrictions atomically; reject scoped child writes for global parent. Check all dependent records before changing scope.,"CREATE TRIGGER amenity_feature_locations_guard_update BEFORE UPDATE ON amenity_feature_locations
+WHEN (SELECT is_global FROM ""amenities_features"" WHERE tenant_id=NEW.tenant_id AND id=NEW.""amenity_feature_id"")=1
+BEGIN SELECT RAISE(ABORT,'global_feature_cannot_have_locations'); END"
+bool_rates_insert,rates,constraint,booleanChecks,Boolean CHECK constraint on affected fields; NULL allowed only when original domain permits unknown.,"CREATE TRIGGER bool_rates_insert BEFORE INSERT ON rates
+WHEN NEW.member_only NOT IN (0,1)
+BEGIN SELECT RAISE(ABORT,'invalid_boolean_value'); END"
+bool_rates_update,rates,constraint,booleanChecks,Boolean CHECK constraint on affected fields; NULL allowed only when original domain permits unknown.,"CREATE TRIGGER bool_rates_update BEFORE UPDATE OF member_only ON rates
+WHEN NEW.member_only NOT IN (0,1)
+BEGIN SELECT RAISE(ABORT,'invalid_boolean_value'); END"
+bool_room_type_amenities_insert,room_type_amenities,constraint,booleanChecks,Boolean CHECK constraint on affected fields; NULL allowed only when original domain permits unknown.,"CREATE TRIGGER bool_room_type_amenities_insert BEFORE INSERT ON room_type_amenities
+WHEN NEW.excluded NOT IN (0,1)
+BEGIN SELECT RAISE(ABORT,'invalid_boolean_value'); END"
+bool_room_type_amenities_update,room_type_amenities,constraint,booleanChecks,Boolean CHECK constraint on affected fields; NULL allowed only when original domain permits unknown.,"CREATE TRIGGER bool_room_type_amenities_update BEFORE UPDATE OF excluded ON room_type_amenities
+WHEN NEW.excluded NOT IN (0,1)
+BEGIN SELECT RAISE(ABORT,'invalid_boolean_value'); END"
+bool_room_types_insert,room_types,constraint,booleanChecks,Boolean CHECK constraint on affected fields; NULL allowed only when original domain permits unknown.,"CREATE TRIGGER bool_room_types_insert BEFORE INSERT ON room_types
+WHEN NEW.is_suite NOT IN (0,1) OR NEW.is_room NOT IN (0,1) OR NEW.component_room NOT IN (0,1) OR NEW.active NOT IN (0,1)
+BEGIN SELECT RAISE(ABORT,'invalid_boolean_value'); END"
+bool_room_types_update,room_types,constraint,booleanChecks,Boolean CHECK constraint on affected fields; NULL allowed only when original domain permits unknown.,"CREATE TRIGGER bool_room_types_update BEFORE UPDATE OF is_suite,is_room,component_room,active ON room_types
+WHEN NEW.is_suite NOT IN (0,1) OR NEW.is_room NOT IN (0,1) OR NEW.component_room NOT IN (0,1) OR NEW.active NOT IN (0,1)
+BEGIN SELECT RAISE(ABORT,'invalid_boolean_value'); END"
+building_image_asset_tenant_update,media_assets,constraint,compositeForeignKey,"Existing tenant-aware composite FK protects child writes, parent key changes and deletes.","CREATE TRIGGER building_image_asset_tenant_update BEFORE UPDATE OF tenant_id ON media_assets WHEN EXISTS (SELECT 1 FROM ""buildings"" WHERE image_media_asset_id=OLD.id AND tenant_id<>NEW.tenant_id) BEGIN SELECT RAISE(ABORT,'Building image must belong to same tenant'); END"
+building_image_same_tenant_insert,buildings,constraint,compositeForeignKey,"Existing tenant-aware composite FK protects child writes, parent key changes and deletes.","CREATE TRIGGER building_image_same_tenant_insert BEFORE INSERT ON ""buildings"" WHEN NEW.image_media_asset_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM media_assets WHERE id=NEW.image_media_asset_id AND tenant_id=NEW.tenant_id) BEGIN SELECT RAISE(ABORT,'Building image must belong to same tenant'); END"
+building_image_same_tenant_update,buildings,constraint,compositeForeignKey,"Existing tenant-aware composite FK protects child writes, parent key changes and deletes.","CREATE TRIGGER building_image_same_tenant_update BEFORE UPDATE OF image_media_asset_id,tenant_id ON ""buildings"" WHEN NEW.image_media_asset_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM media_assets WHERE id=NEW.image_media_asset_id AND tenant_id=NEW.tenant_id) BEGIN SELECT RAISE(ABORT,'Building image must belong to same tenant'); END"
+content_items_owner_scope_update,content_items,hook,editorialOwnership,"Validate typed owner and same property, prevent reparenting while linked, require linked owner before publish; archive before unlink. Publish structured state and revision pointer atomically.","CREATE TRIGGER content_items_owner_scope_update BEFORE UPDATE OF location_id ON content_items
+WHEN NEW.location_id IS NOT OLD.location_id AND EXISTS(SELECT 1 FROM editorial_entity_links l WHERE l.tenant_id=OLD.tenant_id AND l.content_item_id=OLD.id)
+BEGIN SELECT RAISE(ABORT,'editorial_owner_scope_immutable'); END"
+editorial_building_owner_location_update,buildings,hook,editorialOwnership,"Validate typed owner and same property, prevent reparenting while linked, require linked owner before publish; archive before unlink. Publish structured state and revision pointer atomically.","CREATE TRIGGER editorial_building_owner_location_update BEFORE UPDATE OF location_id ON buildings
+    WHEN NEW.location_id IS NOT OLD.location_id AND EXISTS(SELECT 1 FROM editorial_entity_links WHERE tenant_id=OLD.tenant_id AND building_id=OLD.id)
+    BEGIN SELECT RAISE(ABORT,'editorial_owner_scope_immutable'); END"
+editorial_entity_scope_insert,editorial_entity_links,hook,editorialOwnership,"Validate typed owner and same property, prevent reparenting while linked, require linked owner before publish; archive before unlink. Publish structured state and revision pointer atomically.","CREATE TRIGGER editorial_entity_scope_insert BEFORE INSERT ON editorial_entity_links
+WHEN NOT EXISTS(SELECT 1 FROM content_items i WHERE i.tenant_id=NEW.tenant_id AND i.id=NEW.content_item_id AND i.location_id IS (CASE NEW.kind WHEN 'location' THEN NEW.location_id WHEN 'room_type_group' THEN NEW.group_location_id WHEN 'building' THEN (SELECT location_id FROM buildings WHERE tenant_id=NEW.tenant_id AND id=NEW.building_id) WHEN 'room_type' THEN (SELECT location_id FROM room_types WHERE tenant_id=NEW.tenant_id AND id=NEW.room_type_id) WHEN 'rate' THEN (SELECT location_id FROM rates WHERE tenant_id=NEW.tenant_id AND id=NEW.rate_id) WHEN 'outlet' THEN (SELECT location_id FROM outlets WHERE tenant_id=NEW.tenant_id AND id=NEW.outlet_id) WHEN 'event' THEN (SELECT location_id FROM events WHERE tenant_id=NEW.tenant_id AND id=NEW.event_id) WHEN 'upgrade' THEN (SELECT location_id FROM upgrades WHERE tenant_id=NEW.tenant_id AND id=NEW.upgrade_id) ELSE NULL END))
+BEGIN SELECT RAISE(ABORT,'editorial_owner_scope_mismatch'); END"
+editorial_event_owner_location_update,events,hook,editorialOwnership,"Validate typed owner and same property, prevent reparenting while linked, require linked owner before publish; archive before unlink. Publish structured state and revision pointer atomically.","CREATE TRIGGER editorial_event_owner_location_update BEFORE UPDATE OF location_id ON events
+    WHEN NEW.location_id IS NOT OLD.location_id AND EXISTS(SELECT 1 FROM editorial_entity_links WHERE tenant_id=OLD.tenant_id AND event_id=OLD.id)
+    BEGIN SELECT RAISE(ABORT,'editorial_owner_scope_immutable'); END"
+editorial_outlet_owner_location_update,outlets,hook,editorialOwnership,"Validate typed owner and same property, prevent reparenting while linked, require linked owner before publish; archive before unlink. Publish structured state and revision pointer atomically.","CREATE TRIGGER editorial_outlet_owner_location_update BEFORE UPDATE OF location_id ON outlets
+    WHEN NEW.location_id IS NOT OLD.location_id AND EXISTS(SELECT 1 FROM editorial_entity_links WHERE tenant_id=OLD.tenant_id AND outlet_id=OLD.id)
+    BEGIN SELECT RAISE(ABORT,'editorial_owner_scope_immutable'); END"
+editorial_rate_owner_location_update,rates,hook,editorialOwnership,"Validate typed owner and same property, prevent reparenting while linked, require linked owner before publish; archive before unlink. Publish structured state and revision pointer atomically.","CREATE TRIGGER editorial_rate_owner_location_update BEFORE UPDATE OF location_id ON rates
+    WHEN NEW.location_id IS NOT OLD.location_id AND EXISTS(SELECT 1 FROM editorial_entity_links WHERE tenant_id=OLD.tenant_id AND rate_id=OLD.id)
+    BEGIN SELECT RAISE(ABORT,'editorial_owner_scope_immutable'); END"
+editorial_room_type_owner_location_update,room_types,hook,editorialOwnership,"Validate typed owner and same property, prevent reparenting while linked, require linked owner before publish; archive before unlink. Publish structured state and revision pointer atomically.","CREATE TRIGGER editorial_room_type_owner_location_update BEFORE UPDATE OF location_id ON room_types
+    WHEN NEW.location_id IS NOT OLD.location_id AND EXISTS(SELECT 1 FROM editorial_entity_links WHERE tenant_id=OLD.tenant_id AND room_type_id=OLD.id)
+    BEGIN SELECT RAISE(ABORT,'editorial_owner_scope_immutable'); END"
+editorial_structured_create,content_items,hook,editorialOwnership,"Validate typed owner and same property, prevent reparenting while linked, require linked owner before publish; archive before unlink. Publish structured state and revision pointer atomically.","CREATE TRIGGER editorial_structured_create BEFORE INSERT ON content_items
+WHEN NEW.status='published' AND NEW.kind IN ('location','building','room_type','room_type_group','amenity','policy_definition','activity','rate','extra','outlet','event','upgrade','icon','rate_theme','setting','copy')
+BEGIN SELECT RAISE(ABORT,'create_draft_and_link_owner_first'); END"
+editorial_structured_owner_delete,editorial_entity_links,hook,editorialOwnership,"Validate typed owner and same property, prevent reparenting while linked, require linked owner before publish; archive before unlink. Publish structured state and revision pointer atomically.","CREATE TRIGGER editorial_structured_owner_delete BEFORE DELETE ON editorial_entity_links
+WHEN EXISTS(SELECT 1 FROM content_items i WHERE i.tenant_id=OLD.tenant_id AND i.id=OLD.content_item_id AND i.status='published')
+BEGIN SELECT RAISE(ABORT,'archive_structured_content_first'); END"
+editorial_structured_owner_update,editorial_entity_links,hook,editorialOwnership,"Validate typed owner and same property, prevent reparenting while linked, require linked owner before publish; archive before unlink. Publish structured state and revision pointer atomically.","CREATE TRIGGER editorial_structured_owner_update BEFORE UPDATE ON editorial_entity_links
+BEGIN SELECT RAISE(ABORT,'replace_editorial_owner_link'); END"
+editorial_structured_publish,content_items,hook,editorialOwnership,"Validate typed owner and same property, prevent reparenting while linked, require linked owner before publish; archive before unlink. Publish structured state and revision pointer atomically.","CREATE TRIGGER editorial_structured_publish BEFORE UPDATE OF status,current_revision_id ON content_items
+WHEN NEW.status='published' AND NEW.kind IN ('location','building','room_type','room_type_group','amenity','policy_definition','activity','rate','extra','outlet','event','upgrade','icon','rate_theme','setting','copy')
+ AND NOT EXISTS(SELECT 1 FROM editorial_entity_links l WHERE l.tenant_id=NEW.tenant_id AND l.content_item_id=NEW.id AND l.kind=NEW.kind)
+BEGIN SELECT RAISE(ABORT,'structured_content_owner_required'); END"
+editorial_upgrade_owner_location_update,upgrades,hook,editorialOwnership,"Validate typed owner and same property, prevent reparenting while linked, require linked owner before publish; archive before unlink. Publish structured state and revision pointer atomically.","CREATE TRIGGER editorial_upgrade_owner_location_update BEFORE UPDATE OF location_id ON upgrades
+    WHEN NEW.location_id IS NOT OLD.location_id AND EXISTS(SELECT 1 FROM editorial_entity_links WHERE tenant_id=OLD.tenant_id AND upgrade_id=OLD.id)
+    BEGIN SELECT RAISE(ABORT,'editorial_owner_scope_immutable'); END"
+event_weekdays_one_time_insert,event_recurrence_weekdays,hook,eventRecurrence,Reject weekday assignments for one-time events; remove weekdays or reject before changing recurrence to one-time.,"CREATE TRIGGER event_weekdays_one_time_insert BEFORE INSERT ON event_recurrence_weekdays
+WHEN EXISTS(SELECT 1 FROM events WHERE tenant_id=NEW.tenant_id AND id=NEW.event_id AND recurrence_type='one_time')
+BEGIN SELECT RAISE(ABORT,'one_time_event_has_no_weekdays'); END"
+event_weekdays_one_time_update,event_recurrence_weekdays,hook,eventRecurrence,Reject weekday assignments for one-time events; remove weekdays or reject before changing recurrence to one-time.,"CREATE TRIGGER event_weekdays_one_time_update BEFORE UPDATE ON event_recurrence_weekdays
+WHEN EXISTS(SELECT 1 FROM events WHERE tenant_id=NEW.tenant_id AND id=NEW.event_id AND recurrence_type='one_time')
+BEGIN SELECT RAISE(ABORT,'one_time_event_has_no_weekdays'); END"
+events_recurrence_one_time_update,events,hook,eventRecurrence,Reject weekday assignments for one-time events; remove weekdays or reject before changing recurrence to one-time.,"CREATE TRIGGER events_recurrence_one_time_update BEFORE UPDATE OF recurrence_type ON events
+WHEN NEW.recurrence_type='one_time' AND EXISTS(SELECT 1 FROM event_recurrence_weekdays WHERE tenant_id=OLD.tenant_id AND event_id=OLD.id)
+BEGIN SELECT RAISE(ABORT,'remove_event_weekdays_first'); END"
+hotspot_eligible_room_amenity_delete,room_type_amenities,hook,hotspotEligibility,"Validate published pin eligibility against same-scope effective room amenity and placement; reject or explicitly unpublish before parent changes, including scope and exclusions.","CREATE TRIGGER hotspot_eligible_room_amenity_delete BEFORE DELETE ON room_type_amenities
+WHEN EXISTS(SELECT 1 FROM photo_hotspot_mappings h JOIN media_placements p ON p.tenant_id=h.tenant_id AND p.id=h.placement_id
+ WHERE h.status='published' AND h.tenant_id=OLD.tenant_id AND h.amenity_id=OLD.amenity_id AND p.room_type_id=OLD.room_type_id)
+BEGIN SELECT RAISE(ABORT,'unpublish_room_hotspot_first'); END"
+hotspot_eligible_room_amenity_update,room_type_amenities,hook,hotspotEligibility,"Validate published pin eligibility against same-scope effective room amenity and placement; reject or explicitly unpublish before parent changes, including scope and exclusions.","CREATE TRIGGER hotspot_eligible_room_amenity_update BEFORE UPDATE OF excluded,tenant_id,room_type_id,amenity_id ON room_type_amenities
+WHEN (NEW.excluded=1 OR NEW.tenant_id IS NOT OLD.tenant_id OR NEW.room_type_id IS NOT OLD.room_type_id OR NEW.amenity_id IS NOT OLD.amenity_id)
+ AND EXISTS(SELECT 1 FROM photo_hotspot_mappings h JOIN media_placements p ON p.tenant_id=h.tenant_id AND p.id=h.placement_id
+ WHERE h.status='published' AND h.tenant_id=OLD.tenant_id AND h.amenity_id=OLD.amenity_id AND p.room_type_id=OLD.room_type_id)
+BEGIN SELECT RAISE(ABORT,'unpublish_room_hotspot_first'); END"
+hotspot_placement_update,media_placements,hook,hotspotEligibility,"Validate published pin eligibility against same-scope effective room amenity and placement; reject or explicitly unpublish before parent changes, including scope and exclusions.","CREATE TRIGGER hotspot_placement_update BEFORE UPDATE OF room_type_id,excluded,media_asset_id ON media_placements
+WHEN (NEW.excluded=1 OR NEW.room_type_id IS NOT OLD.room_type_id OR NEW.media_asset_id IS NOT OLD.media_asset_id)
+ AND EXISTS(SELECT 1 FROM photo_hotspot_mappings h WHERE h.tenant_id=OLD.tenant_id AND h.placement_id=OLD.id AND h.status='published')
+BEGIN SELECT RAISE(ABORT,'unpublish_room_hotspot_first'); END"
+hotspot_room_amenity_insert,photo_hotspot_mappings,hook,hotspotEligibility,"Validate published pin eligibility against same-scope effective room amenity and placement; reject or explicitly unpublish before parent changes, including scope and exclusions.","CREATE TRIGGER hotspot_room_amenity_insert BEFORE INSERT ON photo_hotspot_mappings
+WHEN NEW.status='published' AND NOT EXISTS(
+ SELECT 1 FROM media_placements p JOIN room_type_amenities r ON r.tenant_id=p.tenant_id AND r.room_type_id=p.room_type_id
+ WHERE p.tenant_id=NEW.tenant_id AND p.id=NEW.placement_id AND p.media_asset_id=NEW.media_asset_id AND p.excluded=0 AND r.amenity_id=NEW.amenity_id AND r.excluded=0)
+BEGIN SELECT RAISE(ABORT,'published_hotspot_requires_eligible_room_amenity'); END"
+hotspot_room_amenity_update,photo_hotspot_mappings,hook,hotspotEligibility,"Validate published pin eligibility against same-scope effective room amenity and placement; reject or explicitly unpublish before parent changes, including scope and exclusions.","CREATE TRIGGER hotspot_room_amenity_update BEFORE UPDATE ON photo_hotspot_mappings
+WHEN NEW.status='published' AND NOT EXISTS(
+ SELECT 1 FROM media_placements p JOIN room_type_amenities r ON r.tenant_id=p.tenant_id AND r.room_type_id=p.room_type_id
+ WHERE p.tenant_id=NEW.tenant_id AND p.id=NEW.placement_id AND p.media_asset_id=NEW.media_asset_id AND p.excluded=0 AND r.amenity_id=NEW.amenity_id AND r.excluded=0)
+BEGIN SELECT RAISE(ABORT,'published_hotspot_requires_eligible_room_amenity'); END"
+icon_global_clears_locations,icons,hook,scopeAssignments,On global transition remove location restrictions atomically; reject scoped child writes for global parent. Check all dependent records before changing scope.,"CREATE TRIGGER icon_global_clears_locations AFTER UPDATE OF is_global ON icons
+WHEN NEW.is_global=1 BEGIN DELETE FROM ""icon_locations"" WHERE tenant_id=NEW.tenant_id AND icon_id=NEW.id; END"
+icon_locations_guard_insert,icon_locations,hook,scopeAssignments,On global transition remove location restrictions atomically; reject scoped child writes for global parent. Check all dependent records before changing scope.,"CREATE TRIGGER icon_locations_guard_insert BEFORE INSERT ON ""icon_locations""
+WHEN (SELECT is_global FROM icons WHERE tenant_id=NEW.tenant_id AND id=NEW.icon_id)=1
+BEGIN SELECT RAISE(ABORT,'global_icon_cannot_have_locations'); END"
+icon_locations_guard_update,icon_locations,hook,scopeAssignments,On global transition remove location restrictions atomically; reject scoped child writes for global parent. Check all dependent records before changing scope.,"CREATE TRIGGER icon_locations_guard_update BEFORE UPDATE ON ""icon_locations""
+WHEN (SELECT is_global FROM icons WHERE tenant_id=NEW.tenant_id AND id=NEW.icon_id)=1
+BEGIN SELECT RAISE(ABORT,'global_icon_cannot_have_locations'); END"
+locations_snapshot_delete,locations,constraint,snapshotScope,Generated nullable property key maps empty tenant-wide sentinel to NULL; composite FK enforces property ownership and parent changes.,"CREATE TRIGGER locations_snapshot_delete BEFORE DELETE ON locations
+WHEN EXISTS(SELECT 1 FROM published_snapshots WHERE tenant_id=OLD.tenant_id AND location_id=OLD.id)
+BEGIN SELECT RAISE(ABORT,'snapshot_location_in_use'); END"
+locations_snapshot_identity_update,locations,constraint,snapshotScope,Generated nullable property key maps empty tenant-wide sentinel to NULL; composite FK enforces property ownership and parent changes.,"CREATE TRIGGER locations_snapshot_identity_update BEFORE UPDATE OF tenant_id,id ON locations
+WHEN (NEW.tenant_id IS NOT OLD.tenant_id OR NEW.id IS NOT OLD.id) AND EXISTS(SELECT 1 FROM published_snapshots WHERE tenant_id=OLD.tenant_id AND location_id=OLD.id)
+BEGIN SELECT RAISE(ABORT,'snapshot_location_in_use'); END"
+media_assets_id_immutable,media_assets,hook,immutableIdentity,Do not expose identity/owner columns as mutable fields; validate privileged maintenance operations and immutable version ownership.,"CREATE TRIGGER media_assets_id_immutable
+BEFORE UPDATE OF id ON media_assets
+BEGIN
+  SELECT RAISE(ABORT, 'media_id is immutable');
+END"
+media_assets_tenant_immutable,media_assets,hook,immutableIdentity,Do not expose identity/owner columns as mutable fields; validate privileged maintenance operations and immutable version ownership.,"CREATE TRIGGER media_assets_tenant_immutable BEFORE UPDATE OF tenant_id ON media_assets
+WHEN NEW.tenant_id IS NOT OLD.tenant_id BEGIN SELECT RAISE(ABORT,'media_tenant_immutable'); END"
+media_versions_asset_immutable,media_versions,hook,immutableIdentity,Do not expose identity/owner columns as mutable fields; validate privileged maintenance operations and immutable version ownership.,"CREATE TRIGGER media_versions_asset_immutable
+BEFORE UPDATE OF media_asset_id ON ""media_versions""
+BEGIN
+  SELECT RAISE(ABORT, 'a version cannot change its media_id');
+END"
+media_versions_id_immutable,media_versions,hook,immutableIdentity,Do not expose identity/owner columns as mutable fields; validate privileged maintenance operations and immutable version ownership.,"CREATE TRIGGER media_versions_id_immutable
+BEFORE UPDATE OF id ON ""media_versions""
+BEGIN
+  SELECT RAISE(ABORT, 'version_id is immutable');
+END"
+media_versions_tenant_immutable,media_versions,hook,immutableIdentity,Do not expose identity/owner columns as mutable fields; validate privileged maintenance operations and immutable version ownership.,"CREATE TRIGGER media_versions_tenant_immutable BEFORE UPDATE OF tenant_id ON media_versions
+WHEN NEW.tenant_id IS NOT OLD.tenant_id BEGIN SELECT RAISE(ABORT,'media_version_tenant_immutable'); END"
+policies_assignment_scope_update,policies,hook,policyScope,Validate typed policy availability for each assignment; reject availability changes or parent moves that strand assignments.,"CREATE TRIGGER policies_assignment_scope_update AFTER UPDATE OF availability_scope ON policies
+WHEN EXISTS(SELECT 1 FROM policy_assignment_scope_violations WHERE tenant_id=NEW.tenant_id AND policy_id=NEW.id)
+BEGIN SELECT RAISE(ABORT,'policy_assignment_outside_location_scope'); END"
+policies_availability_scope_update,policies,hook,policyScope,Validate typed policy availability for each assignment; reject availability changes or parent moves that strand assignments.,"CREATE TRIGGER policies_availability_scope_update BEFORE UPDATE OF availability_scope ON policies
+WHEN NEW.availability_scope<>'location' AND EXISTS(SELECT 1 FROM policy_availability_locations WHERE tenant_id=OLD.tenant_id AND policy_id=OLD.id)
+BEGIN SELECT RAISE(ABORT,'policy_definition_has_location_assignments'); END"
+policy_assignments_scope_insert,policy_assignments,hook,policyScope,Validate typed policy availability for each assignment; reject availability changes or parent moves that strand assignments.,"CREATE TRIGGER policy_assignments_scope_insert AFTER INSERT ON policy_assignments
+WHEN EXISTS(SELECT 1 FROM policy_assignment_scope_violations WHERE assignment_id=NEW.id)
+BEGIN SELECT RAISE(ABORT,'policy_assignment_outside_location_scope'); END"
+policy_assignments_scope_update,policy_assignments,hook,policyScope,Validate typed policy availability for each assignment; reject availability changes or parent moves that strand assignments.,"CREATE TRIGGER policy_assignments_scope_update AFTER UPDATE ON policy_assignments
+WHEN EXISTS(SELECT 1 FROM policy_assignment_scope_violations WHERE assignment_id=NEW.id)
+BEGIN SELECT RAISE(ABORT,'policy_assignment_outside_location_scope'); END"
+policy_availability_in_use_delete,policy_availability_locations,hook,policyScope,Validate typed policy availability for each assignment; reject availability changes or parent moves that strand assignments.,"CREATE TRIGGER policy_availability_in_use_delete AFTER DELETE ON policy_availability_locations
+WHEN EXISTS(SELECT 1 FROM policy_assignment_scope_violations WHERE tenant_id=OLD.tenant_id AND policy_id=OLD.policy_id)
+BEGIN SELECT RAISE(ABORT,'policy_availability_in_use'); END"
+policy_availability_in_use_update,policy_availability_locations,hook,policyScope,Validate typed policy availability for each assignment; reject availability changes or parent moves that strand assignments.,"CREATE TRIGGER policy_availability_in_use_update AFTER UPDATE ON policy_availability_locations
+WHEN EXISTS(SELECT 1 FROM policy_assignment_scope_violations WHERE tenant_id=OLD.tenant_id AND policy_id=OLD.policy_id)
+BEGIN SELECT RAISE(ABORT,'policy_availability_in_use'); END"
+policy_availability_locations_scope_insert,policy_availability_locations,hook,policyScope,Validate typed policy availability for each assignment; reject availability changes or parent moves that strand assignments.,"CREATE TRIGGER policy_availability_locations_scope_insert BEFORE INSERT ON policy_availability_locations
+WHEN NOT EXISTS(SELECT 1 FROM policies WHERE tenant_id=NEW.tenant_id AND id=NEW.policy_id AND availability_scope='location')
+BEGIN SELECT RAISE(ABORT,'policy_definition_not_location_scoped'); END"
+policy_availability_locations_scope_update,policy_availability_locations,hook,policyScope,Validate typed policy availability for each assignment; reject availability changes or parent moves that strand assignments.,"CREATE TRIGGER policy_availability_locations_scope_update BEFORE UPDATE ON policy_availability_locations
+WHEN NOT EXISTS(SELECT 1 FROM policies WHERE tenant_id=NEW.tenant_id AND id=NEW.policy_id AND availability_scope='location')
+BEGIN SELECT RAISE(ABORT,'policy_definition_not_location_scoped'); END"
+published_snapshots_location_insert,published_snapshots,constraint,snapshotScope,Generated nullable property key maps empty tenant-wide sentinel to NULL; composite FK enforces property ownership and parent changes.,"CREATE TRIGGER published_snapshots_location_insert BEFORE INSERT ON published_snapshots
+WHEN NEW.location_id<>'' AND NOT EXISTS(SELECT 1 FROM locations WHERE tenant_id=NEW.tenant_id AND id=NEW.location_id)
+BEGIN SELECT RAISE(ABORT,'invalid_snapshot_location'); END"
+published_snapshots_location_update,published_snapshots,constraint,snapshotScope,Generated nullable property key maps empty tenant-wide sentinel to NULL; composite FK enforces property ownership and parent changes.,"CREATE TRIGGER published_snapshots_location_update BEFORE UPDATE OF tenant_id,location_id ON published_snapshots
+WHEN NEW.location_id<>'' AND NOT EXISTS(SELECT 1 FROM locations WHERE tenant_id=NEW.tenant_id AND id=NEW.location_id)
+BEGIN SELECT RAISE(ABORT,'invalid_snapshot_location'); END"
+rate_card_theme_hex_insert,rate_card_themes,constraint,referenceColors,Color choice is a tenant-scoped FK; hexadecimal format validated once on ref_colors.,"CREATE TRIGGER rate_card_theme_hex_insert BEFORE INSERT ON rate_card_themes
+WHEN (NEW.button_color IS NOT NULL AND (length(NEW.button_color)<>7 OR substr(NEW.button_color,1,1)<>'#' OR substr(NEW.button_color,2) GLOB '*[^0-9A-Fa-f]*'))
+ OR (NEW.text_color IS NOT NULL AND (length(NEW.text_color)<>7 OR substr(NEW.text_color,1,1)<>'#' OR substr(NEW.text_color,2) GLOB '*[^0-9A-Fa-f]*'))
+BEGIN SELECT RAISE(ABORT,'rate_card_theme_invalid_hex_color'); END"
+rate_card_theme_hex_update,rate_card_themes,constraint,referenceColors,Color choice is a tenant-scoped FK; hexadecimal format validated once on ref_colors.,"CREATE TRIGGER rate_card_theme_hex_update BEFORE UPDATE OF button_color,text_color ON rate_card_themes
+WHEN (NEW.button_color IS NOT NULL AND (length(NEW.button_color)<>7 OR substr(NEW.button_color,1,1)<>'#' OR substr(NEW.button_color,2) GLOB '*[^0-9A-Fa-f]*'))
+ OR (NEW.text_color IS NOT NULL AND (length(NEW.text_color)<>7 OR substr(NEW.text_color,1,1)<>'#' OR substr(NEW.text_color,2) GLOB '*[^0-9A-Fa-f]*'))
+BEGIN SELECT RAISE(ABORT,'rate_card_theme_invalid_hex_color'); END"
+rates_policy_scope_location_update,rates,hook,policyScope,Validate typed policy availability for each assignment; reject availability changes or parent moves that strand assignments.,"CREATE TRIGGER rates_policy_scope_location_update AFTER UPDATE OF location_id ON rates
+WHEN EXISTS(SELECT 1 FROM policy_assignment_scope_violations v JOIN policy_assignments a ON a.id=v.assignment_id WHERE a.tenant_id=NEW.tenant_id AND a.rate_id=NEW.id)
+BEGIN SELECT RAISE(ABORT,'policy_assignment_outside_location_scope'); END"
+registry_revision_amenities_features_delete,amenities_features,hook,registryRevision,"Bump the tenant revision once per committed registry mutation, including dependent scope changes; same guarded atomic batch.","CREATE TRIGGER registry_revision_amenities_features_delete AFTER DELETE ON amenities_features
+        BEGIN INSERT INTO amenity_registry_revisions(tenant_id,revision) VALUES(OLD.tenant_id,1)
+        ON CONFLICT(tenant_id) DO UPDATE SET revision=revision+1; END"
+registry_revision_amenities_features_insert,amenities_features,hook,registryRevision,"Bump the tenant revision once per committed registry mutation, including dependent scope changes; same guarded atomic batch.","CREATE TRIGGER registry_revision_amenities_features_insert AFTER INSERT ON amenities_features
+        BEGIN INSERT INTO amenity_registry_revisions(tenant_id,revision) VALUES(NEW.tenant_id,1)
+        ON CONFLICT(tenant_id) DO UPDATE SET revision=revision+1; END"
+registry_revision_amenities_features_update,amenities_features,hook,registryRevision,"Bump the tenant revision once per committed registry mutation, including dependent scope changes; same guarded atomic batch.","CREATE TRIGGER registry_revision_amenities_features_update AFTER UPDATE ON amenities_features
+        BEGIN INSERT INTO amenity_registry_revisions(tenant_id,revision) VALUES(NEW.tenant_id,1)
+        ON CONFLICT(tenant_id) DO UPDATE SET revision=revision+1; END"
+registry_revision_amenity_feature_locations_delete,amenity_feature_locations,hook,registryRevision,"Bump the tenant revision once per committed registry mutation, including dependent scope changes; same guarded atomic batch.","CREATE TRIGGER registry_revision_amenity_feature_locations_delete AFTER DELETE ON amenity_feature_locations
+        BEGIN INSERT INTO amenity_registry_revisions(tenant_id,revision) VALUES(OLD.tenant_id,1)
+        ON CONFLICT(tenant_id) DO UPDATE SET revision=revision+1; END"
+registry_revision_amenity_feature_locations_insert,amenity_feature_locations,hook,registryRevision,"Bump the tenant revision once per committed registry mutation, including dependent scope changes; same guarded atomic batch.","CREATE TRIGGER registry_revision_amenity_feature_locations_insert AFTER INSERT ON amenity_feature_locations
+        BEGIN INSERT INTO amenity_registry_revisions(tenant_id,revision) VALUES(NEW.tenant_id,1)
+        ON CONFLICT(tenant_id) DO UPDATE SET revision=revision+1; END"
+registry_revision_amenity_feature_locations_update,amenity_feature_locations,hook,registryRevision,"Bump the tenant revision once per committed registry mutation, including dependent scope changes; same guarded atomic batch.","CREATE TRIGGER registry_revision_amenity_feature_locations_update AFTER UPDATE ON amenity_feature_locations
+        BEGIN INSERT INTO amenity_registry_revisions(tenant_id,revision) VALUES(NEW.tenant_id,1)
+        ON CONFLICT(tenant_id) DO UPDATE SET revision=revision+1; END"
+registry_revision_icon_locations_delete,icon_locations,hook,registryRevision,"Bump the tenant revision once per committed registry mutation, including dependent scope changes; same guarded atomic batch.","CREATE TRIGGER registry_revision_icon_locations_delete AFTER DELETE ON icon_locations
+        BEGIN INSERT INTO amenity_registry_revisions(tenant_id,revision) VALUES(OLD.tenant_id,1)
+        ON CONFLICT(tenant_id) DO UPDATE SET revision=revision+1; END"
+registry_revision_icon_locations_insert,icon_locations,hook,registryRevision,"Bump the tenant revision once per committed registry mutation, including dependent scope changes; same guarded atomic batch.","CREATE TRIGGER registry_revision_icon_locations_insert AFTER INSERT ON icon_locations
+        BEGIN INSERT INTO amenity_registry_revisions(tenant_id,revision) VALUES(NEW.tenant_id,1)
+        ON CONFLICT(tenant_id) DO UPDATE SET revision=revision+1; END"
+registry_revision_icon_locations_update,icon_locations,hook,registryRevision,"Bump the tenant revision once per committed registry mutation, including dependent scope changes; same guarded atomic batch.","CREATE TRIGGER registry_revision_icon_locations_update AFTER UPDATE ON icon_locations
+        BEGIN INSERT INTO amenity_registry_revisions(tenant_id,revision) VALUES(NEW.tenant_id,1)
+        ON CONFLICT(tenant_id) DO UPDATE SET revision=revision+1; END"
+registry_revision_icons_delete,icons,hook,registryRevision,"Bump the tenant revision once per committed registry mutation, including dependent scope changes; same guarded atomic batch.","CREATE TRIGGER registry_revision_icons_delete AFTER DELETE ON icons
+        BEGIN INSERT INTO amenity_registry_revisions(tenant_id,revision) VALUES(OLD.tenant_id,1)
+        ON CONFLICT(tenant_id) DO UPDATE SET revision=revision+1; END"
+registry_revision_icons_insert,icons,hook,registryRevision,"Bump the tenant revision once per committed registry mutation, including dependent scope changes; same guarded atomic batch.","CREATE TRIGGER registry_revision_icons_insert AFTER INSERT ON icons
+        BEGIN INSERT INTO amenity_registry_revisions(tenant_id,revision) VALUES(NEW.tenant_id,1)
+        ON CONFLICT(tenant_id) DO UPDATE SET revision=revision+1; END"
+registry_revision_icons_update,icons,hook,registryRevision,"Bump the tenant revision once per committed registry mutation, including dependent scope changes; same guarded atomic batch.","CREATE TRIGGER registry_revision_icons_update AFTER UPDATE ON icons
+        BEGIN INSERT INTO amenity_registry_revisions(tenant_id,revision) VALUES(NEW.tenant_id,1)
+        ON CONFLICT(tenant_id) DO UPDATE SET revision=revision+1; END"
+registry_revision_room_type_amenities_delete,room_type_amenities,hook,registryRevision,"Bump the tenant revision once per committed registry mutation, including dependent scope changes; same guarded atomic batch.","CREATE TRIGGER registry_revision_room_type_amenities_delete AFTER DELETE ON room_type_amenities
+        BEGIN INSERT INTO amenity_registry_revisions(tenant_id,revision) VALUES(OLD.tenant_id,1)
+        ON CONFLICT(tenant_id) DO UPDATE SET revision=revision+1; END"
+registry_revision_room_type_amenities_insert,room_type_amenities,hook,registryRevision,"Bump the tenant revision once per committed registry mutation, including dependent scope changes; same guarded atomic batch.","CREATE TRIGGER registry_revision_room_type_amenities_insert AFTER INSERT ON room_type_amenities
+        BEGIN INSERT INTO amenity_registry_revisions(tenant_id,revision) VALUES(NEW.tenant_id,1)
+        ON CONFLICT(tenant_id) DO UPDATE SET revision=revision+1; END"
+registry_revision_room_type_amenities_update,room_type_amenities,hook,registryRevision,"Bump the tenant revision once per committed registry mutation, including dependent scope changes; same guarded atomic batch.","CREATE TRIGGER registry_revision_room_type_amenities_update AFTER UPDATE ON room_type_amenities
+        BEGIN INSERT INTO amenity_registry_revisions(tenant_id,revision) VALUES(NEW.tenant_id,1)
+        ON CONFLICT(tenant_id) DO UPDATE SET revision=revision+1; END"
+registry_revision_room_types_delete,room_types,hook,registryRevision,"Bump the tenant revision once per committed registry mutation, including dependent scope changes; same guarded atomic batch.","CREATE TRIGGER registry_revision_room_types_delete AFTER DELETE ON room_types
+        BEGIN INSERT INTO amenity_registry_revisions(tenant_id,revision) VALUES(OLD.tenant_id,1)
+        ON CONFLICT(tenant_id) DO UPDATE SET revision=revision+1; END"
+registry_revision_room_types_insert,room_types,hook,registryRevision,"Bump the tenant revision once per committed registry mutation, including dependent scope changes; same guarded atomic batch.","CREATE TRIGGER registry_revision_room_types_insert AFTER INSERT ON room_types
+        BEGIN INSERT INTO amenity_registry_revisions(tenant_id,revision) VALUES(NEW.tenant_id,1)
+        ON CONFLICT(tenant_id) DO UPDATE SET revision=revision+1; END"
+registry_revision_room_types_update,room_types,hook,registryRevision,"Bump the tenant revision once per committed registry mutation, including dependent scope changes; same guarded atomic batch.","CREATE TRIGGER registry_revision_room_types_update AFTER UPDATE ON room_types
+        BEGIN INSERT INTO amenity_registry_revisions(tenant_id,revision) VALUES(NEW.tenant_id,1)
+        ON CONFLICT(tenant_id) DO UPDATE SET revision=revision+1; END"
+room_amenity_scope_insert,room_type_amenities,hook,scopeAssignments,"Validate property availability for every room association, including both parent scope changes and child writes. Automatic inclusion and explicit exclusions remain distinct.","CREATE TRIGGER room_amenity_scope_insert BEFORE INSERT ON room_type_amenities
+WHEN NOT EXISTS (SELECT 1 FROM ""room_types"" rt JOIN ""amenities_features"" a ON a.tenant_id=rt.tenant_id
+ WHERE rt.id=NEW.room_type_id AND a.id=NEW.amenity_id AND (a.is_global=1 OR EXISTS
+ (SELECT 1 FROM amenity_feature_locations f WHERE f.tenant_id=a.tenant_id AND f.""amenity_feature_id""=a.id AND f.location_id=rt.location_id AND f.enabled=1)))
+BEGIN SELECT RAISE(ABORT,'amenity_not_available_for_room'); END"
+room_amenity_scope_update,room_type_amenities,hook,scopeAssignments,"Validate property availability for every room association, including both parent scope changes and child writes. Automatic inclusion and explicit exclusions remain distinct.","CREATE TRIGGER room_amenity_scope_update BEFORE UPDATE OF room_type_id,amenity_id ON room_type_amenities
+WHEN NOT EXISTS (SELECT 1 FROM ""room_types"" rt JOIN ""amenities_features"" a ON a.tenant_id=rt.tenant_id
+ WHERE rt.id=NEW.room_type_id AND a.id=NEW.amenity_id AND (a.is_global=1 OR EXISTS
+ (SELECT 1 FROM amenity_feature_locations f WHERE f.tenant_id=a.tenant_id AND f.""amenity_feature_id""=a.id AND f.location_id=rt.location_id AND f.enabled=1)))
+BEGIN SELECT RAISE(ABORT,'amenity_not_available_for_room'); END"
+room_components_immutable_update,room_components,hook,roomComposition,Only virtual/component units may own components; reject self/cycles with recursive graph check and guard parent kind changes. Replace links explicitly.,"CREATE TRIGGER room_components_immutable_update BEFORE UPDATE ON room_components BEGIN SELECT RAISE(ABORT,'replace_room_component_relationship'); END"
+room_components_validate_insert,room_components,hook,roomComposition,Only virtual/component units may own components; reject self/cycles with recursive graph check and guard parent kind changes. Replace links explicitly.,"CREATE TRIGGER room_components_validate_insert BEFORE INSERT ON room_components WHEN
+ NOT EXISTS(SELECT 1 FROM rooms WHERE tenant_id=NEW.tenant_id AND location_id=NEW.location_id AND id=NEW.room_id AND inventory_kind='component-room') OR EXISTS(
+ WITH RECURSIVE descendants(id) AS (SELECT NEW.component_room_id UNION SELECT r.component_room_id FROM room_components r JOIN descendants d ON r.room_id=d.id WHERE r.tenant_id=NEW.tenant_id AND r.location_id=NEW.location_id)
+ SELECT 1 FROM descendants WHERE id=NEW.room_id)
+ BEGIN SELECT RAISE(ABORT,'invalid_room_component'); END"
+room_type_reviews_source_insert,room_type_reviews,constraint,compositeForeignKey,"Existing tenant-aware composite FK protects child writes, parent key changes and deletes.","CREATE TRIGGER room_type_reviews_source_insert BEFORE INSERT ON room_type_reviews WHEN NEW.review_source IS NOT NULL AND NOT EXISTS(SELECT 1 FROM review_sources WHERE tenant_id=NEW.tenant_id AND id=NEW.review_source) BEGIN SELECT RAISE(ABORT,'unknown_review_source'); END"
+room_type_reviews_source_update,room_type_reviews,constraint,compositeForeignKey,"Existing tenant-aware composite FK protects child writes, parent key changes and deletes.","CREATE TRIGGER room_type_reviews_source_update BEFORE UPDATE OF tenant_id,review_source ON room_type_reviews WHEN NEW.review_source IS NOT NULL AND NOT EXISTS(SELECT 1 FROM review_sources WHERE tenant_id=NEW.tenant_id AND id=NEW.review_source) BEGIN SELECT RAISE(ABORT,'unknown_review_source'); END"
+room_types_policy_scope_location_update,room_types,hook,policyScope,Validate typed policy availability for each assignment; reject availability changes or parent moves that strand assignments.,"CREATE TRIGGER room_types_policy_scope_location_update AFTER UPDATE OF location_id ON room_types
+WHEN EXISTS(SELECT 1 FROM policy_assignment_scope_violations v JOIN policy_assignments a ON a.id=v.assignment_id WHERE a.tenant_id=NEW.tenant_id AND a.room_type_id=NEW.id)
+BEGIN SELECT RAISE(ABORT,'policy_assignment_outside_location_scope'); END"
+rooms_component_kind_update,rooms,hook,roomComposition,Only virtual/component units may own components; reject self/cycles with recursive graph check and guard parent kind changes. Replace links explicitly.,"CREATE TRIGGER rooms_component_kind_update BEFORE UPDATE OF inventory_kind ON rooms WHEN NEW.inventory_kind<>'component-room' AND EXISTS(SELECT 1 FROM room_components WHERE tenant_id=OLD.tenant_id AND location_id=OLD.location_id AND room_id=OLD.id) BEGIN SELECT RAISE(ABORT,'room_has_components'); END"
+trg_policy_types_after_tenant,tenants,hook,tenantProvisioning,Insert tenant and required reference vocabularies in one atomic provisioning batch; preserve existing option codes and descriptions.,"CREATE TRIGGER trg_policy_types_after_tenant AFTER INSERT ON tenants BEGIN
+  INSERT OR IGNORE INTO policy_types (tenant_id,id,name,sort_order) VALUES
+    (NEW.id,'property','Property',10), (NEW.id,'room_type','Room Type',20), (NEW.id,'rate','Rate',30);
+END"
+trg_tenant_amenity_lookup_defaults,tenants,hook,tenantProvisioning,Insert tenant and required reference vocabularies in one atomic provisioning batch; preserve existing option codes and descriptions.,"CREATE TRIGGER trg_tenant_amenity_lookup_defaults AFTER INSERT ON tenants
+BEGIN
+  INSERT OR IGNORE INTO ""amenity_feature_types"" (tenant_id,id,name,help_description,examples,sort_order) VALUES
+    (NEW.id,'feature','Feature','A physical detail or built-in specification of a specific unit or room.','Radiant heated bathroom floors; river stone fireplace; copper clawfoot tub; double-pane windows; en-suite bathroom.',10),
+    (NEW.id,'amenity','Amenity','A shared facility, lifestyle perk, or guest service provided by the property or hotel.','Outdoor cedar soaking tub; wood-burning sauna; vintage bowling alley; 24/7 concierge; fitness center.',20),
+    (NEW.id,'accessibility','Accessibility',NULL,NULL,30),
+    (NEW.id,'wellness','Wellness',NULL,NULL,40),
+    (NEW.id,'nature_environment','Nature / Environment',NULL,NULL,50);
+  INSERT OR IGNORE INTO ""amenity_feature_categories"" (tenant_id,id,name,sort_order) VALUES
+    (NEW.id,'property','Property',10), (NEW.id,'rooms','Rooms',20),
+    (NEW.id,'outlet','Outlet',30), (NEW.id,'location','Location',40),
+    (NEW.id,'other','Other',50);
+END"
+user_locations_reject_global_insert,user_locations,hook,scopeAssignments,On global transition remove location restrictions atomically; reject scoped child writes for global parent. Check all dependent records before changing scope.,"CREATE TRIGGER user_locations_reject_global_insert BEFORE INSERT ON user_locations
+WHEN (SELECT is_global FROM users WHERE id=NEW.user_id AND tenant_id=NEW.tenant_id)=1
+BEGIN SELECT RAISE(ABORT,'global_user_cannot_have_locations'); END"
+user_locations_reject_global_update,user_locations,hook,scopeAssignments,On global transition remove location restrictions atomically; reject scoped child writes for global parent. Check all dependent records before changing scope.,"CREATE TRIGGER user_locations_reject_global_update BEFORE UPDATE ON user_locations
+WHEN (SELECT is_global FROM users WHERE id=NEW.user_id AND tenant_id=NEW.tenant_id)=1
+BEGIN SELECT RAISE(ABORT,'global_user_cannot_have_locations'); END"
+users_global_clears_locations,users,hook,scopeAssignments,On global transition remove location restrictions atomically; reject scoped child writes for global parent. Check all dependent records before changing scope.,"CREATE TRIGGER users_global_clears_locations AFTER UPDATE OF is_global ON users
+WHEN NEW.is_global=1 BEGIN
+  DELETE FROM user_locations WHERE tenant_id=NEW.tenant_id AND user_id=NEW.id;
+END"

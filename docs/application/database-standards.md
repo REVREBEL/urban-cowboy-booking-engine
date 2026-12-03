@@ -33,6 +33,6 @@ All operational writes must pass through the canonical database access layer. Co
 
 ## Review gate
 
-The current M4 candidate has 88 triggers and several reference/relationship names that require re-evaluation under DB-01 and DB-02. These are architecture review requirements, not a claim that the candidate already complies. Complete the trigger replacement register and reference/junction cardinality review before approving the target. Continue to expand this working document with the remaining naming, identity, lifecycle, authority, security, retention and governance rules as the owner reviews them.
+The original M4 candidate contained 88 triggers. The [standards-aligned review candidate](../generated/schema-coverage-20261202/m4-standards/README.md) implements zero triggers, neutral reference naming and direct foreign keys for the identified single-choice relationships. Its trigger replacement register maps 19 triggers to declarative constraints and 69 to nine shared application-hook contracts. Hook implementation and atomic/concurrent mutation validation are required before operational use. Reference data, remaining domain ownership and final cardinality decisions remain subject to owner review. Continue to expand this working document with the remaining naming, identity, lifecycle, authority, security, retention and governance rules as the owner reviews them.
 
 Technical references: [SQLite CREATE TRIGGER](https://www.sqlite.org/lang_createtrigger.html), [D1 Database API — batch](https://developers.cloudflare.com/d1/worker-api/d1-database/).

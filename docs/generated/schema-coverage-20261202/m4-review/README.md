@@ -1,5 +1,7 @@
 # M4 — proposed target structure for owner review
 
+**Historical proposal:** See [the standards-aligned revision](../m4-standards/README.md) for the current trigger-free DB-01/DB-02 review.
+
 **Review gate only.** This is one coherent proposed operational schema, not an approved design, migration, production database, or application integration. The proposed SQLite file contains zero rows. M3's populated database and the original D1 export remain unchanged. The next action is the owner's deep dive into tables, fields and relationships; stop before M5.
 
 ## Open the review
