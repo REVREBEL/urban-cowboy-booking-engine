@@ -238,3 +238,41 @@ test("schema coverage preserves new fields and rejects cross-tenant hotspot link
     assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);
   } finally { db.close(); }
 });
+
+test("accommodation and source reconciliation migrations enforce scoped inventory and preserve source identity", async () => {
+  const { DatabaseSync } = await import("node:sqlite");
+  const db = new DatabaseSync(":memory:");
+  const tenant = "urban-cowboy";
+  const location = "6abc9142d98b325b2821ca23";
+  const room = "6abd3f70ebcab0ea7e3e68a5";
+  const building = "6abd3c6b94314e57daf2e472";
+  const amenity = "6acfadbc62dec1d97b6312a4";
+  try {
+    db.exec("PRAGMA foreign_keys=ON");
+    for (const m of committed.migrations.filter(m => m.id <= 6)) db.exec(readFileSync(join(root, "migrations", m.file), "utf8"));
+    db.prepare("INSERT INTO tenants(id,slug,name) VALUES(?,?,?)").run(tenant,tenant,"Test");
+    db.prepare("INSERT INTO locations(id,tenant_id,slug,name) VALUES(?,?,?,?)").run(location,tenant,"catskills","Catskills");
+    db.prepare("INSERT INTO buildings(id,tenant_id,location_id,name) VALUES(?,?,?,?)").run(building,tenant,location,"Alpine");
+    db.prepare("INSERT INTO room_types(id,tenant_id,location_id,building_id,mews_room_category_id,name,square_feet) VALUES(?,?,?,?,?,?,?)").run(room,tenant,location,building,"9cbb022a-742f-4abe-9586-b10600706caf","Alpine Bathing Suite","350-500");
+    db.prepare("INSERT INTO amenities_features(id,tenant_id,name) VALUES(?,?,?)").run(amenity,tenant,"Fixture");
+    db.prepare("INSERT INTO media_assets(id,tenant_id,kind) VALUES(?,?,?)").run("asset",tenant,"image");
+    db.prepare("INSERT INTO media_aliases(id,tenant_id,media_asset_id,alias_type,alias_value) VALUES(?,?,?,?,?)").run("alias",tenant,"asset","webflow_file_id","6ae94d2439acede301414630");
+    for (const m of committed.migrations.filter(m => m.id > 6)) db.exec(readFileSync(join(root, "migrations", m.file), "utf8"));
+    assert.equal(db.prepare("SELECT group_id FROM room_type_group_memberships WHERE room_type_id=?").get(room).group_id,"alpine");
+    assert.equal(db.prepare("SELECT dog_policy FROM room_match_profiles WHERE room_type_id=?").get(room).dog_policy,"allowed");
+    assert.equal(db.prepare("SELECT count(*) AS n FROM room_match_party_scores WHERE room_type_id=?").get(room).n,4);
+    assert.equal(db.prepare("SELECT count(*) AS n FROM match_interests WHERE tenant_id=?").get(tenant).n,8);
+    assert.equal(db.prepare("SELECT count(*) AS n FROM room_type_bed_configurations WHERE room_type_id=?").get(room).n,1);
+    const hotspot=db.prepare("SELECT candidate_media_asset_id,review_state FROM photo_hotspot_import_queue WHERE source_id=?").get("6ae9b740ec84612e528b7d73");
+    assert.equal(hotspot.candidate_media_asset_id,"asset"); assert.equal(hotspot.review_state,"asset_identity_matched");
+    assert.equal(db.prepare("SELECT count(*) AS n FROM photo_hotspot_mappings").get().n,0);
+    const newRoom=db.prepare("INSERT INTO rooms(tenant_id,location_id,id,room_type_id,name,inventory_kind) VALUES(?,?,?,?,?,?)");
+    for(const [id,kind] of [["virtual-a","component-room"],["virtual-b","component-room"],["physical","physical-room"]]) newRoom.run(tenant,location,id,room,id,kind);
+    const link=db.prepare("INSERT INTO room_components VALUES(?,?,?,?)");
+    link.run(tenant,location,"virtual-a","virtual-b"); link.run(tenant,location,"virtual-b","physical");
+    assert.throws(()=>link.run(tenant,location,"virtual-b","virtual-a"),/invalid_room_component/);
+    assert.throws(()=>link.run(tenant,location,"physical","virtual-a"),/invalid_room_component/);
+    assert.throws(()=>link.run(tenant,location,"virtual-a","virtual-a"),/invalid_room_component/);
+    assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(),[]);
+  } finally { db.close(); }
+});

@@ -1,294 +1,323 @@
-collection,source_field,source_rows,populated_rows,target,status,reason
-Add Ons,id,9,9,extras.id,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Add Ons,cmsLocaleId,9,9,,metadata_retention_decision,Source metadata; confirm retention/exclusion and publication semantics.
-Add Ons,createdOn,9,9,,metadata_retention_decision,Source metadata; confirm retention/exclusion and publication semantics.
-Add Ons,lastUpdated,9,9,,metadata_retention_decision,Source metadata; confirm retention/exclusion and publication semantics.
-Add Ons,lastPublished,9,9,,metadata_retention_decision,Source metadata; confirm retention/exclusion and publication semantics.
-Add Ons,isArchived,9,9,extras.status,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Add Ons,isDraft,9,9,extras.status,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Add Ons,item-name,9,9,extras.item_name,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Add Ons,short-description,9,7,extras.short_description,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Add Ons,long-description,9,9,extras.long_description,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Add Ons,mews-product-id,9,9,extras.mews_product_id,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Add Ons,sort,9,9,extras.sort_order,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Add Ons,enable-quantity,9,9,extras.enable_quantity,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Add Ons,max-quantity-per-stay,9,9,extras.quantity_cap,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Add Ons,name,9,9,extras.name,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Add Ons,slug,9,9,extras.slug,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Amenities,id,76,76,amenities_features.id,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Amenities,cmsLocaleId,76,76,,metadata_retention_decision,Source metadata; confirm retention/exclusion and publication semantics.
-Amenities,createdOn,76,76,,metadata_retention_decision,Source metadata; confirm retention/exclusion and publication semantics.
-Amenities,lastUpdated,76,76,,metadata_retention_decision,Source metadata; confirm retention/exclusion and publication semantics.
-Amenities,lastPublished,76,76,,metadata_retention_decision,Source metadata; confirm retention/exclusion and publication semantics.
-Amenities,isArchived,76,76,,metadata_retention_decision,Source metadata; confirm retention/exclusion and publication semantics.
-Amenities,isDraft,76,76,,metadata_retention_decision,Source metadata; confirm retention/exclusion and publication semantics.
-Amenities,active,76,76,amenities_features.active,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Amenities,full-name,76,76,amenities_features.full_name,implemented_and_value_verified,Migration 0006 verified against current D1 export.
-Amenities,short-name,76,76,amenities_features.short_name,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Amenities,type,76,76,amenities_features.type_id,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Amenities,marketing-headline,76,48,amenities_features.marketing_headline,implemented_and_value_verified,Migration 0006 verified against current D1 export.
-Amenities,marketing-subheadline,76,40,amenities_features.marketing_subheadline,implemented_and_value_verified,Migration 0006 verified against current D1 export.
-Amenities,short-description,76,76,amenities_features.short_description,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Amenities,long-description,76,74,amenities_features.long_description,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Amenities,key-benefit-or-selling-point-headline,76,34,amenities_features.benefit_headline,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Amenities,key-benefit-or-selling-point-description,76,34,amenities_features.benefit_body,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Amenities,category,76,75,amenities_features.category_id,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Amenities,location,76,75,amenity_feature_locations.location_id,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Amenities,global-amenity,76,1,amenities_features.is_global,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Amenities,name,76,76,amenities_features.name,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Amenities,slug,76,76,amenities_features.slug,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Buildings,id,9,9,buildings.id,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Buildings,cmsLocaleId,9,9,,metadata_retention_decision,Source metadata; confirm retention/exclusion and publication semantics.
-Buildings,createdOn,9,9,,metadata_retention_decision,Source metadata; confirm retention/exclusion and publication semantics.
-Buildings,lastUpdated,9,9,,metadata_retention_decision,Source metadata; confirm retention/exclusion and publication semantics.
-Buildings,lastPublished,9,9,,metadata_retention_decision,Source metadata; confirm retention/exclusion and publication semantics.
-Buildings,isArchived,9,9,buildings.status,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Buildings,isDraft,9,9,buildings.status,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Buildings,location,9,9,buildings.location_id,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Buildings,subheadline,9,8,buildings.subheadline,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Buildings,short-description,9,4,buildings.short_description,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Buildings,long-description,9,9,buildings.long_description,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Buildings,feature-benefits,9,6,buildings.feature_benefits,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Buildings,sort,9,2,buildings.sort_order,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Buildings,policy-2,9,4,room_type_policies.policy_id,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Buildings,name,9,9,buildings.name,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Buildings,slug,9,9,buildings.slug,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Content Settings,id,1,1,content_revisions.payload_json:policy.id,existing_json_key_verified,Observed key in current D1 export; value parity remains untested.
-Content Settings,cmsLocaleId,1,1,content_revisions.payload_json:policy.cmsLocaleId,existing_json_key_verified,Observed key in current D1 export; value parity remains untested.
-Content Settings,createdOn,1,1,content_revisions.payload_json:policy.createdOn,existing_json_key_verified,Observed key in current D1 export; value parity remains untested.
-Content Settings,lastUpdated,1,1,content_revisions.payload_json:policy.lastUpdated,existing_json_key_verified,Observed key in current D1 export; value parity remains untested.
-Content Settings,lastPublished,1,0,content_revisions.payload_json:policy.lastPublished,existing_json_key_verified,Observed key in current D1 export; value parity remains untested.
-Content Settings,isArchived,1,1,content_revisions.payload_json:policy.isArchived,existing_json_key_verified,Observed key in current D1 export; value parity remains untested.
-Content Settings,isDraft,1,1,content_revisions.payload_json:policy.isDraft,existing_json_key_verified,Observed key in current D1 export; value parity remains untested.
-Content Settings,refundable-language,1,1,content_revisions.payload_json:policy.refundable-language,existing_json_key_verified,Observed key in current D1 export; value parity remains untested.
-Content Settings,non-refundable-language,1,1,content_revisions.payload_json:policy.non-refundable-language,existing_json_key_verified,Observed key in current D1 export; value parity remains untested.
-Content Settings,partially-refundable-language,1,1,content_revisions.payload_json:policy.partially-refundable-language,existing_json_key_verified,Observed key in current D1 export; value parity remains untested.
-Content Settings,refundable-language-sub-title,1,1,content_revisions.payload_json:policy.refundable-language-sub-title,existing_json_key_verified,Observed key in current D1 export; value parity remains untested.
-Content Settings,non-refundable-language-sub-title,1,1,content_revisions.payload_json:policy.non-refundable-language-sub-title,existing_json_key_verified,Observed key in current D1 export; value parity remains untested.
-Content Settings,partially-refundable-language-sub-title,1,1,content_revisions.payload_json:policy.partially-refundable-language-sub-title,existing_json_key_verified,Observed key in current D1 export; value parity remains untested.
-Content Settings,location,1,1,content_revisions.payload_json:policy.location,existing_json_key_verified,Observed key in current D1 export; value parity remains untested.
-Content Settings,at-time-of-booking,1,1,content_revisions.payload_json:policy.at-time-of-booking,existing_json_key_verified,Observed key in current D1 export; value parity remains untested.
-Content Settings,at-time-of-booking-sub-title,1,1,content_revisions.payload_json:policy.at-time-of-booking-sub-title,existing_json_key_verified,Observed key in current D1 export; value parity remains untested.
-Content Settings,next-due-date,1,1,content_revisions.payload_json:policy.next-due-date,existing_json_key_verified,Observed key in current D1 export; value parity remains untested.
-Content Settings,next-due-date-sub-title,1,1,content_revisions.payload_json:policy.next-due-date-sub-title,existing_json_key_verified,Observed key in current D1 export; value parity remains untested.
-Content Settings,name,1,1,content_revisions.payload_json:policy.name,existing_json_key_verified,Observed key in current D1 export; value parity remains untested.
-Content Settings,slug,1,1,content_revisions.payload_json:policy.slug,existing_json_key_verified,Observed key in current D1 export; value parity remains untested.
-Events,id,8,8,events.id,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Events,cmsLocaleId,8,8,,metadata_retention_decision,Source metadata; confirm retention/exclusion and publication semantics.
-Events,createdOn,8,8,,metadata_retention_decision,Source metadata; confirm retention/exclusion and publication semantics.
-Events,lastUpdated,8,8,,metadata_retention_decision,Source metadata; confirm retention/exclusion and publication semantics.
-Events,lastPublished,8,8,,metadata_retention_decision,Source metadata; confirm retention/exclusion and publication semantics.
-Events,isArchived,8,8,events.display_flag,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Events,isDraft,8,8,events.display_flag,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Events,property-location,8,8,events.location_id,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Events,datetime,8,3,events.starts_at,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Events,read-more,8,0,events.read_more_url,implemented_and_value_verified,Migration 0006 verified against current D1 export.
-Events,short-description,8,8,events.short_description,implemented_and_value_verified,Migration 0006 verified against current D1 export.
-Events,long-description,8,8,events.long_description,implemented_and_value_verified,Migration 0006 verified against current D1 export.
-Events,onsite-event-location,8,8,events.venue,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Events,offsite-event,8,8,,unresolved_semantic,Venue model currently flattens explicit venue type flags.
-Events,offsite-event-location,8,0,events.venue,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Events,onsite,8,8,,unresolved_semantic,Venue model currently flattens explicit venue type flags.
-Events,onsite-custom-location,8,0,events.venue,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Events,datetime-end,8,1,events.ends_at,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Events,recurrence-type,8,5,events.recurrence_rule,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Events,repeat-every,8,5,events.recurrence_rule,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Events,repeat-on,8,4,events.recurrence_rule,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Events,recurring-start,8,5,events.starts_at,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Events,recurring-end,8,5,events.recurrence_rule,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Events,adults-only-21,8,8,events.adults_only_21,implemented_and_value_verified,Migration 0006 verified against current D1 export.
-Events,name,8,8,events.title,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Events,slug,8,8,events.slug,implemented_and_value_verified,Migration 0006 verified against current D1 export.
-Instagrams,id,20,20,content_revisions.payload_json:instagram.id,existing_json_key_verified,Observed key in current D1 export; value parity remains untested.
-Instagrams,cmsLocaleId,20,20,content_revisions.payload_json:instagram.cmsLocaleId,existing_json_key_verified,Observed key in current D1 export; value parity remains untested.
-Instagrams,createdOn,20,20,content_revisions.payload_json:instagram.createdOn,existing_json_key_verified,Observed key in current D1 export; value parity remains untested.
-Instagrams,lastUpdated,20,20,content_revisions.payload_json:instagram.lastUpdated,existing_json_key_verified,Observed key in current D1 export; value parity remains untested.
-Instagrams,lastPublished,20,20,content_revisions.payload_json:instagram.lastPublished,existing_json_key_verified,Observed key in current D1 export; value parity remains untested.
-Instagrams,isArchived,20,20,content_revisions.payload_json:instagram.isArchived,existing_json_key_verified,Observed key in current D1 export; value parity remains untested.
-Instagrams,isDraft,20,20,content_revisions.payload_json:instagram.isDraft,existing_json_key_verified,Observed key in current D1 export; value parity remains untested.
-Instagrams,media-type,20,20,content_revisions.payload_json:instagram.media-type,existing_json_key_verified,Observed key in current D1 export; value parity remains untested.
-Instagrams,caption,20,20,content_revisions.payload_json:instagram.caption,existing_json_key_verified,Observed key in current D1 export; value parity remains untested.
-Instagrams,instagram-url,20,20,content_revisions.payload_json:instagram.instagram-url,existing_json_key_verified,Observed key in current D1 export; value parity remains untested.
-Instagrams,shortcode,20,20,content_revisions.payload_json:instagram.shortcode,existing_json_key_verified,Observed key in current D1 export; value parity remains untested.
-Instagrams,instagram-username,20,20,content_revisions.payload_json:instagram.instagram-username,existing_json_key_verified,Observed key in current D1 export; value parity remains untested.
-Instagrams,sort,20,20,content_revisions.payload_json:instagram.sort,existing_json_key_verified,Observed key in current D1 export; value parity remains untested.
-Instagrams,caption-rich-text,20,20,content_revisions.payload_json:instagram.caption-rich-text,existing_json_key_verified,Observed key in current D1 export; value parity remains untested.
-Instagrams,name,20,20,content_revisions.payload_json:instagram.name,existing_json_key_verified,Observed key in current D1 export; value parity remains untested.
-Instagrams,slug,20,20,content_revisions.payload_json:instagram.slug,existing_json_key_verified,Observed key in current D1 export; value parity remains untested.
-Locations,id,4,4,locations.id,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Locations,cmsLocaleId,4,4,,metadata_retention_decision,Source metadata; confirm retention/exclusion and publication semantics.
-Locations,createdOn,4,4,,metadata_retention_decision,Source metadata; confirm retention/exclusion and publication semantics.
-Locations,lastUpdated,4,4,,metadata_retention_decision,Source metadata; confirm retention/exclusion and publication semantics.
-Locations,lastPublished,4,4,,metadata_retention_decision,Source metadata; confirm retention/exclusion and publication semantics.
-Locations,isArchived,4,4,location_publications.status,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Locations,isDraft,4,4,location_publications.status,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Locations,full-location-name,4,4,locations.full_name,implemented_and_value_verified,Migration 0006 verified against current D1 export.
-Locations,short-location-name,4,4,locations.short_name,implemented_and_value_verified,Migration 0006 verified against current D1 export.
-Locations,street-address-line-1,4,1,locations.address_line_1,implemented_and_value_verified,Migration 0006 verified against current D1 export.
-Locations,street-address-line-2,4,0,locations.address_line_2,implemented_and_value_verified,Migration 0006 verified against current D1 export.
-Locations,city,4,3,locations.city,implemented_and_value_verified,Migration 0006 verified against current D1 export.
-Locations,state,4,2,locations.state,implemented_and_value_verified,Migration 0006 verified against current D1 export.
-Locations,postal-code,4,1,locations.postal_code,implemented_and_value_verified,Migration 0006 verified against current D1 export.
-Locations,primary-phone,4,1,locations.primary_phone,implemented_and_value_verified,Migration 0006 verified against current D1 export.
-Locations,front-desk-operations-emails,4,0,locations.front_desk_operations_emails,implemented_and_value_verified,Migration 0006 verified against current D1 export.
-Locations,reservations-email,4,0,locations.reservations_email,implemented_and_value_verified,Migration 0006 verified against current D1 export.
-Locations,sales-email,4,0,locations.sales_email,implemented_and_value_verified,Migration 0006 verified against current D1 export.
-Locations,general-email,4,1,locations.general_email,implemented_and_value_verified,Migration 0006 verified against current D1 export.
-Locations,website,4,3,locations.website,implemented_and_value_verified,Migration 0006 verified against current D1 export.
-Locations,instagram,4,2,locations.instagram,implemented_and_value_verified,Migration 0006 verified against current D1 export.
-Locations,facebook,4,0,locations.facebook,implemented_and_value_verified,Migration 0006 verified against current D1 export.
-Locations,trip-advisor,4,1,locations.tripadvisor_url,implemented_and_value_verified,Migration 0006 verified against current D1 export.
-Locations,short-description,4,3,locations.short_description,implemented_and_value_verified,Migration 0006 verified against current D1 export.
-Locations,long-description,4,4,locations.long_description,implemented_and_value_verified,Migration 0006 verified against current D1 export.
-Locations,location-details,4,1,locations.location_details,implemented_and_value_verified,Migration 0006 verified against current D1 export.
-Locations,google-maps-link,4,1,locations.google_maps_url,implemented_and_value_verified,Migration 0006 verified against current D1 export.
-Locations,instagram-handle,4,1,locations.instagram_handle,implemented_and_value_verified,Migration 0006 verified against current D1 export.
-Locations,privacy-policy,4,0,locations.privacy_policy,implemented_and_value_verified,Migration 0006 verified against current D1 export.
-Locations,terms-conditions,4,0,locations.terms_conditions,implemented_and_value_verified,Migration 0006 verified against current D1 export.
-Locations,accessibility,4,0,locations.accessibility,implemented_and_value_verified,Migration 0006 verified against current D1 export.
-Locations,enable-demo-engine,4,4,content_revisions.payload_json:site_settings.enableDemoEngine,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Locations,production-layout,4,1,content_revisions.payload_json:site_settings.productionLayout,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Locations,demo-layout,4,1,content_revisions.payload_json:site_settings.demoLayout,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Locations,enable-feature-section,4,1,content_revisions.payload_json:site_settings.enableFeatureSection,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Locations,feature-headline-1,4,1,content_revisions.payload_json:location_feature[1].headline,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Locations,feature-paragraph-1,4,1,content_revisions.payload_json:location_feature[1].paragraph,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Locations,feature-headline-2,4,1,content_revisions.payload_json:location_feature[2].headline,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Locations,feature-paragraph-2,4,1,content_revisions.payload_json:location_feature[2].paragraph,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Locations,feature-headline-3,4,1,content_revisions.payload_json:location_feature[3].headline,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Locations,feature-paragraph-3,4,1,content_revisions.payload_json:location_feature[3].paragraph,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Locations,youtube,4,0,locations.youtube,implemented_and_value_verified,Migration 0006 verified against current D1 export.
-Locations,enable-event-dates-quick-selection,4,0,content_revisions.payload_json:site_settings.enableEventDatesQuickSelection,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Locations,name,4,4,locations.name,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Locations,slug,4,4,locations.slug,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Menu Items,id,0,0,,source_empty_scope_decision,No rows; menu capability requires explicit decision.
-Menu Items,cmsLocaleId,0,0,,source_empty_scope_decision,No rows; menu capability requires explicit decision.
-Menu Items,createdOn,0,0,,source_empty_scope_decision,No rows; menu capability requires explicit decision.
-Menu Items,lastUpdated,0,0,,source_empty_scope_decision,No rows; menu capability requires explicit decision.
-Menu Items,lastPublished,0,0,,source_empty_scope_decision,No rows; menu capability requires explicit decision.
-Menu Items,isArchived,0,0,,source_empty_scope_decision,No rows; menu capability requires explicit decision.
-Menu Items,isDraft,0,0,,source_empty_scope_decision,No rows; menu capability requires explicit decision.
-Menu Items,name,0,0,,source_empty_scope_decision,No rows; menu capability requires explicit decision.
-Menu Items,slug,0,0,,source_empty_scope_decision,No rows; menu capability requires explicit decision.
-Offers,id,8,8,rates.id,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Offers,cmsLocaleId,8,8,,metadata_retention_decision,Source metadata; confirm retention/exclusion and publication semantics.
-Offers,createdOn,8,8,,metadata_retention_decision,Source metadata; confirm retention/exclusion and publication semantics.
-Offers,lastUpdated,8,8,,metadata_retention_decision,Source metadata; confirm retention/exclusion and publication semantics.
-Offers,lastPublished,8,8,,metadata_retention_decision,Source metadata; confirm retention/exclusion and publication semantics.
-Offers,isArchived,8,8,rates.status,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Offers,isDraft,8,8,rates.status,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Offers,mews-rate-id,8,5,rates.rate_product_id,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Offers,cancellation-penalty-window,8,4,policies.cancellation_penalty_window,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Offers,cancellation-penalty-window-period,8,4,policies.cancellation_penalty_timeline_id,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Offers,button-color,8,7,rate_card_themes.button_color,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Offers,text-color,8,7,rate_card_themes.text_color,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Offers,card-fill,8,7,rate_card_themes.card_fill,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Offers,active,8,8,rates.status,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Offers,member-only,8,8,rates.member_only,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Offers,miles-from-center,8,0,rate_card_configuration.miles_from_center,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Offers,postal-code,8,0,rate_card_configuration.postal_code,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Offers,geo-fencing-active,8,8,app_settings.value:booking.rate_geo_targeting.rate.<rate_id>,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Offers,exclude-from-us,8,8,app_settings.value:booking.rate_geo_targeting.rate.<rate_id>,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Offers,exclude-from-north-america,8,8,app_settings.value:booking.rate_geo_targeting.rate.<rate_id>,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Offers,europe,8,8,app_settings.value:booking.rate_geo_targeting.rate.<rate_id>,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Offers,asia,8,8,app_settings.value:booking.rate_geo_targeting.rate.<rate_id>,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Offers,mexico,8,8,app_settings.value:booking.rate_geo_targeting.rate.<rate_id>,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Offers,canada,8,8,app_settings.value:booking.rate_geo_targeting.rate.<rate_id>,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Offers,description,8,8,rates.description,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Offers,international-fencing-active,8,7,app_settings.value:booking.rate_geo_targeting.rate.<rate_id>,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Offers,rate-font,8,8,rate_card_themes.rate_font,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Offers,long-description,8,3,rates.long_description,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Offers,call-to-action,8,7,rates.cta_label,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Offers,headline,8,8,rates.headline,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Offers,eyebrow,8,8,rates.eyebrow,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Offers,rate-starting-from,8,0,,intentional_mews_authority,No static starting price; Mews owns live rate and price.
-Offers,desktop-overlay-position,8,8,rate_card_configuration.desktop_overlay_position,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Offers,mobile-overlay-position,8,8,rate_card_configuration.mobile_overlay_position,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Offers,default-card,8,1,rate_card_configuration.default_card,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Offers,sort-order,8,6,rate_merchandising.position,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Offers,cancellation-full-forfeit-window,8,2,policies.cancellation_full_forfeit_window,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Offers,cancellation-full-forfeit-window-period,8,2,policies.cancellation_full_forfeit_timeline_id,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Offers,border-options,8,1,rate_card_themes.border_options,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Offers,accent-color-2,8,1,rate_card_themes.accent_color,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Offers,location,8,0,rates.location_id,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Offers,name,8,8,rates.name,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Offers,slug,8,8,rates.slug,implemented_and_value_verified,Migration 0006 verified against current D1 export.
-Outlets,id,3,3,outlets.id,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Outlets,cmsLocaleId,3,3,,metadata_retention_decision,Source metadata; confirm retention/exclusion and publication semantics.
-Outlets,createdOn,3,3,,metadata_retention_decision,Source metadata; confirm retention/exclusion and publication semantics.
-Outlets,lastUpdated,3,3,,metadata_retention_decision,Source metadata; confirm retention/exclusion and publication semantics.
-Outlets,lastPublished,3,3,,metadata_retention_decision,Source metadata; confirm retention/exclusion and publication semantics.
-Outlets,isArchived,3,3,outlets.status,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Outlets,isDraft,3,3,outlets.status,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Outlets,outlet-name,3,3,outlets.outlet_name,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Outlets,outlet-type,3,3,outlets.outlet_type_id,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Outlets,street-address-line-1,3,1,outlets.address_line_1,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Outlets,street-address-line-2,3,0,outlets.address_line_2,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Outlets,city,3,1,outlets.city,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Outlets,state,3,1,outlets.state,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Outlets,postal-code,3,1,outlets.postal_code,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Outlets,outlet-short-name,3,3,outlets.short_name,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Outlets,short-description,3,3,outlets.short_description,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Outlets,long-description,3,3,outlets.long_description,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Outlets,website,3,0,outlets.website,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Outlets,instrgram,3,0,outlets.instagram,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Outlets,facebook,3,0,outlets.facebook,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Outlets,yelp,3,0,outlets.yelp,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Outlets,hours-of-operation,3,3,outlets.hours_of_operation,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Outlets,email-address,3,0,outlets.email,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Outlets,location,3,3,outlets.location_id,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Outlets,reservations-url,3,0,outlets.reservations_url,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Outlets,main-phone,3,1,outlets.phone,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Outlets,google-maps-link,3,0,outlets.google_maps_url,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Outlets,name,3,3,outlets.name,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Outlets,slug,3,3,outlets.slug,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Photo Hotspots,id,238,238,photo_hotspot_mappings.id,blocked_source_identity,238 source rows have no photo ID or URL; preserve raw source; do not guess asset associations.
-Photo Hotspots,cmsLocaleId,238,238,,blocked_source_identity,238 source rows have no photo ID or URL; preserve raw source; do not guess asset associations.
-Photo Hotspots,createdOn,238,238,,blocked_source_identity,238 source rows have no photo ID or URL; preserve raw source; do not guess asset associations.
-Photo Hotspots,lastUpdated,238,238,,blocked_source_identity,238 source rows have no photo ID or URL; preserve raw source; do not guess asset associations.
-Photo Hotspots,lastPublished,238,238,,blocked_source_identity,238 source rows have no photo ID or URL; preserve raw source; do not guess asset associations.
-Photo Hotspots,isArchived,238,238,,blocked_source_identity,238 source rows have no photo ID or URL; preserve raw source; do not guess asset associations.
-Photo Hotspots,isDraft,238,238,,blocked_source_identity,238 source rows have no photo ID or URL; preserve raw source; do not guess asset associations.
-Photo Hotspots,amenity,238,238,photo_hotspot_mappings.amenity_id,blocked_source_identity,238 source rows have no photo ID or URL; preserve raw source; do not guess asset associations.
-Photo Hotspots,x-percent,238,238,photo_hotspot_mappings.source_x,blocked_source_identity,238 source rows have no photo ID or URL; preserve raw source; do not guess asset associations.
-Photo Hotspots,y-percent,238,238,photo_hotspot_mappings.source_y,blocked_source_identity,238 source rows have no photo ID or URL; preserve raw source; do not guess asset associations.
-Photo Hotspots,display-order,238,2,photo_hotspot_mappings.display_order,blocked_source_identity,238 source rows have no photo ID or URL; preserve raw source; do not guess asset associations.
-Photo Hotspots,active,238,238,photo_hotspot_mappings.status,blocked_source_identity,238 source rows have no photo ID or URL; preserve raw source; do not guess asset associations.
-Photo Hotspots,name,238,238,,blocked_source_identity,238 source rows have no photo ID or URL; preserve raw source; do not guess asset associations.
-Photo Hotspots,slug,238,238,,blocked_source_identity,238 source rows have no photo ID or URL; preserve raw source; do not guess asset associations.
-Room Types,id,22,22,room_types.id,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Room Types,cmsLocaleId,22,22,room_type_source_metadata.cms_locale_id,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Room Types,createdOn,22,22,room_type_source_metadata.source_created_on,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Room Types,lastUpdated,22,22,room_type_source_metadata.source_last_updated,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Room Types,lastPublished,22,22,room_type_source_metadata.source_last_published,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Room Types,isArchived,22,22,room_type_source_metadata.source_is_archived,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Room Types,isDraft,22,22,room_type_source_metadata.source_is_draft,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Room Types,full-name,22,22,room_types.full_name,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Room Types,short-name,22,22,room_types.short_name,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Room Types,long-description,22,22,room_types.long_description,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Room Types,short-description,22,22,room_types.short_description,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Room Types,building,22,22,room_types.building_id,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Room Types,property-location,22,22,room_types.location_id,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Room Types,square-feet,22,21,room_types.square_feet,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Room Types,features-amenities,22,22,room_type_amenities.amenity_id,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Room Types,policies,22,17,room_type_policies.policy_id,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Room Types,benefits-statment,22,22,room_types.benefit_statement,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Room Types,number-of-bedrooms,22,19,room_types.number_of_bedrooms,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Room Types,number-of-beds,22,19,room_types.number_of_beds,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Room Types,suite,22,16,room_types.is_suite,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Room Types,room,22,12,room_types.is_room,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Room Types,bed-type,22,18,room_type_beds.bed_type_id,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Room Types,sort,22,22,room_types.sort_order,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Room Types,number-of-units,22,16,room_types.number_of_units,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Room Types,component-room,22,3,room_types.component_room,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Room Types,mews-room-type-id,22,22,room_types.mews_room_category_id,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Room Types,review,22,10,room_type_reviews.review,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Room Types,review-source,22,9,room_type_reviews.review_source,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Room Types,review-url,22,8,room_type_reviews.review_url,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Room Types,review-date,22,9,room_type_reviews.review_date,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Room Types,reviewer-name-or-handle,22,10,room_type_reviews.reviewer_name_or_handle,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Room Types,name-split-2,22,20,room_types.name_split_2,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Room Types,active,22,20,room_types.active,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Room Types,amenity-display-order,22,21,room_type_amenities.display_order,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Room Types,restricted-amenity-ids,22,6,room_type_amenities.excluded,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Room Types,name,22,22,room_types.name,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
-Room Types,slug,22,22,room_types.slug,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review."
+collection,source_field,source_rows,populated_rows,target,status,reason,source_channel,verified_rows,exception_ids
+Add Ons,id,9,9,extras.id,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,9,
+Add Ons,cmsLocaleId,9,9,,metadata_retention_decision,Source metadata; confirm retention/exclusion and publication semantics.,csv,,
+Add Ons,createdOn,9,9,,metadata_retention_decision,Source metadata; confirm retention/exclusion and publication semantics.,csv,,
+Add Ons,lastUpdated,9,9,,metadata_retention_decision,Source metadata; confirm retention/exclusion and publication semantics.,csv,,
+Add Ons,lastPublished,9,9,,metadata_retention_decision,Source metadata; confirm retention/exclusion and publication semantics.,csv,,
+Add Ons,isArchived,9,9,extras.status,value_verified,"Combined source draft, archive and applicable active flag into domain publication state.",csv,9,
+Add Ons,isDraft,9,9,extras.status,value_verified,"Combined source draft, archive and applicable active flag into domain publication state.",csv,9,
+Add Ons,item-name,9,9,extras.item_name,value_mismatch,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,8,6ac3659626a0b23fca4ba4cc
+Add Ons,short-description,9,7,extras.short_description,value_mismatch,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,8,6ac3659626a0b23fca4ba4cc
+Add Ons,long-description,9,9,extras.long_description,value_mismatch,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,8,6ac3659626a0b23fca4ba4cc
+Add Ons,mews-product-id,9,9,extras.mews_product_id,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,9,
+Add Ons,sort,9,9,extras.sort_order,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,9,
+Add Ons,enable-quantity,9,9,extras.enable_quantity,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,9,
+Add Ons,max-quantity-per-stay,9,9,extras.quantity_cap,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,9,
+Add Ons,name,9,9,extras.name,value_mismatch,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,8,6ac3659626a0b23fca4ba4cc
+Add Ons,slug,9,9,extras.slug,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,9,
+Amenities,id,76,76,amenities_features.id,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,76,
+Amenities,cmsLocaleId,76,76,,metadata_retention_decision,Source metadata; confirm retention/exclusion and publication semantics.,csv,,
+Amenities,createdOn,76,76,,metadata_retention_decision,Source metadata; confirm retention/exclusion and publication semantics.,csv,,
+Amenities,lastUpdated,76,76,,metadata_retention_decision,Source metadata; confirm retention/exclusion and publication semantics.,csv,,
+Amenities,lastPublished,76,76,,metadata_retention_decision,Source metadata; confirm retention/exclusion and publication semantics.,csv,,
+Amenities,isArchived,76,76,,metadata_retention_decision,Source metadata; confirm retention/exclusion and publication semantics.,csv,,
+Amenities,isDraft,76,76,,metadata_retention_decision,Source metadata; confirm retention/exclusion and publication semantics.,csv,,
+Amenities,active,76,76,amenities_features.active,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,76,
+Amenities,full-name,76,76,amenities_features.full_name,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,76,
+Amenities,short-name,76,76,amenities_features.short_name,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,76,
+Amenities,type,76,76,amenities_features.type_id,partially_resolved,72 mapped to approved taxonomy; Policy and Activity are intentionally unresolved pending separate domain decisions.,csv,72,6acb3c6dd423991cbf6a43ec;6abc8c9ca5f47abed271d0f7;6abc8c9c09f60a24832b181d;6abc8c9ac276b0bf8312e42a
+Amenities,marketing-headline,76,48,amenities_features.marketing_headline,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,76,
+Amenities,marketing-subheadline,76,40,amenities_features.marketing_subheadline,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,76,
+Amenities,short-description,76,76,amenities_features.short_description,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,76,
+Amenities,long-description,76,74,amenities_features.long_description,value_mismatch,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,66,6ad6a828965ee41a33acf7dd;6ad656569d1756c3fbef5564;6ad6560fe6d8040dbdc93791;6ad655dae6d8040dbdc926ec;6ad655b440d41a07fde73bc3;6ad6556fbd0a7441b42730ba;6ad6550182f8316ecc078396;6acfadbc62dec1d97b63129c;6abc87c8d5dccb4f1a842fc5;6abc8795d98b325b281ee39c
+Amenities,key-benefit-or-selling-point-headline,76,34,amenities_features.benefit_headline,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,76,
+Amenities,key-benefit-or-selling-point-description,76,34,amenities_features.benefit_body,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,76,
+Amenities,category,76,75,amenities_features.category_id,value_verified,Source option names decoded from live field definitions; property scope resolved from source references or existing room relationships.,csv,76,
+Amenities,location,76,75,amenity_feature_locations.location_id,value_verified,Source option names decoded from live field definitions; property scope resolved from source references or existing room relationships.,csv,76,
+Amenities,global-amenity,76,1,amenities_features.auto_include_in_rooms,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,76,
+Amenities,name,76,76,amenities_features.name,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,76,
+Amenities,slug,76,76,amenities_features.slug,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,76,
+Buildings,id,9,9,buildings.id,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,9,
+Buildings,cmsLocaleId,9,9,,metadata_retention_decision,Source metadata; confirm retention/exclusion and publication semantics.,csv,,
+Buildings,createdOn,9,9,,metadata_retention_decision,Source metadata; confirm retention/exclusion and publication semantics.,csv,,
+Buildings,lastUpdated,9,9,,metadata_retention_decision,Source metadata; confirm retention/exclusion and publication semantics.,csv,,
+Buildings,lastPublished,9,9,,metadata_retention_decision,Source metadata; confirm retention/exclusion and publication semantics.,csv,,
+Buildings,isArchived,9,9,buildings.status,value_verified,"Combined source draft, archive and applicable active flag into domain publication state.",csv,9,
+Buildings,isDraft,9,9,buildings.status,value_verified,"Combined source draft, archive and applicable active flag into domain publication state.",csv,9,
+Buildings,location,9,9,buildings.location_id,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,9,
+Buildings,subheadline,9,8,buildings.subheadline,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,9,
+Buildings,short-description,9,4,buildings.short_description,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,9,
+Buildings,long-description,9,9,buildings.long_description,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,9,
+Buildings,feature-benefits,9,6,buildings.feature_benefits,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,9,
+Buildings,sort,9,2,buildings.sort_order,value_mismatch,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,2,6abd4ab24a8b01c01798a3cc;6abd3eb0ce8fc8aa2a739e85;6abd3e2f353a23ebb2777252;6abd3dd45292f6b4913ed727;6abd3db631171519bbcfce3c;6abd3d80a1c60b5b2b4ec90e;6abd3d5731171519bbcf983b
+Buildings,policy-2,9,4,room_type_policies.policy_id,source_preserved_policy_conflict,"Building-level source retained in CSV; prior approved design assigns policies through room types, not buildings.",csv,,
+Buildings,name,9,9,buildings.name,value_mismatch,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,8,6abd3c85d823085f80ebb4d0
+Buildings,slug,9,9,buildings.slug,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,9,
+Content Settings,id,1,1,content_revisions.payload_json:policy.id,value_verified,Compared JSON source field against the corresponding source ID; editorial ownership remains under review.,csv,1,
+Content Settings,cmsLocaleId,1,1,content_revisions.payload_json:policy.cmsLocaleId,value_verified,Compared JSON source field against the corresponding source ID; editorial ownership remains under review.,csv,1,
+Content Settings,createdOn,1,1,content_revisions.payload_json:policy.createdOn,value_verified,Compared JSON source field against the corresponding source ID; editorial ownership remains under review.,csv,1,
+Content Settings,lastUpdated,1,1,content_revisions.payload_json:policy.lastUpdated,value_verified,Compared JSON source field against the corresponding source ID; editorial ownership remains under review.,csv,1,
+Content Settings,lastPublished,1,0,content_revisions.payload_json:policy.lastPublished,value_mismatch,Compared JSON source field against the corresponding source ID; editorial ownership remains under review.,csv,0,6ae90585b3980e103b55a468
+Content Settings,isArchived,1,1,content_revisions.payload_json:policy.isArchived,value_verified,Compared JSON source field against the corresponding source ID; editorial ownership remains under review.,csv,1,
+Content Settings,isDraft,1,1,content_revisions.payload_json:policy.isDraft,value_mismatch,Compared JSON source field against the corresponding source ID; editorial ownership remains under review.,csv,0,6ae90585b3980e103b55a468
+Content Settings,refundable-language,1,1,content_revisions.payload_json:policy.refundable-language,value_verified,Compared JSON source field against the corresponding source ID; editorial ownership remains under review.,csv,1,
+Content Settings,non-refundable-language,1,1,content_revisions.payload_json:policy.non-refundable-language,value_verified,Compared JSON source field against the corresponding source ID; editorial ownership remains under review.,csv,1,
+Content Settings,partially-refundable-language,1,1,content_revisions.payload_json:policy.partially-refundable-language,value_mismatch,Compared JSON source field against the corresponding source ID; editorial ownership remains under review.,csv,0,6ae90585b3980e103b55a468
+Content Settings,refundable-language-sub-title,1,1,content_revisions.payload_json:policy.refundable-language-sub-title,value_verified,Compared JSON source field against the corresponding source ID; editorial ownership remains under review.,csv,1,
+Content Settings,non-refundable-language-sub-title,1,1,content_revisions.payload_json:policy.non-refundable-language-sub-title,value_verified,Compared JSON source field against the corresponding source ID; editorial ownership remains under review.,csv,1,
+Content Settings,partially-refundable-language-sub-title,1,1,content_revisions.payload_json:policy.partially-refundable-language-sub-title,value_verified,Compared JSON source field against the corresponding source ID; editorial ownership remains under review.,csv,1,
+Content Settings,location,1,1,content_revisions.payload_json:policy.location,value_verified,Compared JSON source field against the corresponding source ID; editorial ownership remains under review.,csv,1,
+Content Settings,at-time-of-booking,1,1,content_revisions.payload_json:policy.at-time-of-booking,value_verified,Compared JSON source field against the corresponding source ID; editorial ownership remains under review.,csv,1,
+Content Settings,at-time-of-booking-sub-title,1,1,content_revisions.payload_json:policy.at-time-of-booking-sub-title,value_verified,Compared JSON source field against the corresponding source ID; editorial ownership remains under review.,csv,1,
+Content Settings,next-due-date,1,1,content_revisions.payload_json:policy.next-due-date,value_verified,Compared JSON source field against the corresponding source ID; editorial ownership remains under review.,csv,1,
+Content Settings,next-due-date-sub-title,1,1,content_revisions.payload_json:policy.next-due-date-sub-title,value_verified,Compared JSON source field against the corresponding source ID; editorial ownership remains under review.,csv,1,
+Content Settings,name,1,1,content_revisions.payload_json:policy.name,value_verified,Compared JSON source field against the corresponding source ID; editorial ownership remains under review.,csv,1,
+Content Settings,slug,1,1,content_revisions.payload_json:policy.slug,value_verified,Compared JSON source field against the corresponding source ID; editorial ownership remains under review.,csv,1,
+Events,id,8,8,events.id,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,8,
+Events,cmsLocaleId,8,8,,metadata_retention_decision,Source metadata; confirm retention/exclusion and publication semantics.,csv,,
+Events,createdOn,8,8,,metadata_retention_decision,Source metadata; confirm retention/exclusion and publication semantics.,csv,,
+Events,lastUpdated,8,8,,metadata_retention_decision,Source metadata; confirm retention/exclusion and publication semantics.,csv,,
+Events,lastPublished,8,8,,metadata_retention_decision,Source metadata; confirm retention/exclusion and publication semantics.,csv,,
+Events,isArchived,8,8,events.display_flag,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review.",csv,,
+Events,isDraft,8,8,events.display_flag,candidate_existing_target,"Physical target exists; transformation, cardinality and source value parity require review.",csv,,
+Events,property-location,8,8,events.location_id,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,8,
+Events,datetime,8,3,events.starts_at,transformation_review,Existing importer combines date/venue/recurrence fields; requires independent normalized event contract review.,csv,,
+Events,read-more,8,0,events.read_more_url,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,8,
+Events,short-description,8,8,events.short_description,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,8,
+Events,long-description,8,8,events.long_description,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,8,
+Events,onsite-event-location,8,8,events.venue,transformation_review,Existing importer combines date/venue/recurrence fields; requires independent normalized event contract review.,csv,,
+Events,offsite-event,8,8,events.recurrence_rule:venueType,value_verified,Existing venueType value is the mutually exclusive venue classification.,csv,8,
+Events,offsite-event-location,8,0,events.venue,transformation_review,Existing importer combines date/venue/recurrence fields; requires independent normalized event contract review.,csv,,
+Events,onsite,8,8,events.recurrence_rule:venueType,value_verified,Existing venueType value is the mutually exclusive venue classification.,csv,8,
+Events,onsite-custom-location,8,0,events.venue,transformation_review,Existing importer combines date/venue/recurrence fields; requires independent normalized event contract review.,csv,,
+Events,datetime-end,8,1,events.ends_at,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,8,
+Events,recurrence-type,8,5,events.recurrence_rule,transformation_review,Existing importer combines date/venue/recurrence fields; requires independent normalized event contract review.,csv,,
+Events,repeat-every,8,5,events.recurrence_rule,transformation_review,Existing importer combines date/venue/recurrence fields; requires independent normalized event contract review.,csv,,
+Events,repeat-on,8,4,events.recurrence_rule,transformation_review,Existing importer combines date/venue/recurrence fields; requires independent normalized event contract review.,csv,,
+Events,recurring-start,8,5,events.starts_at,transformation_review,Existing importer combines date/venue/recurrence fields; requires independent normalized event contract review.,csv,,
+Events,recurring-end,8,5,events.recurrence_rule,transformation_review,Existing importer combines date/venue/recurrence fields; requires independent normalized event contract review.,csv,,
+Events,adults-only-21,8,8,events.adults_only_21,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,8,
+Events,name,8,8,events.title,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,8,
+Events,slug,8,8,events.slug,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,8,
+Instagrams,id,20,20,content_revisions.payload_json:instagram.id,value_verified,Compared JSON source field against the corresponding source ID; editorial ownership remains under review.,csv,20,
+Instagrams,cmsLocaleId,20,20,content_revisions.payload_json:instagram.cmsLocaleId,value_verified,Compared JSON source field against the corresponding source ID; editorial ownership remains under review.,csv,20,
+Instagrams,createdOn,20,20,content_revisions.payload_json:instagram.createdOn,value_verified,Compared JSON source field against the corresponding source ID; editorial ownership remains under review.,csv,20,
+Instagrams,lastUpdated,20,20,content_revisions.payload_json:instagram.lastUpdated,value_verified,Compared JSON source field against the corresponding source ID; editorial ownership remains under review.,csv,20,
+Instagrams,lastPublished,20,20,content_revisions.payload_json:instagram.lastPublished,value_verified,Compared JSON source field against the corresponding source ID; editorial ownership remains under review.,csv,20,
+Instagrams,isArchived,20,20,content_revisions.payload_json:instagram.isArchived,value_verified,Compared JSON source field against the corresponding source ID; editorial ownership remains under review.,csv,20,
+Instagrams,isDraft,20,20,content_revisions.payload_json:instagram.isDraft,value_verified,Compared JSON source field against the corresponding source ID; editorial ownership remains under review.,csv,20,
+Instagrams,media-type,20,20,content_revisions.payload_json:instagram.media-type,value_verified,Compared JSON source field against the corresponding source ID; editorial ownership remains under review.,csv,20,
+Instagrams,caption,20,20,content_revisions.payload_json:instagram.caption,value_verified,Compared JSON source field against the corresponding source ID; editorial ownership remains under review.,csv,20,
+Instagrams,instagram-url,20,20,content_revisions.payload_json:instagram.instagram-url,value_verified,Compared JSON source field against the corresponding source ID; editorial ownership remains under review.,csv,20,
+Instagrams,shortcode,20,20,content_revisions.payload_json:instagram.shortcode,value_verified,Compared JSON source field against the corresponding source ID; editorial ownership remains under review.,csv,20,
+Instagrams,instagram-username,20,20,content_revisions.payload_json:instagram.instagram-username,value_verified,Compared JSON source field against the corresponding source ID; editorial ownership remains under review.,csv,20,
+Instagrams,sort,20,20,content_revisions.payload_json:instagram.sort,value_verified,Compared JSON source field against the corresponding source ID; editorial ownership remains under review.,csv,20,
+Instagrams,caption-rich-text,20,20,content_revisions.payload_json:instagram.caption-rich-text,value_verified,Compared JSON source field against the corresponding source ID; editorial ownership remains under review.,csv,20,
+Instagrams,name,20,20,content_revisions.payload_json:instagram.name,value_verified,Compared JSON source field against the corresponding source ID; editorial ownership remains under review.,csv,20,
+Instagrams,slug,20,20,content_revisions.payload_json:instagram.slug,value_verified,Compared JSON source field against the corresponding source ID; editorial ownership remains under review.,csv,20,
+Locations,id,4,4,locations.id,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,4,
+Locations,cmsLocaleId,4,4,,metadata_retention_decision,Source metadata; confirm retention/exclusion and publication semantics.,csv,,
+Locations,createdOn,4,4,,metadata_retention_decision,Source metadata; confirm retention/exclusion and publication semantics.,csv,,
+Locations,lastUpdated,4,4,,metadata_retention_decision,Source metadata; confirm retention/exclusion and publication semantics.,csv,,
+Locations,lastPublished,4,4,,metadata_retention_decision,Source metadata; confirm retention/exclusion and publication semantics.,csv,,
+Locations,isArchived,4,4,location_publications.status,value_verified,"Combined source draft, archive and applicable active flag into domain publication state.",csv,4,
+Locations,isDraft,4,4,location_publications.status,value_verified,"Combined source draft, archive and applicable active flag into domain publication state.",csv,4,
+Locations,full-location-name,4,4,locations.full_name,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,4,
+Locations,short-location-name,4,4,locations.short_name,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,4,
+Locations,street-address-line-1,4,1,locations.address_line_1,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,4,
+Locations,street-address-line-2,4,0,locations.address_line_2,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,4,
+Locations,city,4,3,locations.city,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,4,
+Locations,state,4,2,locations.state,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,4,
+Locations,postal-code,4,1,locations.postal_code,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,4,
+Locations,primary-phone,4,1,locations.primary_phone,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,4,
+Locations,front-desk-operations-emails,4,0,locations.front_desk_operations_emails,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,4,
+Locations,reservations-email,4,0,locations.reservations_email,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,4,
+Locations,sales-email,4,0,locations.sales_email,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,4,
+Locations,general-email,4,1,locations.general_email,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,4,
+Locations,website,4,3,locations.website,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,4,
+Locations,instagram,4,2,locations.instagram,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,4,
+Locations,facebook,4,0,locations.facebook,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,4,
+Locations,trip-advisor,4,1,locations.tripadvisor_url,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,4,
+Locations,short-description,4,3,locations.short_description,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,4,
+Locations,long-description,4,4,locations.long_description,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,4,
+Locations,location-details,4,1,locations.location_details,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,4,
+Locations,google-maps-link,4,1,locations.google_maps_url,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,4,
+Locations,instagram-handle,4,1,locations.instagram_handle,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,4,
+Locations,privacy-policy,4,0,locations.privacy_policy,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,4,
+Locations,terms-conditions,4,0,locations.terms_conditions,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,4,
+Locations,accessibility,4,0,locations.accessibility,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,4,
+Locations,enable-demo-engine,4,4,content_revisions.payload_json:site_settings.enableDemoEngine,configuration_difference,Source settings compared without enabling experiences or overwriting deliberate safe defaults.,csv,0,6abd3af61c527fc4985231ee;6abd3a7647e33acec861e9c2;6abd3a169dd47278e0f1c7de;6abc9142d98b325b2821ca23
+Locations,production-layout,4,1,content_revisions.payload_json:site_settings.productionLayout,value_verified,Source settings compared without enabling experiences or overwriting deliberate safe defaults.,csv,4,
+Locations,demo-layout,4,1,content_revisions.payload_json:site_settings.demoLayout,value_verified,Source settings compared without enabling experiences or overwriting deliberate safe defaults.,csv,4,
+Locations,enable-feature-section,4,1,content_revisions.payload_json:site_settings.enableFeatureSection,value_verified,Source settings compared without enabling experiences or overwriting deliberate safe defaults.,csv,4,
+Locations,feature-headline-1,4,1,content_revisions.payload_json:location_feature[1].headline,value_verified,Compared draft feature content by source location and source slot.,csv,4,
+Locations,feature-paragraph-1,4,1,content_revisions.payload_json:location_feature[1].paragraph,value_verified,Compared draft feature content by source location and source slot.,csv,4,
+Locations,feature-headline-2,4,1,content_revisions.payload_json:location_feature[2].headline,value_verified,Compared draft feature content by source location and source slot.,csv,4,
+Locations,feature-paragraph-2,4,1,content_revisions.payload_json:location_feature[2].paragraph,value_verified,Compared draft feature content by source location and source slot.,csv,4,
+Locations,feature-headline-3,4,1,content_revisions.payload_json:location_feature[3].headline,value_verified,Compared draft feature content by source location and source slot.,csv,4,
+Locations,feature-paragraph-3,4,1,content_revisions.payload_json:location_feature[3].paragraph,value_verified,Compared draft feature content by source location and source slot.,csv,4,
+Locations,youtube,4,0,locations.youtube,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,4,
+Locations,enable-event-dates-quick-selection,4,0,content_revisions.payload_json:site_settings.enableEventDatesQuickSelection,configuration_difference,Source settings compared without enabling experiences or overwriting deliberate safe defaults.,csv,3,6abc9142d98b325b2821ca23
+Locations,name,4,4,locations.name,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,4,
+Locations,slug,4,4,locations.slug,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,4,
+Menu Items,id,0,0,,source_empty_scope_decision,No rows; menu capability requires explicit decision.,csv,,
+Menu Items,cmsLocaleId,0,0,,source_empty_scope_decision,No rows; menu capability requires explicit decision.,csv,,
+Menu Items,createdOn,0,0,,source_empty_scope_decision,No rows; menu capability requires explicit decision.,csv,,
+Menu Items,lastUpdated,0,0,,source_empty_scope_decision,No rows; menu capability requires explicit decision.,csv,,
+Menu Items,lastPublished,0,0,,source_empty_scope_decision,No rows; menu capability requires explicit decision.,csv,,
+Menu Items,isArchived,0,0,,source_empty_scope_decision,No rows; menu capability requires explicit decision.,csv,,
+Menu Items,isDraft,0,0,,source_empty_scope_decision,No rows; menu capability requires explicit decision.,csv,,
+Menu Items,name,0,0,,source_empty_scope_decision,No rows; menu capability requires explicit decision.,csv,,
+Menu Items,slug,0,0,,source_empty_scope_decision,No rows; menu capability requires explicit decision.,csv,,
+Offers,id,8,8,rates.id,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,8,
+Offers,cmsLocaleId,8,8,,metadata_retention_decision,Source metadata; confirm retention/exclusion and publication semantics.,csv,,
+Offers,createdOn,8,8,,metadata_retention_decision,Source metadata; confirm retention/exclusion and publication semantics.,csv,,
+Offers,lastUpdated,8,8,,metadata_retention_decision,Source metadata; confirm retention/exclusion and publication semantics.,csv,,
+Offers,lastPublished,8,8,,metadata_retention_decision,Source metadata; confirm retention/exclusion and publication semantics.,csv,,
+Offers,isArchived,8,8,rates.status,value_verified,"Combined source draft, archive and applicable active flag into domain publication state.",csv,8,
+Offers,isDraft,8,8,rates.status,value_verified,"Combined source draft, archive and applicable active flag into domain publication state.",csv,8,
+Offers,mews-rate-id,8,5,rates.rate_product_id,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,8,
+Offers,cancellation-penalty-window,8,4,policies.cancellation_penalty_window,value_verified,"Compared source identity, approved transformation or explicit safe default; source blanks remain distinct where supported.",csv,8,
+Offers,cancellation-penalty-window-period,8,4,policies.cancellation_penalty_timeline_id,value_verified,"Compared source identity, approved transformation or explicit safe default; source blanks remain distinct where supported.",csv,8,
+Offers,button-color,8,7,rate_card_themes.button_color,value_verified,"Compared source identity, approved transformation or explicit safe default; source blanks remain distinct where supported.",csv,8,
+Offers,text-color,8,7,rate_card_themes.text_color,value_verified,"Compared source identity, approved transformation or explicit safe default; source blanks remain distinct where supported.",csv,8,
+Offers,card-fill,8,7,rate_card_themes.button_style,value_verified,"Compared source identity, approved transformation or explicit safe default; source blanks remain distinct where supported.",csv,8,
+Offers,active,8,8,rates.status,value_verified,"Combined source draft, archive and applicable active flag into domain publication state.",csv,8,
+Offers,member-only,8,8,rates.member_only,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,8,
+Offers,miles-from-center,8,0,rate_card_configuration.miles_from_center,value_verified,"Compared source identity, approved transformation or explicit safe default; source blanks remain distinct where supported.",csv,8,
+Offers,postal-code,8,0,rate_card_configuration.postal_code,value_verified,"Compared source identity, approved transformation or explicit safe default; source blanks remain distinct where supported.",csv,8,
+Offers,geo-fencing-active,8,8,app_settings.value:booking.rate_geo_targeting.rate.<rate_id>,value_verified,"Compared source identity, approved transformation or explicit safe default; source blanks remain distinct where supported.",csv,8,
+Offers,exclude-from-us,8,8,app_settings.value:booking.rate_geo_targeting.rate.<rate_id>,value_verified,"Compared source identity, approved transformation or explicit safe default; source blanks remain distinct where supported.",csv,8,
+Offers,exclude-from-north-america,8,8,app_settings.value:booking.rate_geo_targeting.rate.<rate_id>,value_verified,"Compared source identity, approved transformation or explicit safe default; source blanks remain distinct where supported.",csv,8,
+Offers,europe,8,8,app_settings.value:booking.rate_geo_targeting.rate.<rate_id>,value_verified,"Compared source identity, approved transformation or explicit safe default; source blanks remain distinct where supported.",csv,8,
+Offers,asia,8,8,app_settings.value:booking.rate_geo_targeting.rate.<rate_id>,value_verified,"Compared source identity, approved transformation or explicit safe default; source blanks remain distinct where supported.",csv,8,
+Offers,mexico,8,8,app_settings.value:booking.rate_geo_targeting.rate.<rate_id>,value_verified,"Compared source identity, approved transformation or explicit safe default; source blanks remain distinct where supported.",csv,8,
+Offers,canada,8,8,app_settings.value:booking.rate_geo_targeting.rate.<rate_id>,value_verified,"Compared source identity, approved transformation or explicit safe default; source blanks remain distinct where supported.",csv,8,
+Offers,description,8,8,rates.description,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,8,
+Offers,international-fencing-active,8,7,app_settings.value:booking.rate_geo_targeting.rate.<rate_id>,value_verified,"Compared source identity, approved transformation or explicit safe default; source blanks remain distinct where supported.",csv,8,
+Offers,rate-font,8,8,rate_card_themes.rate_font,value_verified,"Compared source identity, approved transformation or explicit safe default; source blanks remain distinct where supported.",csv,8,
+Offers,long-description,8,3,rates.long_description,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,8,
+Offers,call-to-action,8,7,rates.cta_label,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,8,
+Offers,headline,8,8,rates.headline,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,8,
+Offers,eyebrow,8,8,rates.eyebrow,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,8,
+Offers,rate-starting-from,8,0,,intentional_mews_authority,No static starting price; Mews owns live rate and price.,csv,,
+Offers,desktop-overlay-position,8,8,rate_card_configuration.desktop_overlay_position,value_verified,"Compared source identity, approved transformation or explicit safe default; source blanks remain distinct where supported.",csv,8,
+Offers,mobile-overlay-position,8,8,rate_card_configuration.mobile_overlay_position,value_verified,"Compared source identity, approved transformation or explicit safe default; source blanks remain distinct where supported.",csv,8,
+Offers,default-card,8,1,rate_card_configuration.default_card,value_verified,"Compared source identity, approved transformation or explicit safe default; source blanks remain distinct where supported.",csv,8,
+Offers,sort-order,8,6,rates.sort_order,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,8,
+Offers,cancellation-full-forfeit-window,8,2,policies.cancellation_full_forfeit_window,value_verified,"Compared source identity, approved transformation or explicit safe default; source blanks remain distinct where supported.",csv,8,
+Offers,cancellation-full-forfeit-window-period,8,2,policies.cancellation_full_forfeit_timeline_id,value_verified,"Compared source identity, approved transformation or explicit safe default; source blanks remain distinct where supported.",csv,8,
+Offers,border-options,8,1,rate_card_themes.border_options,value_verified,"Compared source identity, approved transformation or explicit safe default; source blanks remain distinct where supported.",csv,8,
+Offers,accent-color-2,8,1,rate_card_themes.accent_color,value_verified,"Compared source identity, approved transformation or explicit safe default; source blanks remain distinct where supported.",csv,8,
+Offers,location,8,0,rates.location_id,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,8,
+Offers,name,8,8,rates.name,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,8,
+Offers,slug,8,8,rates.slug,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,8,
+Outlets,id,3,3,outlets.id,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,3,
+Outlets,cmsLocaleId,3,3,,metadata_retention_decision,Source metadata; confirm retention/exclusion and publication semantics.,csv,,
+Outlets,createdOn,3,3,,metadata_retention_decision,Source metadata; confirm retention/exclusion and publication semantics.,csv,,
+Outlets,lastUpdated,3,3,,metadata_retention_decision,Source metadata; confirm retention/exclusion and publication semantics.,csv,,
+Outlets,lastPublished,3,3,,metadata_retention_decision,Source metadata; confirm retention/exclusion and publication semantics.,csv,,
+Outlets,isArchived,3,3,outlets.status,value_verified,"Combined source draft, archive and applicable active flag into domain publication state.",csv,3,
+Outlets,isDraft,3,3,outlets.status,value_verified,"Combined source draft, archive and applicable active flag into domain publication state.",csv,3,
+Outlets,outlet-name,3,3,outlets.outlet_name,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,3,
+Outlets,outlet-type,3,3,outlets.outlet_type_id,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,3,
+Outlets,street-address-line-1,3,1,outlets.address_line_1,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,3,
+Outlets,street-address-line-2,3,0,outlets.address_line_2,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,3,
+Outlets,city,3,1,outlets.city,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,3,
+Outlets,state,3,1,outlets.state,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,3,
+Outlets,postal-code,3,1,outlets.postal_code,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,3,
+Outlets,outlet-short-name,3,3,outlets.short_name,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,3,
+Outlets,short-description,3,3,outlets.short_description,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,3,
+Outlets,long-description,3,3,outlets.long_description,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,3,
+Outlets,website,3,0,outlets.website,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,3,
+Outlets,instrgram,3,0,outlets.instagram,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,3,
+Outlets,facebook,3,0,outlets.facebook,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,3,
+Outlets,yelp,3,0,outlets.yelp,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,3,
+Outlets,hours-of-operation,3,3,outlets.hours_of_operation,value_mismatch,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,2,6abd3c4be1b90d342b55ec9b
+Outlets,email-address,3,0,outlets.email,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,3,
+Outlets,location,3,3,outlets.location_id,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,3,
+Outlets,reservations-url,3,0,outlets.reservations_url,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,3,
+Outlets,main-phone,3,1,outlets.phone,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,3,
+Outlets,google-maps-link,3,0,outlets.google_maps_url,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,3,
+Outlets,name,3,3,outlets.name,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,3,
+Outlets,slug,3,3,outlets.slug,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,3,
+Photo Hotspots,id,238,238,photo_hotspot_import_queue.source_id,source_staged,Source records recovered from API and preserved for geometry/asset review; not active mappings.,csv,238,
+Photo Hotspots,cmsLocaleId,238,238,,metadata_retention_decision,Raw dated CSV metadata retained; staged source records retain draft/archive flags and snapshot date.,csv,,
+Photo Hotspots,createdOn,238,238,,metadata_retention_decision,Raw dated CSV metadata retained; staged source records retain draft/archive flags and snapshot date.,csv,,
+Photo Hotspots,lastUpdated,238,238,,metadata_retention_decision,Raw dated CSV metadata retained; staged source records retain draft/archive flags and snapshot date.,csv,,
+Photo Hotspots,lastPublished,238,238,,metadata_retention_decision,Raw dated CSV metadata retained; staged source records retain draft/archive flags and snapshot date.,csv,,
+Photo Hotspots,isArchived,238,238,photo_hotspot_import_queue.source_is_archived,source_staged,Source records recovered from API and preserved for geometry/asset review; not active mappings.,csv,238,
+Photo Hotspots,isDraft,238,238,photo_hotspot_import_queue.source_is_draft,source_staged,Source records recovered from API and preserved for geometry/asset review; not active mappings.,csv,238,
+Photo Hotspots,amenity,238,238,photo_hotspot_import_queue.amenity_id,source_staged,Source records recovered from API and preserved for geometry/asset review; not active mappings.,csv,238,
+Photo Hotspots,x-percent,238,238,photo_hotspot_import_queue.source_x,source_staged,Source records recovered from API and preserved for geometry/asset review; not active mappings.,csv,238,
+Photo Hotspots,y-percent,238,238,photo_hotspot_import_queue.source_y,source_staged,Source records recovered from API and preserved for geometry/asset review; not active mappings.,csv,238,
+Photo Hotspots,display-order,238,2,photo_hotspot_import_queue.source_display_order,source_staged,Source records recovered from API and preserved for geometry/asset review; not active mappings.,csv,238,
+Photo Hotspots,active,238,238,photo_hotspot_import_queue.source_active,source_staged,Source records recovered from API and preserved for geometry/asset review; not active mappings.,csv,238,
+Photo Hotspots,name,238,238,photo_hotspot_import_queue.source_name,source_staged,Source records recovered from API and preserved for geometry/asset review; not active mappings.,csv,238,
+Photo Hotspots,slug,238,238,photo_hotspot_import_queue.source_slug,source_staged,Source records recovered from API and preserved for geometry/asset review; not active mappings.,csv,238,
+Room Types,id,22,22,room_types.id,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,22,
+Room Types,cmsLocaleId,22,22,room_type_source_metadata.cms_locale_id,value_verified,Source value compared with related record by durable room type ID.,csv,22,
+Room Types,createdOn,22,22,room_type_source_metadata.source_created_on,value_verified,Source value compared with related record by durable room type ID.,csv,22,
+Room Types,lastUpdated,22,22,room_type_source_metadata.source_last_updated,value_verified,Source value compared with related record by durable room type ID.,csv,22,
+Room Types,lastPublished,22,22,room_type_source_metadata.source_last_published,value_verified,Source value compared with related record by durable room type ID.,csv,22,
+Room Types,isArchived,22,22,room_type_source_metadata.source_is_archived,value_verified,Source value compared with related record by durable room type ID.,csv,22,
+Room Types,isDraft,22,22,room_type_source_metadata.source_is_draft,value_verified,Source value compared with related record by durable room type ID.,csv,22,
+Room Types,full-name,22,22,room_types.full_name,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,22,
+Room Types,short-name,22,22,room_types.short_name,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,22,
+Room Types,long-description,22,22,room_types.long_description,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,22,
+Room Types,short-description,22,22,room_types.short_description,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,22,
+Room Types,building,22,22,room_types.building_id,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,22,
+Room Types,property-location,22,22,room_types.location_id,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,22,
+Room Types,square-feet,22,21,room_types.square_feet,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,22,
+Room Types,features-amenities,22,22,room_type_amenities.amenity_id,value_verified,"Compared complete assigned IDs, restriction flags or source ordering using original import transformation.",csv,22,
+Room Types,policies,22,17,room_types.webflow_policy_ids,source_preserved_policy_conflict,Historical references preserved; legacy Dogs Welcome contradicts verified matching policy on some rooms. Canonical assignment decisions remain pending.,csv,22,
+Room Types,benefits-statment,22,22,room_types.benefit_statement,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,22,
+Room Types,number-of-bedrooms,22,19,room_types.number_of_bedrooms,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,22,
+Room Types,number-of-beds,22,19,room_types.number_of_beds,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,22,
+Room Types,suite,22,16,room_types.is_suite,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,22,
+Room Types,room,22,12,room_types.is_room,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,22,
+Room Types,bed-type,22,18,room_type_bed_configurations.bed_type_id,value_verified,Source option identity mapped to a named bed configuration; not a physical bed count.,csv,22,
+Room Types,sort,22,22,room_types.sort_order,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,22,
+Room Types,number-of-units,22,16,room_types.number_of_units,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,22,
+Room Types,component-room,22,3,room_types.component_room,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,22,
+Room Types,mews-room-type-id,22,22,room_types.mews_room_category_id,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,22,
+Room Types,review,22,10,room_type_reviews.review,value_verified,Source value compared with related record by durable room type ID.,csv,22,
+Room Types,review-source,22,9,room_type_reviews.review_source,value_verified,Source value compared with related record by durable room type ID.,csv,22,
+Room Types,review-url,22,8,room_type_reviews.review_url,value_verified,Source value compared with related record by durable room type ID.,csv,22,
+Room Types,review-date,22,9,room_type_reviews.review_date,value_verified,Source value compared with related record by durable room type ID.,csv,22,
+Room Types,reviewer-name-or-handle,22,10,room_type_reviews.reviewer_name_or_handle,value_verified,Source value compared with related record by durable room type ID.,csv,22,
+Room Types,name-split-2,22,20,room_types.name_split_2,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,22,
+Room Types,active,22,20,room_types.active,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,22,
+Room Types,amenity-display-order,22,21,room_type_amenities.display_order,value_verified,"Compared complete assigned IDs, restriction flags or source ordering using original import transformation.",csv,22,
+Room Types,restricted-amenity-ids,22,6,room_type_amenities.excluded,value_verified,"Compared complete assigned IDs, restriction flags or source ordering using original import transformation.",csv,22,
+Room Types,name,22,22,room_types.name,value_mismatch,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,21,6abd3f70ebcab0ea7e3e68a5
+Room Types,slug,22,22,room_types.slug,value_verified,Compared source value by stable source identity; blanks treated as NULL; Boolean values normalized.,csv,22,
+Amenities,image,76,66,media_source_references.source_value_json,source_staged,API-only source reference retained in reconciliation table; canonical asset or placement decision pending.,api_only,66,
+Amenities,icon-svg,76,1,media_source_references.source_value_json,source_staged,API-only source reference retained in reconciliation table; canonical asset or placement decision pending.,api_only,1,
+Amenities,image-name,76,72,amenities_features.image_name,value_verified,Source icon metadata restored.,api_only,72,
+Amenities,image-path,76,72,amenities_features.image_path,value_verified,Source icon metadata restored.,api_only,72,
+Room Types,images,22,20,media_source_references.source_value_json,source_staged,API-only source reference retained in reconciliation table; canonical asset or placement decision pending.,api_only,20,
+Room Types,mews-image-ids,22,20,media_source_references.source_value_json,source_staged,API-only source reference retained in reconciliation table; canonical asset or placement decision pending.,api_only,20,
+Room Types,hero-image,22,20,media_source_references.source_value_json,source_staged,API-only source reference retained in reconciliation table; canonical asset or placement decision pending.,api_only,20,
+Room Types,feature-image-1,22,20,media_source_references.source_value_json,source_staged,API-only source reference retained in reconciliation table; canonical asset or placement decision pending.,api_only,20,
+Room Types,feature-image-2,22,17,media_source_references.source_value_json,source_staged,API-only source reference retained in reconciliation table; canonical asset or placement decision pending.,api_only,17,
+Events,image-long,8,8,media_source_references.source_value_json,source_staged,API-only source reference retained in reconciliation table; canonical asset or placement decision pending.,api_only,8,
+Events,image,8,8,media_source_references.source_value_json,source_staged,API-only source reference retained in reconciliation table; canonical asset or placement decision pending.,api_only,8,
+Offers,full-card,8,8,media_source_references.source_value_json,source_staged,API-only source reference retained in reconciliation table; canonical asset or placement decision pending.,api_only,8,
+Offers,compact-card,8,8,media_source_references.source_value_json,source_staged,API-only source reference retained in reconciliation table; canonical asset or placement decision pending.,api_only,8,
+Offers,horizontal-card,8,8,media_source_references.source_value_json,source_staged,API-only source reference retained in reconciliation table; canonical asset or placement decision pending.,api_only,8,
+Photo Hotspots,photo-url,238,238,photo_hotspot_import_queue.source_url,source_staged,API provides exact asset identity; geometry not verified.,api_only,238,
+Photo Hotspots,photo-file-id,238,238,photo_hotspot_import_queue.source_file_id,source_staged,API provides exact asset identity; geometry not verified.,api_only,238,
+Locations,hero-image,4,1,media_source_references.source_value_json,source_staged,API-only source reference retained in reconciliation table; canonical asset or placement decision pending.,api_only,1,
+Locations,feature-icon-1,4,1,media_source_references.source_value_json,source_staged,API-only source reference retained in reconciliation table; canonical asset or placement decision pending.,api_only,1,
+Locations,feature-icon-2,4,1,media_source_references.source_value_json,source_staged,API-only source reference retained in reconciliation table; canonical asset or placement decision pending.,api_only,1,
+Locations,feature-icon-3,4,1,media_source_references.source_value_json,source_staged,API-only source reference retained in reconciliation table; canonical asset or placement decision pending.,api_only,1,
+Buildings,exterior-building-image,9,5,media_source_references.source_value_json,source_staged,API-only source reference retained in reconciliation table; canonical asset or placement decision pending.,api_only,5,
+Buildings,multi-image,9,3,media_source_references.source_value_json,source_staged,API-only source reference retained in reconciliation table; canonical asset or placement decision pending.,api_only,3,
+Buildings,svg-icon,9,0,media_source_references.source_value_json,empty_source_field,API-only source reference retained in reconciliation table; canonical asset or placement decision pending.,api_only,0,
+Outlets,hero-image,3,3,media_source_references.source_value_json,source_staged,API-only source reference retained in reconciliation table; canonical asset or placement decision pending.,api_only,3,
+Outlets,logo,3,0,media_source_references.source_value_json,empty_source_field,API-only source reference retained in reconciliation table; canonical asset or placement decision pending.,api_only,0,
+Outlets,multi-images,3,1,media_source_references.source_value_json,source_staged,API-only source reference retained in reconciliation table; canonical asset or placement decision pending.,api_only,1,
+Add Ons,image,9,9,media_source_references.source_value_json,source_staged,API-only source reference retained in reconciliation table; canonical asset or placement decision pending.,api_only,9,
+Instagrams,image,20,20,media_source_references.source_value_json,source_staged,API-only source reference retained in reconciliation table; canonical asset or placement decision pending.,api_only,20,
+Instagrams,image-url,20,20,media_source_references.source_value_json,source_staged,API-only source reference retained in reconciliation table; canonical asset or placement decision pending. Expiring URL query tokens excluded from migration; raw source retained locally.,api_only,20,
