@@ -47,6 +47,9 @@ if explicit:
         if old_t not in after and new_t in after and new_t not in before and old_k==new_k:
             reverse.setdefault(new_t,old_t)
 new_defs={
+'sys_app_copy':('08 Editorial & settings','System-defined copy keys, labels, help text, default wording and customization scope.'),
+'app_copy':('08 Editorial & settings','Sparse tenant copy overrides and tenant-specific icon or amenity associations; definition owned by sys_app_copy.'),
+'app_copy_locations':('08 Editorial & settings','Property-level text overrides of permitted same-tenant copy definitions.'),
 'sys_app_settings':('08 Editorial & settings','System catalog of supported settings, their types, scope and defaults; no tenant overrides.'),
 'sys_websafe_fonts':('04 Policies & merchandising','Global curated browser/system font fallback families; all records are system-owned.'),
 'sys_schema_tables':('13 Schema governance','Global table labels and definitions generated from the canonical schema catalog.'),

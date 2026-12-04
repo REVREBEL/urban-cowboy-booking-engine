@@ -7,7 +7,7 @@ p.add_argument('schema',type=pathlib.Path);p.add_argument('report',type=pathlib.
 a=p.parse_args()
 db=sqlite3.connect(':memory:')
 db.executescript(a.schema.read_text());db.execute('PRAGMA foreign_keys=ON')
-manifest=load_manifest()
+manifest=load_manifest(pathlib.Path(__file__).resolve().parents[2]/"seeds/reference-data-manifest-v2.json")
 checks=[]
 def eq(label,sql,expected,params=()):
     rows=[tuple(r) for r in db.execute(sql,params)]

@@ -1,6 +1,6 @@
 # System and reference seeds
 
-`reference-data-manifest.json` (v2) is the canonical source-controlled inventory of system catalogs and tenant reference defaults. The historical v1 manifest is retained for v3/v4 reproducibility.
+`reference-data-manifest.json` (v3) is the canonical source-controlled inventory of system catalogs and tenant reference defaults. The historical v1 and v2 manifests are retained for earlier candidate reproducibility.
 
 - `sys_*`: global, system-managed, no tenant or row ownership field. Audit every row.
 - `ref_*`: tenant-scoped vocabulary, `is_system_owned=1` identifies trusted seed records. Preserve tenant-managed rows with flag 0.
@@ -10,7 +10,9 @@
 
 System catalogs initialize after schema creation and before tenants. Tenant seed sets, when approved, initialize after tenant creation. System setting definitions are preloaded; tenant and property override records are created only when needed.
 
-The v5 manifest has ten complete system tables and 13 pending tenant reference classifications. It contains all six fixed vocabularies, 11 web-safe font fallback choices, ten application settings, and schema metadata for every table and field. Five definitions are drawn from the historical M3 settings inventory; five property settings are drawn from the existing site-settings schema and owner requirements. Per-rate geography settings are already normalized separately. Further supported settings must be registered before launch.
+The v6 manifest has eleven complete system tables and 13 pending tenant reference classifications. It contains all six fixed vocabularies, 11 web-safe font fallback choices, ten application settings, ten policy-language copy definitions, and schema metadata for every table and field. Five definitions are drawn from the historical M3 settings inventory; five property settings are drawn from the existing site-settings schema and owner requirements. Per-rate geography settings are already normalized separately. Further supported settings must be registered before launch.
+
+The policy-language defaults are extracted directly from `src/types/policy-language.ts`. Tenant/property text is imported only from verified source records. Generate the v6 manifest from the v6 catalog using `build_copy_seed_manifest.py`; the v2 manifest is its baseline.
 
 ## Commands
 

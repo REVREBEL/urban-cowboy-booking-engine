@@ -51,7 +51,7 @@ The [canonical ownership proposal](../generated/schema-coverage-20261202/m4-owne
 - Do not retain `publication_state_source`, `publication_source_snapshot_date` or `publication_updated_at` on `locations` or `room_types`. They are migration/provenance metadata, not canonical property attributes; current state is `status`, and general modification is `updated_at`.
 - Use one strongest scoped FK when overlapping FK paths represent the same relationship. Retention cascades must be tested with actual deletes and all relevant dependents, including session/cart analytics.
 
-See [owner-feedback candidate v5](../generated/schema-coverage-20261202/m4-owner-feedback-v5/README.md) for implementation choices and validation evidence. The two owner-requested names `ref_geo_rules` and `ref_geo_rule_regions` denote rate assignments, not master lookup tables.
+See [owner-feedback candidate v6](../generated/schema-coverage-20261202/m4-owner-feedback-v6/README.md) for implementation choices and validation evidence. The two owner-requested names `ref_geo_rules` and `ref_geo_rule_regions` denote rate assignments, not master lookup tables.
 
 ## DB-06 — System and tenant reference ownership
 
@@ -63,7 +63,7 @@ See [owner-feedback candidate v5](../generated/schema-coverage-20261202/m4-owner
 - `ref_geo_rules` and `ref_geo_rule_regions` remain explicit naming exceptions: rate-specific assignments, not reference vocabularies.
 - Root `seed.sql` remains the historical property/content import, separate from system and reference data.
 
-Ten `sys_*` catalogs are now established: border styles, button styles, geographic regions, overlay positions, time units, policy types, web-safe fonts, application settings, schema tables and schema fields. The remaining 13 tenant reference vocabularies retain the row-level ownership field.
+Eleven `sys_*` catalogs are now established: border styles, button styles, geographic regions, overlay positions, time units, policy types, web-safe fonts, application settings, application copy, schema tables and schema fields. The remaining 13 tenant reference vocabularies retain the row-level ownership field.
 
 ## DB-07 — Optional rate-card presentation and upload storage (owner-directed)
 
@@ -82,6 +82,13 @@ Ten `sys_*` catalogs are now established: border styles, button styles, geograph
 - Resolution: enabled property override, then tenant value when present, otherwise system default. A disabled property override falls back to its parent; a disabled tenant setting gates the capability. The effective settings views provide this resolution. Configurable Rate Cards is tenant-global, default false, and activation enables the configuration surfaces without fabricating rate cards, themes or property overrides. UI wiring is a later integration task.
 - `ref_fonts.fallback_font_code` is required and references the fixed `sys_websafe_fonts` vocabulary. Default is the approved generic sans-serif family. Derive fallback label and CSS stack from that row. `source_uri` retains remote URL or managed font storage path.
 - `ref_colors.hex_value` is TEXT, exactly seven characters, leading # and six hex digits. Reject non-TEXT storage, embedded NUL, invalid digits, short/long forms and alpha channels. Both cases are accepted; uppercase normalization belongs to the future write layer.
+
+## DB-09 — System copy definitions and sparse overrides
+
+- `sys_app_copy` owns copy keys, UI labels, descriptions, default text, sort order and scope. Initialize once with no tenant ID or ownership flag. Tenant-managed values live only in `app_copy`, with property overrides in `app_copy_locations`. Use the composite scope FK and same-tenant location FK to prevent unauthorized scope changes.
+- Resolve property text, then tenant text, then system default; absent or blank policy-language overrides inherit the fallback. Create the tenant parent only when required. System definitions are maintained by the seed process.
+- Seed the ten policy-language definitions from the existing application defaults; the supplied Webflow headers are explicitly dispositioned in the v6 source mapping. Actual source metadata and custom values must be reconciled during M5, with published values distinguished from drafts. Preserve historical source/revision evidence. Presentation labels do not define cancellation or payment rules.
+- Integration must read the effective copy views rather than duplicate current copy authority across the old CMS and new override tables. Audit system copy definitions before launch and extend the catalog as other supported copy keys are identified.
 
 ## Review gate
 

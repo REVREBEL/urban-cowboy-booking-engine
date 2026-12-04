@@ -1,0 +1,12 @@
+erDiagram
+  locations {
+    TEXT id PK
+    TEXT tenant_id FK
+  }
+  mews_reference_sync {
+    TEXT tenant_id PK
+    TEXT location_id PK
+    TEXT reference_type PK
+    TEXT reference_id PK
+  }
+  locations ||--o{ mews_reference_sync : "tenant_id,location_id"

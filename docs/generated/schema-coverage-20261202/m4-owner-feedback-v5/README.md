@@ -1,3 +1,5 @@
+> **Superseded:** See [M4 owner feedback v6](../m4-owner-feedback-v6/README.md) for the system copy catalog.
+
 # M4 — System catalogs, sparse settings and typography validation
 
 Current schema review candidate. Supersedes v4; retains the rate-card separation and artwork paths. This is a local review schema with seeded system catalogs and no tenant/property records.
