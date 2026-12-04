@@ -51,7 +51,7 @@ The [canonical ownership proposal](../generated/schema-coverage-20261202/m4-owne
 - Do not retain `publication_state_source`, `publication_source_snapshot_date` or `publication_updated_at` on `locations` or `room_types`. They are migration/provenance metadata, not canonical property attributes; current state is `status`, and general modification is `updated_at`.
 - Use one strongest scoped FK when overlapping FK paths represent the same relationship. Retention cascades must be tested with actual deletes and all relevant dependents, including session/cart analytics.
 
-See [owner-feedback candidate v6](../generated/schema-coverage-20261202/m4-owner-feedback-v6/README.md) for implementation choices and validation evidence. The two owner-requested names `ref_geo_rules` and `ref_geo_rule_regions` denote rate assignments, not master lookup tables.
+See [owner-feedback candidate v7](../generated/schema-coverage-20261202/m4-owner-feedback-v7/README.md) for implementation choices and validation evidence. The two owner-requested names `ref_geo_rules` and `ref_geo_rule_regions` denote rate assignments, not master lookup tables.
 
 ## DB-06 — System and tenant reference ownership
 
@@ -89,6 +89,8 @@ Eleven `sys_*` catalogs are now established: border styles, button styles, geogr
 - Resolve property text, then tenant text, then system default; absent or blank policy-language overrides inherit the fallback. Create the tenant parent only when required. System definitions are maintained by the seed process.
 - Seed the ten policy-language definitions from the existing application defaults; the supplied Webflow headers are explicitly dispositioned in the v6 source mapping. Actual source metadata and custom values must be reconciled during M5, with published values distinguished from drafts. Preserve historical source/revision evidence. Presentation labels do not define cancellation or payment rules.
 - Integration must read the effective copy views rather than duplicate current copy authority across the old CMS and new override tables. Audit system copy definitions before launch and extend the catalog as other supported copy keys are identified.
+
+- Feature Section has nine system copy definitions: headline, paragraph and icon for each of three slots. The six text and three bundled SVG defaults reproduce existing application fallbacks. `value_type` distinguishes text from icon definitions and is enforced through composite FKs. Icons are overridden via tenant-scoped registry IDs on `app_copy` or `app_copy_locations`; the system default icon path is separate. The effective property view resolves only active icons available at that property, then falls back to the bundled path. The canonical write layer must enforce location eligibility. Property icon backlinks participate in `icon_links`. The existing feature-section setting controls visibility. Import verified Webflow feature overrides during M5 and preserve prior feature revisions as historical evidence, not duplicate live authority.
 
 ## Review gate
 

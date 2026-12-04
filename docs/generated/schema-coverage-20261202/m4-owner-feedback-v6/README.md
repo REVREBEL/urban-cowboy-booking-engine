@@ -1,3 +1,5 @@
+> **Superseded:** See [M4 owner feedback v7](../m4-owner-feedback-v7/README.md) for typed feature copy and icon definitions.
+
 # M4 — System copy catalog and sparse customization
 
 Current candidate, supersedes v5. Prior system settings, typography, rate-card and seed decisions are retained.

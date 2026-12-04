@@ -6,7 +6,7 @@ from build_copy_seed_manifest import FIELDS
 
 p=argparse.ArgumentParser();p.add_argument('catalog',type=pathlib.Path);a=p.parse_args()
 db=sqlite3.connect(':memory:');db.executescript((a.catalog/'target-schema.sql').read_text());db.execute('PRAGMA foreign_keys=ON')
-manifest=load_manifest();checks=[]
+manifest=load_manifest(pathlib.Path(__file__).resolve().parents[2]/"seeds/reference-data-manifest-v3.json");checks=[]
 def eq(label,sql,expected,args=()):
     actual=[tuple(r) for r in db.execute(sql,args)]
     assert actual==expected,(label,actual,expected)

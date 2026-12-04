@@ -1,0 +1,70 @@
+erDiagram
+  email_captures {
+    TEXT id PK
+    TEXT tenant_id FK
+    TEXT session_id FK
+    TEXT contact_id FK
+  }
+  guest_consent_events {
+    TEXT id PK
+    TEXT tenant_id FK
+    TEXT contact_id FK
+    TEXT session_id FK
+  }
+  guest_contacts {
+    TEXT id PK
+    TEXT tenant_id FK
+  }
+  guest_sessions {
+    TEXT id PK
+    TEXT tenant_id FK
+    TEXT location_id FK
+    TEXT contact_id FK
+  }
+  locations {
+    TEXT id PK
+    TEXT tenant_id FK
+  }
+  ref_match_interests {
+    TEXT tenant_id PK
+    TEXT code PK
+  }
+  saved_match_interests {
+    TEXT tenant_id PK
+    TEXT match_id PK
+    TEXT interest_id FK
+    INTEGER position PK
+  }
+  saved_match_results {
+    TEXT tenant_id PK
+    TEXT match_id PK
+    INTEGER rank PK
+  }
+  saved_match_shares {
+    TEXT id PK
+    TEXT tenant_id FK
+    TEXT match_id FK
+  }
+  saved_room_matches {
+    TEXT id PK
+    TEXT tenant_id FK
+    TEXT location_id FK
+    TEXT session_id FK
+  }
+  tenants {
+    TEXT id PK
+  }
+  guest_contacts ||--o{ email_captures : "tenant_id,contact_id"
+  guest_sessions ||--o{ email_captures : "tenant_id,session_id"
+  guest_sessions |o--o{ guest_consent_events : "tenant_id,session_id"
+  guest_contacts ||--o{ guest_consent_events : "tenant_id,contact_id"
+  tenants ||--o{ guest_contacts : "tenant_id"
+  guest_contacts |o--o{ guest_sessions : "tenant_id,contact_id"
+  locations ||--o{ guest_sessions : "tenant_id,location_id"
+  tenants ||--o{ locations : "tenant_id"
+  tenants ||--o{ ref_match_interests : "tenant_id"
+  ref_match_interests ||--o{ saved_match_interests : "tenant_id,interest_id"
+  saved_room_matches ||--o{ saved_match_interests : "tenant_id,match_id"
+  saved_room_matches ||--o{ saved_match_results : "tenant_id,match_id"
+  saved_room_matches ||--o{ saved_match_shares : "tenant_id,match_id"
+  guest_sessions ||--o{ saved_room_matches : "tenant_id,location_id,session_id"

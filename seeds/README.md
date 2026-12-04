@@ -1,6 +1,6 @@
 # System and reference seeds
 
-`reference-data-manifest.json` (v3) is the canonical source-controlled inventory of system catalogs and tenant reference defaults. The historical v1 and v2 manifests are retained for earlier candidate reproducibility.
+`reference-data-manifest.json` (v4) is the canonical source-controlled inventory of system catalogs and tenant reference defaults. The historical v1, v2 and v3 manifests are retained for earlier candidate reproducibility.
 
 - `sys_*`: global, system-managed, no tenant or row ownership field. Audit every row.
 - `ref_*`: tenant-scoped vocabulary, `is_system_owned=1` identifies trusted seed records. Preserve tenant-managed rows with flag 0.
@@ -10,7 +10,7 @@
 
 System catalogs initialize after schema creation and before tenants. Tenant seed sets, when approved, initialize after tenant creation. System setting definitions are preloaded; tenant and property override records are created only when needed.
 
-The v6 manifest has eleven complete system tables and 13 pending tenant reference classifications. It contains all six fixed vocabularies, 11 web-safe font fallback choices, ten application settings, ten policy-language copy definitions, and schema metadata for every table and field. Five definitions are drawn from the historical M3 settings inventory; five property settings are drawn from the existing site-settings schema and owner requirements. Per-rate geography settings are already normalized separately. Further supported settings must be registered before launch.
+The v7 manifest has eleven complete system tables and 13 pending tenant reference classifications. It contains all six fixed vocabularies, 11 web-safe font fallback choices, ten application settings, nineteen copy definitions (ten policy-language and nine feature-section fields), and schema metadata for every table and field. Five definitions are drawn from the historical M3 settings inventory; five property settings are drawn from the existing site-settings schema and owner requirements. Per-rate geography settings are already normalized separately. Further supported settings must be registered before launch.
 
 The policy-language defaults are extracted directly from `src/types/policy-language.ts`. Tenant/property text is imported only from verified source records. Generate the v6 manifest from the v6 catalog using `build_copy_seed_manifest.py`; the v2 manifest is its baseline.
 
@@ -33,3 +33,5 @@ python3 scripts/schema-review/audit_reference_seeds.py path/to/database.sqlite -
 Tenant seed operations may be scoped with `--scope tenant --tenant-id TENANT_ID`. The seed runner requires explicit `--apply`, uses a transaction and refuses to overwrite tenant-owned keys. Strict acceptance requires classification of all remaining tenant seed sets. Production D1 bootstrap and system-table write authorization belong to the canonical application data-access layer.
 
 The repository-root `seed.sql` is a separate historical property/content import.
+
+The v7 manifest adds feature copy definitions using `build_feature_copy_manifest.py` from the v3 baseline and exact v7 catalog. Feature defaults are extracted from `src/journey/PhotoArrival.tsx`; bundled icon paths are verified against public assets.

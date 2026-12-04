@@ -1,5 +1,5 @@
 {
-  "version": 3,
+  "version": 4,
   "description": "Canonical system catalogs and tenant-owned reference seed sets.",
   "ownership": {
     "column": "is_system_owned",
@@ -643,7 +643,7 @@
         {
           "table_name": "app_copy_locations",
           "display_name": "App Copy Locations",
-          "description": "Property-level text overrides of permitted same-tenant copy definitions."
+          "description": "Property-level text or icon overrides of permitted same-tenant copy definitions."
         },
         {
           "table_name": "app_settings",
@@ -1112,7 +1112,7 @@
         }
       ],
       "purpose": "Global table descriptions and labels.",
-      "source_evidence": "Generated from v6 schema catalog; relevant existing labels/tooltips retained.",
+      "source_evidence": "Generated from v7 schema catalog.",
       "review_note": "Entire table is system-owned."
     },
     {
@@ -1785,11 +1785,19 @@
         },
         {
           "table_name": "app_copy",
+          "field_name": "value_type",
+          "label": "Value Type",
+          "description": "Copy field kind: text or icon. Composite foreign keys preserve the system definition type.",
+          "tooltip": null,
+          "sort_order": 50
+        },
+        {
+          "table_name": "app_copy",
           "field_name": "custom_text",
           "label": "Custom Text",
           "description": "Explicit editable copy override; NULL at tenant level inherits fallback.",
           "tooltip": null,
-          "sort_order": 50
+          "sort_order": 60
         },
         {
           "table_name": "app_copy",
@@ -1797,7 +1805,7 @@
           "label": "Amenity Id",
           "description": "Reference to amenities_features.tenant_id;id; enforced by listed relationship(s).",
           "tooltip": null,
-          "sort_order": 60
+          "sort_order": 70
         },
         {
           "table_name": "app_copy",
@@ -1805,7 +1813,7 @@
           "label": "Icon Id",
           "description": "Canonical icon identity.",
           "tooltip": null,
-          "sort_order": 70
+          "sort_order": 80
         },
         {
           "table_name": "app_copy",
@@ -1813,7 +1821,7 @@
           "label": "Created At",
           "description": "Record creation timestamp (UTC).",
           "tooltip": null,
-          "sort_order": 80
+          "sort_order": 90
         },
         {
           "table_name": "app_copy",
@@ -1821,7 +1829,7 @@
           "label": "Updated At",
           "description": "Last record modification timestamp (UTC).",
           "tooltip": null,
-          "sort_order": 90
+          "sort_order": 100
         },
         {
           "table_name": "app_copy_locations",
@@ -1857,11 +1865,27 @@
         },
         {
           "table_name": "app_copy_locations",
+          "field_name": "value_type",
+          "label": "Value Type",
+          "description": "Copy field kind: text or icon. Composite foreign keys preserve the system definition type.",
+          "tooltip": null,
+          "sort_order": 50
+        },
+        {
+          "table_name": "app_copy_locations",
           "field_name": "custom_text",
           "label": "Custom Text",
           "description": "Explicit editable copy override; NULL at tenant level inherits fallback.",
           "tooltip": null,
-          "sort_order": 50
+          "sort_order": 60
+        },
+        {
+          "table_name": "app_copy_locations",
+          "field_name": "icon_id",
+          "label": "Icon Id",
+          "description": "Property-selected icon from the same tenant registry; resolve only active icons available to the property.",
+          "tooltip": null,
+          "sort_order": 70
         },
         {
           "table_name": "app_copy_locations",
@@ -1869,7 +1893,7 @@
           "label": "Updated At",
           "description": "Last record modification timestamp (UTC).",
           "tooltip": null,
-          "sort_order": 60
+          "sort_order": 80
         },
         {
           "table_name": "app_settings",
@@ -8673,11 +8697,27 @@
         },
         {
           "table_name": "sys_app_copy",
+          "field_name": "value_type",
+          "label": "Value Type",
+          "description": "Copy field kind: text or icon. Composite foreign keys preserve the system definition type.",
+          "tooltip": null,
+          "sort_order": 60
+        },
+        {
+          "table_name": "sys_app_copy",
+          "field_name": "default_icon_path",
+          "label": "Default Icon Path",
+          "description": "Bundled application fallback icon path for an icon definition; not a tenant icon ID.",
+          "tooltip": null,
+          "sort_order": 70
+        },
+        {
+          "table_name": "sys_app_copy",
           "field_name": "is_global",
           "label": "Is Global",
           "description": "Is global for System-defined copy keys, labels, help text, default wording and customization scope.",
           "tooltip": null,
-          "sort_order": 60
+          "sort_order": 80
         },
         {
           "table_name": "sys_app_copy",
@@ -8685,7 +8725,7 @@
           "label": "Sort Order",
           "description": "Sort order for System-defined copy keys, labels, help text, default wording and customization scope.",
           "tooltip": null,
-          "sort_order": 70
+          "sort_order": 90
         },
         {
           "table_name": "sys_app_copy",
@@ -8693,7 +8733,7 @@
           "label": "Updated At",
           "description": "Updated at for System-defined copy keys, labels, help text, default wording and customization scope.",
           "tooltip": null,
-          "sort_order": 80
+          "sort_order": 100
         },
         {
           "table_name": "sys_app_settings",
@@ -9361,7 +9401,7 @@
         }
       ],
       "purpose": "Global field definitions and UI help.",
-      "source_evidence": "Generated from v6 schema catalog; relevant existing labels/tooltips retained.",
+      "source_evidence": "Generated from v7 schema catalog.",
       "review_note": "Entire table is system-owned."
     },
     {
@@ -9382,7 +9422,9 @@
           "description": "Customizable guest-facing refundable language in the policy/payment timeline.",
           "default_text": "Full refund",
           "is_global": 0,
-          "sort_order": 10
+          "sort_order": 10,
+          "value_type": "text",
+          "default_icon_path": null
         },
         {
           "copy_key": "policy_language.refundable_language_subtitle",
@@ -9391,7 +9433,9 @@
           "description": "Customizable guest-facing refundable language subtitle in the policy/payment timeline.",
           "default_text": "Cancel and get your deposit back",
           "is_global": 0,
-          "sort_order": 20
+          "sort_order": 20,
+          "value_type": "text",
+          "default_icon_path": null
         },
         {
           "copy_key": "policy_language.partially_refundable_language",
@@ -9400,7 +9444,9 @@
           "description": "Customizable guest-facing partially refundable language in the policy/payment timeline.",
           "default_text": "Deposit kept",
           "is_global": 0,
-          "sort_order": 30
+          "sort_order": 30,
+          "value_type": "text",
+          "default_icon_path": null
         },
         {
           "copy_key": "policy_language.partially_refundable_language_subtitle",
@@ -9409,7 +9455,9 @@
           "description": "Customizable guest-facing partially refundable language subtitle in the policy/payment timeline.",
           "default_text": "Cancellation fee applies",
           "is_global": 0,
-          "sort_order": 40
+          "sort_order": 40,
+          "value_type": "text",
+          "default_icon_path": null
         },
         {
           "copy_key": "policy_language.non_refundable_language",
@@ -9418,7 +9466,9 @@
           "description": "Customizable guest-facing non-refundable language in the policy/payment timeline.",
           "default_text": "Nothing back",
           "is_global": 0,
-          "sort_order": 50
+          "sort_order": 50,
+          "value_type": "text",
+          "default_icon_path": null
         },
         {
           "copy_key": "policy_language.non_refundable_language_subtitle",
@@ -9427,7 +9477,9 @@
           "description": "Customizable guest-facing non-refundable language subtitle in the policy/payment timeline.",
           "default_text": "Stay is fully paid and locked",
           "is_global": 0,
-          "sort_order": 60
+          "sort_order": 60,
+          "value_type": "text",
+          "default_icon_path": null
         },
         {
           "copy_key": "policy_language.at_time_of_booking",
@@ -9436,7 +9488,9 @@
           "description": "Customizable guest-facing at time of booking in the policy/payment timeline.",
           "default_text": "Due today",
           "is_global": 0,
-          "sort_order": 70
+          "sort_order": 70,
+          "value_type": "text",
+          "default_icon_path": null
         },
         {
           "copy_key": "policy_language.at_time_of_booking_subtitle",
@@ -9445,7 +9499,9 @@
           "description": "Customizable guest-facing at time of booking subtitle in the policy/payment timeline.",
           "default_text": "Amount charged once confirmed",
           "is_global": 0,
-          "sort_order": 80
+          "sort_order": 80,
+          "value_type": "text",
+          "default_icon_path": null
         },
         {
           "copy_key": "policy_language.next_due_date",
@@ -9454,7 +9510,9 @@
           "description": "Customizable guest-facing next due date in the policy/payment timeline.",
           "default_text": "Final payment",
           "is_global": 0,
-          "sort_order": 90
+          "sort_order": 90,
+          "value_type": "text",
+          "default_icon_path": null
         },
         {
           "copy_key": "policy_language.next_due_date_subtitle",
@@ -9463,12 +9521,113 @@
           "description": "Customizable guest-facing next due date subtitle in the policy/payment timeline.",
           "default_text": "Remaining amount due",
           "is_global": 0,
-          "sort_order": 100
+          "sort_order": 100,
+          "value_type": "text",
+          "default_icon_path": null
+        },
+        {
+          "copy_key": "feature_section.headline_1",
+          "group_name": "Feature Section",
+          "portal_name": "Feature Headline 1",
+          "description": "Date selection feature card 1: customizable headline.",
+          "default_text": "Disappear for a While",
+          "value_type": "text",
+          "default_icon_path": null,
+          "is_global": 0,
+          "sort_order": 110
+        },
+        {
+          "copy_key": "feature_section.paragraph_1",
+          "group_name": "Feature Section",
+          "portal_name": "Feature Paragraph 1",
+          "description": "Date selection feature card 1: customizable paragraph.",
+          "default_text": "Trade pavement for mountain air and the kind of quiet that makes you forget what day it is.",
+          "value_type": "text",
+          "default_icon_path": null,
+          "is_global": 0,
+          "sort_order": 120
+        },
+        {
+          "copy_key": "feature_section.icon_1",
+          "group_name": "Feature Section",
+          "portal_name": "Feature Icon 1",
+          "description": "Date selection feature card 1: customizable icon.",
+          "default_text": "",
+          "value_type": "icon",
+          "default_icon_path": "/assets/icons/icons-simple/hammock.svg",
+          "is_global": 0,
+          "sort_order": 130
+        },
+        {
+          "copy_key": "feature_section.headline_2",
+          "group_name": "Feature Section",
+          "portal_name": "Feature Headline 2",
+          "description": "Date selection feature card 2: customizable headline.",
+          "default_text": "Soak It All In",
+          "value_type": "text",
+          "default_icon_path": null,
+          "is_global": 0,
+          "sort_order": 210
+        },
+        {
+          "copy_key": "feature_section.paragraph_2",
+          "group_name": "Feature Section",
+          "portal_name": "Feature Paragraph 2",
+          "description": "Date selection feature card 2: customizable paragraph.",
+          "default_text": "Sauna, outdoor hangs, long baths and plenty of ways to slow the whole operation down.",
+          "value_type": "text",
+          "default_icon_path": null,
+          "is_global": 0,
+          "sort_order": 220
+        },
+        {
+          "copy_key": "feature_section.icon_2",
+          "group_name": "Feature Section",
+          "portal_name": "Feature Icon 2",
+          "description": "Date selection feature card 2: customizable icon.",
+          "default_text": "",
+          "value_type": "icon",
+          "default_icon_path": "/assets/icons/icons-simple/estonian_sauna.svg",
+          "is_global": 0,
+          "sort_order": 230
+        },
+        {
+          "copy_key": "feature_section.headline_3",
+          "group_name": "Feature Section",
+          "portal_name": "Feature Headline 3",
+          "description": "Date selection feature card 3: customizable headline.",
+          "default_text": "Better Together",
+          "value_type": "text",
+          "default_icon_path": null,
+          "is_global": 0,
+          "sort_order": 310
+        },
+        {
+          "copy_key": "feature_section.paragraph_3",
+          "group_name": "Feature Section",
+          "portal_name": "Feature Paragraph 3",
+          "description": "Date selection feature card 3: customizable paragraph.",
+          "default_text": "Dinner, drinks, fireside nights and whatever happens next. Cowboy is made for gathering.",
+          "value_type": "text",
+          "default_icon_path": null,
+          "is_global": 0,
+          "sort_order": 320
+        },
+        {
+          "copy_key": "feature_section.icon_3",
+          "group_name": "Feature Section",
+          "portal_name": "Feature Icon 3",
+          "description": "Date selection feature card 3: customizable icon.",
+          "default_text": "",
+          "value_type": "icon",
+          "default_icon_path": "/assets/icons/icons-simple/campfire.svg",
+          "is_global": 0,
+          "sort_order": 330
         }
       ],
       "purpose": "System copy definitions and inherited default text.",
-      "source_evidence": "src/types/policy-language.ts DEFAULT_POLICY_LANGUAGE and owner-provided Webflow headers.",
-      "review_note": "System-owned definitions; property or tenant text overrides are stored separately."
+      "source_evidence": "src/types/policy-language.ts DEFAULT_POLICY_LANGUAGE and owner-provided Webflow headers.; src/journey/PhotoArrival.tsx FALLBACK_PILLARS for feature defaults and bundled icons.",
+      "review_note": "System-owned definitions; tenant or property text and icon overrides stored separately. Existing feature defaults are brand-specific application fallback content."
     }
   ],
   "non_master_ref_prefix_exceptions": [

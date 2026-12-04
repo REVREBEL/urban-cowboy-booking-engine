@@ -49,7 +49,7 @@ if explicit:
 new_defs={
 'sys_app_copy':('08 Editorial & settings','System-defined copy keys, labels, help text, default wording and customization scope.'),
 'app_copy':('08 Editorial & settings','Sparse tenant copy overrides and tenant-specific icon or amenity associations; definition owned by sys_app_copy.'),
-'app_copy_locations':('08 Editorial & settings','Property-level text overrides of permitted same-tenant copy definitions.'),
+'app_copy_locations':('08 Editorial & settings','Property-level text or icon overrides of permitted same-tenant copy definitions.'),
 'sys_app_settings':('08 Editorial & settings','System catalog of supported settings, their types, scope and defaults; no tenant overrides.'),
 'sys_websafe_fonts':('04 Policies & merchandising','Global curated browser/system font fallback families; all records are system-owned.'),
 'sys_schema_tables':('13 Schema governance','Global table labels and definitions generated from the canonical schema catalog.'),
@@ -104,6 +104,9 @@ for t,cs in sorted(after.items()):
         if t=='ref_fonts' and k=='fallback_font_code':definition='Required approved system fallback font, default sans_serif. Resolve the display name and CSS stack from sys_websafe_fonts.'
         if t=='ref_colors' and k=='hex_value':definition='Six-digit RGB hex color with leading #. Reject nonhex characters, embedded NUL and alpha values; normalize case in the write layer.'
         if t=='app_settings' and k in ('setting_key','value_type','is_global'):definition='System setting identity, value type and scope; composite FK ensures consistency with sys_app_settings.'
+        if t in ('sys_app_copy','app_copy','app_copy_locations') and k=='value_type':definition='Copy field kind: text or icon. Composite foreign keys preserve the system definition type.'
+        if t=='sys_app_copy' and k=='default_icon_path':definition='Bundled application fallback icon path for an icon definition; not a tenant icon ID.'
+        if t=='app_copy_locations' and k=='icon_id':definition='Property-selected icon from the same tenant registry; resolve only active icons available to the property.'
         if t=='ref_fonts' and k=='source_uri':definition='Nullable font locator: external HTTPS URL, bundled asset path or managed uploaded font object key; resolve at delivery.'
         if t=='rate_cards' and k in ('full_card_path','compact_card_path','horizontal_card_path'):definition='Canonical optional uploaded artwork object key for the '+k.removesuffix('_path').replace('_',' ')+' variant; resolve via the tenant-scoped upload storage.'
         if k.endswith('_code') and refs:definition='Stable reference code; resolve display value from '+', '.join(r['parent_table'] for r in refs)+'.'
@@ -138,6 +141,13 @@ for r in source:
         dest=['app_settings_locations.value:'+key]
         r['archive_destination']=r['previous_target']
         r['proposed_disposition']='map property setting during M5; preserve historical site_settings revisions and reconcile source differences before activation'
+    feature_match=re.fullmatch(r'feature-(headline|paragraph|icon)-([123])',r['source_field'])
+    if 'sys_app_copy' in after and valid('sys_app_copy','value_type') and r['collection']=='Locations' and feature_match:
+        kind,slot=feature_match.groups()
+        key='feature_section.'+kind+'_'+slot
+        dest=['app_copy_locations.'+('icon_id' if kind=='icon' else 'custom_text')+':'+key]
+        if not r['archive_destination']:r['archive_destination']=r['previous_target']
+        r['proposed_disposition']='M5: import verified property override; retain historical source evidence; resolve icon source into tenant icon registry' if kind=='icon' else 'M5: import verified property text override; preserve historical feature revision evidence'
     r['proposed_target']=';'.join(dest)
 write('source-field-dispositions.csv',source)
 # Offline browser with exact DDL and clickable inbound/outbound relationships.
