@@ -12,7 +12,12 @@ def write(f,rows):
 def qi(s):return '"'+s.replace('"','""')+'"'
 def inv(c):return {r['name']:{x['name']:x for x in c.execute('PRAGMA table_xinfo('+qi(r['name'])+')')} for r in c.execute("SELECT name FROM sqlite_schema WHERE type='table'")}
 before,after=inv(old),inv(db)
-explicit={(r['previous_table'],r['previous_column']):r['proposed_destination'] for r in read(a.dispositions)} if a.dispositions else {}
+disposition_rows=read(a.dispositions) if a.dispositions else []
+explicit={(r['previous_table'],r['previous_column']):r['proposed_destination'] for r in disposition_rows if r['proposed_destination']}
+removed={(r['previous_table'],r['previous_column']) for r in disposition_rows if not r['proposed_destination']}
+if a.dispositions:
+    previous_keys={(t,k) for t,cs in before.items() for k in cs}
+    assert previous_keys == set(explicit) | removed, ('incomplete previous-column dispositions', previous_keys - set(explicit) - removed, (set(explicit) | removed) - previous_keys)
 renames={} if explicit else {r['previous_table']:r['proposed_table'] for r in read(a.output/'reference-dispositions.csv') if r['previous_table'] and '.' not in r['proposed_table']}
 def valid(t,k):return k in {r['name'] for r in db.execute('PRAGMA table_xinfo('+qi(t)+')')}
 direct={'room_type_group_memberships':'room_type_group_id','room_type_classes':'room_class_id','room_type_bed_configurations':'bed_configuration_id'}
@@ -29,6 +34,7 @@ def path(t,k):
 changes=[]
 for t,cs in before.items():
     for k in cs:
+        if (t,k) in removed:continue
         dest=path(t,k);dt,dk=dest.split('.')
         assert valid(dt,dk),(t,k,dest)
         changes.append(dict(previous_table=t,previous_column=k,proposed_destination=dest,disposition='retain or strengthen constraint' if dest==t+'.'+k else 'merge direct FK' if t in direct else 'rename or map reference code',note='Named configuration values do not establish atomic bed counts; review mapping before M5.' if t=='room_type_beds' and k=='bed_type_id' else ''))
@@ -78,9 +84,12 @@ for t,cs in sorted(after.items()):
         origins=dest_orig[t+'.'+k];prior_def=next((prior_cols[z]['definition'] for z in origins if z in prior_cols),'')
         refs=[r for r in tr if k in r['child_columns'].split(';')]
         definition=prior_def or ('Reference to '+', '.join(r['parent_table']+'('+r['parent_columns']+')' for r in refs) if refs else k.replace('_',' ').capitalize()+' for '+purpose)
-        if explicit and k in ('status','publication_state_source','publication_source_snapshot_date','publication_updated_at','working_revision_id','working_revision_updated_at','file_facts_created_at','target_scope_id','country_code'):
-            definition={'status':'Lifecycle state as constrained in this table; independent of active/visibility flags.','publication_state_source':'Origin of current publication state: backfill, import, or editor.','publication_source_snapshot_date':'Date of historical source evidence for the publication state.','publication_updated_at':'Timestamp of publication-state modification, distinct from other record edits.','working_revision_id':'Current draft revision belonging to this content item.','working_revision_updated_at':'Time the working revision pointer changed.','file_facts_created_at':'When optional file/delivery facts were recorded, distinct from version creation.','target_scope_id':'Generated property scope for property-scoped group placements; empty for globally unique owner IDs.','country_code':'Two-letter uppercase country code; unknown stays NULL.'}[k]
+        if explicit and k in ('status','working_revision_id','working_revision_updated_at','file_facts_created_at','target_scope_id','country_code'):
+            definition={'status':'Lifecycle state as constrained in this table; independent of active/visibility flags.','working_revision_id':'Current draft revision belonging to this content item.','working_revision_updated_at':'Time the working revision pointer changed.','file_facts_created_at':'When optional file/delivery facts were recorded, distinct from version creation.','target_scope_id':'Generated property scope for property-scoped group placements; empty for globally unique owner IDs.','country_code':'Two-letter uppercase country code; unknown stays NULL.'}[k]
         if t.startswith('ref_') and k=='code':definition='Stable reusable reference code, independent of display label.'
+        if t=='rates' and k=='default_card':definition='Whether this rate is the default card for its property; independent of which theme it uses.'
+        if t=='rates' and k=='is_default_theme':definition='Marks this rate row as the tenant-wide default-theme source; its theme_id is inherited by rate cards with no explicit theme.'
+        if t=='rates' and k=='theme_id':definition='Explicit theme for this rate card; when NULL, resolve to the tenant-wide default-theme source.'
         if k.endswith('_code') and refs:definition='Stable reference code; resolve display value from '+', '.join(r['parent_table'] for r in refs)+'.'
         if t=='published_snapshots' and k=='property_scope_id':definition='Generated nullable property FK: empty legacy tenant-wide scope maps to NULL.'
         columns.append(dict(table=t,domain=domain,column=k,declared_type=x['type'],required=bool(x['notnull'] or x['pk']),default=x['dflt_value'] or '',pk_position=x['pk'],generated=bool(x['hidden']),definition=definition,references=' | '.join(r['parent_table']+'('+r['parent_columns']+')' for r in refs),previous_columns=';'.join('.'.join(z) for z in origins)))

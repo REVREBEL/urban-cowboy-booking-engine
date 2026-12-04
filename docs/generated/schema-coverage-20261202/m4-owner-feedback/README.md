@@ -1,3 +1,5 @@
+> **Superseded:** This is the first owner-feedback candidate. The approved follow-up decisions, including removal of publication provenance and default-card theme fallback, are implemented in [M4 owner feedback v2](../m4-owner-feedback-v2/README.md).
+
 # M4 — Owner review corrections
 
 Current empty, trigger-free schema proposal. No data import or operational deployment. Previous ownership review remains preserved. Open `~/Documents/Urban-Cowboy-Database-Review/schema-m4-owner-feedback.sqlite` in DbGate or `~/Documents/Urban-Cowboy-Database-Review/schema-m4-owner-feedback.html` in a browser.

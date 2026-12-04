@@ -33,8 +33,12 @@ theme_removed={'desktop_overlay_position_code','mobile_overlay_position_code','i
 for r in db.execute("SELECT name,sql FROM sqlite_schema WHERE type='index' AND tbl_name='ref_themes' AND sql IS NOT NULL").fetchall():
     if any(re.search(r'\b'+k+r'\b',r['sql']) for k in theme_removed):db.execute('DROP INDEX '+qi(r['name']))
 for k in sorted(theme_removed):db.execute('ALTER TABLE ref_themes DROP COLUMN '+qi(k))
-# Preserve the existing global slug guard (a structural regression test below
-# will demonstrate it works). No invented property publication decision.
+# Preserve the global slug guard and apply the owner's approved removal of
+# migration-only publication provenance from canonical property records.
+publication_provenance={'publication_state_source','publication_source_snapshot_date','publication_updated_at'}
+for table in ('locations','room_types'):
+    for column in publication_provenance:
+        db.execute('ALTER TABLE '+qi(table)+' DROP COLUMN '+qi(column))
 def extend(s,columns=(),constraints=()):
     i=s.index('(')
     if columns:s=s[:i+1]+'\n '+',\n '.join(columns)+','+s[i+1:]
@@ -50,6 +54,9 @@ index_actions=[]
 for r in objects(db):
     t,s=r['name'],r['sql']
     if r['type']=='table':
+        if t=='ref_themes':
+            s,n=re.subn(r'\bcode TEXT PRIMARY KEY NOT NULL','code TEXT NOT NULL',s);assert n==1
+            s,n=re.subn(r'UNIQUE\(tenant_id,code\)','PRIMARY KEY(tenant_id,code)',s);assert n==1
         if t=='analytics_events':
             s,n=re.subn(r',\s*FOREIGN KEY\(tenant_id,location_id,cart_id\) REFERENCES booking_carts\(tenant_id,location_id,id\) ON DELETE CASCADE','',s);assert n==1
             s,n=re.subn(r'(REFERENCES booking_carts\(tenant_id,location_id,session_id,id\))(?! ON DELETE)',r'\1 ON DELETE CASCADE',s);assert n==1
@@ -60,7 +67,7 @@ for r in objects(db):
         if t=='rates':
             for k in ('desktop','mobile'):
                 s,n=re.subn(k+r"_overlay_position_code TEXT REFERENCES ref_overlay_positions\(code\)",k+"_overlay_position_code TEXT NOT NULL DEFAULT 'normal' REFERENCES ref_overlay_positions(code)",s);assert n==1
-            s=extend(s,('is_default_theme INTEGER NOT NULL DEFAULT 0 CHECK(is_default_theme IN (0,1))',))
+            s=extend(s,('is_default_theme INTEGER NOT NULL DEFAULT 0 CHECK(is_default_theme IN (0,1))',),('CHECK(is_default_theme=0 OR theme_id IS NOT NULL)',))
         if t=='reviews':
             s,n=re.subn(r'\broom_type_id TEXT NOT NULL\b','room_type_id TEXT',s);assert n==1
             s,n=re.subn(r'FOREIGN KEY\(tenant_id,room_type_id\) REFERENCES "room_types"\(tenant_id,id\)','FOREIGN KEY(tenant_id,location_id,room_type_id) REFERENCES room_types(tenant_id,location_id,id)',s);assert n==1
@@ -111,6 +118,8 @@ target=sqlite3.connect(':memory:');target.row_factory=sqlite3.Row;target.execute
 # Property-level review index covers the nullable room relationship.
 # Preserve lookup and FK validation regardless of index optimization.
 target.execute('CREATE INDEX ix_reviews_property_status ON reviews(tenant_id,location_id,status)')
+# A single tenant-wide default-theme source; the row's theme_id supplies the fallback.
+target.execute('CREATE UNIQUE INDEX uq_rates_default_theme ON rates(tenant_id) WHERE is_default_theme=1')
 target.commit();target.execute('PRAGMA foreign_keys=ON')
 assert target.execute('PRAGMA integrity_check').fetchone()[0]=='ok'
 assert not target.execute('PRAGMA foreign_key_check').fetchall()
@@ -136,6 +145,9 @@ for t,cs in before.items():
     for k in cs:
         nt=renames.get(t,t);nk='code' if ref_keys.get(nt)==k else k
         dest=nt+'.'+nk;note=''
+        if t in ('locations','room_types') and k in publication_provenance:
+            rows.append(dict(previous_table=t,previous_column=k,proposed_destination='',disposition='removed by explicit owner approval',note='Migration/publication provenance removed from the canonical property record; current publication state remains in status and general record modification in updated_at.'))
+            continue
         if t=='rate_card_themes' and k in theme_removed:
             if k in fontmap:dest='ref_fonts.'+fontmap[k];note='Resolve through ref_font_pairs; primary vs fallback role determined during M5; all historical flat values were NULL.'
             else:dest='rates.'+k;note='Rate-owned presentation/default selection; preserve explicit rate settings over former theme defaults.'
@@ -143,6 +155,6 @@ for t,cs in before.items():
         rows.append(dict(previous_table=t,previous_column=k,proposed_destination=dest,disposition='retain/strengthen' if dest==t+'.'+k else 'rename/normalize',note=note))
 write('previous-column-dispositions.csv',rows);write('index-dispositions.csv',index_actions);write('timestamp-dispositions.csv',updated+[dict(table=t,action='immutable evidence exemption') for t in sorted(immutable)])
 (a.output/'target-schema.sql').write_text('-- M4 owner-feedback schema; empty, review-only, zero triggers.\n'+emit(r['sql'] for r in objects(target)))
-stats=dict(target.execute('SELECT type,count(*) FROM sqlite_schema GROUP BY type'));stats.update(trigger=0,columns=sum(map(len,after.values())),foreign_keys=sum(len({x['id'] for x in target.execute('PRAGMA foreign_key_list('+qi(t)+')')}) for t in after),previous_columns=len(rows),reference_keys_renamed=ref_keys,index_actions=dict(collections.Counter(x['action'] for x in index_actions)),mutable_tables=len(updated),immutable_exemptions=len(immutable))
+stats=dict(target.execute('SELECT type,count(*) FROM sqlite_schema GROUP BY type'));stats.update(trigger=0,columns=sum(map(len,after.values())),foreign_keys=sum(len({x['id'] for x in target.execute('PRAGMA foreign_key_list('+qi(t)+')')}) for t in after),previous_columns=len(rows),reference_keys_renamed=ref_keys,index_actions=dict(collections.Counter(x['action'] for x in index_actions)),default_theme_unique_index='uq_rates_default_theme',mutable_tables=len(updated),immutable_exemptions=len(immutable))
 (a.output/'summary.json').write_text(json.dumps(stats,indent=2)+'\n')
 dst=sqlite3.connect(a.destination);target.backup(dst);dst.close();print(json.dumps(stats,indent=2))
