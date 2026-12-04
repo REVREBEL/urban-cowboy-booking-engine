@@ -1,3 +1,5 @@
+> **Superseded:** See [M4 owner feedback v4](../m4-owner-feedback-v4/README.md) for the current rate/card separation and upload path design.
+
 # M4 — Owner feedback v3: system-owned reference data
 
 Current review-only, trigger-free schema proposal with global system reference seeds populated. This supersedes owner-feedback v2. It contains no tenant or property records and does not alter Cloudflare D1 or the current DbGate review database.

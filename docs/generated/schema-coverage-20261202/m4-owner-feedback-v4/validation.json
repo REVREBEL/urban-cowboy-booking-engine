@@ -1,0 +1,138 @@
+{
+  "tests": 33,
+  "passed": 33,
+  "results": [
+    {
+      "test": "All nine presentation fields belong exclusively to rate_cards",
+      "result": "pass"
+    },
+    {
+      "test": "Rates exist independently without cards",
+      "result": "pass"
+    },
+    {
+      "test": "No card required on rate insertion",
+      "result": "pass"
+    },
+    {
+      "test": "Overlay defaults and independent default-card flag",
+      "result": "pass"
+    },
+    {
+      "test": "Only one card per rate",
+      "result": "pass"
+    },
+    {
+      "test": "Card cannot reference another tenant rate",
+      "result": "pass"
+    },
+    {
+      "test": "Unknown rate rejected",
+      "result": "pass"
+    },
+    {
+      "test": "Cross-tenant theme rejected",
+      "result": "pass"
+    },
+    {
+      "test": "Invalid overlay rejected",
+      "result": "pass"
+    },
+    {
+      "test": "Invalid default-card Boolean rejected",
+      "result": "pass"
+    },
+    {
+      "test": "Default theme requires an explicit theme",
+      "result": "pass"
+    },
+    {
+      "test": "One tenant-wide default theme",
+      "result": "pass"
+    },
+    {
+      "test": "Missing setting gates all cards",
+      "result": "pass"
+    },
+    {
+      "test": "False setting gates all cards",
+      "result": "pass"
+    },
+    {
+      "test": "Enabled setting exposes only its tenant cards and resolves fallback",
+      "result": "pass"
+    },
+    {
+      "test": "Explicit card theme overrides fallback",
+      "result": "pass"
+    },
+    {
+      "test": "Disabled registry entry gates cards even with true value",
+      "result": "pass"
+    },
+    {
+      "test": "Disabling does not delete configured cards",
+      "result": "pass"
+    },
+    {
+      "test": "True setting default is honored",
+      "result": "pass"
+    },
+    {
+      "test": "Card artwork paths default to NULL",
+      "result": "pass"
+    },
+    {
+      "test": "All three artwork variants persist independently",
+      "result": "pass"
+    },
+    {
+      "test": "Empty artwork path rejected",
+      "result": "pass"
+    },
+    {
+      "test": "Named card artwork cannot be duplicated as a media placement",
+      "result": "pass"
+    },
+    {
+      "test": "Additional artwork points to card, not rate",
+      "result": "pass"
+    },
+    {
+      "test": "Cross-tenant card artwork rejected",
+      "result": "pass"
+    },
+    {
+      "test": "Card with artwork cannot be deleted without clearing its placement",
+      "result": "pass"
+    },
+    {
+      "test": "Deleting card does not delete parent rate",
+      "result": "pass"
+    },
+    {
+      "test": "Deleting unreferenced rate cascades to its card",
+      "result": "pass"
+    },
+    {
+      "test": "Font source field can retain URLs and storage paths",
+      "result": "pass"
+    },
+    {
+      "test": "Both source formats accepted",
+      "result": "pass"
+    },
+    {
+      "test": "SQLite integrity",
+      "result": "pass"
+    },
+    {
+      "test": "Foreign-key integrity",
+      "result": "pass"
+    },
+    {
+      "test": "Zero triggers",
+      "result": "pass"
+    }
+  ]
+}

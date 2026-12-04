@@ -1,0 +1,198 @@
+{
+  "status": "pass_with_pending_review",
+  "master_reference_tables_checked": 19,
+  "master_reference_tables_registered": 19,
+  "reference_prefix_exceptions": {
+    "ref_geo_rules": "Rate-scoped geographic rule assignment. This is operational rate configuration, not a reusable master vocabulary.",
+    "ref_geo_rule_regions": "Selected region rows belonging to a rate-scoped geographic rule. This is a junction/assignment table, not a reusable master vocabulary."
+  },
+  "tenant_count": 0,
+  "expected_record_checks": 15,
+  "matched_seed_records": 15,
+  "system_owned_record_counts": {
+    "ref_amenity_feature_categories": 0,
+    "ref_amenity_feature_types": 0,
+    "ref_bed_configurations": 0,
+    "ref_bed_types": 0,
+    "ref_border_styles": 3,
+    "ref_button_styles": 2,
+    "ref_colors": 0,
+    "ref_font_pairs": 0,
+    "ref_fonts": 0,
+    "ref_geo_regions": 5,
+    "ref_match_features": 0,
+    "ref_match_interests": 0,
+    "ref_outlet_types": 0,
+    "ref_overlay_positions": 3,
+    "ref_policy_types": 0,
+    "ref_review_sources": 0,
+    "ref_room_classes": 0,
+    "ref_themes": 0,
+    "ref_time_units": 2
+  },
+  "system_owned_records": [
+    {
+      "table": "ref_border_styles",
+      "code": "none"
+    },
+    {
+      "table": "ref_border_styles",
+      "code": "single"
+    },
+    {
+      "table": "ref_border_styles",
+      "code": "double"
+    },
+    {
+      "table": "ref_button_styles",
+      "code": "filled"
+    },
+    {
+      "table": "ref_button_styles",
+      "code": "outline"
+    },
+    {
+      "table": "ref_geo_regions",
+      "code": "europe"
+    },
+    {
+      "table": "ref_geo_regions",
+      "code": "asia"
+    },
+    {
+      "table": "ref_geo_regions",
+      "code": "mexico"
+    },
+    {
+      "table": "ref_geo_regions",
+      "code": "canada"
+    },
+    {
+      "table": "ref_geo_regions",
+      "code": "united_states"
+    },
+    {
+      "table": "ref_overlay_positions",
+      "code": "low"
+    },
+    {
+      "table": "ref_overlay_positions",
+      "code": "normal"
+    },
+    {
+      "table": "ref_overlay_positions",
+      "code": "high"
+    },
+    {
+      "table": "ref_time_units",
+      "code": "hours"
+    },
+    {
+      "table": "ref_time_units",
+      "code": "days"
+    }
+  ],
+  "pending_seed_definitions": [
+    "ref_amenity_feature_categories",
+    "ref_amenity_feature_types",
+    "ref_bed_configurations",
+    "ref_bed_types",
+    "ref_colors",
+    "ref_font_pairs",
+    "ref_fonts",
+    "ref_match_features",
+    "ref_match_interests",
+    "ref_outlet_types",
+    "ref_review_sources",
+    "ref_room_classes",
+    "ref_themes"
+  ],
+  "deferred_tenant_seeds": [
+    {
+      "table": "ref_policy_types",
+      "record_count_per_tenant": 3,
+      "reason": "No tenant exists yet; tenant-scoped seeds are deferred until tenant creation."
+    }
+  ],
+  "issues": [
+    {
+      "code": "seed_definition_pending",
+      "table": "ref_amenity_feature_categories",
+      "detail": "Seed requirement, visibility or exact records still need owner review.",
+      "severity": "warning"
+    },
+    {
+      "code": "seed_definition_pending",
+      "table": "ref_amenity_feature_types",
+      "detail": "Seed requirement, visibility or exact records still need owner review.",
+      "severity": "warning"
+    },
+    {
+      "code": "seed_definition_pending",
+      "table": "ref_bed_configurations",
+      "detail": "Seed requirement, visibility or exact records still need owner review.",
+      "severity": "warning"
+    },
+    {
+      "code": "seed_definition_pending",
+      "table": "ref_bed_types",
+      "detail": "Seed requirement, visibility or exact records still need owner review.",
+      "severity": "warning"
+    },
+    {
+      "code": "seed_definition_pending",
+      "table": "ref_colors",
+      "detail": "Seed requirement, visibility or exact records still need owner review.",
+      "severity": "warning"
+    },
+    {
+      "code": "seed_definition_pending",
+      "table": "ref_font_pairs",
+      "detail": "Seed requirement, visibility or exact records still need owner review.",
+      "severity": "warning"
+    },
+    {
+      "code": "seed_definition_pending",
+      "table": "ref_fonts",
+      "detail": "Seed requirement, visibility or exact records still need owner review.",
+      "severity": "warning"
+    },
+    {
+      "code": "seed_definition_pending",
+      "table": "ref_match_features",
+      "detail": "Seed requirement, visibility or exact records still need owner review.",
+      "severity": "warning"
+    },
+    {
+      "code": "seed_definition_pending",
+      "table": "ref_match_interests",
+      "detail": "Seed requirement, visibility or exact records still need owner review.",
+      "severity": "warning"
+    },
+    {
+      "code": "seed_definition_pending",
+      "table": "ref_outlet_types",
+      "detail": "Seed requirement, visibility or exact records still need owner review.",
+      "severity": "warning"
+    },
+    {
+      "code": "seed_definition_pending",
+      "table": "ref_review_sources",
+      "detail": "Seed requirement, visibility or exact records still need owner review.",
+      "severity": "warning"
+    },
+    {
+      "code": "seed_definition_pending",
+      "table": "ref_room_classes",
+      "detail": "Seed requirement, visibility or exact records still need owner review.",
+      "severity": "warning"
+    },
+    {
+      "code": "seed_definition_pending",
+      "table": "ref_themes",
+      "detail": "Seed requirement, visibility or exact records still need owner review.",
+      "severity": "warning"
+    }
+  ],
+  "ok": true
+}
