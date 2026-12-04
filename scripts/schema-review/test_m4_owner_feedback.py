@@ -103,6 +103,15 @@ for t in ('media_placements','editorial_entity_links'):
 for t, in run("SELECT name FROM sqlite_schema WHERE type='table' AND name LIKE 'ref_%' AND name NOT IN ('ref_geo_rules','ref_geo_rule_regions')"):
     assert any(r[1]=='code' and r[5] for r in run('PRAGMA table_xinfo('+t+')')),t
 tests.append(dict(test='Every master reference vocabulary uses code',result='pass'))
+master_refs=[t for t, in run("SELECT name FROM sqlite_schema WHERE type='table' AND name LIKE 'ref_%' AND name NOT IN ('ref_geo_rules','ref_geo_rule_regions')")]
+for t in master_refs:
+    flag={r[1]:r for r in run('PRAGMA table_xinfo('+t+')')}.get('is_system_owned')
+    assert flag and flag[2].upper()=='INTEGER' and flag[3]==1 and str(flag[4]).strip("()'")== '0',t
+    ddl=run('SELECT sql FROM sqlite_schema WHERE name=?',(t,)).fetchone()[0]
+    assert 'CHECK (is_system_owned IN (0,1))' in ddl or 'CHECK (is_system_owned IN (0, 1))' in ddl,t
+assert len(master_refs)==19,master_refs
+assert not any('is_system_owned' in [r[1] for r in run('PRAGMA table_xinfo('+t+')')] for t in ('ref_geo_rules','ref_geo_rule_regions'))
+tests.append(dict(test='All 19 master reference tables have constrained system ownership; assignment exceptions excluded',result='pass'))
 eq('Required timestamp default','SELECT count(*) FROM pragma_table_xinfo(\'reviews\') WHERE name=\'updated_at\' AND "notnull"=1 AND dflt_value IS NOT NULL',(),[(1,)])
 bad('Updated timestamp required','UPDATE reviews SET updated_at=NULL WHERE id=?',('review',))
 assert run('PRAGMA integrity_check').fetchone()[0]=='ok'

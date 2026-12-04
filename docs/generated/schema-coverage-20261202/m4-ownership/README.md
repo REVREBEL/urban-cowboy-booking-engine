@@ -1,6 +1,6 @@
 # M4 — canonical ownership and lifecycle review
 
-**Historical proposal:** See [owner review corrections](../m4-owner-feedback-v2/README.md) for the current candidate.
+**Historical proposal:** See [owner review corrections](../m4-owner-feedback-v3/README.md) for the current candidate.
 
 **Current review proposal; not approved for deployment.** This supersedes the prior DB-01/02 standards-aligned candidate for the next owner deep dive. It retains the zero-trigger rule and reusable reference vocabularies. Previous M4 candidates and populated M3 source evidence are preserved. The new SQLite file contains zero rows.
 

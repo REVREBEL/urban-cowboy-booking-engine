@@ -1,3 +1,5 @@
+> **Superseded:** The current candidate adds row-level system ownership to every master reference vocabulary and introduces a source-controlled seed manifest and audit. See [M4 owner feedback v3](../m4-owner-feedback-v3/README.md).
+
 # M4 — Owner feedback v2
 
 Current empty, trigger-free schema proposal. This supersedes the first owner-feedback candidate while preserving it as historical review evidence. No production database, deployment or application integration is involved.

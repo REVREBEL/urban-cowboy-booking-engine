@@ -44,6 +44,10 @@ def extend(s,columns=(),constraints=()):
     if columns:s=s[:i+1]+'\n '+',\n '.join(columns)+','+s[i+1:]
     if constraints:s=s.rstrip()[:-1]+',\n '+',\n '.join(constraints)+'\n)'
     return s
+# Master reference vocabularies carry row-level ownership. The two ref_geo_*
+# tables are rate-owned assignment records, not reference vocabularies.
+reference_assignment_exceptions={'ref_geo_rules','ref_geo_rule_regions'}
+master_reference_tables=sorted(t for t in inv(db) if t.startswith('ref_') and t not in reference_assignment_exceptions)
 # Append-only evidence is intentionally exempt from mutable record timestamps.
 immutable={'audit_logs','analytics_events','content_revisions','email_captures','guest_consent_events','media_revisions','photo_hotspot_mapping_revisions','photo_hotspot_deletions','published_snapshots','saved_match_interests','saved_match_results','saved_room_matches'}
 # Content revisions have publication metadata set once during publish; do
@@ -54,6 +58,8 @@ index_actions=[]
 for r in objects(db):
     t,s=r['name'],r['sql']
     if r['type']=='table':
+        if t in master_reference_tables:
+            s=extend(s,("is_system_owned INTEGER NOT NULL DEFAULT 0 CHECK (is_system_owned IN (0,1))",))
         if t=='ref_themes':
             s,n=re.subn(r'\bcode TEXT PRIMARY KEY NOT NULL','code TEXT NOT NULL',s);assert n==1
             s,n=re.subn(r'UNIQUE\(tenant_id,code\)','PRIMARY KEY(tenant_id,code)',s);assert n==1
@@ -155,6 +161,6 @@ for t,cs in before.items():
         rows.append(dict(previous_table=t,previous_column=k,proposed_destination=dest,disposition='retain/strengthen' if dest==t+'.'+k else 'rename/normalize',note=note))
 write('previous-column-dispositions.csv',rows);write('index-dispositions.csv',index_actions);write('timestamp-dispositions.csv',updated+[dict(table=t,action='immutable evidence exemption') for t in sorted(immutable)])
 (a.output/'target-schema.sql').write_text('-- M4 owner-feedback schema; empty, review-only, zero triggers.\n'+emit(r['sql'] for r in objects(target)))
-stats=dict(target.execute('SELECT type,count(*) FROM sqlite_schema GROUP BY type'));stats.update(trigger=0,columns=sum(map(len,after.values())),foreign_keys=sum(len({x['id'] for x in target.execute('PRAGMA foreign_key_list('+qi(t)+')')}) for t in after),previous_columns=len(rows),reference_keys_renamed=ref_keys,index_actions=dict(collections.Counter(x['action'] for x in index_actions)),default_theme_unique_index='uq_rates_default_theme',mutable_tables=len(updated),immutable_exemptions=len(immutable))
+stats=dict(target.execute('SELECT type,count(*) FROM sqlite_schema GROUP BY type'));stats.update(trigger=0,columns=sum(map(len,after.values())),foreign_keys=sum(len({x['id'] for x in target.execute('PRAGMA foreign_key_list('+qi(t)+')')}) for t in after),previous_columns=len(rows),reference_keys_renamed=ref_keys,index_actions=dict(collections.Counter(x['action'] for x in index_actions)),default_theme_unique_index='uq_rates_default_theme',master_reference_tables=master_reference_tables,system_owned_columns=len(master_reference_tables),reference_assignment_exceptions=sorted(reference_assignment_exceptions),mutable_tables=len(updated),immutable_exemptions=len(immutable))
 (a.output/'summary.json').write_text(json.dumps(stats,indent=2)+'\n')
 dst=sqlite3.connect(a.destination);target.backup(dst);dst.close();print(json.dumps(stats,indent=2))
