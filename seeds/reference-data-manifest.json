@@ -538,10 +538,55 @@
           "value_type": "boolean",
           "default_value": "false",
           "is_global": 1
+        },
+        {
+          "setting_key": "booking.enable_feature_section",
+          "group_name": "Booking Engine",
+          "portal_name": "Enable Feature Section",
+          "description": "Enables or disables the three feature highlight cards at the bottom of the date selection page. When enabled, personalize the main headline, description and icon for each card.",
+          "value_type": "boolean",
+          "default_value": "false",
+          "is_global": 0
+        },
+        {
+          "setting_key": "booking.production_layout",
+          "group_name": "Booking Engine",
+          "portal_name": "Production Layout",
+          "description": "Select Card Layout or Photo Layout for the production booking engine. Allowed values: card, photo.",
+          "value_type": "string",
+          "default_value": "\"card\"",
+          "is_global": 0
+        },
+        {
+          "setting_key": "booking.demo_layout",
+          "group_name": "Booking Engine",
+          "portal_name": "Demo Layout",
+          "description": "Select Card Layout or Photo Layout for the demo booking engine. Allowed values: card, photo.",
+          "value_type": "string",
+          "default_value": "\"card\"",
+          "is_global": 0
+        },
+        {
+          "setting_key": "booking.enable_demo_engine",
+          "group_name": "Booking Engine",
+          "portal_name": "Enable Demo Engine",
+          "description": "Enables the demo booking engine at /booking/studio.",
+          "value_type": "boolean",
+          "default_value": "false",
+          "is_global": 0
+        },
+        {
+          "setting_key": "booking.enable_event_dates_quick_selection",
+          "group_name": "Booking Engine",
+          "portal_name": "Enable Event Dates Quick Selection",
+          "description": "Provides one-click shortcut chips for curated seasonal events, marketing packages or popular date ranges, bypassing manual calendar navigation across months. Positioned inside the calendar picker modal or overlay, directly beneath the dual-month calendar view and above the primary search summary bar.",
+          "value_type": "boolean",
+          "default_value": "false",
+          "is_global": 0
         }
       ],
       "purpose": "Supported application settings and defaults.",
-      "source_evidence": "M3 verified setting definitions; per-rate geo rules excluded as normalized assignments.",
+      "source_evidence": "M3 verified setting definitions; owner-requested property settings and defaults from src/types/site-settings.ts. Per-rate geo rules are normalized separately.",
       "review_note": "Entire table is system-owned."
     },
     {

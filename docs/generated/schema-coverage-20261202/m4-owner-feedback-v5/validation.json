@@ -1,6 +1,6 @@
 {
-  "tests": 46,
-  "passed": 46,
+  "tests": 60,
+  "passed": 60,
   "results": [
     {
       "test": "All system catalogs seeded before tenant creation",
@@ -32,6 +32,62 @@
     },
     {
       "test": "No uncataloged schema fields",
+      "result": "pass"
+    },
+    {
+      "test": "Property settings use the source defaults and permitted scope",
+      "result": "pass"
+    },
+    {
+      "test": "Both properties inherit the standard card layout",
+      "result": "pass"
+    },
+    {
+      "test": "Independent property override: production_layout",
+      "result": "pass"
+    },
+    {
+      "test": "Other tenant retains default: production_layout",
+      "result": "pass"
+    },
+    {
+      "test": "Independent property override: demo_layout",
+      "result": "pass"
+    },
+    {
+      "test": "Other tenant retains default: demo_layout",
+      "result": "pass"
+    },
+    {
+      "test": "Independent property override: enable_demo_engine",
+      "result": "pass"
+    },
+    {
+      "test": "Other tenant retains default: enable_demo_engine",
+      "result": "pass"
+    },
+    {
+      "test": "Independent property override: enable_feature_section",
+      "result": "pass"
+    },
+    {
+      "test": "Other tenant retains default: enable_feature_section",
+      "result": "pass"
+    },
+    {
+      "test": "Independent property override: enable_event_dates_quick_selection",
+      "result": "pass"
+    },
+    {
+      "test": "Other tenant retains default: enable_event_dates_quick_selection",
+      "result": "pass"
+    },
+    {
+      "test": "Layout setting cannot be a Boolean",
+      "result": "pass"
+    },
+    {
+      "test": "Feature section setting requires Boolean JSON",
       "result": "pass"
     },
     {
@@ -155,7 +211,7 @@
       "result": "pass"
     },
     {
-      "test": "Reject invalid hex <memory at 0x104f2ae00>",
+      "test": "Reject invalid hex <memory at 0x10e2f2f80>",
       "result": "pass"
     },
     {

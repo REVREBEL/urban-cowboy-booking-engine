@@ -7,8 +7,8 @@
     "ref_geo_rule_regions": "Selected region rows belonging to a rate-scoped geographic rule. This is a junction/assignment table, not a reusable master vocabulary."
   },
   "tenant_count": 0,
-  "expected_record_checks": 1158,
-  "matched_seed_records": 1158,
+  "expected_record_checks": 1163,
+  "matched_seed_records": 1163,
   "system_owned_record_counts": {
     "ref_amenity_feature_categories": 0,
     "ref_amenity_feature_types": 0,
@@ -30,7 +30,7 @@
     "ref_themes": 0,
     "sys_time_units": 2,
     "sys_websafe_fonts": 11,
-    "sys_app_settings": 5,
+    "sys_app_settings": 10,
     "sys_schema_tables": 101,
     "sys_schema_fields": 1023
   },
@@ -161,7 +161,27 @@
     },
     {
       "table": "sys_app_settings",
+      "setting_key": "booking.demo_layout"
+    },
+    {
+      "table": "sys_app_settings",
+      "setting_key": "booking.enable_demo_engine"
+    },
+    {
+      "table": "sys_app_settings",
+      "setting_key": "booking.enable_event_dates_quick_selection"
+    },
+    {
+      "table": "sys_app_settings",
+      "setting_key": "booking.enable_feature_section"
+    },
+    {
+      "table": "sys_app_settings",
       "setting_key": "booking.member_rates"
+    },
+    {
+      "table": "sys_app_settings",
+      "setting_key": "booking.production_layout"
     },
     {
       "table": "sys_app_settings",

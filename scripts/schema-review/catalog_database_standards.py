@@ -123,6 +123,18 @@ for r in source:
         if valid(t,k):
             dest=[target]
             r['proposed_disposition']='archive source asset; import verified file to canonical card upload path during M5'
+    property_setting_keys={
+        'enable-demo-engine':'enable_demo_engine',
+        'production-layout':'production_layout',
+        'demo-layout':'demo_layout',
+        'enable-feature-section':'enable_feature_section',
+        'enable-event-dates-quick-selection':'enable_event_dates_quick_selection',
+    }
+    if 'sys_app_settings' in after and r['collection']=='Locations' and r['source_field'] in property_setting_keys:
+        key='booking.'+property_setting_keys[r['source_field']]
+        dest=['app_settings_locations.value:'+key]
+        r['archive_destination']=r['previous_target']
+        r['proposed_disposition']='map property setting during M5; preserve historical site_settings revisions and reconcile source differences before activation'
     r['proposed_target']=';'.join(dest)
 write('source-field-dispositions.csv',source)
 # Offline browser with exact DDL and clickable inbound/outbound relationships.

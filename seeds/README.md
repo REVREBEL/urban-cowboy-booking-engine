@@ -10,7 +10,7 @@
 
 System catalogs initialize after schema creation and before tenants. Tenant seed sets, when approved, initialize after tenant creation. System setting definitions are preloaded; tenant and property override records are created only when needed.
 
-The v5 manifest has ten complete system tables and 13 pending tenant reference classifications. It contains all six fixed vocabularies, 11 web-safe font fallback choices, five source-backed application settings, and schema metadata for every table and field. The five known settings are drawn from the historical M3 settings inventory; per-rate geography settings are already normalized separately. Further supported settings must be registered before launch.
+The v5 manifest has ten complete system tables and 13 pending tenant reference classifications. It contains all six fixed vocabularies, 11 web-safe font fallback choices, ten application settings, and schema metadata for every table and field. Five definitions are drawn from the historical M3 settings inventory; five property settings are drawn from the existing site-settings schema and owner requirements. Per-rate geography settings are already normalized separately. Further supported settings must be registered before launch.
 
 ## Commands
 

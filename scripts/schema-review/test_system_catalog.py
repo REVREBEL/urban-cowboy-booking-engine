@@ -20,13 +20,13 @@ def reject(label,sql,params=()):
 def passed(label):checks.append(dict(test=label,result='pass'))
 
 result=seed_connection(db,manifest,scope='global')
-assert result['inserted']==1158 and result['audit']['matched_seed_records']==1158
+assert result['inserted']==1163 and result['audit']['matched_seed_records']==1163
 passed('All system catalogs seeded before tenant creation')
 for t in (e['table'] for e in manifest['reference_tables'] if e['table'].startswith('sys_')):
     assert not {'tenant_id','is_system_owned'} & {r[1] for r in db.execute('PRAGMA table_xinfo('+t+')')}
 passed('All ten system catalogs omit tenant and row ownership')
 eq('Three global policy types','SELECT code FROM sys_policy_types ORDER BY sort_order',[('property',),('room_type',),('rate',)])
-eq('System settings preloaded','SELECT COUNT(*) FROM sys_app_settings',[(5,)])
+eq('System settings preloaded','SELECT COUNT(*) FROM sys_app_settings',[(10,)])
 eq('No tenant override rows created','SELECT COUNT(*) FROM app_settings',[(0,)])
 eq('All schema tables cataloged',"SELECT COUNT(*) FROM sys_schema_tables",[(101,)])
 eq('All schema fields cataloged',"SELECT COUNT(*) FROM sys_schema_fields",[(1023,)])
@@ -38,6 +38,24 @@ for t in ('a','b'):
     db.execute('INSERT INTO rates(id,tenant_id,location_id,name) VALUES(?,?,?,?)',(t+'rate',t,t+'loc','Rate'))
     db.execute('INSERT INTO ref_themes(tenant_id,code,name) VALUES(?,?,?)',(t,t+'theme','Theme'))
     db.execute('INSERT INTO rate_cards(tenant_id,rate_id,theme_id,is_default_theme) VALUES(?,?,?,1)',(t,t+'rate',t+'theme'))
+# All five site settings inherit the actual source defaults and are property-capable.
+eq('Property settings use the source defaults and permitted scope',
+   "SELECT setting_key,value_type,default_value,is_global FROM sys_app_settings WHERE setting_key IN ('booking.production_layout','booking.demo_layout','booking.enable_demo_engine','booking.enable_feature_section','booking.enable_event_dates_quick_selection') ORDER BY setting_key",
+   [('booking.demo_layout','string','"card"',0),('booking.enable_demo_engine','boolean','false',0),
+    ('booking.enable_event_dates_quick_selection','boolean','false',0),('booking.enable_feature_section','boolean','false',0),('booking.production_layout','string','"card"',0)])
+eq('Both properties inherit the standard card layout',
+   "SELECT location_id,value FROM effective_app_settings_locations WHERE setting_key='booking.production_layout' ORDER BY location_id",
+   [('aloc','"card"'),('bloc','"card"')])
+for key,kind,default in [('production_layout','string','"photo"'),('demo_layout','string','"photo"'),('enable_demo_engine','boolean','true'),('enable_feature_section','boolean','true'),('enable_event_dates_quick_selection','boolean','true')]:
+    sid='property-'+key
+    db.execute('INSERT INTO app_settings(id,tenant_id,setting_key,value_type,is_global) VALUES(?,?,?,?,0)',(sid,'a','booking.'+key,kind))
+    db.execute('INSERT INTO app_settings_locations(tenant_id,setting_id,location_id,value_type,value) VALUES(?,?,?,?,?)',('a',sid,'aloc',kind,default))
+    eq('Independent property override: '+key,
+       'SELECT value FROM effective_app_settings_locations WHERE tenant_id=? AND location_id=? AND setting_key=?',[(default,)],('a','aloc','booking.'+key))
+    eq('Other tenant retains default: '+key,
+       'SELECT value FROM effective_app_settings_locations WHERE tenant_id=? AND location_id=? AND setting_key=?',[('"card"' if kind=='string' else 'false',)],('b','bloc','booking.'+key))
+reject('Layout setting cannot be a Boolean',"INSERT INTO app_settings(id,tenant_id,setting_key,value_type,is_global,value) VALUES('wrong-layout','b','booking.production_layout','boolean',0,'true')")
+reject('Feature section setting requires Boolean JSON',"UPDATE app_settings_locations SET value='1' WHERE setting_id='property-enable_feature_section'")
 eq('Both tenants inherit false without overrides',"SELECT tenant_id,value FROM effective_app_settings WHERE setting_key='booking.configurable_rate_cards' ORDER BY tenant_id",[('a','false'),('b','false')])
 eq('Default off hides configured cards','SELECT COUNT(*) FROM configurable_rate_cards',[(0,)])
 reject('Unknown setting rejected',"INSERT INTO app_settings(id,tenant_id,setting_key,value_type,is_global,value) VALUES('bad','a','fake','boolean',1,'true')")
@@ -85,7 +103,7 @@ assert any(i['code']=='seed_value_drift' for i in audit_connection(db,manifest)[
 passed('System seed drift detected')
 db.commit()
 result=seed_connection(db,manifest,scope='global')
-assert result['inserted']==0 and result['audit']['matched_seed_records']==1158
+assert result['inserted']==0 and result['audit']['matched_seed_records']==1163
 passed('Re-seeding repairs drift without duplicates')
 assert not audit_connection(db,manifest,strict=True)['ok']
 passed('Strict seed gate blocks unresolved tenant seed definitions')

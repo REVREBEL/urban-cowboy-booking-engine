@@ -146,10 +146,10 @@ Locations,instagram-handle,locations.instagram_handle,value_verified,locations.i
 Locations,privacy-policy,locations.privacy_policy,value_verified,locations.privacy_policy,,value_verified
 Locations,terms-conditions,locations.terms_conditions,value_verified,locations.terms_conditions,,value_verified
 Locations,accessibility,locations.accessibility,value_verified,locations.accessibility,,value_verified
-Locations,enable-demo-engine,content_revisions.payload_json:site_settings.enableDemoEngine,configuration_difference,content_revisions.payload_json:site_settings.enableDemoEngine,,configuration_difference
-Locations,production-layout,content_revisions.payload_json:site_settings.productionLayout,value_verified,content_revisions.payload_json:site_settings.productionLayout,,value_verified
-Locations,demo-layout,content_revisions.payload_json:site_settings.demoLayout,value_verified,content_revisions.payload_json:site_settings.demoLayout,,value_verified
-Locations,enable-feature-section,content_revisions.payload_json:site_settings.enableFeatureSection,value_verified,content_revisions.payload_json:site_settings.enableFeatureSection,,value_verified
+Locations,enable-demo-engine,content_revisions.payload_json:site_settings.enableDemoEngine,configuration_difference,app_settings_locations.value:booking.enable_demo_engine,content_revisions.payload_json:site_settings.enableDemoEngine,map property setting during M5; preserve historical site_settings revisions and reconcile source differences before activation
+Locations,production-layout,content_revisions.payload_json:site_settings.productionLayout,value_verified,app_settings_locations.value:booking.production_layout,content_revisions.payload_json:site_settings.productionLayout,map property setting during M5; preserve historical site_settings revisions and reconcile source differences before activation
+Locations,demo-layout,content_revisions.payload_json:site_settings.demoLayout,value_verified,app_settings_locations.value:booking.demo_layout,content_revisions.payload_json:site_settings.demoLayout,map property setting during M5; preserve historical site_settings revisions and reconcile source differences before activation
+Locations,enable-feature-section,content_revisions.payload_json:site_settings.enableFeatureSection,value_verified,app_settings_locations.value:booking.enable_feature_section,content_revisions.payload_json:site_settings.enableFeatureSection,map property setting during M5; preserve historical site_settings revisions and reconcile source differences before activation
 Locations,feature-headline-1,content_revisions.payload_json:location_feature[1].headline,value_verified,content_revisions.payload_json:location_feature[1].headline,,value_verified
 Locations,feature-paragraph-1,content_revisions.payload_json:location_feature[1].paragraph,value_verified,content_revisions.payload_json:location_feature[1].paragraph,,value_verified
 Locations,feature-headline-2,content_revisions.payload_json:location_feature[2].headline,value_verified,content_revisions.payload_json:location_feature[2].headline,,value_verified
@@ -157,7 +157,7 @@ Locations,feature-paragraph-2,content_revisions.payload_json:location_feature[2]
 Locations,feature-headline-3,content_revisions.payload_json:location_feature[3].headline,value_verified,content_revisions.payload_json:location_feature[3].headline,,value_verified
 Locations,feature-paragraph-3,content_revisions.payload_json:location_feature[3].paragraph,value_verified,content_revisions.payload_json:location_feature[3].paragraph,,value_verified
 Locations,youtube,locations.youtube,value_verified,locations.youtube,,value_verified
-Locations,enable-event-dates-quick-selection,content_revisions.payload_json:site_settings.enableEventDatesQuickSelection,configuration_difference,content_revisions.payload_json:site_settings.enableEventDatesQuickSelection,,configuration_difference
+Locations,enable-event-dates-quick-selection,content_revisions.payload_json:site_settings.enableEventDatesQuickSelection,configuration_difference,app_settings_locations.value:booking.enable_event_dates_quick_selection,content_revisions.payload_json:site_settings.enableEventDatesQuickSelection,map property setting during M5; preserve historical site_settings revisions and reconcile source differences before activation
 Locations,name,locations.name,value_verified,locations.name,,value_verified
 Locations,slug,locations.slug,value_verified,locations.slug,,value_verified
 Menu Items,id,,source_empty_scope_decision,,Dated source definitions,review scope or unused field; no invented data

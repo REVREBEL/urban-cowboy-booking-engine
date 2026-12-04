@@ -33,7 +33,25 @@ def main():
     db=sqlite3.connect(a.source.resolve().as_uri()+'?mode=ro',uri=True);db.row_factory=sqlite3.Row
     settings=[dict(r) for r in db.execute("SELECT DISTINCT setting_key,group_name,portal_name,description,value_type,default_value,is_global FROM app_settings WHERE setting_key NOT LIKE 'booking.rate_geo_targeting.rate.%' ORDER BY setting_key")]
     assert len(settings)==5 and len({r['setting_key'] for r in settings})==5
-    system('sys_app_settings',['setting_key'],settings,'Supported application settings and defaults.','M3 verified setting definitions; per-rate geo rules excluded as normalized assignments.',True)
+    # Property settings already defined in src/types/site-settings.ts.
+    # Preserve the safe application defaults, not the Catskills-specific values.
+    property_settings=[
+        ('enable_feature_section','Enable Feature Section','boolean','false',
+         'Enables or disables the three feature highlight cards at the bottom of the date selection page. When enabled, personalize the main headline, description and icon for each card.'),
+        ('production_layout','Production Layout','string','"card"',
+         'Select Card Layout or Photo Layout for the production booking engine. Allowed values: card, photo.'),
+        ('demo_layout','Demo Layout','string','"card"',
+         'Select Card Layout or Photo Layout for the demo booking engine. Allowed values: card, photo.'),
+        ('enable_demo_engine','Enable Demo Engine','boolean','false',
+         'Enables the demo booking engine at /booking/studio.'),
+        ('enable_event_dates_quick_selection','Enable Event Dates Quick Selection','boolean','false',
+         'Provides one-click shortcut chips for curated seasonal events, marketing packages or popular date ranges, bypassing manual calendar navigation across months. Positioned inside the calendar picker modal or overlay, directly beneath the dual-month calendar view and above the primary search summary bar.'),
+    ]
+    settings.extend(dict(setting_key='booking.'+key,group_name='Booking Engine',portal_name=label,
+                         description=description,value_type=kind,default_value=default,is_global=0)
+                    for key,label,kind,default,description in property_settings)
+    assert len(settings)==10 and len({r['setting_key'] for r in settings})==10
+    system('sys_app_settings',['setting_key'],settings,'Supported application settings and defaults.','M3 verified setting definitions; owner-requested property settings and defaults from src/types/site-settings.ts. Per-rate geo rules are normalized separately.',True)
     with (a.catalog/'tables.csv').open() as f:tables=list(csv.DictReader(f))
     with (a.catalog/'columns.csv').open() as f:columns=list(csv.DictReader(f))
     dispositions={(r['previous_table'],r['previous_column']):r['proposed_destination'] for r in csv.DictReader((a.catalog/'previous-column-dispositions.csv').open())}
