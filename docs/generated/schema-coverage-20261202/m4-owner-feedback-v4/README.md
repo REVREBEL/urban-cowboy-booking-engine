@@ -1,3 +1,5 @@
+> **Superseded:** See [M4 owner feedback v5](../m4-owner-feedback-v5/README.md) for the system catalog, settings split and validated fallback/color references.
+
 # M4 — Rate-card separation and upload storage
 
 Current review candidate, superseding v3. No operational D1 deployment. The 15 global reference seeds are preserved, with no tenant or property records. See v3 for prior decisions and the reference seed registry.

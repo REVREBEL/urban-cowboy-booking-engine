@@ -1,0 +1,64 @@
+erDiagram
+  amenities_features {
+    TEXT id PK
+    TEXT tenant_id FK
+    TEXT type_id FK
+    TEXT category_id FK
+    TEXT icon_id FK
+  }
+  match_feature_amenities {
+    TEXT tenant_id PK
+    TEXT feature_key PK
+    TEXT amenity_id PK
+  }
+  ref_match_features {
+    TEXT tenant_id PK
+    TEXT code PK
+  }
+  ref_match_interests {
+    TEXT tenant_id PK
+    TEXT code PK
+  }
+  room_match_features {
+    TEXT tenant_id PK
+    TEXT room_type_id PK
+    TEXT feature_key PK
+  }
+  room_match_interest_scores {
+    TEXT tenant_id PK
+    TEXT room_type_id PK
+    TEXT interest_id PK
+  }
+  room_match_party_scores {
+    TEXT tenant_id PK
+    TEXT room_type_id PK
+    TEXT party_type PK
+  }
+  room_match_profiles {
+    TEXT tenant_id PK
+    TEXT room_type_id PK
+  }
+  room_types {
+    TEXT room_type_group_id FK
+    TEXT room_class_id FK
+    TEXT bed_configuration_id FK
+    TEXT id PK
+    TEXT tenant_id FK
+    TEXT location_id FK
+    TEXT building_id FK
+  }
+  tenants {
+    TEXT id PK
+  }
+  tenants ||--o{ amenities_features : "tenant_id"
+  amenities_features ||--o{ match_feature_amenities : "tenant_id,amenity_id"
+  ref_match_features ||--o{ match_feature_amenities : "tenant_id,feature_key"
+  tenants ||--o{ ref_match_features : "tenant_id"
+  tenants ||--o{ ref_match_interests : "tenant_id"
+  ref_match_features ||--o{ room_match_features : "tenant_id,feature_key"
+  room_match_profiles ||--o{ room_match_features : "tenant_id,room_type_id"
+  ref_match_interests ||--o{ room_match_interest_scores : "tenant_id,interest_id"
+  room_match_profiles ||--o{ room_match_interest_scores : "tenant_id,room_type_id"
+  room_match_profiles ||--o{ room_match_party_scores : "tenant_id,room_type_id"
+  room_types ||--o| room_match_profiles : "tenant_id,room_type_id"
+  tenants ||--o{ room_types : "tenant_id"

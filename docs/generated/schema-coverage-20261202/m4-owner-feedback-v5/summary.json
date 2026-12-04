@@ -1,0 +1,17 @@
+{
+  "index": 364,
+  "table": 101,
+  "view": 13,
+  "trigger": 0,
+  "columns": 1023,
+  "foreign_keys": 219,
+  "system_tables": 10,
+  "global_system_owned_records": 1158,
+  "tenant_reference_tables": 13,
+  "pending_tenant_seed_sets": 13,
+  "seed_audit_status": "pass_with_pending_review",
+  "targeted_checks": 46,
+  "previous_columns": 1022,
+  "removed_redundant_columns": 9,
+  "source_fields": 322
+}

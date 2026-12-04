@@ -47,6 +47,11 @@ if explicit:
         if old_t not in after and new_t in after and new_t not in before and old_k==new_k:
             reverse.setdefault(new_t,old_t)
 new_defs={
+'sys_app_settings':('08 Editorial & settings','System catalog of supported settings, their types, scope and defaults; no tenant overrides.'),
+'sys_websafe_fonts':('04 Policies & merchandising','Global curated browser/system font fallback families; all records are system-owned.'),
+'sys_schema_tables':('13 Schema governance','Global table labels and definitions generated from the canonical schema catalog.'),
+'sys_schema_fields':('13 Schema governance','Global column labels, descriptions and help text generated from the canonical schema catalog.'),
+'app_settings':('08 Editorial & settings','Sparse tenant overrides of system settings. Type and scope are constrained to the system definition.'),
 'rate_cards':('04 Policies & merchandising','Optional one-to-one configurable presentation record for a rate; owns card copy, theme selection, overlay positions, defaults and card artwork.'),
 'ref_themes':('04 Policies & merchandising','Reusable presentation theme: color, font pair, button and border references. No rate-specific overlay/default attributes.'),
 'ref_geo_rules':('04 Policies & merchandising','Rate-scoped mutually exclusive geographic rule assignment, not a master lookup.'),
@@ -87,12 +92,15 @@ for t,cs in sorted(after.items()):
         definition=prior_def or ('Reference to '+', '.join(r['parent_table']+'('+r['parent_columns']+')' for r in refs) if refs else k.replace('_',' ').capitalize()+' for '+purpose)
         if explicit and k in ('status','working_revision_id','working_revision_updated_at','file_facts_created_at','target_scope_id','country_code'):
             definition={'status':'Lifecycle state as constrained in this table; independent of active/visibility flags.','working_revision_id':'Current draft revision belonging to this content item.','working_revision_updated_at':'Time the working revision pointer changed.','file_facts_created_at':'When optional file/delivery facts were recorded, distinct from version creation.','target_scope_id':'Generated property scope for property-scoped group placements; empty for globally unique owner IDs.','country_code':'Two-letter uppercase country code; unknown stays NULL.'}[k]
-        if t.startswith('ref_') and k=='code':definition='Stable reusable reference code, independent of display label.'
+        if t.startswith(('ref_','sys_')) and k=='code':definition='Stable reusable reference code, independent of display label.'
         if k=='is_system_owned':definition='Row ownership marker: 1 identifies an application-managed seed record; 0 identifies a non-system-managed record whose authorized management follows the table scope. Only trusted seed/bootstrap operations may set or change this field.'
         if t in ('rates','rate_cards') and k=='default_card':definition='Whether this card is the default card for its rate property; independent of which theme it uses.'
         if t in ('rates','rate_cards') and k=='is_default_theme':definition='Marks this card row as the tenant-wide default-theme source; its theme_id is inherited by cards with no explicit theme.'
         if t in ('rates','rate_cards') and k=='theme_id':definition='Explicit theme for this rate card; when NULL, resolve to the tenant-wide default-theme source.'
         if t=='media_placements' and k=='rate_card_id':definition='Optional owner of additional card media; the three named artwork variants are stored directly on rate_cards.'
+        if t=='ref_fonts' and k=='fallback_font_code':definition='Required approved system fallback font, default sans_serif. Resolve the display name and CSS stack from sys_websafe_fonts.'
+        if t=='ref_colors' and k=='hex_value':definition='Six-digit RGB hex color with leading #. Reject nonhex characters, embedded NUL and alpha values; normalize case in the write layer.'
+        if t=='app_settings' and k in ('setting_key','value_type','is_global'):definition='System setting identity, value type and scope; composite FK ensures consistency with sys_app_settings.'
         if t=='ref_fonts' and k=='source_uri':definition='Nullable font locator: external HTTPS URL, bundled asset path or managed uploaded font object key; resolve at delivery.'
         if t=='rate_cards' and k in ('full_card_path','compact_card_path','horizontal_card_path'):definition='Canonical optional uploaded artwork object key for the '+k.removesuffix('_path').replace('_',' ')+' variant; resolve via the tenant-scoped upload storage.'
         if k.endswith('_code') and refs:definition='Stable reference code; resolve display value from '+', '.join(r['parent_table'] for r in refs)+'.'

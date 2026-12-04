@@ -23,6 +23,7 @@ def main():
         print(json.dumps({'mode': 'dry_run', 'database': str(args.database), 'scope': args.scope, 'tenant_id': args.tenant_id, 'tables': [{'table': e['table'], 'scope': e['scope'], 'record_count': len(e['records'])} for e in selected]}, indent=2))
         return
     db = sqlite3.connect(args.database)
+    db.execute('PRAGMA foreign_keys=ON')
     try:
         result = seed_connection(db, manifest, scope=args.scope, tenant_id=args.tenant_id)
     finally:

@@ -1,52 +1,33 @@
-# Reference-data seeds
+# System and reference seeds
 
-`reference-data-manifest.json` is the source-controlled inventory of master reference data. It declares each table's global or tenant scope, when it can be initialized, whether the seed requirement and exact values are known, whether it is user-facing, and the expected records owned by the application.
+`reference-data-manifest.json` (v2) is the canonical source-controlled inventory of system catalogs and tenant reference defaults. The historical v1 manifest is retained for v3/v4 reproducibility.
 
-## Ownership
-
-Every master reference row carries `is_system_owned`:
-
-- `1`: application-owned record defined by the manifest and maintained by the trusted seed process.
-- `0`: not system-owned. Authorized management follows the table scope: tenant-managed for tenant-scoped tables or platform-managed for global tables. This is the schema default.
-
-Tenant-facing mutations must not change the ownership flag or edit/delete system-owned rows. The two rate-geography assignment tables are explicitly excluded even though their names begin with `ref_`.
+- `sys_*`: global, system-managed, no tenant or row ownership field. Audit every row.
+- `ref_*`: tenant-scoped vocabulary, `is_system_owned=1` identifies trusted seed records. Preserve tenant-managed rows with flag 0.
+- Rate-geography assignment tables are explicit prefix exceptions.
 
 ## Initialization
 
-- Global records are seeded after the database schema is created.
-- Tenant records are seeded only after the tenant parent record exists.
-- Location-scoped defaults are not assumed; add them only when a specific requirement is established.
+System catalogs initialize after schema creation and before tenants. Tenant seed sets, when approved, initialize after tenant creation. System setting definitions are preloaded; tenant and property override records are created only when needed.
 
-The current confirmed tenant seed is `ref_policy_types` (`property`, `room_type`, `rate`). These are internal policy attachment levels, not guest-facing options. The manifest cites the existing local review database as the source evidence for these three exact records. Five global seed sets are defined from existing application types or prior schema constraints: `ref_border_styles`, `ref_button_styles`, `ref_overlay_positions`, `ref_time_units` and `ref_geo_regions`. The remaining 13 master reference tables still need seed-requirement and visibility classification. Do not infer seed values from table names or defaults.
+The v5 manifest has ten complete system tables and 13 pending tenant reference classifications. It contains all six fixed vocabularies, 11 web-safe font fallback choices, five source-backed application settings, and schema metadata for every table and field. The five known settings are drawn from the historical M3 settings inventory; per-rate geography settings are already normalized separately. Further supported settings must be registered before launch.
 
 ## Commands
 
-Audit a local SQLite database:
+Generate the v5 seed manifest from the generated schema catalog and historical M3 evidence:
 
 ```sh
-python3 scripts/schema-review/audit_reference_seeds.py path/to/database.sqlite
+python3 scripts/schema-review/build_system_seed_manifest.py path/to/v5/catalog path/to/schema-m3-candidate.sqlite seeds/reference-data-manifest.json
 ```
 
-Treat every unresolved seed definition as an acceptance failure:
+Apply and audit local SQLite:
 
 ```sh
+python3 scripts/schema-review/seed_reference_data.py path/to/database.sqlite --scope global --apply
+python3 scripts/schema-review/audit_reference_seeds.py path/to/database.sqlite
 python3 scripts/schema-review/audit_reference_seeds.py path/to/database.sqlite --strict
 ```
 
-Preview or apply the currently defined global seeds after schema creation:
+Tenant seed operations may be scoped with `--scope tenant --tenant-id TENANT_ID`. The seed runner requires explicit `--apply`, uses a transaction and refuses to overwrite tenant-owned keys. Strict acceptance requires classification of all remaining tenant seed sets. Production D1 bootstrap and system-table write authorization belong to the canonical application data-access layer.
 
-```sh
-python3 scripts/schema-review/seed_reference_data.py path/to/database.sqlite --scope global
-python3 scripts/schema-review/seed_reference_data.py path/to/database.sqlite --scope global --apply
-```
-
-After a tenant row exists, preview or apply its tenant-scoped seeds:
-
-```sh
-python3 scripts/schema-review/seed_reference_data.py path/to/database.sqlite --scope tenant --tenant-id TENANT_ID
-python3 scripts/schema-review/seed_reference_data.py path/to/database.sqlite --scope tenant --tenant-id TENANT_ID --apply
-```
-
-The seed runner requires an explicit `--apply`, is idempotent, and refuses to overwrite a tenant-owned row with a colliding key. It operates on a local SQLite database; production D1 bootstrap must implement the same manifest contract through the canonical D1 transaction/batch layer.
-
-The repository-root `seed.sql` remains the Webflow property/content import. It is not the system reference-data seed source.
+The repository-root `seed.sql` is a separate historical property/content import.

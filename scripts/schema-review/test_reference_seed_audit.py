@@ -9,7 +9,7 @@ import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 SCHEMA = ROOT / 'docs/generated/schema-coverage-20261202/m4-owner-feedback-v3/target-schema.sql'
-MANIFEST = ROOT / 'seeds/reference-data-manifest.json'
+MANIFEST = ROOT / 'seeds/reference-data-manifest-v1.json'
 SPEC = importlib.util.spec_from_file_location('audit_reference_seeds', ROOT / 'scripts/schema-review/audit_reference_seeds.py')
 AUDIT = importlib.util.module_from_spec(SPEC)
 import sys

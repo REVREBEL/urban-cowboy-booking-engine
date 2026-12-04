@@ -1,0 +1,430 @@
+{
+  "version": 1,
+  "description": "Canonical registry for system-owned reference records. This is separate from the Webflow content/property import in the repository-root seed.sql.",
+  "ownership": {
+    "column": "is_system_owned",
+    "system_owned_value": 1,
+    "non_system_owned_value": 0,
+    "default_value": 0,
+    "meaning": "1 is maintained by the application seed process; 0 is not system-owned and follows the table scope and normal authorized management model."
+  },
+  "initialization_stages": {
+    "after_database_schema_created": "Insert global reference rows after the schema exists and before tenant configuration depends on them.",
+    "after_tenant_created": "Insert tenant-scoped reference rows only after the tenant parent row exists; do not hardcode tenant IDs in the manifest.",
+    "after_location_created": "Reserved for explicitly declared property/location defaults if a later schema review establishes that requirement."
+  },
+  "reference_tables": [
+    {
+      "table": "ref_amenity_feature_categories",
+      "scope": "tenant",
+      "initialization_stage": "after_tenant_created",
+      "seed_requirement": "undetermined",
+      "seed_definition_status": "pending_owner_review",
+      "user_facing": null,
+      "key_columns": [
+        "tenant_id",
+        "code"
+      ],
+      "records": [],
+      "purpose": "Tenant categorization vocabulary for filtering and editor help.",
+      "review_note": "Seed requirement, admin/user visibility, tenant extensibility and exact default records require owner review; no values are inferred."
+    },
+    {
+      "table": "ref_amenity_feature_types",
+      "scope": "tenant",
+      "initialization_stage": "after_tenant_created",
+      "seed_requirement": "undetermined",
+      "seed_definition_status": "pending_owner_review",
+      "user_facing": null,
+      "key_columns": [
+        "tenant_id",
+        "code"
+      ],
+      "records": [],
+      "purpose": "Tenant taxonomy distinguishing physical features, amenities, accessibility, wellness and environment.",
+      "review_note": "Seed requirement, admin/user visibility, tenant extensibility and exact default records require owner review; no values are inferred."
+    },
+    {
+      "table": "ref_bed_configurations",
+      "scope": "tenant",
+      "initialization_stage": "after_tenant_created",
+      "seed_requirement": "undetermined",
+      "seed_definition_status": "pending_owner_review",
+      "user_facing": null,
+      "key_columns": [
+        "tenant_id",
+        "code"
+      ],
+      "records": [],
+      "purpose": "Reusable named sleeping configuration vocabulary; legacy compound descriptions preserved.",
+      "review_note": "Seed requirement, admin/user visibility, tenant extensibility and exact default records require owner review; no values are inferred."
+    },
+    {
+      "table": "ref_bed_types",
+      "scope": "tenant",
+      "initialization_stage": "after_tenant_created",
+      "seed_requirement": "undetermined",
+      "seed_definition_status": "pending_owner_review",
+      "user_facing": null,
+      "key_columns": [
+        "tenant_id",
+        "code"
+      ],
+      "records": [],
+      "purpose": "Reusable individual bed categories, independent of named sleeping configurations.",
+      "review_note": "Seed requirement, admin/user visibility, tenant extensibility and exact default records require owner review; no values are inferred."
+    },
+    {
+      "table": "ref_border_styles",
+      "scope": "global",
+      "initialization_stage": "after_database_schema_created",
+      "seed_requirement": "required",
+      "seed_definition_status": "complete",
+      "user_facing": false,
+      "key_columns": [
+        "code"
+      ],
+      "records": [
+        {
+          "code": "none",
+          "name": "None",
+          "sort_order": 10
+        },
+        {
+          "code": "single",
+          "name": "Single",
+          "sort_order": 20
+        },
+        {
+          "code": "double",
+          "name": "Double",
+          "sort_order": 30
+        }
+      ],
+      "purpose": "Reusable border style vocabulary.",
+      "review_note": "Exact allowed values are supported by the existing TypeScript type or prior schema constraint. Display labels are title-cased; sort_order follows the declared sequence.",
+      "source_evidence": "src/types/rate-card.ts: RateCardBorderStyle"
+    },
+    {
+      "table": "ref_button_styles",
+      "scope": "global",
+      "initialization_stage": "after_database_schema_created",
+      "seed_requirement": "required",
+      "seed_definition_status": "complete",
+      "user_facing": false,
+      "key_columns": [
+        "code"
+      ],
+      "records": [
+        {
+          "code": "filled",
+          "name": "Filled",
+          "sort_order": 10
+        },
+        {
+          "code": "outline",
+          "name": "Outline",
+          "sort_order": 20
+        }
+      ],
+      "purpose": "Reusable button style vocabulary.",
+      "review_note": "Exact allowed values are supported by the existing TypeScript type or prior schema constraint. Display labels are title-cased; sort_order follows the declared sequence.",
+      "source_evidence": "src/types/rate-card.ts: RateCardButtonStyle"
+    },
+    {
+      "table": "ref_colors",
+      "scope": "tenant",
+      "initialization_stage": "after_tenant_created",
+      "seed_requirement": "undetermined",
+      "seed_definition_status": "pending_owner_review",
+      "user_facing": null,
+      "key_columns": [
+        "tenant_id",
+        "code"
+      ],
+      "records": [],
+      "purpose": "Tenant-owned reusable palette with validated hexadecimal values.",
+      "review_note": "Seed requirement, admin/user visibility, tenant extensibility and exact default records require owner review; no values are inferred."
+    },
+    {
+      "table": "ref_font_pairs",
+      "scope": "tenant",
+      "initialization_stage": "after_tenant_created",
+      "seed_requirement": "undetermined",
+      "seed_definition_status": "pending_owner_review",
+      "user_facing": null,
+      "key_columns": [
+        "tenant_id",
+        "code"
+      ],
+      "records": [],
+      "purpose": "Reusable named typography pair linking individual fonts.",
+      "review_note": "Seed requirement, admin/user visibility, tenant extensibility and exact default records require owner review; no values are inferred."
+    },
+    {
+      "table": "ref_fonts",
+      "scope": "tenant",
+      "initialization_stage": "after_tenant_created",
+      "seed_requirement": "undetermined",
+      "seed_definition_status": "pending_owner_review",
+      "user_facing": null,
+      "key_columns": [
+        "tenant_id",
+        "code"
+      ],
+      "records": [],
+      "purpose": "Reusable individual font definitions and CSS family references.",
+      "review_note": "Seed requirement, admin/user visibility, tenant extensibility and exact default records require owner review; no values are inferred."
+    },
+    {
+      "table": "ref_geo_regions",
+      "scope": "global",
+      "initialization_stage": "after_database_schema_created",
+      "seed_requirement": "required",
+      "seed_definition_status": "complete",
+      "user_facing": false,
+      "key_columns": [
+        "code"
+      ],
+      "records": [
+        {
+          "code": "europe",
+          "name": "Europe",
+          "sort_order": 10
+        },
+        {
+          "code": "asia",
+          "name": "Asia",
+          "sort_order": 20
+        },
+        {
+          "code": "mexico",
+          "name": "Mexico",
+          "sort_order": 30
+        },
+        {
+          "code": "canada",
+          "name": "Canada",
+          "sort_order": 40
+        },
+        {
+          "code": "united_states",
+          "name": "United States",
+          "sort_order": 50
+        }
+      ],
+      "purpose": "Allowed individual geographical region vocabulary.",
+      "review_note": "Exact allowed values are supported by the existing TypeScript type or prior schema constraint. Display labels are title-cased; sort_order follows the declared sequence.",
+      "source_evidence": "Prior M4 DDL fixed vocabulary CHECK; retained as seed rows after removing the hardcoded CHECK."
+    },
+    {
+      "table": "ref_match_features",
+      "scope": "tenant",
+      "initialization_stage": "after_tenant_created",
+      "seed_requirement": "undetermined",
+      "seed_definition_status": "pending_owner_review",
+      "user_facing": null,
+      "key_columns": [
+        "tenant_id",
+        "code"
+      ],
+      "records": [],
+      "purpose": "Named matching signals and evaluation method.",
+      "review_note": "Seed requirement, admin/user visibility, tenant extensibility and exact default records require owner review; no values are inferred."
+    },
+    {
+      "table": "ref_match_interests",
+      "scope": "tenant",
+      "initialization_stage": "after_tenant_created",
+      "seed_requirement": "undetermined",
+      "seed_definition_status": "pending_owner_review",
+      "user_facing": null,
+      "key_columns": [
+        "tenant_id",
+        "code"
+      ],
+      "records": [],
+      "purpose": "Interest vocabulary and scoring method.",
+      "review_note": "Seed requirement, admin/user visibility, tenant extensibility and exact default records require owner review; no values are inferred."
+    },
+    {
+      "table": "ref_outlet_types",
+      "scope": "tenant",
+      "initialization_stage": "after_tenant_created",
+      "seed_requirement": "undetermined",
+      "seed_definition_status": "pending_owner_review",
+      "user_facing": null,
+      "key_columns": [
+        "tenant_id",
+        "code"
+      ],
+      "records": [],
+      "purpose": "Tenant outlet classification vocabulary.",
+      "review_note": "Seed requirement, admin/user visibility, tenant extensibility and exact default records require owner review; no values are inferred."
+    },
+    {
+      "table": "ref_overlay_positions",
+      "scope": "global",
+      "initialization_stage": "after_database_schema_created",
+      "seed_requirement": "required",
+      "seed_definition_status": "complete",
+      "user_facing": false,
+      "key_columns": [
+        "code"
+      ],
+      "records": [
+        {
+          "code": "low",
+          "name": "Low",
+          "sort_order": 10
+        },
+        {
+          "code": "normal",
+          "name": "Normal",
+          "sort_order": 20
+        },
+        {
+          "code": "high",
+          "name": "High",
+          "sort_order": 30
+        }
+      ],
+      "purpose": "Reusable price-overlay position vocabulary.",
+      "review_note": "Exact allowed values are supported by the existing TypeScript type or prior schema constraint. Display labels are title-cased; sort_order follows the declared sequence.",
+      "source_evidence": "src/types/rate-card.ts: RateCardOverlayPosition; approved owner values Low, Normal, High"
+    },
+    {
+      "table": "ref_policy_types",
+      "scope": "tenant",
+      "initialization_stage": "after_tenant_created",
+      "seed_requirement": "required",
+      "seed_definition_status": "complete",
+      "user_facing": false,
+      "key_columns": [
+        "tenant_id",
+        "code"
+      ],
+      "records": [
+        {
+          "code": "property",
+          "name": "Property",
+          "description": null,
+          "sort_order": 10,
+          "active": 1
+        },
+        {
+          "code": "room_type",
+          "name": "Room Type",
+          "description": null,
+          "sort_order": 20,
+          "active": 1
+        },
+        {
+          "code": "rate",
+          "name": "Rate",
+          "description": null,
+          "sort_order": 30,
+          "active": 1
+        }
+      ],
+      "purpose": "Exactly one assignment level per policy: property, room type or rate.",
+      "review_note": "Confirmed internal policy attachment levels. Seed these records for each tenant after its tenant row exists.",
+      "source_evidence": "Existing local review database: policy_types rows for property, room_type and rate."
+    },
+    {
+      "table": "ref_review_sources",
+      "scope": "tenant",
+      "initialization_stage": "after_tenant_created",
+      "seed_requirement": "undetermined",
+      "seed_definition_status": "pending_owner_review",
+      "user_facing": null,
+      "key_columns": [
+        "tenant_id",
+        "code"
+      ],
+      "records": [],
+      "purpose": "Tenant review-source vocabulary.",
+      "review_note": "Seed requirement, admin/user visibility, tenant extensibility and exact default records require owner review; no values are inferred."
+    },
+    {
+      "table": "ref_room_classes",
+      "scope": "tenant",
+      "initialization_stage": "after_tenant_created",
+      "seed_requirement": "undetermined",
+      "seed_definition_status": "pending_owner_review",
+      "user_facing": null,
+      "key_columns": [
+        "tenant_id",
+        "code"
+      ],
+      "records": [],
+      "purpose": "Tenant-wide lodging class vocabulary.",
+      "review_note": "Seed requirement, admin/user visibility, tenant extensibility and exact default records require owner review; no values are inferred."
+    },
+    {
+      "table": "ref_themes",
+      "scope": "tenant",
+      "initialization_stage": "after_tenant_created",
+      "seed_requirement": "undetermined",
+      "seed_definition_status": "pending_owner_review",
+      "user_facing": null,
+      "key_columns": [
+        "tenant_id",
+        "code"
+      ],
+      "records": [],
+      "purpose": "Reusable presentation theme: color, font pair, button and border references. No rate-specific overlay/default attributes.",
+      "review_note": "Seed requirement, admin/user visibility, tenant extensibility and exact default records require owner review; no values are inferred."
+    },
+    {
+      "table": "ref_time_units",
+      "scope": "global",
+      "initialization_stage": "after_database_schema_created",
+      "seed_requirement": "required",
+      "seed_definition_status": "complete",
+      "user_facing": false,
+      "key_columns": [
+        "code"
+      ],
+      "records": [
+        {
+          "code": "hours",
+          "name": "Hours",
+          "sort_order": 10
+        },
+        {
+          "code": "days",
+          "name": "Days",
+          "sort_order": 20
+        }
+      ],
+      "purpose": "Reference units for cancellation thresholds.",
+      "review_note": "Exact allowed values are supported by the existing TypeScript type or prior schema constraint. Display labels are title-cased; sort_order follows the declared sequence.",
+      "source_evidence": "src/types/rate-card.ts: CancellationPenaltyWindowPeriod"
+    }
+  ],
+  "non_master_ref_prefix_exceptions": [
+    {
+      "table": "ref_geo_rules",
+      "reason": "Rate-scoped geographic rule assignment. This is operational rate configuration, not a reusable master vocabulary."
+    },
+    {
+      "table": "ref_geo_rule_regions",
+      "reason": "Selected region rows belonging to a rate-scoped geographic rule. This is a junction/assignment table, not a reusable master vocabulary."
+    }
+  ],
+  "audit_contract": {
+    "checks": [
+      "all master reference tables are registered",
+      "all master reference tables have a constrained is_system_owned Boolean column defaulting to 0",
+      "required seed records exist at their declared scope",
+      "expected system-owned values match the manifest",
+      "system-owned records are not missing from the manifest",
+      "tenant-owned rows are not overwritten or misclassified",
+      "tenant-scoped seeds are deferred until a tenant exists"
+    ],
+    "strict_mode": "Fails on pending seed definitions or any audit discrepancy."
+  },
+  "seed_runner": "scripts/schema-review/seed_reference_data.py",
+  "audit_runner": "scripts/schema-review/audit_reference_seeds.py"
+}
