@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App";
 import "./styles/index.css";
@@ -22,4 +23,13 @@ initUtm();
 // Mews call would appear 2x in the Dev Panel). Removed for a call log faithful
 // to production behavior (one call = one line).
 
-ReactDOM.createRoot(document.getElementById("root")!).render(<App />);
+const ManageReservation = lazy(() => import("./manage/ManageReservation").then((module) => ({ default: module.ManageReservation })));
+const path = window.location.pathname.replace(/\/$/, "");
+const isManage = path === "/manage" || path === "/manage-editorial";
+const root = document.getElementById("root");
+if (!root) throw new Error("Missing application root");
+ReactDOM.createRoot(root).render(
+  <Suspense fallback={null}>
+    {isManage ? <ManageReservation variant={path === "/manage-editorial" ? "editorial" : "classic"} /> : <App />}
+  </Suspense>,
+);

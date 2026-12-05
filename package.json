@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "Urban Cowboy (Mews Booking Engine API) — Cloudflare Workers + Static Assets",
+  "description": "Urban Cowboy (Mews Booking Engine API) \u2014 Cloudflare Workers + Static Assets",
   "workspaces": [
     "docs-app",
     "admin-app"
@@ -59,7 +59,8 @@
     "d1:migrate:check": "node scripts/migrate-d1.mjs --check",
     "d1:migrate:plan": "node scripts/migrate-d1.mjs --plan",
     "d1:migrate:record": "node scripts/migrate-d1.mjs --record",
-    "d1:migrate:remote": "node scripts/migrate-d1.mjs --remote"
+    "d1:migrate:remote": "node scripts/migrate-d1.mjs --remote",
+    "test:prototype": "vitest run --config vitest.prototype.config.ts"
   },
   "dependencies": {
     "@fontsource/inter": "5.3.0",
@@ -116,6 +117,9 @@
     "@cloudflare/workers-types": "^5.20261009.1",
     "@tailwindcss/postcss": "^4.0.0",
     "@tailwindcss/vite": "^4.3.3",
+    "@testing-library/dom": "^10.4.1",
+    "@testing-library/jest-dom": "^6.6.0",
+    "@testing-library/react": "^16.0.0",
     "@types/node": "^26.6.5",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
@@ -123,12 +127,14 @@
     "concurrently": "^10.0.6",
     "detect-port": "^2.1.0",
     "esbuild": "^0.28.2",
+    "jsdom": "^20.0.3",
     "playwright": "latest",
     "postcss": "^8.5.29",
     "tailwindcss": "^4.0.0",
     "tailwindcss-animate": "^1.0.7",
     "typescript": "7.0.2",
     "vite": "^8.3.4",
+    "vitest": "^4.1.10",
     "wrangler": "^4.149.0"
   },
   "allowScripts": {

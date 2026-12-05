@@ -1,13 +1,19 @@
-import type { ReactNode } from "react";
+import { forwardRef, type CSSProperties, type HTMLAttributes, type ReactNode } from "react";
+import { groupBuildingRows } from "./groupBuildingRows";
+import { ROOM_GRID_FRAME } from "./roomGridFrame";
 import { MultiRoomViewBuilding } from "./MultiRoomViewBuilding";
 import { BuildingIcon } from "./BuildingIcon";
 import { MultiRoomViewListItem, type MultiRoomViewRoomTypeCardData as RoomTypeCardData } from "./MultiRoomViewListItem";
 
-export interface RoomTypeListProps {
+export interface RoomTypeListProps extends HTMLAttributes<HTMLDivElement> {
   className?: string;
   buildingGroup1?: ReactNode | null;
   buildingGroup2?: ReactNode | null;
   buildingGroup3?: ReactNode | null;
+  /** Live booking results can supply any number of building groups. */
+  buildingGroups?: readonly ReactNode[];
+  /** Counts aligned with buildingGroups; adjacent single-room groups share a wide row. */
+  buildingRoomCounts?: readonly number[];
 }
 
 const DEFAULT_BUILDING_DESCRIPTION =
@@ -77,44 +83,51 @@ const DEFAULT_BUILDING_GROUP_3 = (
  *
  * Figma exposes three BuildingGroup slots. Each default group is a Row
  * MultiRoomViewListItem resized to the 1513px list frame, matching the source instances.
+ * Supply buildingRoomCounts with live buildingGroups to pair adjacent one-room
+ * buildings on wide screens. Omit counts to retain the original full-width groups.
  */
-export function MultiRoomViewList({
+export const MultiRoomViewList = forwardRef<HTMLDivElement, RoomTypeListProps>(function MultiRoomViewList({
   className = "",
   buildingGroup1 = null,
   buildingGroup2 = null,
   buildingGroup3 = null,
-}: RoomTypeListProps) {
+  buildingGroups,
+  buildingRoomCounts,
+  ...props
+}, ref) {
+  const groups = buildingGroups ?? [
+    buildingGroup1 ?? DEFAULT_BUILDING_GROUP_1,
+    buildingGroup2 ?? DEFAULT_BUILDING_GROUP_2,
+    buildingGroup3 ?? DEFAULT_BUILDING_GROUP_3,
+  ];
+
   return (
     <div
       data-figma-node="1352:14825"
       data-name="MultiRoomViewList"
-      className={[
-        "flex w-full max-w-[1513px] flex-col items-center gap-[60px] bg-primary-foreground",
-        className,
-      ]
-        .filter(Boolean)
-        .join(" ")}
+      ref={ref}
+      {...props}
+      className={["w-full bg-primary-foreground", className].filter(Boolean).join(" ")}
     >
-      <div
-        data-name="BuildingGroup1"
-        className="flex w-full shrink-0 flex-col items-start overflow-clip"
-      >
-        {buildingGroup1 ?? DEFAULT_BUILDING_GROUP_1}
-      </div>
-      <div
-        data-name="BuildingGroup2"
-        className="flex w-full shrink-0 flex-col items-start overflow-clip"
-      >
-        {buildingGroup2 ?? DEFAULT_BUILDING_GROUP_2}
-      </div>
-      <div
-        data-name="BuildingGroup3"
-        className="flex w-full shrink-0 flex-col items-start overflow-clip"
-      >
-        {buildingGroup3 ?? DEFAULT_BUILDING_GROUP_3}
+      {/* Background runs to both screen edges; the capped, padded inner keeps
+          the cards inward once the layout expands. */}
+      <div className={`${ROOM_GRID_FRAME} flex flex-col items-center gap-15`}>
+        {groupBuildingRows(groups.map((_, index) => buildingRoomCounts?.[index] ?? 0)).map((row) => (
+          <div key={row.join("-")} data-name="BuildingRow" className="grid w-full grid-cols-1 items-stretch gap-5 min-[1440px]:grid-cols-[repeat(var(--building-row-groups),minmax(0,1fr))]" style={{ "--building-row-groups": row.length } as CSSProperties}>
+          {row.map((index) => (
+          <div
+            key={index}
+            data-name={`BuildingGroup${index + 1}`}
+            className="flex min-w-0 w-full shrink-0 flex-col items-stretch overflow-clip"
+          >
+            {groups[index]}
+          </div>
+          ))}
+          </div>
+        ))}
       </div>
     </div>
   );
-}
+});
 
 export default MultiRoomViewList;

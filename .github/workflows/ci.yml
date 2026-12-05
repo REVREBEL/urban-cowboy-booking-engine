@@ -65,6 +65,9 @@ jobs:
           echo "Timed out waiting for Wrangler to start." >&2
           exit 1
 
+      - name: Prototype regression tests
+        run: npm run test:prototype
+
       - name: Test
         run: npm test
 

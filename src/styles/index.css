@@ -161,7 +161,9 @@
   --calendar-date-restricted-foreground: var(--color-emphasis);
   --calendar-date-restricted-ring: color-mix(in srgb, var(--color-emphasis) 35%, transparent);
   --calendar-date-hover-bg: var(--color-emphasis);
-  --calendar-date-hover-foreground: var(--button-primary-foreground);
+  /* Rate-first mobile cells darken the whole box on hover instead of ringing the date. */
+  --calendar-date-hover-cell-bg: color-mix(in srgb, var(--color-primary-foreground) 10%, transparent);
+  --calendar-date-hover-foreground: var(--color-paper);
   --calendar-date-rate-foreground: color-mix(in srgb, var(--color-primary-foreground) 65%, transparent);
   --calendar-date-rate-unavailable-foreground: color-mix(in srgb, var(--color-primary-foreground) 30%, transparent);
   --calendar-date-focus-ring: var(--color-emphasis);

@@ -31,6 +31,7 @@ function RoomsDemo({ profile, studioCatalog }: RoomsDemoProps) {
         rooms={[]}
         imageBaseUrl={imageBaseUrl}
         galleries={{}}
+        criteria={{ property: "catskills", checkIn: "2027-01-07", checkOut: "2027-01-09", nights: 2, guests: 2, rooms: 1 }}
         guests={2}
         children={0}
         studioCatalog={studioCatalog}
