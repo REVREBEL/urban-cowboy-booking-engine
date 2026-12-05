@@ -15,6 +15,6 @@ test("room detail modal photo counter announces photo position to screen readers
   // Validate the counter's text and ARIA attributes together, not anywhere in the file.
   assert.match(
     modalSource,
-    /<div\b(?=[^>]*\brole="status")(?=[^>]*\baria-live="polite")(?=[^>]*\baria-atomic="true")[^>]*>\s*Photo \{activeImageIndex \+ 1\} of \{room\.images\.length\}\s*<\/div>/,
+    /<p\b(?=[^>]*\brole="status")(?=[^>]*\baria-live="polite")(?=[^>]*\baria-atomic="true")[^>]*>\s*Photo \{imageIndex \+ 1\} of \{room\.images\.length\}\s*<\/p>/,
   );
 });

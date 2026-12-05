@@ -1,6 +1,6 @@
 @source "../../src";
-@source "../../node_modules/fumadocs-ui/dist";
-@source "../../node_modules/@fumadocs/story/dist";
+@source "../node_modules/fumadocs-ui/dist";
+@source "../node_modules/@fumadocs/story/dist";
 
 @import "../../src/styles/index.css";
 @import "@fumadocs/story/css/preset.css";
