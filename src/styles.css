@@ -1,0 +1,7 @@
+/* Entry stylesheet: the Urban Cowboy design system lives in src/styles/.
+   room-photo-tour.css is NOT imported here: it re-imports colors.css, whose
+   `@theme inline { --color-*: initial }` wipe would run a second time and
+   erase the semantic colour tokens declared in styles/index.css. It is loaded
+   as a module import from src/booking/ClientApp.tsx instead (as the original
+   src/main.tsx did). */
+@import "./styles/index.css";

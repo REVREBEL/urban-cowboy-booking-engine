@@ -1,0 +1,323 @@
+collection,source_field,previous_target,prior_verification_status,proposed_target,archive_destination,proposed_disposition
+Add Ons,id,extras.id,value_verified,extras.id,,value_verified
+Add Ons,cmsLocaleId,,metadata_retention_decision,,Dated source snapshot,archive source-only metadata
+Add Ons,createdOn,,metadata_retention_decision,,Dated source snapshot,archive source-only metadata
+Add Ons,lastUpdated,,metadata_retention_decision,,Dated source snapshot,archive source-only metadata
+Add Ons,lastPublished,,metadata_retention_decision,,Dated source snapshot,archive source-only metadata
+Add Ons,isArchived,extras.status,value_verified,extras.status,,value_verified
+Add Ons,isDraft,extras.status,value_verified,extras.status,,value_verified
+Add Ons,item-name,extras.item_name,value_verified,extras.item_name,,value_verified
+Add Ons,short-description,extras.short_description,value_verified,extras.short_description,,value_verified
+Add Ons,long-description,extras.long_description,value_verified,extras.long_description,,value_verified
+Add Ons,mews-product-id,extras.mews_product_id,value_verified,extras.mews_product_id,,value_verified
+Add Ons,sort,extras.sort_order,value_verified,extras.sort_order,,value_verified
+Add Ons,enable-quantity,extras.enable_quantity,value_verified,extras.enable_quantity,,value_verified
+Add Ons,max-quantity-per-stay,extras.quantity_cap,value_verified,extras.quantity_cap,,value_verified
+Add Ons,name,extras.name,value_verified,extras.name,,value_verified
+Add Ons,slug,extras.slug,value_verified,extras.slug,,value_verified
+Amenities,id,amenities_features.id;policies.id;activities.id,value_verified,amenities_features.id;policies.id;activities.id,,value_verified
+Amenities,cmsLocaleId,,metadata_retention_decision,,Dated source snapshot,archive source-only metadata
+Amenities,createdOn,,metadata_retention_decision,,Dated source snapshot,archive source-only metadata
+Amenities,lastUpdated,,metadata_retention_decision,,Dated source snapshot,archive source-only metadata
+Amenities,lastPublished,,metadata_retention_decision,,Dated source snapshot,archive source-only metadata
+Amenities,isArchived,,metadata_retention_decision,,Dated source snapshot,archive source-only metadata
+Amenities,isDraft,,metadata_retention_decision,,Dated source snapshot,archive source-only metadata
+Amenities,active,amenities_features.active;policies.active;activities.active,value_verified,amenities_features.active;policies.active;activities.active,,value_verified
+Amenities,full-name,amenities_features.full_name;policies.full_name;activities.full_name,value_verified,amenities_features.full_name;policies.full_name;activities.full_name,,value_verified
+Amenities,short-name,amenities_features.short_name;policies.short_name;activities.short_name,value_verified,amenities_features.short_name;policies.short_name;activities.short_name,,value_verified
+Amenities,type,amenities_features.type_id;policies.type_id;activities.id,value_verified,amenities_features.type_id;policies.type_id;activities.id,,value_verified
+Amenities,marketing-headline,amenities_features.marketing_headline;policies.marketing_headline;activities.marketing_headline,value_verified,amenities_features.marketing_headline;policies.marketing_headline;activities.marketing_headline,,value_verified
+Amenities,marketing-subheadline,amenities_features.marketing_subheadline;policies.marketing_subheadline;activities.marketing_subheadline,value_verified,amenities_features.marketing_subheadline;policies.marketing_subheadline;activities.marketing_subheadline,,value_verified
+Amenities,short-description,amenities_features.short_description;policies.short_description;activities.short_description,value_verified,amenities_features.short_description;policies.short_description;activities.short_description,,value_verified
+Amenities,long-description,amenities_features.long_description;policies.long_description;activities.long_description,value_verified,amenities_features.long_description;policies.long_description;activities.long_description,,value_verified
+Amenities,key-benefit-or-selling-point-headline,amenities_features.benefit_headline;policies.benefit_headline;activities.benefit_headline,value_verified,amenities_features.benefit_headline;policies.benefit_headline;activities.benefit_headline,,value_verified
+Amenities,key-benefit-or-selling-point-description,amenities_features.benefit_body;policies.benefit_body;activities.benefit_body,value_verified,amenities_features.benefit_body;policies.benefit_body;activities.benefit_body,,value_verified
+Amenities,category,amenities_features.category_id,value_verified,amenities_features.category_id,,value_verified
+Amenities,location,amenity_feature_locations.location_id;policy_availability_locations.location_id;activity_locations.location_id,value_verified,amenity_feature_locations.location_id;policy_availability_locations.location_id;activity_locations.location_id,,value_verified
+Amenities,global-amenity,amenities_features.auto_include_in_rooms,value_verified,amenities_features.auto_include_in_rooms,,value_verified
+Amenities,name,amenities_features.name;policies.name;activities.name,value_verified,amenities_features.name;policies.name;activities.name,,value_verified
+Amenities,slug,amenities_features.slug;policies.slug;activities.slug,value_verified,amenities_features.slug;policies.slug;activities.slug,,value_verified
+Buildings,id,buildings.id,value_verified,buildings.id,,value_verified
+Buildings,cmsLocaleId,,metadata_retention_decision,,Dated source snapshot,archive source-only metadata
+Buildings,createdOn,,metadata_retention_decision,,Dated source snapshot,archive source-only metadata
+Buildings,lastUpdated,,metadata_retention_decision,,Dated source snapshot,archive source-only metadata
+Buildings,lastPublished,,metadata_retention_decision,,Dated source snapshot,archive source-only metadata
+Buildings,isArchived,buildings.status,value_verified,buildings.status,,value_verified
+Buildings,isDraft,buildings.status,value_verified,buildings.status,,value_verified
+Buildings,location,buildings.location_id,value_verified,buildings.location_id,,value_verified
+Buildings,subheadline,buildings.subheadline,value_verified,buildings.subheadline,,value_verified
+Buildings,short-description,buildings.short_description,value_verified,buildings.short_description,,value_verified
+Buildings,long-description,buildings.long_description,value_verified,buildings.long_description,,value_verified
+Buildings,feature-benefits,buildings.feature_benefits,value_verified,buildings.feature_benefits,,value_verified
+Buildings,sort,buildings.sort_order,value_verified,buildings.sort_order,,value_verified
+Buildings,policy-2,policy_assignments.policy_id,source_archived_domain_decision,policy_assignments.policy_id,,source_archived_domain_decision
+Buildings,name,buildings.name,value_verified,buildings.name,,value_verified
+Buildings,slug,buildings.slug,value_verified,buildings.slug,,value_verified
+Content Settings,id,content_revisions.payload_json:policy.id,value_verified,content_revisions.payload_json:policy_language.id,,value_verified
+Content Settings,cmsLocaleId,content_revisions.payload_json:policy.cmsLocaleId,value_verified,content_revisions.payload_json:policy_language.cmsLocaleId,,value_verified
+Content Settings,createdOn,content_revisions.payload_json:policy.createdOn,value_verified,content_revisions.payload_json:policy_language.createdOn,,value_verified
+Content Settings,lastUpdated,content_revisions.payload_json:policy.lastUpdated,value_verified,content_revisions.payload_json:policy_language.lastUpdated,,value_verified
+Content Settings,lastPublished,content_items.status;content_revisions.published_at,publication_state_difference,content_items.status;content_revisions.published_at,,publication_state_difference
+Content Settings,isArchived,content_revisions.payload_json:policy.isArchived,value_verified,content_revisions.payload_json:policy_language.isArchived,,value_verified
+Content Settings,isDraft,content_items.status;content_revisions.published_at,publication_state_difference,content_items.status;content_revisions.published_at,,publication_state_difference
+Content Settings,refundable-language,content_revisions.payload_json:policy.refundable-language,value_verified,content_revisions.payload_json:policy_language.refundable-language,,value_verified
+Content Settings,non-refundable-language,content_revisions.payload_json:policy.non-refundable-language,value_verified,content_revisions.payload_json:policy_language.non-refundable-language,,value_verified
+Content Settings,partially-refundable-language,content_revisions.payload_json:policy.partially-refundable-language,value_verified,content_revisions.payload_json:policy_language.partially-refundable-language,,value_verified
+Content Settings,refundable-language-sub-title,content_revisions.payload_json:policy.refundable-language-sub-title,value_verified,content_revisions.payload_json:policy_language.refundable-language-sub-title,,value_verified
+Content Settings,non-refundable-language-sub-title,content_revisions.payload_json:policy.non-refundable-language-sub-title,value_verified,content_revisions.payload_json:policy_language.non-refundable-language-sub-title,,value_verified
+Content Settings,partially-refundable-language-sub-title,content_revisions.payload_json:policy.partially-refundable-language-sub-title,value_verified,content_revisions.payload_json:policy_language.partially-refundable-language-sub-title,,value_verified
+Content Settings,location,content_revisions.payload_json:policy.location,value_verified,content_revisions.payload_json:policy_language.location,,value_verified
+Content Settings,at-time-of-booking,content_revisions.payload_json:policy.at-time-of-booking,value_verified,content_revisions.payload_json:policy_language.at-time-of-booking,,value_verified
+Content Settings,at-time-of-booking-sub-title,content_revisions.payload_json:policy.at-time-of-booking-sub-title,value_verified,content_revisions.payload_json:policy_language.at-time-of-booking-sub-title,,value_verified
+Content Settings,next-due-date,content_revisions.payload_json:policy.next-due-date,value_verified,content_revisions.payload_json:policy_language.next-due-date,,value_verified
+Content Settings,next-due-date-sub-title,content_revisions.payload_json:policy.next-due-date-sub-title,value_verified,content_revisions.payload_json:policy_language.next-due-date-sub-title,,value_verified
+Content Settings,name,content_revisions.payload_json:policy.name,value_verified,content_revisions.payload_json:policy_language.name,,value_verified
+Content Settings,slug,content_revisions.payload_json:policy.slug,value_verified,content_revisions.payload_json:policy_language.slug,,value_verified
+Events,id,events.id,value_verified,events.id,,value_verified
+Events,cmsLocaleId,,metadata_retention_decision,,Dated source snapshot,archive source-only metadata
+Events,createdOn,,metadata_retention_decision,,Dated source snapshot,archive source-only metadata
+Events,lastUpdated,,metadata_retention_decision,,Dated source snapshot,archive source-only metadata
+Events,lastPublished,,metadata_retention_decision,,Dated source snapshot,archive source-only metadata
+Events,isArchived,events.status,value_verified,events.status,,value_verified
+Events,isDraft,events.status,value_verified,events.status,,value_verified
+Events,property-location,events.location_id,value_verified,events.location_id,,value_verified
+Events,datetime,events.starts_at,value_verified,events.starts_at,,value_verified
+Events,read-more,events.read_more_url,value_verified,events.read_more_url,,value_verified
+Events,short-description,events.short_description,value_verified,events.short_description,,value_verified
+Events,long-description,events.long_description,value_verified,events.long_description,,value_verified
+Events,onsite-event-location,events.venue_outlet_id;events.venue_building_id,value_verified,events.venue_outlet_id;events.venue_building_id,,value_verified
+Events,offsite-event,events.venue_type,value_verified,events.venue_type,,value_verified
+Events,offsite-event-location,events.venue_outlet_id;events.venue_name,value_verified,events.venue_outlet_id;events.venue_name,,value_verified
+Events,onsite,events.venue_type,value_verified,events.venue_type,,value_verified
+Events,onsite-custom-location,events.venue_name,value_verified,events.venue_name,,value_verified
+Events,datetime-end,events.ends_at,value_verified,events.ends_at,,value_verified
+Events,recurrence-type,events.recurrence_type,value_verified,events.recurrence_type,,value_verified
+Events,repeat-every,events.repeat_every,value_verified,events.repeat_every,,value_verified
+Events,repeat-on,event_recurrence_weekdays.weekday,value_verified,event_recurrence_weekdays.weekday,,value_verified
+Events,recurring-start,events.starts_at,value_verified,events.starts_at,,value_verified
+Events,recurring-end,events.recurrence_end_at,value_verified,events.recurrence_end_at,,value_verified
+Events,adults-only-21,events.adults_only_21,value_verified,events.adults_only_21,,value_verified
+Events,name,events.title,value_verified,events.title,,value_verified
+Events,slug,events.slug,value_verified,events.slug,,value_verified
+Instagrams,id,content_revisions.payload_json:instagram.id,value_verified,content_revisions.payload_json:instagram.id,,value_verified
+Instagrams,cmsLocaleId,content_revisions.payload_json:instagram.cmsLocaleId,value_verified,content_revisions.payload_json:instagram.cmsLocaleId,,value_verified
+Instagrams,createdOn,content_revisions.payload_json:instagram.createdOn,value_verified,content_revisions.payload_json:instagram.createdOn,,value_verified
+Instagrams,lastUpdated,content_revisions.payload_json:instagram.lastUpdated,value_verified,content_revisions.payload_json:instagram.lastUpdated,,value_verified
+Instagrams,lastPublished,content_revisions.payload_json:instagram.lastPublished,value_verified,content_revisions.payload_json:instagram.lastPublished,,value_verified
+Instagrams,isArchived,content_revisions.payload_json:instagram.isArchived,value_verified,content_revisions.payload_json:instagram.isArchived,,value_verified
+Instagrams,isDraft,content_revisions.payload_json:instagram.isDraft,value_verified,content_revisions.payload_json:instagram.isDraft,,value_verified
+Instagrams,media-type,content_revisions.payload_json:instagram.media-type,value_verified,content_revisions.payload_json:instagram.media-type,,value_verified
+Instagrams,caption,content_revisions.payload_json:instagram.caption,value_verified,content_revisions.payload_json:instagram.caption,,value_verified
+Instagrams,instagram-url,content_revisions.payload_json:instagram.instagram-url,value_verified,content_revisions.payload_json:instagram.instagram-url,,value_verified
+Instagrams,shortcode,content_revisions.payload_json:instagram.shortcode,value_verified,content_revisions.payload_json:instagram.shortcode,,value_verified
+Instagrams,instagram-username,content_revisions.payload_json:instagram.instagram-username,value_verified,content_revisions.payload_json:instagram.instagram-username,,value_verified
+Instagrams,sort,content_revisions.payload_json:instagram.sort,value_verified,content_revisions.payload_json:instagram.sort,,value_verified
+Instagrams,caption-rich-text,content_revisions.payload_json:instagram.caption-rich-text,value_verified,content_revisions.payload_json:instagram.caption-rich-text,,value_verified
+Instagrams,name,content_revisions.payload_json:instagram.name,value_verified,content_revisions.payload_json:instagram.name,,value_verified
+Instagrams,slug,content_revisions.payload_json:instagram.slug,value_verified,content_revisions.payload_json:instagram.slug,,value_verified
+Locations,id,locations.id,value_verified,locations.id,,value_verified
+Locations,cmsLocaleId,,metadata_retention_decision,,Dated source snapshot,archive source-only metadata
+Locations,createdOn,,metadata_retention_decision,,Dated source snapshot,archive source-only metadata
+Locations,lastUpdated,,metadata_retention_decision,,Dated source snapshot,archive source-only metadata
+Locations,lastPublished,,metadata_retention_decision,,Dated source snapshot,archive source-only metadata
+Locations,isArchived,location_publications.status,value_verified,locations.status,,value_verified
+Locations,isDraft,location_publications.status,value_verified,locations.status,,value_verified
+Locations,full-location-name,locations.full_name,value_verified,locations.full_name,,value_verified
+Locations,short-location-name,locations.short_name,value_verified,locations.short_name,,value_verified
+Locations,street-address-line-1,locations.address_line_1,value_verified,locations.address_line_1,,value_verified
+Locations,street-address-line-2,locations.address_line_2,value_verified,locations.address_line_2,,value_verified
+Locations,city,locations.city,value_verified,locations.city,,value_verified
+Locations,state,locations.state,value_verified,locations.state,,value_verified
+Locations,postal-code,locations.postal_code,value_verified,locations.postal_code,,value_verified
+Locations,primary-phone,locations.primary_phone,value_verified,locations.primary_phone,,value_verified
+Locations,front-desk-operations-emails,locations.front_desk_operations_emails,value_verified,locations.front_desk_operations_emails,,value_verified
+Locations,reservations-email,locations.reservations_email,value_verified,locations.reservations_email,,value_verified
+Locations,sales-email,locations.sales_email,value_verified,locations.sales_email,,value_verified
+Locations,general-email,locations.general_email,value_verified,locations.general_email,,value_verified
+Locations,website,locations.website,value_verified,locations.website,,value_verified
+Locations,instagram,locations.instagram,value_verified,locations.instagram,,value_verified
+Locations,facebook,locations.facebook,value_verified,locations.facebook,,value_verified
+Locations,trip-advisor,locations.tripadvisor_url,value_verified,locations.tripadvisor_url,,value_verified
+Locations,short-description,locations.short_description,value_verified,locations.short_description,,value_verified
+Locations,long-description,locations.long_description,value_verified,locations.long_description,,value_verified
+Locations,location-details,locations.location_details,value_verified,locations.location_details,,value_verified
+Locations,google-maps-link,locations.google_maps_url,value_verified,locations.google_maps_url,,value_verified
+Locations,instagram-handle,locations.instagram_handle,value_verified,locations.instagram_handle,,value_verified
+Locations,privacy-policy,locations.privacy_policy,value_verified,locations.privacy_policy,,value_verified
+Locations,terms-conditions,locations.terms_conditions,value_verified,locations.terms_conditions,,value_verified
+Locations,accessibility,locations.accessibility,value_verified,locations.accessibility,,value_verified
+Locations,enable-demo-engine,content_revisions.payload_json:site_settings.enableDemoEngine,configuration_difference,app_settings_locations.value:booking.enable_demo_engine,content_revisions.payload_json:site_settings.enableDemoEngine,map property setting during M5; preserve historical site_settings revisions and reconcile source differences before activation
+Locations,production-layout,content_revisions.payload_json:site_settings.productionLayout,value_verified,app_settings.value:booking.production_layout,content_revisions.payload_json:site_settings.productionLayout,M5: reconcile historical location values to one tenant-global override; do not choose conflicting source values silently; preserve history
+Locations,demo-layout,content_revisions.payload_json:site_settings.demoLayout,value_verified,app_settings.value:booking.demo_layout,content_revisions.payload_json:site_settings.demoLayout,M5: reconcile historical location values to one tenant-global override; do not choose conflicting source values silently; preserve history
+Locations,enable-feature-section,content_revisions.payload_json:site_settings.enableFeatureSection,value_verified,app_settings.value:booking.enable_feature_section,content_revisions.payload_json:site_settings.enableFeatureSection,M5: reconcile historical location values to one tenant-global override; do not choose conflicting source values silently; preserve history
+Locations,feature-headline-1,content_revisions.payload_json:location_feature[1].headline,value_verified,app_copy_locations.custom_text:feature_section.headline_1,content_revisions.payload_json:location_feature[1].headline,M5: import verified property text override; preserve historical feature revision evidence
+Locations,feature-paragraph-1,content_revisions.payload_json:location_feature[1].paragraph,value_verified,app_copy_locations.custom_text:feature_section.paragraph_1,content_revisions.payload_json:location_feature[1].paragraph,M5: import verified property text override; preserve historical feature revision evidence
+Locations,feature-headline-2,content_revisions.payload_json:location_feature[2].headline,value_verified,app_copy_locations.custom_text:feature_section.headline_2,content_revisions.payload_json:location_feature[2].headline,M5: import verified property text override; preserve historical feature revision evidence
+Locations,feature-paragraph-2,content_revisions.payload_json:location_feature[2].paragraph,value_verified,app_copy_locations.custom_text:feature_section.paragraph_2,content_revisions.payload_json:location_feature[2].paragraph,M5: import verified property text override; preserve historical feature revision evidence
+Locations,feature-headline-3,content_revisions.payload_json:location_feature[3].headline,value_verified,app_copy_locations.custom_text:feature_section.headline_3,content_revisions.payload_json:location_feature[3].headline,M5: import verified property text override; preserve historical feature revision evidence
+Locations,feature-paragraph-3,content_revisions.payload_json:location_feature[3].paragraph,value_verified,app_copy_locations.custom_text:feature_section.paragraph_3,content_revisions.payload_json:location_feature[3].paragraph,M5: import verified property text override; preserve historical feature revision evidence
+Locations,youtube,locations.youtube,value_verified,locations.youtube,,value_verified
+Locations,enable-event-dates-quick-selection,content_revisions.payload_json:site_settings.enableEventDatesQuickSelection,configuration_difference,app_settings_locations.value:booking.enable_event_dates_quick_selection,content_revisions.payload_json:site_settings.enableEventDatesQuickSelection,map property setting during M5; preserve historical site_settings revisions and reconcile source differences before activation
+Locations,name,locations.name,value_verified,locations.name,,value_verified
+Locations,slug,locations.slug,value_verified,locations.slug,,value_verified
+Menu Items,id,,source_empty_scope_decision,,Dated source definitions,review scope or unused field; no invented data
+Menu Items,cmsLocaleId,,source_empty_scope_decision,,Dated source definitions,review scope or unused field; no invented data
+Menu Items,createdOn,,source_empty_scope_decision,,Dated source definitions,review scope or unused field; no invented data
+Menu Items,lastUpdated,,source_empty_scope_decision,,Dated source definitions,review scope or unused field; no invented data
+Menu Items,lastPublished,,source_empty_scope_decision,,Dated source definitions,review scope or unused field; no invented data
+Menu Items,isArchived,,source_empty_scope_decision,,Dated source definitions,review scope or unused field; no invented data
+Menu Items,isDraft,,source_empty_scope_decision,,Dated source definitions,review scope or unused field; no invented data
+Menu Items,name,,source_empty_scope_decision,,Dated source definitions,review scope or unused field; no invented data
+Menu Items,slug,,source_empty_scope_decision,,Dated source definitions,review scope or unused field; no invented data
+Offers,id,rates.id,value_verified,rates.id,,value_verified
+Offers,cmsLocaleId,,metadata_retention_decision,,Dated source snapshot,archive source-only metadata
+Offers,createdOn,,metadata_retention_decision,,Dated source snapshot,archive source-only metadata
+Offers,lastUpdated,,metadata_retention_decision,,Dated source snapshot,archive source-only metadata
+Offers,lastPublished,,metadata_retention_decision,,Dated source snapshot,archive source-only metadata
+Offers,isArchived,rates.status,value_verified,rates.status,,value_verified
+Offers,isDraft,rates.status,value_verified,rates.status,,value_verified
+Offers,mews-rate-id,rates.rate_product_id,value_verified,rates.rate_product_id,,value_verified
+Offers,cancellation-penalty-window,policies.cancellation_penalty_window,value_verified,policies.cancellation_penalty_window,,value_verified
+Offers,cancellation-penalty-window-period,policies.cancellation_penalty_timeline_id,value_verified,policies.cancellation_penalty_timeline_id,,value_verified
+Offers,button-color,rate_card_themes.button_color,value_verified,ref_themes.button_color_code,,value_verified
+Offers,text-color,rate_card_themes.text_color,value_verified,ref_themes.text_color_code,,value_verified
+Offers,card-fill,rate_card_themes.button_style,value_verified,ref_themes.button_style_code,,value_verified
+Offers,active,rates.status,value_verified,rates.status,,value_verified
+Offers,member-only,rates.member_only,value_verified,rates.member_only,,value_verified
+Offers,miles-from-center,rate_card_configuration.miles_from_center,value_verified,rates.miles_from_center,,value_verified
+Offers,postal-code,rate_card_configuration.postal_code,value_verified,rates.postal_code,,value_verified
+Offers,geo-fencing-active,app_settings.value:booking.rate_geo_targeting.rate.<rate_id>,value_verified,ref_geo_rules.mode;ref_geo_rule_regions.region_id,,typed geography rules; no generic per-rate JSON
+Offers,exclude-from-us,app_settings.value:booking.rate_geo_targeting.rate.<rate_id>,value_verified,ref_geo_rules.mode;ref_geo_rule_regions.region_id,,typed geography rules; no generic per-rate JSON
+Offers,exclude-from-north-america,app_settings.value:booking.rate_geo_targeting.rate.<rate_id>,value_verified,ref_geo_rules.mode;ref_geo_rule_regions.region_id,,typed geography rules; no generic per-rate JSON
+Offers,europe,app_settings.value:booking.rate_geo_targeting.rate.<rate_id>,value_verified,ref_geo_rules.mode;ref_geo_rule_regions.region_id,,typed geography rules; no generic per-rate JSON
+Offers,asia,app_settings.value:booking.rate_geo_targeting.rate.<rate_id>,value_verified,ref_geo_rules.mode;ref_geo_rule_regions.region_id,,typed geography rules; no generic per-rate JSON
+Offers,mexico,app_settings.value:booking.rate_geo_targeting.rate.<rate_id>,value_verified,ref_geo_rules.mode;ref_geo_rule_regions.region_id,,typed geography rules; no generic per-rate JSON
+Offers,canada,app_settings.value:booking.rate_geo_targeting.rate.<rate_id>,value_verified,ref_geo_rules.mode;ref_geo_rule_regions.region_id,,typed geography rules; no generic per-rate JSON
+Offers,description,rates.description,value_verified,rate_cards.description,,value_verified
+Offers,international-fencing-active,app_settings.value:booking.rate_geo_targeting.rate.<rate_id>,value_verified,ref_geo_rules.mode;ref_geo_rule_regions.region_id,,typed geography rules; no generic per-rate JSON
+Offers,rate-font,rate_card_themes.rate_font,value_verified,ref_themes.font_pair_code,,value_verified
+Offers,long-description,rates.long_description,value_verified,rates.long_description,,value_verified
+Offers,call-to-action,rates.cta_label,value_verified,rate_cards.cta_label,,value_verified
+Offers,headline,rates.headline,value_verified,rate_cards.headline,,value_verified
+Offers,eyebrow,rates.eyebrow,value_verified,rate_cards.eyebrow,,value_verified
+Offers,rate-starting-from,,intentional_mews_authority,,Dated source snapshot,intentional_mews_authority
+Offers,desktop-overlay-position,rate_card_configuration.desktop_overlay_position,value_verified,rate_cards.desktop_overlay_position_code,,value_verified
+Offers,mobile-overlay-position,rate_card_configuration.mobile_overlay_position,value_verified,rate_cards.mobile_overlay_position_code,,value_verified
+Offers,default-card,rate_card_configuration.default_card,value_verified,rate_cards.default_card,,value_verified
+Offers,sort-order,rates.sort_order,value_verified,rates.sort_order,,value_verified
+Offers,cancellation-full-forfeit-window,policies.cancellation_full_forfeit_window,value_verified,policies.cancellation_full_forfeit_window,,value_verified
+Offers,cancellation-full-forfeit-window-period,policies.cancellation_full_forfeit_timeline_id,value_verified,policies.cancellation_full_forfeit_timeline_id,,value_verified
+Offers,border-options,rate_card_themes.border_options,value_verified,ref_themes.border_style_code,,value_verified
+Offers,accent-color-2,rate_card_themes.accent_color,value_verified,ref_themes.accent_color_code,,value_verified
+Offers,location,rates.location_id,value_verified,rates.location_id,,value_verified
+Offers,name,rates.name,value_verified,rates.name,,value_verified
+Offers,slug,rates.slug,value_verified,rates.slug,,value_verified
+Outlets,id,outlets.id,value_verified,outlets.id,,value_verified
+Outlets,cmsLocaleId,,metadata_retention_decision,,Dated source snapshot,archive source-only metadata
+Outlets,createdOn,,metadata_retention_decision,,Dated source snapshot,archive source-only metadata
+Outlets,lastUpdated,,metadata_retention_decision,,Dated source snapshot,archive source-only metadata
+Outlets,lastPublished,,metadata_retention_decision,,Dated source snapshot,archive source-only metadata
+Outlets,isArchived,outlets.status,value_verified,outlets.status,,value_verified
+Outlets,isDraft,outlets.status,value_verified,outlets.status,,value_verified
+Outlets,outlet-name,outlets.outlet_name,value_verified,outlets.outlet_name,,value_verified
+Outlets,outlet-type,outlets.outlet_type_id,value_verified,outlets.outlet_type_id,,value_verified
+Outlets,street-address-line-1,outlets.address_line_1,value_verified,outlets.address_line_1,,value_verified
+Outlets,street-address-line-2,outlets.address_line_2,value_verified,outlets.address_line_2,,value_verified
+Outlets,city,outlets.city,value_verified,outlets.city,,value_verified
+Outlets,state,outlets.state,value_verified,outlets.state,,value_verified
+Outlets,postal-code,outlets.postal_code,value_verified,outlets.postal_code,,value_verified
+Outlets,outlet-short-name,outlets.short_name,value_verified,outlets.short_name,,value_verified
+Outlets,short-description,outlets.short_description,value_verified,outlets.short_description,,value_verified
+Outlets,long-description,outlets.long_description,value_verified,outlets.long_description,,value_verified
+Outlets,website,outlets.website,value_verified,outlets.website,,value_verified
+Outlets,instrgram,outlets.instagram,value_verified,outlets.instagram,,value_verified
+Outlets,facebook,outlets.facebook,value_verified,outlets.facebook,,value_verified
+Outlets,yelp,outlets.yelp,value_verified,outlets.yelp,,value_verified
+Outlets,hours-of-operation,outlets.hours_of_operation,value_verified,outlets.hours_of_operation,,value_verified
+Outlets,email-address,outlets.email,value_verified,outlets.email,,value_verified
+Outlets,location,outlets.location_id,value_verified,outlets.location_id,,value_verified
+Outlets,reservations-url,outlets.reservations_url,value_verified,outlets.reservations_url,,value_verified
+Outlets,main-phone,outlets.phone,value_verified,outlets.phone,,value_verified
+Outlets,google-maps-link,outlets.google_maps_url,value_verified,outlets.google_maps_url,,value_verified
+Outlets,name,outlets.name,value_verified,outlets.name,,value_verified
+Outlets,slug,outlets.slug,value_verified,outlets.slug,,value_verified
+Photo Hotspots,id,photo_hotspot_import_queue.source_id,source_staged,photo_hotspot_mappings.id,photo_hotspot_import_queue.source_id,archive; M5 verified pin import only
+Photo Hotspots,cmsLocaleId,,metadata_retention_decision,,Dated source snapshot,archive source-only metadata
+Photo Hotspots,createdOn,,metadata_retention_decision,,Dated source snapshot,archive source-only metadata
+Photo Hotspots,lastUpdated,,metadata_retention_decision,,Dated source snapshot,archive source-only metadata
+Photo Hotspots,lastPublished,,metadata_retention_decision,,Dated source snapshot,archive source-only metadata
+Photo Hotspots,isArchived,photo_hotspot_import_queue.source_is_archived,source_staged,photo_hotspot_mappings.status,photo_hotspot_import_queue.source_is_archived,archive; M5 verified pin import only
+Photo Hotspots,isDraft,photo_hotspot_import_queue.source_is_draft,source_staged,photo_hotspot_mappings.status,photo_hotspot_import_queue.source_is_draft,archive; M5 verified pin import only
+Photo Hotspots,amenity,photo_hotspot_import_queue.amenity_id,source_staged,photo_hotspot_mappings.amenity_id,photo_hotspot_import_queue.amenity_id,archive; M5 verified pin import only
+Photo Hotspots,x-percent,photo_hotspot_import_queue.source_x,source_staged,photo_hotspot_mappings.source_x,photo_hotspot_import_queue.source_x,archive; M5 verified pin import only
+Photo Hotspots,y-percent,photo_hotspot_import_queue.source_y,source_staged,photo_hotspot_mappings.source_y,photo_hotspot_import_queue.source_y,archive; M5 verified pin import only
+Photo Hotspots,display-order,photo_hotspot_import_queue.source_display_order,source_staged,photo_hotspot_mappings.display_order,photo_hotspot_import_queue.source_display_order,archive; M5 verified pin import only
+Photo Hotspots,active,photo_hotspot_import_queue.source_active,source_staged,photo_hotspot_mappings.status,photo_hotspot_import_queue.source_active,archive; M5 verified pin import only
+Photo Hotspots,name,photo_hotspot_import_queue.source_name,source_staged,,photo_hotspot_import_queue.source_name,archive; M5 verified pin import only
+Photo Hotspots,slug,photo_hotspot_import_queue.source_slug,source_staged,,photo_hotspot_import_queue.source_slug,archive; M5 verified pin import only
+Room Types,id,room_types.id,value_verified,room_types.id,,value_verified
+Room Types,cmsLocaleId,room_type_source_metadata.cms_locale_id,value_verified,,room_type_source_metadata.cms_locale_id,archive source metadata; preserve editorial publication state separately
+Room Types,createdOn,room_type_source_metadata.source_created_on,value_verified,,room_type_source_metadata.source_created_on,archive source metadata; preserve editorial publication state separately
+Room Types,lastUpdated,room_type_source_metadata.source_last_updated,value_verified,,room_type_source_metadata.source_last_updated,archive source metadata; preserve editorial publication state separately
+Room Types,lastPublished,room_type_source_metadata.source_last_published,value_verified,,room_type_source_metadata.source_last_published,archive source metadata; preserve editorial publication state separately
+Room Types,isArchived,room_type_source_metadata.source_is_archived,value_verified,room_types.status,room_type_source_metadata.source_is_archived,archive source metadata; preserve editorial publication state separately
+Room Types,isDraft,room_type_source_metadata.source_is_draft,value_verified,room_types.status,room_type_source_metadata.source_is_draft,archive source metadata; preserve editorial publication state separately
+Room Types,full-name,room_types.full_name,value_verified,room_types.full_name,,value_verified
+Room Types,short-name,room_types.short_name,value_verified,room_types.short_name,,value_verified
+Room Types,long-description,room_types.long_description,value_verified,room_types.long_description,,value_verified
+Room Types,short-description,room_types.short_description,value_verified,room_types.short_description,,value_verified
+Room Types,building,room_types.building_id,value_verified,room_types.building_id,,value_verified
+Room Types,property-location,room_types.location_id,value_verified,room_types.location_id,,value_verified
+Room Types,square-feet,room_types.square_feet,value_verified,room_types.square_feet,,value_verified
+Room Types,features-amenities,room_type_amenities.amenity_id,value_verified,room_type_amenities.amenity_id,,value_verified
+Room Types,policies,policy_assignments.policy_id,policy_conflict_preserved,policy_assignments.policy_id,,policy_conflict_preserved
+Room Types,benefits-statment,room_types.benefit_statement,value_verified,room_types.benefit_statement,,value_verified
+Room Types,number-of-bedrooms,room_types.number_of_bedrooms,value_verified,room_types.number_of_bedrooms,,value_verified
+Room Types,number-of-beds,room_types.number_of_beds,value_verified,room_types.number_of_beds,,value_verified
+Room Types,suite,room_types.is_suite,value_verified,room_types.is_suite,,value_verified
+Room Types,room,room_types.is_room,value_verified,room_types.is_room,,value_verified
+Room Types,bed-type,room_type_bed_configurations.bed_type_id,value_verified,room_types.bed_configuration_id,,value_verified
+Room Types,sort,room_types.sort_order,value_verified,room_types.sort_order,,value_verified
+Room Types,number-of-units,room_types.number_of_units,value_verified,room_types.number_of_units,,value_verified
+Room Types,component-room,room_types.component_room,value_verified,room_types.component_room,,value_verified
+Room Types,mews-room-type-id,room_types.mews_room_category_id,value_verified,room_types.mews_room_category_id,,value_verified
+Room Types,review,room_type_reviews.review,value_verified,reviews.review,,value_verified
+Room Types,review-source,room_type_reviews.review_source,value_verified,reviews.review_source,,value_verified
+Room Types,review-url,room_type_reviews.review_url,value_verified,reviews.review_url,,value_verified
+Room Types,review-date,room_type_reviews.review_date,value_verified,reviews.review_date,,value_verified
+Room Types,reviewer-name-or-handle,room_type_reviews.reviewer_name_or_handle,value_verified,reviews.reviewer_name_or_handle,,value_verified
+Room Types,name-split-2,room_types.name_split_2,value_verified,room_types.name_split_2,,value_verified
+Room Types,active,room_types.active,value_verified,room_types.active,,value_verified
+Room Types,amenity-display-order,room_type_amenities.display_order,value_verified,room_type_amenities.display_order,,value_verified
+Room Types,restricted-amenity-ids,room_type_amenities.excluded,value_verified,room_type_amenities.excluded,,value_verified
+Room Types,name,room_types.name,value_verified,room_types.name,,value_verified
+Room Types,slug,room_types.slug,value_verified,room_types.slug,,value_verified
+Amenities,image,media_source_references.source_value_json,source_staged,media_assets.id;media_versions.source_url;media_placements.media_asset_id,media_source_references.source_value_json,archive; resolve verified identities/placement roles during M5
+Amenities,icon-svg,media_source_references.source_value_json,source_staged,icons.svg_content;media_placements.media_asset_id,media_source_references.source_value_json,archive; resolve verified identities/placement roles during M5
+Amenities,image-name,amenities_features.image_name;policies.image_name;activities.image_name,value_verified,amenities_features.image_name;policies.image_name;activities.image_name,,value_verified
+Amenities,image-path,amenities_features.image_path;policies.image_path;activities.image_path,value_verified,amenities_features.image_path;policies.image_path;activities.image_path,,value_verified
+Room Types,images,media_source_references.source_value_json,source_staged,media_assets.id;media_versions.source_url;media_placements.media_asset_id,media_source_references.source_value_json,archive; resolve verified identities/placement roles during M5
+Room Types,mews-image-ids,media_source_references.source_value_json,source_staged,media_aliases.alias_value,media_source_references.source_value_json,archive; resolve verified identities/placement roles during M5
+Room Types,hero-image,media_source_references.source_value_json,source_staged,media_assets.id;media_versions.source_url;media_placements.media_asset_id,media_source_references.source_value_json,archive; resolve verified identities/placement roles during M5
+Room Types,feature-image-1,media_source_references.source_value_json,source_staged,media_assets.id;media_versions.source_url;media_placements.media_asset_id,media_source_references.source_value_json,archive; resolve verified identities/placement roles during M5
+Room Types,feature-image-2,media_source_references.source_value_json,source_staged,media_assets.id;media_versions.source_url;media_placements.media_asset_id,media_source_references.source_value_json,archive; resolve verified identities/placement roles during M5
+Events,image-long,media_source_references.source_value_json,source_staged,media_assets.id;media_versions.source_url;media_placements.media_asset_id,media_source_references.source_value_json,archive; resolve verified identities/placement roles during M5
+Events,image,media_source_references.source_value_json,source_staged,media_assets.id;media_versions.source_url;media_placements.media_asset_id,media_source_references.source_value_json,archive; resolve verified identities/placement roles during M5
+Offers,full-card,media_source_references.source_value_json,source_staged,rate_cards.full_card_path,media_source_references.source_value_json,archive source asset; import verified file to canonical card upload path during M5
+Offers,compact-card,media_source_references.source_value_json,source_staged,rate_cards.compact_card_path,media_source_references.source_value_json,archive source asset; import verified file to canonical card upload path during M5
+Offers,horizontal-card,media_source_references.source_value_json,source_staged,rate_cards.horizontal_card_path,media_source_references.source_value_json,archive source asset; import verified file to canonical card upload path during M5
+Photo Hotspots,photo-url,photo_hotspot_import_queue.source_url,source_staged,media_aliases.alias_value,photo_hotspot_import_queue.source_url,archive; M5 verified pin import only
+Photo Hotspots,photo-file-id,photo_hotspot_import_queue.source_file_id,source_staged,media_aliases.alias_value,photo_hotspot_import_queue.source_file_id,archive; M5 verified pin import only
+Locations,hero-image,media_source_references.source_value_json,source_staged,media_assets.id;media_versions.source_url;media_placements.media_asset_id,media_source_references.source_value_json,archive; resolve verified identities/placement roles during M5
+Locations,feature-icon-1,media_source_references.source_value_json,source_staged,app_copy_locations.icon_id:feature_section.icon_1,media_source_references.source_value_json,M5: import verified property override; retain historical source evidence; resolve icon source into tenant icon registry
+Locations,feature-icon-2,media_source_references.source_value_json,source_staged,app_copy_locations.icon_id:feature_section.icon_2,media_source_references.source_value_json,M5: import verified property override; retain historical source evidence; resolve icon source into tenant icon registry
+Locations,feature-icon-3,media_source_references.source_value_json,source_staged,app_copy_locations.icon_id:feature_section.icon_3,media_source_references.source_value_json,M5: import verified property override; retain historical source evidence; resolve icon source into tenant icon registry
+Buildings,exterior-building-image,media_source_references.source_value_json,source_staged,media_assets.id;media_versions.source_url;media_placements.media_asset_id,media_source_references.source_value_json,archive; resolve verified identities/placement roles during M5
+Buildings,multi-image,media_source_references.source_value_json,source_staged,media_assets.id;media_versions.source_url;media_placements.media_asset_id,media_source_references.source_value_json,archive; resolve verified identities/placement roles during M5
+Buildings,svg-icon,media_source_references.source_value_json,empty_source_field,icons.svg_content;media_placements.media_asset_id,media_source_references.source_value_json,archive; resolve verified identities/placement roles during M5
+Outlets,hero-image,media_source_references.source_value_json,source_staged,media_assets.id;media_versions.source_url;media_placements.media_asset_id,media_source_references.source_value_json,archive; resolve verified identities/placement roles during M5
+Outlets,logo,media_source_references.source_value_json,empty_source_field,media_assets.id;media_versions.source_url;media_placements.media_asset_id,media_source_references.source_value_json,archive; resolve verified identities/placement roles during M5
+Outlets,multi-images,media_source_references.source_value_json,source_staged,media_assets.id;media_versions.source_url;media_placements.media_asset_id,media_source_references.source_value_json,archive; resolve verified identities/placement roles during M5
+Add Ons,image,media_source_references.source_value_json,source_staged,media_assets.id;media_versions.source_url;media_placements.media_asset_id,media_source_references.source_value_json,archive; resolve verified identities/placement roles during M5
+Instagrams,image,media_source_references.source_value_json,source_staged,media_assets.id;media_versions.source_url;media_placements.media_asset_id,media_source_references.source_value_json,archive; resolve verified identities/placement roles during M5
+Instagrams,image-url,media_source_references.source_value_json,source_staged,media_assets.id;media_versions.source_url;media_placements.media_asset_id,media_source_references.source_value_json,archive; resolve verified identities/placement roles during M5

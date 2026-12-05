@@ -8,6 +8,7 @@ export const SITE_SETTING_FIELDS: ReadonlyArray<{ key: keyof SiteSettings; label
   { key: "enableDemoEngine", label: "Booking Studio enabled" },
   { key: "enableEventDatesQuickSelection", label: "Event date shortcuts" },
   { key: "enableFeatureSection", label: "Location feature stories" },
+  { key: "multiRoomLayout", label: "Multi Room View layout" },
 ];
 
 /** Publish must never release an older persisted revision over unsaved edits. */

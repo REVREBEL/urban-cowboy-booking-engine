@@ -7,12 +7,16 @@ export const PRODUCTION_PHOTO_LAYOUT_OPTION = "f4859a16a8556038b0f026679aaa6a02"
 export const DEMO_PHOTO_LAYOUT_OPTION = "2142905a00c88401810632b026107cf2";
 
 export const layoutSchema = z.enum(["card", "photo"]);
+/** Which grouped room layout guests see beside Photo View. Defaults to "list" so stored payloads without the field stay valid. */
+export const multiRoomLayoutSchema = z.enum(["list", "fitted"]);
+export type MultiRoomLayout = z.infer<typeof multiRoomLayoutSchema>;
 export const siteSettingsSchema = z.object({
   productionLayout: layoutSchema,
   demoLayout: layoutSchema,
   enableDemoEngine: z.boolean(),
   enableEventDatesQuickSelection: z.boolean(),
   enableFeatureSection: z.boolean(),
+  multiRoomLayout: multiRoomLayoutSchema.default("list"),
 });
 export type SiteSettings = z.infer<typeof siteSettingsSchema>;
 
@@ -23,6 +27,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = Object.freeze({
   enableDemoEngine: false,
   enableEventDatesQuickSelection: false,
   enableFeatureSection: false,
+  multiRoomLayout: "list",
 });
 
 /** Validates a stored payload; incomplete data is never silently patched. */

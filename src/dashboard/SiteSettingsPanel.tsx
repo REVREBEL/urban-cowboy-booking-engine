@@ -27,6 +27,7 @@ const EMPTY_FORM: SiteSettings = {
   enableDemoEngine: false,
   enableEventDatesQuickSelection: false,
   enableFeatureSection: false,
+  multiRoomLayout: "list",
 };
 
 export function SiteSettingsPanel({ api }: { api: DashboardApi }) {
@@ -93,6 +94,21 @@ export function SiteSettingsPanel({ api }: { api: DashboardApi }) {
               </div>
             </fieldset>
           ))}
+          <fieldset className="grid gap-2">
+            <legend className="text-sm text-muted-foreground">Multi Room View layout</legend>
+            <div className="oc-segmented">
+              {(["list", "fitted"] as const).map((value) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={form.multiRoomLayout === value}
+                  onClick={() => setForm((current) => ({ ...current, multiRoomLayout: value }))}
+                >
+                  {value === "fitted" ? "Fitted" : "Row per building"}
+                </button>
+              ))}
+            </div>
+          </fieldset>
         </div>
         {(["enableDemoEngine", "enableEventDatesQuickSelection", "enableFeatureSection"] as const).map((key) => (
           <label key={key} className="oc-field">

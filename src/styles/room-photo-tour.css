@@ -20,12 +20,12 @@
 }
 
 
-/* Keep Buildings and Features in two independent, equal-width horizontal strips.
-   Sort/view sit underneath so neither section can squeeze the other. */
+/* Independent filter strips retain horizontal scrolling. Sort/view join the
+   first row on wide screens and reflow beneath the strips on smaller screens. */
 @media (min-width: 640px) {
   /* One shared inset for both rows keeps the building pills and right-hand view controls
      aligned as the desktop viewport widens. */
-  .j-photo-filter-desktop { padding-inline: clamp(24px, 3vw, 48px); }
+  .j-photo-filter-desktop { padding-inline: calc(var(--spacing) * 3); }
 }
 
 @media (min-width: 640px) {
@@ -37,6 +37,12 @@
   .j-photo-filter-nav { flex: none; }
   /* Reserve arrow width so filter pills never jump when an edge is reached. */
   .j-photo-filter-nav.is-hidden { visibility: hidden; pointer-events: none; }
+}
+
+@media (min-width: 1440px) {
+  .j-photo-filter-desktop { display: flex; align-items: center; gap: calc(var(--spacing) * 3); }
+  .j-photo-filter-pair { flex: 1; }
+  .j-photo-filter-actions { flex: none; flex-wrap: nowrap; margin-top: 0; padding-top: 0; border-top: 0; }
 }
 
 /* Photo-first room tours: photography remains uncropped in both axes. */
@@ -207,27 +213,9 @@
 .fx-grain .j-hotspots { z-index: 2; }
 
 
-/* Single two-state price sort control: pill proportions and a quiet state change. */
+/* Native PillButton variants own appearance; retain only toggle motion. */
 .j-price-sort-toggle {
-  display: inline-flex !important;
-  min-height: 30px !important;
-  align-items: center !important;
-  justify-content: center !important;
-  padding: 6px 14px !important;
-  border: 0 !important;
-  border-radius: 9999px !important;
-  background: color-mix(in srgb, var(--color-paper) 18%, transparent) !important;
-  color: var(--color-paper) !important;
-  font-family: var(--font-label) !important;
-  font-size: 11px !important;
-  line-height: 1 !important;
-  letter-spacing: 0.04em !important;
-  text-transform: uppercase !important;
   transition: background-color 220ms ease, color 220ms ease !important;
-}
-.j-price-sort-toggle.is-descending {
-  background: var(--color-paper) !important;
-  color: var(--color-primary-foreground) !important;
 }
 .j-price-sort-toggle-label { display: block; animation: j-price-sort-state 220ms ease-out both; }
 

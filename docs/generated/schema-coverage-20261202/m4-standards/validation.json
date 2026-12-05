@@ -1,0 +1,189 @@
+{
+  "tests": 32,
+  "passed": 32,
+  "counts": {
+    "constraint": 22,
+    "audit_view": 9,
+    "derived_view": 1
+  },
+  "triggers": 0,
+  "integrity_check": "pass",
+  "foreign_key_check": "pass",
+  "application_hooks": "contract only; not implemented or tested",
+  "results": [
+    {
+      "test": "Multiple physical bed types per room type",
+      "kind": "constraint",
+      "result": "pass"
+    },
+    {
+      "test": "Positive bed quantity",
+      "kind": "constraint",
+      "result": "pass",
+      "rejection": "CHECK constraint failed: quantity>0"
+    },
+    {
+      "test": "Unknown atomic bed type",
+      "kind": "constraint",
+      "result": "pass",
+      "rejection": "FOREIGN KEY constraint failed"
+    },
+    {
+      "test": "Room group same property",
+      "kind": "constraint",
+      "result": "pass",
+      "rejection": "FOREIGN KEY constraint failed"
+    },
+    {
+      "test": "Unknown room class",
+      "kind": "constraint",
+      "result": "pass",
+      "rejection": "FOREIGN KEY constraint failed"
+    },
+    {
+      "test": "Unknown bed configuration",
+      "kind": "constraint",
+      "result": "pass",
+      "rejection": "FOREIGN KEY constraint failed"
+    },
+    {
+      "test": "Individual room configuration",
+      "kind": "constraint",
+      "result": "pass"
+    },
+    {
+      "test": "Room Boolean CHECK",
+      "kind": "constraint",
+      "result": "pass",
+      "rejection": "CHECK constraint failed: is_suite IN (0,1)"
+    },
+    {
+      "test": "Room unknown Boolean preserved",
+      "kind": "constraint",
+      "result": "pass"
+    },
+    {
+      "test": "Rate theme selects reusable styling",
+      "kind": "constraint",
+      "result": "pass"
+    },
+    {
+      "test": "Theme cannot use nonexistent color",
+      "kind": "constraint",
+      "result": "pass",
+      "rejection": "FOREIGN KEY constraint failed"
+    },
+    {
+      "test": "Hex validation centralized",
+      "kind": "constraint",
+      "result": "pass",
+      "rejection": "CHECK constraint failed: length(hex_value)=7 AND substr(hex_value,1,1)='#' AND substr(hex_value,2) NOT GLOB '*[^0-9A-Fa-f]*'"
+    },
+    {
+      "test": "Unknown button style",
+      "kind": "constraint",
+      "result": "pass",
+      "rejection": "FOREIGN KEY constraint failed"
+    },
+    {
+      "test": "Unknown font code",
+      "kind": "constraint",
+      "result": "pass",
+      "rejection": "FOREIGN KEY constraint failed"
+    },
+    {
+      "test": "Cross-tenant icon",
+      "kind": "constraint",
+      "result": "pass",
+      "rejection": "FOREIGN KEY constraint failed"
+    },
+    {
+      "test": "Same-tenant icon",
+      "kind": "constraint",
+      "result": "pass"
+    },
+    {
+      "test": "Icon reverse lookup derives from foreign key",
+      "kind": "derived_view",
+      "result": "pass"
+    },
+    {
+      "test": "Tenant-wide snapshot",
+      "kind": "constraint",
+      "result": "pass"
+    },
+    {
+      "test": "Property snapshot",
+      "kind": "constraint",
+      "result": "pass"
+    },
+    {
+      "test": "Cross-tenant snapshot property",
+      "kind": "constraint",
+      "result": "pass",
+      "rejection": "FOREIGN KEY constraint failed"
+    },
+    {
+      "test": "Referenced snapshot property cannot delete",
+      "kind": "constraint",
+      "result": "pass",
+      "rejection": "FOREIGN KEY constraint failed"
+    },
+    {
+      "test": "Same-tenant room amenity",
+      "kind": "constraint",
+      "result": "pass"
+    },
+    {
+      "test": "Excluded flag CHECK",
+      "kind": "constraint",
+      "result": "pass",
+      "rejection": "CHECK constraint failed: excluded IN (0,1)"
+    },
+    {
+      "test": "Global availability restriction detected",
+      "kind": "audit_view",
+      "result": "pass"
+    },
+    {
+      "test": "Property availability violation detected",
+      "kind": "audit_view",
+      "result": "pass"
+    },
+    {
+      "test": "One-time event weekday detected",
+      "kind": "audit_view",
+      "result": "pass"
+    },
+    {
+      "test": "Physical component parent detected",
+      "kind": "audit_view",
+      "result": "pass"
+    },
+    {
+      "test": "Component cycle detected",
+      "kind": "audit_view",
+      "result": "pass"
+    },
+    {
+      "test": "Policy unavailable at assignment detected",
+      "kind": "audit_view",
+      "result": "pass"
+    },
+    {
+      "test": "Policy availability wrong scope detected",
+      "kind": "audit_view",
+      "result": "pass"
+    },
+    {
+      "test": "Published structured content without owner detected",
+      "kind": "audit_view",
+      "result": "pass"
+    },
+    {
+      "test": "Excluded placement with published hotspot detected",
+      "kind": "audit_view",
+      "result": "pass"
+    }
+  ]
+}

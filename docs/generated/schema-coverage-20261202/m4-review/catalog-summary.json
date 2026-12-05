@@ -1,0 +1,13 @@
+{
+  "tables": 100,
+  "columns": 927,
+  "foreign_keys": 213,
+  "indexes": 341,
+  "triggers": 88,
+  "views": 2,
+  "prior_tables": 94,
+  "prior_columns": 869,
+  "retired_tables": 13,
+  "added_tables": 19,
+  "decision_items": 18
+}

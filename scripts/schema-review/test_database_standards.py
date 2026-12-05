@@ -1,0 +1,93 @@
+#!/usr/bin/env python3
+"""Schema tests only. Violation views detect invalid workflow states;
+they do not replace future atomic application hooks.
+"""
+import argparse, json, pathlib, sqlite3
+p=argparse.ArgumentParser();p.add_argument('schema',type=pathlib.Path);p.add_argument('report',type=pathlib.Path);a=p.parse_args()
+c=sqlite3.connect(':memory:');c.executescript(a.schema.read_text());c.execute('PRAGMA foreign_keys=ON')
+results=[]
+def run(s,v=()):return c.execute(s,v)
+def good(label,s,v=()):
+    run(s,v);results.append(dict(test=label,kind='constraint',result='pass'))
+def bad(label,s,v=()):
+    try:run(s,v)
+    except sqlite3.IntegrityError as e:results.append(dict(test=label,kind='constraint',result='pass',rejection=str(e)))
+    else:raise AssertionError('Accepted invalid structural data: '+label)
+def detect(label,view,sql,v=()):
+    c.execute('SAVEPOINT violation')
+    try:
+        assert run('SELECT count(*) FROM '+view).fetchone()[0]==0
+        run(sql,v)
+        assert run('SELECT count(*) FROM '+view).fetchone()[0]>0,label
+        results.append(dict(test=label,kind='audit_view',result='pass'))
+    finally:
+        c.execute('ROLLBACK TO violation');c.execute('RELEASE violation')
+assert run("SELECT count(*) FROM sqlite_schema WHERE type='trigger'").fetchone()[0]==0
+for t in ('a','b'):
+    run('INSERT INTO tenants(id,slug,name) VALUES(?,?,?)',(t,t,t))
+    run('INSERT INTO locations(id,tenant_id,slug,name,time_zone) VALUES(?,?,?,?,?)',(t+'1',t,'one','One','America/New_York'))
+    run('INSERT INTO locations(id,tenant_id,slug,name,time_zone) VALUES(?,?,?,?,?)',(t+'2',t,'two','Two','America/New_York'))
+    run('INSERT INTO room_type_groups(tenant_id,location_id,id,name,sort_order,section_status) VALUES(?,?,?,?,?,?)',(t,t+'1','group','Group',0,'designed'))
+    run('INSERT INTO ref_room_classes(tenant_id,id,name,sort_order) VALUES(?,?,?,?)',(t,'suite','Suite',0))
+    run('INSERT INTO ref_bed_configurations(tenant_id,id,name) VALUES(?,?,?)',(t,'mixed','King and Queen Mixed'))
+    run('INSERT INTO ref_bed_types(tenant_id,code,name) VALUES(?,?,?)',(t,'king','King'))
+    run('INSERT INTO ref_colors(tenant_id,code,name,hex_value) VALUES(?,?,?,?)',(t,'red','Red','#AA0000'))
+    run('INSERT INTO ref_fonts(tenant_id,code,name,css_family) VALUES(?,?,?,?)',(t,'font','Font','serif'))
+    run('INSERT INTO ref_font_pairs(tenant_id,code,name,primary_font_code,secondary_font_code) VALUES(?,?,?,?,?)',(t,'pair','Pair','font','font'))
+    run('INSERT INTO room_types(id,tenant_id,location_id,mews_room_category_id,name,room_type_group_id,room_class_id,bed_configuration_id) VALUES(?,?,?,?,?,?,?,?)',(t+'r',t,t+'1',t+'mr','Room','group','suite','mixed'))
+    run('INSERT INTO amenities_features(id,tenant_id,name) VALUES(?,?,?)',(t+'am',t,'Amenity'))
+    run('INSERT INTO ref_policy_types(tenant_id,id,name) VALUES(?,?,?)',(t,'room_type','Room Type'))
+    run('INSERT INTO media_assets(id,tenant_id,location_id,kind) VALUES(?,?,?,?)',(t+'asset',t,t+'1','image'))
+    run('INSERT INTO media_versions(id,tenant_id,media_asset_id,version) VALUES(?,?,?,?)',(t+'v',t,t+'asset',1))
+    run('INSERT INTO icons(id,tenant_id,name,slug,svg_content,svg_hash,normalized_svg_hash) VALUES(?,?,?,?,?,?,?)',(t+'icon',t,'Icon','icon','<svg/>',t+'hash',t+'normalized'))
+    run('INSERT INTO events(id,tenant_id,location_id,title,venue_type,time_zone,starts_at,recurrence_type) VALUES(?,?,?,?,?,?,?,?)',(t+'ev',t,t+'1','Event','unknown','America/New_York','2027-01-01T12:00:00Z','one_time'))
+    run('INSERT INTO rooms(tenant_id,location_id,id,room_type_id,name,inventory_kind) VALUES(?,?,?,?,?,?)',(t,t+'1','physical',t+'r','Room','physical-room'))
+    run('INSERT INTO rooms(tenant_id,location_id,id,room_type_id,name,inventory_kind) VALUES(?,?,?,?,?,?)',(t,t+'1','virtual',t+'r','Virtual','component-room'))
+run("INSERT INTO ref_button_styles(code,name) VALUES('filled','Filled')")
+run("INSERT INTO ref_border_styles(code,name) VALUES('none','None')")
+run("INSERT INTO ref_overlay_positions(code,name) VALUES('normal','Normal')")
+good('Multiple physical bed types per room type','INSERT INTO room_type_bed_types(tenant_id,room_type_id,bed_type_code,quantity) VALUES(?,?,?,?)',('a','ar','king',1))
+bad('Positive bed quantity','UPDATE room_type_bed_types SET quantity=0 WHERE room_type_id=?',('ar',))
+bad('Unknown atomic bed type','INSERT INTO room_type_bed_types(tenant_id,room_type_id,bed_type_code,quantity) VALUES(?,?,?,?)',('a','ar','mixed',2))
+bad('Room group same property','UPDATE room_types SET location_id=? WHERE id=?',('a2','ar'))
+bad('Unknown room class','UPDATE room_types SET room_class_id=? WHERE id=?',('nonexistent','ar'))
+bad('Unknown bed configuration','UPDATE room_types SET bed_configuration_id=? WHERE id=?',('nonexistent','ar'))
+good('Individual room configuration','UPDATE rooms SET bed_configuration_id=? WHERE tenant_id=? AND id=?',('mixed','a','physical'))
+bad('Room Boolean CHECK','UPDATE room_types SET is_suite=4 WHERE id=?',('ar',))
+good('Room unknown Boolean preserved','UPDATE room_types SET is_suite=NULL WHERE id=?',('ar',))
+good('Rate theme selects reusable styling','INSERT INTO rate_card_themes(id,tenant_id,name,button_color_code,font_pair_code) VALUES(?,?,?,?,?)',('theme','a','Theme','red','pair'))
+bad('Theme cannot use nonexistent color','UPDATE rate_card_themes SET button_color_code=? WHERE id=?',('nonexistent','theme'))
+bad('Hex validation centralized','UPDATE ref_colors SET hex_value=? WHERE tenant_id=? AND code=?',('#nothex','a','red'))
+bad('Unknown button style','UPDATE rate_card_themes SET button_style_code=? WHERE id=?',('nonexistent','theme'))
+bad('Unknown font code','UPDATE ref_font_pairs SET primary_font_code=? WHERE tenant_id=? AND code=?',('nonexistent','a','pair'))
+bad('Cross-tenant icon','UPDATE amenities_features SET icon_id=? WHERE id=?',('bicon','aam'))
+good('Same-tenant icon','UPDATE amenities_features SET icon_id=? WHERE id=?',('aicon','aam'))
+assert run("SELECT target_id FROM icon_links WHERE tenant_id='a' AND icon_id='aicon'").fetchone()==('aam',)
+results.append(dict(test='Icon reverse lookup derives from foreign key',kind='derived_view',result='pass'))
+good('Tenant-wide snapshot','INSERT INTO published_snapshots(tenant_id,location_id,collection,version,payload_json,item_count,checksum) VALUES(?,?,?,?,?,?,?)',('a','','test','v1','[]',0,'hash'))
+good('Property snapshot','INSERT INTO published_snapshots(tenant_id,location_id,collection,version,payload_json,item_count,checksum) VALUES(?,?,?,?,?,?,?)',('a','a2','test','v1','[]',0,'hash'))
+bad('Cross-tenant snapshot property','UPDATE published_snapshots SET location_id=? WHERE tenant_id=? AND location_id=?',('b2','a','a2'))
+bad('Referenced snapshot property cannot delete','DELETE FROM locations WHERE id=?',('a2',))
+good('Same-tenant room amenity','INSERT INTO room_type_amenities(tenant_id,room_type_id,amenity_id) VALUES(?,?,?)',('a','ar','aam'))
+bad('Excluded flag CHECK','UPDATE room_type_amenities SET excluded=3 WHERE room_type_id=?',('ar',))
+amenity_column='amenity_id' if any(r[1]=='amenity_id' for r in run('PRAGMA table_xinfo(amenity_feature_locations)')) else 'amenity_feature_id'
+detect('Global availability restriction detected','global_scope_violations','INSERT INTO amenity_feature_locations(tenant_id,'+amenity_column+',location_id) VALUES(?,?,?)',('a','aam','a1'))
+detect('Property availability violation detected','room_amenity_scope_violations','UPDATE amenities_features SET is_global=0 WHERE id=?',('aam',))
+detect('One-time event weekday detected','event_recurrence_violations','INSERT INTO event_recurrence_weekdays VALUES(?,?,?)',('a','aev',1))
+detect('Physical component parent detected','room_component_violations','INSERT INTO room_components VALUES(?,?,?,?)',('a','a1','physical','virtual'))
+run("INSERT INTO room_components VALUES('a','a1','virtual','physical')")
+detect('Component cycle detected','room_component_violations','INSERT INTO room_components VALUES(?,?,?,?)',('a','a1','physical','virtual'))
+run("INSERT INTO policies(id,tenant_id,type_id,name,slug,availability_scope) VALUES('pol','a','room_type','Policy','policy','location')")
+detect('Policy unavailable at assignment detected','policy_assignment_scope_violations',"INSERT INTO policy_assignments(id,tenant_id,policy_id,policy_type_id,room_type_id) VALUES('pa','a','pol','room_type','ar')")
+run("INSERT INTO policy_availability_locations(tenant_id,policy_id,location_id) VALUES('a','pol','a1')")
+detect('Policy availability wrong scope detected','policy_definition_scope_violations',"UPDATE policies SET availability_scope='tenant' WHERE id='pol'")
+run("INSERT INTO content_items(id,tenant_id,location_id,kind,slug) VALUES('ci','a','a1','room_type','room')")
+run("INSERT INTO content_revisions(id,content_item_id,revision,payload_json) VALUES('rev','ci',1,'{}')")
+detect('Published structured content without owner detected','editorial_owner_violations',"UPDATE content_items SET current_revision_id='rev',status='published' WHERE id='ci'")
+run("INSERT INTO media_placements(id,tenant_id,media_asset_id,room_type_id,placement_type) VALUES('place','a','aasset','ar','room_gallery')")
+run("INSERT INTO photo_hotspot_mappings(id,tenant_id,media_asset_id,placement_id,amenity_id,source_x,source_y,source_version_id,source_width,source_height,status) VALUES('pin','a','aasset','place','aam',.2,.3,'av',100,100,'published')")
+detect('Excluded placement with published hotspot detected','published_hotspot_violations',"UPDATE media_placements SET excluded=1 WHERE id='place'")
+assert not run('PRAGMA foreign_key_check').fetchall()
+assert run('PRAGMA integrity_check').fetchone()[0]=='ok'
+report=dict(tests=len(results),passed=len(results),counts={k:sum(r['kind']==k for r in results) for k in set(r['kind'] for r in results)},triggers=0,integrity_check='pass',foreign_key_check='pass',application_hooks='contract only; not implemented or tested',results=results)
+a.report.write_text(json.dumps(report,indent=2)+'\n');print(json.dumps({k:v for k,v in report.items() if k!='results'},indent=2))

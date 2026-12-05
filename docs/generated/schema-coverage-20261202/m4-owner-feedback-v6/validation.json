@@ -1,0 +1,114 @@
+{
+  "tests": 27,
+  "passed": 27,
+  "results": [
+    {
+      "test": "All system catalogs seed before any tenant exists",
+      "result": "pass"
+    },
+    {
+      "test": "Ten copy definitions",
+      "result": "pass"
+    },
+    {
+      "test": "No tenant copy rows",
+      "result": "pass"
+    },
+    {
+      "test": "No property copy rows",
+      "result": "pass"
+    },
+    {
+      "test": "All ten definitions permit property customization",
+      "result": "pass"
+    },
+    {
+      "test": "System ownership defined at table level",
+      "result": "pass"
+    },
+    {
+      "test": "Every property inherits ten copy defaults without duplication",
+      "result": "pass"
+    },
+    {
+      "test": "Original application fallback",
+      "result": "pass"
+    },
+    {
+      "test": "Unknown copy key rejected",
+      "result": "pass"
+    },
+    {
+      "test": "Wrong scope rejected",
+      "result": "pass"
+    },
+    {
+      "test": "Tenant override inherited by both tenant properties",
+      "result": "pass"
+    },
+    {
+      "test": "Duplicate tenant key rejected",
+      "result": "pass"
+    },
+    {
+      "test": "Property override takes priority",
+      "result": "pass"
+    },
+    {
+      "test": "Cross-tenant property rejected",
+      "result": "pass"
+    },
+    {
+      "test": "Cross-tenant copy parent rejected",
+      "result": "pass"
+    },
+    {
+      "test": "Blank property copy inherits tenant wording",
+      "result": "pass"
+    },
+    {
+      "test": "NULL tenant override inherits system wording",
+      "result": "pass"
+    },
+    {
+      "test": "Deleting tenant override clears dependent property overrides",
+      "result": "pass"
+    },
+    {
+      "test": "Tenant-global copy cannot have property override",
+      "result": "pass"
+    },
+    {
+      "test": "All table definitions cataloged",
+      "result": "pass"
+    },
+    {
+      "test": "All field definitions cataloged",
+      "result": "pass"
+    },
+    {
+      "test": "No missing field metadata",
+      "result": "pass"
+    },
+    {
+      "test": "All 21 supplied Webflow headers accounted for",
+      "result": "pass"
+    },
+    {
+      "test": "All global seeds still match after tenant customization",
+      "result": "pass"
+    },
+    {
+      "test": "SQLite integrity",
+      "result": "pass"
+    },
+    {
+      "test": "Foreign key integrity",
+      "result": "pass"
+    },
+    {
+      "test": "No triggers",
+      "result": "pass"
+    }
+  ]
+}

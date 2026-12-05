@@ -1,0 +1,17 @@
+view,ddl
+icon_links,"CREATE VIEW icon_links AS
+ SELECT tenant_id,icon_id,'amenities_features' AS target_table,id AS target_id FROM amenities_features WHERE icon_id IS NOT NULL
+ UNION ALL SELECT tenant_id,icon_id,'policies',id FROM policies WHERE icon_id IS NOT NULL
+ UNION ALL SELECT tenant_id,icon_id,'app_copy',id FROM app_copy WHERE icon_id IS NOT NULL
+ UNION ALL SELECT tenant_id,icon_id,'app_settings',id FROM app_settings WHERE icon_id IS NOT NULL"
+policy_assignment_scope_violations,"CREATE VIEW policy_assignment_scope_violations AS
+SELECT a.id AS assignment_id,a.tenant_id,a.policy_id
+FROM policy_assignments a
+JOIN policies p ON p.tenant_id=a.tenant_id AND p.id=a.policy_id
+LEFT JOIN room_types rt ON rt.tenant_id=a.tenant_id AND rt.id=a.room_type_id
+LEFT JOIN rates r ON r.tenant_id=a.tenant_id AND r.id=a.rate_id
+WHERE p.availability_scope='location' AND
+ (a.is_global=1 OR NOT EXISTS(
+   SELECT 1 FROM policy_availability_locations l
+   WHERE l.tenant_id=a.tenant_id AND l.policy_id=a.policy_id AND l.enabled=1
+   AND l.location_id=COALESCE(a.location_id,rt.location_id,r.location_id)))"

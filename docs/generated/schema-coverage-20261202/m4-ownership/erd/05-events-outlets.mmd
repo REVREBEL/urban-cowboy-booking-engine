@@ -1,0 +1,61 @@
+erDiagram
+  buildings {
+    TEXT id PK
+    TEXT tenant_id FK
+    TEXT location_id FK
+    TEXT image_media_asset_id FK
+  }
+  event_recurrence_weekdays {
+    TEXT tenant_id PK
+    TEXT event_id PK
+    INTEGER weekday PK
+  }
+  events {
+    TEXT id PK
+    TEXT tenant_id FK
+    TEXT location_id FK
+    TEXT venue_outlet_id FK
+    TEXT venue_building_id FK
+    TEXT onsite_location_id FK
+  }
+  locations {
+    TEXT id PK
+    TEXT tenant_id FK
+  }
+  media_assets {
+    TEXT id PK
+    TEXT tenant_id FK
+    TEXT location_id FK
+    TEXT current_version_id FK
+  }
+  outlets {
+    TEXT id PK
+    TEXT tenant_id FK
+    TEXT location_id FK
+    TEXT outlet_type_id FK
+    TEXT image_media_asset_id FK
+  }
+  ref_outlet_types {
+    TEXT tenant_id PK
+    TEXT id PK
+  }
+  tenants {
+    TEXT id PK
+  }
+  media_assets |o--o{ buildings : "tenant_id,image_media_asset_id"
+  locations ||--o{ buildings : "tenant_id,location_id"
+  tenants ||--o{ buildings : "tenant_id"
+  events ||--o{ event_recurrence_weekdays : "tenant_id,event_id"
+  buildings |o--o{ events : "tenant_id,onsite_location_id,venue_building_id"
+  outlets |o--o{ events : "tenant_id,onsite_location_id,venue_outlet_id"
+  buildings |o--o{ events : "tenant_id,venue_building_id"
+  outlets |o--o{ events : "tenant_id,venue_outlet_id"
+  locations ||--o{ events : "tenant_id,location_id"
+  tenants ||--o{ locations : "tenant_id"
+  locations |o--o{ media_assets : "tenant_id,location_id"
+  tenants ||--o{ media_assets : "tenant_id"
+  media_assets |o--o{ outlets : "tenant_id,image_media_asset_id"
+  ref_outlet_types |o--o{ outlets : "tenant_id,outlet_type_id"
+  locations |o--o{ outlets : "tenant_id,location_id"
+  tenants ||--o{ outlets : "tenant_id"
+  tenants ||--o{ ref_outlet_types : "tenant_id"

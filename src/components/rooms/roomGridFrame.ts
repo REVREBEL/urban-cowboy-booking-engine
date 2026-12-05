@@ -1,0 +1,2 @@
+/** Shared responsive frame: toolbar edges align with the cards in both layouts. */
+export const ROOM_GRID_FRAME = "mx-auto w-full max-w-[1513px] min-[1760px]:max-w-[1780px] min-[1760px]:[zoom:1.08] px-4 sm:px-6 lg:px-10 min-[1760px]:px-16";

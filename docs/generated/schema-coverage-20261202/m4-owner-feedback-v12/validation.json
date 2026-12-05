@@ -1,0 +1,122 @@
+{
+  "tests": 29,
+  "passed": 29,
+  "results": [
+    {
+      "test": "Nine system definitions disabled by default",
+      "result": "pass"
+    },
+    {
+      "test": "Original scarcity bounds retained",
+      "result": "pass"
+    },
+    {
+      "test": "Verified seven-day booking window retained",
+      "result": "pass"
+    },
+    {
+      "test": "No invented high-demand threshold",
+      "result": "pass"
+    },
+    {
+      "test": "No preloaded tenant or location overrides",
+      "result": "pass"
+    },
+    {
+      "test": "All properties inherit nine system definitions",
+      "result": "pass"
+    },
+    {
+      "test": "Unknown trigger rejected",
+      "result": "pass"
+    },
+    {
+      "test": "Sparse field-level inheritance preserves tenant isolation",
+      "result": "pass"
+    },
+    {
+      "test": "Cross-tenant location rejected",
+      "result": "pass"
+    },
+    {
+      "test": "Property parent required",
+      "result": "pass"
+    },
+    {
+      "test": "Invalid boolean rejected",
+      "result": "pass"
+    },
+    {
+      "test": "Negative threshold rejected",
+      "result": "pass"
+    },
+    {
+      "test": "Non-numeric threshold rejected",
+      "result": "pass"
+    },
+    {
+      "test": "Reversed local range rejected",
+      "result": "pass"
+    },
+    {
+      "test": "Non-positive window rejected",
+      "result": "pass"
+    },
+    {
+      "test": "Fractional window rejected",
+      "result": "pass"
+    },
+    {
+      "test": "Invalid inherited range fails closed",
+      "result": "pass"
+    },
+    {
+      "test": "Fractional count threshold fails closed",
+      "result": "pass"
+    },
+    {
+      "test": "Property can disable inherited rule",
+      "result": "pass"
+    },
+    {
+      "test": "Missing threshold and lookback fail closed",
+      "result": "pass"
+    },
+    {
+      "test": "Complete configured demand rule is eligible for evaluation",
+      "result": "pass"
+    },
+    {
+      "test": "Favourite requires sample count",
+      "result": "pass"
+    },
+    {
+      "test": "Out-of-scale rating fails closed",
+      "result": "pass"
+    },
+    {
+      "test": "Rating and sample count complete",
+      "result": "pass"
+    },
+    {
+      "test": "Dependent location override removed",
+      "result": "pass"
+    },
+    {
+      "test": "System inheritance restored",
+      "result": "pass"
+    },
+    {
+      "test": "No triggers",
+      "result": "pass"
+    },
+    {
+      "test": "Integrity",
+      "result": "pass"
+    },
+    {
+      "test": "Foreign keys",
+      "result": "pass"
+    }
+  ]
+}

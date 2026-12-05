@@ -1,5 +1,8 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/Button";
+import { stayDeparture } from "./dateWheel";
 import type { RestrictionAdvisory, RestrictionType } from "@/types/calendar-restrictions";
 
 export interface DailyRate {
@@ -11,11 +14,16 @@ export interface DailyRate {
   restrictions?: RestrictionAdvisory[];
 }
 
-interface InlineDateRangePickerProps {
+export interface InlineDateRangePickerProps extends Omit<React.HTMLAttributes<HTMLDivElement>, "onChange"> {
+  /** Rate-first cells on mobile; desktop keeps the standard date hierarchy. */
+  variant?: "standard" | "rate-first";
+  /** Choose an arrival while preserving a confirmed stay duration. */
+  stayNights?: number;
   checkIn: string;
   checkOut: string;
   onChange: (checkIn: string, checkOut: string) => void;
   minDate?: string;
+  maxDate?: string;
   dailyRates?: Record<string, DailyRate>;
   formatRate?: (rate: DailyRate) => string;
   onVisibleRangeChange?: (startDate: string, endDate: string) => void;
@@ -119,15 +127,21 @@ const formatSelectedRange = (checkIn: string, checkOut: string) => {
   return `${fullDateFmt.format(start)} – ${fullDateFmt.format(end)}`;
 };
 
-export const InlineDateRangePicker: React.FC<InlineDateRangePickerProps> = ({
+export const InlineDateRangePicker = React.forwardRef<HTMLDivElement, InlineDateRangePickerProps>(({
+  variant = "standard",
+  stayNights,
+  className,
+  children,
   checkIn,
   checkOut,
   onChange,
   minDate = new Date().toISOString().slice(0, 10),
+  maxDate,
   dailyRates,
   formatRate = defaultFormatRate,
   onVisibleRangeChange,
-}) => {
+  ...rest
+}, ref) => {
   const initial = fromIso(checkIn || minDate);
   const [view, setView] = useState({ year: initial.year, month: initial.month });
   const [hoveredDate, setHoveredDate] = useState<string | null>(null);
@@ -172,8 +186,12 @@ export const InlineDateRangePicker: React.FC<InlineDateRangePickerProps> = ({
   const previewEnd = !checkOut && hoveredDate && hoveredDate > checkIn ? hoveredDate : checkOut;
 
   const selectDate = (date: string) => {
-    if (date < minDate) return;
-    if (!checkIn || checkOut || date <= checkIn) {
+    if (date < minDate || (maxDate && date > maxDate)) return;
+    if (stayNights && stayNights > 0) {
+      const departure = stayDeparture(date, stayNights);
+      if (maxDate && departure > maxDate) return;
+      onChange(date, departure);
+    } else if (!checkIn || checkOut || date <= checkIn) {
       onChange(date, "");
     } else {
       onChange(checkIn, date);
@@ -182,31 +200,28 @@ export const InlineDateRangePicker: React.FC<InlineDateRangePickerProps> = ({
   };
 
   return (
-    <div className="rounded-2xl border border-input-foreground/15 bg-input p-4 text-foreground sm:p-5">
+    <div ref={ref} {...rest} className={cn("rounded-card border border-input-foreground/15 bg-input p-4 text-foreground sm:p-5", variant === "rate-first" && "max-md:p-2", className)}>
       <div className="mb-4 flex items-center justify-between">
-        <button
-          type="button"
-          aria-label="Previous month"
+        <Button type="button" variant="transparent" colorScheme="dark" size="xsmall" iconOnly
+          aria-label="Previous month" disabled={toIso(view.year, view.month, 1) <= minDate.slice(0, 7) + "-01"}
           onClick={() => setView(shiftMonth(view.year, view.month, -1))}
-          className="grid h-9 w-9 place-items-center rounded-full text-(--calendar-date-foreground) transition hover:bg-(--calendar-date-hover-bg) hover:text-(--calendar-date-hover-foreground) focus-visible:outline-2 focus-visible:outline-(--calendar-date-focus-ring)"
-        >
-          <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-        </button>
+          icon={<ChevronLeft aria-hidden="true" />} />
         <p className="min-w-0 flex-1 truncate px-2 text-center font-label text-sm uppercase tracking-[1.5px] text-(--calendar-date-foreground)">
           {selectedRangeHeader}
         </p>
-        <button
-          type="button"
-          aria-label="Next month"
+        <Button type="button" variant="transparent" colorScheme="dark" size="xsmall" iconOnly
+          aria-label="Next month" disabled={Boolean(maxDate && toIso(shiftMonth(view.year, view.month, 1).year, shiftMonth(view.year, view.month, 1).month, 1) > maxDate)}
           onClick={() => setView(shiftMonth(view.year, view.month, 1))}
-          className="grid h-9 w-9 place-items-center rounded-full text-(--calendar-date-foreground) transition hover:bg-(--calendar-date-hover-bg) hover:text-(--calendar-date-hover-foreground) focus-visible:outline-2 focus-visible:outline-(--calendar-date-focus-ring)"
-        >
-          <ChevronRight className="h-4 w-4" aria-hidden="true" />
-        </button>
+          icon={<ChevronRight aria-hidden="true" />} />
       </div>
 
       <div className="grid gap-7 md:grid-cols-[minmax(0,1fr)_1px_minmax(0,1fr)]">
-        {months.map((calendarMonth, monthIndex) => (
+        {months.map((calendarMonth, monthIndex) => {
+          const monthPrefix = toIso(calendarMonth.year, calendarMonth.month, 1).slice(0, 7);
+          // Mobile rate-first already shows the confirmed range above the grid, so the visible
+          // month title is only needed once the guest navigates away from the arrival month.
+          const showMonthName = variant !== "rate-first" || !checkIn || checkIn.slice(0, 7) !== monthPrefix;
+          return (
           <React.Fragment key={`${calendarMonth.year}-${calendarMonth.month}`}>
             {monthIndex === 1 && (
               <div
@@ -215,9 +230,11 @@ export const InlineDateRangePicker: React.FC<InlineDateRangePickerProps> = ({
               />
             )}
             <div className={monthIndex === 1 ? "hidden md:block" : ""}>
-              <p className="mb-3 text-center font-body text-sm text-(--calendar-date-foreground)">
-                {monthName(calendarMonth.year, calendarMonth.month)}
-              </p>
+              {showMonthName && (
+                <p className="mb-3 text-center font-body text-sm text-(--calendar-date-foreground)">
+                  {monthName(calendarMonth.year, calendarMonth.month)}
+                </p>
+              )}
               <div
                 role="grid"
                 aria-label={monthName(calendarMonth.year, calendarMonth.month)}
@@ -235,7 +252,7 @@ export const InlineDateRangePicker: React.FC<InlineDateRangePickerProps> = ({
                 {(() => {
                   const checkInTime = checkIn ? Date.parse(`${checkIn}T00:00:00Z`) : 0;
                   return monthCells(calendarMonth.year, calendarMonth.month).map((cell, index) => {
-                    if (!cell) return <span key={`blank-${index}`} role="gridcell" className="h-14" />;
+                    if (!cell) return <span key={`blank-${index}`} role="gridcell" className={cn("h-14", variant === "rate-first" && "max-md:h-16")} />;
                     const { date, time, dayNum } = cell;
                     const rate = dailyRates?.[date];
                     const unavailable = rate?.available === false && !rate.minNights;
@@ -260,7 +277,7 @@ export const InlineDateRangePicker: React.FC<InlineDateRangePickerProps> = ({
                     // The shared calendar is only a cached two-adult snapshot. Keep its sold
                     // state visible as guidance, but leave every future date selectable so the
                     // guest can build a range and let live Search validate exact occupancy.
-                    const disabled = date < minDate;
+                    const disabled = date < minDate || Boolean(maxDate && (date > maxDate || (stayNights && stayDeparture(date, stayNights) > maxDate)));
                     const start = date === checkIn;
                     const end = Boolean(previewEnd && date === previewEnd && date !== checkIn);
                     const inRange = Boolean(checkIn && previewEnd && date > checkIn && date < previewEnd);
@@ -269,7 +286,7 @@ export const InlineDateRangePicker: React.FC<InlineDateRangePickerProps> = ({
                         key={date}
                         role="gridcell"
                         aria-selected={start || end || inRange}
-                        className={`relative h-14 ${inRange ? "bg-(--calendar-date-range-bg)" : ""}`}
+                        className={cn("relative h-14", inRange && "bg-(--calendar-date-range-bg)", variant === "rate-first" && "max-md:h-16 max-md:border max-md:border-input-foreground/10", variant === "rate-first" && !(start || end) && "max-md:hover:bg-(--calendar-date-hover-cell-bg)", variant === "rate-first" && (start || end) && "max-md:bg-(--calendar-date-selected-bg)")}
                         onMouseEnter={() => !disabled && setHoveredDate(date)}
                         onMouseLeave={() => setHoveredDate(null)}
                       >
@@ -279,10 +296,10 @@ export const InlineDateRangePicker: React.FC<InlineDateRangePickerProps> = ({
                           onClick={() => selectDate(date)}
                           aria-label={`${date}${restrictionAdvisory ? ", cached calendar restriction may affect this stay; Search will verify live availability" : rate ? `, ${unavailable ? "availability not confirmed" : rate.minNights ? `minimum ${rate.minNights} nights` : formatRate(rate)}` : ""}${serviceNote ? `, ${serviceNote}` : ""}`}
                           aria-pressed={start || end}
-                          className="group absolute inset-0 flex w-full flex-col items-center justify-center font-number transition focus-visible:outline-none"
+                          className={cn("group absolute inset-0 flex w-full flex-col items-center justify-center font-number tabular-nums transition focus-visible:outline-none", variant === "rate-first" && "max-md:justify-end max-md:pb-3")}
                         >
                           <span
-                            className={`relative grid h-8 w-8 place-items-center rounded-full text-sm transition group-focus-visible:ring-2 group-focus-visible:ring-(--calendar-date-focus-ring) group-focus-visible:ring-offset-2 group-focus-visible:ring-offset-(--calendar-date-ring-offset-bg) ${
+                            className={`${variant === "rate-first" ? "max-md:absolute max-md:right-1 max-md:top-1 max-md:h-4 max-md:w-4 max-md:text-xs " : ""}relative grid h-8 w-8 place-items-center rounded-full text-sm transition group-focus-visible:ring-2 group-focus-visible:ring-(--calendar-date-focus-ring) group-focus-visible:ring-offset-2 group-focus-visible:ring-offset-(--calendar-date-ring-offset-bg) ${
                               disabled
                                 ? "text-(--calendar-date-disabled-foreground) line-through"
                                 : start || end
@@ -291,28 +308,37 @@ export const InlineDateRangePicker: React.FC<InlineDateRangePickerProps> = ({
                                     ? "text-(--calendar-date-disabled-foreground) line-through"
                                   : restrictionAdvisory
                                     ? "text-(--calendar-date-restricted-foreground) ring-1 ring-(--calendar-date-restricted-ring)"
-                                    : "text-(--calendar-date-foreground) group-hover:bg-(--calendar-date-hover-bg) group-hover:text-(--calendar-date-hover-foreground)"
+                                    : `text-(--calendar-date-foreground) ${variant === "rate-first" ? "" : "group-hover:bg-(--calendar-date-hover-bg) group-hover:text-(--calendar-date-hover-foreground)"}`
                             }`}
                           >
                             {dayNum}
-                            {serviceNote && !disabled && (
+                            {serviceNote && !disabled && variant !== "rate-first" && (
                               <span
                                 aria-hidden="true"
-                                className="absolute right-0 top-0 size-2 rounded-full bg-(--calendar-date-restricted-foreground) ring-1 ring-(--calendar-date-ring-offset-bg)"
+                                className="absolute -right-1 top-0 size-2 rounded-full bg-(--calendar-date-restricted-foreground) ring-1 ring-(--calendar-date-ring-offset-bg)"
                               />
                             )}
                           </span>
+                        {serviceNote && !disabled && variant === "rate-first" && (
+                          <span
+                            aria-hidden="true"
+                            className="absolute left-1 top-1 size-2 rounded-full bg-(--calendar-date-restricted-foreground) ring-1 ring-(--calendar-date-ring-offset-bg)"
+                          />
+                        )}
                         {rate && (
                           <span
-                            className={`mt-1.5 font-number text-[9px] font-bold leading-none ${unavailable ? "text-(--calendar-date-rate-unavailable-foreground)" : "text-(--calendar-date-rate-foreground)"}`}
+                            className={`${variant === "rate-first" ? "max-md:text-sm max-md:font-normal " : ""}mt-1.5 font-number text-[9px] font-bold leading-none ${variant === "rate-first" && (start || end) ? "max-md:text-(--calendar-date-selected-foreground) " : ""}${unavailable ? "text-(--calendar-date-rate-unavailable-foreground)" : "text-(--calendar-date-rate-foreground)"}`}
                           >
-                            {unavailable ? (serviceNote ? "Check" : "Sold") : rate.minNights ? `Min ${rate.minNights}nt` : formatRate(rate)}
+                            {unavailable ? (serviceNote ? "Check" : "Sold") : <>
+                              <span className={variant === "rate-first" ? "hidden md:inline" : ""}>{rate.minNights ? `Min ${rate.minNights}nt` : formatRate(rate)}</span>
+                              {variant === "rate-first" && <span className="md:hidden">{rate.amount > 0 ? formatRate(rate) : rate.minNights ? `Min ${rate.minNights}` : "—"}</span>}
+                            </>}
                           </span>
                         )}
                         {(rate?.minNights || serviceNote) && (
                           <span
                             role="tooltip"
-                            className="pointer-events-none absolute -top-7 z-20 whitespace-nowrap rounded bg-(--calendar-tooltip-bg) px-2 py-1 font-number text-[10px] font-normal normal-case tracking-normal text-(--calendar-tooltip-foreground) opacity-0 shadow-md transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
+                            className="sr-only"
                           >
                             {rate?.minNights ? `Min. of ${rate.minNights} nights. ` : ""}{serviceNote}
                           </span>
@@ -325,8 +351,10 @@ export const InlineDateRangePicker: React.FC<InlineDateRangePickerProps> = ({
               </div>
             </div>
           </React.Fragment>
-        ))}
+          );
+        })}
       </div>
+      {children}
       {hasVisibleServiceRestrictions && (
         <p className="mt-3 flex items-start gap-2 font-body text-[9px] leading-relaxed text-(--calendar-date-foreground)">
           <span
@@ -338,4 +366,5 @@ export const InlineDateRangePicker: React.FC<InlineDateRangePickerProps> = ({
       )}
     </div>
   );
-};
+});
+InlineDateRangePicker.displayName = "InlineDateRangePicker";

@@ -1,0 +1,106 @@
+{
+  "tests": 25,
+  "passed": 25,
+  "results": [
+    {
+      "test": "All system catalogs seeded before tenant creation",
+      "result": "pass"
+    },
+    {
+      "test": "Nineteen copy definitions",
+      "result": "pass"
+    },
+    {
+      "test": "Feature text and icon types",
+      "result": "pass"
+    },
+    {
+      "test": "All three default bundled icons",
+      "result": "pass"
+    },
+    {
+      "test": "Property-capable feature fields",
+      "result": "pass"
+    },
+    {
+      "test": "No tenant copies seeded",
+      "result": "pass"
+    },
+    {
+      "test": "Each property inherits nine feature definitions",
+      "result": "pass"
+    },
+    {
+      "test": "All inherit existing headline",
+      "result": "pass"
+    },
+    {
+      "test": "Property then tenant then system text",
+      "result": "pass"
+    },
+    {
+      "test": "Icon definition cannot be instantiated as text",
+      "result": "pass"
+    },
+    {
+      "test": "Icon definition rejects custom text",
+      "result": "pass"
+    },
+    {
+      "test": "Cross-tenant icon rejected",
+      "result": "pass"
+    },
+    {
+      "test": "Property icon then tenant icon then bundled default",
+      "result": "pass"
+    },
+    {
+      "test": "Property icon cannot be a text override",
+      "result": "pass"
+    },
+    {
+      "test": "Property icon from other tenant rejected",
+      "result": "pass"
+    },
+    {
+      "test": "Icon ID cannot be attached as text override",
+      "result": "pass"
+    },
+    {
+      "test": "Unavailable property icon falls back to tenant icon",
+      "result": "pass"
+    },
+    {
+      "test": "Inactive property icon falls back to tenant icon",
+      "result": "pass"
+    },
+    {
+      "test": "Inactive tenant icon falls back to bundled default",
+      "result": "pass"
+    },
+    {
+      "test": "Property icon backlinks tracked",
+      "result": "pass"
+    },
+    {
+      "test": "All nine source fields map to canonical typed overrides",
+      "result": "pass"
+    },
+    {
+      "test": "System seed audit remains unchanged after tenant overrides",
+      "result": "pass"
+    },
+    {
+      "test": "SQLite integrity",
+      "result": "pass"
+    },
+    {
+      "test": "Foreign key integrity",
+      "result": "pass"
+    },
+    {
+      "test": "No triggers",
+      "result": "pass"
+    }
+  ]
+}

@@ -1,0 +1,5948 @@
+{
+  "status": "pass_with_pending_review",
+  "master_reference_tables_checked": 24,
+  "master_reference_tables_registered": 24,
+  "reference_prefix_exceptions": {
+    "ref_geo_rules": "Rate-scoped geographic rule assignment. This is operational rate configuration, not a reusable master vocabulary.",
+    "ref_geo_rule_regions": "Selected region rows belonging to a rate-scoped geographic rule. This is a junction/assignment table, not a reusable master vocabulary."
+  },
+  "tenant_count": 0,
+  "expected_record_checks": 1194,
+  "matched_seed_records": 1194,
+  "system_owned_record_counts": {
+    "ref_amenity_feature_categories": 0,
+    "ref_amenity_feature_types": 0,
+    "ref_bed_configurations": 0,
+    "ref_bed_types": 0,
+    "sys_border_styles": 3,
+    "sys_button_styles": 2,
+    "ref_colors": 0,
+    "ref_font_pairs": 0,
+    "ref_fonts": 0,
+    "sys_geo_regions": 5,
+    "ref_match_features": 0,
+    "ref_match_interests": 0,
+    "ref_outlet_types": 0,
+    "sys_overlay_positions": 3,
+    "sys_policy_types": 3,
+    "ref_review_sources": 0,
+    "ref_room_classes": 0,
+    "ref_themes": 0,
+    "sys_time_units": 2,
+    "sys_websafe_fonts": 11,
+    "sys_app_settings": 9,
+    "sys_schema_tables": 102,
+    "sys_schema_fields": 1035,
+    "sys_app_copy": 19
+  },
+  "system_owned_records": [
+    {
+      "table": "sys_border_styles",
+      "code": "double"
+    },
+    {
+      "table": "sys_border_styles",
+      "code": "none"
+    },
+    {
+      "table": "sys_border_styles",
+      "code": "single"
+    },
+    {
+      "table": "sys_button_styles",
+      "code": "filled"
+    },
+    {
+      "table": "sys_button_styles",
+      "code": "outline"
+    },
+    {
+      "table": "sys_geo_regions",
+      "code": "asia"
+    },
+    {
+      "table": "sys_geo_regions",
+      "code": "canada"
+    },
+    {
+      "table": "sys_geo_regions",
+      "code": "europe"
+    },
+    {
+      "table": "sys_geo_regions",
+      "code": "mexico"
+    },
+    {
+      "table": "sys_geo_regions",
+      "code": "united_states"
+    },
+    {
+      "table": "sys_overlay_positions",
+      "code": "high"
+    },
+    {
+      "table": "sys_overlay_positions",
+      "code": "low"
+    },
+    {
+      "table": "sys_overlay_positions",
+      "code": "normal"
+    },
+    {
+      "table": "sys_policy_types",
+      "code": "property"
+    },
+    {
+      "table": "sys_policy_types",
+      "code": "rate"
+    },
+    {
+      "table": "sys_policy_types",
+      "code": "room_type"
+    },
+    {
+      "table": "sys_time_units",
+      "code": "days"
+    },
+    {
+      "table": "sys_time_units",
+      "code": "hours"
+    },
+    {
+      "table": "sys_websafe_fonts",
+      "code": "arial"
+    },
+    {
+      "table": "sys_websafe_fonts",
+      "code": "courier_new"
+    },
+    {
+      "table": "sys_websafe_fonts",
+      "code": "georgia"
+    },
+    {
+      "table": "sys_websafe_fonts",
+      "code": "monospace"
+    },
+    {
+      "table": "sys_websafe_fonts",
+      "code": "sans_serif"
+    },
+    {
+      "table": "sys_websafe_fonts",
+      "code": "serif"
+    },
+    {
+      "table": "sys_websafe_fonts",
+      "code": "system_ui"
+    },
+    {
+      "table": "sys_websafe_fonts",
+      "code": "tahoma"
+    },
+    {
+      "table": "sys_websafe_fonts",
+      "code": "times_new_roman"
+    },
+    {
+      "table": "sys_websafe_fonts",
+      "code": "trebuchet_ms"
+    },
+    {
+      "table": "sys_websafe_fonts",
+      "code": "verdana"
+    },
+    {
+      "table": "sys_app_settings",
+      "setting_key": "amenities_features.new_icon_global_default"
+    },
+    {
+      "table": "sys_app_settings",
+      "setting_key": "booking.configurable_rate_cards"
+    },
+    {
+      "table": "sys_app_settings",
+      "setting_key": "booking.demo_layout"
+    },
+    {
+      "table": "sys_app_settings",
+      "setting_key": "booking.enable_demo_engine"
+    },
+    {
+      "table": "sys_app_settings",
+      "setting_key": "booking.enable_event_dates_quick_selection"
+    },
+    {
+      "table": "sys_app_settings",
+      "setting_key": "booking.enable_feature_section"
+    },
+    {
+      "table": "sys_app_settings",
+      "setting_key": "booking.member_rates"
+    },
+    {
+      "table": "sys_app_settings",
+      "setting_key": "booking.production_layout"
+    },
+    {
+      "table": "sys_app_settings",
+      "setting_key": "booking.rate_geo_targeting"
+    },
+    {
+      "table": "sys_schema_tables",
+      "table_name": "activities"
+    },
+    {
+      "table": "sys_schema_tables",
+      "table_name": "activity_locations"
+    },
+    {
+      "table": "sys_schema_tables",
+      "table_name": "amenities_features"
+    },
+    {
+      "table": "sys_schema_tables",
+      "table_name": "amenity_feature_locations"
+    },
+    {
+      "table": "sys_schema_tables",
+      "table_name": "amenity_registry_revisions"
+    },
+    {
+      "table": "sys_schema_tables",
+      "table_name": "analytics_daily"
+    },
+    {
+      "table": "sys_schema_tables",
+      "table_name": "analytics_events"
+    },
+    {
+      "table": "sys_schema_tables",
+      "table_name": "app_copy"
+    },
+    {
+      "table": "sys_schema_tables",
+      "table_name": "app_copy_locations"
+    },
+    {
+      "table": "sys_schema_tables",
+      "table_name": "app_settings"
+    },
+    {
+      "table": "sys_schema_tables",
+      "table_name": "app_settings_locations"
+    },
+    {
+      "table": "sys_schema_tables",
+      "table_name": "audit_logs"
+    },
+    {
+      "table": "sys_schema_tables",
+      "table_name": "booking_cart_extras"
+    },
+    {
+      "table": "sys_schema_tables",
+      "table_name": "booking_cart_rooms"
+    },
+    {
+      "table": "sys_schema_tables",
+      "table_name": "booking_carts"
+    },
+    {
+      "table": "sys_schema_tables",
+      "table_name": "booking_recovery_tokens"
+    },
+    {
+      "table": "sys_schema_tables",
+      "table_name": "booking_reservation_links"
+    },
+    {
+      "table": "sys_schema_tables",
+      "table_name": "buildings"
+    },
+    {
+      "table": "sys_schema_tables",
+      "table_name": "content_items"
+    },
+    {
+      "table": "sys_schema_tables",
+      "table_name": "content_revisions"
+    },
+    {
+      "table": "sys_schema_tables",
+      "table_name": "content_section_items"
+    },
+    {
+      "table": "sys_schema_tables",
+      "table_name": "content_sections"
+    },
+    {
+      "table": "sys_schema_tables",
+      "table_name": "editorial_entity_links"
+    },
+    {
+      "table": "sys_schema_tables",
+      "table_name": "email_captures"
+    },
+    {
+      "table": "sys_schema_tables",
+      "table_name": "event_recurrence_weekdays"
+    },
+    {
+      "table": "sys_schema_tables",
+      "table_name": "events"
+    },
+    {
+      "table": "sys_schema_tables",
+      "table_name": "extras"
+    },
+    {
+      "table": "sys_schema_tables",
+      "table_name": "guest_consent_events"
+    },
+    {
+      "table": "sys_schema_tables",
+      "table_name": "guest_contacts"
+    },
+    {
+      "table": "sys_schema_tables",
+      "table_name": "guest_email_deliveries"
+    },
+    {
+      "table": "sys_schema_tables",
+      "table_name": "guest_sessions"
+    },
+    {
+      "table": "sys_schema_tables",
+      "table_name": "icon_locations"
+    },
+    {
+      "table": "sys_schema_tables",
+      "table_name": "icons"
+    },
+    {
+      "table": "sys_schema_tables",
+      "table_name": "location_extras"
+    },
+    {
+      "table": "sys_schema_tables",
+      "table_name": "locations"
+    },
+    {
+      "table": "sys_schema_tables",
+      "table_name": "match_feature_amenities"
+    },
+    {
+      "table": "sys_schema_tables",
+      "table_name": "media_aliases"
+    },
+    {
+      "table": "sys_schema_tables",
+      "table_name": "media_assets"
+    },
+    {
+      "table": "sys_schema_tables",
+      "table_name": "media_placements"
+    },
+    {
+      "table": "sys_schema_tables",
+      "table_name": "media_revisions"
+    },
+    {
+      "table": "sys_schema_tables",
+      "table_name": "media_versions"
+    },
+    {
+      "table": "sys_schema_tables",
+      "table_name": "mews_reference_sync"
+    },
+    {
+      "table": "sys_schema_tables",
+      "table_name": "outlets"
+    },
+    {
+      "table": "sys_schema_tables",
+      "table_name": "photo_hotspot_deletions"
+    },
+    {
+      "table": "sys_schema_tables",
+      "table_name": "photo_hotspot_drafts"
+    },
+    {
+      "table": "sys_schema_tables",
+      "table_name": "photo_hotspot_mapping_revisions"
+    },
+    {
+      "table": "sys_schema_tables",
+      "table_name": "photo_hotspot_mappings"
+    },
+    {
+      "table": "sys_schema_tables",
+      "table_name": "policies"
+    },
+    {
+      "table": "sys_schema_tables",
+      "table_name": "policy_assignments"
+    },
+    {
+      "table": "sys_schema_tables",
+      "table_name": "policy_availability_locations"
+    },
+    {
+      "table": "sys_schema_tables",
+      "table_name": "published_snapshots"
+    },
+    {
+      "table": "sys_schema_tables",
+      "table_name": "rate_cards"
+    },
+    {
+      "table": "sys_schema_tables",
+      "table_name": "rates"
+    },
+    {
+      "table": "sys_schema_tables",
+      "table_name": "recovery_campaigns"
+    },
+    {
+      "table": "sys_schema_tables",
+      "table_name": "ref_amenity_feature_categories"
+    },
+    {
+      "table": "sys_schema_tables",
+      "table_name": "ref_amenity_feature_types"
+    },
+    {
+      "table": "sys_schema_tables",
+      "table_name": "ref_bed_configurations"
+    },
+    {
+      "table": "sys_schema_tables",
+      "table_name": "ref_bed_types"
+    },
+    {
+      "table": "sys_schema_tables",
+      "table_name": "ref_colors"
+    },
+    {
+      "table": "sys_schema_tables",
+      "table_name": "ref_font_pairs"
+    },
+    {
+      "table": "sys_schema_tables",
+      "table_name": "ref_fonts"
+    },
+    {
+      "table": "sys_schema_tables",
+      "table_name": "ref_geo_rule_regions"
+    },
+    {
+      "table": "sys_schema_tables",
+      "table_name": "ref_geo_rules"
+    },
+    {
+      "table": "sys_schema_tables",
+      "table_name": "ref_match_features"
+    },
+    {
+      "table": "sys_schema_tables",
+      "table_name": "ref_match_interests"
+    },
+    {
+      "table": "sys_schema_tables",
+      "table_name": "ref_outlet_types"
+    },
+    {
+      "table": "sys_schema_tables",
+      "table_name": "ref_review_sources"
+    },
+    {
+      "table": "sys_schema_tables",
+      "table_name": "ref_room_classes"
+    },
+    {
+      "table": "sys_schema_tables",
+      "table_name": "ref_themes"
+    },
+    {
+      "table": "sys_schema_tables",
+      "table_name": "reviews"
+    },
+    {
+      "table": "sys_schema_tables",
+      "table_name": "room_components"
+    },
+    {
+      "table": "sys_schema_tables",
+      "table_name": "room_match_features"
+    },
+    {
+      "table": "sys_schema_tables",
+      "table_name": "room_match_interest_scores"
+    },
+    {
+      "table": "sys_schema_tables",
+      "table_name": "room_match_party_scores"
+    },
+    {
+      "table": "sys_schema_tables",
+      "table_name": "room_match_profiles"
+    },
+    {
+      "table": "sys_schema_tables",
+      "table_name": "room_type_amenities"
+    },
+    {
+      "table": "sys_schema_tables",
+      "table_name": "room_type_bed_types"
+    },
+    {
+      "table": "sys_schema_tables",
+      "table_name": "room_type_groups"
+    },
+    {
+      "table": "sys_schema_tables",
+      "table_name": "room_type_name_aliases"
+    },
+    {
+      "table": "sys_schema_tables",
+      "table_name": "room_types"
+    },
+    {
+      "table": "sys_schema_tables",
+      "table_name": "rooms"
+    },
+    {
+      "table": "sys_schema_tables",
+      "table_name": "saved_match_interests"
+    },
+    {
+      "table": "sys_schema_tables",
+      "table_name": "saved_match_results"
+    },
+    {
+      "table": "sys_schema_tables",
+      "table_name": "saved_match_shares"
+    },
+    {
+      "table": "sys_schema_tables",
+      "table_name": "saved_room_matches"
+    },
+    {
+      "table": "sys_schema_tables",
+      "table_name": "snapshot_pointers"
+    },
+    {
+      "table": "sys_schema_tables",
+      "table_name": "spaces"
+    },
+    {
+      "table": "sys_schema_tables",
+      "table_name": "sys_app_copy"
+    },
+    {
+      "table": "sys_schema_tables",
+      "table_name": "sys_app_settings"
+    },
+    {
+      "table": "sys_schema_tables",
+      "table_name": "sys_border_styles"
+    },
+    {
+      "table": "sys_schema_tables",
+      "table_name": "sys_button_styles"
+    },
+    {
+      "table": "sys_schema_tables",
+      "table_name": "sys_geo_regions"
+    },
+    {
+      "table": "sys_schema_tables",
+      "table_name": "sys_overlay_positions"
+    },
+    {
+      "table": "sys_schema_tables",
+      "table_name": "sys_policy_types"
+    },
+    {
+      "table": "sys_schema_tables",
+      "table_name": "sys_schema_fields"
+    },
+    {
+      "table": "sys_schema_tables",
+      "table_name": "sys_schema_tables"
+    },
+    {
+      "table": "sys_schema_tables",
+      "table_name": "sys_time_units"
+    },
+    {
+      "table": "sys_schema_tables",
+      "table_name": "sys_websafe_fonts"
+    },
+    {
+      "table": "sys_schema_tables",
+      "table_name": "tenants"
+    },
+    {
+      "table": "sys_schema_tables",
+      "table_name": "upgrades"
+    },
+    {
+      "table": "sys_schema_tables",
+      "table_name": "user_locations"
+    },
+    {
+      "table": "sys_schema_tables",
+      "table_name": "users"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "activities",
+      "field_name": "active"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "activities",
+      "field_name": "benefit_body"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "activities",
+      "field_name": "benefit_headline"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "activities",
+      "field_name": "created_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "activities",
+      "field_name": "full_name"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "activities",
+      "field_name": "id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "activities",
+      "field_name": "image_name"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "activities",
+      "field_name": "image_path"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "activities",
+      "field_name": "long_description"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "activities",
+      "field_name": "marketing_headline"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "activities",
+      "field_name": "marketing_subheadline"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "activities",
+      "field_name": "name"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "activities",
+      "field_name": "short_description"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "activities",
+      "field_name": "short_name"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "activities",
+      "field_name": "slug"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "activities",
+      "field_name": "sort_order"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "activities",
+      "field_name": "tenant_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "activities",
+      "field_name": "updated_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "activity_locations",
+      "field_name": "activity_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "activity_locations",
+      "field_name": "enabled"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "activity_locations",
+      "field_name": "location_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "activity_locations",
+      "field_name": "overrides_json"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "activity_locations",
+      "field_name": "tenant_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "activity_locations",
+      "field_name": "updated_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "amenities_features",
+      "field_name": "active"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "amenities_features",
+      "field_name": "auto_include_in_rooms"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "amenities_features",
+      "field_name": "benefit_body"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "amenities_features",
+      "field_name": "benefit_headline"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "amenities_features",
+      "field_name": "category_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "amenities_features",
+      "field_name": "created_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "amenities_features",
+      "field_name": "full_name"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "amenities_features",
+      "field_name": "icon_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "amenities_features",
+      "field_name": "id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "amenities_features",
+      "field_name": "image_name"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "amenities_features",
+      "field_name": "image_path"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "amenities_features",
+      "field_name": "is_global"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "amenities_features",
+      "field_name": "long_description"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "amenities_features",
+      "field_name": "marketing_headline"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "amenities_features",
+      "field_name": "marketing_subheadline"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "amenities_features",
+      "field_name": "name"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "amenities_features",
+      "field_name": "short_description"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "amenities_features",
+      "field_name": "short_name"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "amenities_features",
+      "field_name": "slug"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "amenities_features",
+      "field_name": "sort_order"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "amenities_features",
+      "field_name": "tenant_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "amenities_features",
+      "field_name": "type_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "amenities_features",
+      "field_name": "updated_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "amenity_feature_locations",
+      "field_name": "amenity_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "amenity_feature_locations",
+      "field_name": "enabled"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "amenity_feature_locations",
+      "field_name": "location_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "amenity_feature_locations",
+      "field_name": "overrides_json"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "amenity_feature_locations",
+      "field_name": "tenant_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "amenity_feature_locations",
+      "field_name": "updated_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "amenity_registry_revisions",
+      "field_name": "revision"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "amenity_registry_revisions",
+      "field_name": "tenant_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "amenity_registry_revisions",
+      "field_name": "updated_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "analytics_daily",
+      "field_name": "currency"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "analytics_daily",
+      "field_name": "day"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "analytics_daily",
+      "field_name": "location_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "analytics_daily",
+      "field_name": "metric"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "analytics_daily",
+      "field_name": "tenant_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "analytics_daily",
+      "field_name": "updated_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "analytics_daily",
+      "field_name": "value"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "analytics_events",
+      "field_name": "cart_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "analytics_events",
+      "field_name": "conversion_status"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "analytics_events",
+      "field_name": "currency"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "analytics_events",
+      "field_name": "event_type"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "analytics_events",
+      "field_name": "expires_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "analytics_events",
+      "field_name": "funnel_step"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "analytics_events",
+      "field_name": "id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "analytics_events",
+      "field_name": "location_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "analytics_events",
+      "field_name": "mews_rate_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "analytics_events",
+      "field_name": "mews_room_category_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "analytics_events",
+      "field_name": "observed_amount_minor"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "analytics_events",
+      "field_name": "occurred_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "analytics_events",
+      "field_name": "received_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "analytics_events",
+      "field_name": "session_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "analytics_events",
+      "field_name": "tenant_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "app_copy",
+      "field_name": "amenity_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "app_copy",
+      "field_name": "copy_key"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "app_copy",
+      "field_name": "created_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "app_copy",
+      "field_name": "custom_text"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "app_copy",
+      "field_name": "icon_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "app_copy",
+      "field_name": "id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "app_copy",
+      "field_name": "is_global"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "app_copy",
+      "field_name": "tenant_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "app_copy",
+      "field_name": "updated_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "app_copy",
+      "field_name": "value_type"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "app_copy_locations",
+      "field_name": "copy_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "app_copy_locations",
+      "field_name": "custom_text"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "app_copy_locations",
+      "field_name": "global_flag"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "app_copy_locations",
+      "field_name": "icon_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "app_copy_locations",
+      "field_name": "location_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "app_copy_locations",
+      "field_name": "tenant_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "app_copy_locations",
+      "field_name": "updated_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "app_copy_locations",
+      "field_name": "value_type"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "app_settings",
+      "field_name": "amenity_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "app_settings",
+      "field_name": "created_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "app_settings",
+      "field_name": "enabled"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "app_settings",
+      "field_name": "icon_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "app_settings",
+      "field_name": "id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "app_settings",
+      "field_name": "is_global"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "app_settings",
+      "field_name": "setting_key"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "app_settings",
+      "field_name": "tenant_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "app_settings",
+      "field_name": "updated_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "app_settings",
+      "field_name": "value"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "app_settings",
+      "field_name": "value_type"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "app_settings_locations",
+      "field_name": "enabled"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "app_settings_locations",
+      "field_name": "global_flag"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "app_settings_locations",
+      "field_name": "location_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "app_settings_locations",
+      "field_name": "setting_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "app_settings_locations",
+      "field_name": "tenant_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "app_settings_locations",
+      "field_name": "updated_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "app_settings_locations",
+      "field_name": "value"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "app_settings_locations",
+      "field_name": "value_type"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "audit_logs",
+      "field_name": "action"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "audit_logs",
+      "field_name": "actor"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "audit_logs",
+      "field_name": "created_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "audit_logs",
+      "field_name": "id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "audit_logs",
+      "field_name": "metadata_json"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "audit_logs",
+      "field_name": "target_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "audit_logs",
+      "field_name": "target_type"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "audit_logs",
+      "field_name": "tenant_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "booking_cart_extras",
+      "field_name": "cart_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "booking_cart_extras",
+      "field_name": "mews_product_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "booking_cart_extras",
+      "field_name": "quantity"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "booking_cart_extras",
+      "field_name": "tenant_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "booking_cart_extras",
+      "field_name": "updated_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "booking_cart_rooms",
+      "field_name": "adults"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "booking_cart_rooms",
+      "field_name": "cart_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "booking_cart_rooms",
+      "field_name": "children"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "booking_cart_rooms",
+      "field_name": "mews_rate_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "booking_cart_rooms",
+      "field_name": "mews_room_category_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "booking_cart_rooms",
+      "field_name": "position"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "booking_cart_rooms",
+      "field_name": "tenant_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "booking_cart_rooms",
+      "field_name": "updated_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "booking_carts",
+      "field_name": "adults"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "booking_carts",
+      "field_name": "check_in"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "booking_carts",
+      "field_name": "check_out"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "booking_carts",
+      "field_name": "children"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "booking_carts",
+      "field_name": "created_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "booking_carts",
+      "field_name": "expires_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "booking_carts",
+      "field_name": "fbclid"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "booking_carts",
+      "field_name": "gclid"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "booking_carts",
+      "field_name": "id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "booking_carts",
+      "field_name": "last_seen_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "booking_carts",
+      "field_name": "last_step"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "booking_carts",
+      "field_name": "locale"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "booking_carts",
+      "field_name": "location_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "booking_carts",
+      "field_name": "session_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "booking_carts",
+      "field_name": "status"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "booking_carts",
+      "field_name": "tenant_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "booking_carts",
+      "field_name": "updated_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "booking_carts",
+      "field_name": "utm_campaign"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "booking_carts",
+      "field_name": "utm_content"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "booking_carts",
+      "field_name": "utm_medium"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "booking_carts",
+      "field_name": "utm_source"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "booking_carts",
+      "field_name": "utm_term"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "booking_recovery_tokens",
+      "field_name": "cart_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "booking_recovery_tokens",
+      "field_name": "created_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "booking_recovery_tokens",
+      "field_name": "expires_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "booking_recovery_tokens",
+      "field_name": "id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "booking_recovery_tokens",
+      "field_name": "revoked_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "booking_recovery_tokens",
+      "field_name": "tenant_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "booking_recovery_tokens",
+      "field_name": "token_hash"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "booking_recovery_tokens",
+      "field_name": "updated_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "booking_recovery_tokens",
+      "field_name": "used_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "booking_reservation_links",
+      "field_name": "cart_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "booking_reservation_links",
+      "field_name": "created_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "booking_reservation_links",
+      "field_name": "expires_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "booking_reservation_links",
+      "field_name": "key_version"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "booking_reservation_links",
+      "field_name": "nonce"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "booking_reservation_links",
+      "field_name": "reservation_group_ciphertext"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "booking_reservation_links",
+      "field_name": "tenant_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "booking_reservation_links",
+      "field_name": "updated_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "buildings",
+      "field_name": "created_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "buildings",
+      "field_name": "feature_benefits"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "buildings",
+      "field_name": "id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "buildings",
+      "field_name": "image_media_asset_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "buildings",
+      "field_name": "location_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "buildings",
+      "field_name": "long_description"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "buildings",
+      "field_name": "name"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "buildings",
+      "field_name": "short_description"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "buildings",
+      "field_name": "slug"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "buildings",
+      "field_name": "sort_order"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "buildings",
+      "field_name": "status"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "buildings",
+      "field_name": "subheadline"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "buildings",
+      "field_name": "tenant_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "buildings",
+      "field_name": "updated_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "content_items",
+      "field_name": "created_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "content_items",
+      "field_name": "current_revision_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "content_items",
+      "field_name": "group_name"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "content_items",
+      "field_name": "id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "content_items",
+      "field_name": "kind"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "content_items",
+      "field_name": "location_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "content_items",
+      "field_name": "portal_name"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "content_items",
+      "field_name": "slug"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "content_items",
+      "field_name": "status"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "content_items",
+      "field_name": "tenant_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "content_items",
+      "field_name": "updated_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "content_items",
+      "field_name": "working_revision_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "content_items",
+      "field_name": "working_revision_updated_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "content_revisions",
+      "field_name": "content_item_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "content_revisions",
+      "field_name": "created_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "content_revisions",
+      "field_name": "created_by"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "content_revisions",
+      "field_name": "id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "content_revisions",
+      "field_name": "payload_json"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "content_revisions",
+      "field_name": "published_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "content_revisions",
+      "field_name": "revision"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "content_section_items",
+      "field_name": "content_item_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "content_section_items",
+      "field_name": "content_kind"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "content_section_items",
+      "field_name": "location_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "content_section_items",
+      "field_name": "section_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "content_section_items",
+      "field_name": "tenant_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "content_section_items",
+      "field_name": "updated_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "content_sections",
+      "field_name": "id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "content_sections",
+      "field_name": "location_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "content_sections",
+      "field_name": "name"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "content_sections",
+      "field_name": "setting_key"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "content_sections",
+      "field_name": "settings_content_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "content_sections",
+      "field_name": "settings_kind"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "content_sections",
+      "field_name": "slug"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "content_sections",
+      "field_name": "tenant_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "content_sections",
+      "field_name": "updated_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "editorial_entity_links",
+      "field_name": "activity_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "editorial_entity_links",
+      "field_name": "amenity_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "editorial_entity_links",
+      "field_name": "building_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "editorial_entity_links",
+      "field_name": "content_item_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "editorial_entity_links",
+      "field_name": "copy_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "editorial_entity_links",
+      "field_name": "event_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "editorial_entity_links",
+      "field_name": "extra_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "editorial_entity_links",
+      "field_name": "group_location_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "editorial_entity_links",
+      "field_name": "icon_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "editorial_entity_links",
+      "field_name": "kind"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "editorial_entity_links",
+      "field_name": "location_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "editorial_entity_links",
+      "field_name": "outlet_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "editorial_entity_links",
+      "field_name": "policy_definition_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "editorial_entity_links",
+      "field_name": "rate_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "editorial_entity_links",
+      "field_name": "rate_theme_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "editorial_entity_links",
+      "field_name": "room_type_group_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "editorial_entity_links",
+      "field_name": "room_type_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "editorial_entity_links",
+      "field_name": "setting_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "editorial_entity_links",
+      "field_name": "tenant_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "editorial_entity_links",
+      "field_name": "updated_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "editorial_entity_links",
+      "field_name": "upgrade_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "email_captures",
+      "field_name": "contact_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "email_captures",
+      "field_name": "created_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "email_captures",
+      "field_name": "id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "email_captures",
+      "field_name": "session_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "email_captures",
+      "field_name": "source"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "email_captures",
+      "field_name": "tenant_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "event_recurrence_weekdays",
+      "field_name": "event_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "event_recurrence_weekdays",
+      "field_name": "tenant_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "event_recurrence_weekdays",
+      "field_name": "updated_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "event_recurrence_weekdays",
+      "field_name": "weekday"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "events",
+      "field_name": "adults_only_21"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "events",
+      "field_name": "capacity"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "events",
+      "field_name": "created_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "events",
+      "field_name": "display_flag"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "events",
+      "field_name": "ends_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "events",
+      "field_name": "id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "events",
+      "field_name": "location_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "events",
+      "field_name": "long_description"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "events",
+      "field_name": "onsite_location_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "events",
+      "field_name": "read_more_url"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "events",
+      "field_name": "recurrence_end_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "events",
+      "field_name": "recurrence_type"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "events",
+      "field_name": "repeat_every"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "events",
+      "field_name": "short_description"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "events",
+      "field_name": "slug"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "events",
+      "field_name": "starts_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "events",
+      "field_name": "status"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "events",
+      "field_name": "tenant_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "events",
+      "field_name": "time_zone"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "events",
+      "field_name": "title"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "events",
+      "field_name": "updated_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "events",
+      "field_name": "venue_building_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "events",
+      "field_name": "venue_name"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "events",
+      "field_name": "venue_outlet_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "events",
+      "field_name": "venue_type"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "extras",
+      "field_name": "created_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "extras",
+      "field_name": "enable_quantity"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "extras",
+      "field_name": "icon_media_asset_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "extras",
+      "field_name": "id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "extras",
+      "field_name": "item_name"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "extras",
+      "field_name": "long_description"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "extras",
+      "field_name": "mews_product_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "extras",
+      "field_name": "name"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "extras",
+      "field_name": "quantity_cap"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "extras",
+      "field_name": "short_description"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "extras",
+      "field_name": "slug"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "extras",
+      "field_name": "sort_order"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "extras",
+      "field_name": "status"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "extras",
+      "field_name": "tenant_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "extras",
+      "field_name": "updated_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "guest_consent_events",
+      "field_name": "contact_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "guest_consent_events",
+      "field_name": "decision"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "guest_consent_events",
+      "field_name": "expires_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "guest_consent_events",
+      "field_name": "id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "guest_consent_events",
+      "field_name": "notice_version"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "guest_consent_events",
+      "field_name": "occurred_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "guest_consent_events",
+      "field_name": "purpose"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "guest_consent_events",
+      "field_name": "session_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "guest_consent_events",
+      "field_name": "source"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "guest_consent_events",
+      "field_name": "tenant_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "guest_contacts",
+      "field_name": "created_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "guest_contacts",
+      "field_name": "email_ciphertext"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "guest_contacts",
+      "field_name": "email_hmac"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "guest_contacts",
+      "field_name": "email_nonce"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "guest_contacts",
+      "field_name": "encryption_key_version"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "guest_contacts",
+      "field_name": "expires_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "guest_contacts",
+      "field_name": "hmac_key_version"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "guest_contacts",
+      "field_name": "id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "guest_contacts",
+      "field_name": "tenant_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "guest_contacts",
+      "field_name": "updated_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "guest_contacts",
+      "field_name": "verified_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "guest_email_deliveries",
+      "field_name": "attempts"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "guest_email_deliveries",
+      "field_name": "campaign_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "guest_email_deliveries",
+      "field_name": "cart_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "guest_email_deliveries",
+      "field_name": "contact_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "guest_email_deliveries",
+      "field_name": "expires_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "guest_email_deliveries",
+      "field_name": "id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "guest_email_deliveries",
+      "field_name": "idempotency_key"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "guest_email_deliveries",
+      "field_name": "match_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "guest_email_deliveries",
+      "field_name": "provider_message_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "guest_email_deliveries",
+      "field_name": "scheduled_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "guest_email_deliveries",
+      "field_name": "sent_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "guest_email_deliveries",
+      "field_name": "status"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "guest_email_deliveries",
+      "field_name": "tenant_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "guest_email_deliveries",
+      "field_name": "updated_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "guest_sessions",
+      "field_name": "anonymous_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "guest_sessions",
+      "field_name": "contact_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "guest_sessions",
+      "field_name": "created_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "guest_sessions",
+      "field_name": "expires_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "guest_sessions",
+      "field_name": "id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "guest_sessions",
+      "field_name": "location_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "guest_sessions",
+      "field_name": "tenant_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "guest_sessions",
+      "field_name": "updated_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "icon_locations",
+      "field_name": "icon_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "icon_locations",
+      "field_name": "location_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "icon_locations",
+      "field_name": "tenant_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "icon_locations",
+      "field_name": "updated_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "icons",
+      "field_name": "category"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "icons",
+      "field_name": "created_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "icons",
+      "field_name": "id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "icons",
+      "field_name": "is_global"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "icons",
+      "field_name": "name"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "icons",
+      "field_name": "normalized_svg_hash"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "icons",
+      "field_name": "slug"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "icons",
+      "field_name": "status"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "icons",
+      "field_name": "svg_content"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "icons",
+      "field_name": "svg_hash"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "icons",
+      "field_name": "tenant_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "icons",
+      "field_name": "updated_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "icons",
+      "field_name": "view_box"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "location_extras",
+      "field_name": "extra_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "location_extras",
+      "field_name": "location_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "location_extras",
+      "field_name": "tenant_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "location_extras",
+      "field_name": "updated_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "locations",
+      "field_name": "accessibility"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "locations",
+      "field_name": "address_line_1"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "locations",
+      "field_name": "address_line_2"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "locations",
+      "field_name": "city"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "locations",
+      "field_name": "country_code"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "locations",
+      "field_name": "created_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "locations",
+      "field_name": "facebook"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "locations",
+      "field_name": "front_desk_operations_emails"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "locations",
+      "field_name": "full_name"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "locations",
+      "field_name": "general_email"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "locations",
+      "field_name": "google_maps_url"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "locations",
+      "field_name": "id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "locations",
+      "field_name": "instagram"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "locations",
+      "field_name": "instagram_handle"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "locations",
+      "field_name": "location_details"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "locations",
+      "field_name": "long_description"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "locations",
+      "field_name": "mews_hotel_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "locations",
+      "field_name": "name"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "locations",
+      "field_name": "postal_code"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "locations",
+      "field_name": "primary_phone"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "locations",
+      "field_name": "privacy_policy"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "locations",
+      "field_name": "reservations_email"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "locations",
+      "field_name": "sales_email"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "locations",
+      "field_name": "short_description"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "locations",
+      "field_name": "short_name"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "locations",
+      "field_name": "slug"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "locations",
+      "field_name": "state"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "locations",
+      "field_name": "status"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "locations",
+      "field_name": "tenant_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "locations",
+      "field_name": "terms_conditions"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "locations",
+      "field_name": "time_zone"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "locations",
+      "field_name": "tripadvisor_url"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "locations",
+      "field_name": "updated_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "locations",
+      "field_name": "website"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "locations",
+      "field_name": "youtube"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "match_feature_amenities",
+      "field_name": "amenity_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "match_feature_amenities",
+      "field_name": "feature_key"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "match_feature_amenities",
+      "field_name": "tenant_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "match_feature_amenities",
+      "field_name": "updated_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "media_aliases",
+      "field_name": "alias_type"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "media_aliases",
+      "field_name": "alias_value"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "media_aliases",
+      "field_name": "created_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "media_aliases",
+      "field_name": "id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "media_aliases",
+      "field_name": "media_asset_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "media_aliases",
+      "field_name": "tenant_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "media_aliases",
+      "field_name": "updated_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "media_assets",
+      "field_name": "alt_text"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "media_assets",
+      "field_name": "attribution"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "media_assets",
+      "field_name": "caption"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "media_assets",
+      "field_name": "created_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "media_assets",
+      "field_name": "current_version_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "media_assets",
+      "field_name": "description"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "media_assets",
+      "field_name": "id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "media_assets",
+      "field_name": "kind"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "media_assets",
+      "field_name": "location_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "media_assets",
+      "field_name": "original_filename"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "media_assets",
+      "field_name": "status"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "media_assets",
+      "field_name": "tags"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "media_assets",
+      "field_name": "tenant_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "media_assets",
+      "field_name": "updated_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "media_placements",
+      "field_name": "activity_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "media_placements",
+      "field_name": "alt_text_override"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "media_placements",
+      "field_name": "amenity_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "media_placements",
+      "field_name": "building_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "media_placements",
+      "field_name": "caption_override"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "media_placements",
+      "field_name": "content_item_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "media_placements",
+      "field_name": "created_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "media_placements",
+      "field_name": "description_override"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "media_placements",
+      "field_name": "display_order"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "media_placements",
+      "field_name": "event_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "media_placements",
+      "field_name": "excluded"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "media_placements",
+      "field_name": "extra_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "media_placements",
+      "field_name": "group_location_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "media_placements",
+      "field_name": "id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "media_placements",
+      "field_name": "location_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "media_placements",
+      "field_name": "media_asset_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "media_placements",
+      "field_name": "outlet_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "media_placements",
+      "field_name": "placement_type"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "media_placements",
+      "field_name": "policy_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "media_placements",
+      "field_name": "rate_card_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "media_placements",
+      "field_name": "room_type_group_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "media_placements",
+      "field_name": "room_type_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "media_placements",
+      "field_name": "target_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "media_placements",
+      "field_name": "target_scope_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "media_placements",
+      "field_name": "target_table"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "media_placements",
+      "field_name": "tenant_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "media_placements",
+      "field_name": "updated_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "media_placements",
+      "field_name": "upgrade_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "media_revisions",
+      "field_name": "action"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "media_revisions",
+      "field_name": "actor"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "media_revisions",
+      "field_name": "created_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "media_revisions",
+      "field_name": "from_version_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "media_revisions",
+      "field_name": "id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "media_revisions",
+      "field_name": "media_asset_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "media_revisions",
+      "field_name": "metadata_json"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "media_revisions",
+      "field_name": "note"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "media_revisions",
+      "field_name": "target_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "media_revisions",
+      "field_name": "target_table"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "media_revisions",
+      "field_name": "tenant_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "media_revisions",
+      "field_name": "to_version_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "media_versions",
+      "field_name": "byte_size"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "media_versions",
+      "field_name": "created_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "media_versions",
+      "field_name": "delivery_provider"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "media_versions",
+      "field_name": "exif_orientation"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "media_versions",
+      "field_name": "file_facts_created_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "media_versions",
+      "field_name": "height"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "media_versions",
+      "field_name": "id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "media_versions",
+      "field_name": "media_asset_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "media_versions",
+      "field_name": "mime_type"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "media_versions",
+      "field_name": "phash"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "media_versions",
+      "field_name": "provider_file_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "media_versions",
+      "field_name": "provider_version"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "media_versions",
+      "field_name": "sha256"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "media_versions",
+      "field_name": "source_external_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "media_versions",
+      "field_name": "source_system"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "media_versions",
+      "field_name": "source_url"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "media_versions",
+      "field_name": "tenant_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "media_versions",
+      "field_name": "updated_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "media_versions",
+      "field_name": "version"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "media_versions",
+      "field_name": "width"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "mews_reference_sync",
+      "field_name": "location_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "mews_reference_sync",
+      "field_name": "reconciled_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "mews_reference_sync",
+      "field_name": "reference_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "mews_reference_sync",
+      "field_name": "reference_name"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "mews_reference_sync",
+      "field_name": "reference_type"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "mews_reference_sync",
+      "field_name": "source_updated_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "mews_reference_sync",
+      "field_name": "status"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "mews_reference_sync",
+      "field_name": "synced_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "mews_reference_sync",
+      "field_name": "tenant_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "mews_reference_sync",
+      "field_name": "updated_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "outlets",
+      "field_name": "address_line_1"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "outlets",
+      "field_name": "address_line_2"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "outlets",
+      "field_name": "city"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "outlets",
+      "field_name": "created_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "outlets",
+      "field_name": "email"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "outlets",
+      "field_name": "facebook"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "outlets",
+      "field_name": "google_maps_url"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "outlets",
+      "field_name": "hours_of_operation"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "outlets",
+      "field_name": "id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "outlets",
+      "field_name": "image_media_asset_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "outlets",
+      "field_name": "instagram"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "outlets",
+      "field_name": "location_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "outlets",
+      "field_name": "long_description"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "outlets",
+      "field_name": "name"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "outlets",
+      "field_name": "outlet_name"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "outlets",
+      "field_name": "outlet_type_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "outlets",
+      "field_name": "phone"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "outlets",
+      "field_name": "postal_code"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "outlets",
+      "field_name": "reservations_url"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "outlets",
+      "field_name": "short_description"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "outlets",
+      "field_name": "short_name"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "outlets",
+      "field_name": "slug"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "outlets",
+      "field_name": "state"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "outlets",
+      "field_name": "status"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "outlets",
+      "field_name": "tenant_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "outlets",
+      "field_name": "updated_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "outlets",
+      "field_name": "website"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "outlets",
+      "field_name": "yelp"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "photo_hotspot_deletions",
+      "field_name": "created_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "photo_hotspot_deletions",
+      "field_name": "mapping_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "photo_hotspot_deletions",
+      "field_name": "media_asset_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "photo_hotspot_deletions",
+      "field_name": "note"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "photo_hotspot_deletions",
+      "field_name": "snapshot_json"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "photo_hotspot_deletions",
+      "field_name": "tenant_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "photo_hotspot_drafts",
+      "field_name": "mapping_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "photo_hotspot_drafts",
+      "field_name": "media_asset_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "photo_hotspot_drafts",
+      "field_name": "snapshot_json"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "photo_hotspot_drafts",
+      "field_name": "tenant_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "photo_hotspot_drafts",
+      "field_name": "updated_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "photo_hotspot_mapping_revisions",
+      "field_name": "action"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "photo_hotspot_mapping_revisions",
+      "field_name": "actor"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "photo_hotspot_mapping_revisions",
+      "field_name": "created_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "photo_hotspot_mapping_revisions",
+      "field_name": "from_version_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "photo_hotspot_mapping_revisions",
+      "field_name": "id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "photo_hotspot_mapping_revisions",
+      "field_name": "mapping_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "photo_hotspot_mapping_revisions",
+      "field_name": "media_asset_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "photo_hotspot_mapping_revisions",
+      "field_name": "note"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "photo_hotspot_mapping_revisions",
+      "field_name": "snapshot_json"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "photo_hotspot_mapping_revisions",
+      "field_name": "tenant_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "photo_hotspot_mapping_revisions",
+      "field_name": "to_version_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "photo_hotspot_mappings",
+      "field_name": "amenity_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "photo_hotspot_mappings",
+      "field_name": "created_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "photo_hotspot_mappings",
+      "field_name": "crop_height"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "photo_hotspot_mappings",
+      "field_name": "crop_left"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "photo_hotspot_mappings",
+      "field_name": "crop_top"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "photo_hotspot_mappings",
+      "field_name": "crop_width"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "photo_hotspot_mappings",
+      "field_name": "derived_from"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "photo_hotspot_mappings",
+      "field_name": "display_order"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "photo_hotspot_mappings",
+      "field_name": "duplicate_of"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "photo_hotspot_mappings",
+      "field_name": "exif_orientation"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "photo_hotspot_mappings",
+      "field_name": "id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "photo_hotspot_mappings",
+      "field_name": "media_asset_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "photo_hotspot_mappings",
+      "field_name": "placement_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "photo_hotspot_mappings",
+      "field_name": "review_reason"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "photo_hotspot_mappings",
+      "field_name": "review_state"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "photo_hotspot_mappings",
+      "field_name": "source_height"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "photo_hotspot_mappings",
+      "field_name": "source_version_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "photo_hotspot_mappings",
+      "field_name": "source_width"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "photo_hotspot_mappings",
+      "field_name": "source_x"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "photo_hotspot_mappings",
+      "field_name": "source_y"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "photo_hotspot_mappings",
+      "field_name": "status"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "photo_hotspot_mappings",
+      "field_name": "tenant_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "photo_hotspot_mappings",
+      "field_name": "updated_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "policies",
+      "field_name": "active"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "policies",
+      "field_name": "availability_scope"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "policies",
+      "field_name": "benefit_body"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "policies",
+      "field_name": "benefit_headline"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "policies",
+      "field_name": "cancellation_full_forfeit_timeline_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "policies",
+      "field_name": "cancellation_full_forfeit_window"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "policies",
+      "field_name": "cancellation_penalty_timeline_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "policies",
+      "field_name": "cancellation_penalty_window"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "policies",
+      "field_name": "created_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "policies",
+      "field_name": "full_name"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "policies",
+      "field_name": "icon_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "policies",
+      "field_name": "id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "policies",
+      "field_name": "image_name"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "policies",
+      "field_name": "image_path"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "policies",
+      "field_name": "long_description"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "policies",
+      "field_name": "marketing_headline"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "policies",
+      "field_name": "marketing_subheadline"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "policies",
+      "field_name": "name"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "policies",
+      "field_name": "short_description"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "policies",
+      "field_name": "short_name"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "policies",
+      "field_name": "slug"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "policies",
+      "field_name": "sort_order"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "policies",
+      "field_name": "tenant_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "policies",
+      "field_name": "type_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "policies",
+      "field_name": "updated_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "policy_assignments",
+      "field_name": "booking_end_date"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "policy_assignments",
+      "field_name": "booking_end_time"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "policy_assignments",
+      "field_name": "booking_start_date"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "policy_assignments",
+      "field_name": "booking_start_time"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "policy_assignments",
+      "field_name": "created_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "policy_assignments",
+      "field_name": "display_order"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "policy_assignments",
+      "field_name": "enabled"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "policy_assignments",
+      "field_name": "id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "policy_assignments",
+      "field_name": "is_global"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "policy_assignments",
+      "field_name": "location_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "policy_assignments",
+      "field_name": "member_only"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "policy_assignments",
+      "field_name": "override_priority"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "policy_assignments",
+      "field_name": "policy_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "policy_assignments",
+      "field_name": "policy_type_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "policy_assignments",
+      "field_name": "rate_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "policy_assignments",
+      "field_name": "room_type_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "policy_assignments",
+      "field_name": "stay_end_date"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "policy_assignments",
+      "field_name": "stay_end_time"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "policy_assignments",
+      "field_name": "stay_start_date"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "policy_assignments",
+      "field_name": "stay_start_time"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "policy_assignments",
+      "field_name": "tenant_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "policy_assignments",
+      "field_name": "updated_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "policy_availability_locations",
+      "field_name": "enabled"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "policy_availability_locations",
+      "field_name": "location_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "policy_availability_locations",
+      "field_name": "policy_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "policy_availability_locations",
+      "field_name": "tenant_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "policy_availability_locations",
+      "field_name": "updated_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "published_snapshots",
+      "field_name": "checksum"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "published_snapshots",
+      "field_name": "collection"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "published_snapshots",
+      "field_name": "created_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "published_snapshots",
+      "field_name": "item_count"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "published_snapshots",
+      "field_name": "location_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "published_snapshots",
+      "field_name": "payload_json"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "published_snapshots",
+      "field_name": "property_scope_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "published_snapshots",
+      "field_name": "tenant_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "published_snapshots",
+      "field_name": "version"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "rate_cards",
+      "field_name": "compact_card_path"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "rate_cards",
+      "field_name": "created_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "rate_cards",
+      "field_name": "cta_label"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "rate_cards",
+      "field_name": "default_card"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "rate_cards",
+      "field_name": "description"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "rate_cards",
+      "field_name": "desktop_overlay_position_code"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "rate_cards",
+      "field_name": "eyebrow"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "rate_cards",
+      "field_name": "full_card_path"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "rate_cards",
+      "field_name": "headline"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "rate_cards",
+      "field_name": "horizontal_card_path"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "rate_cards",
+      "field_name": "is_default_theme"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "rate_cards",
+      "field_name": "mobile_overlay_position_code"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "rate_cards",
+      "field_name": "rate_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "rate_cards",
+      "field_name": "tenant_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "rate_cards",
+      "field_name": "theme_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "rate_cards",
+      "field_name": "updated_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "rates",
+      "field_name": "created_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "rates",
+      "field_name": "ends_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "rates",
+      "field_name": "id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "rates",
+      "field_name": "location_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "rates",
+      "field_name": "long_description"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "rates",
+      "field_name": "member_only"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "rates",
+      "field_name": "miles_from_center"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "rates",
+      "field_name": "name"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "rates",
+      "field_name": "postal_code"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "rates",
+      "field_name": "promo_code"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "rates",
+      "field_name": "rate_access_code"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "rates",
+      "field_name": "rate_product_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "rates",
+      "field_name": "slug"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "rates",
+      "field_name": "sort_order"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "rates",
+      "field_name": "starts_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "rates",
+      "field_name": "status"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "rates",
+      "field_name": "tenant_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "rates",
+      "field_name": "updated_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "recovery_campaigns",
+      "field_name": "created_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "recovery_campaigns",
+      "field_name": "id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "recovery_campaigns",
+      "field_name": "purpose"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "recovery_campaigns",
+      "field_name": "status"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "recovery_campaigns",
+      "field_name": "template_key"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "recovery_campaigns",
+      "field_name": "tenant_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "recovery_campaigns",
+      "field_name": "updated_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_amenity_feature_categories",
+      "field_name": "active"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_amenity_feature_categories",
+      "field_name": "code"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_amenity_feature_categories",
+      "field_name": "description"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_amenity_feature_categories",
+      "field_name": "is_system_owned"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_amenity_feature_categories",
+      "field_name": "name"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_amenity_feature_categories",
+      "field_name": "sort_order"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_amenity_feature_categories",
+      "field_name": "tenant_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_amenity_feature_categories",
+      "field_name": "updated_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_amenity_feature_types",
+      "field_name": "active"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_amenity_feature_types",
+      "field_name": "code"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_amenity_feature_types",
+      "field_name": "examples"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_amenity_feature_types",
+      "field_name": "help_description"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_amenity_feature_types",
+      "field_name": "is_system_owned"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_amenity_feature_types",
+      "field_name": "name"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_amenity_feature_types",
+      "field_name": "sort_order"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_amenity_feature_types",
+      "field_name": "tenant_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_amenity_feature_types",
+      "field_name": "updated_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_bed_configurations",
+      "field_name": "active"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_bed_configurations",
+      "field_name": "code"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_bed_configurations",
+      "field_name": "created_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_bed_configurations",
+      "field_name": "description"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_bed_configurations",
+      "field_name": "is_system_owned"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_bed_configurations",
+      "field_name": "name"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_bed_configurations",
+      "field_name": "sort_order"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_bed_configurations",
+      "field_name": "source_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_bed_configurations",
+      "field_name": "source_system"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_bed_configurations",
+      "field_name": "tenant_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_bed_configurations",
+      "field_name": "updated_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_bed_types",
+      "field_name": "active"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_bed_types",
+      "field_name": "code"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_bed_types",
+      "field_name": "description"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_bed_types",
+      "field_name": "is_system_owned"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_bed_types",
+      "field_name": "name"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_bed_types",
+      "field_name": "sort_order"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_bed_types",
+      "field_name": "tenant_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_bed_types",
+      "field_name": "updated_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_colors",
+      "field_name": "active"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_colors",
+      "field_name": "code"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_colors",
+      "field_name": "hex_value"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_colors",
+      "field_name": "is_system_owned"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_colors",
+      "field_name": "name"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_colors",
+      "field_name": "sort_order"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_colors",
+      "field_name": "tenant_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_colors",
+      "field_name": "updated_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_font_pairs",
+      "field_name": "code"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_font_pairs",
+      "field_name": "is_system_owned"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_font_pairs",
+      "field_name": "name"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_font_pairs",
+      "field_name": "primary_font_code"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_font_pairs",
+      "field_name": "secondary_font_code"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_font_pairs",
+      "field_name": "tenant_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_font_pairs",
+      "field_name": "updated_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_fonts",
+      "field_name": "active"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_fonts",
+      "field_name": "code"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_fonts",
+      "field_name": "css_family"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_fonts",
+      "field_name": "fallback_font_code"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_fonts",
+      "field_name": "file_path"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_fonts",
+      "field_name": "is_system_owned"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_fonts",
+      "field_name": "name"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_fonts",
+      "field_name": "source_uri"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_fonts",
+      "field_name": "tenant_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_fonts",
+      "field_name": "updated_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_geo_rule_regions",
+      "field_name": "mode"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_geo_rule_regions",
+      "field_name": "rate_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_geo_rule_regions",
+      "field_name": "region_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_geo_rule_regions",
+      "field_name": "tenant_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_geo_rule_regions",
+      "field_name": "updated_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_geo_rules",
+      "field_name": "mode"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_geo_rules",
+      "field_name": "rate_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_geo_rules",
+      "field_name": "tenant_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_geo_rules",
+      "field_name": "updated_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_match_features",
+      "field_name": "code"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_match_features",
+      "field_name": "evaluation_mode"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_match_features",
+      "field_name": "is_system_owned"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_match_features",
+      "field_name": "name"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_match_features",
+      "field_name": "tenant_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_match_features",
+      "field_name": "updated_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_match_interests",
+      "field_name": "code"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_match_interests",
+      "field_name": "is_system_owned"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_match_interests",
+      "field_name": "name"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_match_interests",
+      "field_name": "scoring_basis"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_match_interests",
+      "field_name": "sort_order"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_match_interests",
+      "field_name": "tenant_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_match_interests",
+      "field_name": "updated_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_outlet_types",
+      "field_name": "active"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_outlet_types",
+      "field_name": "code"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_outlet_types",
+      "field_name": "help_description"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_outlet_types",
+      "field_name": "is_system_owned"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_outlet_types",
+      "field_name": "name"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_outlet_types",
+      "field_name": "sort_order"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_outlet_types",
+      "field_name": "tenant_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_outlet_types",
+      "field_name": "updated_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_review_sources",
+      "field_name": "code"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_review_sources",
+      "field_name": "is_system_owned"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_review_sources",
+      "field_name": "name"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_review_sources",
+      "field_name": "sort_order"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_review_sources",
+      "field_name": "tenant_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_review_sources",
+      "field_name": "updated_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_room_classes",
+      "field_name": "code"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_room_classes",
+      "field_name": "is_system_owned"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_room_classes",
+      "field_name": "name"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_room_classes",
+      "field_name": "sort_order"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_room_classes",
+      "field_name": "tenant_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_room_classes",
+      "field_name": "updated_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_themes",
+      "field_name": "accent_color_code"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_themes",
+      "field_name": "border_style_code"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_themes",
+      "field_name": "button_color_code"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_themes",
+      "field_name": "button_style_code"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_themes",
+      "field_name": "code"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_themes",
+      "field_name": "created_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_themes",
+      "field_name": "font_pair_code"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_themes",
+      "field_name": "is_system_owned"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_themes",
+      "field_name": "name"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_themes",
+      "field_name": "slug_name"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_themes",
+      "field_name": "tenant_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_themes",
+      "field_name": "text_color_code"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "ref_themes",
+      "field_name": "updated_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "reviews",
+      "field_name": "created_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "reviews",
+      "field_name": "id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "reviews",
+      "field_name": "location_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "reviews",
+      "field_name": "review"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "reviews",
+      "field_name": "review_date"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "reviews",
+      "field_name": "review_source"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "reviews",
+      "field_name": "review_url"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "reviews",
+      "field_name": "reviewer_name_or_handle"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "reviews",
+      "field_name": "room_type_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "reviews",
+      "field_name": "status"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "reviews",
+      "field_name": "tenant_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "reviews",
+      "field_name": "updated_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "room_components",
+      "field_name": "component_room_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "room_components",
+      "field_name": "location_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "room_components",
+      "field_name": "room_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "room_components",
+      "field_name": "tenant_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "room_components",
+      "field_name": "updated_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "room_match_features",
+      "field_name": "feature_key"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "room_match_features",
+      "field_name": "room_type_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "room_match_features",
+      "field_name": "tenant_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "room_match_features",
+      "field_name": "updated_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "room_match_features",
+      "field_name": "verified"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "room_match_interest_scores",
+      "field_name": "interest_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "room_match_interest_scores",
+      "field_name": "match_reason"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "room_match_interest_scores",
+      "field_name": "priority"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "room_match_interest_scores",
+      "field_name": "room_type_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "room_match_interest_scores",
+      "field_name": "score"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "room_match_interest_scores",
+      "field_name": "tenant_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "room_match_interest_scores",
+      "field_name": "updated_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "room_match_party_scores",
+      "field_name": "party_type"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "room_match_party_scores",
+      "field_name": "room_type_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "room_match_party_scores",
+      "field_name": "score"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "room_match_party_scores",
+      "field_name": "tenant_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "room_match_party_scores",
+      "field_name": "updated_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "room_match_profiles",
+      "field_name": "age_policy"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "room_match_profiles",
+      "field_name": "card_description"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "room_match_profiles",
+      "field_name": "card_tagline"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "room_match_profiles",
+      "field_name": "dog_policy"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "room_match_profiles",
+      "field_name": "profile_key"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "room_match_profiles",
+      "field_name": "room_type_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "room_match_profiles",
+      "field_name": "tenant_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "room_match_profiles",
+      "field_name": "updated_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "room_type_amenities",
+      "field_name": "amenity_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "room_type_amenities",
+      "field_name": "display_order"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "room_type_amenities",
+      "field_name": "excluded"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "room_type_amenities",
+      "field_name": "room_type_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "room_type_amenities",
+      "field_name": "tenant_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "room_type_amenities",
+      "field_name": "updated_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "room_type_bed_types",
+      "field_name": "bed_type_code"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "room_type_bed_types",
+      "field_name": "quantity"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "room_type_bed_types",
+      "field_name": "room_type_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "room_type_bed_types",
+      "field_name": "sort_order"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "room_type_bed_types",
+      "field_name": "tenant_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "room_type_bed_types",
+      "field_name": "updated_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "room_type_groups",
+      "field_name": "core_proximity"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "room_type_groups",
+      "field_name": "created_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "room_type_groups",
+      "field_name": "distance_from_lodge_feet"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "room_type_groups",
+      "field_name": "id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "room_type_groups",
+      "field_name": "location_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "room_type_groups",
+      "field_name": "long_description"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "room_type_groups",
+      "field_name": "name"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "room_type_groups",
+      "field_name": "privacy_level"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "room_type_groups",
+      "field_name": "section_status"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "room_type_groups",
+      "field_name": "short_description"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "room_type_groups",
+      "field_name": "slug"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "room_type_groups",
+      "field_name": "sort_order"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "room_type_groups",
+      "field_name": "status"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "room_type_groups",
+      "field_name": "subheadline"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "room_type_groups",
+      "field_name": "tenant_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "room_type_groups",
+      "field_name": "updated_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "room_type_name_aliases",
+      "field_name": "alias"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "room_type_name_aliases",
+      "field_name": "room_type_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "room_type_name_aliases",
+      "field_name": "tenant_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "room_type_name_aliases",
+      "field_name": "updated_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "room_types",
+      "field_name": "active"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "room_types",
+      "field_name": "bed_configuration_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "room_types",
+      "field_name": "benefit_statement"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "room_types",
+      "field_name": "building_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "room_types",
+      "field_name": "component_room"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "room_types",
+      "field_name": "created_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "room_types",
+      "field_name": "full_name"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "room_types",
+      "field_name": "id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "room_types",
+      "field_name": "is_room"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "room_types",
+      "field_name": "is_suite"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "room_types",
+      "field_name": "location_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "room_types",
+      "field_name": "long_description"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "room_types",
+      "field_name": "mews_room_category_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "room_types",
+      "field_name": "name"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "room_types",
+      "field_name": "name_split_2"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "room_types",
+      "field_name": "number_of_bedrooms"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "room_types",
+      "field_name": "number_of_beds"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "room_types",
+      "field_name": "number_of_units"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "room_types",
+      "field_name": "room_class_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "room_types",
+      "field_name": "room_type_group_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "room_types",
+      "field_name": "short_description"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "room_types",
+      "field_name": "short_name"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "room_types",
+      "field_name": "slug"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "room_types",
+      "field_name": "sort_order"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "room_types",
+      "field_name": "square_feet"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "room_types",
+      "field_name": "square_feet_max"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "room_types",
+      "field_name": "square_feet_min"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "room_types",
+      "field_name": "status"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "room_types",
+      "field_name": "tenant_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "room_types",
+      "field_name": "updated_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "rooms",
+      "field_name": "bed_configuration_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "rooms",
+      "field_name": "created_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "rooms",
+      "field_name": "id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "rooms",
+      "field_name": "inventory_kind"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "rooms",
+      "field_name": "location_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "rooms",
+      "field_name": "mews_resource_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "rooms",
+      "field_name": "name"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "rooms",
+      "field_name": "room_type_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "rooms",
+      "field_name": "tenant_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "rooms",
+      "field_name": "updated_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "saved_match_interests",
+      "field_name": "interest_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "saved_match_interests",
+      "field_name": "match_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "saved_match_interests",
+      "field_name": "position"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "saved_match_interests",
+      "field_name": "tenant_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "saved_match_results",
+      "field_name": "match_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "saved_match_results",
+      "field_name": "match_reason"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "saved_match_results",
+      "field_name": "mews_room_category_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "saved_match_results",
+      "field_name": "rank"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "saved_match_results",
+      "field_name": "tenant_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "saved_match_shares",
+      "field_name": "created_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "saved_match_shares",
+      "field_name": "expires_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "saved_match_shares",
+      "field_name": "id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "saved_match_shares",
+      "field_name": "match_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "saved_match_shares",
+      "field_name": "revoked_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "saved_match_shares",
+      "field_name": "tenant_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "saved_match_shares",
+      "field_name": "token_hash"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "saved_match_shares",
+      "field_name": "updated_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "saved_room_matches",
+      "field_name": "adults"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "saved_room_matches",
+      "field_name": "algorithm_version"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "saved_room_matches",
+      "field_name": "check_in"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "saved_room_matches",
+      "field_name": "check_out"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "saved_room_matches",
+      "field_name": "children"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "saved_room_matches",
+      "field_name": "created_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "saved_room_matches",
+      "field_name": "dog"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "saved_room_matches",
+      "field_name": "expires_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "saved_room_matches",
+      "field_name": "id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "saved_room_matches",
+      "field_name": "location_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "saved_room_matches",
+      "field_name": "party_type"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "saved_room_matches",
+      "field_name": "session_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "saved_room_matches",
+      "field_name": "tenant_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "snapshot_pointers",
+      "field_name": "collection"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "snapshot_pointers",
+      "field_name": "current_version"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "snapshot_pointers",
+      "field_name": "location_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "snapshot_pointers",
+      "field_name": "previous_version"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "snapshot_pointers",
+      "field_name": "tenant_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "snapshot_pointers",
+      "field_name": "updated_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "spaces",
+      "field_name": "building_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "spaces",
+      "field_name": "created_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "spaces",
+      "field_name": "description"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "spaces",
+      "field_name": "id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "spaces",
+      "field_name": "location_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "spaces",
+      "field_name": "mews_resource_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "spaces",
+      "field_name": "name"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "spaces",
+      "field_name": "slug"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "spaces",
+      "field_name": "space_type"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "spaces",
+      "field_name": "status"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "spaces",
+      "field_name": "tenant_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "spaces",
+      "field_name": "updated_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "sys_app_copy",
+      "field_name": "copy_key"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "sys_app_copy",
+      "field_name": "default_icon_path"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "sys_app_copy",
+      "field_name": "default_text"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "sys_app_copy",
+      "field_name": "description"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "sys_app_copy",
+      "field_name": "group_name"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "sys_app_copy",
+      "field_name": "is_global"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "sys_app_copy",
+      "field_name": "portal_name"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "sys_app_copy",
+      "field_name": "sort_order"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "sys_app_copy",
+      "field_name": "updated_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "sys_app_copy",
+      "field_name": "value_type"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "sys_app_settings",
+      "field_name": "default_value"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "sys_app_settings",
+      "field_name": "description"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "sys_app_settings",
+      "field_name": "group_name"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "sys_app_settings",
+      "field_name": "is_global"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "sys_app_settings",
+      "field_name": "portal_name"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "sys_app_settings",
+      "field_name": "setting_key"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "sys_app_settings",
+      "field_name": "updated_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "sys_app_settings",
+      "field_name": "value_type"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "sys_border_styles",
+      "field_name": "code"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "sys_border_styles",
+      "field_name": "name"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "sys_border_styles",
+      "field_name": "sort_order"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "sys_border_styles",
+      "field_name": "updated_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "sys_button_styles",
+      "field_name": "code"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "sys_button_styles",
+      "field_name": "name"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "sys_button_styles",
+      "field_name": "sort_order"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "sys_button_styles",
+      "field_name": "updated_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "sys_geo_regions",
+      "field_name": "code"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "sys_geo_regions",
+      "field_name": "name"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "sys_geo_regions",
+      "field_name": "sort_order"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "sys_geo_regions",
+      "field_name": "updated_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "sys_overlay_positions",
+      "field_name": "code"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "sys_overlay_positions",
+      "field_name": "name"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "sys_overlay_positions",
+      "field_name": "sort_order"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "sys_overlay_positions",
+      "field_name": "updated_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "sys_policy_types",
+      "field_name": "active"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "sys_policy_types",
+      "field_name": "code"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "sys_policy_types",
+      "field_name": "description"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "sys_policy_types",
+      "field_name": "name"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "sys_policy_types",
+      "field_name": "sort_order"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "sys_policy_types",
+      "field_name": "updated_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "sys_schema_fields",
+      "field_name": "description"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "sys_schema_fields",
+      "field_name": "field_name"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "sys_schema_fields",
+      "field_name": "label"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "sys_schema_fields",
+      "field_name": "sort_order"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "sys_schema_fields",
+      "field_name": "table_name"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "sys_schema_fields",
+      "field_name": "tooltip"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "sys_schema_fields",
+      "field_name": "updated_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "sys_schema_tables",
+      "field_name": "description"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "sys_schema_tables",
+      "field_name": "display_name"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "sys_schema_tables",
+      "field_name": "table_name"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "sys_schema_tables",
+      "field_name": "updated_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "sys_time_units",
+      "field_name": "code"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "sys_time_units",
+      "field_name": "name"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "sys_time_units",
+      "field_name": "sort_order"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "sys_time_units",
+      "field_name": "updated_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "sys_websafe_fonts",
+      "field_name": "code"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "sys_websafe_fonts",
+      "field_name": "css_family"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "sys_websafe_fonts",
+      "field_name": "name"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "sys_websafe_fonts",
+      "field_name": "sort_order"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "sys_websafe_fonts",
+      "field_name": "updated_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "tenants",
+      "field_name": "created_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "tenants",
+      "field_name": "id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "tenants",
+      "field_name": "name"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "tenants",
+      "field_name": "slug"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "tenants",
+      "field_name": "updated_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "upgrades",
+      "field_name": "audience_rule"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "upgrades",
+      "field_name": "created_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "upgrades",
+      "field_name": "description"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "upgrades",
+      "field_name": "id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "upgrades",
+      "field_name": "location_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "upgrades",
+      "field_name": "media_asset_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "upgrades",
+      "field_name": "name"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "upgrades",
+      "field_name": "priority"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "upgrades",
+      "field_name": "room_rule"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "upgrades",
+      "field_name": "status"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "upgrades",
+      "field_name": "tenant_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "upgrades",
+      "field_name": "updated_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "user_locations",
+      "field_name": "location_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "user_locations",
+      "field_name": "tenant_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "user_locations",
+      "field_name": "updated_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "user_locations",
+      "field_name": "user_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "users",
+      "field_name": "auth_provider"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "users",
+      "field_name": "created_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "users",
+      "field_name": "display_name"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "users",
+      "field_name": "email"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "users",
+      "field_name": "external_subject"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "users",
+      "field_name": "id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "users",
+      "field_name": "is_global"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "users",
+      "field_name": "last_sign_in_at"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "users",
+      "field_name": "role"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "users",
+      "field_name": "status"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "users",
+      "field_name": "tenant_id"
+    },
+    {
+      "table": "sys_schema_fields",
+      "table_name": "users",
+      "field_name": "updated_at"
+    },
+    {
+      "table": "sys_app_copy",
+      "copy_key": "feature_section.headline_1"
+    },
+    {
+      "table": "sys_app_copy",
+      "copy_key": "feature_section.headline_2"
+    },
+    {
+      "table": "sys_app_copy",
+      "copy_key": "feature_section.headline_3"
+    },
+    {
+      "table": "sys_app_copy",
+      "copy_key": "feature_section.icon_1"
+    },
+    {
+      "table": "sys_app_copy",
+      "copy_key": "feature_section.icon_2"
+    },
+    {
+      "table": "sys_app_copy",
+      "copy_key": "feature_section.icon_3"
+    },
+    {
+      "table": "sys_app_copy",
+      "copy_key": "feature_section.paragraph_1"
+    },
+    {
+      "table": "sys_app_copy",
+      "copy_key": "feature_section.paragraph_2"
+    },
+    {
+      "table": "sys_app_copy",
+      "copy_key": "feature_section.paragraph_3"
+    },
+    {
+      "table": "sys_app_copy",
+      "copy_key": "policy_language.at_time_of_booking"
+    },
+    {
+      "table": "sys_app_copy",
+      "copy_key": "policy_language.at_time_of_booking_subtitle"
+    },
+    {
+      "table": "sys_app_copy",
+      "copy_key": "policy_language.next_due_date"
+    },
+    {
+      "table": "sys_app_copy",
+      "copy_key": "policy_language.next_due_date_subtitle"
+    },
+    {
+      "table": "sys_app_copy",
+      "copy_key": "policy_language.non_refundable_language"
+    },
+    {
+      "table": "sys_app_copy",
+      "copy_key": "policy_language.non_refundable_language_subtitle"
+    },
+    {
+      "table": "sys_app_copy",
+      "copy_key": "policy_language.partially_refundable_language"
+    },
+    {
+      "table": "sys_app_copy",
+      "copy_key": "policy_language.partially_refundable_language_subtitle"
+    },
+    {
+      "table": "sys_app_copy",
+      "copy_key": "policy_language.refundable_language"
+    },
+    {
+      "table": "sys_app_copy",
+      "copy_key": "policy_language.refundable_language_subtitle"
+    }
+  ],
+  "pending_seed_definitions": [
+    "ref_amenity_feature_categories",
+    "ref_amenity_feature_types",
+    "ref_bed_configurations",
+    "ref_bed_types",
+    "ref_colors",
+    "ref_font_pairs",
+    "ref_fonts",
+    "ref_match_features",
+    "ref_match_interests",
+    "ref_outlet_types",
+    "ref_review_sources",
+    "ref_room_classes",
+    "ref_themes"
+  ],
+  "deferred_tenant_seeds": [],
+  "issues": [
+    {
+      "code": "seed_definition_pending",
+      "table": "ref_amenity_feature_categories",
+      "detail": "Seed requirement, visibility or exact records still need owner review.",
+      "severity": "warning"
+    },
+    {
+      "code": "seed_definition_pending",
+      "table": "ref_amenity_feature_types",
+      "detail": "Seed requirement, visibility or exact records still need owner review.",
+      "severity": "warning"
+    },
+    {
+      "code": "seed_definition_pending",
+      "table": "ref_bed_configurations",
+      "detail": "Seed requirement, visibility or exact records still need owner review.",
+      "severity": "warning"
+    },
+    {
+      "code": "seed_definition_pending",
+      "table": "ref_bed_types",
+      "detail": "Seed requirement, visibility or exact records still need owner review.",
+      "severity": "warning"
+    },
+    {
+      "code": "seed_definition_pending",
+      "table": "ref_colors",
+      "detail": "Seed requirement, visibility or exact records still need owner review.",
+      "severity": "warning"
+    },
+    {
+      "code": "seed_definition_pending",
+      "table": "ref_font_pairs",
+      "detail": "Seed requirement, visibility or exact records still need owner review.",
+      "severity": "warning"
+    },
+    {
+      "code": "seed_definition_pending",
+      "table": "ref_fonts",
+      "detail": "Seed requirement, visibility or exact records still need owner review.",
+      "severity": "warning"
+    },
+    {
+      "code": "seed_definition_pending",
+      "table": "ref_match_features",
+      "detail": "Seed requirement, visibility or exact records still need owner review.",
+      "severity": "warning"
+    },
+    {
+      "code": "seed_definition_pending",
+      "table": "ref_match_interests",
+      "detail": "Seed requirement, visibility or exact records still need owner review.",
+      "severity": "warning"
+    },
+    {
+      "code": "seed_definition_pending",
+      "table": "ref_outlet_types",
+      "detail": "Seed requirement, visibility or exact records still need owner review.",
+      "severity": "warning"
+    },
+    {
+      "code": "seed_definition_pending",
+      "table": "ref_review_sources",
+      "detail": "Seed requirement, visibility or exact records still need owner review.",
+      "severity": "warning"
+    },
+    {
+      "code": "seed_definition_pending",
+      "table": "ref_room_classes",
+      "detail": "Seed requirement, visibility or exact records still need owner review.",
+      "severity": "warning"
+    },
+    {
+      "code": "seed_definition_pending",
+      "table": "ref_themes",
+      "detail": "Seed requirement, visibility or exact records still need owner review.",
+      "severity": "warning"
+    }
+  ],
+  "ok": true
+}

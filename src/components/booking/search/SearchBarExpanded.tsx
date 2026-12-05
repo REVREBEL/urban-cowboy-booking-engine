@@ -1,6 +1,7 @@
 import React, { useLayoutEffect, useRef, useState } from "react";
 import { SearchButton, type SearchButtonVariant } from "./SearchButton";
 import { SearchBarPromoDropdown } from "./SearchBarPromoDropdown";
+import { DateSearchDropdown } from "./DateSearchDropdown";
 
 export type SearchBarExpandedVariant = "circle" | "square";
 export type ActiveDropdownSection = "property" | "dates" | "guests" | "promo" | null;
@@ -35,14 +36,14 @@ export interface SearchBarExpandedProps {
   className?: string;
 }
 
-function injectPromoTriggerRef(
+function injectDropdownTriggerRef(
   node: React.ReactNode,
   triggerRef: React.RefObject<HTMLElement | null>,
 ): React.ReactNode {
   return React.Children.map(node, (child) => {
     if (!React.isValidElement(child)) return child;
 
-    if (child.type === SearchBarPromoDropdown) {
+    if (child.type === SearchBarPromoDropdown || child.type === DateSearchDropdown) {
       return React.cloneElement(
         child as React.ReactElement<{
           triggerRef?: React.RefObject<HTMLElement | null>;
@@ -57,7 +58,7 @@ function injectPromoTriggerRef(
     return React.cloneElement(
       element,
       undefined,
-      injectPromoTriggerRef(element.props.children, triggerRef),
+      injectDropdownTriggerRef(element.props.children, triggerRef),
     );
   });
 }
@@ -216,15 +217,8 @@ export const SearchBarExpanded: React.FC<SearchBarExpandedProps> = ({
             ? { maxHeight: availableAbove }
             : undefined}
         >
-          {currentActiveSection === "promo"
-            ? injectPromoTriggerRef(dropdownSlot, promoTriggerRef)
-            : React.isValidElement(dropdownSlot) && currentActiveSection === "dates"
-              ? React.cloneElement(
-                  dropdownSlot as React.ReactElement<{
-                    triggerRef?: React.RefObject<HTMLElement | null>;
-                  }>,
-                  { triggerRef: datesTriggerRef },
-                )
+          {currentActiveSection === "promo" || currentActiveSection === "dates"
+            ? injectDropdownTriggerRef(dropdownSlot, currentActiveSection === "dates" ? datesTriggerRef : promoTriggerRef)
               : dropdownSlot}
         </div>
       )}

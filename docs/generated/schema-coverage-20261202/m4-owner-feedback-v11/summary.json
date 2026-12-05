@@ -1,0 +1,22 @@
+{
+  "index": 376,
+  "table": 103,
+  "view": 15,
+  "trigger": 0,
+  "columns": 1054,
+  "foreign_keys": 224,
+  "system_tables": 11,
+  "global_system_owned_records": 1214,
+  "system_copy_definitions": 19,
+  "system_setting_definitions": 9,
+  "global_setting_definitions": 5,
+  "location_setting_definitions": 4,
+  "pending_tenant_seed_sets": 13,
+  "seed_audit_status": "pass_with_pending_review",
+  "targeted_checks": 12,
+  "previous_columns": 1053,
+  "source_fields": 322,
+  "additional_policy_language_headers": 21,
+  "instagram_headers": 19,
+  "historical_instagram_posts": 20
+}

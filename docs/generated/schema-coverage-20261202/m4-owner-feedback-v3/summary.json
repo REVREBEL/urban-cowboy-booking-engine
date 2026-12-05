@@ -1,0 +1,71 @@
+{
+  "index": 355,
+  "table": 98,
+  "view": 10,
+  "trigger": 0,
+  "columns": 1015,
+  "foreign_keys": 218,
+  "previous_columns": 959,
+  "reference_keys_renamed": {
+    "ref_themes": "id",
+    "ref_amenity_feature_categories": "id",
+    "ref_amenity_feature_types": "id",
+    "ref_bed_configurations": "id",
+    "ref_geo_regions": "id",
+    "ref_match_features": "feature_key",
+    "ref_match_interests": "id",
+    "ref_outlet_types": "id",
+    "ref_policy_types": "id",
+    "ref_review_sources": "id",
+    "ref_room_classes": "id",
+    "ref_time_units": "id"
+  },
+  "index_actions": {
+    "partial": 13,
+    "remove": 18
+  },
+  "default_theme_unique_index": "uq_rates_default_theme",
+  "master_reference_tables": [
+    "ref_amenity_feature_categories",
+    "ref_amenity_feature_types",
+    "ref_bed_configurations",
+    "ref_bed_types",
+    "ref_border_styles",
+    "ref_button_styles",
+    "ref_colors",
+    "ref_font_pairs",
+    "ref_fonts",
+    "ref_geo_regions",
+    "ref_match_features",
+    "ref_match_interests",
+    "ref_outlet_types",
+    "ref_overlay_positions",
+    "ref_policy_types",
+    "ref_review_sources",
+    "ref_room_classes",
+    "ref_themes",
+    "ref_time_units"
+  ],
+  "system_owned_columns": 19,
+  "reference_assignment_exceptions": [
+    "ref_geo_rule_regions",
+    "ref_geo_rules"
+  ],
+  "mutable_tables": 86,
+  "immutable_exemptions": 12,
+  "reference_seed_registry": {
+    "manifest": "seeds/reference-data-manifest.json",
+    "master_reference_tables": 19,
+    "complete_seed_tables": 6,
+    "pending_seed_tables": 13,
+    "required_but_pending_tables": [],
+    "reference_assignment_exceptions": [
+      "ref_geo_rules",
+      "ref_geo_rule_regions"
+    ],
+    "global_system_owned_records": 15,
+    "tenant_seed_records_per_tenant": 3,
+    "audit_status": "pass_with_pending_review",
+    "tenant_seed_records_deferred": 3
+  }
+}

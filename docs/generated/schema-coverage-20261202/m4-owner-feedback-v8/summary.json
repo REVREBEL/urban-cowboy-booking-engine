@@ -1,0 +1,20 @@
+{
+  "index": 369,
+  "table": 102,
+  "view": 15,
+  "trigger": 0,
+  "columns": 1035,
+  "foreign_keys": 221,
+  "system_tables": 11,
+  "global_system_owned_records": 1194,
+  "system_copy_definitions": 19,
+  "system_setting_definitions": 9,
+  "global_setting_definitions": 5,
+  "location_setting_definitions": 4,
+  "pending_tenant_seed_sets": 13,
+  "seed_audit_status": "pass_with_pending_review",
+  "targeted_checks": 40,
+  "previous_columns": 1034,
+  "source_fields": 322,
+  "additional_policy_language_headers": 21
+}

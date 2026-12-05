@@ -1,0 +1,32 @@
+[
+  {
+    "table": "content_items",
+    "removed": "idx_content_items_tenant_kind",
+    "covering_index": "idx_content_items_scope_kind_status_updated",
+    "reason": "same ordered key prefix; unique constraint retained"
+  },
+  {
+    "table": "content_revisions",
+    "removed": "idx_content_revisions_item",
+    "covering_index": "idx_content_revisions_content_item_id_id",
+    "reason": "same ordered key prefix; unique constraint retained"
+  },
+  {
+    "table": "media_placements",
+    "removed": "idx_media_placements_asset",
+    "covering_index": "sqlite_autoindex_media_placements_3",
+    "reason": "same ordered key prefix; unique constraint retained"
+  },
+  {
+    "table": "photo_hotspot_deletions",
+    "removed": "idx_photo_hotspot_deletions_tenant_asset",
+    "covering_index": "idx_photo_hotspot_deletions_tenant_id_media_asset_id_mapping_id",
+    "reason": "same ordered key prefix; unique constraint retained"
+  },
+  {
+    "table": "photo_hotspot_drafts",
+    "removed": "idx_photo_hotspot_drafts_tenant_asset",
+    "covering_index": "idx_photo_hotspot_drafts_tenant_id_media_asset_id_mapping_id",
+    "reason": "same ordered key prefix; unique constraint retained"
+  }
+]
