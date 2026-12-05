@@ -109,6 +109,7 @@ for t,cs in sorted(after.items()):
         if t in ('sys_app_copy','app_copy','app_copy_locations') and k=='value_type':definition='Copy field kind: text or icon. Composite foreign keys preserve the system definition type.'
         if t=='sys_app_copy' and k=='default_icon_path':definition='Bundled application fallback icon path for an icon definition; not a tenant icon ID.'
         if t=='app_copy_locations' and k=='icon_id':definition='Property-selected icon from the same tenant registry; resolve only active icons available to the property.'
+        if t=='users' and k=='avatar_asset_id':definition='Optional same-tenant media asset for the user profile avatar; resolve its current version through the media registry. User avatars require private account-scoped delivery and image validation in the write layer.'
         if t=='ref_fonts' and k=='file_path':definition='Nullable stable managed upload object key: fonts/{tenant_id}/{file_id}.{ext}. The application resolves delivery and verifies tenant ownership.'
         if t=='ref_fonts' and k=='source_uri' and valid('ref_fonts','file_path'):definition='External HTTPS font URL or bundled font asset path; uploaded font object keys belong in file_path.'
         elif t=='ref_fonts' and k=='source_uri':definition='Nullable font locator: external HTTPS URL, bundled asset path or managed uploaded font object key; resolve at delivery.'

@@ -1,5 +1,5 @@
 {
-  "version": 7,
+  "version": 8,
   "description": "Canonical system catalogs and tenant-owned reference seed sets.",
   "ownership": {
     "column": "is_system_owned",
@@ -1108,7 +1108,7 @@
         }
       ],
       "purpose": "Global table descriptions and labels.",
-      "source_evidence": "Generated from v10 schema catalog.",
+      "source_evidence": "Generated from v11 schema catalog.",
       "review_note": "Entire table is system-owned."
     },
     {
@@ -9501,11 +9501,19 @@
         },
         {
           "table_name": "users",
+          "field_name": "avatar_asset_id",
+          "label": "Avatar Asset Id",
+          "description": "Optional same-tenant media asset for the user profile avatar; resolve its current version through the media registry. User avatars require private account-scoped delivery and image validation in the write layer.",
+          "tooltip": null,
+          "sort_order": 70
+        },
+        {
+          "table_name": "users",
           "field_name": "role",
           "label": "Role",
           "description": "Administrative role/capability classification.",
           "tooltip": null,
-          "sort_order": 70
+          "sort_order": 80
         },
         {
           "table_name": "users",
@@ -9513,7 +9521,7 @@
           "label": "Status",
           "description": "Lifecycle state as constrained in this table; independent of active/visibility flags.",
           "tooltip": null,
-          "sort_order": 80
+          "sort_order": 90
         },
         {
           "table_name": "users",
@@ -9521,7 +9529,7 @@
           "label": "Is Global",
           "description": "Tenant-wide scope; distinct from automatic room inclusion.",
           "tooltip": null,
-          "sort_order": 90
+          "sort_order": 100
         },
         {
           "table_name": "users",
@@ -9529,7 +9537,7 @@
           "label": "Last Sign In At",
           "description": "Last verified administrative sign-in timestamp.",
           "tooltip": null,
-          "sort_order": 100
+          "sort_order": 110
         },
         {
           "table_name": "users",
@@ -9537,7 +9545,7 @@
           "label": "Created At",
           "description": "Record creation timestamp (UTC).",
           "tooltip": null,
-          "sort_order": 110
+          "sort_order": 120
         },
         {
           "table_name": "users",
@@ -9545,11 +9553,11 @@
           "label": "Updated At",
           "description": "Last record modification timestamp (UTC).",
           "tooltip": null,
-          "sort_order": 120
+          "sort_order": 130
         }
       ],
       "purpose": "Global field definitions and UI help.",
-      "source_evidence": "Generated from v10 schema catalog.",
+      "source_evidence": "Generated from v11 schema catalog.",
       "review_note": "Entire table is system-owned."
     },
     {

@@ -5,7 +5,7 @@ from urllib.parse import urlparse
 from audit_reference_seeds import load_manifest,seed_connection,audit_connection
 p=argparse.ArgumentParser();p.add_argument('catalog',type=pathlib.Path);p.add_argument('historical',type=pathlib.Path);a=p.parse_args()
 db=sqlite3.connect(':memory:');db.executescript((a.catalog/'target-schema.sql').read_text());db.execute('PRAGMA foreign_keys=ON')
-m=load_manifest();checks=[]
+m=load_manifest(pathlib.Path(__file__).resolve().parents[2]/"seeds/reference-data-manifest-v7.json");checks=[]
 def eq(label,sql,expected,params=()):
     actual=[tuple(r) for r in db.execute(sql,params)]
     assert actual==expected,(label,actual,expected)

@@ -51,7 +51,7 @@ The [canonical ownership proposal](../generated/schema-coverage-20261202/m4-owne
 - Do not retain `publication_state_source`, `publication_source_snapshot_date` or `publication_updated_at` on `locations` or `room_types`. They are migration/provenance metadata, not canonical property attributes; current state is `status`, and general modification is `updated_at`.
 - Use one strongest scoped FK when overlapping FK paths represent the same relationship. Retention cascades must be tested with actual deletes and all relevant dependents, including session/cart analytics.
 
-See [owner-feedback candidate v10](../generated/schema-coverage-20261202/m4-owner-feedback-v10/README.md) for implementation choices and validation evidence. The two owner-requested names `ref_geo_rules` and `ref_geo_rule_regions` denote rate assignments, not master lookup tables.
+See [owner-feedback candidate v11](../generated/schema-coverage-20261202/m4-owner-feedback-v11/README.md) for implementation choices and validation evidence. The two owner-requested names `ref_geo_rules` and `ref_geo_rule_regions` denote rate assignments, not master lookup tables.
 
 ## DB-06 — System and tenant reference ownership
 
@@ -99,6 +99,10 @@ Eleven `sys_*` catalogs are now established: border styles, button styles, geogr
 - `instagram_posts` is the canonical property-scoped curated feed. Store name, slug, permalink, shortcode, username, media route classification, plain and rich caption, sort order, lifecycle status and publication timestamps as dedicated fields.
 - The hosted Image references a same-tenant media asset; the original Instagram Image URL is distinct source information. Preserve the historical Webflow payload and staged source references as evidence; do not fabricate media asset IDs or conflate an Instagram post route with a specific image format. Enforce property availability and media identity in the canonical write layer.
 - Normalize archived/draft flags to status, preserve source item identity and timestamps during M5 import, and keep CMS-specific collection and locale IDs in the source archive. The existing 20 historical posts are validated against the new table, not imported into the schema-only candidate.
+
+## DB-11 — User profile avatars
+
+- Optional `users.avatar_asset_id` references the same tenant's `media_assets` record and resolves its current version. Clear the reference to remove an avatar. Validate image media type, authorize account-scoped uploads and private delivery, and exclude profile images from public galleries in the canonical application layer.
 
 ## Review gate
 

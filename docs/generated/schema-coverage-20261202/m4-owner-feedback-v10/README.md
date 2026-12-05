@@ -1,3 +1,5 @@
+> **Superseded:** See [M4 owner feedback v11](../m4-owner-feedback-v11/README.md) for user profile avatars.
+
 # M4 — Dedicated Instagram posts
 
 Current review candidate, superseding v9.
