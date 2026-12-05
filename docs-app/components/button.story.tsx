@@ -13,7 +13,7 @@ import { PaletteSpecimen } from "./palette-specimen";
 
 const colors = Object.keys(COLOR_PALETTE) as ButtonColor[];
 const styles: ButtonStyle[] = ["filled", "outline", "transparent"];
-const sizes: ButtonSize[] = ["xsmall", "small", "default", "medium", "large", "xlarge"];
+const sizes: ButtonSize[] = ["xsmall", "small", "default", "medium", "large", "xlarge", "room-card", "room-card-fitted"];
 
 export const buttonStory = defineStory({
   Component: Button,

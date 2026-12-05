@@ -9,6 +9,7 @@ import { cva } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 export type ButtonStyle = "filled" | "outline" | "transparent";
+export type ButtonVariant = ButtonStyle | "translucent";
 export type ControlBorderColor = "background" | "foreground" | "faded";
 export const CONTROL_BORDER_CLASSES: Record<ControlBorderColor, string> = {
   background: "control-border-background",
@@ -44,7 +45,9 @@ export type ButtonSize =
   | "default"
   | "medium"
   | "large"
-  | "xlarge";
+  | "xlarge"
+  | "room-card"
+  | "room-card-fitted";
 
 export type Palette = {
   bg: string;
@@ -142,10 +145,11 @@ export const CONTROL_COLOR_CLASSES: Record<ButtonColor, string> = {
   "paper": "control-color-paper",
 };
 
-const CONTROL_VARIANT_CLASSES: Record<ButtonStyle, string> = {
+const CONTROL_VARIANT_CLASSES: Record<ButtonVariant, string> = {
   filled: "control-filled",
   outline: "control-outline",
   transparent: "control-transparent",
+  translucent: "control-translucent",
 };
 
 export const buttonVariants = cva(
@@ -156,9 +160,12 @@ export const buttonVariants = cva(
         filled: "",
         outline: "",
         transparent: "",
+        translucent: "",
       },
       size: {
         xsmall: "btn-xs",
+        "room-card": "btn-room-card",
+        "room-card-fitted": "btn-room-card-fitted",
         small: "btn-sm",
         default: "btn",
         medium: "btn-md",
@@ -175,6 +182,8 @@ export const buttonVariants = cva(
 
 const ICON_ONLY_SIZE_CLASSES: Record<ButtonSize, string> = {
   xsmall: "size-11 rounded-full p-0",
+  "room-card": "size-11 rounded-full p-0",
+  "room-card-fitted": "size-10 rounded-full p-0",
   small: "size-12 rounded-full p-0",
   default: "size-13 rounded-full p-0",
   medium: "size-14 rounded-full p-0",
@@ -231,7 +240,7 @@ export const ChevronRight: React.FC<{ color?: string; size?: number }> = ({
 
 export interface ButtonProps
   extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "color"> {
-  variant?: ButtonStyle;
+  variant?: ButtonVariant;
   colorScheme?: ButtonColor;
   borderColor?: ControlBorderColor;
   clickable?: boolean;
@@ -327,7 +336,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
           <span className="inline-flex items-center justify-center">{iconNode}</span>
         ) : null}
 
-        {asChild ? (
+        {iconOnly && iconNode ? null : asChild ? (
           <Slottable>{children}</Slottable>
         ) : (
           <span className={iconPosition === "left" && iconNode && !isLoading ? "pr-1" : undefined}>{children}</span>

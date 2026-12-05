@@ -86,12 +86,20 @@ test("site settings preserve Webflow semantics and reject incomplete payloads", 
   assert.deepEqual(siteSettingsFromWebflow(full), {
     productionLayout: "photo", demoLayout: "photo",
     enableDemoEngine: true, enableEventDatesQuickSelection: true, enableFeatureSection: false,
+    multiRoomLayout: "list",
   });
   const incomplete = { ...full } as Record<string, unknown>;
   delete incomplete["enable-demo-engine"];
   assert.equal(siteSettingsFromWebflow(incomplete), null);
   assert.equal(parseSiteSettings({ productionLayout: "card" }), null);
   assert.deepEqual(DEFAULT_SITE_SETTINGS.productionLayout, "card");
+});
+
+test("multi room layout defaults to list for stored payloads without it and keeps fitted when set", () => {
+  const stored = { productionLayout: "card", demoLayout: "card", enableDemoEngine: false, enableEventDatesQuickSelection: false, enableFeatureSection: false };
+  assert.equal(parseSiteSettings(stored)?.multiRoomLayout, "list");
+  assert.equal(parseSiteSettings({ ...stored, multiRoomLayout: "fitted" })?.multiRoomLayout, "fitted");
+  assert.equal(parseSiteSettings({ ...stored, multiRoomLayout: "grid" }), null);
 });
 
 test("published settings load from the seed and parity reports value changes", async () => {

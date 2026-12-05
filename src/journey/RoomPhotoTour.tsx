@@ -26,10 +26,11 @@ const FX_LABEL: Record<string, string> = {
 };
 
 
-export function RoomPhotoTour({ room, cmsHotspots = EMPTY_CMS_HOTSPOTS, cmsHotspotsByRoom = {}, position, count, score, details, onDetails, onChoose, onPrevious, onNext, sideAmenitiesHost, currency = "USD" }: {
+export function RoomPhotoTour({ room, cmsHotspots = EMPTY_CMS_HOTSPOTS, cmsHotspotsByRoom = {}, position, count, score, details, onDetails, onChoose, onPrevious, onNext, sideAmenitiesHost, paginationHost, paginationActive = false, currency = "USD" }: {
   room: JourneyRoom; cmsHotspots?: CmsPhotoHotspotMap; cmsHotspotsByRoom?: CmsPhotoHotspotMapByRoom; position: number; count: number; score?: number;
   details: boolean; onDetails: (open: boolean) => void; onChoose: () => void; currency?: string;
   onPrevious?: () => void; onNext?: () => void; sideAmenitiesHost?: HTMLElement | null;
+  paginationHost?: HTMLElement | null; paginationActive?: boolean;
 }) {
   const section = useRef<HTMLElement>(null);
   const [viewport, carousel] = useEmblaCarousel({
@@ -364,13 +365,20 @@ export function RoomPhotoTour({ room, cmsHotspots = EMPTY_CMS_HOTSPOTS, cmsHotsp
           <PhotoTourArrow direction="right" size={24} chevron /></Button>
       </>}
 
-      <div className="j-photo-pagination" aria-label="Photo selection" style={{ opacity: details ? 0 : 1, pointerEvents: details ? "none" : undefined }}>
+      {(!paginationHost || paginationActive) && (paginationHost ? createPortal(
+        <div className="flex items-center" role="group" aria-label={`Photo selection for ${room.name}`}>
+          {room.images.map((_, index) => <Button key={index} variant="transparent" colorScheme="paper" size="xsmall" iconOnly
+            title={`Photo ${index + 1}`} aria-label={`Show photo ${index + 1} of ${room.name}`} aria-pressed={photo === index}
+            onClick={() => carousel?.scrollTo(index, window.matchMedia("(prefers-reduced-motion: reduce)").matches)}><span aria-hidden="true" className={photo === index ? "block h-2 w-4 rounded-full bg-paper" : "block size-2 rounded-full bg-paper/45"} /></Button>)}
+          <span className="shrink-0 font-number text-xs tabular-nums text-paper/85" aria-live="polite">{photo + 1} / {room.images.length}</span>
+        </div>, paginationHost,
+      ) : <div className="j-photo-pagination" aria-label="Photo selection" style={{ opacity: details ? 0 : 1, pointerEvents: details ? "none" : undefined }}>
         {room.images.map((_, index) => <Button key={index} variant="transparent" colorScheme="paper" size="xsmall" style={{ padding: 0, borderRadius: "50%" }} 
         className="j-tour-control j-photo-dot"
           title={`Photo ${index + 1}`} aria-label={`Show photo ${index + 1} of ${room.name}`} aria-pressed={photo === index}
           onClick={() => carousel?.scrollTo(index, window.matchMedia("(prefers-reduced-motion: reduce)").matches)}><span /></Button>)}
         <span className="font-number text-xs tabular-nums text--paper/85" aria-live="polite">{photo + 1} / {room.images.length}</span>
-      </div>
+      </div>)}
 
       <aside id={`tour-details-${room.id}`} className={`j-tour-details ${details ? 'is-open' : ''}`} inert={!details} aria-hidden={!details} data-tour-panel>
         <div className="j-tour-amenities">

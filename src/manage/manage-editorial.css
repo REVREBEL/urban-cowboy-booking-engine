@@ -1,0 +1,41 @@
+/* Preview-only art direction; both pages share the same reservation journey. */
+.manage-editorial { letter-spacing: 0; }
+.manage-editorial .manage-heading { text-transform: none; letter-spacing: 0; }
+.manage-editorial .manage-panel {
+  border-radius: 0;
+  border-width: 0;
+  background: transparent;
+  padding-inline: 0;
+}
+.manage-editorial .manage-find .manage-panel { padding-block: 0; }
+.manage-editorial .manage-find h1 { font-size: var(--text-3xl); }
+.manage-editorial .manage-find [role="tablist"] {
+  border-radius: 0;
+  background: transparent;
+  border-bottom: 1px solid var(--lake-forest-fade);
+  padding: 0;
+}
+.manage-editorial .manage-find [role="tab"] {
+  border-radius: 0;
+  background: transparent;
+  color: var(--lake-forest);
+  letter-spacing: 0;
+  padding-block: calc(var(--spacing) * 4);
+  border-bottom: 2px solid transparent;
+}
+.manage-editorial .manage-find [aria-selected="true"] { border-bottom-color: var(--lake-forest); }
+.manage-editorial .checkout-field {
+  background: var(--paper);
+  border-color: var(--lake-forest-fade);
+  color: var(--lake-forest);
+}
+.manage-editorial .manage-overview-list > li { padding-inline: 0; }
+.manage-editorial .manage-overview-list > li p:last-child { white-space: normal; overflow-wrap: anywhere; }
+.manage-editorial button { letter-spacing: 0; }
+.manage-editorial .manage-overview-photo { display: none; }
+.manage-editorial .manage-policy { border-radius: 0; background: var(--paper-muted); }
+.manage-editorial .manage-flow > .manage-panel + .manage-panel { border-top: 1px solid var(--lake-forest-fade); }
+/* Mirrors the photo journey header (.j-journey-header): smoke fading to transparent. */
+.manage-editorial .manage-header { background: linear-gradient(to bottom, var(--color-smoke), color-mix(in oklab, var(--color-smoke) 80%, transparent), color-mix(in oklab, var(--color-smoke) 0%, transparent)); }
+.manage-editorial .manage-header.bg-smoke { background: var(--color-smoke); }
+.manage-editorial .manage-header.bg-smoke::after { content: ''; position: absolute; inset: 100% 0 auto; height: 24px; pointer-events: none; background: linear-gradient(to bottom, var(--color-smoke), color-mix(in oklab, var(--color-smoke) 0%, transparent)); }

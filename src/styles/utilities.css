@@ -116,6 +116,16 @@
   padding-inline: 1.05rem;
 }
 
+/* Optical correction for the Brothers label face: its caps sit high in the
+   line box because the face carries descent below the baseline, so a
+   symmetric box reads as text sitting too high. The shared btn-* utilities
+   already compensate with padding-top > padding-bottom; this gives the same
+   lift to controls that set their own height and padding. */
+@utility btn-label-lift {
+  padding-top: 2.25px;
+  padding-bottom: 0;
+}
+
 @utility checkout-field {
   width: 100%;
   border-width: 2px;
@@ -345,4 +355,28 @@
  --icon-fg: var(--secondary-foreground);
  --invert-bg: var(--alpine-linen-muted);
  --invert-fg: var(--smoke-fade);
+}
+
+/* Photo-surface controls: 85% transparent fill while keeping glyphs fully opaque. */
+@utility control-translucent {
+  background-color: color-mix(in srgb, var(--bg) 15%, transparent);
+  color: var(--bg);
+  border: 2px solid var(--selected-control-border);
+  &:hover:not(:disabled):not([data-clickable="false"]) { background-color: color-mix(in srgb, var(--bg) 25%, transparent); }
+  &:focus-visible { outline: 2px solid var(--selected-control-border); outline-offset: 3px; }
+  &:disabled { opacity: 0.6; cursor: not-allowed; }
+}
+
+/* Fixed room-card dimensions are owned by the shared Button size API. */
+@utility btn-room-card {
+  @apply btn-xs;
+  height: calc(var(--spacing) * 11);
+  min-height: calc(var(--spacing) * 11);
+  white-space: nowrap;
+}
+@utility btn-room-card-fitted {
+  @apply btn-xs;
+  height: calc(var(--spacing) * 10);
+  min-height: calc(var(--spacing) * 10);
+  white-space: nowrap;
 }

@@ -20,6 +20,20 @@ import type {
 import { photoGalleryForRoom, studioEditorialRoomTypeId, type PhotoSource } from "@/data/photoGalleries";
 import type { Feature, MatchProfile } from "../journey/data";
 import { money as formatMoney } from "@/lib/format";
+import { MultiRoomViewList } from "@/components/rooms/RoomTypeList";
+import { MultiRoomViewListItem } from "@/components/rooms/MultiRoomViewListItem";
+import { MultiRoomViewBuilding } from "@/components/rooms/MultiRoomViewBuilding";
+import { MultiRoomViewFittedGrid } from "@/components/rooms/MultiRoomViewFittedGrid";
+import { ROOM_GRID_FRAME } from "@/components/rooms/roomGridFrame";
+import { fetchPublishedSiteSettings } from "@/lib/siteSettingsClient";
+import type { MultiRoomLayout } from "@/types/site-settings";
+import { ROOM_TYPE_GROUPS } from "@/data/roomTypeGroups";
+import { ROOM_TYPE_GROUP_PRESENTATION } from "@/data/roomTypeGroupPresentation";
+import { RoomDetailModal } from "@/components/rooms/RoomDetailModal";
+import { toStudioRoom } from "@/data/roomDetails";
+import type { SearchCriteria } from "@/types";
+import type { RoomTypeCmsReviewMap } from "@/types/room-type-cms";
+import { groupedRoomLayout, roomViewLabel, roomViewOptions, roomToolbarSize, ROOM_TOOLBAR_WIDE_BREAKPOINT, type RoomView } from "./roomView";
 
 const label = "font-label text-[11px] uppercase tracking-[0.22em]";
 const money = (n: number) => formatMoney(n, "USD", { decimals: 0 });
@@ -75,13 +89,35 @@ function useHorizontalFilterStrip(itemsKey: string) {
 }
 
 
-export function PhotoRooms({ profile, rooms, imageBaseUrl, galleries, cmsAmenities = {}, cmsHotspots = {}, cmsHotspotsByRoom = {}, photoSource = "webflow", studioCatalog = false, children, onChoose, onEditJournal, onChangeDates }: { profile: MatchProfile | null; rooms: ShapedRoom[]; imageBaseUrl: string; galleries: RoomTypeCmsGalleryMap; cmsAmenities?: RoomTypeCmsAmenityMap; cmsHotspots?: CmsPhotoHotspotMap; cmsHotspotsByRoom?: CmsPhotoHotspotMapByRoom; photoSource?: PhotoSource; studioCatalog?: boolean; guests: number; children: number; onChoose: (r: ShapedRoom) => void; onEditJournal: () => void; onChangeDates: () => void }) {
+export function PhotoRooms({ profile, rooms, imageBaseUrl, galleries, cmsAmenities = {}, cmsHotspots = {}, cmsHotspotsByRoom = {}, photoSource = "webflow", studioCatalog = false, criteria, reviews = {}, children, onChoose, onEditJournal, onChangeDates }: { profile: MatchProfile | null; rooms: ShapedRoom[]; imageBaseUrl: string; galleries: RoomTypeCmsGalleryMap; cmsAmenities?: RoomTypeCmsAmenityMap; cmsHotspots?: CmsPhotoHotspotMap; cmsHotspotsByRoom?: CmsPhotoHotspotMapByRoom; photoSource?: PhotoSource; studioCatalog?: boolean; criteria: SearchCriteria; reviews?: RoomTypeCmsReviewMap; guests: number; children: number; onChoose: (r: ShapedRoom) => void; onEditJournal: () => void; onChangeDates: () => void }) {
   const [building, setBuilding] = useState<string>("all");
   const [features, setFeatures] = useState<Feature[]>([]);
   const [sort, setSort] = useState<Sort>("price-asc");
-  const [view, setView] = useState<"spreads" | "index">(studioCatalog ? "index" : "spreads");
+  const [toolbarSize, setToolbarSize] = useState<"small" | "xsmall">("xsmall");
+  useEffect(() => {
+    const media = window.matchMedia(`(min-width: ${ROOM_TOOLBAR_WIDE_BREAKPOINT}px)`);
+    const update = () => setToolbarSize(roomToolbarSize(window.innerWidth));
+    update();
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
+  const [view, setView] = useState<RoomView>(studioCatalog ? "index" : "spreads");
+  // Development and the existing studio catalog expose both production layouts.
+  // Published guest pages retain the Settings-selected Multi Room View.
+  const compareLayouts = import.meta.env.DEV || studioCatalog;
+  const viewOptions = roomViewOptions(compareLayouts);
+  const [multiRoomLayout, setMultiRoomLayout] = useState<MultiRoomLayout>("list");
+  const activeGroupedLayout = groupedRoomLayout(view, multiRoomLayout, compareLayouts);
+  useEffect(() => {
+    const controller = new AbortController();
+    void fetchPublishedSiteSettings(controller.signal).then((r) => { if (r) setMultiRoomLayout(r.settings.multiRoomLayout); });
+    return () => controller.abort();
+  }, []);
   const [detail, setDetail] = useState<string | null>(null);
+  const [multiRoomDetail, setMultiRoomDetail] = useState<ShapedRoom | null>(null);
   const [sideAmenitiesHost, setSideAmenitiesHost] = useState<HTMLDivElement | null>(null);
+  const [photoPaginationHost, setPhotoPaginationHost] = useState<HTMLDivElement | null>(null);
+  const [activePhotoRoom, setActivePhotoRoom] = useState<string | null>(null);
   const roomStage = useRef<HTMLElement>(null);
 
   useEffect(() => {
@@ -147,6 +183,33 @@ export function PhotoRooms({ profile, rooms, imageBaseUrl, galleries, cmsAmeniti
       s === "match" ? c.score - a.score : s === "price-asc" ? a.room.basePrice - c.room.basePrice : s === "price-desc" ? c.room.basePrice - a.room.basePrice : c.room.squareFeet - a.room.squareFeet,
     );
   const list = filterRooms(building, features, sort);
+  const photoRoomIds = list.map((item) => item.room.id).join("|");
+  useEffect(() => {
+    if (view !== "spreads") return;
+    let frame = 0;
+    const update = () => {
+      const sections = photoRoomIds.split("|").map((id) => document.getElementById(`tour-${id}`))
+        .filter((node): node is HTMLElement => Boolean(node));
+      const first = sections[0];
+      if (!first) { setActivePhotoRoom(null); return; }
+      const offset = Number.parseFloat(getComputedStyle(first).scrollMarginTop) || 0;
+      const closest = sections.reduce((best, node) =>
+        Math.abs(node.getBoundingClientRect().top - offset) < Math.abs(best.getBoundingClientRect().top - offset) ? node : best, first);
+      setActivePhotoRoom(closest.id.slice(5));
+    };
+    const schedule = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(update);
+    };
+    schedule();
+    window.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("resize", schedule);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", schedule);
+      window.removeEventListener("resize", schedule);
+    };
+  }, [photoRoomIds, view]);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [draft, setDraft] = useState({ building, features, sort, view });
   const openSheet = () => { setDraft({ building, features, sort, view }); setSheetOpen(true); };
@@ -252,7 +315,8 @@ export function PhotoRooms({ profile, rooms, imageBaseUrl, galleries, cmsAmeniti
   return (
     <section ref={roomStage} className={`j-room-stage pb-24 ${detail ? "is-details-open" : ""}`}>
       {/* Floating filter overlay */}
-      <div ref={filterOverlay} className="j-room-filters sticky top-16 z-30 mx-auto max-w-[1600px] px-3 pt-2 sm:px-6">
+      <div ref={filterOverlay} className="j-room-filters sticky top-16 z-30 w-full pt-2">
+        <div className={ROOM_GRID_FRAME}>
         <div ref={setSideAmenitiesHost} className="j-side-focus-amenities-host" data-tour-panel />
         <div className="flex items-center gap-2 rounded-2xl bg-smoke/85 p-2 backdrop-blur-md sm:hidden">
           <Button type="button" variant="outline" colorScheme="paper" size="xsmall" onClick={openSheet} aria-haspopup="dialog" aria-expanded={sheetOpen}
@@ -261,7 +325,7 @@ export function PhotoRooms({ profile, rooms, imageBaseUrl, galleries, cmsAmeniti
             {activeFilters > 0 && <Pill colorScheme="alpine-linen" size="small" style={{ minWidth: "20px", height: "20px", padding: "0 4px" }}>{activeFilters}</Pill>}
           </Button>
           <p className="min-w-0 flex-1 truncate text-right text-xs text-paper/75">
-            {building === "all" ? "All buildings" : building} · {view === "spreads" ? "Photo View" : "Multi Room View"}
+            {building === "all" ? "All buildings" : building} · {roomViewLabel(view)}
           </p>
         </div>
         {sheetOpen && (
@@ -301,9 +365,9 @@ export function PhotoRooms({ profile, rooms, imageBaseUrl, galleries, cmsAmeniti
               </div>
               <p className={`${label} mt-5 text-foreground/60`}>View</p>
               <div className="mt-2 grid grid-cols-2 gap-2">
-                {(["spreads", "index"] as const).map((v) => (
+                {viewOptions.map((v) => (
                   <Button key={v} type="button" variant={draft.view === v ? "filled" : "outline"} colorScheme="lake-forest" size="xsmall" aria-pressed={draft.view === v} onClick={() => setDraft({ ...draft, view: v })}
-                    className="w-full">{v === "spreads" ? "Photo View" : "Multi Room View"}</Button>
+                    className="w-full">{roomViewLabel(v)}</Button>
                 ))}
               </div>
               <div className="mt-6 flex gap-3">
@@ -315,35 +379,35 @@ export function PhotoRooms({ profile, rooms, imageBaseUrl, galleries, cmsAmeniti
             </div>
           </div>
         )}
-        <div className={`j-photo-filter-desktop hidden rounded-2xl bg-smoke/85 py-2 backdrop-blur-md transition-opacity sm:block ${detail ? "pointer-events-none opacity-0" : ""}`}>
-          <div className="j-photo-filter-pair">
+        <div className={`j-photo-filter-desktop hidden rounded-2xl bg-smoke/85 py-2 backdrop-blur-md transition-opacity sm:block min-[1440px]:flex min-[1440px]:items-center min-[1440px]:gap-3 ${detail ? "pointer-events-none opacity-0" : ""}`}>
+          <div className="j-photo-filter-pair min-w-0 min-[1440px]:flex-1">
             <div role="group" aria-label="Buildings" className="j-photo-filter-segment">
-              <Button type="button" variant="transparent" colorScheme="paper" size="xsmall"
+              <Button type="button" variant="transparent" colorScheme="paper" size={toolbarSize}
                 aria-label="Scroll buildings left" aria-controls="photo-building-options"
                 disabled={!buildingStrip.edges.left} onClick={() => buildingStrip.scroll(-1)}
-                className={`j-photo-filter-nav ${!buildingStrip.edges.left ? "is-hidden" : ""}`} style={{ width: 30, height: 30, padding: 0 }}>
+                className={`j-photo-filter-nav ${!buildingStrip.edges.left ? "is-hidden" : ""}`} iconOnly>
                 <PhotoTourArrow direction="left" size={16} chevron />
               </Button>
               <div id="photo-building-options" ref={buildingStrip.ref} onScroll={buildingStrip.update}
                 className="j-photo-filter-strip no-scrollbar flex min-w-0 flex-1 gap-1 overflow-x-auto">
                 {buildings.map((b) => (
-                  <PillButton key={b} type="button" pressed={building === b} variant={building === b ? "filled" : "transparent"} colorScheme="paper" size="xsmall" onClick={() => setBuilding(b)} className="shrink-0">
+                  <PillButton key={b} type="button" pressed={building === b} variant={building === b ? "filled" : "transparent"} colorScheme="paper" size={toolbarSize} onClick={() => setBuilding(b)} className="shrink-0">
                     {b === "all" ? "All buildings" : b}
                   </PillButton>
                 ))}
               </div>
-              <Button type="button" variant="transparent" colorScheme="paper" size="xsmall"
+              <Button type="button" variant="transparent" colorScheme="paper" size={toolbarSize}
                 aria-label="Scroll buildings right" aria-controls="photo-building-options"
                 disabled={!buildingStrip.edges.right} onClick={() => buildingStrip.scroll(1)}
-                className={`j-photo-filter-nav ${!buildingStrip.edges.right ? "is-hidden" : ""}`} style={{ width: 30, height: 30, padding: 0 }}>
+                className={`j-photo-filter-nav ${!buildingStrip.edges.right ? "is-hidden" : ""}`} iconOnly>
                 <PhotoTourArrow direction="right" size={16} chevron />
               </Button>
             </div>
             <div role="group" aria-label="Features" className="j-photo-filter-segment">
-              <Button type="button" variant="transparent" colorScheme="paper" size="xsmall"
+              <Button type="button" variant="transparent" colorScheme="paper" size={toolbarSize}
                 aria-label="Scroll features left" aria-controls="photo-feature-options"
                 disabled={!featureStrip.edges.left} onClick={() => featureStrip.scroll(-1)}
-                className={`j-photo-filter-nav ${!featureStrip.edges.left ? "is-hidden" : ""}`} style={{ width: 30, height: 30, padding: 0 }}>
+                className={`j-photo-filter-nav ${!featureStrip.edges.left ? "is-hidden" : ""}`} iconOnly>
                 <PhotoTourArrow direction="left" size={16} chevron />
               </Button>
               <div id="photo-feature-options" ref={featureStrip.ref} onScroll={featureStrip.update}
@@ -351,45 +415,49 @@ export function PhotoRooms({ profile, rooms, imageBaseUrl, galleries, cmsAmeniti
                 {(["indoor-tub", "outdoor-tub", "fireplace", "gather"] as Feature[]).map((f) => {
                   const on = features.includes(f);
                   return (
-                    <PillButton key={f} type="button" pressed={on} variant={on ? "filled" : "outline"} colorScheme={on ? "alpine-linen" : "paper"} size="xsmall" onClick={() => setFeatures(on ? features.filter((x) => x !== f) : [...features, f])} className="shrink-0">
+                    <PillButton key={f} type="button" pressed={on} variant={on ? "filled" : "outline"} colorScheme={on ? "alpine-linen" : "paper"} size={toolbarSize} onClick={() => setFeatures(on ? features.filter((x) => x !== f) : [...features, f])} className="shrink-0">
                       {FEATURE_LABEL[f]}
                     </PillButton>
                   );
                 })}
               </div>
-              <Button type="button" variant="transparent" colorScheme="paper" size="xsmall"
+              <Button type="button" variant="transparent" colorScheme="paper" size={toolbarSize}
                 aria-label="Scroll features right" aria-controls="photo-feature-options"
                 disabled={!featureStrip.edges.right} onClick={() => featureStrip.scroll(1)}
-                className={`j-photo-filter-nav ${!featureStrip.edges.right ? "is-hidden" : ""}`} style={{ width: 30, height: 30, padding: 0 }}>
+                className={`j-photo-filter-nav ${!featureStrip.edges.right ? "is-hidden" : ""}`} iconOnly>
                 <PhotoTourArrow direction="right" size={16} chevron />
               </Button>
             </div>
           </div>
-          <div className="mt-2 flex flex-wrap items-center justify-end gap-2 border-t border-paper/15 pt-2">
-            <Button type="button" variant="transparent" colorScheme="paper" size="xsmall"
+          <div className="j-photo-filter-actions mt-2 flex flex-wrap items-center justify-end gap-2 border-t border-paper/15 pt-2 min-[1440px]:mt-0 min-[1440px]:shrink-0 min-[1440px]:flex-nowrap min-[1440px]:border-t-0 min-[1440px]:pt-0">
+            <PillButton type="button" variant={sort === "price-desc" ? "filled" : "transparent"} colorScheme="paper" size={toolbarSize}
               aria-label={sort === "price-desc" ? "Sort price low to high" : "Sort price high to low"}
               aria-pressed={sort === "price-desc"}
               onClick={() => setSort((current) => current === "price-desc" ? "price-asc" : "price-desc")}
-              className={`j-price-sort-toggle ${sort === "price-desc" ? "is-descending" : ""}`}>
+              >
               <span className="j-price-sort-toggle-label" key={sort === "price-desc" ? "high" : "low"}>
                 {sort === "price-desc" ? "Price: high to low" : "Price: low to high"}
               </span>
-            </Button>
+            </PillButton>
             <div role="group" aria-label="View" className="inline-flex items-center rounded-full bg-paper/10 p-1">
-              {(["spreads", "index"] as const).map((v) => (
-                <PillButton key={v} type="button" pressed={view === v} variant={view === v ? "filled" : "transparent"} colorScheme="paper" size="xsmall" textCase="title" onClick={() => setView(v)}>
-                  {v === "spreads" ? "Photo View" : "Multi Room View"}
+              {viewOptions.map((v) => (
+                <PillButton key={v} type="button" pressed={view === v} variant={view === v ? "filled" : "transparent"} colorScheme="paper" size={toolbarSize} textCase="title" onClick={() => setView(v)}>
+                  {roomViewLabel(v)}
                 </PillButton>
               ))}
             </div>
           </div>
         </div>
-        <p className={`mt-2 px-2 text-sm text-paper/70 transition-opacity ${detail ? "pointer-events-none opacity-0" : ""}`}>
+        <div className={`mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 px-2 text-sm text-paper/70 transition-opacity ${detail ? "pointer-events-none opacity-0" : ""}`}>
+        <p>
           {list.length} room types{hidden ? ` · ${hidden} excluded by availability or guest eligibility` : ""} ·{" "}
           <Button type="button" onClick={onEditJournal} variant="transparent" colorScheme="paper" size="xsmall" className="underline underline-offset-4" style={{padding:0}}>
             {profile ? "Edit my journal" : "Help me choose"}
           </Button>
         </p>
+        <div ref={setPhotoPaginationHost} className="flex min-w-0 items-center" />
+        </div>
+        </div>
       </div>
 
       {list.length === 0 && (
@@ -405,31 +473,103 @@ export function PhotoRooms({ profile, rooms, imageBaseUrl, galleries, cmsAmeniti
             <RoomPhotoTour key={m.room.id} room={m.room} cmsHotspots={cmsHotspots} cmsHotspotsByRoom={cmsHotspotsByRoom} position={i} count={list.length}
               currency={m.source.rates[0]?.currency ?? "USD"}
               details={detail === m.room.id} sideAmenitiesHost={sideAmenitiesHost}
+              paginationHost={photoPaginationHost} paginationActive={activePhotoRoom === m.room.id}
               onDetails={(open) => setDetail(open ? m.room.id : null)} onChoose={() => onChoose(m.source)}
               onPrevious={i > 0 ? () => visitRoom(i - 1) : undefined}
               onNext={i < list.length - 1 ? () => visitRoom(i + 1) : undefined} />
           ))}
         </div>
+      ) : activeGroupedLayout === "fitted" ? (
+        <div className="mt-6 sm:mt-0 sm:pt-[var(--j-room-top)]">
+          <MultiRoomViewFittedGrid
+            buildings={[...new Set(list.map((m) => m.room.building))].map((buildingName) => {
+              const group = ROOM_TYPE_GROUPS.find((candidate) => candidate.name === buildingName);
+              const presentation = group ? ROOM_TYPE_GROUP_PRESENTATION[group.key] : null;
+              return {
+                id: buildingName,
+                buildingName,
+                roomTypes: list.filter((m) => m.room.building === buildingName).map((m) => ({
+                  id: m.room.id,
+                  buildingName: m.room.building,
+                  roomTypeName: m.room.name,
+                  numberOfBeds: m.room.bedType,
+                  price: money(m.room.basePrice),
+                  priceCaption: "From · per night",
+                  roomTypeImage: (
+                    <img src={m.room.images[0]} alt={m.room.name} loading="lazy" decoding="async"
+                      className="absolute inset-0 block size-full max-w-none object-cover" />
+                  ),
+                  onSelect: () => onChoose(m.source),
+                  onOpenDetails: () => setMultiRoomDetail(m.source),
+                })),
+                buildingSectionSlot: (
+                  <MultiRoomViewBuilding layout="StackedCenter" displayBuildingIcon={false} buildingName={buildingName}
+                    buildingDescription={presentation?.paragraphs.join(" ") ?? "Additional room types available for your selected dates."}
+                    buildingTagline={presentation?.callout ?? presentation?.headline ?? ""} />
+                ),
+              };
+            })}
+          />
+        </div>
       ) : (
-        <ul className="mx-auto mt-6 grid max-w-[1600px] gap-x-4 gap-y-8 px-5 sm:grid-cols-2 sm:px-8 lg:grid-cols-3 xl:grid-cols-4">
-          {list.map((m) => (
-            <li key={m.room.id}>
-              <Button type="button" onClick={() => { setView("spreads"); setDetail(m.room.id); window.setTimeout(() => document.getElementById(`tour-${m.room.id}`)?.scrollIntoView({ block: "start" }), 0); }} variant="transparent" colorScheme="paper" size="xsmall" className="group block w-full text-left" style={{padding:0,display:"block",width:"100%",textAlign:"left",fontWeight:400}}>
-                <img src={m.room.images[0]} alt="" className="aspect-3/2 w-full rounded-lg bg-smoke object-contain transition group-hover:opacity-90" loading="lazy" />
-                <div className="mt-3 flex items-baseline justify-between gap-3">
-                  <h3 className="min-w-0 truncate font-heading text-xl leading-none">{m.room.name}</h3>
-                  <span className="shrink-0 tabular-nums">{money(m.room.basePrice)}</span>
-                </div>
-                <p className="text-sm text-paper/70">
-                  {m.room.building} · {m.room.bedType}{profile ? ` · ${profile.mustHaves.filter(feature => m.room.features.includes(feature)).length} features matched` : ""}
-                </p>
-              </Button>
-            </li>
-          ))}
-        </ul>
+        <div className="mt-6 sm:mt-0 sm:pt-[var(--j-room-top)]">
+          <MultiRoomViewList
+            buildingRoomCounts={[...new Set(list.map((m) => m.room.building))].map((buildingName) => list.filter((m) => m.room.building === buildingName).length)}
+            buildingGroups={[...new Set(list.map((m) => m.room.building))].map((buildingName) => {
+              const buildingRooms = list.filter((m) => m.room.building === buildingName);
+              const group = ROOM_TYPE_GROUPS.find((candidate) => candidate.name === buildingName);
+              const presentation = group ? ROOM_TYPE_GROUP_PRESENTATION[group.key] : null;
+
+              return (
+                <MultiRoomViewListItem
+                  key={buildingName}
+                  layout={buildingRooms.length === 1 ? "CompactRow" : "Row"}
+                  roomTypes={buildingRooms.map((m) => ({
+                    id: m.room.id,
+                    buildingName: m.room.building,
+                    roomTypeName: m.room.name,
+                    numberOfBeds: m.room.bedType,
+                    price: money(m.room.basePrice),
+                    priceCaption: "From · per night",
+                    roomTypeImage: (
+                      <img
+                        src={m.room.images[0]}
+                        alt={m.room.name}
+                        loading="lazy"
+                        decoding="async"
+                        className="absolute inset-0 block size-full max-w-none object-cover"
+                      />
+                    ),
+                    onSelect: () => onChoose(m.source),
+                    onOpenDetails: () => setMultiRoomDetail(m.source),
+                  }))}
+                  buildingSectionSlot={
+                    <MultiRoomViewBuilding
+                      layout="StackedCenter"
+                      displayBuildingIcon={false}
+                      buildingName={buildingName}
+                      buildingDescription={presentation?.paragraphs.join(" ") ?? "Additional room types available for your selected dates."}
+                      buildingTagline={presentation?.callout ?? presentation?.headline ?? ""}
+                    />
+                  }
+                />
+              );
+            })}
+          />
+        </div>
       )}
 
-
+      <RoomDetailModal
+        room={multiRoomDetail ? toStudioRoom(multiRoomDetail, imageBaseUrl) : null}
+        criteria={criteria}
+        review={multiRoomDetail ? reviews[multiRoomDetail.roomTypeId] ?? null : null}
+        onClose={() => setMultiRoomDetail(null)}
+        onProceedToRates={() => {
+          if (!multiRoomDetail) return;
+          onChoose(multiRoomDetail);
+          setMultiRoomDetail(null);
+        }}
+      />
     </section>
   );
 }
