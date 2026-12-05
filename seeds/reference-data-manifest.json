@@ -1,5 +1,5 @@
 {
-  "version": 8,
+  "version": 9,
   "description": "Canonical system catalogs and tenant-owned reference seed sets.",
   "ownership": {
     "column": "is_system_owned",
@@ -1082,6 +1082,11 @@
           "description": "Reference units for cancellation thresholds."
         },
         {
+          "table_name": "sys_urgency_triggers",
+          "display_name": "Sys Urgency Triggers",
+          "description": "Global conversion-signal definitions, trusted metric/source contracts and safe default configuration; no live signal data."
+        },
+        {
           "table_name": "sys_websafe_fonts",
           "display_name": "Sys Websafe Fonts",
           "description": "Global curated browser/system font fallback families; all records are system-owned."
@@ -1097,6 +1102,16 @@
           "description": "Upgrade merchandising rules and editorial priority, not a quote or availability source."
         },
         {
+          "table_name": "urgency_trigger_locations",
+          "display_name": "Urgency Trigger Locations",
+          "description": "Sparse same-tenant property overrides of urgency configuration."
+        },
+        {
+          "table_name": "urgency_triggers",
+          "display_name": "Urgency Triggers",
+          "description": "Sparse tenant urgency configuration overrides, keyed to system trigger definitions."
+        },
+        {
           "table_name": "user_locations",
           "display_name": "User Locations",
           "description": "Property-specific authorization for non-global users."
@@ -1108,7 +1123,7 @@
         }
       ],
       "purpose": "Global table descriptions and labels.",
-      "source_evidence": "Generated from v11 schema catalog.",
+      "source_evidence": "Generated from v12 schema catalog.",
       "review_note": "Entire table is system-owned."
     },
     {
@@ -9244,6 +9259,166 @@
           "sort_order": 40
         },
         {
+          "table_name": "sys_urgency_triggers",
+          "field_name": "trigger_key",
+          "label": "Trigger Key",
+          "description": "Trigger key for Global conversion-signal definitions, trusted metric/source contracts and safe default configuration; no live signal data.",
+          "tooltip": null,
+          "sort_order": 10
+        },
+        {
+          "table_name": "sys_urgency_triggers",
+          "field_name": "portal_name",
+          "label": "Portal Name",
+          "description": "Portal name for Global conversion-signal definitions, trusted metric/source contracts and safe default configuration; no live signal data.",
+          "tooltip": null,
+          "sort_order": 20
+        },
+        {
+          "table_name": "sys_urgency_triggers",
+          "field_name": "definition",
+          "label": "Definition",
+          "description": "Definition for Global conversion-signal definitions, trusted metric/source contracts and safe default configuration; no live signal data.",
+          "tooltip": null,
+          "sort_order": 30
+        },
+        {
+          "table_name": "sys_urgency_triggers",
+          "field_name": "component_name",
+          "label": "Component Name",
+          "description": "Component name for Global conversion-signal definitions, trusted metric/source contracts and safe default configuration; no live signal data.",
+          "tooltip": null,
+          "sort_order": 40
+        },
+        {
+          "table_name": "sys_urgency_triggers",
+          "field_name": "metric",
+          "label": "Metric",
+          "description": "Metric for Global conversion-signal definitions, trusted metric/source contracts and safe default configuration; no live signal data.",
+          "tooltip": null,
+          "sort_order": 50
+        },
+        {
+          "table_name": "sys_urgency_triggers",
+          "field_name": "source_kind",
+          "label": "Source Kind",
+          "description": "Source kind for Global conversion-signal definitions, trusted metric/source contracts and safe default configuration; no live signal data.",
+          "tooltip": null,
+          "sort_order": 60
+        },
+        {
+          "table_name": "sys_urgency_triggers",
+          "field_name": "unit",
+          "label": "Unit",
+          "description": "Unit for Global conversion-signal definitions, trusted metric/source contracts and safe default configuration; no live signal data.",
+          "tooltip": null,
+          "sort_order": 70
+        },
+        {
+          "table_name": "sys_urgency_triggers",
+          "field_name": "requires_lookback",
+          "label": "Requires Lookback",
+          "description": "Requires lookback for Global conversion-signal definitions, trusted metric/source contracts and safe default configuration; no live signal data.",
+          "tooltip": null,
+          "sort_order": 80
+        },
+        {
+          "table_name": "sys_urgency_triggers",
+          "field_name": "requires_min_samples",
+          "label": "Requires Min Samples",
+          "description": "Requires min samples for Global conversion-signal definitions, trusted metric/source contracts and safe default configuration; no live signal data.",
+          "tooltip": null,
+          "sort_order": 90
+        },
+        {
+          "table_name": "sys_urgency_triggers",
+          "field_name": "requires_threshold",
+          "label": "Requires Threshold",
+          "description": "Requires threshold for Global conversion-signal definitions, trusted metric/source contracts and safe default configuration; no live signal data.",
+          "tooltip": null,
+          "sort_order": 100
+        },
+        {
+          "table_name": "sys_urgency_triggers",
+          "field_name": "updated_at",
+          "label": "Updated At",
+          "description": "Updated at for Global conversion-signal definitions, trusted metric/source contracts and safe default configuration; no live signal data.",
+          "tooltip": null,
+          "sort_order": 110
+        },
+        {
+          "table_name": "sys_urgency_triggers",
+          "field_name": "enabled",
+          "label": "Enabled",
+          "description": "Enabled for Global conversion-signal definitions, trusted metric/source contracts and safe default configuration; no live signal data.",
+          "tooltip": null,
+          "sort_order": 120
+        },
+        {
+          "table_name": "sys_urgency_triggers",
+          "field_name": "threshold_min",
+          "label": "Threshold Min",
+          "description": "Threshold min for Global conversion-signal definitions, trusted metric/source contracts and safe default configuration; no live signal data.",
+          "tooltip": null,
+          "sort_order": 130
+        },
+        {
+          "table_name": "sys_urgency_triggers",
+          "field_name": "threshold_max",
+          "label": "Threshold Max",
+          "description": "Threshold max for Global conversion-signal definitions, trusted metric/source contracts and safe default configuration; no live signal data.",
+          "tooltip": null,
+          "sort_order": 140
+        },
+        {
+          "table_name": "sys_urgency_triggers",
+          "field_name": "minimum_sample_count",
+          "label": "Minimum Sample Count",
+          "description": "Minimum sample count for Global conversion-signal definitions, trusted metric/source contracts and safe default configuration; no live signal data.",
+          "tooltip": null,
+          "sort_order": 150
+        },
+        {
+          "table_name": "sys_urgency_triggers",
+          "field_name": "lookback_minutes",
+          "label": "Lookback Minutes",
+          "description": "Lookback minutes for Global conversion-signal definitions, trusted metric/source contracts and safe default configuration; no live signal data.",
+          "tooltip": null,
+          "sort_order": 160
+        },
+        {
+          "table_name": "sys_urgency_triggers",
+          "field_name": "max_age_seconds",
+          "label": "Max Age Seconds",
+          "description": "Max age seconds for Global conversion-signal definitions, trusted metric/source contracts and safe default configuration; no live signal data.",
+          "tooltip": null,
+          "sort_order": 170
+        },
+        {
+          "table_name": "sys_urgency_triggers",
+          "field_name": "priority",
+          "label": "Priority",
+          "description": "Priority for Global conversion-signal definitions, trusted metric/source contracts and safe default configuration; no live signal data.",
+          "tooltip": null,
+          "sort_order": 180
+        },
+        {
+          "table_name": "sys_urgency_triggers",
+          "field_name": "title",
+          "label": "Title",
+          "description": "Title for Global conversion-signal definitions, trusted metric/source contracts and safe default configuration; no live signal data.",
+          "tooltip": null,
+          "sort_order": 190
+        },
+        {
+          "table_name": "sys_urgency_triggers",
+          "field_name": "description",
+          "label": "Description",
+          "description": "Description for Global conversion-signal definitions, trusted metric/source contracts and safe default configuration; no live signal data.",
+          "tooltip": null,
+          "sort_order": 200
+        },
+        {
           "table_name": "sys_websafe_fonts",
           "field_name": "code",
           "label": "Code",
@@ -9420,6 +9595,206 @@
           "sort_order": 120
         },
         {
+          "table_name": "urgency_trigger_locations",
+          "field_name": "tenant_id",
+          "label": "Tenant Id",
+          "description": "Reference to locations(tenant_id;id), urgency_triggers(tenant_id;trigger_key)",
+          "tooltip": null,
+          "sort_order": 10
+        },
+        {
+          "table_name": "urgency_trigger_locations",
+          "field_name": "trigger_key",
+          "label": "Trigger Key",
+          "description": "Reference to urgency_triggers(tenant_id;trigger_key)",
+          "tooltip": null,
+          "sort_order": 20
+        },
+        {
+          "table_name": "urgency_trigger_locations",
+          "field_name": "location_id",
+          "label": "Location Id",
+          "description": "Reference to locations(tenant_id;id)",
+          "tooltip": null,
+          "sort_order": 30
+        },
+        {
+          "table_name": "urgency_trigger_locations",
+          "field_name": "updated_at",
+          "label": "Updated At",
+          "description": "Updated at for Sparse same-tenant property overrides of urgency configuration.",
+          "tooltip": null,
+          "sort_order": 40
+        },
+        {
+          "table_name": "urgency_trigger_locations",
+          "field_name": "enabled",
+          "label": "Enabled",
+          "description": "Enabled for Sparse same-tenant property overrides of urgency configuration.",
+          "tooltip": null,
+          "sort_order": 50
+        },
+        {
+          "table_name": "urgency_trigger_locations",
+          "field_name": "threshold_min",
+          "label": "Threshold Min",
+          "description": "Threshold min for Sparse same-tenant property overrides of urgency configuration.",
+          "tooltip": null,
+          "sort_order": 60
+        },
+        {
+          "table_name": "urgency_trigger_locations",
+          "field_name": "threshold_max",
+          "label": "Threshold Max",
+          "description": "Threshold max for Sparse same-tenant property overrides of urgency configuration.",
+          "tooltip": null,
+          "sort_order": 70
+        },
+        {
+          "table_name": "urgency_trigger_locations",
+          "field_name": "minimum_sample_count",
+          "label": "Minimum Sample Count",
+          "description": "Minimum sample count for Sparse same-tenant property overrides of urgency configuration.",
+          "tooltip": null,
+          "sort_order": 80
+        },
+        {
+          "table_name": "urgency_trigger_locations",
+          "field_name": "lookback_minutes",
+          "label": "Lookback Minutes",
+          "description": "Lookback minutes for Sparse same-tenant property overrides of urgency configuration.",
+          "tooltip": null,
+          "sort_order": 90
+        },
+        {
+          "table_name": "urgency_trigger_locations",
+          "field_name": "max_age_seconds",
+          "label": "Max Age Seconds",
+          "description": "Max age seconds for Sparse same-tenant property overrides of urgency configuration.",
+          "tooltip": null,
+          "sort_order": 100
+        },
+        {
+          "table_name": "urgency_trigger_locations",
+          "field_name": "priority",
+          "label": "Priority",
+          "description": "Priority for Sparse same-tenant property overrides of urgency configuration.",
+          "tooltip": null,
+          "sort_order": 110
+        },
+        {
+          "table_name": "urgency_trigger_locations",
+          "field_name": "title",
+          "label": "Title",
+          "description": "Title for Sparse same-tenant property overrides of urgency configuration.",
+          "tooltip": null,
+          "sort_order": 120
+        },
+        {
+          "table_name": "urgency_trigger_locations",
+          "field_name": "description",
+          "label": "Description",
+          "description": "Description for Sparse same-tenant property overrides of urgency configuration.",
+          "tooltip": null,
+          "sort_order": 130
+        },
+        {
+          "table_name": "urgency_triggers",
+          "field_name": "tenant_id",
+          "label": "Tenant Id",
+          "description": "Reference to tenants(id)",
+          "tooltip": null,
+          "sort_order": 10
+        },
+        {
+          "table_name": "urgency_triggers",
+          "field_name": "trigger_key",
+          "label": "Trigger Key",
+          "description": "Reference to sys_urgency_triggers(trigger_key)",
+          "tooltip": null,
+          "sort_order": 20
+        },
+        {
+          "table_name": "urgency_triggers",
+          "field_name": "updated_at",
+          "label": "Updated At",
+          "description": "Updated at for Sparse tenant urgency configuration overrides, keyed to system trigger definitions.",
+          "tooltip": null,
+          "sort_order": 30
+        },
+        {
+          "table_name": "urgency_triggers",
+          "field_name": "enabled",
+          "label": "Enabled",
+          "description": "Enabled for Sparse tenant urgency configuration overrides, keyed to system trigger definitions.",
+          "tooltip": null,
+          "sort_order": 40
+        },
+        {
+          "table_name": "urgency_triggers",
+          "field_name": "threshold_min",
+          "label": "Threshold Min",
+          "description": "Threshold min for Sparse tenant urgency configuration overrides, keyed to system trigger definitions.",
+          "tooltip": null,
+          "sort_order": 50
+        },
+        {
+          "table_name": "urgency_triggers",
+          "field_name": "threshold_max",
+          "label": "Threshold Max",
+          "description": "Threshold max for Sparse tenant urgency configuration overrides, keyed to system trigger definitions.",
+          "tooltip": null,
+          "sort_order": 60
+        },
+        {
+          "table_name": "urgency_triggers",
+          "field_name": "minimum_sample_count",
+          "label": "Minimum Sample Count",
+          "description": "Minimum sample count for Sparse tenant urgency configuration overrides, keyed to system trigger definitions.",
+          "tooltip": null,
+          "sort_order": 70
+        },
+        {
+          "table_name": "urgency_triggers",
+          "field_name": "lookback_minutes",
+          "label": "Lookback Minutes",
+          "description": "Lookback minutes for Sparse tenant urgency configuration overrides, keyed to system trigger definitions.",
+          "tooltip": null,
+          "sort_order": 80
+        },
+        {
+          "table_name": "urgency_triggers",
+          "field_name": "max_age_seconds",
+          "label": "Max Age Seconds",
+          "description": "Max age seconds for Sparse tenant urgency configuration overrides, keyed to system trigger definitions.",
+          "tooltip": null,
+          "sort_order": 90
+        },
+        {
+          "table_name": "urgency_triggers",
+          "field_name": "priority",
+          "label": "Priority",
+          "description": "Priority for Sparse tenant urgency configuration overrides, keyed to system trigger definitions.",
+          "tooltip": null,
+          "sort_order": 100
+        },
+        {
+          "table_name": "urgency_triggers",
+          "field_name": "title",
+          "label": "Title",
+          "description": "Title for Sparse tenant urgency configuration overrides, keyed to system trigger definitions.",
+          "tooltip": null,
+          "sort_order": 110
+        },
+        {
+          "table_name": "urgency_triggers",
+          "field_name": "description",
+          "label": "Description",
+          "description": "Description for Sparse tenant urgency configuration overrides, keyed to system trigger definitions.",
+          "tooltip": null,
+          "sort_order": 120
+        },
+        {
           "table_name": "user_locations",
           "field_name": "updated_at",
           "label": "Updated At",
@@ -9557,7 +9932,7 @@
         }
       ],
       "purpose": "Global field definitions and UI help.",
-      "source_evidence": "Generated from v11 schema catalog.",
+      "source_evidence": "Generated from v12 schema catalog.",
       "review_note": "Entire table is system-owned."
     },
     {
@@ -9784,6 +10159,211 @@
       "purpose": "System copy definitions and inherited default text.",
       "source_evidence": "src/types/policy-language.ts DEFAULT_POLICY_LANGUAGE and owner-provided Webflow headers.; src/journey/PhotoArrival.tsx FALLBACK_PILLARS for feature defaults and bundled icons.",
       "review_note": "System-owned definitions; tenant or property text and icon overrides stored separately. Existing feature defaults are brand-specific application fallback content."
+    },
+    {
+      "table": "sys_urgency_triggers",
+      "scope": "global",
+      "initialization_stage": "after_database_schema_created",
+      "seed_requirement": "required",
+      "seed_definition_status": "complete",
+      "user_facing": true,
+      "key_columns": [
+        "trigger_key"
+      ],
+      "records": [
+        {
+          "trigger_key": "limited_availability",
+          "portal_name": "Limited Availability",
+          "component_name": "ScarcityBadge",
+          "metric": "available_room_count",
+          "source_kind": "mews_availability",
+          "unit": "count",
+          "threshold_min": 1,
+          "threshold_max": 3,
+          "minimum_sample_count": null,
+          "lookback_minutes": null,
+          "max_age_seconds": null,
+          "requires_lookback": 0,
+          "requires_min_samples": 0,
+          "requires_threshold": 1,
+          "enabled": 0,
+          "priority": 10,
+          "title": "Only {count} rooms left",
+          "description": null,
+          "definition": "Current stay/category availability; never infer inventory from room counts."
+        },
+        {
+          "trigger_key": "high_demand",
+          "portal_name": "High Demand",
+          "component_name": "HotBadge",
+          "metric": "confirmed_booking_count",
+          "source_kind": "verified_reservations",
+          "unit": "count",
+          "threshold_min": null,
+          "threshold_max": null,
+          "minimum_sample_count": null,
+          "lookback_minutes": null,
+          "max_age_seconds": null,
+          "requires_lookback": 1,
+          "requires_min_samples": 0,
+          "requires_threshold": 1,
+          "enabled": 0,
+          "priority": 20,
+          "title": "In high demand",
+          "description": null,
+          "definition": "Confirmed bookings in an explicitly configured lookback; no random or synthetic values."
+        },
+        {
+          "trigger_key": "guest_favourite",
+          "portal_name": "Guest Favourite",
+          "component_name": "FavoriteBadge",
+          "metric": "verified_mean_rating",
+          "source_kind": "verified_reviews",
+          "unit": "rating_5",
+          "threshold_min": null,
+          "threshold_max": null,
+          "minimum_sample_count": null,
+          "lookback_minutes": null,
+          "max_age_seconds": null,
+          "requires_lookback": 0,
+          "requires_min_samples": 1,
+          "requires_threshold": 1,
+          "enabled": 0,
+          "priority": 30,
+          "title": "Guest favourite",
+          "description": null,
+          "definition": "Normalize verified review ratings to five-point scale; require minimum sample count."
+        },
+        {
+          "trigger_key": "currently_viewing",
+          "portal_name": "Currently Viewing",
+          "component_name": "ViewersNudge",
+          "metric": "distinct_active_sessions",
+          "source_kind": "verified_analytics",
+          "unit": "count",
+          "threshold_min": null,
+          "threshold_max": null,
+          "minimum_sample_count": null,
+          "lookback_minutes": null,
+          "max_age_seconds": null,
+          "requires_lookback": 1,
+          "requires_min_samples": 0,
+          "requires_threshold": 1,
+          "enabled": 0,
+          "priority": 40,
+          "title": "{count} people are viewing this stay",
+          "description": null,
+          "definition": "Distinct active sessions for the same property, room category and stay criteria; exclude the current session and demo traffic."
+        },
+        {
+          "trigger_key": "recently_booked",
+          "portal_name": "Recently Booked",
+          "component_name": "ViewersNudge",
+          "metric": "confirmed_booking_count",
+          "source_kind": "verified_reservations",
+          "unit": "count",
+          "threshold_min": null,
+          "threshold_max": null,
+          "minimum_sample_count": null,
+          "lookback_minutes": 10080,
+          "max_age_seconds": null,
+          "requires_lookback": 1,
+          "requires_min_samples": 0,
+          "requires_threshold": 1,
+          "enabled": 0,
+          "priority": 50,
+          "title": "Booked {count} times this week",
+          "description": null,
+          "definition": "Rolling seven-day verified booking count; wording must reflect any changed window."
+        },
+        {
+          "trigger_key": "high_demand_banner",
+          "portal_name": "High Demand Banner",
+          "component_name": "UrgencyBanner",
+          "metric": "confirmed_booking_count",
+          "source_kind": "verified_reservations",
+          "unit": "count",
+          "threshold_min": null,
+          "threshold_max": null,
+          "minimum_sample_count": null,
+          "lookback_minutes": null,
+          "max_age_seconds": null,
+          "requires_lookback": 1,
+          "requires_min_samples": 0,
+          "requires_threshold": 1,
+          "enabled": 0,
+          "priority": 60,
+          "title": "High demand for your dates.",
+          "description": null,
+          "definition": "Verified demand for the selected stay dates; no unverified cancellation or fee claims."
+        },
+        {
+          "trigger_key": "savings_percentage",
+          "portal_name": "Savings Percentage",
+          "component_name": "SavingsBadge",
+          "metric": "rounded_savings_percentage",
+          "source_kind": "verified_rate_comparison",
+          "unit": "percent",
+          "threshold_min": 1,
+          "threshold_max": null,
+          "minimum_sample_count": null,
+          "lookback_minutes": null,
+          "max_age_seconds": null,
+          "requires_lookback": 0,
+          "requires_min_samples": 0,
+          "requires_threshold": 1,
+          "enabled": 0,
+          "priority": 70,
+          "title": null,
+          "description": null,
+          "definition": "Rounded percentage from a comparable, eligible price baseline; positive savings only."
+        },
+        {
+          "trigger_key": "savings_amount",
+          "portal_name": "Savings Amount",
+          "component_name": "SavingsLine",
+          "metric": "savings_amount_minor",
+          "source_kind": "verified_rate_comparison",
+          "unit": "minor_currency",
+          "threshold_min": 1,
+          "threshold_max": null,
+          "minimum_sample_count": null,
+          "lookback_minutes": null,
+          "max_age_seconds": null,
+          "requires_lookback": 0,
+          "requires_min_samples": 0,
+          "requires_threshold": 1,
+          "enabled": 0,
+          "priority": 80,
+          "title": "Save {amount}",
+          "description": null,
+          "definition": "Positive savings in quote-currency minor units, comparable stay, party, conditions and currency."
+        },
+        {
+          "trigger_key": "hold_timer",
+          "portal_name": "Hold Timer",
+          "component_name": "HoldTimer",
+          "metric": "hold_seconds_remaining",
+          "source_kind": "verified_inventory_hold",
+          "unit": "seconds",
+          "threshold_min": 1,
+          "threshold_max": null,
+          "minimum_sample_count": null,
+          "lookback_minutes": null,
+          "max_age_seconds": null,
+          "requires_lookback": 0,
+          "requires_min_samples": 0,
+          "requires_threshold": 0,
+          "enabled": 0,
+          "priority": 90,
+          "title": null,
+          "description": null,
+          "definition": "Actual active inventory hold expiry; elapsed or unverified holds never display. No synthetic countdown."
+        }
+      ],
+      "purpose": "System conversion-signal rule definitions and safe defaults.",
+      "source_evidence": "src/components/booking/conversion.tsx, src/lib/roomCardPills.ts, src/i18n.ts, original changes ccd80edf, 4f1e8343, 3188e141; approved owner discussion.",
+      "review_note": "All newly configured rules default disabled; unspecified thresholds remain NULL. Source contracts are implementation requirements, not evidence that live feeds exist."
     }
   ],
   "non_master_ref_prefix_exceptions": [

@@ -1,0 +1,104 @@
+view,ddl
+configurable_rate_cards,"CREATE VIEW configurable_rate_cards AS
+ SELECT c.*, r.location_id,
+        COALESCE(c.theme_id, fallback.theme_id) AS effective_theme_id
+ FROM rate_cards c
+ JOIN rates r ON r.tenant_id=c.tenant_id AND r.id=c.rate_id
+ JOIN effective_app_settings s ON s.tenant_id=c.tenant_id
+    AND s.setting_key='booking.configurable_rate_cards'
+    AND s.enabled=1 AND s.is_global=1 AND s.value_type='boolean'
+    AND json_extract(s.value,'$')=1
+ LEFT JOIN rate_cards fallback ON fallback.tenant_id=c.tenant_id AND fallback.is_default_theme=1"
+editorial_owner_violations,"CREATE VIEW editorial_owner_violations AS
+ SELECT i.tenant_id,i.id AS content_item_id,'published_without_owner' AS reason FROM content_items i WHERE i.status='published' AND i.kind IN ('location','building','room_type','room_type_group','amenity','policy_definition','activity','rate','extra','outlet','event','upgrade','icon','rate_theme','setting','copy') AND NOT EXISTS(SELECT 1 FROM editorial_entity_links l WHERE l.tenant_id=i.tenant_id AND l.content_item_id=i.id AND l.kind=i.kind)
+ UNION ALL SELECT i.tenant_id,i.id,'owner_scope_mismatch' FROM content_items i JOIN editorial_entity_links l ON l.tenant_id=i.tenant_id AND l.content_item_id=i.id
+ WHERE i.location_id IS NOT (CASE l.kind WHEN 'location' THEN l.location_id WHEN 'room_type_group' THEN l.group_location_id
+ WHEN 'building' THEN (SELECT location_id FROM buildings WHERE tenant_id=l.tenant_id AND id=l.building_id)
+ WHEN 'room_type' THEN (SELECT location_id FROM room_types WHERE tenant_id=l.tenant_id AND id=l.room_type_id)
+ WHEN 'rate' THEN (SELECT location_id FROM rates WHERE tenant_id=l.tenant_id AND id=l.rate_id)
+ WHEN 'outlet' THEN (SELECT location_id FROM outlets WHERE tenant_id=l.tenant_id AND id=l.outlet_id)
+ WHEN 'event' THEN (SELECT location_id FROM events WHERE tenant_id=l.tenant_id AND id=l.event_id)
+ WHEN 'upgrade' THEN (SELECT location_id FROM upgrades WHERE tenant_id=l.tenant_id AND id=l.upgrade_id) ELSE NULL END)"
+effective_app_copy,"CREATE VIEW effective_app_copy AS
+ SELECT t.id AS tenant_id,s.copy_key,s.group_name,s.portal_name,s.description,s.default_text,s.is_global,s.sort_order,s.value_type,s.default_icon_path,
+ a.id AS copy_id, COALESCE(NULLIF(trim(a.custom_text),''),s.default_text) AS effective_text,
+ a.amenity_id,a.icon_id
+ FROM tenants t CROSS JOIN sys_app_copy s
+ LEFT JOIN app_copy a ON a.tenant_id=t.id AND a.copy_key=s.copy_key"
+effective_app_copy_locations,"CREATE VIEW effective_app_copy_locations AS
+ SELECT l.tenant_id,l.id AS location_id,s.copy_key,s.group_name,s.portal_name,s.description,s.default_text,s.is_global,s.sort_order,s.value_type,s.default_icon_path,
+ COALESCE(NULLIF(trim(o.custom_text),''),s.effective_text) AS effective_text,s.copy_id,s.amenity_id,
+ CASE WHEN s.value_type='icon' THEN COALESCE(
+  (SELECT i.id FROM icons i WHERE i.tenant_id=l.tenant_id AND i.id=o.icon_id AND i.status='active' AND (i.is_global=1 OR EXISTS(SELECT 1 FROM icon_locations il WHERE il.tenant_id=l.tenant_id AND il.icon_id=i.id AND il.location_id=l.id))),
+  (SELECT i.id FROM icons i WHERE i.tenant_id=l.tenant_id AND i.id=s.icon_id AND i.status='active' AND (i.is_global=1 OR EXISTS(SELECT 1 FROM icon_locations il WHERE il.tenant_id=l.tenant_id AND il.icon_id=i.id AND il.location_id=l.id)))) ELSE s.icon_id END AS icon_id
+ FROM locations l JOIN effective_app_copy s ON s.tenant_id=l.tenant_id
+ LEFT JOIN app_copy_locations o ON o.tenant_id=l.tenant_id AND o.location_id=l.id AND o.copy_id=s.copy_id AND s.is_global=0"
+effective_app_settings,"CREATE VIEW effective_app_settings AS
+ SELECT t.id AS tenant_id, s.setting_key, s.group_name,s.portal_name,s.description,
+ s.value_type,s.default_value,s.is_global, a.id AS setting_id,
+ COALESCE(a.value,s.default_value) AS value, COALESCE(a.enabled,1) AS enabled,
+ a.amenity_id,a.icon_id
+ FROM tenants t CROSS JOIN sys_app_settings s
+ LEFT JOIN app_settings a ON a.tenant_id=t.id AND a.setting_key=s.setting_key"
+effective_app_settings_locations,"CREATE VIEW effective_app_settings_locations AS
+ SELECT l.tenant_id,l.id AS location_id,s.setting_key,s.value_type,s.is_global,
+ CASE WHEN o.enabled=1 THEN o.value ELSE s.value END AS value,
+ s.enabled AS enabled
+ FROM locations l JOIN effective_app_settings s ON s.tenant_id=l.tenant_id
+ LEFT JOIN app_settings_locations o ON o.tenant_id=l.tenant_id AND o.location_id=l.id
+ AND o.setting_id=s.setting_id AND s.is_global=0"
+effective_urgency_trigger_locations,"CREATE VIEW effective_urgency_trigger_locations AS WITH resolved AS (SELECT l.tenant_id,l.id AS location_id,s.trigger_key,s.portal_name,s.definition,s.component_name,s.metric,s.source_kind,s.unit,s.requires_lookback,s.requires_min_samples,s.requires_threshold,COALESCE(o.enabled,a.enabled,s.enabled) AS requested_enabled,COALESCE(o.threshold_min,a.threshold_min,s.threshold_min) AS threshold_min,COALESCE(o.threshold_max,a.threshold_max,s.threshold_max) AS threshold_max,COALESCE(o.minimum_sample_count,a.minimum_sample_count,s.minimum_sample_count) AS minimum_sample_count,COALESCE(o.lookback_minutes,a.lookback_minutes,s.lookback_minutes) AS lookback_minutes,COALESCE(o.max_age_seconds,a.max_age_seconds,s.max_age_seconds) AS max_age_seconds,COALESCE(o.priority,a.priority,s.priority) AS priority,COALESCE(o.title,a.title,s.title) AS title,COALESCE(o.description,a.description,s.description) AS description FROM locations l CROSS JOIN sys_urgency_triggers s LEFT JOIN urgency_triggers a ON a.tenant_id=l.tenant_id AND a.trigger_key=s.trigger_key LEFT JOIN urgency_trigger_locations o ON o.tenant_id=l.tenant_id AND o.trigger_key=s.trigger_key AND o.location_id=l.id), checked AS (SELECT resolved.*, CASE WHEN (threshold_min IS NULL OR threshold_max IS NULL OR threshold_min<=threshold_max)
+ AND (requires_threshold=0 OR threshold_min IS NOT NULL OR threshold_max IS NOT NULL)
+ AND (requires_lookback=0 OR lookback_minutes IS NOT NULL)
+ AND (requires_min_samples=0 OR minimum_sample_count IS NOT NULL)
+ AND (unit NOT IN ('rating_5','percent') OR (COALESCE(threshold_min,0)<=CASE unit WHEN 'rating_5' THEN 5 ELSE 100 END AND COALESCE(threshold_max,0)<=CASE unit WHEN 'rating_5' THEN 5 ELSE 100 END))
+ AND (unit NOT IN ('count','minor_currency','seconds') OR ((threshold_min IS NULL OR threshold_min=CAST(threshold_min AS INTEGER)) AND (threshold_max IS NULL OR threshold_max=CAST(threshold_max AS INTEGER)))) THEN 1 ELSE 0 END AS configuration_valid FROM resolved) SELECT checked.*, CASE WHEN requested_enabled=1 AND configuration_valid=1 THEN 1 ELSE 0 END AS enabled FROM checked"
+effective_urgency_triggers,"CREATE VIEW effective_urgency_triggers AS WITH resolved AS (SELECT t.id AS tenant_id,s.trigger_key,s.portal_name,s.definition,s.component_name,s.metric,s.source_kind,s.unit,s.requires_lookback,s.requires_min_samples,s.requires_threshold,COALESCE(a.enabled,s.enabled) AS requested_enabled,COALESCE(a.threshold_min,s.threshold_min) AS threshold_min,COALESCE(a.threshold_max,s.threshold_max) AS threshold_max,COALESCE(a.minimum_sample_count,s.minimum_sample_count) AS minimum_sample_count,COALESCE(a.lookback_minutes,s.lookback_minutes) AS lookback_minutes,COALESCE(a.max_age_seconds,s.max_age_seconds) AS max_age_seconds,COALESCE(a.priority,s.priority) AS priority,COALESCE(a.title,s.title) AS title,COALESCE(a.description,s.description) AS description FROM tenants t CROSS JOIN sys_urgency_triggers s LEFT JOIN urgency_triggers a ON a.tenant_id=t.id AND a.trigger_key=s.trigger_key), checked AS (SELECT resolved.*, CASE WHEN (threshold_min IS NULL OR threshold_max IS NULL OR threshold_min<=threshold_max)
+ AND (requires_threshold=0 OR threshold_min IS NOT NULL OR threshold_max IS NOT NULL)
+ AND (requires_lookback=0 OR lookback_minutes IS NOT NULL)
+ AND (requires_min_samples=0 OR minimum_sample_count IS NOT NULL)
+ AND (unit NOT IN ('rating_5','percent') OR (COALESCE(threshold_min,0)<=CASE unit WHEN 'rating_5' THEN 5 ELSE 100 END AND COALESCE(threshold_max,0)<=CASE unit WHEN 'rating_5' THEN 5 ELSE 100 END))
+ AND (unit NOT IN ('count','minor_currency','seconds') OR ((threshold_min IS NULL OR threshold_min=CAST(threshold_min AS INTEGER)) AND (threshold_max IS NULL OR threshold_max=CAST(threshold_max AS INTEGER)))) THEN 1 ELSE 0 END AS configuration_valid FROM resolved) SELECT checked.*, CASE WHEN requested_enabled=1 AND configuration_valid=1 THEN 1 ELSE 0 END AS enabled FROM checked"
+event_recurrence_violations,"CREATE VIEW event_recurrence_violations AS
+ SELECT w.tenant_id,w.event_id,w.weekday FROM event_recurrence_weekdays w JOIN events e ON e.tenant_id=w.tenant_id AND e.id=w.event_id WHERE e.recurrence_type='one_time'"
+global_scope_violations,"CREATE VIEW global_scope_violations AS
+ SELECT l.tenant_id,'amenity' AS entity_type,l.amenity_id AS entity_id,l.location_id FROM amenity_feature_locations l JOIN amenities_features a ON a.tenant_id=l.tenant_id AND a.id=l.amenity_id WHERE a.is_global=1
+ UNION ALL SELECT l.tenant_id,'icon',l.icon_id,l.location_id FROM icon_locations l JOIN icons i ON i.tenant_id=l.tenant_id AND i.id=l.icon_id WHERE i.is_global=1
+ UNION ALL SELECT l.tenant_id,'user',l.user_id,l.location_id FROM user_locations l JOIN users u ON u.tenant_id=l.tenant_id AND u.id=l.user_id WHERE u.is_global=1"
+icon_links,"CREATE VIEW icon_links AS
+ SELECT tenant_id,icon_id,'amenities_features' AS target_table,id AS target_id FROM amenities_features WHERE icon_id IS NOT NULL
+ UNION ALL SELECT tenant_id,icon_id,'policies',id FROM policies WHERE icon_id IS NOT NULL
+ UNION ALL SELECT tenant_id,icon_id,'app_copy',id FROM app_copy WHERE icon_id IS NOT NULL
+ UNION ALL SELECT tenant_id,icon_id,'app_settings',id FROM app_settings WHERE icon_id IS NOT NULL
+ UNION ALL SELECT tenant_id,icon_id,'app_copy_locations',json_array(copy_id,location_id) FROM app_copy_locations WHERE icon_id IS NOT NULL"
+policy_assignment_scope_violations,"CREATE VIEW policy_assignment_scope_violations AS
+SELECT a.id AS assignment_id,a.tenant_id,a.policy_id
+FROM policy_assignments a
+JOIN policies p ON p.tenant_id=a.tenant_id AND p.id=a.policy_id
+LEFT JOIN room_types rt ON rt.tenant_id=a.tenant_id AND rt.id=a.room_type_id
+LEFT JOIN rates r ON r.tenant_id=a.tenant_id AND r.id=a.rate_id
+WHERE p.availability_scope='location' AND
+ (a.is_global=1 OR NOT EXISTS(
+   SELECT 1 FROM policy_availability_locations l
+   WHERE l.tenant_id=a.tenant_id AND l.policy_id=a.policy_id AND l.enabled=1
+   AND l.location_id=COALESCE(a.location_id,rt.location_id,r.location_id)))"
+policy_definition_scope_violations,"CREATE VIEW policy_definition_scope_violations AS
+ SELECT l.tenant_id,l.policy_id,l.location_id FROM policy_availability_locations l JOIN policies p ON p.tenant_id=l.tenant_id AND p.id=l.policy_id WHERE p.availability_scope<>'location'"
+published_hotspot_violations,"CREATE VIEW published_hotspot_violations AS
+ SELECT h.tenant_id,h.id FROM photo_hotspot_mappings h WHERE h.status='published' AND NOT EXISTS(
+ SELECT 1 FROM media_placements p JOIN room_type_amenities r ON r.tenant_id=p.tenant_id AND r.room_type_id=p.room_type_id
+ WHERE p.tenant_id=h.tenant_id AND p.id=h.placement_id AND p.media_asset_id=h.media_asset_id AND p.excluded=0 AND r.amenity_id=h.amenity_id AND r.excluded=0)"
+room_amenity_scope_violations,"CREATE VIEW room_amenity_scope_violations AS
+ SELECT r.tenant_id,r.room_type_id,r.amenity_id FROM room_type_amenities r JOIN room_types t ON t.tenant_id=r.tenant_id AND t.id=r.room_type_id
+ JOIN amenities_features a ON a.tenant_id=r.tenant_id AND a.id=r.amenity_id
+ WHERE a.is_global=0 AND NOT EXISTS(SELECT 1 FROM amenity_feature_locations l WHERE l.tenant_id=r.tenant_id AND l.amenity_id=r.amenity_id AND l.location_id=t.location_id AND l.enabled=1)"
+room_component_violations,"CREATE VIEW room_component_violations AS
+ WITH RECURSIVE paths(tenant_id,location_id,root_id,child_id) AS (
+ SELECT tenant_id,location_id,room_id,component_room_id FROM room_components
+ UNION SELECT p.tenant_id,p.location_id,p.root_id,r.component_room_id FROM paths p JOIN room_components r ON r.tenant_id=p.tenant_id AND r.location_id=p.location_id AND r.room_id=p.child_id
+ )
+ SELECT tenant_id,location_id,root_id AS room_id,'cycle' AS reason FROM paths WHERE root_id=child_id
+ UNION SELECT c.tenant_id,c.location_id,c.room_id,'physical_parent' FROM room_components c JOIN rooms r ON r.tenant_id=c.tenant_id AND r.location_id=c.location_id AND r.id=c.room_id WHERE r.inventory_kind<>'component-room'"
+room_type_group_buildings,"CREATE VIEW room_type_group_buildings AS
+ SELECT DISTINCT tenant_id,location_id,room_type_group_id AS group_id,building_id FROM room_types
+ WHERE room_type_group_id IS NOT NULL AND building_id IS NOT NULL"

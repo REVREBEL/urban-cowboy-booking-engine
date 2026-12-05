@@ -47,6 +47,9 @@ if explicit:
         if old_t not in after and new_t in after and new_t not in before and old_k==new_k:
             reverse.setdefault(new_t,old_t)
 new_defs={
+'sys_urgency_triggers':('08 Editorial & settings','Global conversion-signal definitions, trusted metric/source contracts and safe default configuration; no live signal data.'),
+'urgency_triggers':('08 Editorial & settings','Sparse tenant urgency configuration overrides, keyed to system trigger definitions.'),
+'urgency_trigger_locations':('08 Editorial & settings','Sparse same-tenant property overrides of urgency configuration.'),
 'instagram_posts':('08 Editorial & settings','Property-scoped curated Instagram posts and reels, captions, links, publication state and reusable preview media.'),
 'sys_app_copy':('08 Editorial & settings','System-defined copy keys, labels, help text, default wording and customization scope.'),
 'app_copy':('08 Editorial & settings','Sparse tenant copy overrides and tenant-specific icon or amenity associations; definition owned by sys_app_copy.'),

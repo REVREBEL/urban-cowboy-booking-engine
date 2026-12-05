@@ -1,3 +1,5 @@
+> **Superseded:** See [M4 owner feedback v12](../m4-owner-feedback-v12/README.md) for urgency trigger configuration.
+
 # M4 — User profile avatars
 
 Current review candidate, superseding v10.

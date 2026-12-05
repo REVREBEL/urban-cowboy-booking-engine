@@ -51,7 +51,7 @@ The [canonical ownership proposal](../generated/schema-coverage-20261202/m4-owne
 - Do not retain `publication_state_source`, `publication_source_snapshot_date` or `publication_updated_at` on `locations` or `room_types`. They are migration/provenance metadata, not canonical property attributes; current state is `status`, and general modification is `updated_at`.
 - Use one strongest scoped FK when overlapping FK paths represent the same relationship. Retention cascades must be tested with actual deletes and all relevant dependents, including session/cart analytics.
 
-See [owner-feedback candidate v11](../generated/schema-coverage-20261202/m4-owner-feedback-v11/README.md) for implementation choices and validation evidence. The two owner-requested names `ref_geo_rules` and `ref_geo_rule_regions` denote rate assignments, not master lookup tables.
+See [owner-feedback candidate v12](../generated/schema-coverage-20261202/m4-owner-feedback-v12/README.md) for implementation choices and validation evidence. The two owner-requested names `ref_geo_rules` and `ref_geo_rule_regions` denote rate assignments, not master lookup tables.
 
 ## DB-06 — System and tenant reference ownership
 
@@ -63,7 +63,7 @@ See [owner-feedback candidate v11](../generated/schema-coverage-20261202/m4-owne
 - `ref_geo_rules` and `ref_geo_rule_regions` remain explicit naming exceptions: rate-specific assignments, not reference vocabularies.
 - Root `seed.sql` remains the historical property/content import, separate from system and reference data.
 
-Eleven `sys_*` catalogs are now established: border styles, button styles, geographic regions, overlay positions, time units, policy types, web-safe fonts, application settings, application copy, schema tables and schema fields. The remaining 13 tenant reference vocabularies retain the row-level ownership field.
+Twelve `sys_*` catalogs are now established: border styles, button styles, geographic regions, overlay positions, time units, policy types, web-safe fonts, application settings, application copy, urgency triggers, schema tables and schema fields. The remaining 13 tenant reference vocabularies retain the row-level ownership field.
 
 ## DB-07 — Optional rate-card presentation and upload storage (owner-directed)
 
@@ -103,6 +103,12 @@ Eleven `sys_*` catalogs are now established: border styles, button styles, geogr
 ## DB-11 — User profile avatars
 
 - Optional `users.avatar_asset_id` references the same tenant's `media_assets` record and resolves its current version. Clear the reference to remove an avatar. Validate image media type, authorize account-scoped uploads and private delivery, and exclude profile images from public galleries in the canonical application layer.
+
+## DB-12 — Verified urgency trigger configuration
+
+- `sys_urgency_triggers` defines supported conversion signals, source/metric contracts and defaults. `urgency_triggers` and `urgency_trigger_locations` store sparse tenant and same-tenant property overrides. Resolve each field from property to tenant to system. Invalid inherited configurations are not eligible for evaluation.
+- All nine new rules default disabled. Preserve verified scarcity and savings thresholds, and seven-day booked wording; leave unknown demand, viewer, rating and freshness thresholds unset. Separate percentage and monetary savings rules by unit. Stars is decorative.
+- Configuration is not live evidence: evaluate only verified, fresh availability, reservation, review, analytics, quote or inventory-hold inputs. No synthetic viewer/booked counts, popularity, holds or countdowns. Actual same-stay analytics context and numeric review ratings remain integration prerequisites. Unset age limits do not waive freshness; template wording must match the actual window and verified metric. The write layer must validate metric semantics and claims.
 
 ## Review gate
 

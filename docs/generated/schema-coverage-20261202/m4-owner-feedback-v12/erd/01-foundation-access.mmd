@@ -1,0 +1,36 @@
+erDiagram
+  audit_logs {
+    TEXT id PK
+    TEXT tenant_id FK
+  }
+  locations {
+    TEXT id PK
+    TEXT tenant_id FK
+  }
+  media_assets {
+    TEXT id PK
+    TEXT tenant_id FK
+    TEXT location_id FK
+    TEXT current_version_id FK
+  }
+  tenants {
+    TEXT id PK
+  }
+  user_locations {
+    TEXT tenant_id PK
+    TEXT user_id PK
+    TEXT location_id PK
+  }
+  users {
+    TEXT id PK
+    TEXT tenant_id FK
+    TEXT avatar_asset_id FK
+  }
+  tenants ||--o{ audit_logs : "tenant_id"
+  tenants ||--o{ locations : "tenant_id"
+  locations |o--o{ media_assets : "tenant_id,location_id"
+  tenants ||--o{ media_assets : "tenant_id"
+  locations ||--o{ user_locations : "tenant_id,location_id"
+  users ||--o{ user_locations : "tenant_id,user_id"
+  media_assets |o--o{ users : "tenant_id,avatar_asset_id"
+  tenants ||--o{ users : "tenant_id"
