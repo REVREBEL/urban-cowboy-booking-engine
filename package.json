@@ -45,7 +45,6 @@
     "tokens:fix": "node scripts/tokenize-design-system.mjs --write",
     "tokens:check": "node scripts/tokenize-design-system.mjs --check",
     "test:docs": "node --test tests/cow69DocsPoc.test.ts tests/docsLiveVerifier.test.mjs tests/designTokens.test.mjs",
-    
     "docs:tokens": "node scripts/fumadocs/generate-design-tokens.mjs",
     "docs:tokens:check": "node scripts/fumadocs/generate-design-tokens.mjs --check",
     "docs:prepare": "node scripts/fumadocs/generate-design-tokens.mjs && node scripts/fumadocs/prepare-docs-assets.mjs && node scripts/fumadocs/build-search-index.mjs",
