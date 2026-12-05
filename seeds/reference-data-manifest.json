@@ -1,5 +1,5 @@
 {
-  "version": 4,
+  "version": 5,
   "description": "Canonical system catalogs and tenant-owned reference seed sets.",
   "ownership": {
     "column": "is_system_owned",
@@ -516,28 +516,19 @@
           "setting_key": "booking.member_rates",
           "group_name": "Rates",
           "portal_name": "Member Rates",
-          "description": "Enable member rate products for all locations.",
+          "description": "Enable member rate products for the selected location.",
           "value_type": "boolean",
           "default_value": "false",
-          "is_global": 1
+          "is_global": 0
         },
         {
           "setting_key": "booking.rate_geo_targeting",
           "group_name": "Rates",
           "portal_name": "Rate Geo Targeting",
-          "description": "Enable geographic targeting for rate products.",
+          "description": "Enable geographic targeting for rate products at the selected location.",
           "value_type": "boolean",
           "default_value": "false",
-          "is_global": 1
-        },
-        {
-          "setting_key": "booking.visual_rate_product_card",
-          "group_name": "Rates",
-          "portal_name": "Visual Rate Product Card",
-          "description": "Enable visual rate product cards for all locations.",
-          "value_type": "boolean",
-          "default_value": "false",
-          "is_global": 1
+          "is_global": 0
         },
         {
           "setting_key": "booking.enable_feature_section",
@@ -546,7 +537,7 @@
           "description": "Enables or disables the three feature highlight cards at the bottom of the date selection page. When enabled, personalize the main headline, description and icon for each card.",
           "value_type": "boolean",
           "default_value": "false",
-          "is_global": 0
+          "is_global": 1
         },
         {
           "setting_key": "booking.production_layout",
@@ -555,7 +546,7 @@
           "description": "Select Card Layout or Photo Layout for the production booking engine. Allowed values: card, photo.",
           "value_type": "string",
           "default_value": "\"card\"",
-          "is_global": 0
+          "is_global": 1
         },
         {
           "setting_key": "booking.demo_layout",
@@ -564,7 +555,7 @@
           "description": "Select Card Layout or Photo Layout for the demo booking engine. Allowed values: card, photo.",
           "value_type": "string",
           "default_value": "\"card\"",
-          "is_global": 0
+          "is_global": 1
         },
         {
           "setting_key": "booking.enable_demo_engine",
@@ -586,7 +577,7 @@
         }
       ],
       "purpose": "Supported application settings and defaults.",
-      "source_evidence": "M3 verified setting definitions; owner-requested property settings and defaults from src/types/site-settings.ts. Per-rate geo rules are normalized separately.",
+      "source_evidence": "M3 verified setting definitions; owner-requested property settings and defaults from src/types/site-settings.ts. Per-rate geo rules are normalized separately.; owner scope review: five tenant-global and four location-capable settings; redundant visual rate card control retired.",
       "review_note": "Entire table is system-owned."
     },
     {
@@ -1112,7 +1103,7 @@
         }
       ],
       "purpose": "Global table descriptions and labels.",
-      "source_evidence": "Generated from v7 schema catalog.",
+      "source_evidence": "Generated from v8 schema catalog.",
       "review_note": "Entire table is system-owned."
     },
     {
@@ -6899,9 +6890,17 @@
           "table_name": "ref_fonts",
           "field_name": "source_uri",
           "label": "Source Uri",
-          "description": "Nullable font locator: external HTTPS URL, bundled asset path or managed uploaded font object key; resolve at delivery.",
+          "description": "External HTTPS font URL or bundled font asset path; uploaded font object keys belong in file_path.",
           "tooltip": null,
           "sort_order": 70
+        },
+        {
+          "table_name": "ref_fonts",
+          "field_name": "file_path",
+          "label": "File Path",
+          "description": "Nullable stable managed upload object key: fonts/{tenant_id}/{file_id}.{ext}. The application resolves delivery and verifies tenant ownership.",
+          "tooltip": null,
+          "sort_order": 80
         },
         {
           "table_name": "ref_fonts",
@@ -6909,7 +6908,7 @@
           "label": "Fallback Font Code",
           "description": "Stable reference code; resolve display value from sys_websafe_fonts.",
           "tooltip": null,
-          "sort_order": 80
+          "sort_order": 90
         },
         {
           "table_name": "ref_fonts",
@@ -6917,7 +6916,7 @@
           "label": "Active",
           "description": "Active for Reusable individual font definitions and CSS family references.",
           "tooltip": null,
-          "sort_order": 90
+          "sort_order": 100
         },
         {
           "table_name": "ref_geo_rule_regions",
@@ -9401,7 +9400,7 @@
         }
       ],
       "purpose": "Global field definitions and UI help.",
-      "source_evidence": "Generated from v7 schema catalog.",
+      "source_evidence": "Generated from v8 schema catalog.",
       "review_note": "Entire table is system-owned."
     },
     {

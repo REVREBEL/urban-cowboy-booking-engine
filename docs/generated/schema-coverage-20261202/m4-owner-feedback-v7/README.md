@@ -1,3 +1,5 @@
+> **Superseded:** See [M4 owner feedback v8](../m4-owner-feedback-v8/README.md) for corrected setting scopes and uploaded font paths.
+
 # M4 — Feature section copy and icon definitions
 
 Current candidate, supersedes v6. Adds nine system copy definitions for the three date-selection feature cards, preserving all prior policy-language, settings and rate-card decisions.
