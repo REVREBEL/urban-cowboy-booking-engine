@@ -5,7 +5,6 @@ import { spawnSync } from "node:child_process";
 const ROOT = process.cwd();
 const SOURCE_ROOT = path.join(ROOT, "public/assets/icons");
 const OUTPUT_ROOT = path.join(ROOT, "src/components/icons/generated");
-const SVGR_VERSION = "8.1.0";
 
 function relative(filePath) {
   return path.relative(ROOT, filePath) || ".";
@@ -40,8 +39,8 @@ rmSync(OUTPUT_ROOT, { recursive: true, force: true });
 mkdirSync(OUTPUT_ROOT, { recursive: true });
 
 const args = [
-  "--yes",
-  `@svgr/cli@${SVGR_VERSION}`,
+  "exec",
+  "svgr",
   "--out-dir",
   OUTPUT_ROOT,
   "--typescript",
@@ -64,7 +63,7 @@ const args = [
   SOURCE_ROOT,
 ];
 
-const result = spawnSync("npx", args, {
+const result = spawnSync("pnpm", args, {
   cwd: ROOT,
   stdio: "inherit",
   shell: process.platform === "win32",

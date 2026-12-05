@@ -436,7 +436,7 @@ if (import.meta.url === `file://${process.argv[1]}` || process.argv[1]?.endsWith
   if (CHECK) {
     const current = existsSync(join(ROOT, OUTPUT)) ? readFileSync(join(ROOT, OUTPUT), "utf8") : "";
     if (current !== text) {
-      console.error(`Generated design tokens are stale: ${OUTPUT}. Run npm run docs:tokens.`);
+      console.error(`Generated design tokens are stale: ${OUTPUT}. Run pnpm run docs:tokens.`);
       process.exit(1);
     }
     console.log("design token metadata is current");

@@ -1,16 +1,16 @@
 # Urban Cowboy Admin Portal
 
-The Admin Portal is a vinext App Router application in the `admin-app` npm workspace. It deploys as the `urban-cowboy-admin` Cloudflare Worker.
+The Admin Portal is a vinext App Router application in the `admin-app` pnpm workspace. It deploys as the `urban-cowboy-admin` Cloudflare Worker.
 
 ## Local commands
 
 Run these from the repository root:
 
 ```bash
-npm run admin:dev
-npm run admin:build
-npm run admin:typecheck
-npm run admin:deploy:check
+pnpm run admin:dev
+pnpm run admin:build
+pnpm run admin:typecheck
+pnpm run admin:deploy:check
 ```
 
 `admin:dev` uses the Cloudflare Vite plugin. Put local nonsecret values in `admin-app/.dev.vars` (see `.dev.vars.example`); the app fails closed when Access or API configuration is missing.
@@ -21,18 +21,18 @@ Run two local servers. First prepare the booking Worker's local environment from
 
 ```bash
 cp .dev.vars.example .dev.vars
-npx wrangler d1 migrations apply urban-cowboy-content --local
-npx wrangler d1 execute urban-cowboy-content --local --file seed.sql
-npm run dev:worker          # booking Worker on http://localhost:8787
+pnpm exec wrangler d1 migrations apply urban-cowboy-content --local
+pnpm exec wrangler d1 execute urban-cowboy-content --local --file seed.sql
+pnpm run dev:worker          # booking Worker on http://localhost:8787
 ```
 
 Then, in a second terminal:
 
 ```bash
-npm run admin:dev
+pnpm run admin:dev
 ```
 
-The root script exports `ADMIN_LOCAL_PREVIEW=1` for you, so the simulated session is active without setting anything by hand. To exercise the real Cloudflare Access path locally, run `npm run dev -w admin-app` instead (the workspace script does not set the flag). The script uses POSIX shell variable syntax; on Windows, export the variable in the shell before running the workspace dev script.
+The root script exports `ADMIN_LOCAL_PREVIEW=1` for you, so the simulated session is active without setting anything by hand. To exercise the real Cloudflare Access path locally, run `pnpm --filter admin-app run dev` instead (the workspace script does not set the flag). The script uses POSIX shell variable syntax; on Windows, export the variable in the shell before running the workspace dev script.
 
 Open `http://localhost:5174/`. The shell renders with a deterministic simulated administrator (`local-preview@invalid.local`), every protected navigation route is visible, `/` no longer redirects to `/login`, and panels show real seeded D1 data (room types, amenities, assignments). If the local Worker is not running, API calls fail with `502 local_preview_worker_unavailable` instead of silently showing empty data.
 
@@ -66,8 +66,8 @@ Use the root deployment wrapper. It reads the shared `.env`, validates the REVRE
 - `API_REQUEST_TIMEOUT_MS`, optional
 
 ```bash
-npm run admin:deploy:check
-npm run admin:deploy
+pnpm run admin:deploy:check
+pnpm run admin:deploy
 ```
 
 The check performs no build, upload or deployment. The deploy command requires `CLOUDFLARE_API_TOKEN` and the approved values in `.env`. It pins the production API origin and the current admin Access AUD. Do not commit `.env`, `.dev.vars` or Cloudflare credentials.

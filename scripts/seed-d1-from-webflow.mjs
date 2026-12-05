@@ -840,7 +840,7 @@ if (CHECK) {
     return isJson ? stableJson(current) !== stableJson(generated) : current !== generated;
   }).map(([path]) => path);
   if (stale.length) {
-    console.error(`Generated files are out of date: ${stale.join(", ")}. Run npm run seed:d1.`);
+    console.error(`Generated files are out of date: ${stale.join(", ")}. Run pnpm run seed:d1.`);
     process.exitCode = 1;
   } else {
     console.log("Seed, reconciliation report and field map are current.");

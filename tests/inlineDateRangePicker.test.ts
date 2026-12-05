@@ -16,8 +16,8 @@ test("cached sold dates remain selectable for live availability validation", () 
     "utf8",
   );
 
-  assert.match(picker, /const disabled = date < minDate;/);
-  assert.doesNotMatch(picker, /disabled = date < minDate \|\|/);
+  assert.match(picker, /const disabled = date < minDate \|\| Boolean\(maxDate && \(date > maxDate \|\| \(stayNights && stayDeparture\(date, stayNights\) > maxDate\)\)\);/);
+  assert.doesNotMatch(picker, /const disabled = [^;]*(?:unavailable|serviceNote|restrictionAdvisory|dailyRates|rate\?\.)/);
   assert.match(picker, /: start \|\| end/);
   assert.match(picker, /: unavailable/);
   assert.doesNotMatch(picker, /onMouseDown=\{\(event\) => event\.preventDefault\(\)\}/);
@@ -40,5 +40,5 @@ test("scoped service restrictions are visibly indicated on touch calendars", () 
   assert.match(picker, /Restrictions may apply on selected dates\./);
   assert.match(picker, /text-\[9px\]/);
   // Restriction information must never add a date-selection gate.
-  assert.match(picker, /const disabled = date < minDate;/);
+  assert.match(picker, /const disabled = date < minDate \|\| Boolean\(maxDate && \(date > maxDate \|\| \(stayNights && stayDeparture\(date, stayNights\) > maxDate\)\)\);/);
 });

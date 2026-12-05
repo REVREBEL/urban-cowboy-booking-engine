@@ -26,7 +26,7 @@ prepareDocsAssets(root);
 refreshTokens();
 await buildSearchIndex(root);
 
-const child = spawn("npm", ["run", "dev", "-w", "@urban-cowboy/docs"], {
+const child = spawn("pnpm", ["--filter", "@urban-cowboy/docs", "run", "dev"], {
   cwd: root,
   stdio: "inherit",
   env: process.env,

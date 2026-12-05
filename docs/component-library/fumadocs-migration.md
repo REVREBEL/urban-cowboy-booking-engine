@@ -21,8 +21,8 @@ tree (CSS declarations and TS/TSX token references), `docs:tokens:check` keeps t
 checks the three exported pages and their rendered markers. Browser runtime coverage
 verifies real font loading, copy controls and mobile layout.
 
-Verify with `npm run docs:tokens:check`, `npm run test:docs`, `npm run docs:build`,
-`npm run docs:smoke` and `npm run test:docs:runtime`.
+Verify with `pnpm run docs:tokens:check`, `pnpm run test:docs`, `pnpm run docs:build`,
+`pnpm run docs:smoke` and `pnpm run test:docs:runtime`.
 
 ## COW-85 follow-up coverage and live verification
 
@@ -45,13 +45,13 @@ Verify with `npm run docs:tokens:check`, `npm run test:docs`, `npm run docs:buil
 Run from the repository root:
 
 ```bash
-npm run test:docs
-npm run typecheck
-npm run lint:controls
-npm run test:docs:dev
-npm run docs:build
-npm run docs:smoke
-npm run test:docs:runtime
+pnpm run test:docs
+pnpm run typecheck
+pnpm run lint:controls
+pnpm run test:docs:dev
+pnpm run docs:build
+pnpm run docs:smoke
+pnpm run test:docs:runtime
 ```
 
 `docs:smoke` checks exported pages, rendered component markers, static assets and the absence of API or token strings. Playwright serves the export under the configured Pages base path and verifies search, deep links, responsive layouts and representative interactions. Published-site evidence is retained in `docs/component-library/live-verification*.json`.

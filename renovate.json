@@ -1,6 +1,8 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["config:recommended"],
+  "extends": [
+    "config:recommended"
+  ],
   "dependencyDashboard": true,
   "automergeType": "pr",
   "platformAutomerge": true,
@@ -8,31 +10,38 @@
   "rebaseWhen": "behind-base-branch",
   "prCreation": "not-pending",
   "internalChecksFilter": "strict",
-  "npmrc": "legacy-peer-deps=true",
-  "npmrcMerge": true,
   "skipArtifactsUpdate": false,
   "constraints": {
-    "npm": "^11.0.0"
+    "pnpm": "^10.0.0"
   },
   "packageRules": [
     {
       "description": "Automerge stable patch updates after a 14-day release age",
-      "matchUpdateTypes": ["patch"],
+      "matchUpdateTypes": [
+        "patch"
+      ],
       "matchCurrentVersion": "!/^0/",
       "minimumReleaseAge": "14 days",
       "automerge": true
     },
     {
       "description": "Automerge stable minor devDependency updates after a 14-day release age",
-      "matchDepTypes": ["devDependencies"],
-      "matchUpdateTypes": ["minor"],
+      "matchDepTypes": [
+        "devDependencies"
+      ],
+      "matchUpdateTypes": [
+        "minor"
+      ],
       "matchCurrentVersion": "!/^0/",
       "minimumReleaseAge": "14 days",
       "automerge": true
     },
     {
       "description": "Automerge pin and digest updates after a 14-day release age",
-      "matchUpdateTypes": ["pin", "digest"],
+      "matchUpdateTypes": [
+        "pin",
+        "digest"
+      ],
       "minimumReleaseAge": "14 days",
       "automerge": true
     },
@@ -43,7 +52,9 @@
     },
     {
       "description": "Never automerge major updates",
-      "matchUpdateTypes": ["major"],
+      "matchUpdateTypes": [
+        "major"
+      ],
       "automerge": false
     }
   ],

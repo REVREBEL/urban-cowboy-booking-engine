@@ -400,7 +400,7 @@ console.log(
 if (!WRITE && changed > 0) {
   console.log("");
   console.log("Dry run only. Apply the changes with:");
-  console.log("  npm run sync:room-photos -- --write");
+  console.log("  pnpm run sync:room-photos -- --write");
 }
 
 if (WRITE) {

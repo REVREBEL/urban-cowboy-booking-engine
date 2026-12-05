@@ -60,9 +60,10 @@ A **single Worker** (`worker/index.ts`):
 ## 🚀 Local Development
 
 ```bash
-npm install
+corepack enable pnpm
+pnpm install --frozen-lockfile
 cp .dev.vars.example .dev.vars   # local secrets (gitignored)
-npm run dev                      # frontend (Vite :5173) + Worker (wrangler :8787)
+pnpm run dev                      # frontend (Vite :5173) + Worker (wrangler :8787)
 ```
 
 Open **http://localhost:5173**.
@@ -72,7 +73,7 @@ Vite serves the frontend with HMR and **proxies `/api/*`** to the **Worker**
 
 From the browser's perspective, everything is served from the same origin (`:5173`).
 
-> `npm run dev` first runs a `vite build` because the `wrangler dev` ASSETS binding requires `dist/`, then
+> `pnpm run dev` first runs a `vite build` because the `wrangler dev` ASSETS binding requires `dist/`, then
 > `concurrently` runs `wrangler dev` for the Worker on port 8787 **and** `vite` for HMR on port 5173.
 > In production, the Worker serves both the frontend and `/api/*` from the same origin.
 
@@ -80,11 +81,11 @@ From the browser's perspective, everything is served from the same origin (`:517
 
 | Script | Purpose |
 | --- | --- |
-| `npm run dev` | Build frontend + Worker (`wrangler dev`, :8787) + Vite (HMR, :5173), with `/api` proxied. |
-| `npm run build` | Static frontend build → `dist/`. |
-| `npm run preview` | Build then run `wrangler dev` (:8787), testing the Worker, frontend, and `/api` from a single origin just like production. |
-| `npm run deploy` | Build then `wrangler deploy`, manually deploying the Worker + assets. |
-| `npm run typecheck` | Run `tsc --noEmit` against `src/`. |
+| `pnpm run dev` | Build frontend + Worker (`wrangler dev`, :8787) + Vite (HMR, :5173), with `/api` proxied. |
+| `pnpm run build` | Static frontend build → `dist/`. |
+| `pnpm run preview` | Build then run `wrangler dev` (:8787), testing the Worker, frontend, and `/api` from a single origin just like production. |
+| `pnpm run deploy` | Build then `wrangler deploy`, manually deploying the Worker + assets. |
+| `pnpm run typecheck` | Run `tsc --noEmit` against `src/`. |
 
 ---
 
@@ -94,7 +95,7 @@ From the browser's perspective, everything is served from the same origin (`:517
 | --- | --- | --- | --- | --- |
 | `MEWS_BASE_URL` | Mews API base (`https://api.mews.com`) | no | `.dev.vars` | `wrangler.toml [vars]` or dashboard |
 | `MEWS_APP_BASE_URL` | Mews app base URL for the payment page | no | `.dev.vars` | same |
-| `MEWS_CLIENT` | Public-facing Booking Engine API `Client` identifier | **NO** | Shared `.env` | Worker `[vars]` via `npm run deploy` |
+| `MEWS_CLIENT` | Public-facing Booking Engine API `Client` identifier | **NO** | Shared `.env` | Worker `[vars]` via `pnpm run deploy` |
 | `MEWS_HOTEL_ID` | Property UUID | no | `.dev.vars` | `wrangler.toml [vars]` or dashboard |
 | `MEWS_CONFIG_ID` | Configuration UUID | no | `.dev.vars` | same |
 | `MEWS_ADULT_AGE_CATEGORY_ID` | “Adult” age category | no | `.dev.vars` | same, with built-in enterprise fallback |
@@ -116,13 +117,13 @@ This is a string **activated by Mews** for the Urban Cowboy enterprise and verif
 Configure it as a Cloudflare **secret**:
 
 1. Cloudflare Dashboard → your Worker → **Settings → Variables and Secrets**.
-2. Set `MEWS_CLIENT` in the shared `.env` and run `npm run deploy` to render it as a Worker text binding. **No code changes required.**
+2. Set `MEWS_CLIENT` in the shared `.env` and run `pnpm run deploy` to render it as a Worker text binding. **No code changes required.**
 3. Redeploy, or select **Retry deployment**.
 
 Using the CLI:
 
 ```bash
-# MEWS_CLIENT is a plain Worker variable; set it in .env and run npm run deploy
+# MEWS_CLIENT is a plain Worker variable; set it in .env and run pnpm run deploy
 ```
 
 ---
@@ -131,16 +132,16 @@ Using the CLI:
 
 The project uses the **Worker + Static Assets** model.
 
-`npm run build` produces the frontend (`dist/`), then `wrangler deploy` publishes the Worker (`worker/index.ts`) **and** uploads `dist/` as static assets.
+`pnpm run build` produces the frontend (`dist/`), then `wrangler deploy` publishes the Worker (`worker/index.ts`) **and** uploads `dist/` as static assets.
 
 1. Push to GitHub, already completed.
 2. Cloudflare Dashboard → **Workers & Pages → Create → Workers → Import a repository** → select the repository.
 3. Configure **Build & deploy settings**:
-   - **Build command**: `npm run build`
-   - **Deploy command**: `npx wrangler deploy`
-   - **Non-production branch deploy command**: `npx wrangler versions upload`, providing preview URLs for PRs
+   - **Build command**: `pnpm run build`
+   - **Deploy command**: `pnpm exec wrangler deploy`
+   - **Non-production branch deploy command**: `pnpm exec wrangler versions upload`, providing preview URLs for PRs
    - **API token**: leave blank because Cloudflare creates one
-4. Use the shared `.env` and `npm run deploy`; `MEWS_CLIENT` is a text variable declared in `wrangler.toml [vars]`.
+4. Use the shared `.env` and `pnpm run deploy`; `MEWS_CLIENT` is a text variable declared in `wrangler.toml [vars]`.
 5. **Deploy**. Afterward:
    - push to `main` = automatic **production**
    - each **PR** = preview version with its own URL
@@ -149,8 +150,8 @@ The project uses the **Worker + Static Assets** model.
 **Manual deployment via CLI:**
 
 ```bash
-npm run build && npx wrangler deploy
-# secret: npx wrangler secret put MEWS_CLIENT
+pnpm run build && pnpm exec wrangler deploy
+# secret: pnpm exec wrangler secret put MEWS_CLIENT
 ```
 
 > ℹ️ This project does **not** use the “Pages Functions” model (`functions/`).

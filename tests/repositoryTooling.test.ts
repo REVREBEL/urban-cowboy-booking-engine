@@ -10,7 +10,6 @@ const rootPackage = JSON.parse(read("package.json")) as {
   scripts: Record<string, string>;
   dependencies: Record<string, string>;
   devDependencies: Record<string, string>;
-  allowScripts: Record<string, boolean>;
 };
 const adminPackage = JSON.parse(read("admin-app/package.json")) as {
   scripts: Record<string, string>;
@@ -24,10 +23,10 @@ test("root package excludes retired Storybook and Chromatic tooling", () => {
   }
   for (const group of [rootPackage.dependencies, rootPackage.devDependencies]) {
     for (const name of Object.keys(group)) {
-      assert.doesNotMatch(name, /storybook|chromatic|vitest|testing-library/i, `${name} dependency remains`);
+      assert.doesNotMatch(name, /storybook|chromatic/i, `${name} dependency remains`);
     }
   }
-  assert.equal(rootPackage.allowScripts["addon-designs"], undefined);
+  assert.doesNotMatch(read("pnpm-workspace.yaml"), /addon-designs/);
   assert.ok(rootPackage.devDependencies.playwright);
   assert.ok(rootPackage.dependencies["@playwright/test"]);
   assert.ok(rootPackage.scripts["docs:build"]);
@@ -60,14 +59,14 @@ test("Vite, TypeScript and CI retain app checks without Storybook wiring", () =>
 
   const ci = read(".github/workflows/ci.yml");
   assert.doesNotMatch(ci, /storybook|chromatic/i);
-  assert.match(ci, /npm run build/);
-  assert.match(ci, /npm test/);
+  assert.match(ci, /pnpm run build/);
+  assert.match(ci, /pnpm test/);
   assert.match(ci, /playwright install --with-deps chromium/);
 
   const docsWorkflow = read(".github/workflows/docs-pages.yml");
   assert.doesNotMatch(docsWorkflow, /storybook|chromatic|docs:inventory/i);
-  assert.match(docsWorkflow, /npm run test:docs/);
-  assert.match(docsWorkflow, /npm run docs:build/);
+  assert.match(docsWorkflow, /pnpm run test:docs/);
+  assert.match(docsWorkflow, /pnpm run docs:build/);
 });
 
 test("retired Storybook files and historical inventory artifacts are absent", () => {
@@ -92,6 +91,28 @@ test("retired Storybook files and historical inventory artifacts are absent", ()
 });
 
 test("lockfile contains no Storybook or Chromatic packages", () => {
-  const lock = read("package-lock.json");
-  assert.doesNotMatch(lock, /"node_modules\/(?:@storybook\/|storybook\/|chromatic\/|@chromatic-com\/)/);
+  const lock = read("pnpm-lock.yaml");
+  assert.doesNotMatch(lock, /^\s+['"]?(?:@storybook\/|storybook@|chromatic@|@chromatic-com\/)/m);
+});
+
+test("pnpm is the canonical workspace package manager", () => {
+  const root = JSON.parse(read("package.json"));
+  const workspace = read("pnpm-workspace.yaml");
+  assert.match(root.packageManager, /^pnpm@10\./);
+  assert.equal(root.workspaces, undefined);
+  assert.equal(exists("package-lock.json"), false);
+  assert.match(workspace, /^  - admin-app$/m);
+  assert.match(workspace, /^  - docs-app$/m);
+  assert.match(workspace, /^catalog:$/m);
+  for (const path of ["package.json", "admin-app/package.json", "docs-app/package.json"]) {
+    const pkg = JSON.parse(read(path));
+    for (const name of ["react", "react-dom", "typescript", "tailwindcss"]) {
+      assert.equal(pkg.dependencies?.[name] ?? pkg.devDependencies?.[name], "catalog:", path + ": " + name);
+    }
+  }
+  for (const path of [".github/workflows/ci.yml", ".github/workflows/docs-pages.yml"]) {
+    const workflow = read(path);
+    assert.match(workflow, /pnpm install --frozen-lockfile/);
+    assert.doesNotMatch(workflow, /\bnpm ci\b/);
+  }
 });

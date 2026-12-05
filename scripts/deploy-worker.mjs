@@ -3,9 +3,9 @@
  * Urban Cowboy deployment: render public Worker bindings from the shared .env
  * and pass explicitly allowlisted private bindings using --secrets-file.
  *
- * npm run deploy                deploy code, rendered vars and Worker secrets
- * npm run deploy:render         generate the ignored config, no remote writes
- * npm run deploy:check          build + Wrangler dry-run, no remote writes
+ * pnpm run deploy                deploy code, rendered vars and Worker secrets
+ * pnpm run deploy:render         generate the ignored config, no remote writes
+ * pnpm run deploy:check          build + Wrangler dry-run, no remote writes
  *
  * The committed wrangler.toml is a template. Never deploy it directly.
  */
@@ -140,7 +140,7 @@ if (renderOnly) process.exit(0);
 const env = { ...process.env, CLOUDFLARE_ACCOUNT_ID: accountId };
 if (apiToken) env.CLOUDFLARE_API_TOKEN = apiToken;
 const wrangler = join(root, "node_modules", ".bin", "wrangler");
-if (!existsSync(wrangler)) fail("Install dependencies with npm ci before deploying");
+if (!existsSync(wrangler)) fail("Install dependencies with pnpm install --frozen-lockfile before deploying");
 
 function run(command, commandArgs) {
   const proc = spawnSync(command, commandArgs, { cwd: root, env, stdio: "inherit" });
@@ -148,7 +148,7 @@ function run(command, commandArgs) {
   if (proc.status !== 0) throw new Error(`Command failed (${proc.status ?? "unknown"}): ${command}`);
 }
 
-run("npm", ["run", "build"]);
+run("pnpm", ["run", "build"]);
 const flags = ["deploy", "--config", renderedConfig];
 if (dryRun) {
   run(wrangler, [...flags, "--dry-run"]);

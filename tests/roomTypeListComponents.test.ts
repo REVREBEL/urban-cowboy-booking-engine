@@ -100,7 +100,9 @@ test("MultiRoomViewListItem preserves the updated Default, Row, and RowReverse l
   assert.match(source, /data-layout=\{layout\}/);
   assert.match(source, /data-layout-normalized=\{normalizedLayout\}/);
   assert.match(source, /max-w-\[1460px\]/);
-  assert.match(source, /max-w-\[1542px\]/);
+  assert.match(source, /grid max-w-none grid-cols-1 items-stretch gap-5/);
+  assert.match(source, /sm:grid-cols-2/);
+  assert.match(source, /"CompactRow"/);
   assert.match(source, /max-w-\[350px\]/);
   assert.match(source, /gap-\[30px\]/);
   assert.match(source, /gap-\[20px\]/);
@@ -117,7 +119,7 @@ test("MultiRoomViewListItem preserves the updated Default, Row, and RowReverse l
   assert.doesNotMatch(source, /w-\[1330px\]/);
 });
 
-test("MultiRoomViewList preserves the updated 1513px three-slot composition", () => {
+test("MultiRoomViewList preserves the shared responsive frame and three-slot fallback", () => {
   const source = read("RoomTypeList.tsx");
   assert.match(source, /buildingGroup1\?: ReactNode \| null/);
   assert.match(source, /buildingGroup2\?: ReactNode \| null/);
@@ -125,11 +127,13 @@ test("MultiRoomViewList preserves the updated 1513px three-slot composition", ()
   assert.match(source, /DEFAULT_BUILDING_GROUP_1/);
   assert.match(source, /DEFAULT_BUILDING_GROUP_2/);
   assert.match(source, /DEFAULT_BUILDING_GROUP_3/);
-  assert.match(source, /w-full max-w-\[1513px\]/);
-  assert.match(source, /gap-\[60px\]/);
-  assert.match(source, /\{buildingGroup1 \?\? DEFAULT_BUILDING_GROUP_1\}/);
-  assert.match(source, /\{buildingGroup2 \?\? DEFAULT_BUILDING_GROUP_2\}/);
-  assert.match(source, /\{buildingGroup3 \?\? DEFAULT_BUILDING_GROUP_3\}/);
+  assert.match(source, /\$\{ROOM_GRID_FRAME\}/);
+  assert.match(read("roomGridFrame.ts"), /w-full max-w-\[1513px\]/);
+  assert.match(source, /groupBuildingRows\(groups\.map/);
+  assert.match(source, /items-center gap-15/);
+  assert.match(source, /buildingGroup1 \?\? DEFAULT_BUILDING_GROUP_1/);
+  assert.match(source, /buildingGroup2 \?\? DEFAULT_BUILDING_GROUP_2/);
+  assert.match(source, /buildingGroup3 \?\? DEFAULT_BUILDING_GROUP_3/);
   assert.match(source, /<BuildingIcon buildingName="Alpine" \/>/);
   assert.match(source, /overflow-clip/);
   assert.doesNotMatch(source, /w-\[2175px\]/);

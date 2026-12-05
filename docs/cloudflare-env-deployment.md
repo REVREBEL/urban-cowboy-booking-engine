@@ -5,13 +5,13 @@ The shared project `.env` at the repository root is the **single source of value
 ## Workflow
 
 ```bash
-npm ci --legacy-peer-deps
-npm run deploy:render  # reads .env, creates ignored .wrangler.generated.toml
-npm run deploy:check   # builds and runs Wrangler's dry-run; no remote changes
-npm run deploy         # builds, uploads permitted secrets and deploys
+pnpm install --frozen-lockfile
+pnpm run deploy:render  # reads .env, creates ignored .wrangler.generated.toml
+pnpm run deploy:check   # builds and runs Wrangler's dry-run; no remote changes
+pnpm run deploy         # builds, uploads permitted secrets and deploys
 ```
 
-`npm run deploy` invokes `scripts/deploy-worker.mjs`. It:
+`pnpm run deploy` invokes `scripts/deploy-worker.mjs`. It:
 
 1. Reads `.env` using Node's dotenv-compatible parser, including quoted values. It **does not select `.dev.vars`**. A different file can be selected explicitly with `node scripts/deploy-worker.mjs --env-file /absolute/path/to/.env`.
 2. Substitutes the `__ENV_...` placeholders declared under `[vars]` in `wrangler.toml`. Required Worker identifiers must exist; optional missing values are omitted. Inserts `CLOUDFLARE_ACCOUNT_ID` as a **top-level** `account_id`.
@@ -33,19 +33,19 @@ The D1 binding remains explicitly configured in `wrangler.toml` as `DB` for data
 Worker deploys are separate from data imports. Once migration SQL and seed are reviewed:
 
 ```bash
-npm run deploy:d1
+pnpm run deploy:d1
 ```
 
-This command uses the project's shared `.env`, verifies the REVREBEL account and exact D1 ID, runs `npm run test:seed` against a local in-memory database with foreign keys enabled, refreshes the ignored Wrangler config, exports a dated **remote backup** to `backups/d1/`, imports the idempotent `seed.sql` against the **remote** D1 database, and asserts table counts, Catskills/Denver/Nashville time zones, and Room Type/Building location assignments.
+This command uses the project's shared `.env`, verifies the REVREBEL account and exact D1 ID, runs `pnpm run test:seed` against a local in-memory database with foreign keys enabled, refreshes the ignored Wrangler config, exports a dated **remote backup** to `backups/d1/`, imports the idempotent `seed.sql` against the **remote** D1 database, and asserts table counts, Catskills/Denver/Nashville time zones, and Room Type/Building location assignments.
 
 The command **does not** deploy Worker code or alter table schema. It does not import the 238 photo hotspots because the source export lacks stable media IDs; this must be resolved before adding those records. The backup folder is gitignored, but backups must be stored securely outside Git.
 
 After changing Webflow export CSVs, regenerate and review the seed first:
 
 ```bash
-npm run seed:d1
-npm run test:seed
-npm run deploy:d1
+pnpm run seed:d1
+pnpm run test:seed
+pnpm run deploy:d1
 ```
 
 **Important:** The seed contains source-derived editorial records. Running it again uses upserts and can overwrite edits made directly in D1. Establish the editorial source-of-truth policy before switching to D1-native editing.
@@ -75,8 +75,8 @@ npm run deploy:d1
 The Admin Portal deploys as a separate Worker through the guarded root wrapper:
 
 ```bash
-npm run admin:deploy:check
-npm run admin:deploy
+pnpm run admin:deploy:check
+pnpm run admin:deploy
 ```
 
 The check reads the shared `.env`, validates the REVREBEL account and exits without a build,
@@ -101,10 +101,10 @@ named `<4-digit-sequence>_<snake_case>.sql` and recorded with a SHA-256 checksum
 file instead. The runner rejects drift, sequence gaps and conflict markers.
 
 ```bash
-npm run d1:migrate:plan     # ordered list + checksums; makes no changes
-npm run d1:migrate:check    # validate migrations on a fresh in-memory DB with FK enforcement
-npm run d1:migrate:record   # regenerate the manifest after adding and reviewing a migration
-npm run d1:migrate:remote   # guarded apply to the approved production D1
+pnpm run d1:migrate:plan     # ordered list + checksums; makes no changes
+pnpm run d1:migrate:check    # validate migrations on a fresh in-memory DB with FK enforcement
+pnpm run d1:migrate:record   # regenerate the manifest after adding and reviewing a migration
+pnpm run d1:migrate:remote   # guarded apply to the approved production D1
 ```
 
 `d1:migrate:remote` shares the approved-account guard with `deploy:d1` (single source:
@@ -112,7 +112,7 @@ npm run d1:migrate:remote   # guarded apply to the approved production D1
 `backups/d1/pre-migration-…sql` snapshot, then applies migrations with Wrangler, which owns
 the remote `d1_migrations` ledger and rolls back a failing migration. Verify remote state
 with `wrangler d1 migrations list urban-cowboy-content --remote --config .wrangler.generated.toml`.
-CI runs `npm run test:migrate` and `npm run d1:migrate:check` on every PR.
+CI runs `pnpm run test:migrate` and `pnpm run d1:migrate:check` on every PR.
 
 ### Production baseline
 
@@ -132,13 +132,13 @@ migrations or the legacy bootstrap seed against the baselined production databas
 
 ## CI and local development
 
-GitHub Actions test runs may use `wrangler dev --local` with the committed template and mocked backend data; **those are not production deployments**. For a local Worker with real project bindings, generate the config with `npm run deploy:render`, then use:
+GitHub Actions test runs may use `wrangler dev --local` with the committed template and mocked backend data; **those are not production deployments**. For a local Worker with real project bindings, generate the config with `pnpm run deploy:render`, then use:
 
 ```bash
-npx wrangler dev --config .wrangler.generated.toml --local --port 8787
+pnpm exec wrangler dev --config .wrangler.generated.toml --local --port 8787
 ```
 
-Use `npm run deploy:check` before each production push. The dry run does not upload secrets or make changes remotely; validate the live Worker bindings and D1 API separately after deployment.
+Use `pnpm run deploy:check` before each production push. The dry run does not upload secrets or make changes remotely; validate the live Worker bindings and D1 API separately after deployment.
 
 ## Safety
 

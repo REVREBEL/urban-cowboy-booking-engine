@@ -42,6 +42,6 @@ This repository uses **Tailwind CSS v4**, not v3. Before changing UI classes or 
 - Do not forward opaque prop spreads into shared controls: explicitly pass the supported behavior props.
 - If a new appearance is needed, extend the shared component's documented variant or token styles and its Fumadocs examples and relevant tests rather than introducing a screen-local workaround.
 - An icon's own asset mask or dimensions belong on the icon child, not on the Button element.
-- Run `npm run lint:controls` before committing. CI compares changed TSX files against `main` and **rejects newly introduced** overrides. Existing violations elsewhere are technical debt, not precedent; use `npm run lint:controls:all` for a full audit.
+- Run `pnpm run lint:controls` before committing. CI compares changed TSX files against `main` and **rejects newly introduced** overrides. Existing violations elsewhere are technical debt, not precedent; use `pnpm run lint:controls:all` for a full audit.
 
 This is enforced by `scripts/check-control-contract.mjs`. Only scoped exceptions approved in the shared design-system implementation should bypass this contract.

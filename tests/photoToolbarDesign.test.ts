@@ -15,7 +15,7 @@ test("Photo Journey header excludes the added hotel-name action", () => {
   assert.match(header, /booking\.goTo\(previous\[booking.step\]\)/);
 });
 
-test("Photo toolbar uses xsmall pills and a label-font sort selector", () => {
+test("Photo toolbar uses responsive pills and a label-font sort selector", () => {
   const rooms = src("journey/PhotoRooms.tsx");
   const pill = src("components/ui/Pill.tsx");
   const story = docs("components/pill.story.tsx");
@@ -26,7 +26,7 @@ test("Photo toolbar uses xsmall pills and a label-font sort selector", () => {
   assert.match(rooms, /setView\(v\)/);
   assert.match(rooms, /setFeatures\(/);
   assert.doesNotMatch(rooms, /(?:px|pt|pb)-[^"\s]*!|font-normal!/);
-  assert.match(rooms, /size="xsmall" textCase="title" onClick=\{\(\) => setView\(v\)\}/);
+  assert.match(rooms, /size=\{toolbarSize\} textCase="title" onClick=\{\(\) => setView\(v\)\}/);
   assert.match(rooms, /aria-label="View" className="inline-flex items-center rounded-full bg-paper\/10 p-1"/);
   // Test sorting as a capability, not a particular select, menu, or toggle design.
   assert.match(rooms, /setSort\(/);
