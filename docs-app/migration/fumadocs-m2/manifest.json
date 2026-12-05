@@ -1,0 +1,58 @@
+{
+  "sourceRepository": "REVREBEL/fumadocs",
+  "sourceMilestone": "M0/M2",
+  "records": [
+    {
+      "sourcePath": "components/urban-cowboy/button.tsx",
+      "sourceSha256": "7ca54e06feb934a978bb77db761535fd5a6853a8b04268f09bf1fc014bc520bc",
+      "archivePath": "docs-app/migration/fumadocs-m2/originals/components/urban-cowboy/button.tsx.txt",
+      "archiveSha256": "7ca54e06feb934a978bb77db761535fd5a6853a8b04268f09bf1fc014bc520bc",
+      "livePath": "src/components/ui/Button.tsx",
+      "liveSha256": "7bfa4fe7e5c1308e114aa16120c3162f1e1a00a008cd6caf09d1eef68426aefb",
+      "disposition": "existing live implementation retained; archived original is not a runtime import"
+    },
+    {
+      "sourcePath": "components/urban-cowboy/card.tsx",
+      "sourceSha256": "106601924981d9ea247c9feed1c90ab4655edab2e1e015da2f13fb7e52587b9f",
+      "archivePath": "docs-app/migration/fumadocs-m2/originals/components/urban-cowboy/card.tsx.txt",
+      "archiveSha256": "106601924981d9ea247c9feed1c90ab4655edab2e1e015da2f13fb7e52587b9f",
+      "livePath": "src/components/ui/card.tsx",
+      "liveSha256": "f13878a0078a5ef9f3e92af29259fc1e93ea56ea80cb992e0c4dea4e35396459",
+      "disposition": "existing live implementation retained; archived original is not a runtime import"
+    },
+    {
+      "sourcePath": "components/urban-cowboy/pill.tsx",
+      "sourceSha256": "8c91a8d728495cb91990e2d2783272aa76a46561d0cc65bd76379e1a44886ebe",
+      "archivePath": "docs-app/migration/fumadocs-m2/originals/components/urban-cowboy/pill.tsx.txt",
+      "archiveSha256": "8c91a8d728495cb91990e2d2783272aa76a46561d0cc65bd76379e1a44886ebe",
+      "livePath": "src/components/ui/Pill.tsx",
+      "liveSha256": "3984288be22008c520dae4bff99960dc38582ff93092ad39f3befea4ee20f29f",
+      "disposition": "existing live implementation retained; archived original is not a runtime import"
+    },
+    {
+      "sourcePath": "components/urban-cowboy/component-playground.tsx",
+      "sourceSha256": "bde353a10920255e9a1ee31f86e8b73c3dda6f79181a280ca7904c000770e679",
+      "archivePath": "docs-app/migration/fumadocs-m2/originals/components/urban-cowboy/component-playground.tsx.txt",
+      "archiveSha256": "bde353a10920255e9a1ee31f86e8b73c3dda6f79181a280ca7904c000770e679",
+      "livePath": "docs-app/components/button.story.tsx",
+      "liveSha256": "afd8b6e25d4563e7256dfc5e99393e0b77dcc4efa3d52b44dc3e5fbe280d731a",
+      "disposition": "existing live implementation retained; archived original is not a runtime import"
+    },
+    {
+      "sourcePath": "content/docs/components/urban-cowboy.mdx",
+      "sourceSha256": "80139493159c586879519bf90859418a0c54f89656879c554413e77d335eae65",
+      "archivePath": "docs-app/migration/fumadocs-m2/originals/content/docs/components/urban-cowboy.mdx.txt",
+      "archiveSha256": "80139493159c586879519bf90859418a0c54f89656879c554413e77d335eae65",
+      "livePath": "docs-app/content/docs/components/primitives/button.mdx",
+      "liveSha256": "4c4e9d5d57abc1938ca5f52706a23a648517c56258497eb253ec41db637e919b",
+      "disposition": "existing live implementation retained; archived original is not a runtime import"
+    },
+    {
+      "sourcePath": "content/docs/design-system/primitives/booking-button.mdx",
+      "sourceSha256": "a435e91210ddd8e71c7d1d3b914c5fa6b87e57ca390a2a8fc105c3cb2a029aec",
+      "archivePath": "docs-app/migration/fumadocs-m2/originals/content/docs/design-system/primitives/booking-button.mdx.txt",
+      "archiveSha256": "a435e91210ddd8e71c7d1d3b914c5fa6b87e57ca390a2a8fc105c3cb2a029aec",
+      "disposition": "superseded documentation retained as provenance"
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+---
+title: Admin Portal Overview
+description: Workspace for developing and inspecting complete administrative pages and workflows.
+---
+
+# Admin Portal
+
+This section hosts the complete administrative pages and workflows. It shares the same canonical components and application shell as the Design System section.
+
+Detailed pages and workflows are added in later stages. The navigation itself is derived from the Fumadocs page tree, so no separate list needs to be maintained.
