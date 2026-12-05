@@ -1,0 +1,37 @@
+erDiagram
+  analytics_daily {
+    TEXT tenant_id PK
+    TEXT location_id PK
+    TEXT day PK
+    TEXT metric PK
+    TEXT currency PK
+  }
+  analytics_events {
+    TEXT id PK
+    TEXT tenant_id FK
+    TEXT location_id FK
+    TEXT session_id FK
+    TEXT cart_id FK
+  }
+  booking_carts {
+    TEXT id PK
+    TEXT tenant_id FK
+    TEXT location_id FK
+    TEXT session_id FK
+  }
+  guest_sessions {
+    TEXT id PK
+    TEXT tenant_id FK
+    TEXT location_id FK
+    TEXT contact_id FK
+  }
+  locations {
+    TEXT id PK
+    TEXT tenant_id FK
+  }
+  locations ||--o{ analytics_daily : "tenant_id,location_id"
+  booking_carts |o--o{ analytics_events : "tenant_id,location_id,session_id,cart_id"
+  guest_sessions |o--o{ analytics_events : "tenant_id,location_id,session_id"
+  locations ||--o{ analytics_events : "tenant_id,location_id"
+  guest_sessions ||--o{ booking_carts : "tenant_id,location_id,session_id"
+  locations ||--o{ guest_sessions : "tenant_id,location_id"

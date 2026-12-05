@@ -1,0 +1,777 @@
+erDiagram
+  activities {
+    TEXT id PK
+    TEXT tenant_id FK
+  }
+  activity_locations {
+    TEXT tenant_id PK
+    TEXT activity_id PK
+    TEXT location_id PK
+  }
+  amenities_features {
+    TEXT id PK
+    TEXT tenant_id FK
+    TEXT type_id FK
+    TEXT category_id FK
+    TEXT icon_id FK
+  }
+  amenity_feature_locations {
+    TEXT tenant_id PK
+    TEXT amenity_id PK
+    TEXT location_id PK
+  }
+  amenity_registry_revisions {
+    TEXT tenant_id PK
+  }
+  analytics_daily {
+    TEXT tenant_id PK
+    TEXT location_id PK
+    TEXT day PK
+    TEXT metric PK
+    TEXT currency PK
+  }
+  analytics_events {
+    TEXT id PK
+    TEXT tenant_id FK
+    TEXT location_id FK
+    TEXT session_id FK
+    TEXT cart_id FK
+  }
+  app_copy {
+    TEXT id PK
+    TEXT tenant_id FK
+    TEXT amenity_id FK
+    TEXT icon_id FK
+  }
+  app_copy_locations {
+    TEXT tenant_id PK
+    TEXT copy_id PK
+    TEXT location_id PK
+  }
+  app_settings {
+    TEXT id PK
+    TEXT tenant_id FK
+    TEXT amenity_id FK
+    TEXT icon_id FK
+  }
+  app_settings_locations {
+    TEXT tenant_id PK
+    TEXT setting_id PK
+    TEXT location_id PK
+    TEXT value_type FK
+    INTEGER global_flag FK
+  }
+  audit_logs {
+    TEXT id PK
+    TEXT tenant_id FK
+  }
+  booking_cart_extras {
+    TEXT tenant_id PK
+    TEXT cart_id PK
+    TEXT mews_product_id PK
+  }
+  booking_cart_rooms {
+    TEXT tenant_id PK
+    TEXT cart_id PK
+    INTEGER position PK
+  }
+  booking_carts {
+    TEXT id PK
+    TEXT tenant_id FK
+    TEXT location_id FK
+    TEXT session_id FK
+  }
+  booking_recovery_tokens {
+    TEXT id PK
+    TEXT tenant_id FK
+    TEXT cart_id FK
+  }
+  booking_reservation_links {
+    TEXT tenant_id PK
+    TEXT cart_id PK
+  }
+  buildings {
+    TEXT id PK
+    TEXT tenant_id FK
+    TEXT location_id FK
+    TEXT image_media_asset_id FK
+  }
+  content_items {
+    TEXT working_revision_id FK
+    TEXT id PK
+    TEXT tenant_id FK
+    TEXT location_id FK
+    TEXT current_revision_id FK
+  }
+  content_revisions {
+    TEXT id PK
+    TEXT content_item_id FK
+  }
+  content_section_items {
+    TEXT tenant_id PK
+    TEXT location_id PK
+    TEXT section_id PK
+    TEXT content_item_id PK
+    TEXT content_kind FK
+  }
+  content_sections {
+    TEXT tenant_id PK
+    TEXT location_id PK
+    TEXT id PK
+    TEXT settings_content_id FK
+    TEXT settings_kind FK
+  }
+  editorial_entity_links {
+    TEXT tenant_id PK
+    TEXT content_item_id PK
+    TEXT kind FK
+    TEXT group_location_id FK
+    TEXT location_id FK
+    TEXT building_id FK
+    TEXT room_type_id FK
+    TEXT room_type_group_id FK
+    TEXT amenity_id FK
+    TEXT policy_definition_id FK
+    TEXT activity_id FK
+    TEXT rate_id FK
+    TEXT extra_id FK
+    TEXT outlet_id FK
+    TEXT event_id FK
+    TEXT upgrade_id FK
+    TEXT icon_id FK
+    TEXT rate_theme_id FK
+    TEXT setting_id FK
+    TEXT copy_id FK
+  }
+  email_captures {
+    TEXT id PK
+    TEXT tenant_id FK
+    TEXT session_id FK
+    TEXT contact_id FK
+  }
+  event_recurrence_weekdays {
+    TEXT tenant_id PK
+    TEXT event_id PK
+    INTEGER weekday PK
+  }
+  events {
+    TEXT id PK
+    TEXT tenant_id FK
+    TEXT location_id FK
+    TEXT venue_outlet_id FK
+    TEXT venue_building_id FK
+    TEXT onsite_location_id FK
+  }
+  extras {
+    TEXT id PK
+    TEXT tenant_id FK
+    TEXT icon_media_asset_id FK
+  }
+  guest_consent_events {
+    TEXT id PK
+    TEXT tenant_id FK
+    TEXT contact_id FK
+    TEXT session_id FK
+  }
+  guest_contacts {
+    TEXT id PK
+    TEXT tenant_id FK
+  }
+  guest_email_deliveries {
+    TEXT id PK
+    TEXT tenant_id FK
+    TEXT contact_id FK
+    TEXT campaign_id FK
+    TEXT match_id FK
+    TEXT cart_id FK
+  }
+  guest_sessions {
+    TEXT id PK
+    TEXT tenant_id FK
+    TEXT location_id FK
+    TEXT contact_id FK
+  }
+  icon_locations {
+    TEXT tenant_id PK
+    TEXT icon_id PK
+    TEXT location_id PK
+  }
+  icons {
+    TEXT id PK
+    TEXT tenant_id FK
+  }
+  location_extras {
+    TEXT tenant_id PK
+    TEXT location_id PK
+    TEXT extra_id PK
+  }
+  locations {
+    TEXT id PK
+    TEXT tenant_id FK
+  }
+  match_feature_amenities {
+    TEXT tenant_id PK
+    TEXT feature_key PK
+    TEXT amenity_id PK
+  }
+  media_aliases {
+    TEXT id PK
+    TEXT tenant_id FK
+    TEXT media_asset_id FK
+  }
+  media_assets {
+    TEXT id PK
+    TEXT tenant_id FK
+    TEXT location_id FK
+    TEXT current_version_id FK
+  }
+  media_placements {
+    TEXT room_type_group_id FK
+    TEXT group_location_id FK
+    TEXT id PK
+    TEXT tenant_id FK
+    TEXT media_asset_id FK
+    TEXT room_type_id FK
+    TEXT extra_id FK
+    TEXT building_id FK
+    TEXT location_id FK
+    TEXT rate_id FK
+    TEXT amenity_id FK
+    TEXT outlet_id FK
+    TEXT event_id FK
+    TEXT policy_id FK
+    TEXT activity_id FK
+    TEXT content_item_id FK
+    TEXT upgrade_id FK
+  }
+  media_revisions {
+    TEXT id PK
+    TEXT tenant_id FK
+    TEXT media_asset_id FK
+    TEXT from_version_id FK
+    TEXT to_version_id FK
+  }
+  media_versions {
+    TEXT id PK
+    TEXT tenant_id FK
+    TEXT media_asset_id FK
+  }
+  mews_reference_sync {
+    TEXT tenant_id PK
+    TEXT location_id PK
+    TEXT reference_type PK
+    TEXT reference_id PK
+  }
+  outlets {
+    TEXT id PK
+    TEXT tenant_id FK
+    TEXT location_id FK
+    TEXT outlet_type_id FK
+    TEXT image_media_asset_id FK
+  }
+  photo_hotspot_deletions {
+    TEXT mapping_id PK
+    TEXT tenant_id FK
+    TEXT media_asset_id FK
+  }
+  photo_hotspot_drafts {
+    TEXT mapping_id PK
+    TEXT tenant_id FK
+    TEXT media_asset_id FK
+  }
+  photo_hotspot_mapping_revisions {
+    TEXT id PK
+    TEXT tenant_id FK
+    TEXT mapping_id FK
+    TEXT media_asset_id FK
+    TEXT from_version_id FK
+    TEXT to_version_id FK
+  }
+  photo_hotspot_mappings {
+    TEXT id PK
+    TEXT tenant_id FK
+    TEXT media_asset_id FK
+    TEXT placement_id FK
+    TEXT amenity_id FK
+    TEXT source_version_id FK
+    TEXT derived_from FK
+    TEXT duplicate_of FK
+  }
+  policies {
+    TEXT id PK
+    TEXT tenant_id FK
+    TEXT type_id FK
+    TEXT icon_id FK
+    TEXT cancellation_penalty_timeline_id FK
+    TEXT cancellation_full_forfeit_timeline_id FK
+  }
+  policy_assignments {
+    TEXT id PK
+    TEXT tenant_id FK
+    TEXT policy_id FK
+    TEXT policy_type_id FK
+    TEXT location_id FK
+    TEXT room_type_id FK
+    TEXT rate_id FK
+  }
+  policy_availability_locations {
+    TEXT tenant_id PK
+    TEXT policy_id PK
+    TEXT location_id PK
+  }
+  published_snapshots {
+    TEXT property_scope_id FK
+    TEXT tenant_id PK
+    TEXT location_id PK
+    TEXT collection PK
+    TEXT version PK
+  }
+  rates {
+    TEXT theme_id FK
+    TEXT desktop_overlay_position_code FK
+    TEXT mobile_overlay_position_code FK
+    TEXT id PK
+    TEXT tenant_id FK
+    TEXT location_id FK
+  }
+  recovery_campaigns {
+    TEXT id PK
+    TEXT tenant_id FK
+  }
+  ref_amenity_feature_categories {
+    TEXT tenant_id PK
+    TEXT code PK
+  }
+  ref_amenity_feature_types {
+    TEXT tenant_id PK
+    TEXT code PK
+  }
+  ref_bed_configurations {
+    TEXT tenant_id PK
+    TEXT code PK
+  }
+  ref_bed_types {
+    TEXT tenant_id PK
+    TEXT code PK
+  }
+  ref_border_styles {
+    TEXT code PK
+  }
+  ref_button_styles {
+    TEXT code PK
+  }
+  ref_colors {
+    TEXT tenant_id PK
+    TEXT code PK
+  }
+  ref_font_pairs {
+    TEXT tenant_id PK
+    TEXT code PK
+    TEXT primary_font_code FK
+    TEXT secondary_font_code FK
+  }
+  ref_fonts {
+    TEXT tenant_id PK
+    TEXT code PK
+  }
+  ref_geo_regions {
+    TEXT code PK
+  }
+  ref_geo_rule_regions {
+    TEXT tenant_id PK
+    TEXT rate_id PK
+    TEXT region_id PK
+    TEXT mode FK
+  }
+  ref_geo_rules {
+    TEXT tenant_id PK
+    TEXT rate_id PK
+  }
+  ref_match_features {
+    TEXT tenant_id PK
+    TEXT code PK
+  }
+  ref_match_interests {
+    TEXT tenant_id PK
+    TEXT code PK
+  }
+  ref_outlet_types {
+    TEXT tenant_id PK
+    TEXT code PK
+  }
+  ref_overlay_positions {
+    TEXT code PK
+  }
+  ref_policy_types {
+    TEXT tenant_id PK
+    TEXT code PK
+  }
+  ref_review_sources {
+    TEXT tenant_id PK
+    TEXT code PK
+  }
+  ref_room_classes {
+    TEXT tenant_id PK
+    TEXT code PK
+  }
+  ref_themes {
+    TEXT code PK
+    TEXT tenant_id PK
+    TEXT button_color_code FK
+    TEXT text_color_code FK
+    TEXT font_pair_code FK
+    TEXT accent_color_code FK
+    TEXT button_style_code FK
+    TEXT border_style_code FK
+  }
+  ref_time_units {
+    TEXT code PK
+  }
+  reviews {
+    TEXT location_id FK
+    TEXT id PK
+    TEXT tenant_id FK
+    TEXT room_type_id FK
+    TEXT review_source FK
+  }
+  room_components {
+    TEXT tenant_id PK
+    TEXT location_id PK
+    TEXT room_id PK
+    TEXT component_room_id PK
+  }
+  room_match_features {
+    TEXT tenant_id PK
+    TEXT room_type_id PK
+    TEXT feature_key PK
+  }
+  room_match_interest_scores {
+    TEXT tenant_id PK
+    TEXT room_type_id PK
+    TEXT interest_id PK
+  }
+  room_match_party_scores {
+    TEXT tenant_id PK
+    TEXT room_type_id PK
+    TEXT party_type PK
+  }
+  room_match_profiles {
+    TEXT tenant_id PK
+    TEXT room_type_id PK
+  }
+  room_type_amenities {
+    TEXT tenant_id PK
+    TEXT room_type_id PK
+    TEXT amenity_id PK
+  }
+  room_type_bed_types {
+    TEXT tenant_id PK
+    TEXT room_type_id PK
+    TEXT bed_type_code PK
+  }
+  room_type_groups {
+    TEXT tenant_id PK
+    TEXT location_id PK
+    TEXT id PK
+  }
+  room_type_name_aliases {
+    TEXT tenant_id PK
+    TEXT room_type_id PK
+    TEXT alias PK
+  }
+  room_types {
+    TEXT room_type_group_id FK
+    TEXT room_class_id FK
+    TEXT bed_configuration_id FK
+    TEXT id PK
+    TEXT tenant_id FK
+    TEXT location_id FK
+    TEXT building_id FK
+  }
+  rooms {
+    TEXT bed_configuration_id FK
+    TEXT tenant_id PK
+    TEXT location_id PK
+    TEXT id PK
+    TEXT room_type_id FK
+  }
+  saved_match_interests {
+    TEXT tenant_id PK
+    TEXT match_id PK
+    TEXT interest_id FK
+    INTEGER position PK
+  }
+  saved_match_results {
+    TEXT tenant_id PK
+    TEXT match_id PK
+    INTEGER rank PK
+  }
+  saved_match_shares {
+    TEXT id PK
+    TEXT tenant_id FK
+    TEXT match_id FK
+  }
+  saved_room_matches {
+    TEXT id PK
+    TEXT tenant_id FK
+    TEXT location_id FK
+    TEXT session_id FK
+  }
+  schema_fields {
+    TEXT tenant_id PK
+    TEXT table_name PK
+    TEXT field_name PK
+  }
+  schema_tables {
+    TEXT tenant_id PK
+    TEXT table_name PK
+  }
+  snapshot_pointers {
+    TEXT tenant_id PK
+    TEXT location_id PK
+    TEXT collection PK
+    TEXT current_version FK
+    TEXT previous_version FK
+  }
+  spaces {
+    TEXT tenant_id PK
+    TEXT location_id PK
+    TEXT id PK
+    TEXT building_id FK
+  }
+  tenants {
+    TEXT id PK
+  }
+  upgrades {
+    TEXT id PK
+    TEXT tenant_id FK
+    TEXT location_id FK
+    TEXT media_asset_id FK
+  }
+  user_locations {
+    TEXT tenant_id PK
+    TEXT user_id PK
+    TEXT location_id PK
+  }
+  users {
+    TEXT id PK
+    TEXT tenant_id FK
+  }
+  tenants ||--o{ activities : "tenant_id"
+  locations ||--o{ activity_locations : "tenant_id,location_id"
+  activities ||--o{ activity_locations : "tenant_id,activity_id"
+  icons |o--o{ amenities_features : "tenant_id,icon_id"
+  ref_amenity_feature_categories |o--o{ amenities_features : "tenant_id,category_id"
+  ref_amenity_feature_types |o--o{ amenities_features : "tenant_id,type_id"
+  tenants ||--o{ amenities_features : "tenant_id"
+  locations ||--o{ amenity_feature_locations : "tenant_id,location_id"
+  amenities_features ||--o{ amenity_feature_locations : "tenant_id,amenity_id"
+  tenants ||--o| amenity_registry_revisions : "tenant_id"
+  locations ||--o{ analytics_daily : "tenant_id,location_id"
+  booking_carts |o--o{ analytics_events : "tenant_id,location_id,session_id,cart_id"
+  guest_sessions |o--o{ analytics_events : "tenant_id,location_id,session_id"
+  locations ||--o{ analytics_events : "tenant_id,location_id"
+  icons |o--o{ app_copy : "tenant_id,icon_id"
+  amenities_features |o--o{ app_copy : "tenant_id,amenity_id"
+  tenants ||--o{ app_copy : "tenant_id"
+  locations ||--o{ app_copy_locations : "tenant_id,location_id"
+  app_copy ||--o{ app_copy_locations : "tenant_id,copy_id"
+  icons |o--o{ app_settings : "tenant_id,icon_id"
+  amenities_features |o--o{ app_settings : "tenant_id,amenity_id"
+  tenants ||--o{ app_settings : "tenant_id"
+  locations ||--o{ app_settings_locations : "tenant_id,location_id"
+  app_settings ||--o{ app_settings_locations : "tenant_id,setting_id,value_type,global_flag"
+  tenants ||--o{ audit_logs : "tenant_id"
+  booking_carts ||--o{ booking_cart_extras : "tenant_id,cart_id"
+  booking_carts ||--o{ booking_cart_rooms : "tenant_id,cart_id"
+  guest_sessions ||--o{ booking_carts : "tenant_id,location_id,session_id"
+  booking_carts ||--o{ booking_recovery_tokens : "tenant_id,cart_id"
+  booking_carts ||--o| booking_reservation_links : "tenant_id,cart_id"
+  media_assets |o--o{ buildings : "tenant_id,image_media_asset_id"
+  locations ||--o{ buildings : "tenant_id,location_id"
+  tenants ||--o{ buildings : "tenant_id"
+  content_revisions |o--o| content_items : "id,working_revision_id"
+  content_revisions |o--o| content_items : "id,current_revision_id"
+  locations |o--o{ content_items : "tenant_id,location_id"
+  tenants ||--o{ content_items : "tenant_id"
+  content_items ||--o{ content_revisions : "content_item_id"
+  content_items ||--o{ content_section_items : "tenant_id,location_id,content_item_id,content_kind"
+  content_sections ||--o{ content_section_items : "tenant_id,location_id,section_id"
+  content_items ||--o{ content_sections : "tenant_id,location_id,settings_content_id,settings_kind"
+  locations ||--o{ content_sections : "tenant_id,location_id"
+  app_copy |o--o{ editorial_entity_links : "tenant_id,copy_id"
+  app_settings |o--o{ editorial_entity_links : "tenant_id,setting_id"
+  ref_themes |o--o{ editorial_entity_links : "tenant_id,rate_theme_id"
+  icons |o--o{ editorial_entity_links : "tenant_id,icon_id"
+  upgrades |o--o{ editorial_entity_links : "tenant_id,upgrade_id"
+  events |o--o{ editorial_entity_links : "tenant_id,event_id"
+  outlets |o--o{ editorial_entity_links : "tenant_id,outlet_id"
+  extras |o--o{ editorial_entity_links : "tenant_id,extra_id"
+  rates |o--o{ editorial_entity_links : "tenant_id,rate_id"
+  activities |o--o{ editorial_entity_links : "tenant_id,activity_id"
+  policies |o--o{ editorial_entity_links : "tenant_id,policy_definition_id"
+  amenities_features |o--o{ editorial_entity_links : "tenant_id,amenity_id"
+  room_types |o--o{ editorial_entity_links : "tenant_id,room_type_id"
+  buildings |o--o{ editorial_entity_links : "tenant_id,building_id"
+  locations |o--o{ editorial_entity_links : "tenant_id,location_id"
+  room_type_groups |o--o{ editorial_entity_links : "tenant_id,group_location_id,room_type_group_id"
+  content_items ||--o| editorial_entity_links : "tenant_id,content_item_id,kind"
+  guest_contacts ||--o{ email_captures : "tenant_id,contact_id"
+  guest_sessions ||--o{ email_captures : "tenant_id,session_id"
+  events ||--o{ event_recurrence_weekdays : "tenant_id,event_id"
+  buildings |o--o{ events : "tenant_id,onsite_location_id,venue_building_id"
+  outlets |o--o{ events : "tenant_id,onsite_location_id,venue_outlet_id"
+  buildings |o--o{ events : "tenant_id,venue_building_id"
+  outlets |o--o{ events : "tenant_id,venue_outlet_id"
+  locations ||--o{ events : "tenant_id,location_id"
+  media_assets |o--o{ extras : "tenant_id,icon_media_asset_id"
+  tenants ||--o{ extras : "tenant_id"
+  guest_sessions |o--o{ guest_consent_events : "tenant_id,session_id"
+  guest_contacts ||--o{ guest_consent_events : "tenant_id,contact_id"
+  tenants ||--o{ guest_contacts : "tenant_id"
+  booking_carts |o--o{ guest_email_deliveries : "tenant_id,cart_id"
+  saved_room_matches |o--o{ guest_email_deliveries : "tenant_id,match_id"
+  recovery_campaigns ||--o{ guest_email_deliveries : "tenant_id,campaign_id"
+  guest_contacts ||--o{ guest_email_deliveries : "tenant_id,contact_id"
+  guest_contacts |o--o{ guest_sessions : "tenant_id,contact_id"
+  locations ||--o{ guest_sessions : "tenant_id,location_id"
+  locations ||--o{ icon_locations : "tenant_id,location_id"
+  icons ||--o{ icon_locations : "tenant_id,icon_id"
+  tenants ||--o{ icons : "tenant_id"
+  extras ||--o{ location_extras : "tenant_id,extra_id"
+  locations ||--o{ location_extras : "tenant_id,location_id"
+  tenants ||--o{ locations : "tenant_id"
+  amenities_features ||--o{ match_feature_amenities : "tenant_id,amenity_id"
+  ref_match_features ||--o{ match_feature_amenities : "tenant_id,feature_key"
+  media_assets ||--o{ media_aliases : "tenant_id,media_asset_id"
+  tenants ||--o{ media_aliases : "tenant_id"
+  media_versions |o--o| media_assets : "tenant_id,id,current_version_id"
+  locations |o--o{ media_assets : "tenant_id,location_id"
+  tenants ||--o{ media_assets : "tenant_id"
+  room_type_groups |o--o{ media_placements : "tenant_id,group_location_id,room_type_group_id"
+  upgrades |o--o{ media_placements : "tenant_id,upgrade_id"
+  content_items |o--o{ media_placements : "tenant_id,content_item_id"
+  activities |o--o{ media_placements : "tenant_id,activity_id"
+  policies |o--o{ media_placements : "tenant_id,policy_id"
+  events |o--o{ media_placements : "tenant_id,event_id"
+  outlets |o--o{ media_placements : "tenant_id,outlet_id"
+  amenities_features |o--o{ media_placements : "tenant_id,amenity_id"
+  rates |o--o{ media_placements : "tenant_id,rate_id"
+  locations |o--o{ media_placements : "tenant_id,location_id"
+  buildings |o--o{ media_placements : "tenant_id,building_id"
+  extras |o--o{ media_placements : "tenant_id,extra_id"
+  room_types |o--o{ media_placements : "tenant_id,room_type_id"
+  media_assets ||--o{ media_placements : "tenant_id,media_asset_id"
+  media_versions |o--o{ media_revisions : "tenant_id,media_asset_id,to_version_id"
+  media_versions |o--o{ media_revisions : "tenant_id,media_asset_id,from_version_id"
+  media_assets ||--o{ media_revisions : "tenant_id,media_asset_id"
+  tenants ||--o{ media_revisions : "tenant_id"
+  media_assets ||--o{ media_versions : "tenant_id,media_asset_id"
+  locations ||--o{ mews_reference_sync : "tenant_id,location_id"
+  media_assets |o--o{ outlets : "tenant_id,image_media_asset_id"
+  ref_outlet_types |o--o{ outlets : "tenant_id,outlet_type_id"
+  locations |o--o{ outlets : "tenant_id,location_id"
+  tenants ||--o{ outlets : "tenant_id"
+  photo_hotspot_mappings ||--o| photo_hotspot_deletions : "tenant_id,media_asset_id,mapping_id"
+  photo_hotspot_mappings ||--o| photo_hotspot_deletions : "tenant_id,mapping_id"
+  tenants ||--o{ photo_hotspot_deletions : "tenant_id"
+  photo_hotspot_mappings ||--o| photo_hotspot_drafts : "tenant_id,media_asset_id,mapping_id"
+  photo_hotspot_mappings ||--o| photo_hotspot_drafts : "tenant_id,mapping_id"
+  tenants ||--o{ photo_hotspot_drafts : "tenant_id"
+  media_versions ||--o{ photo_hotspot_mapping_revisions : "tenant_id,media_asset_id,to_version_id"
+  media_versions |o--o{ photo_hotspot_mapping_revisions : "tenant_id,media_asset_id,from_version_id"
+  photo_hotspot_mappings ||--o{ photo_hotspot_mapping_revisions : "tenant_id,media_asset_id,mapping_id"
+  media_assets ||--o{ photo_hotspot_mapping_revisions : "tenant_id,media_asset_id"
+  tenants ||--o{ photo_hotspot_mapping_revisions : "tenant_id"
+  media_placements ||--o{ photo_hotspot_mappings : "tenant_id,media_asset_id,placement_id"
+  photo_hotspot_mappings |o--o{ photo_hotspot_mappings : "tenant_id,duplicate_of"
+  media_versions ||--o{ photo_hotspot_mappings : "tenant_id,media_asset_id,source_version_id"
+  amenities_features ||--o{ photo_hotspot_mappings : "tenant_id,amenity_id"
+  photo_hotspot_mappings |o--o{ photo_hotspot_mappings : "tenant_id,derived_from"
+  media_assets ||--o{ photo_hotspot_mappings : "tenant_id,media_asset_id"
+  tenants ||--o{ photo_hotspot_mappings : "tenant_id"
+  icons |o--o{ policies : "tenant_id,icon_id"
+  ref_policy_types ||--o{ policies : "tenant_id,type_id"
+  ref_time_units |o--o{ policies : "cancellation_full_forfeit_timeline_id"
+  ref_time_units |o--o{ policies : "cancellation_penalty_timeline_id"
+  rates |o--o{ policy_assignments : "tenant_id,rate_id"
+  room_types |o--o{ policy_assignments : "tenant_id,room_type_id"
+  locations |o--o{ policy_assignments : "tenant_id,location_id"
+  policies ||--o{ policy_assignments : "tenant_id,policy_id,policy_type_id"
+  locations ||--o{ policy_availability_locations : "tenant_id,location_id"
+  policies ||--o{ policy_availability_locations : "tenant_id,policy_id"
+  locations |o--o{ published_snapshots : "tenant_id,property_scope_id"
+  tenants ||--o{ published_snapshots : "tenant_id"
+  ref_themes |o--o{ rates : "tenant_id,theme_id"
+  locations |o--o{ rates : "tenant_id,location_id"
+  tenants ||--o{ rates : "tenant_id"
+  ref_overlay_positions ||--o{ rates : "mobile_overlay_position_code"
+  ref_overlay_positions ||--o{ rates : "desktop_overlay_position_code"
+  tenants ||--o{ recovery_campaigns : "tenant_id"
+  tenants ||--o{ ref_amenity_feature_categories : "tenant_id"
+  tenants ||--o{ ref_amenity_feature_types : "tenant_id"
+  tenants ||--o{ ref_bed_configurations : "tenant_id"
+  tenants ||--o{ ref_bed_types : "tenant_id"
+  tenants ||--o{ ref_colors : "tenant_id"
+  ref_fonts ||--o{ ref_font_pairs : "tenant_id,secondary_font_code"
+  ref_fonts ||--o{ ref_font_pairs : "tenant_id,primary_font_code"
+  tenants ||--o{ ref_fonts : "tenant_id"
+  ref_geo_rules ||--o{ ref_geo_rule_regions : "tenant_id,rate_id,mode"
+  ref_geo_regions ||--o{ ref_geo_rule_regions : "region_id"
+  rates ||--o| ref_geo_rules : "tenant_id,rate_id"
+  tenants ||--o{ ref_match_features : "tenant_id"
+  tenants ||--o{ ref_match_interests : "tenant_id"
+  tenants ||--o{ ref_outlet_types : "tenant_id"
+  tenants ||--o{ ref_policy_types : "tenant_id"
+  tenants ||--o{ ref_review_sources : "tenant_id"
+  tenants ||--o{ ref_room_classes : "tenant_id"
+  ref_font_pairs |o--o{ ref_themes : "tenant_id,font_pair_code"
+  ref_colors |o--o{ ref_themes : "tenant_id,accent_color_code"
+  ref_colors |o--o{ ref_themes : "tenant_id,text_color_code"
+  ref_colors |o--o{ ref_themes : "tenant_id,button_color_code"
+  tenants ||--o{ ref_themes : "tenant_id"
+  ref_border_styles ||--o{ ref_themes : "border_style_code"
+  ref_button_styles ||--o{ ref_themes : "button_style_code"
+  locations ||--o{ reviews : "tenant_id,location_id"
+  ref_review_sources |o--o{ reviews : "tenant_id,review_source"
+  room_types |o--o{ reviews : "tenant_id,location_id,room_type_id"
+  rooms ||--o{ room_components : "tenant_id,location_id,component_room_id"
+  rooms ||--o{ room_components : "tenant_id,location_id,room_id"
+  ref_match_features ||--o{ room_match_features : "tenant_id,feature_key"
+  room_match_profiles ||--o{ room_match_features : "tenant_id,room_type_id"
+  ref_match_interests ||--o{ room_match_interest_scores : "tenant_id,interest_id"
+  room_match_profiles ||--o{ room_match_interest_scores : "tenant_id,room_type_id"
+  room_match_profiles ||--o{ room_match_party_scores : "tenant_id,room_type_id"
+  room_types ||--o| room_match_profiles : "tenant_id,room_type_id"
+  room_types ||--o{ room_type_amenities : "tenant_id,room_type_id"
+  amenities_features ||--o{ room_type_amenities : "tenant_id,amenity_id"
+  ref_bed_types ||--o{ room_type_bed_types : "tenant_id,bed_type_code"
+  room_types ||--o{ room_type_bed_types : "tenant_id,room_type_id"
+  locations ||--o{ room_type_groups : "tenant_id,location_id"
+  room_types ||--o{ room_type_name_aliases : "tenant_id,room_type_id"
+  ref_bed_configurations |o--o{ room_types : "tenant_id,bed_configuration_id"
+  ref_room_classes |o--o{ room_types : "tenant_id,room_class_id"
+  room_type_groups |o--o{ room_types : "tenant_id,location_id,room_type_group_id"
+  buildings |o--o{ room_types : "tenant_id,location_id,building_id"
+  locations ||--o{ room_types : "tenant_id,location_id"
+  tenants ||--o{ room_types : "tenant_id"
+  ref_bed_configurations |o--o{ rooms : "tenant_id,bed_configuration_id"
+  room_types ||--o{ rooms : "tenant_id,location_id,room_type_id"
+  ref_match_interests ||--o{ saved_match_interests : "tenant_id,interest_id"
+  saved_room_matches ||--o{ saved_match_interests : "tenant_id,match_id"
+  saved_room_matches ||--o{ saved_match_results : "tenant_id,match_id"
+  saved_room_matches ||--o{ saved_match_shares : "tenant_id,match_id"
+  guest_sessions ||--o{ saved_room_matches : "tenant_id,location_id,session_id"
+  schema_tables ||--o{ schema_fields : "tenant_id,table_name"
+  tenants ||--o{ schema_tables : "tenant_id"
+  published_snapshots |o--o| snapshot_pointers : "tenant_id,location_id,collection,previous_version"
+  published_snapshots ||--o| snapshot_pointers : "tenant_id,location_id,collection,current_version"
+  tenants ||--o{ snapshot_pointers : "tenant_id"
+  buildings |o--o{ spaces : "tenant_id,location_id,building_id"
+  locations ||--o{ spaces : "tenant_id,location_id"
+  locations |o--o{ upgrades : "tenant_id,location_id"
+  media_assets |o--o{ upgrades : "tenant_id,media_asset_id"
+  tenants ||--o{ upgrades : "tenant_id"
+  locations ||--o{ user_locations : "tenant_id,location_id"
+  users ||--o{ user_locations : "tenant_id,user_id"
+  tenants ||--o{ users : "tenant_id"

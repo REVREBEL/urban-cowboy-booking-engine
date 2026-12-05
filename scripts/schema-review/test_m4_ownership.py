@@ -1,0 +1,72 @@
+#!/usr/bin/env python3
+"""Synthetic tests for the consolidated M4 proposal; no production data."""
+import argparse, json, pathlib, sqlite3
+p=argparse.ArgumentParser();p.add_argument('schema',type=pathlib.Path);p.add_argument('report',type=pathlib.Path);a=p.parse_args()
+c=sqlite3.connect(':memory:');c.executescript(a.schema.read_text());c.execute('PRAGMA foreign_keys=ON')
+results=[]
+def run(s,v=()):return c.execute(s,v)
+def good(label,s,v=()):
+    run(s,v);results.append(dict(test=label,outcome='pass'))
+def bad(label,s,v=()):
+    try:run(s,v)
+    except sqlite3.IntegrityError as e:results.append(dict(test=label,outcome='pass',rejection=str(e)))
+    else:raise AssertionError('Invalid data accepted: '+label)
+def eq(label,s,v,expected):
+    assert run(s,v).fetchall()==expected,label
+    results.append(dict(test=label,outcome='pass'))
+for t in ('a','b'):
+    run('INSERT INTO tenants(id,slug,name) VALUES(?,?,?)',(t,t,t))
+    for n in ('1','2'):
+        l=t+n
+        run('INSERT INTO locations(id,tenant_id,slug,name,time_zone) VALUES(?,?,?,?,?)',(l,t,n,n,'America/New_York'))
+        run('INSERT INTO buildings(id,tenant_id,location_id,name) VALUES(?,?,?,?)',(l+'b',t,l,'Building'))
+        run('INSERT INTO room_type_groups(tenant_id,location_id,id,name,sort_order,section_status) VALUES(?,?,?,?,?,?)',(t,l,'group','Group',0,'designed'))
+        run('INSERT INTO room_types(id,tenant_id,location_id,mews_room_category_id,name,building_id,room_type_group_id) VALUES(?,?,?,?,?,?,?)',(l+'r',t,l,l+'m','Room',l+'b','group'))
+    run('INSERT INTO media_assets(id,tenant_id,kind) VALUES(?,?,?)',(t+'asset',t,'image'))
+    run('INSERT INTO media_versions(id,tenant_id,media_asset_id,version) VALUES(?,?,?,?)',(t+'v',t,t+'asset',1))
+    run('INSERT INTO rates(id,tenant_id,location_id,name) VALUES(?,?,?,?)',(t+'rate',t,t+'1','Rate'))
+    run('INSERT INTO content_items(id,tenant_id,location_id,kind,slug) VALUES(?,?,?,?,?)',(t+'ci',t,t+'1','location_feature','feature'))
+    run('INSERT INTO content_revisions(id,content_item_id,revision,payload_json) VALUES(?,?,?,?)',(t+'rev',t+'ci',1,'{}'))
+    run('INSERT INTO amenities_features(id,tenant_id,name) VALUES(?,?,?)',(t+'am',t,'Amenity'))
+run("INSERT INTO ref_button_styles(code,name) VALUES('filled','Filled')")
+run("INSERT INTO ref_border_styles(code,name) VALUES('none','None')")
+run("INSERT INTO ref_overlay_positions(code,name) VALUES('normal','Normal')")
+for t in ('a','b'):run('INSERT INTO rate_card_themes(id,tenant_id,name) VALUES(?,?,?)',(t+'theme',t,'Theme'))
+bad('Property timezone required','INSERT INTO locations(id,tenant_id,slug,name) VALUES(?,?,?,?)',('missing','a','missing','Missing'))
+bad('Timezone cannot be blank','UPDATE locations SET time_zone=? WHERE id=?',('','a1'))
+bad('Country code format','UPDATE locations SET country_code=? WHERE id=?',('USA','a1'))
+good('Valid country code','UPDATE locations SET country_code=? WHERE id=?',('US','a1'))
+eq('New property defaults to draft','SELECT status FROM locations WHERE id=?',('a1',),[('draft',)])
+good('Room publication and provenance directly owned','UPDATE room_types SET status=?,publication_state_source=?,publication_source_snapshot_date=?,publication_updated_at=? WHERE id=?',('published','editor','2026-12-02','2026-12-02T12:00:00Z','a1r'))
+bad('Invalid room publication state','UPDATE room_types SET status=? WHERE id=?',('active','a1r'))
+bad('Invalid property provenance','UPDATE locations SET publication_state_source=? WHERE id=?',('unknown','a1'))
+good('Draft pointer belongs to same content item','UPDATE content_items SET working_revision_id=?,working_revision_updated_at=? WHERE id=?',('arev','2026-12-02T12:00:00Z','aci'))
+bad('Draft pointer cannot point to another item','UPDATE content_items SET working_revision_id=? WHERE id=?',('brev','aci'))
+bad('Working revision protected from deletion','DELETE FROM content_revisions WHERE id=?',('arev',))
+good('Rate directly references theme','UPDATE rates SET theme_id=?,default_card=?,desktop_overlay_position_code=? WHERE id=?',('atheme',1,'normal','arate'))
+bad('Cross-tenant theme','UPDATE rates SET theme_id=? WHERE id=?',('btheme','arate'))
+bad('Negative radius','UPDATE rates SET miles_from_center=-1 WHERE id=?',('arate',))
+bad('Invalid rate presentation Boolean','UPDATE rates SET default_card=2 WHERE id=?',('arate',))
+good('File facts belong to immutable version','UPDATE media_versions SET delivery_provider=?,provider_file_id=?,provider_version=?,sha256=?,exif_orientation=?,byte_size=?,mime_type=? WHERE id=?',('provider','file','1','a'*64,1,42,'image/png','av'))
+bad('File fingerprint shape','UPDATE media_versions SET sha256=? WHERE id=?',('invalid','av'))
+bad('File orientation range','UPDATE media_versions SET exif_orientation=9 WHERE id=?',('av',))
+bad('Provider file requires provider','UPDATE media_versions SET delivery_provider=NULL WHERE id=?',('av',))
+eq('Group building projection has separate property scopes','SELECT location_id,group_id,building_id FROM room_type_group_buildings WHERE tenant_id=? ORDER BY location_id',('a',),[('a1','group','a1b'),('a2','group','a2b')])
+good('Group imagery scoped to property','INSERT INTO media_placements(id,tenant_id,media_asset_id,room_type_group_id,group_location_id,placement_type) VALUES(?,?,?,?,?,?)',('p1','a','aasset','group','a1','group_artwork'))
+good('Same group code at second property can use same asset','INSERT INTO media_placements(id,tenant_id,media_asset_id,room_type_group_id,group_location_id,placement_type) VALUES(?,?,?,?,?,?)',('p2','a','aasset','group','a2','group_artwork'))
+bad('Cross-tenant group artwork','UPDATE media_placements SET group_location_id=? WHERE id=?',('b1','p1'))
+bad('Group artwork needs property key','UPDATE media_placements SET group_location_id=NULL WHERE id=?',('p1',))
+bad('Placement has only one owner','UPDATE media_placements SET room_type_id=? WHERE id=?',('a1r','p1'))
+eq('Generated target retains actual group identity','SELECT target_table,target_id,target_scope_id FROM media_placements WHERE id=?',('p1',),[('room_type_groups','group','a1')])
+good('Tenant audit record with valid JSON','INSERT INTO audit_logs(id,tenant_id,action,metadata_json) VALUES(?,?,?,?)',('audit','a','edit','{}'))
+bad('Audit tenant required','INSERT INTO audit_logs(id,action) VALUES(?,?)',('bad','edit'))
+bad('Audit tenant exists','UPDATE audit_logs SET tenant_id=? WHERE id=?',('missing','audit'))
+bad('Audit metadata object required','UPDATE audit_logs SET metadata_json=? WHERE id=?',('[]','audit'))
+good('Amenity property availability uses canonical FK name','UPDATE amenities_features SET is_global=0 WHERE id=?',('aam',))
+good('Scoped amenity assignment','INSERT INTO amenity_feature_locations(tenant_id,amenity_id,location_id) VALUES(?,?,?)',('a','aam','a1'))
+bad('Cross-tenant extra icon','INSERT INTO extras(id,tenant_id,name,icon_media_asset_id) VALUES(?,?,?,?)',('bad','a','Extra','basset'))
+assert not run('PRAGMA foreign_key_check').fetchall()
+assert run('PRAGMA integrity_check').fetchone()[0]=='ok'
+assert run("SELECT count(*) FROM sqlite_schema WHERE type='trigger'").fetchone()[0]==0
+report=dict(tests=len(results),passed=len(results),integrity_check='pass',foreign_key_check='pass',triggers=0,fixture_data='synthetic only',results=results)
+a.report.write_text(json.dumps(report,indent=2)+'\n');print(len(results),'ownership tests passed')

@@ -1,0 +1,393 @@
+table,index,unique,partial,origin,key_columns,ddl
+activities,sqlite_autoindex_activities_3,True,False,u,tenant_id;slug,
+activities,sqlite_autoindex_activities_2,True,False,u,tenant_id;id,
+activities,sqlite_autoindex_activities_1,True,False,pk,id,
+activity_locations,idx_activity_locations_location,False,False,c,tenant_id;location_id,"CREATE INDEX idx_activity_locations_location ON activity_locations(tenant_id,location_id)"
+activity_locations,sqlite_autoindex_activity_locations_1,True,False,pk,tenant_id;activity_id;location_id,
+amenities_features,ix_fk_amenities_features_tenant_id_type_id,False,False,c,tenant_id;type_id,"CREATE INDEX ""ix_fk_amenities_features_tenant_id_type_id"" ON ""amenities_features""(""tenant_id"",""type_id"")"
+amenities_features,ix_fk_amenities_features_tenant_id_category_id,False,False,c,tenant_id;category_id,"CREATE INDEX ""ix_fk_amenities_features_tenant_id_category_id"" ON ""amenities_features""(""tenant_id"",""category_id"")"
+amenities_features,idx_amenities_features_tenant_sort,False,False,c,tenant_id;sort_order;id,"CREATE INDEX [idx_amenities_features_tenant_sort]
+ON [amenities_features] (
+  [tenant_id] ASC,
+  [sort_order] ASC,
+  [id] ASC
+)"
+amenities_features,idx_amenities_features_tenant_id_icon_id,False,False,c,tenant_id;icon_id,"CREATE INDEX ""idx_amenities_features_tenant_id_icon_id"" ON ""amenities_features"" (""tenant_id"", ""icon_id"")"
+amenities_features,idx_amenities_features_slug,True,False,c,tenant_id;slug,"CREATE UNIQUE INDEX [idx_amenities_features_slug]
+ON [amenities_features] (
+  [tenant_id] ASC,
+  [slug] ASC
+)"
+amenities_features,idx_amenities_features_by_scope,False,False,c,tenant_id;is_global;active;type_id;category_id,"CREATE INDEX [idx_amenities_features_by_scope]
+ON [amenities_features] (
+  [tenant_id] ASC,
+  [is_global] ASC,
+  [active] ASC,
+  [type_id] ASC,
+  [category_id] ASC
+)"
+amenities_features,sqlite_autoindex_amenities_features_2,True,False,u,tenant_id;id,
+amenities_features,sqlite_autoindex_amenities_features_1,True,False,pk,id,
+amenity_feature_categories,sqlite_autoindex_amenity_feature_categories_1,True,False,pk,tenant_id;id,
+amenity_feature_locations,idx_amenity_feature_locations_location,False,False,c,tenant_id;location_id;amenity_feature_id,"CREATE INDEX idx_amenity_feature_locations_location ON amenity_feature_locations(tenant_id,location_id,""amenity_feature_id"")"
+amenity_feature_locations,sqlite_autoindex_amenity_feature_locations_1,True,False,pk,tenant_id;amenity_feature_id;location_id,
+amenity_feature_types,sqlite_autoindex_amenity_feature_types_1,True,False,pk,tenant_id;id,
+amenity_registry_revisions,sqlite_autoindex_amenity_registry_revisions_1,True,False,pk,tenant_id,
+analytics_daily,sqlite_autoindex_analytics_daily_1,True,False,pk,tenant_id;location_id;day;metric;currency,
+analytics_events,ix_fk_analytics_events_tenant_id_location_id_cart_id,False,False,c,tenant_id;location_id;cart_id,"CREATE INDEX ""ix_fk_analytics_events_tenant_id_location_id_cart_id"" ON ""analytics_events""(""tenant_id"",""location_id"",""cart_id"")"
+analytics_events,ix_fk_analytics_events_tenant_id_location_id_session_id_cart_id,False,False,c,tenant_id;location_id;session_id;cart_id,"CREATE INDEX ""ix_fk_analytics_events_tenant_id_location_id_session_id_cart_id"" ON ""analytics_events""(""tenant_id"",""location_id"",""session_id"",""cart_id"")"
+analytics_events,sqlite_autoindex_analytics_events_1,True,False,pk,id,
+app_copy,ix_fk_app_copy_tenant_id_amenities_features_id,False,False,c,tenant_id;amenities_features_id,"CREATE INDEX ""ix_fk_app_copy_tenant_id_amenities_features_id"" ON ""app_copy""(""tenant_id"",""amenities_features_id"")"
+app_copy,ix_fk_app_copy_tenant_id_icon_id,False,False,c,tenant_id;icon_id,"CREATE INDEX ""ix_fk_app_copy_tenant_id_icon_id"" ON ""app_copy""(""tenant_id"",""icon_id"")"
+app_copy,sqlite_autoindex_app_copy_3,True,False,u,tenant_id;copy_key,
+app_copy,sqlite_autoindex_app_copy_2,True,False,u,tenant_id;id,
+app_copy,sqlite_autoindex_app_copy_1,True,False,pk,id,
+app_copy_locations,ix_fk_app_copy_locations_tenant_id_location_id,False,False,c,tenant_id;location_id,"CREATE INDEX ""ix_fk_app_copy_locations_tenant_id_location_id"" ON ""app_copy_locations""(""tenant_id"",""location_id"")"
+app_copy_locations,sqlite_autoindex_app_copy_locations_1,True,False,pk,tenant_id;copy_id;location_id,
+app_settings,ix_fk_app_settings_tenant_id_amenities_features_id,False,False,c,tenant_id;amenities_features_id,"CREATE INDEX ""ix_fk_app_settings_tenant_id_amenities_features_id"" ON ""app_settings""(""tenant_id"",""amenities_features_id"")"
+app_settings,ix_fk_app_settings_tenant_id_icon_id,False,False,c,tenant_id;icon_id,"CREATE INDEX ""ix_fk_app_settings_tenant_id_icon_id"" ON ""app_settings""(""tenant_id"",""icon_id"")"
+app_settings,sqlite_autoindex_app_settings_4,True,False,u,tenant_id;id;value_type;is_global,
+app_settings,sqlite_autoindex_app_settings_3,True,False,u,tenant_id;setting_key,
+app_settings,sqlite_autoindex_app_settings_2,True,False,u,tenant_id;id,
+app_settings,sqlite_autoindex_app_settings_1,True,False,pk,id,
+app_settings_locations,ix_fk_app_settings_locations_tenant_id_setting_id_value_type_global_flag,False,False,c,tenant_id;setting_id;value_type;global_flag,"CREATE INDEX ""ix_fk_app_settings_locations_tenant_id_setting_id_value_type_global_flag"" ON ""app_settings_locations""(""tenant_id"",""setting_id"",""value_type"",""global_flag"")"
+app_settings_locations,ix_fk_app_settings_locations_tenant_id_location_id,False,False,c,tenant_id;location_id,"CREATE INDEX ""ix_fk_app_settings_locations_tenant_id_location_id"" ON ""app_settings_locations""(""tenant_id"",""location_id"")"
+app_settings_locations,sqlite_autoindex_app_settings_locations_1,True,False,pk,tenant_id;setting_id;location_id,
+audit_logs,sqlite_autoindex_audit_logs_1,True,False,pk,id,
+bed_types,sqlite_autoindex_bed_types_2,True,False,u,tenant_id;source_system;source_id,
+bed_types,sqlite_autoindex_bed_types_1,True,False,pk,tenant_id;id,
+booking_cart_extras,sqlite_autoindex_booking_cart_extras_1,True,False,pk,tenant_id;cart_id;mews_product_id,
+booking_cart_rooms,sqlite_autoindex_booking_cart_rooms_1,True,False,pk,tenant_id;cart_id;position,
+booking_carts,sqlite_autoindex_booking_carts_4,True,False,u,tenant_id;location_id;session_id;id,
+booking_carts,sqlite_autoindex_booking_carts_3,True,False,u,tenant_id;location_id;id,
+booking_carts,sqlite_autoindex_booking_carts_2,True,False,u,tenant_id;id,
+booking_carts,sqlite_autoindex_booking_carts_1,True,False,pk,id,
+booking_recovery_tokens,ix_fk_booking_recovery_tokens_tenant_id_cart_id,False,False,c,tenant_id;cart_id,"CREATE INDEX ""ix_fk_booking_recovery_tokens_tenant_id_cart_id"" ON ""booking_recovery_tokens""(""tenant_id"",""cart_id"")"
+booking_recovery_tokens,sqlite_autoindex_booking_recovery_tokens_2,True,False,u,token_hash,
+booking_recovery_tokens,sqlite_autoindex_booking_recovery_tokens_1,True,False,pk,id,
+booking_reservation_links,sqlite_autoindex_booking_reservation_links_2,True,False,u,key_version;nonce,
+booking_reservation_links,sqlite_autoindex_booking_reservation_links_1,True,False,pk,tenant_id;cart_id,
+buildings,idx_buildings_tenant_location_id,True,False,c,tenant_id;location_id;id,"CREATE UNIQUE INDEX idx_buildings_tenant_location_id ON buildings(tenant_id,location_id,id)"
+buildings,idx_buildings_tenant_id_image_media_asset_id,False,False,c,tenant_id;image_media_asset_id,"CREATE INDEX ""idx_buildings_tenant_id_image_media_asset_id"" ON ""buildings"" (""tenant_id"", ""image_media_asset_id"")"
+buildings,idx_buildings_tenant_id_id,True,False,c,tenant_id;id,"CREATE UNIQUE INDEX ""idx_buildings_tenant_id_id"" ON ""buildings""(""tenant_id"",""id"")"
+buildings,idx_buildings_scope_sort,False,False,c,tenant_id;location_id;sort_order;id,"CREATE INDEX idx_buildings_scope_sort
+  ON ""buildings"" (tenant_id, location_id, sort_order, id)"
+buildings,sqlite_autoindex_buildings_1,True,False,pk,id,
+content_item_pointers,idx_content_item_pointers_working,False,False,c,tenant_id;working_revision_id,"CREATE INDEX idx_content_item_pointers_working
+  ON ""content_item_pointers"" (tenant_id, working_revision_id)"
+content_item_pointers,idx_content_item_pointers_content_item_id_working_revision_id,False,False,c,content_item_id;working_revision_id,"CREATE INDEX ""idx_content_item_pointers_content_item_id_working_revision_id"" ON ""content_item_pointers"" (""content_item_id"", ""working_revision_id"")"
+content_item_pointers,sqlite_autoindex_content_item_pointers_1,True,False,pk,tenant_id;content_item_id,
+content_items,uq_content_items_tenant_id_id_kind,True,False,c,tenant_id;id;kind,"CREATE UNIQUE INDEX ""uq_content_items_tenant_id_id_kind"" ON ""content_items""(""tenant_id"",""id"",""kind"")"
+content_items,idx_content_items_wordsmith_group,False,False,c,tenant_id;group_name;portal_name;id,"CREATE INDEX idx_content_items_wordsmith_group
+  ON content_items (tenant_id, group_name, portal_name, id)"
+content_items,idx_content_items_tenant_status_updated,False,False,c,tenant_id;status;updated_at;id,"CREATE INDEX idx_content_items_tenant_status_updated
+  ON content_items (tenant_id, status, updated_at DESC, id)"
+content_items,idx_content_items_tenant_id_id,True,False,c,tenant_id;id,"CREATE UNIQUE INDEX ""idx_content_items_tenant_id_id"" ON ""content_items"" (""tenant_id"", ""id"")"
+content_items,idx_content_items_scope_location_kind_status_updated,False,False,c,tenant_id;location_id;kind;status;updated_at;id,"CREATE INDEX idx_content_items_scope_location_kind_status_updated
+  ON content_items (tenant_id, location_id, kind, status, updated_at DESC, id)"
+content_items,idx_content_items_scope_kind_status_updated,False,False,c,tenant_id;kind;status;updated_at;id,"CREATE INDEX idx_content_items_scope_kind_status_updated
+  ON content_items (tenant_id, kind, status, updated_at DESC, id)"
+content_items,idx_content_items_scope_kind,True,False,c,tenant_id;location_id;id;kind,"CREATE UNIQUE INDEX idx_content_items_scope_kind
+  ON content_items (tenant_id,location_id,id,kind)"
+content_items,idx_content_items_loc_status_updated,False,False,c,tenant_id;location_id;status;updated_at;id,"CREATE INDEX idx_content_items_loc_status_updated
+  ON content_items (tenant_id, location_id, status, updated_at DESC, id)"
+content_items,idx_content_items_id_current_revision_id,False,False,c,id;current_revision_id,"CREATE INDEX ""idx_content_items_id_current_revision_id"" ON ""content_items"" (""id"", ""current_revision_id"")"
+content_items,idx_content_items_global_slug,True,True,c,tenant_id;kind;slug,"CREATE UNIQUE INDEX idx_content_items_global_slug ON content_items(tenant_id,kind,slug) WHERE location_id IS NULL"
+content_items,sqlite_autoindex_content_items_2,True,False,u,tenant_id;location_id;kind;slug,
+content_items,sqlite_autoindex_content_items_1,True,False,pk,id,
+content_revisions,idx_content_revisions_content_item_id_id,True,False,c,content_item_id;id,"CREATE UNIQUE INDEX ""idx_content_revisions_content_item_id_id"" ON ""content_revisions"" (""content_item_id"", ""id"")"
+content_revisions,sqlite_autoindex_content_revisions_2,True,False,u,content_item_id;revision,
+content_revisions,sqlite_autoindex_content_revisions_1,True,False,pk,id,
+content_section_items,ix_fk_content_section_items_tenant_id_location_id_content_item_id_content_kind,False,False,c,tenant_id;location_id;content_item_id;content_kind,"CREATE INDEX ""ix_fk_content_section_items_tenant_id_location_id_content_item_id_content_kind"" ON ""content_section_items""(""tenant_id"",""location_id"",""content_item_id"",""content_kind"")"
+content_section_items,sqlite_autoindex_content_section_items_1,True,False,pk,tenant_id;location_id;section_id;content_item_id,
+content_sections,ix_fk_content_sections_tenant_id_location_id_settings_content_id_settings_kind,False,False,c,tenant_id;location_id;settings_content_id;settings_kind,"CREATE INDEX ""ix_fk_content_sections_tenant_id_location_id_settings_content_id_settings_kind"" ON ""content_sections""(""tenant_id"",""location_id"",""settings_content_id"",""settings_kind"")"
+content_sections,sqlite_autoindex_content_sections_2,True,False,u,tenant_id;location_id;slug,
+content_sections,sqlite_autoindex_content_sections_1,True,False,pk,tenant_id;location_id;id,
+editorial_entity_links,ix_fk_editorial_entity_links_tenant_id_content_item_id_kind,False,False,c,tenant_id;content_item_id;kind,"CREATE INDEX ""ix_fk_editorial_entity_links_tenant_id_content_item_id_kind"" ON ""editorial_entity_links""(""tenant_id"",""content_item_id"",""kind"")"
+editorial_entity_links,uq_editorial_entity_upgrade,True,True,c,tenant_id;upgrade_id,"CREATE UNIQUE INDEX uq_editorial_entity_upgrade ON editorial_entity_links(tenant_id,upgrade_id) WHERE upgrade_id IS NOT NULL"
+editorial_entity_links,uq_editorial_entity_setting,True,True,c,tenant_id;setting_id,"CREATE UNIQUE INDEX uq_editorial_entity_setting ON editorial_entity_links(tenant_id,setting_id) WHERE setting_id IS NOT NULL"
+editorial_entity_links,uq_editorial_entity_room_type_group,True,True,c,tenant_id;group_location_id;room_type_group_id,"CREATE UNIQUE INDEX uq_editorial_entity_room_type_group ON editorial_entity_links(tenant_id,group_location_id,room_type_group_id) WHERE room_type_group_id IS NOT NULL"
+editorial_entity_links,uq_editorial_entity_room_type,True,True,c,tenant_id;room_type_id,"CREATE UNIQUE INDEX uq_editorial_entity_room_type ON editorial_entity_links(tenant_id,room_type_id) WHERE room_type_id IS NOT NULL"
+editorial_entity_links,uq_editorial_entity_rate_theme,True,True,c,tenant_id;rate_theme_id,"CREATE UNIQUE INDEX uq_editorial_entity_rate_theme ON editorial_entity_links(tenant_id,rate_theme_id) WHERE rate_theme_id IS NOT NULL"
+editorial_entity_links,uq_editorial_entity_rate,True,True,c,tenant_id;rate_id,"CREATE UNIQUE INDEX uq_editorial_entity_rate ON editorial_entity_links(tenant_id,rate_id) WHERE rate_id IS NOT NULL"
+editorial_entity_links,uq_editorial_entity_policy_definition,True,True,c,tenant_id;policy_definition_id,"CREATE UNIQUE INDEX uq_editorial_entity_policy_definition ON editorial_entity_links(tenant_id,policy_definition_id) WHERE policy_definition_id IS NOT NULL"
+editorial_entity_links,uq_editorial_entity_outlet,True,True,c,tenant_id;outlet_id,"CREATE UNIQUE INDEX uq_editorial_entity_outlet ON editorial_entity_links(tenant_id,outlet_id) WHERE outlet_id IS NOT NULL"
+editorial_entity_links,uq_editorial_entity_location,True,True,c,tenant_id;location_id,"CREATE UNIQUE INDEX uq_editorial_entity_location ON editorial_entity_links(tenant_id,location_id) WHERE location_id IS NOT NULL"
+editorial_entity_links,uq_editorial_entity_icon,True,True,c,tenant_id;icon_id,"CREATE UNIQUE INDEX uq_editorial_entity_icon ON editorial_entity_links(tenant_id,icon_id) WHERE icon_id IS NOT NULL"
+editorial_entity_links,uq_editorial_entity_extra,True,True,c,tenant_id;extra_id,"CREATE UNIQUE INDEX uq_editorial_entity_extra ON editorial_entity_links(tenant_id,extra_id) WHERE extra_id IS NOT NULL"
+editorial_entity_links,uq_editorial_entity_event,True,True,c,tenant_id;event_id,"CREATE UNIQUE INDEX uq_editorial_entity_event ON editorial_entity_links(tenant_id,event_id) WHERE event_id IS NOT NULL"
+editorial_entity_links,uq_editorial_entity_copy,True,True,c,tenant_id;copy_id,"CREATE UNIQUE INDEX uq_editorial_entity_copy ON editorial_entity_links(tenant_id,copy_id) WHERE copy_id IS NOT NULL"
+editorial_entity_links,uq_editorial_entity_building,True,True,c,tenant_id;building_id,"CREATE UNIQUE INDEX uq_editorial_entity_building ON editorial_entity_links(tenant_id,building_id) WHERE building_id IS NOT NULL"
+editorial_entity_links,uq_editorial_entity_amenity,True,True,c,tenant_id;amenity_id,"CREATE UNIQUE INDEX uq_editorial_entity_amenity ON editorial_entity_links(tenant_id,amenity_id) WHERE amenity_id IS NOT NULL"
+editorial_entity_links,uq_editorial_entity_activity,True,True,c,tenant_id;activity_id,"CREATE UNIQUE INDEX uq_editorial_entity_activity ON editorial_entity_links(tenant_id,activity_id) WHERE activity_id IS NOT NULL"
+editorial_entity_links,sqlite_autoindex_editorial_entity_links_1,True,False,pk,tenant_id;content_item_id,
+email_captures,ix_fk_email_captures_tenant_id_session_id,False,False,c,tenant_id;session_id,"CREATE INDEX ""ix_fk_email_captures_tenant_id_session_id"" ON ""email_captures""(""tenant_id"",""session_id"")"
+email_captures,ix_fk_email_captures_tenant_id_contact_id,False,False,c,tenant_id;contact_id,"CREATE INDEX ""ix_fk_email_captures_tenant_id_contact_id"" ON ""email_captures""(""tenant_id"",""contact_id"")"
+email_captures,sqlite_autoindex_email_captures_1,True,False,pk,id,
+event_recurrence_weekdays,sqlite_autoindex_event_recurrence_weekdays_1,True,False,pk,tenant_id;event_id;weekday,
+events,ix_fk_events_tenant_id_onsite_location_id_venue_outlet_id,False,False,c,tenant_id;onsite_location_id;venue_outlet_id,"CREATE INDEX ""ix_fk_events_tenant_id_onsite_location_id_venue_outlet_id"" ON ""events""(""tenant_id"",""onsite_location_id"",""venue_outlet_id"")"
+events,ix_fk_events_tenant_id_onsite_location_id_venue_building_id,False,False,c,tenant_id;onsite_location_id;venue_building_id,"CREATE INDEX ""ix_fk_events_tenant_id_onsite_location_id_venue_building_id"" ON ""events""(""tenant_id"",""onsite_location_id"",""venue_building_id"")"
+events,idx_events_venue_outlet,False,False,c,tenant_id;venue_outlet_id,"CREATE INDEX idx_events_venue_outlet ON events(tenant_id,venue_outlet_id)"
+events,idx_events_venue_building,False,False,c,tenant_id;venue_building_id,"CREATE INDEX idx_events_venue_building ON events(tenant_id,venue_building_id)"
+events,idx_events_scope_status_starts,False,False,c,tenant_id;location_id;status;display_flag;starts_at;id,"CREATE INDEX idx_events_scope_status_starts ON events(tenant_id,location_id,status,display_flag,starts_at,id)"
+events,sqlite_autoindex_events_2,True,False,u,tenant_id;id,
+events,sqlite_autoindex_events_1,True,False,pk,id,
+extras,idx_extras_tenant_id,True,False,c,tenant_id;id,"CREATE UNIQUE INDEX idx_extras_tenant_id ON extras (tenant_id,id)"
+extras,idx_extras_status_sort,False,False,c,tenant_id;status;sort_order;id,"CREATE INDEX idx_extras_status_sort ON extras (tenant_id,status,sort_order,id)"
+extras,sqlite_autoindex_extras_1,True,False,pk,id,
+guest_consent_events,ix_fk_guest_consent_events_tenant_id_session_id,False,False,c,tenant_id;session_id,"CREATE INDEX ""ix_fk_guest_consent_events_tenant_id_session_id"" ON ""guest_consent_events""(""tenant_id"",""session_id"")"
+guest_consent_events,idx_guest_consent_latest,False,False,c,tenant_id;contact_id;purpose;occurred_at;id,"CREATE INDEX idx_guest_consent_latest ON guest_consent_events(tenant_id,contact_id,purpose,occurred_at DESC,id)"
+guest_consent_events,sqlite_autoindex_guest_consent_events_1,True,False,pk,id,
+guest_contacts,sqlite_autoindex_guest_contacts_4,True,False,u,encryption_key_version;email_nonce,
+guest_contacts,sqlite_autoindex_guest_contacts_3,True,False,u,tenant_id;hmac_key_version;email_hmac,
+guest_contacts,sqlite_autoindex_guest_contacts_2,True,False,u,tenant_id;id,
+guest_contacts,sqlite_autoindex_guest_contacts_1,True,False,pk,id,
+guest_email_deliveries,ix_fk_guest_email_deliveries_tenant_id_contact_id,False,False,c,tenant_id;contact_id,"CREATE INDEX ""ix_fk_guest_email_deliveries_tenant_id_contact_id"" ON ""guest_email_deliveries""(""tenant_id"",""contact_id"")"
+guest_email_deliveries,ix_fk_guest_email_deliveries_tenant_id_campaign_id,False,False,c,tenant_id;campaign_id,"CREATE INDEX ""ix_fk_guest_email_deliveries_tenant_id_campaign_id"" ON ""guest_email_deliveries""(""tenant_id"",""campaign_id"")"
+guest_email_deliveries,ix_fk_guest_email_deliveries_tenant_id_match_id,False,False,c,tenant_id;match_id,"CREATE INDEX ""ix_fk_guest_email_deliveries_tenant_id_match_id"" ON ""guest_email_deliveries""(""tenant_id"",""match_id"")"
+guest_email_deliveries,ix_fk_guest_email_deliveries_tenant_id_cart_id,False,False,c,tenant_id;cart_id,"CREATE INDEX ""ix_fk_guest_email_deliveries_tenant_id_cart_id"" ON ""guest_email_deliveries""(""tenant_id"",""cart_id"")"
+guest_email_deliveries,sqlite_autoindex_guest_email_deliveries_2,True,False,u,tenant_id;idempotency_key,
+guest_email_deliveries,sqlite_autoindex_guest_email_deliveries_1,True,False,pk,id,
+guest_sessions,ix_fk_guest_sessions_tenant_id_contact_id,False,False,c,tenant_id;contact_id,"CREATE INDEX ""ix_fk_guest_sessions_tenant_id_contact_id"" ON ""guest_sessions""(""tenant_id"",""contact_id"")"
+guest_sessions,sqlite_autoindex_guest_sessions_3,True,False,u,tenant_id;location_id;id,
+guest_sessions,sqlite_autoindex_guest_sessions_2,True,False,u,tenant_id;id,
+guest_sessions,sqlite_autoindex_guest_sessions_1,True,False,pk,id,
+icon_locations,idx_icon_locations_location,False,False,c,tenant_id;location_id;icon_id,"CREATE INDEX idx_icon_locations_location ON ""icon_locations""(tenant_id,location_id,icon_id)"
+icon_locations,sqlite_autoindex_icon_locations_1,True,False,pk,tenant_id;icon_id;location_id,
+icons,idx_icons_by_normalized_hash,True,False,c,tenant_id;normalized_svg_hash,"CREATE UNIQUE INDEX idx_icons_by_normalized_hash ON icons(tenant_id,normalized_svg_hash)"
+icons,idx_icons_by_hash,True,False,c,tenant_id;svg_hash,"CREATE UNIQUE INDEX idx_icons_by_hash ON icons(tenant_id,svg_hash)"
+icons,idx_icons_by_category,False,False,c,tenant_id;category;is_global;status;name,"CREATE INDEX idx_icons_by_category ON icons(tenant_id,category,is_global,status,name)"
+icons,sqlite_autoindex_icons_3,True,False,u,tenant_id;slug,
+icons,sqlite_autoindex_icons_2,True,False,u,tenant_id;id,
+icons,sqlite_autoindex_icons_1,True,False,pk,id,
+location_extras,ix_fk_location_extras_tenant_id_extra_id,False,False,c,tenant_id;extra_id,"CREATE INDEX ""ix_fk_location_extras_tenant_id_extra_id"" ON ""location_extras""(""tenant_id"",""extra_id"")"
+location_extras,sqlite_autoindex_location_extras_1,True,False,pk,tenant_id;location_id;extra_id,
+location_publications,idx_location_publications_status,False,False,c,tenant_id;status,"CREATE INDEX [idx_location_publications_status]
+ON [location_publications] (
+  [tenant_id] ASC,
+  [status] ASC
+)"
+location_publications,sqlite_autoindex_location_publications_1,True,False,pk,tenant_id;location_id,
+locations,idx_locations_tenant_id,True,False,c,tenant_id;id,"CREATE UNIQUE INDEX idx_locations_tenant_id
+  ON locations (tenant_id, id)"
+locations,sqlite_autoindex_locations_2,True,False,u,tenant_id;slug,
+locations,sqlite_autoindex_locations_1,True,False,pk,id,
+match_feature_amenities,ix_fk_match_feature_amenities_tenant_id_amenity_id,False,False,c,tenant_id;amenity_id,"CREATE INDEX ""ix_fk_match_feature_amenities_tenant_id_amenity_id"" ON ""match_feature_amenities""(""tenant_id"",""amenity_id"")"
+match_feature_amenities,sqlite_autoindex_match_feature_amenities_1,True,False,pk,tenant_id;feature_key;amenity_id,
+match_feature_definitions,sqlite_autoindex_match_feature_definitions_1,True,False,pk,tenant_id;feature_key,
+match_interests,sqlite_autoindex_match_interests_1,True,False,pk,tenant_id;id,
+media_aliases,ix_fk_media_aliases_tenant_id_media_asset_id,False,False,c,tenant_id;media_asset_id,"CREATE INDEX ""ix_fk_media_aliases_tenant_id_media_asset_id"" ON ""media_aliases""(""tenant_id"",""media_asset_id"")"
+media_aliases,idx_media_aliases_asset,False,False,c,media_asset_id;alias_type,"CREATE INDEX idx_media_aliases_asset
+  ON media_aliases (media_asset_id, alias_type)"
+media_aliases,sqlite_autoindex_media_aliases_2,True,False,u,tenant_id;alias_type;alias_value,
+media_aliases,sqlite_autoindex_media_aliases_1,True,False,pk,id,
+media_assets,ix_fk_media_assets_tenant_id_id_current_version_id,False,False,c,tenant_id;id;current_version_id,"CREATE INDEX ""ix_fk_media_assets_tenant_id_id_current_version_id"" ON ""media_assets""(""tenant_id"",""id"",""current_version_id"")"
+media_assets,idx_media_assets_tenant_status,False,False,c,tenant_id;status,"CREATE INDEX idx_media_assets_tenant_status ON media_assets(tenant_id,status)"
+media_assets,idx_media_assets_tenant_kind,False,False,c,tenant_id;kind;id,"CREATE INDEX idx_media_assets_tenant_kind ON media_assets(tenant_id,kind,id)"
+media_assets,idx_media_assets_scope_kind,False,False,c,tenant_id;location_id;kind;id,"CREATE INDEX idx_media_assets_scope_kind ON media_assets(tenant_id,location_id,kind,id)"
+media_assets,sqlite_autoindex_media_assets_2,True,False,u,tenant_id;id,
+media_assets,sqlite_autoindex_media_assets_1,True,False,pk,id,
+media_placements,idx_media_placements_upgrade_id,False,False,c,tenant_id;upgrade_id,"CREATE INDEX idx_media_placements_upgrade_id ON media_placements(tenant_id,upgrade_id)"
+media_placements,idx_media_placements_room_type_id,False,False,c,tenant_id;room_type_id,"CREATE INDEX idx_media_placements_room_type_id ON media_placements(tenant_id,room_type_id)"
+media_placements,idx_media_placements_rate_id,False,False,c,tenant_id;rate_id,"CREATE INDEX idx_media_placements_rate_id ON media_placements(tenant_id,rate_id)"
+media_placements,idx_media_placements_policy_id,False,False,c,tenant_id;policy_id,"CREATE INDEX idx_media_placements_policy_id ON media_placements(tenant_id,policy_id)"
+media_placements,idx_media_placements_outlet_id,False,False,c,tenant_id;outlet_id,"CREATE INDEX idx_media_placements_outlet_id ON media_placements(tenant_id,outlet_id)"
+media_placements,idx_media_placements_location_id,False,False,c,tenant_id;location_id,"CREATE INDEX idx_media_placements_location_id ON media_placements(tenant_id,location_id)"
+media_placements,idx_media_placements_extra_id,False,False,c,tenant_id;extra_id,"CREATE INDEX idx_media_placements_extra_id ON media_placements(tenant_id,extra_id)"
+media_placements,idx_media_placements_event_id,False,False,c,tenant_id;event_id,"CREATE INDEX idx_media_placements_event_id ON media_placements(tenant_id,event_id)"
+media_placements,idx_media_placements_content_item_id,False,False,c,tenant_id;content_item_id,"CREATE INDEX idx_media_placements_content_item_id ON media_placements(tenant_id,content_item_id)"
+media_placements,idx_media_placements_building_id,False,False,c,tenant_id;building_id,"CREATE INDEX idx_media_placements_building_id ON media_placements(tenant_id,building_id)"
+media_placements,idx_media_placements_amenity_id,False,False,c,tenant_id;amenity_id,"CREATE INDEX idx_media_placements_amenity_id ON media_placements(tenant_id,amenity_id)"
+media_placements,idx_media_placements_activity_id,False,False,c,tenant_id;activity_id,"CREATE INDEX idx_media_placements_activity_id ON media_placements(tenant_id,activity_id)"
+media_placements,sqlite_autoindex_media_placements_5,True,False,u,tenant_id;target_table;target_id;placement_type;display_order,
+media_placements,sqlite_autoindex_media_placements_4,True,False,u,tenant_id;target_table;target_id;placement_type;media_asset_id,
+media_placements,sqlite_autoindex_media_placements_3,True,False,u,tenant_id;media_asset_id;id,
+media_placements,sqlite_autoindex_media_placements_2,True,False,u,tenant_id;id,
+media_placements,sqlite_autoindex_media_placements_1,True,False,pk,id,
+media_revisions,ix_fk_media_revisions_tenant_id_media_asset_id_from_version_id,False,False,c,tenant_id;media_asset_id;from_version_id,"CREATE INDEX ""ix_fk_media_revisions_tenant_id_media_asset_id_from_version_id"" ON ""media_revisions""(""tenant_id"",""media_asset_id"",""from_version_id"")"
+media_revisions,ix_fk_media_revisions_tenant_id_media_asset_id_to_version_id,False,False,c,tenant_id;media_asset_id;to_version_id,"CREATE INDEX ""ix_fk_media_revisions_tenant_id_media_asset_id_to_version_id"" ON ""media_revisions""(""tenant_id"",""media_asset_id"",""to_version_id"")"
+media_revisions,idx_media_revisions_tenant_action,False,False,c,tenant_id;action;created_at,"CREATE INDEX idx_media_revisions_tenant_action
+  ON media_revisions (tenant_id, action, created_at DESC)"
+media_revisions,idx_media_revisions_media_asset_id_to_version_id,False,False,c,media_asset_id;to_version_id,"CREATE INDEX ""idx_media_revisions_media_asset_id_to_version_id"" ON ""media_revisions"" (""media_asset_id"", ""to_version_id"")"
+media_revisions,idx_media_revisions_media_asset_id_from_version_id,False,False,c,media_asset_id;from_version_id,"CREATE INDEX ""idx_media_revisions_media_asset_id_from_version_id"" ON ""media_revisions"" (""media_asset_id"", ""from_version_id"")"
+media_revisions,idx_media_revisions_asset,False,False,c,tenant_id;media_asset_id;created_at,"CREATE INDEX idx_media_revisions_asset
+  ON media_revisions (tenant_id, media_asset_id, created_at DESC)"
+media_revisions,sqlite_autoindex_media_revisions_1,True,False,pk,id,
+media_version_files,sqlite_autoindex_media_version_files_3,True,False,u,tenant_id;media_asset_id;version_id,
+media_version_files,sqlite_autoindex_media_version_files_2,True,False,u,tenant_id;delivery_provider;provider_file_id;provider_version,
+media_version_files,sqlite_autoindex_media_version_files_1,True,False,pk,version_id,
+media_versions,sqlite_autoindex_media_versions_4,True,False,u,tenant_id;media_asset_id;id,
+media_versions,sqlite_autoindex_media_versions_3,True,False,u,media_asset_id;id,
+media_versions,sqlite_autoindex_media_versions_2,True,False,u,media_asset_id;version,
+media_versions,sqlite_autoindex_media_versions_1,True,False,pk,id,
+mews_reference_sync,sqlite_autoindex_mews_reference_sync_1,True,False,pk,tenant_id;location_id;reference_type;reference_id,
+outlet_types,sqlite_autoindex_outlet_types_1,True,False,pk,tenant_id;id,
+outlets,ix_fk_outlets_tenant_id_outlet_type_id,False,False,c,tenant_id;outlet_type_id,"CREATE INDEX ""ix_fk_outlets_tenant_id_outlet_type_id"" ON ""outlets""(""tenant_id"",""outlet_type_id"")"
+outlets,ix_fk_outlets_tenant_id_image_media_asset_id,False,False,c,tenant_id;image_media_asset_id,"CREATE INDEX ""ix_fk_outlets_tenant_id_image_media_asset_id"" ON ""outlets""(""tenant_id"",""image_media_asset_id"")"
+outlets,idx_outlets_tenant_id_location_id_id,True,False,c,tenant_id;location_id;id,"CREATE UNIQUE INDEX ""idx_outlets_tenant_id_location_id_id"" ON ""outlets""(""tenant_id"",""location_id"",""id"")"
+outlets,idx_outlets_tenant_id_id,True,False,c,tenant_id;id,"CREATE UNIQUE INDEX ""idx_outlets_tenant_id_id"" ON ""outlets""(""tenant_id"",""id"")"
+outlets,sqlite_autoindex_outlets_1,True,False,pk,id,
+photo_hotspot_deletions,ix_fk_photo_hotspot_deletions_tenant_id_mapping_id,False,False,c,tenant_id;mapping_id,"CREATE INDEX ""ix_fk_photo_hotspot_deletions_tenant_id_mapping_id"" ON ""photo_hotspot_deletions""(""tenant_id"",""mapping_id"")"
+photo_hotspot_deletions,idx_photo_hotspot_deletions_tenant_id_media_asset_id_mapping_id,False,False,c,tenant_id;media_asset_id;mapping_id,"CREATE INDEX ""idx_photo_hotspot_deletions_tenant_id_media_asset_id_mapping_id"" ON ""photo_hotspot_deletions"" (""tenant_id"", ""media_asset_id"", ""mapping_id"")"
+photo_hotspot_deletions,sqlite_autoindex_photo_hotspot_deletions_1,True,False,pk,mapping_id,
+photo_hotspot_drafts,ix_fk_photo_hotspot_drafts_tenant_id_mapping_id,False,False,c,tenant_id;mapping_id,"CREATE INDEX ""ix_fk_photo_hotspot_drafts_tenant_id_mapping_id"" ON ""photo_hotspot_drafts""(""tenant_id"",""mapping_id"")"
+photo_hotspot_drafts,idx_photo_hotspot_drafts_tenant_id_media_asset_id_mapping_id,False,False,c,tenant_id;media_asset_id;mapping_id,"CREATE INDEX ""idx_photo_hotspot_drafts_tenant_id_media_asset_id_mapping_id"" ON ""photo_hotspot_drafts"" (""tenant_id"", ""media_asset_id"", ""mapping_id"")"
+photo_hotspot_drafts,sqlite_autoindex_photo_hotspot_drafts_1,True,False,pk,mapping_id,
+photo_hotspot_mapping_revisions,ix_fk_photo_hotspot_mapping_revisions_tenant_id_media_asset_id_from_version_id,False,False,c,tenant_id;media_asset_id;from_version_id,"CREATE INDEX ""ix_fk_photo_hotspot_mapping_revisions_tenant_id_media_asset_id_from_version_id"" ON ""photo_hotspot_mapping_revisions""(""tenant_id"",""media_asset_id"",""from_version_id"")"
+photo_hotspot_mapping_revisions,idx_photo_hotspot_mapping_revisions_tenant_id_media_asset_id_mapping_id,False,False,c,tenant_id;media_asset_id;mapping_id,"CREATE INDEX ""idx_photo_hotspot_mapping_revisions_tenant_id_media_asset_id_mapping_id"" ON ""photo_hotspot_mapping_revisions"" (""tenant_id"", ""media_asset_id"", ""mapping_id"")"
+photo_hotspot_mapping_revisions,idx_photo_hotspot_mapping_revisions_media_asset_id_to_version_id,False,False,c,media_asset_id;to_version_id,"CREATE INDEX ""idx_photo_hotspot_mapping_revisions_media_asset_id_to_version_id"" ON ""photo_hotspot_mapping_revisions"" (""media_asset_id"", ""to_version_id"")"
+photo_hotspot_mapping_revisions,idx_photo_hotspot_mapping_revisions_media_asset_id_from_version_id,False,False,c,media_asset_id;from_version_id,"CREATE INDEX ""idx_photo_hotspot_mapping_revisions_media_asset_id_from_version_id"" ON ""photo_hotspot_mapping_revisions"" (""media_asset_id"", ""from_version_id"")"
+photo_hotspot_mapping_revisions,idx_photo_hotspot_mapping_revisions_mapping,False,False,c,tenant_id;mapping_id;created_at,"CREATE INDEX idx_photo_hotspot_mapping_revisions_mapping
+  ON photo_hotspot_mapping_revisions (tenant_id, mapping_id, created_at DESC)"
+photo_hotspot_mapping_revisions,idx_photo_hotspot_mapping_revisions_asset,False,False,c,tenant_id;media_asset_id;to_version_id,"CREATE INDEX idx_photo_hotspot_mapping_revisions_asset
+  ON photo_hotspot_mapping_revisions (tenant_id, media_asset_id, to_version_id)"
+photo_hotspot_mapping_revisions,sqlite_autoindex_photo_hotspot_mapping_revisions_1,True,False,pk,id,
+photo_hotspot_mappings,ix_fk_photo_hotspot_mappings_tenant_id_media_asset_id_source_version_id,False,False,c,tenant_id;media_asset_id;source_version_id,"CREATE INDEX ""ix_fk_photo_hotspot_mappings_tenant_id_media_asset_id_source_version_id"" ON ""photo_hotspot_mappings""(""tenant_id"",""media_asset_id"",""source_version_id"")"
+photo_hotspot_mappings,idx_photo_hotspot_mappings_tenant_review,False,False,c,tenant_id;review_state;status,"CREATE INDEX idx_photo_hotspot_mappings_tenant_review
+  ON photo_hotspot_mappings (tenant_id, review_state, status)"
+photo_hotspot_mappings,idx_photo_hotspot_mappings_tenant_media,False,False,c,tenant_id;media_asset_id;placement_id;status;display_order,"CREATE INDEX idx_photo_hotspot_mappings_tenant_media
+  ON photo_hotspot_mappings (tenant_id, media_asset_id, placement_id, status, display_order)"
+photo_hotspot_mappings,idx_photo_hotspot_mappings_tenant_id_media_asset_id_id,True,False,c,tenant_id;media_asset_id;id,"CREATE UNIQUE INDEX ""idx_photo_hotspot_mappings_tenant_id_media_asset_id_id"" ON ""photo_hotspot_mappings"" (""tenant_id"", ""media_asset_id"", ""id"")"
+photo_hotspot_mappings,idx_photo_hotspot_mappings_tenant_id_derived_from,False,False,c,tenant_id;derived_from,"CREATE INDEX ""idx_photo_hotspot_mappings_tenant_id_derived_from"" ON ""photo_hotspot_mappings"" (""tenant_id"", ""derived_from"")"
+photo_hotspot_mappings,idx_photo_hotspot_mappings_tenant_id,True,False,c,tenant_id;id,"CREATE UNIQUE INDEX idx_photo_hotspot_mappings_tenant_id
+  ON photo_hotspot_mappings (tenant_id, id)"
+photo_hotspot_mappings,idx_photo_hotspot_mappings_tenant_amenity,False,False,c,tenant_id;amenity_id,"CREATE INDEX idx_photo_hotspot_mappings_tenant_amenity
+  ON photo_hotspot_mappings (tenant_id, amenity_id)"
+photo_hotspot_mappings,idx_photo_hotspot_mappings_media_asset_id_source_version_id,False,False,c,media_asset_id;source_version_id,"CREATE INDEX ""idx_photo_hotspot_mappings_media_asset_id_source_version_id"" ON ""photo_hotspot_mappings"" (""media_asset_id"", ""source_version_id"")"
+photo_hotspot_mappings,idx_photo_hotspot_mappings_duplicate,False,False,c,tenant_id;duplicate_of,"CREATE INDEX idx_photo_hotspot_mappings_duplicate
+  ON photo_hotspot_mappings (tenant_id, duplicate_of)"
+photo_hotspot_mappings,sqlite_autoindex_photo_hotspot_mappings_1,True,False,pk,id,
+policies,ix_fk_policies_cancellation_penalty_timeline_id,False,False,c,cancellation_penalty_timeline_id,"CREATE INDEX ""ix_fk_policies_cancellation_penalty_timeline_id"" ON ""policies""(""cancellation_penalty_timeline_id"")"
+policies,ix_fk_policies_cancellation_full_forfeit_timeline_id,False,False,c,cancellation_full_forfeit_timeline_id,"CREATE INDEX ""ix_fk_policies_cancellation_full_forfeit_timeline_id"" ON ""policies""(""cancellation_full_forfeit_timeline_id"")"
+policies,idx_policies_type,False,False,c,tenant_id;type_id;active;sort_order,"CREATE INDEX idx_policies_type ON policies(tenant_id,type_id,active,sort_order)"
+policies,idx_policies_tenant_slug,False,False,c,tenant_id;slug,"CREATE INDEX idx_policies_tenant_slug ON policies(tenant_id,slug)"
+policies,idx_policies_icon,False,False,c,tenant_id;icon_id,"CREATE INDEX idx_policies_icon ON policies(tenant_id,icon_id)"
+policies,sqlite_autoindex_policies_3,True,False,u,tenant_id;id;type_id,
+policies,sqlite_autoindex_policies_2,True,False,u,tenant_id;id,
+policies,sqlite_autoindex_policies_1,True,False,pk,id,
+policy_assignments,idx_policy_assignments_room_type,True,True,c,tenant_id;policy_id;room_type_id,"CREATE UNIQUE INDEX idx_policy_assignments_room_type ON policy_assignments(tenant_id,policy_id,room_type_id) WHERE room_type_id IS NOT NULL"
+policy_assignments,idx_policy_assignments_room,False,False,c,tenant_id;room_type_id;enabled;override_priority;display_order,"CREATE INDEX idx_policy_assignments_room ON policy_assignments(tenant_id,room_type_id,enabled,override_priority DESC,display_order)"
+policy_assignments,idx_policy_assignments_rate_lookup,False,False,c,tenant_id;rate_id;enabled;override_priority;display_order,"CREATE INDEX idx_policy_assignments_rate_lookup ON policy_assignments(tenant_id,rate_id,enabled,override_priority DESC,display_order)"
+policy_assignments,idx_policy_assignments_rate,True,True,c,tenant_id;policy_id;rate_id,"CREATE UNIQUE INDEX idx_policy_assignments_rate ON policy_assignments(tenant_id,policy_id,rate_id) WHERE rate_id IS NOT NULL"
+policy_assignments,idx_policy_assignments_property,True,True,c,tenant_id;policy_id;location_id,"CREATE UNIQUE INDEX idx_policy_assignments_property ON policy_assignments(tenant_id,policy_id,location_id) WHERE location_id IS NOT NULL"
+policy_assignments,idx_policy_assignments_policy,False,False,c,tenant_id;policy_id;policy_type_id,"CREATE INDEX idx_policy_assignments_policy ON policy_assignments(tenant_id,policy_id,policy_type_id)"
+policy_assignments,idx_policy_assignments_location,False,False,c,tenant_id;location_id;enabled;override_priority;display_order,"CREATE INDEX idx_policy_assignments_location ON policy_assignments(tenant_id,location_id,enabled,override_priority DESC,display_order)"
+policy_assignments,idx_policy_assignments_global,True,True,c,tenant_id;policy_id,"CREATE UNIQUE INDEX idx_policy_assignments_global ON policy_assignments(tenant_id,policy_id) WHERE is_global=1"
+policy_assignments,sqlite_autoindex_policy_assignments_1,True,False,pk,id,
+policy_availability_locations,idx_policy_availability_locations_location,False,False,c,tenant_id;location_id,"CREATE INDEX idx_policy_availability_locations_location ON policy_availability_locations(tenant_id,location_id)"
+policy_availability_locations,sqlite_autoindex_policy_availability_locations_1,True,False,pk,tenant_id;policy_id;location_id,
+policy_timeline,sqlite_autoindex_policy_timeline_3,True,False,u,sort_order,
+policy_timeline,sqlite_autoindex_policy_timeline_2,True,False,u,name,
+policy_timeline,sqlite_autoindex_policy_timeline_1,True,False,pk,id,
+policy_types,sqlite_autoindex_policy_types_1,True,False,pk,tenant_id;id,
+published_snapshots,idx_published_snapshots_lookup,False,False,c,tenant_id;location_id;collection;created_at,"CREATE INDEX idx_published_snapshots_lookup
+  ON published_snapshots (tenant_id, location_id, collection, created_at DESC)"
+published_snapshots,sqlite_autoindex_published_snapshots_1,True,False,pk,tenant_id;location_id;collection;version,
+rate_card_configuration,ix_fk_rate_card_configuration_tenant_id_theme_id,False,False,c,tenant_id;theme_id,"CREATE INDEX ""ix_fk_rate_card_configuration_tenant_id_theme_id"" ON ""rate_card_configuration""(""tenant_id"",""theme_id"")"
+rate_card_configuration,sqlite_autoindex_rate_card_configuration_1,True,False,pk,tenant_id;rate_id,
+rate_card_themes,idx_rate_card_themes_default,True,True,c,tenant_id,CREATE UNIQUE INDEX idx_rate_card_themes_default ON rate_card_themes(tenant_id) WHERE is_default_theme=1
+rate_card_themes,sqlite_autoindex_rate_card_themes_2,True,False,u,tenant_id;id,
+rate_card_themes,sqlite_autoindex_rate_card_themes_1,True,False,pk,id,
+rate_geo_regions,sqlite_autoindex_rate_geo_regions_1,True,False,pk,id,
+rate_geo_rule_regions,ix_fk_rate_geo_rule_regions_region_id,False,False,c,region_id,"CREATE INDEX ""ix_fk_rate_geo_rule_regions_region_id"" ON ""rate_geo_rule_regions""(""region_id"")"
+rate_geo_rule_regions,ix_fk_rate_geo_rule_regions_tenant_id_rate_id_mode,False,False,c,tenant_id;rate_id;mode,"CREATE INDEX ""ix_fk_rate_geo_rule_regions_tenant_id_rate_id_mode"" ON ""rate_geo_rule_regions""(""tenant_id"",""rate_id"",""mode"")"
+rate_geo_rule_regions,sqlite_autoindex_rate_geo_rule_regions_1,True,False,pk,tenant_id;rate_id;region_id,
+rate_geo_rules,sqlite_autoindex_rate_geo_rules_2,True,False,u,tenant_id;rate_id;mode,
+rate_geo_rules,sqlite_autoindex_rate_geo_rules_1,True,False,pk,tenant_id;rate_id,
+rates,idx_rates_tenant_id_location_id,False,False,c,tenant_id;location_id,"CREATE INDEX ""idx_rates_tenant_id_location_id"" ON ""rates"" (""tenant_id"", ""location_id"")"
+rates,idx_rates_tenant_id,True,False,c,tenant_id;id,"CREATE UNIQUE INDEX idx_rates_tenant_id ON ""rates"" (tenant_id, id)"
+rates,sqlite_autoindex_rates_1,True,False,pk,id,
+recovery_campaigns,sqlite_autoindex_recovery_campaigns_2,True,False,u,tenant_id;id,
+recovery_campaigns,sqlite_autoindex_recovery_campaigns_1,True,False,pk,id,
+review_sources,sqlite_autoindex_review_sources_2,True,False,u,tenant_id;name,
+review_sources,sqlite_autoindex_review_sources_1,True,False,pk,tenant_id;id,
+room_classes,sqlite_autoindex_room_classes_2,True,False,u,tenant_id;name,
+room_classes,sqlite_autoindex_room_classes_1,True,False,pk,tenant_id;id,
+room_components,idx_room_components_component,False,False,c,tenant_id;location_id;component_room_id,"CREATE INDEX idx_room_components_component ON room_components(tenant_id,location_id,component_room_id)"
+room_components,sqlite_autoindex_room_components_1,True,False,pk,tenant_id;location_id;room_id;component_room_id,
+room_match_features,ix_fk_room_match_features_tenant_id_feature_key,False,False,c,tenant_id;feature_key,"CREATE INDEX ""ix_fk_room_match_features_tenant_id_feature_key"" ON ""room_match_features""(""tenant_id"",""feature_key"")"
+room_match_features,sqlite_autoindex_room_match_features_1,True,False,pk,tenant_id;room_type_id;feature_key,
+room_match_interest_scores,ix_fk_room_match_interest_scores_tenant_id_interest_id,False,False,c,tenant_id;interest_id,"CREATE INDEX ""ix_fk_room_match_interest_scores_tenant_id_interest_id"" ON ""room_match_interest_scores""(""tenant_id"",""interest_id"")"
+room_match_interest_scores,sqlite_autoindex_room_match_interest_scores_1,True,False,pk,tenant_id;room_type_id;interest_id,
+room_match_party_scores,sqlite_autoindex_room_match_party_scores_1,True,False,pk,tenant_id;room_type_id;party_type,
+room_match_profiles,sqlite_autoindex_room_match_profiles_2,True,False,u,tenant_id;profile_key,
+room_match_profiles,sqlite_autoindex_room_match_profiles_1,True,False,pk,tenant_id;room_type_id,
+room_type_amenities,idx_room_type_amenities_tenant_id_room_type_id,False,False,c,tenant_id;room_type_id,"CREATE INDEX ""idx_room_type_amenities_tenant_id_room_type_id"" ON ""room_type_amenities"" (""tenant_id"", ""room_type_id"")"
+room_type_amenities,idx_room_type_amenities_tenant_id_amenity_id,False,False,c,tenant_id;amenity_id,"CREATE INDEX ""idx_room_type_amenities_tenant_id_amenity_id"" ON ""room_type_amenities"" (""tenant_id"", ""amenity_id"")"
+room_type_amenities,idx_room_type_amenities_room_order,False,False,c,room_type_id;display_order,"CREATE INDEX idx_room_type_amenities_room_order
+  ON room_type_amenities (room_type_id, display_order)"
+room_type_amenities,idx_room_type_amenities_amenities_features,False,False,c,amenity_id,"CREATE INDEX [idx_room_type_amenities_amenities_features]
+ON [room_type_amenities] (
+  [amenity_id] ASC
+)"
+room_type_amenities,sqlite_autoindex_room_type_amenities_1,True,False,pk,room_type_id;amenity_id,
+room_type_bed_configurations,ix_fk_room_type_bed_configurations_tenant_id_bed_type_id,False,False,c,tenant_id;bed_type_id,"CREATE INDEX ""ix_fk_room_type_bed_configurations_tenant_id_bed_type_id"" ON ""room_type_bed_configurations""(""tenant_id"",""bed_type_id"")"
+room_type_bed_configurations,sqlite_autoindex_room_type_bed_configurations_1,True,False,pk,tenant_id;room_type_id,
+room_type_beds,idx_room_type_beds_by_type,False,False,c,tenant_id;bed_type_id;room_type_id,"CREATE INDEX idx_room_type_beds_by_type
+  ON room_type_beds (tenant_id, bed_type_id, room_type_id)"
+room_type_beds,sqlite_autoindex_room_type_beds_1,True,False,pk,tenant_id;room_type_id;bed_type_id,
+room_type_classes,ix_fk_room_type_classes_tenant_id_room_class_id,False,False,c,tenant_id;room_class_id,"CREATE INDEX ""ix_fk_room_type_classes_tenant_id_room_class_id"" ON ""room_type_classes""(""tenant_id"",""room_class_id"")"
+room_type_classes,sqlite_autoindex_room_type_classes_1,True,False,pk,tenant_id;room_type_id,
+room_type_group_buildings,ix_fk_room_type_group_buildings_tenant_id_location_id_building_id,False,False,c,tenant_id;location_id;building_id,"CREATE INDEX ""ix_fk_room_type_group_buildings_tenant_id_location_id_building_id"" ON ""room_type_group_buildings""(""tenant_id"",""location_id"",""building_id"")"
+room_type_group_buildings,sqlite_autoindex_room_type_group_buildings_1,True,False,pk,tenant_id;location_id;group_id;building_id,
+room_type_group_memberships,idx_room_type_group_memberships_group,False,False,c,tenant_id;location_id;group_id,"CREATE INDEX idx_room_type_group_memberships_group ON room_type_group_memberships(tenant_id,location_id,group_id)"
+room_type_group_memberships,sqlite_autoindex_room_type_group_memberships_1,True,False,pk,tenant_id;location_id;room_type_id,
+room_type_groups,sqlite_autoindex_room_type_groups_1,True,False,pk,tenant_id;location_id;id,
+room_type_name_aliases,sqlite_autoindex_room_type_name_aliases_1,True,False,pk,tenant_id;room_type_id;alias,
+room_type_publications,idx_room_type_publications_status,False,False,c,tenant_id;status,"CREATE INDEX idx_room_type_publications_status
+  ON ""room_type_publications"" (tenant_id, status)"
+room_type_publications,sqlite_autoindex_room_type_publications_1,True,False,pk,tenant_id;room_type_id,
+room_type_reviews,ix_fk_room_type_reviews_tenant_id_review_source,False,False,c,tenant_id;review_source,"CREATE INDEX ""ix_fk_room_type_reviews_tenant_id_review_source"" ON ""room_type_reviews""(""tenant_id"",""review_source"")"
+room_type_reviews,idx_room_type_reviews_room,False,False,c,tenant_id;room_type_id,"CREATE INDEX idx_room_type_reviews_room
+  ON room_type_reviews (tenant_id,room_type_id)"
+room_type_reviews,sqlite_autoindex_room_type_reviews_1,True,False,pk,id,
+room_types,idx_room_types_tenant_location_id,True,False,c,tenant_id;location_id;id,"CREATE UNIQUE INDEX idx_room_types_tenant_location_id ON room_types(tenant_id,location_id,id)"
+room_types,idx_room_types_tenant_id_location_id_building_id,False,False,c,tenant_id;location_id;building_id,"CREATE INDEX ""idx_room_types_tenant_id_location_id_building_id"" ON ""room_types"" (""tenant_id"", ""location_id"", ""building_id"")"
+room_types,idx_room_types_tenant_id,True,False,c,tenant_id;id,"CREATE UNIQUE INDEX idx_room_types_tenant_id
+  ON ""room_types"" (tenant_id, id)"
+room_types,idx_room_types_scope_sort,False,False,c,tenant_id;location_id;sort_order;id,"CREATE INDEX idx_room_types_scope_sort
+  ON ""room_types"" (tenant_id, location_id, sort_order, id)"
+room_types,sqlite_autoindex_room_types_2,True,False,u,tenant_id;location_id;mews_room_category_id,
+room_types,sqlite_autoindex_room_types_1,True,False,pk,id,
+rooms,idx_rooms_room_type,False,False,c,tenant_id;location_id;room_type_id,"CREATE INDEX idx_rooms_room_type ON rooms(tenant_id,location_id,room_type_id)"
+rooms,sqlite_autoindex_rooms_2,True,False,u,tenant_id;location_id;mews_resource_id,
+rooms,sqlite_autoindex_rooms_1,True,False,pk,tenant_id;location_id;id,
+saved_match_interests,ix_fk_saved_match_interests_tenant_id_interest_id,False,False,c,tenant_id;interest_id,"CREATE INDEX ""ix_fk_saved_match_interests_tenant_id_interest_id"" ON ""saved_match_interests""(""tenant_id"",""interest_id"")"
+saved_match_interests,sqlite_autoindex_saved_match_interests_2,True,False,u,tenant_id;match_id;interest_id,
+saved_match_interests,sqlite_autoindex_saved_match_interests_1,True,False,pk,tenant_id;match_id;position,
+saved_match_results,sqlite_autoindex_saved_match_results_2,True,False,u,tenant_id;match_id;mews_room_category_id,
+saved_match_results,sqlite_autoindex_saved_match_results_1,True,False,pk,tenant_id;match_id;rank,
+saved_match_shares,ix_fk_saved_match_shares_tenant_id_match_id,False,False,c,tenant_id;match_id,"CREATE INDEX ""ix_fk_saved_match_shares_tenant_id_match_id"" ON ""saved_match_shares""(""tenant_id"",""match_id"")"
+saved_match_shares,sqlite_autoindex_saved_match_shares_2,True,False,u,token_hash,
+saved_match_shares,sqlite_autoindex_saved_match_shares_1,True,False,pk,id,
+saved_room_matches,ix_fk_saved_room_matches_tenant_id_location_id_session_id,False,False,c,tenant_id;location_id;session_id,"CREATE INDEX ""ix_fk_saved_room_matches_tenant_id_location_id_session_id"" ON ""saved_room_matches""(""tenant_id"",""location_id"",""session_id"")"
+saved_room_matches,sqlite_autoindex_saved_room_matches_3,True,False,u,tenant_id;location_id;id,
+saved_room_matches,sqlite_autoindex_saved_room_matches_2,True,False,u,tenant_id;id,
+saved_room_matches,sqlite_autoindex_saved_room_matches_1,True,False,pk,id,
+schema_fields,idx_schema_fields_display_order,False,False,c,tenant_id;table_name;sort_order;field_name,"CREATE INDEX idx_schema_fields_display_order
+  ON schema_fields (tenant_id, table_name, sort_order, field_name)"
+schema_fields,sqlite_autoindex_schema_fields_1,True,False,pk,tenant_id;table_name;field_name,
+schema_tables,sqlite_autoindex_schema_tables_1,True,False,pk,tenant_id;table_name,
+snapshot_pointers,idx_snapshot_pointers_tenant_id_location_id_collection_previous_version,False,False,c,tenant_id;location_id;collection;previous_version,"CREATE INDEX ""idx_snapshot_pointers_tenant_id_location_id_collection_previous_version"" ON ""snapshot_pointers"" (""tenant_id"", ""location_id"", ""collection"", ""previous_version"")"
+snapshot_pointers,idx_snapshot_pointers_tenant_id_location_id_collection_current_version,False,False,c,tenant_id;location_id;collection;current_version,"CREATE INDEX ""idx_snapshot_pointers_tenant_id_location_id_collection_current_version"" ON ""snapshot_pointers"" (""tenant_id"", ""location_id"", ""collection"", ""current_version"")"
+snapshot_pointers,sqlite_autoindex_snapshot_pointers_1,True,False,pk,tenant_id;location_id;collection,
+spaces,ix_fk_spaces_tenant_id_location_id_building_id,False,False,c,tenant_id;location_id;building_id,"CREATE INDEX ""ix_fk_spaces_tenant_id_location_id_building_id"" ON ""spaces""(""tenant_id"",""location_id"",""building_id"")"
+spaces,sqlite_autoindex_spaces_4,True,False,u,tenant_id;location_id;mews_resource_id,
+spaces,sqlite_autoindex_spaces_3,True,False,u,tenant_id;location_id;slug,
+spaces,sqlite_autoindex_spaces_2,True,False,u,tenant_id;id,
+spaces,sqlite_autoindex_spaces_1,True,False,pk,tenant_id;location_id;id,
+tenants,sqlite_autoindex_tenants_2,True,False,u,slug,
+tenants,sqlite_autoindex_tenants_1,True,False,pk,id,
+upgrades,idx_upgrades_tenant_status_created,False,False,c,tenant_id;status;created_at,"CREATE INDEX idx_upgrades_tenant_status_created
+  ON upgrades (tenant_id, status, created_at)"
+upgrades,idx_upgrades_tenant_id_media_asset_id,False,False,c,tenant_id;media_asset_id,"CREATE INDEX ""idx_upgrades_tenant_id_media_asset_id"" ON ""upgrades"" (""tenant_id"", ""media_asset_id"")"
+upgrades,idx_upgrades_tenant_id_location_id,False,False,c,tenant_id;location_id,"CREATE INDEX ""idx_upgrades_tenant_id_location_id"" ON ""upgrades"" (""tenant_id"", ""location_id"")"
+upgrades,idx_upgrades_tenant_id_id,True,False,c,tenant_id;id,"CREATE UNIQUE INDEX ""idx_upgrades_tenant_id_id"" ON ""upgrades""(""tenant_id"",""id"")"
+upgrades,sqlite_autoindex_upgrades_1,True,False,pk,id,
+user_locations,idx_user_locations_location,False,False,c,tenant_id;location_id;user_id,"CREATE INDEX idx_user_locations_location ON user_locations(tenant_id,location_id,user_id)"
+user_locations,sqlite_autoindex_user_locations_1,True,False,pk,tenant_id;user_id;location_id,
+users,idx_users_tenant_status_role,False,False,c,tenant_id;status;role;email,"CREATE INDEX idx_users_tenant_status_role ON users(tenant_id,status,role,email)"
+users,sqlite_autoindex_users_4,True,False,u,tenant_id;email,
+users,sqlite_autoindex_users_3,True,False,u,tenant_id;auth_provider;external_subject,
+users,sqlite_autoindex_users_2,True,False,u,tenant_id;id,
+users,sqlite_autoindex_users_1,True,False,pk,id,

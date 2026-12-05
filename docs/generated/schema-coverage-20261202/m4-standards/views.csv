@@ -1,0 +1,50 @@
+view,ddl
+editorial_owner_violations,"CREATE VIEW editorial_owner_violations AS
+ SELECT i.tenant_id,i.id AS content_item_id,'published_without_owner' AS reason FROM content_items i WHERE i.status='published' AND i.kind IN ('location','building','room_type','room_type_group','amenity','policy_definition','activity','rate','extra','outlet','event','upgrade','icon','rate_theme','setting','copy') AND NOT EXISTS(SELECT 1 FROM editorial_entity_links l WHERE l.tenant_id=i.tenant_id AND l.content_item_id=i.id AND l.kind=i.kind)
+ UNION ALL SELECT i.tenant_id,i.id,'owner_scope_mismatch' FROM content_items i JOIN editorial_entity_links l ON l.tenant_id=i.tenant_id AND l.content_item_id=i.id
+ WHERE i.location_id IS NOT (CASE l.kind WHEN 'location' THEN l.location_id WHEN 'room_type_group' THEN l.group_location_id
+ WHEN 'building' THEN (SELECT location_id FROM buildings WHERE tenant_id=l.tenant_id AND id=l.building_id)
+ WHEN 'room_type' THEN (SELECT location_id FROM room_types WHERE tenant_id=l.tenant_id AND id=l.room_type_id)
+ WHEN 'rate' THEN (SELECT location_id FROM rates WHERE tenant_id=l.tenant_id AND id=l.rate_id)
+ WHEN 'outlet' THEN (SELECT location_id FROM outlets WHERE tenant_id=l.tenant_id AND id=l.outlet_id)
+ WHEN 'event' THEN (SELECT location_id FROM events WHERE tenant_id=l.tenant_id AND id=l.event_id)
+ WHEN 'upgrade' THEN (SELECT location_id FROM upgrades WHERE tenant_id=l.tenant_id AND id=l.upgrade_id) ELSE NULL END)"
+event_recurrence_violations,"CREATE VIEW event_recurrence_violations AS
+ SELECT w.tenant_id,w.event_id,w.weekday FROM event_recurrence_weekdays w JOIN events e ON e.tenant_id=w.tenant_id AND e.id=w.event_id WHERE e.recurrence_type='one_time'"
+global_scope_violations,"CREATE VIEW global_scope_violations AS
+ SELECT l.tenant_id,'amenity' AS entity_type,l.amenity_feature_id AS entity_id,l.location_id FROM amenity_feature_locations l JOIN amenities_features a ON a.tenant_id=l.tenant_id AND a.id=l.amenity_feature_id WHERE a.is_global=1
+ UNION ALL SELECT l.tenant_id,'icon',l.icon_id,l.location_id FROM icon_locations l JOIN icons i ON i.tenant_id=l.tenant_id AND i.id=l.icon_id WHERE i.is_global=1
+ UNION ALL SELECT l.tenant_id,'user',l.user_id,l.location_id FROM user_locations l JOIN users u ON u.tenant_id=l.tenant_id AND u.id=l.user_id WHERE u.is_global=1"
+icon_links,"CREATE VIEW icon_links AS
+ SELECT tenant_id,icon_id,'amenities_features' AS target_table,id AS target_id FROM amenities_features WHERE icon_id IS NOT NULL
+ UNION ALL SELECT tenant_id,icon_id,'policies',id FROM policies WHERE icon_id IS NOT NULL
+ UNION ALL SELECT tenant_id,icon_id,'app_copy',id FROM app_copy WHERE icon_id IS NOT NULL
+ UNION ALL SELECT tenant_id,icon_id,'app_settings',id FROM app_settings WHERE icon_id IS NOT NULL"
+policy_assignment_scope_violations,"CREATE VIEW policy_assignment_scope_violations AS
+SELECT a.id AS assignment_id,a.tenant_id,a.policy_id
+FROM policy_assignments a
+JOIN policies p ON p.tenant_id=a.tenant_id AND p.id=a.policy_id
+LEFT JOIN room_types rt ON rt.tenant_id=a.tenant_id AND rt.id=a.room_type_id
+LEFT JOIN rates r ON r.tenant_id=a.tenant_id AND r.id=a.rate_id
+WHERE p.availability_scope='location' AND
+ (a.is_global=1 OR NOT EXISTS(
+   SELECT 1 FROM policy_availability_locations l
+   WHERE l.tenant_id=a.tenant_id AND l.policy_id=a.policy_id AND l.enabled=1
+   AND l.location_id=COALESCE(a.location_id,rt.location_id,r.location_id)))"
+policy_definition_scope_violations,"CREATE VIEW policy_definition_scope_violations AS
+ SELECT l.tenant_id,l.policy_id,l.location_id FROM policy_availability_locations l JOIN policies p ON p.tenant_id=l.tenant_id AND p.id=l.policy_id WHERE p.availability_scope<>'location'"
+published_hotspot_violations,"CREATE VIEW published_hotspot_violations AS
+ SELECT h.tenant_id,h.id FROM photo_hotspot_mappings h WHERE h.status='published' AND NOT EXISTS(
+ SELECT 1 FROM media_placements p JOIN room_type_amenities r ON r.tenant_id=p.tenant_id AND r.room_type_id=p.room_type_id
+ WHERE p.tenant_id=h.tenant_id AND p.id=h.placement_id AND p.media_asset_id=h.media_asset_id AND p.excluded=0 AND r.amenity_id=h.amenity_id AND r.excluded=0)"
+room_amenity_scope_violations,"CREATE VIEW room_amenity_scope_violations AS
+ SELECT r.tenant_id,r.room_type_id,r.amenity_id FROM room_type_amenities r JOIN room_types t ON t.tenant_id=r.tenant_id AND t.id=r.room_type_id
+ JOIN amenities_features a ON a.tenant_id=r.tenant_id AND a.id=r.amenity_id
+ WHERE a.is_global=0 AND NOT EXISTS(SELECT 1 FROM amenity_feature_locations l WHERE l.tenant_id=r.tenant_id AND l.amenity_feature_id=r.amenity_id AND l.location_id=t.location_id AND l.enabled=1)"
+room_component_violations,"CREATE VIEW room_component_violations AS
+ WITH RECURSIVE paths(tenant_id,location_id,root_id,child_id) AS (
+ SELECT tenant_id,location_id,room_id,component_room_id FROM room_components
+ UNION SELECT p.tenant_id,p.location_id,p.root_id,r.component_room_id FROM paths p JOIN room_components r ON r.tenant_id=p.tenant_id AND r.location_id=p.location_id AND r.room_id=p.child_id
+ )
+ SELECT tenant_id,location_id,root_id AS room_id,'cycle' AS reason FROM paths WHERE root_id=child_id
+ UNION SELECT c.tenant_id,c.location_id,c.room_id,'physical_parent' FROM room_components c JOIN rooms r ON r.tenant_id=c.tenant_id AND r.location_id=c.location_id AND r.id=c.room_id WHERE r.inventory_kind<>'component-room'"

@@ -1,0 +1,1035 @@
+table,domain,column,declared_type,required,default,pk_position,generated,definition,references,previous_columns
+activities,"03 Amenities, activities & icons",id,TEXT,True,,1,False,Stable internal identifier.,,activities.id
+activities,"03 Amenities, activities & icons",tenant_id,TEXT,True,,0,False,Owning tenant; mandatory security and relationship scope.,tenants(id),activities.tenant_id
+activities,"03 Amenities, activities & icons",name,TEXT,True,,0,False,Human-readable internal name.,,activities.name
+activities,"03 Amenities, activities & icons",slug,TEXT,True,,0,False,"Stable editor/URL key, scoped by the declared unique constraints.",,activities.slug
+activities,"03 Amenities, activities & icons",full_name,TEXT,False,,0,False,Expanded display name.,,activities.full_name
+activities,"03 Amenities, activities & icons",short_name,TEXT,False,,0,False,Compact display name.,,activities.short_name
+activities,"03 Amenities, activities & icons",short_description,TEXT,False,,0,False,Concise guest-facing copy.,,activities.short_description
+activities,"03 Amenities, activities & icons",long_description,TEXT,False,,0,False,Extended guest-facing copy.,,activities.long_description
+activities,"03 Amenities, activities & icons",benefit_headline,TEXT,False,,0,False,"Benefit headline — Experience/activity editorial record, distinct from facilities and policies.",,activities.benefit_headline
+activities,"03 Amenities, activities & icons",benefit_body,TEXT,False,,0,False,"Benefit body — Experience/activity editorial record, distinct from facilities and policies.",,activities.benefit_body
+activities,"03 Amenities, activities & icons",marketing_headline,TEXT,False,,0,False,"Marketing headline — Experience/activity editorial record, distinct from facilities and policies.",,activities.marketing_headline
+activities,"03 Amenities, activities & icons",marketing_subheadline,TEXT,False,,0,False,"Marketing subheadline — Experience/activity editorial record, distinct from facilities and policies.",,activities.marketing_subheadline
+activities,"03 Amenities, activities & icons",image_name,TEXT,False,,0,False,Item-specific source/render label; not a photo identity.,,activities.image_name
+activities,"03 Amenities, activities & icons",image_path,TEXT,False,,0,False,Item-specific legacy path or renderer reference; not an asset identity.,,activities.image_path
+activities,"03 Amenities, activities & icons",active,INTEGER,True,1,0,False,Whether the record is enabled/active (0/1; NULL where unknown is allowed).,,activities.active
+activities,"03 Amenities, activities & icons",sort_order,INTEGER,True,0,0,False,Configured display order.,,activities.sort_order
+activities,"03 Amenities, activities & icons",created_at,TEXT,True,datetime('now'),0,False,Record creation timestamp (UTC).,,activities.created_at
+activities,"03 Amenities, activities & icons",updated_at,TEXT,True,datetime('now'),0,False,Last record modification timestamp (UTC).,,activities.updated_at
+activity_locations,"03 Amenities, activities & icons",updated_at,TEXT,True,datetime('now'),0,False,Updated at for Property availability and override for experiences.,,activity_locations.updated_at
+activity_locations,"03 Amenities, activities & icons",tenant_id,TEXT,True,,1,False,Owning tenant; mandatory security and relationship scope.,locations(tenant_id;id) | activities(tenant_id;id),activity_locations.tenant_id
+activity_locations,"03 Amenities, activities & icons",activity_id,TEXT,True,,2,False,Reference to activities.tenant_id;id; enforced by listed relationship(s).,activities(tenant_id;id),activity_locations.activity_id
+activity_locations,"03 Amenities, activities & icons",location_id,TEXT,True,,3,False,Owning property or optional property scope as declared by nullability.,locations(tenant_id;id),activity_locations.location_id
+activity_locations,"03 Amenities, activities & icons",enabled,INTEGER,True,1,0,False,Enable/disable this configuration or association.,,activity_locations.enabled
+activity_locations,"03 Amenities, activities & icons",overrides_json,TEXT,True,'{}',0,False,Property override object; absent keys inherit base content. Explicit clearing contract must be approved.,,activity_locations.overrides_json
+amenities_features,"03 Amenities, activities & icons",id,TEXT,True,,1,False,Stable internal identifier.,,amenities_features.id
+amenities_features,"03 Amenities, activities & icons",tenant_id,TEXT,True,,0,False,Owning tenant; mandatory security and relationship scope.,icons(tenant_id;id) | ref_amenity_feature_categories(tenant_id;code) | ref_amenity_feature_types(tenant_id;code) | tenants(id),amenities_features.tenant_id
+amenities_features,"03 Amenities, activities & icons",name,TEXT,True,,0,False,Human-readable internal name.,,amenities_features.name
+amenities_features,"03 Amenities, activities & icons",short_name,TEXT,False,,0,False,Compact display name.,,amenities_features.short_name
+amenities_features,"03 Amenities, activities & icons",short_description,TEXT,False,,0,False,Concise guest-facing copy.,,amenities_features.short_description
+amenities_features,"03 Amenities, activities & icons",long_description,TEXT,False,,0,False,Extended guest-facing copy.,,amenities_features.long_description
+amenities_features,"03 Amenities, activities & icons",benefit_headline,TEXT,False,,0,False,"Benefit headline — Unified physical feature, shared amenity and associated marketing content.",,amenities_features.benefit_headline
+amenities_features,"03 Amenities, activities & icons",benefit_body,TEXT,False,,0,False,"Benefit body — Unified physical feature, shared amenity and associated marketing content.",,amenities_features.benefit_body
+amenities_features,"03 Amenities, activities & icons",slug,TEXT,False,,0,False,"Stable editor/URL key, scoped by the declared unique constraints.",,amenities_features.slug
+amenities_features,"03 Amenities, activities & icons",type_id,TEXT,False,,0,False,Owning type vocabulary key.,ref_amenity_feature_types(tenant_id;code),amenities_features.type_id
+amenities_features,"03 Amenities, activities & icons",category_id,TEXT,False,,0,False,Owning category vocabulary key.,ref_amenity_feature_categories(tenant_id;code),amenities_features.category_id
+amenities_features,"03 Amenities, activities & icons",image_name,TEXT,False,,0,False,Item-specific source/render label; not a photo identity.,,amenities_features.image_name
+amenities_features,"03 Amenities, activities & icons",image_path,TEXT,False,,0,False,Item-specific legacy path or renderer reference; not an asset identity.,,amenities_features.image_path
+amenities_features,"03 Amenities, activities & icons",active,INTEGER,True,1,0,False,Whether the record is enabled/active (0/1; NULL where unknown is allowed).,,amenities_features.active
+amenities_features,"03 Amenities, activities & icons",sort_order,INTEGER,True,0,0,False,Configured display order.,,amenities_features.sort_order
+amenities_features,"03 Amenities, activities & icons",created_at,TEXT,True,datetime('now'),0,False,Record creation timestamp (UTC).,,amenities_features.created_at
+amenities_features,"03 Amenities, activities & icons",updated_at,TEXT,True,datetime('now'),0,False,Last record modification timestamp (UTC).,,amenities_features.updated_at
+amenities_features,"03 Amenities, activities & icons",is_global,INTEGER,True,1,0,False,Tenant-wide scope; distinct from automatic room inclusion.,,amenities_features.is_global
+amenities_features,"03 Amenities, activities & icons",icon_id,TEXT,False,,0,False,Canonical icon identity.,icons(tenant_id;id),amenities_features.icon_id
+amenities_features,"03 Amenities, activities & icons",full_name,TEXT,False,,0,False,Expanded display name.,,amenities_features.full_name
+amenities_features,"03 Amenities, activities & icons",marketing_headline,TEXT,False,,0,False,"Marketing headline — Unified physical feature, shared amenity and associated marketing content.",,amenities_features.marketing_headline
+amenities_features,"03 Amenities, activities & icons",marketing_subheadline,TEXT,False,,0,False,"Marketing subheadline — Unified physical feature, shared amenity and associated marketing content.",,amenities_features.marketing_subheadline
+amenities_features,"03 Amenities, activities & icons",auto_include_in_rooms,INTEGER,False,,0,False,"Auto include in rooms — Unified physical feature, shared amenity and associated marketing content.",,amenities_features.auto_include_in_rooms
+amenity_feature_locations,"03 Amenities, activities & icons",updated_at,TEXT,True,datetime('now'),0,False,Updated at for Property availability and overrides of shared amenity content.,,amenity_feature_locations.updated_at
+amenity_feature_locations,"03 Amenities, activities & icons",tenant_id,TEXT,True,,1,False,Owning tenant; mandatory security and relationship scope.,locations(tenant_id;id) | amenities_features(tenant_id;id),amenity_feature_locations.tenant_id
+amenity_feature_locations,"03 Amenities, activities & icons",amenity_id,TEXT,True,,2,False,Reference to amenities_features.tenant_id;id; enforced by listed relationship(s).,amenities_features(tenant_id;id),amenity_feature_locations.amenity_id
+amenity_feature_locations,"03 Amenities, activities & icons",location_id,TEXT,True,,3,False,Owning property or optional property scope as declared by nullability.,locations(tenant_id;id),amenity_feature_locations.location_id
+amenity_feature_locations,"03 Amenities, activities & icons",enabled,INTEGER,True,1,0,False,Enable/disable this configuration or association.,,amenity_feature_locations.enabled
+amenity_feature_locations,"03 Amenities, activities & icons",overrides_json,TEXT,True,'{}',0,False,Property override object; absent keys inherit base content. Explicit clearing contract must be approved.,,amenity_feature_locations.overrides_json
+amenity_registry_revisions,"03 Amenities, activities & icons",updated_at,TEXT,True,datetime('now'),0,False,Updated at for Tenant-scoped monotonic optimistic concurrency revision.,,amenity_registry_revisions.updated_at
+amenity_registry_revisions,"03 Amenities, activities & icons",tenant_id,TEXT,True,,1,False,Owning tenant; mandatory security and relationship scope.,tenants(id),amenity_registry_revisions.tenant_id
+amenity_registry_revisions,"03 Amenities, activities & icons",revision,INTEGER,True,0,0,False,Monotonic revision number for optimistic concurrency/history.,,amenity_registry_revisions.revision
+analytics_daily,12 Analytics (restricted),tenant_id,TEXT,True,,1,False,Owning tenant; mandatory security and relationship scope.,locations(tenant_id;id),analytics_daily.tenant_id
+analytics_daily,12 Analytics (restricted),location_id,TEXT,True,,2,False,Owning property or optional property scope as declared by nullability.,locations(tenant_id;id),analytics_daily.location_id
+analytics_daily,12 Analytics (restricted),day,TEXT,True,,3,False,Property-local calendar reporting day.,,analytics_daily.day
+analytics_daily,12 Analytics (restricted),metric,TEXT,True,,4,False,Analytics metric key.,,analytics_daily.metric
+analytics_daily,12 Analytics (restricted),currency,TEXT,True,'',5,False,ISO 4217 code for observed money; empty only for currency-free aggregate.,,analytics_daily.currency
+analytics_daily,12 Analytics (restricted),value,REAL,True,,0,False,Derived daily metric value; currency dimension prevents mixed-currency aggregation.,,analytics_daily.value
+analytics_daily,12 Analytics (restricted),updated_at,TEXT,True,datetime('now'),0,False,Last record modification timestamp (UTC).,,analytics_daily.updated_at
+analytics_events,12 Analytics (restricted),id,TEXT,True,,1,False,Stable internal identifier.,,analytics_events.id
+analytics_events,12 Analytics (restricted),tenant_id,TEXT,True,,0,False,Owning tenant; mandatory security and relationship scope.,booking_carts(tenant_id;location_id;session_id;id) | guest_sessions(tenant_id;location_id;id) | locations(tenant_id;id),analytics_events.tenant_id
+analytics_events,12 Analytics (restricted),location_id,TEXT,True,,0,False,Owning property or optional property scope as declared by nullability.,booking_carts(tenant_id;location_id;session_id;id) | guest_sessions(tenant_id;location_id;id) | locations(tenant_id;id),analytics_events.location_id
+analytics_events,12 Analytics (restricted),session_id,TEXT,False,,0,False,"Reference to booking_carts.tenant_id;location_id;session_id;id, guest_sessions.tenant_id;location_id;id; enforced by listed relationship(s).",booking_carts(tenant_id;location_id;session_id;id) | guest_sessions(tenant_id;location_id;id),analytics_events.session_id
+analytics_events,12 Analytics (restricted),cart_id,TEXT,False,,0,False,"Reference to booking_carts.tenant_id;location_id;id, booking_carts.tenant_id;location_id;session_id;id; enforced by listed relationship(s).",booking_carts(tenant_id;location_id;session_id;id),analytics_events.cart_id
+analytics_events,12 Analytics (restricted),event_type,TEXT,True,,0,False,Whitelisted pseudonymous event name at ingestion.,,analytics_events.event_type
+analytics_events,12 Analytics (restricted),funnel_step,TEXT,False,,0,False,"Booking journey step, not a reservation status.",,analytics_events.funnel_step
+analytics_events,12 Analytics (restricted),occurred_at,TEXT,True,,0,False,"Timestamp event occurred, distinct from receipt.",,analytics_events.occurred_at
+analytics_events,12 Analytics (restricted),received_at,TEXT,True,datetime('now'),0,False,Timestamp event received by trusted ingestion.,,analytics_events.received_at
+analytics_events,12 Analytics (restricted),expires_at,TEXT,True,,0,False,Absolute purge/expiry deadline. Retention duration is a policy decision.,,analytics_events.expires_at
+analytics_events,12 Analytics (restricted),mews_room_category_id,TEXT,False,,0,False,Stable Mews RoomCategoryId; not a sellability or availability assertion.,,analytics_events.mews_room_category_id
+analytics_events,12 Analytics (restricted),mews_rate_id,TEXT,False,,0,False,"Selected Mews rate ID, revalidated live before booking.",,analytics_events.mews_rate_id
+analytics_events,12 Analytics (restricted),currency,TEXT,False,,0,False,ISO 4217 code for observed money; empty only for currency-free aggregate.,,analytics_events.currency
+analytics_events,12 Analytics (restricted),observed_amount_minor,INTEGER,False,,0,False,Observed analytical monetary amount in minor currency units; not a price/quote.,,analytics_events.observed_amount_minor
+analytics_events,12 Analytics (restricted),conversion_status,TEXT,False,,0,False,Observed conversion outcome; never used as payment authority.,,analytics_events.conversion_status
+app_copy,08 Editorial & settings,id,TEXT,True,,1,False,Stable internal identifier.,,app_copy.id
+app_copy,08 Editorial & settings,tenant_id,TEXT,True,,0,False,Owning tenant; mandatory security and relationship scope.,icons(tenant_id;id) | amenities_features(tenant_id;id) | tenants(id),app_copy.tenant_id
+app_copy,08 Editorial & settings,copy_key,TEXT,True,,0,False,Stable application copy key.,sys_app_copy(copy_key;is_global;value_type),app_copy.copy_key
+app_copy,08 Editorial & settings,is_global,INTEGER,True,,0,False,Reference to sys_app_copy(copy_key;is_global),sys_app_copy(copy_key;is_global;value_type),app_copy.is_global
+app_copy,08 Editorial & settings,value_type,TEXT,True,'text',0,False,Copy field kind: text or icon. Composite foreign keys preserve the system definition type.,sys_app_copy(copy_key;is_global;value_type),
+app_copy,08 Editorial & settings,custom_text,TEXT,False,,0,False,Explicit editable copy override; NULL at tenant level inherits fallback.,,app_copy.custom_text
+app_copy,08 Editorial & settings,amenity_id,TEXT,False,,0,False,Reference to amenities_features.tenant_id;id; enforced by listed relationship(s).,amenities_features(tenant_id;id),app_copy.amenity_id
+app_copy,08 Editorial & settings,icon_id,TEXT,False,,0,False,Canonical icon identity.,icons(tenant_id;id),app_copy.icon_id
+app_copy,08 Editorial & settings,created_at,TEXT,True,datetime('now'),0,False,Record creation timestamp (UTC).,,app_copy.created_at
+app_copy,08 Editorial & settings,updated_at,TEXT,True,datetime('now'),0,False,Last record modification timestamp (UTC).,,app_copy.updated_at
+app_copy_locations,08 Editorial & settings,tenant_id,TEXT,True,,1,False,Owning tenant; mandatory security and relationship scope.,icons(tenant_id;id) | locations(tenant_id;id) | app_copy(tenant_id;id;is_global;value_type),app_copy_locations.tenant_id
+app_copy_locations,08 Editorial & settings,copy_id,TEXT,True,,2,False,Reference to app_copy.tenant_id;id; enforced by listed relationship(s).,app_copy(tenant_id;id;is_global;value_type),app_copy_locations.copy_id
+app_copy_locations,08 Editorial & settings,location_id,TEXT,True,,3,False,Owning property or optional property scope as declared by nullability.,locations(tenant_id;id),app_copy_locations.location_id
+app_copy_locations,08 Editorial & settings,global_flag,INTEGER,True,0,0,False,Reference to app_copy(tenant_id;id;is_global),app_copy(tenant_id;id;is_global;value_type),app_copy_locations.global_flag
+app_copy_locations,08 Editorial & settings,value_type,TEXT,True,'text',0,False,Copy field kind: text or icon. Composite foreign keys preserve the system definition type.,app_copy(tenant_id;id;is_global;value_type),
+app_copy_locations,08 Editorial & settings,custom_text,TEXT,False,,0,False,Explicit editable copy override; NULL at tenant level inherits fallback.,,app_copy_locations.custom_text
+app_copy_locations,08 Editorial & settings,icon_id,TEXT,False,,0,False,Property-selected icon from the same tenant registry; resolve only active icons available to the property.,icons(tenant_id;id),
+app_copy_locations,08 Editorial & settings,updated_at,TEXT,True,datetime('now'),0,False,Last record modification timestamp (UTC).,,app_copy_locations.updated_at
+app_settings,08 Editorial & settings,id,TEXT,True,,1,False,Stable internal identifier.,,app_settings.id
+app_settings,08 Editorial & settings,tenant_id,TEXT,True,,0,False,Owning tenant; mandatory security and relationship scope.,icons(tenant_id;id) | amenities_features(tenant_id;id) | tenants(id),app_settings.tenant_id
+app_settings,08 Editorial & settings,setting_key,TEXT,True,,0,False,"System setting identity, value type and scope; composite FK ensures consistency with sys_app_settings.",sys_app_settings(setting_key;value_type;is_global),app_settings.setting_key
+app_settings,08 Editorial & settings,value_type,TEXT,True,,0,False,"System setting identity, value type and scope; composite FK ensures consistency with sys_app_settings.",sys_app_settings(setting_key;value_type;is_global),app_settings.value_type
+app_settings,08 Editorial & settings,is_global,INTEGER,True,,0,False,"System setting identity, value type and scope; composite FK ensures consistency with sys_app_settings.",sys_app_settings(setting_key;value_type;is_global),app_settings.is_global
+app_settings,08 Editorial & settings,value,TEXT,False,,0,False,Published tenant configured value; NULL inherits default; property overrides only when is_global=0.,,app_settings.value
+app_settings,08 Editorial & settings,enabled,INTEGER,True,1,0,False,Enable/disable this configuration or association.,,app_settings.enabled
+app_settings,08 Editorial & settings,amenity_id,TEXT,False,,0,False,Reference to amenities_features.tenant_id;id; enforced by listed relationship(s).,amenities_features(tenant_id;id),app_settings.amenity_id
+app_settings,08 Editorial & settings,icon_id,TEXT,False,,0,False,Canonical icon identity.,icons(tenant_id;id),app_settings.icon_id
+app_settings,08 Editorial & settings,created_at,TEXT,True,datetime('now'),0,False,Record creation timestamp (UTC).,,app_settings.created_at
+app_settings,08 Editorial & settings,updated_at,TEXT,True,datetime('now'),0,False,Last record modification timestamp (UTC).,,app_settings.updated_at
+app_settings_locations,08 Editorial & settings,tenant_id,TEXT,True,,1,False,Owning tenant; mandatory security and relationship scope.,locations(tenant_id;id) | app_settings(tenant_id;id;value_type;is_global),app_settings_locations.tenant_id
+app_settings_locations,08 Editorial & settings,setting_id,TEXT,True,,2,False,Reference to app_settings.tenant_id;id;value_type;is_global; enforced by listed relationship(s).,app_settings(tenant_id;id;value_type;is_global),app_settings_locations.setting_id
+app_settings_locations,08 Editorial & settings,location_id,TEXT,True,,3,False,Owning property or optional property scope as declared by nullability.,locations(tenant_id;id),app_settings_locations.location_id
+app_settings_locations,08 Editorial & settings,value_type,TEXT,True,,0,False,Declared JSON scalar or JSON type; governs setting validation.,app_settings(tenant_id;id;value_type;is_global),app_settings_locations.value_type
+app_settings_locations,08 Editorial & settings,global_flag,INTEGER,True,0,0,False,Fixed non-global flag for typed override FK.,app_settings(tenant_id;id;value_type;is_global),app_settings_locations.global_flag
+app_settings_locations,08 Editorial & settings,value,TEXT,True,,0,False,Configured or observed value according to owning table.,,app_settings_locations.value
+app_settings_locations,08 Editorial & settings,enabled,INTEGER,True,1,0,False,Enable/disable this configuration or association.,,app_settings_locations.enabled
+app_settings_locations,08 Editorial & settings,updated_at,TEXT,True,datetime('now'),0,False,Last record modification timestamp (UTC).,,app_settings_locations.updated_at
+audit_logs,01 Foundation & access,id,TEXT,True,,1,False,Stable internal identifier.,,audit_logs.id
+audit_logs,01 Foundation & access,tenant_id,TEXT,True,,0,False,Owning tenant; mandatory security and relationship scope.,tenants(id),audit_logs.tenant_id
+audit_logs,01 Foundation & access,actor,TEXT,False,,0,False,Verified administrative/service principal responsible for audit action.,,audit_logs.actor
+audit_logs,01 Foundation & access,action,TEXT,True,,0,False,Audit or revision action classification.,,audit_logs.action
+audit_logs,01 Foundation & access,target_type,TEXT,False,,0,False,Target type — Append-only administrative action evidence.,,audit_logs.target_type
+audit_logs,01 Foundation & access,target_id,TEXT,False,,0,False,Historical audit referent; may outlive deleted entity.,,audit_logs.target_id
+audit_logs,01 Foundation & access,metadata_json,TEXT,False,,0,False,Restricted administrative audit metadata; no raw secrets or guest PII.,,audit_logs.metadata_json
+audit_logs,01 Foundation & access,created_at,TEXT,True,datetime('now'),0,False,Record creation timestamp (UTC).,,audit_logs.created_at
+booking_cart_extras,11 Recovery & delivery (private),updated_at,TEXT,True,datetime('now'),0,False,Updated at for Selected product and quantity per cart.,,booking_cart_extras.updated_at
+booking_cart_extras,11 Recovery & delivery (private),tenant_id,TEXT,True,,1,False,Owning tenant; mandatory security and relationship scope.,booking_carts(tenant_id;id),booking_cart_extras.tenant_id
+booking_cart_extras,11 Recovery & delivery (private),cart_id,TEXT,True,,2,False,Reference to booking_carts.tenant_id;id; enforced by listed relationship(s).,booking_carts(tenant_id;id),booking_cart_extras.cart_id
+booking_cart_extras,11 Recovery & delivery (private),mews_product_id,TEXT,True,,3,False,"Stable Mews product ID, never a product availability whitelist.",,booking_cart_extras.mews_product_id
+booking_cart_extras,11 Recovery & delivery (private),quantity,INTEGER,True,,0,False,Selected or configured positive quantity.,,booking_cart_extras.quantity
+booking_cart_rooms,11 Recovery & delivery (private),updated_at,TEXT,True,datetime('now'),0,False,Updated at for Selected room/rate reference and occupancy per cart position.,,booking_cart_rooms.updated_at
+booking_cart_rooms,11 Recovery & delivery (private),tenant_id,TEXT,True,,1,False,Owning tenant; mandatory security and relationship scope.,booking_carts(tenant_id;id),booking_cart_rooms.tenant_id
+booking_cart_rooms,11 Recovery & delivery (private),cart_id,TEXT,True,,2,False,Reference to booking_carts.tenant_id;id; enforced by listed relationship(s).,booking_carts(tenant_id;id),booking_cart_rooms.cart_id
+booking_cart_rooms,11 Recovery & delivery (private),position,INTEGER,True,,3,False,Ordered slot within a parent record.,,booking_cart_rooms.position
+booking_cart_rooms,11 Recovery & delivery (private),mews_room_category_id,TEXT,True,,0,False,Stable Mews RoomCategoryId; not a sellability or availability assertion.,,booking_cart_rooms.mews_room_category_id
+booking_cart_rooms,11 Recovery & delivery (private),mews_rate_id,TEXT,False,,0,False,"Selected Mews rate ID, revalidated live before booking.",,booking_cart_rooms.mews_rate_id
+booking_cart_rooms,11 Recovery & delivery (private),adults,INTEGER,True,,0,False,Requested adult count.,,booking_cart_rooms.adults
+booking_cart_rooms,11 Recovery & delivery (private),children,INTEGER,True,0,0,False,Requested child count.,,booking_cart_rooms.children
+booking_carts,11 Recovery & delivery (private),updated_at,TEXT,True,datetime('now'),0,False,"Updated at for Guest recovery intent, dates, party, attribution, funnel and lifecycle, not Mews reservation ledger.",,booking_carts.updated_at
+booking_carts,11 Recovery & delivery (private),id,TEXT,True,,1,False,Stable internal identifier.,,booking_carts.id
+booking_carts,11 Recovery & delivery (private),tenant_id,TEXT,True,,0,False,Owning tenant; mandatory security and relationship scope.,guest_sessions(tenant_id;location_id;id),booking_carts.tenant_id
+booking_carts,11 Recovery & delivery (private),location_id,TEXT,True,,0,False,Owning property or optional property scope as declared by nullability.,guest_sessions(tenant_id;location_id;id),booking_carts.location_id
+booking_carts,11 Recovery & delivery (private),session_id,TEXT,True,,0,False,Reference to guest_sessions.tenant_id;location_id;id; enforced by listed relationship(s).,guest_sessions(tenant_id;location_id;id),booking_carts.session_id
+booking_carts,11 Recovery & delivery (private),status,TEXT,True,'open',0,False,Lifecycle state as constrained in this table; independent of active/visibility flags.,,booking_carts.status
+booking_carts,11 Recovery & delivery (private),last_step,TEXT,False,,0,False,Most recent guest funnel step.,,booking_carts.last_step
+booking_carts,11 Recovery & delivery (private),check_in,TEXT,False,,0,False,"Requested check-in local calendar date, YYYY-MM-DD.",,booking_carts.check_in
+booking_carts,11 Recovery & delivery (private),check_out,TEXT,False,,0,False,Requested check-out local calendar date after check-in.,,booking_carts.check_out
+booking_carts,11 Recovery & delivery (private),adults,INTEGER,False,,0,False,Requested adult count.,,booking_carts.adults
+booking_carts,11 Recovery & delivery (private),children,INTEGER,False,,0,False,Requested child count.,,booking_carts.children
+booking_carts,11 Recovery & delivery (private),locale,TEXT,False,,0,False,Guest presentation locale.,,booking_carts.locale
+booking_carts,11 Recovery & delivery (private),utm_source,TEXT,False,,0,False,Allowlisted attribution parameter utm_source; expire with recovery cart.,,booking_carts.utm_source
+booking_carts,11 Recovery & delivery (private),utm_medium,TEXT,False,,0,False,Allowlisted attribution parameter utm_medium; expire with recovery cart.,,booking_carts.utm_medium
+booking_carts,11 Recovery & delivery (private),utm_campaign,TEXT,False,,0,False,Allowlisted attribution parameter utm_campaign; expire with recovery cart.,,booking_carts.utm_campaign
+booking_carts,11 Recovery & delivery (private),utm_term,TEXT,False,,0,False,Allowlisted attribution parameter utm_term; expire with recovery cart.,,booking_carts.utm_term
+booking_carts,11 Recovery & delivery (private),utm_content,TEXT,False,,0,False,Allowlisted attribution parameter utm_content; expire with recovery cart.,,booking_carts.utm_content
+booking_carts,11 Recovery & delivery (private),gclid,TEXT,False,,0,False,Pseudonymous advertising click identifier; expire with recovery cart.,,booking_carts.gclid
+booking_carts,11 Recovery & delivery (private),fbclid,TEXT,False,,0,False,Pseudonymous advertising click identifier; expire with recovery cart.,,booking_carts.fbclid
+booking_carts,11 Recovery & delivery (private),created_at,TEXT,True,datetime('now'),0,False,Record creation timestamp (UTC).,,booking_carts.created_at
+booking_carts,11 Recovery & delivery (private),last_seen_at,TEXT,True,,0,False,Most recent recovery-cart activity instant.,,booking_carts.last_seen_at
+booking_carts,11 Recovery & delivery (private),expires_at,TEXT,True,,0,False,Absolute purge/expiry deadline. Retention duration is a policy decision.,,booking_carts.expires_at
+booking_recovery_tokens,11 Recovery & delivery (private),updated_at,TEXT,True,datetime('now'),0,False,"Updated at for Expiring hashed recovery capability, no raw tokens.",,booking_recovery_tokens.updated_at
+booking_recovery_tokens,11 Recovery & delivery (private),id,TEXT,True,,1,False,Stable internal identifier.,,booking_recovery_tokens.id
+booking_recovery_tokens,11 Recovery & delivery (private),tenant_id,TEXT,True,,0,False,Owning tenant; mandatory security and relationship scope.,booking_carts(tenant_id;id),booking_recovery_tokens.tenant_id
+booking_recovery_tokens,11 Recovery & delivery (private),cart_id,TEXT,True,,0,False,Reference to booking_carts.tenant_id;id; enforced by listed relationship(s).,booking_carts(tenant_id;id),booking_recovery_tokens.cart_id
+booking_recovery_tokens,11 Recovery & delivery (private),token_hash,BLOB,True,,0,False,Digest of a high-entropy bearer token; raw token never persisted.,,booking_recovery_tokens.token_hash
+booking_recovery_tokens,11 Recovery & delivery (private),created_at,TEXT,True,datetime('now'),0,False,Record creation timestamp (UTC).,,booking_recovery_tokens.created_at
+booking_recovery_tokens,11 Recovery & delivery (private),expires_at,TEXT,True,,0,False,Absolute purge/expiry deadline. Retention duration is a policy decision.,,booking_recovery_tokens.expires_at
+booking_recovery_tokens,11 Recovery & delivery (private),used_at,TEXT,False,,0,False,Timestamp a recovery capability was consumed.,,booking_recovery_tokens.used_at
+booking_recovery_tokens,11 Recovery & delivery (private),revoked_at,TEXT,False,,0,False,Explicit capability revocation timestamp.,,booking_recovery_tokens.revoked_at
+booking_reservation_links,11 Recovery & delivery (private),updated_at,TEXT,True,datetime('now'),0,False,"Updated at for Encrypted reservation-group capability and expiry, not payment/reservation authority.",,booking_reservation_links.updated_at
+booking_reservation_links,11 Recovery & delivery (private),tenant_id,TEXT,True,,1,False,Owning tenant; mandatory security and relationship scope.,booking_carts(tenant_id;id),booking_reservation_links.tenant_id
+booking_reservation_links,11 Recovery & delivery (private),cart_id,TEXT,True,,2,False,Reference to booking_carts.tenant_id;id; enforced by listed relationship(s).,booking_carts(tenant_id;id),booking_reservation_links.cart_id
+booking_reservation_links,11 Recovery & delivery (private),reservation_group_ciphertext,BLOB,True,,0,False,"Encrypted Mews reservation-group capability; restricted, expiring, not a booking ledger.",,booking_reservation_links.reservation_group_ciphertext
+booking_reservation_links,11 Recovery & delivery (private),nonce,BLOB,True,,0,False,"96-bit nonce, unique within its key namespace.",,booking_reservation_links.nonce
+booking_reservation_links,11 Recovery & delivery (private),key_version,TEXT,True,,0,False,External encryption key version identifier.,,booking_reservation_links.key_version
+booking_reservation_links,11 Recovery & delivery (private),expires_at,TEXT,True,,0,False,Absolute purge/expiry deadline. Retention duration is a policy decision.,,booking_reservation_links.expires_at
+booking_reservation_links,11 Recovery & delivery (private),created_at,TEXT,True,datetime('now'),0,False,Record creation timestamp (UTC).,,booking_reservation_links.created_at
+buildings,02 Accommodation & space,updated_at,TEXT,True,datetime('now'),0,False,Updated at for Physical lodging building and property-scoped editorial description.,,buildings.updated_at
+buildings,02 Accommodation & space,id,TEXT,True,,1,False,Stable internal identifier.,,buildings.id
+buildings,02 Accommodation & space,tenant_id,TEXT,True,,0,False,Owning tenant; mandatory security and relationship scope.,media_assets(tenant_id;id) | locations(tenant_id;id) | tenants(id),buildings.tenant_id
+buildings,02 Accommodation & space,location_id,TEXT,True,,0,False,Owning property or optional property scope as declared by nullability.,locations(tenant_id;id),buildings.location_id
+buildings,02 Accommodation & space,name,TEXT,True,,0,False,Human-readable internal name.,,buildings.name
+buildings,02 Accommodation & space,slug,TEXT,False,,0,False,"Stable editor/URL key, scoped by the declared unique constraints.",,buildings.slug
+buildings,02 Accommodation & space,sort_order,INTEGER,True,0,0,False,Configured display order.,,buildings.sort_order
+buildings,02 Accommodation & space,created_at,TEXT,True,datetime('now'),0,False,Record creation timestamp (UTC).,,buildings.created_at
+buildings,02 Accommodation & space,subheadline,TEXT,False,,0,False,Subheadline — Physical lodging building and property-scoped editorial description.,,buildings.subheadline
+buildings,02 Accommodation & space,short_description,TEXT,False,,0,False,Concise guest-facing copy.,,buildings.short_description
+buildings,02 Accommodation & space,long_description,TEXT,False,,0,False,Extended guest-facing copy.,,buildings.long_description
+buildings,02 Accommodation & space,feature_benefits,TEXT,False,,0,False,Feature benefits — Physical lodging building and property-scoped editorial description.,,buildings.feature_benefits
+buildings,02 Accommodation & space,status,TEXT,True,'draft',0,False,Lifecycle state as constrained in this table; independent of active/visibility flags.,,buildings.status
+buildings,02 Accommodation & space,image_media_asset_id,TEXT,False,,0,False,Reference to media_assets.tenant_id;id; enforced by listed relationship(s).,media_assets(tenant_id;id),buildings.image_media_asset_id
+content_items,08 Editorial & settings,working_revision_id,TEXT,False,,0,False,Current draft revision belonging to this content item.,content_revisions(content_item_id;id),content_items.working_revision_id
+content_items,08 Editorial & settings,working_revision_updated_at,TEXT,False,,0,False,Time the working revision pointer changed.,,content_items.working_revision_updated_at
+content_items,08 Editorial & settings,id,TEXT,True,,1,False,"Reference to content_items.tenant_id;id, content_revisions.content_item_id;id; enforced by listed relationship(s).",content_revisions(content_item_id;id) | content_revisions(content_item_id;id),content_items.id
+content_items,08 Editorial & settings,tenant_id,TEXT,True,,0,False,Owning tenant; mandatory security and relationship scope.,locations(tenant_id;id) | tenants(id),content_items.tenant_id
+content_items,08 Editorial & settings,location_id,TEXT,False,,0,False,Owning property or optional property scope as declared by nullability.,locations(tenant_id;id),content_items.location_id
+content_items,08 Editorial & settings,kind,TEXT,True,,0,False,Domain discriminator or asset/content classification as constrained by DDL.,,content_items.kind
+content_items,08 Editorial & settings,slug,TEXT,True,,0,False,"Stable editor/URL key, scoped by the declared unique constraints.",,content_items.slug
+content_items,08 Editorial & settings,status,TEXT,True,'draft',0,False,Lifecycle state as constrained in this table; independent of active/visibility flags.,,content_items.status
+content_items,08 Editorial & settings,current_revision_id,TEXT,False,,0,False,Published revision pointer owned by this content item.,content_revisions(content_item_id;id),content_items.current_revision_id
+content_items,08 Editorial & settings,created_at,TEXT,True,datetime('now'),0,False,Record creation timestamp (UTC).,,content_items.created_at
+content_items,08 Editorial & settings,updated_at,TEXT,True,datetime('now'),0,False,Last record modification timestamp (UTC).,,content_items.updated_at
+content_items,08 Editorial & settings,group_name,TEXT,False,,0,False,Admin navigation or configuration group.,,content_items.group_name
+content_items,08 Editorial & settings,portal_name,TEXT,False,,0,False,Human-readable admin portal label.,,content_items.portal_name
+content_revisions,08 Editorial & settings,id,TEXT,True,,1,False,Stable internal identifier.,,content_revisions.id
+content_revisions,08 Editorial & settings,content_item_id,TEXT,True,,0,False,Reference to content_items.id; enforced by listed relationship(s).,content_items(id),content_revisions.content_item_id
+content_revisions,08 Editorial & settings,revision,INTEGER,True,,0,False,Monotonic revision number for optimistic concurrency/history.,,content_revisions.revision
+content_revisions,08 Editorial & settings,payload_json,TEXT,True,,0,False,Native content payload or structured draft/revision snapshot; publish materializes validated structured fields atomically.,,content_revisions.payload_json
+content_revisions,08 Editorial & settings,published_at,TEXT,False,,0,False,Time this revision was explicitly published.,,content_revisions.published_at
+content_revisions,08 Editorial & settings,created_by,TEXT,False,,0,False,Administrative principal who created revision.,,content_revisions.created_by
+content_revisions,08 Editorial & settings,created_at,TEXT,True,datetime('now'),0,False,Record creation timestamp (UTC).,,content_revisions.created_at
+content_section_items,08 Editorial & settings,updated_at,TEXT,True,datetime('now'),0,False,Updated at for Ordered section membership through versioned content.,,content_section_items.updated_at
+content_section_items,08 Editorial & settings,tenant_id,TEXT,True,,1,False,Owning tenant; mandatory security and relationship scope.,content_items(tenant_id;location_id;id;kind) | content_sections(tenant_id;location_id;id),content_section_items.tenant_id
+content_section_items,08 Editorial & settings,location_id,TEXT,True,,2,False,Owning property or optional property scope as declared by nullability.,content_items(tenant_id;location_id;id;kind) | content_sections(tenant_id;location_id;id),content_section_items.location_id
+content_section_items,08 Editorial & settings,section_id,TEXT,True,,3,False,Reference to content_sections.tenant_id;location_id;id; enforced by listed relationship(s).,content_sections(tenant_id;location_id;id),content_section_items.section_id
+content_section_items,08 Editorial & settings,content_item_id,TEXT,True,,4,False,Reference to content_items.tenant_id;location_id;id;kind; enforced by listed relationship(s).,content_items(tenant_id;location_id;id;kind),content_section_items.content_item_id
+content_section_items,08 Editorial & settings,content_kind,TEXT,True,'location_feature',0,False,Reference to content_items.tenant_id;location_id;id;kind; enforced by listed relationship(s).,content_items(tenant_id;location_id;id;kind),content_section_items.content_kind
+content_sections,08 Editorial & settings,updated_at,TEXT,True,datetime('now'),0,False,Updated at for Named property section explicitly connected to its versioned site-setting switch.,,content_sections.updated_at
+content_sections,08 Editorial & settings,tenant_id,TEXT,True,,1,False,Owning tenant; mandatory security and relationship scope.,content_items(tenant_id;location_id;id;kind) | locations(tenant_id;id),content_sections.tenant_id
+content_sections,08 Editorial & settings,location_id,TEXT,True,,2,False,Owning property or optional property scope as declared by nullability.,content_items(tenant_id;location_id;id;kind) | locations(tenant_id;id),content_sections.location_id
+content_sections,08 Editorial & settings,id,TEXT,True,,3,False,Stable internal identifier.,,content_sections.id
+content_sections,08 Editorial & settings,slug,TEXT,True,,0,False,"Stable editor/URL key, scoped by the declared unique constraints.",,content_sections.slug
+content_sections,08 Editorial & settings,name,TEXT,True,,0,False,Human-readable internal name.,,content_sections.name
+content_sections,08 Editorial & settings,settings_content_id,TEXT,True,,0,False,Reference to content_items.tenant_id;location_id;id;kind; enforced by listed relationship(s).,content_items(tenant_id;location_id;id;kind),content_sections.settings_content_id
+content_sections,08 Editorial & settings,setting_key,TEXT,True,,0,False,"Stable configuration identity; on content section, key inside site-settings payload.",,content_sections.setting_key
+content_sections,08 Editorial & settings,settings_kind,TEXT,True,'site_settings',0,False,Reference to content_items.tenant_id;location_id;id;kind; enforced by listed relationship(s).,content_items(tenant_id;location_id;id;kind),content_sections.settings_kind
+editorial_entity_links,08 Editorial & settings,updated_at,TEXT,True,datetime('now'),0,False,Updated at for One concrete structured owner per editor item; no independent second published master.,,editorial_entity_links.updated_at
+editorial_entity_links,08 Editorial & settings,tenant_id,TEXT,True,,1,False,Owning tenant; mandatory security and relationship scope.,app_copy(tenant_id;id) | app_settings(tenant_id;id) | ref_themes(tenant_id;code) | icons(tenant_id;id) | upgrades(tenant_id;id) | events(tenant_id;id) | outlets(tenant_id;id) | extras(tenant_id;id) | rates(tenant_id;id) | activities(tenant_id;id) | policies(tenant_id;id) | amenities_features(tenant_id;id) | room_types(tenant_id;id) | buildings(tenant_id;id) | locations(tenant_id;id) | room_type_groups(tenant_id;location_id;id) | content_items(tenant_id;id;kind),editorial_entity_links.tenant_id
+editorial_entity_links,08 Editorial & settings,content_item_id,TEXT,True,,2,False,Reference to content_items.tenant_id;id;kind; enforced by listed relationship(s).,content_items(tenant_id;id;kind),editorial_entity_links.content_item_id
+editorial_entity_links,08 Editorial & settings,kind,TEXT,True,,0,False,Discriminator must match content_items.kind and exactly one concrete owner column.,content_items(tenant_id;id;kind),editorial_entity_links.kind
+editorial_entity_links,08 Editorial & settings,group_location_id,TEXT,False,,0,False,Reference to room_type_groups.tenant_id;location_id;id; enforced by listed relationship(s).,room_type_groups(tenant_id;location_id;id),editorial_entity_links.group_location_id
+editorial_entity_links,08 Editorial & settings,location_id,TEXT,False,,0,False,Owning property or optional property scope as declared by nullability.,locations(tenant_id;id),editorial_entity_links.location_id
+editorial_entity_links,08 Editorial & settings,building_id,TEXT,False,,0,False,Reference to buildings.tenant_id;id; enforced by listed relationship(s).,buildings(tenant_id;id),editorial_entity_links.building_id
+editorial_entity_links,08 Editorial & settings,room_type_id,TEXT,False,,0,False,Reference to room_types.tenant_id;id; enforced by listed relationship(s).,room_types(tenant_id;id),editorial_entity_links.room_type_id
+editorial_entity_links,08 Editorial & settings,room_type_group_id,TEXT,False,,0,False,Reference to room_type_groups.tenant_id;location_id;id; enforced by listed relationship(s).,room_type_groups(tenant_id;location_id;id),editorial_entity_links.room_type_group_id
+editorial_entity_links,08 Editorial & settings,amenity_id,TEXT,False,,0,False,Reference to amenities_features.tenant_id;id; enforced by listed relationship(s).,amenities_features(tenant_id;id),editorial_entity_links.amenity_id
+editorial_entity_links,08 Editorial & settings,policy_definition_id,TEXT,False,,0,False,Reference to policies.tenant_id;id; enforced by listed relationship(s).,policies(tenant_id;id),editorial_entity_links.policy_definition_id
+editorial_entity_links,08 Editorial & settings,activity_id,TEXT,False,,0,False,Reference to activities.tenant_id;id; enforced by listed relationship(s).,activities(tenant_id;id),editorial_entity_links.activity_id
+editorial_entity_links,08 Editorial & settings,rate_id,TEXT,False,,0,False,Reference to rates.tenant_id;id; enforced by listed relationship(s).,rates(tenant_id;id),editorial_entity_links.rate_id
+editorial_entity_links,08 Editorial & settings,extra_id,TEXT,False,,0,False,Reference to extras.tenant_id;id; enforced by listed relationship(s).,extras(tenant_id;id),editorial_entity_links.extra_id
+editorial_entity_links,08 Editorial & settings,outlet_id,TEXT,False,,0,False,Reference to outlets.tenant_id;id; enforced by listed relationship(s).,outlets(tenant_id;id),editorial_entity_links.outlet_id
+editorial_entity_links,08 Editorial & settings,event_id,TEXT,False,,0,False,Reference to events.tenant_id;id; enforced by listed relationship(s).,events(tenant_id;id),editorial_entity_links.event_id
+editorial_entity_links,08 Editorial & settings,upgrade_id,TEXT,False,,0,False,Reference to upgrades.tenant_id;id; enforced by listed relationship(s).,upgrades(tenant_id;id),editorial_entity_links.upgrade_id
+editorial_entity_links,08 Editorial & settings,icon_id,TEXT,False,,0,False,Canonical icon identity.,icons(tenant_id;id),editorial_entity_links.icon_id
+editorial_entity_links,08 Editorial & settings,rate_theme_id,TEXT,False,,0,False,Reference to rate_card_themes.tenant_id;id; enforced by listed relationship(s).,ref_themes(tenant_id;code),editorial_entity_links.rate_theme_id
+editorial_entity_links,08 Editorial & settings,setting_id,TEXT,False,,0,False,Reference to app_settings.tenant_id;id; enforced by listed relationship(s).,app_settings(tenant_id;id),editorial_entity_links.setting_id
+editorial_entity_links,08 Editorial & settings,copy_id,TEXT,False,,0,False,Reference to app_copy.tenant_id;id; enforced by listed relationship(s).,app_copy(tenant_id;id),editorial_entity_links.copy_id
+email_captures,10 Guest identity & saved matches (private),id,TEXT,True,,1,False,Stable internal identifier.,,email_captures.id
+email_captures,10 Guest identity & saved matches (private),tenant_id,TEXT,True,,0,False,Owning tenant; mandatory security and relationship scope.,guest_contacts(tenant_id;id) | guest_sessions(tenant_id;id),email_captures.tenant_id
+email_captures,10 Guest identity & saved matches (private),session_id,TEXT,True,,0,False,Reference to guest_sessions.tenant_id;id; enforced by listed relationship(s).,guest_sessions(tenant_id;id),email_captures.session_id
+email_captures,10 Guest identity & saved matches (private),contact_id,TEXT,True,,0,False,Reference to guest_contacts.tenant_id;id; enforced by listed relationship(s).,guest_contacts(tenant_id;id),email_captures.contact_id
+email_captures,10 Guest identity & saved matches (private),source,TEXT,True,,0,False,Capture or consent provenance channel.,,email_captures.source
+email_captures,10 Guest identity & saved matches (private),created_at,TEXT,True,datetime('now'),0,False,Record creation timestamp (UTC).,,email_captures.created_at
+event_recurrence_weekdays,05 Events & outlets,updated_at,TEXT,True,datetime('now'),0,False,"Updated at for Recurring event weekday selections, Sunday=0.",,event_recurrence_weekdays.updated_at
+event_recurrence_weekdays,05 Events & outlets,tenant_id,TEXT,True,,1,False,Owning tenant; mandatory security and relationship scope.,events(tenant_id;id),event_recurrence_weekdays.tenant_id
+event_recurrence_weekdays,05 Events & outlets,event_id,TEXT,True,,2,False,Reference to events.tenant_id;id; enforced by listed relationship(s).,events(tenant_id;id),event_recurrence_weekdays.event_id
+event_recurrence_weekdays,05 Events & outlets,weekday,INTEGER,True,,3,False,"Weekday selector, Sunday=0 through Saturday=6.",,event_recurrence_weekdays.weekday
+events,05 Events & outlets,id,TEXT,True,,1,False,Stable internal identifier.,,events.id
+events,05 Events & outlets,tenant_id,TEXT,True,,0,False,Owning tenant; mandatory security and relationship scope.,buildings(tenant_id;location_id;id) | outlets(tenant_id;location_id;id) | buildings(tenant_id;id) | outlets(tenant_id;id) | locations(tenant_id;id),events.tenant_id
+events,05 Events & outlets,location_id,TEXT,True,,0,False,Owning property or optional property scope as declared by nullability.,locations(tenant_id;id),events.location_id
+events,05 Events & outlets,title,TEXT,True,,0,False,Guest-facing event title.,,events.title
+events,05 Events & outlets,slug,TEXT,False,,0,False,"Stable editor/URL key, scoped by the declared unique constraints.",,events.slug
+events,05 Events & outlets,short_description,TEXT,False,,0,False,Concise guest-facing copy.,,events.short_description
+events,05 Events & outlets,long_description,TEXT,False,,0,False,Extended guest-facing copy.,,events.long_description
+events,05 Events & outlets,read_more_url,TEXT,False,,0,False,External event detail link.,,events.read_more_url
+events,05 Events & outlets,adults_only_21,INTEGER,False,,0,False,Event is restricted to guests age 21 or over.,,events.adults_only_21
+events,05 Events & outlets,venue_type,TEXT,True,,0,False,"Onsite, offsite, custom or unknown venue classification.",,events.venue_type
+events,05 Events & outlets,venue_outlet_id,TEXT,False,,0,False,"Reference to outlets.tenant_id;id, outlets.tenant_id;location_id;id; enforced by listed relationship(s).",outlets(tenant_id;location_id;id) | outlets(tenant_id;id),events.venue_outlet_id
+events,05 Events & outlets,venue_building_id,TEXT,False,,0,False,"Reference to buildings.tenant_id;id, buildings.tenant_id;location_id;id; enforced by listed relationship(s).",buildings(tenant_id;location_id;id) | buildings(tenant_id;id),events.venue_building_id
+events,05 Events & outlets,venue_name,TEXT,False,,0,False,Custom/offsite human-readable venue label when no linked outlet/building.,,events.venue_name
+events,05 Events & outlets,onsite_location_id,TEXT,False,,0,True,Generated property key for onsite venue scope enforcement.,buildings(tenant_id;location_id;id) | outlets(tenant_id;location_id;id),events.onsite_location_id
+events,05 Events & outlets,time_zone,TEXT,True,,0,False,IANA time zone used for local time/calendar interpretation.,,events.time_zone
+events,05 Events & outlets,starts_at,TEXT,True,,0,False,UTC start instant; for recurring events this anchors local wall time.,,events.starts_at
+events,05 Events & outlets,ends_at,TEXT,False,,0,False,UTC end instant of individual event/rate applicability when known.,,events.ends_at
+events,05 Events & outlets,recurrence_type,TEXT,True,,0,False,"One-time, daily, weekly or monthly recurrence.",,events.recurrence_type
+events,05 Events & outlets,repeat_every,INTEGER,True,1,0,False,Positive recurrence interval.,,events.repeat_every
+events,05 Events & outlets,recurrence_end_at,TEXT,False,,0,False,Exact UTC recurrence cutoff; derive local end date in event zone.,,events.recurrence_end_at
+events,05 Events & outlets,capacity,INTEGER,False,,0,False,"Editorial event capacity if known, not live availability.",,events.capacity
+events,05 Events & outlets,display_flag,INTEGER,True,1,0,False,Visibility switch independent of publication status.,,events.display_flag
+events,05 Events & outlets,status,TEXT,True,'draft',0,False,Lifecycle state as constrained in this table; independent of active/visibility flags.,,events.status
+events,05 Events & outlets,created_at,TEXT,True,datetime('now'),0,False,Record creation timestamp (UTC).,,events.created_at
+events,05 Events & outlets,updated_at,TEXT,True,datetime('now'),0,False,Last record modification timestamp (UTC).,,events.updated_at
+extras,04 Policies & merchandising,id,TEXT,True,,1,False,Stable internal identifier.,,extras.id
+extras,04 Policies & merchandising,tenant_id,TEXT,True,,0,False,Owning tenant; mandatory security and relationship scope.,media_assets(tenant_id;id) | tenants(id),extras.tenant_id
+extras,04 Policies & merchandising,name,TEXT,True,,0,False,Human-readable internal name.,,extras.name
+extras,04 Policies & merchandising,long_description,TEXT,False,,0,False,Extended guest-facing copy.,,extras.long_description
+extras,04 Policies & merchandising,mews_product_id,TEXT,False,,0,False,"Stable Mews product ID, never a product availability whitelist.",,extras.mews_product_id
+extras,04 Policies & merchandising,icon_media_asset_id,TEXT,False,,0,False,"Icon media asset id — Optional product editorial overlay, display/quantity configuration and stable Mews reference.",media_assets(tenant_id;id),extras.icon_media_asset_id
+extras,04 Policies & merchandising,quantity_cap,INTEGER,False,,0,False,"Editorial quantity cap, not Mews authoritative availability.",,extras.quantity_cap
+extras,04 Policies & merchandising,sort_order,INTEGER,True,0,0,False,Configured display order.,,extras.sort_order
+extras,04 Policies & merchandising,status,TEXT,True,'draft',0,False,Lifecycle state as constrained in this table; independent of active/visibility flags.,,extras.status
+extras,04 Policies & merchandising,created_at,TEXT,True,datetime('now'),0,False,Record creation timestamp (UTC).,,extras.created_at
+extras,04 Policies & merchandising,updated_at,TEXT,True,datetime('now'),0,False,Last record modification timestamp (UTC).,,extras.updated_at
+extras,04 Policies & merchandising,item_name,TEXT,False,,0,False,"Item name — Optional product editorial overlay, display/quantity configuration and stable Mews reference.",,extras.item_name
+extras,04 Policies & merchandising,short_description,TEXT,False,,0,False,Concise guest-facing copy.,,extras.short_description
+extras,04 Policies & merchandising,slug,TEXT,False,,0,False,"Stable editor/URL key, scoped by the declared unique constraints.",,extras.slug
+extras,04 Policies & merchandising,enable_quantity,INTEGER,False,,0,False,Whether quantity selection is enabled in merchandising UI.,,extras.enable_quantity
+guest_consent_events,10 Guest identity & saved matches (private),id,TEXT,True,,1,False,Stable internal identifier.,,guest_consent_events.id
+guest_consent_events,10 Guest identity & saved matches (private),tenant_id,TEXT,True,,0,False,Owning tenant; mandatory security and relationship scope.,guest_sessions(tenant_id;id) | guest_contacts(tenant_id;id),guest_consent_events.tenant_id
+guest_consent_events,10 Guest identity & saved matches (private),contact_id,TEXT,True,,0,False,Reference to guest_contacts.tenant_id;id; enforced by listed relationship(s).,guest_contacts(tenant_id;id),guest_consent_events.contact_id
+guest_consent_events,10 Guest identity & saved matches (private),session_id,TEXT,False,,0,False,Optional historical originating session; unlink before session purge if consent evidence must persist.,guest_sessions(tenant_id;id),guest_consent_events.session_id
+guest_consent_events,10 Guest identity & saved matches (private),purpose,TEXT,True,,0,False,"Specific processing/delivery purpose, not a blanket opt-in.",,guest_consent_events.purpose
+guest_consent_events,10 Guest identity & saved matches (private),decision,TEXT,True,,0,False,"Granted, withdrawn or denied consent for one purpose.",,guest_consent_events.decision
+guest_consent_events,10 Guest identity & saved matches (private),notice_version,TEXT,True,,0,False,Version of the disclosed consent notice.,,guest_consent_events.notice_version
+guest_consent_events,10 Guest identity & saved matches (private),source,TEXT,True,,0,False,Capture or consent provenance channel.,,guest_consent_events.source
+guest_consent_events,10 Guest identity & saved matches (private),occurred_at,TEXT,True,,0,False,"Timestamp event occurred, distinct from receipt.",,guest_consent_events.occurred_at
+guest_consent_events,10 Guest identity & saved matches (private),expires_at,TEXT,False,,0,False,Absolute purge/expiry deadline. Retention duration is a policy decision.,,guest_consent_events.expires_at
+guest_contacts,10 Guest identity & saved matches (private),updated_at,TEXT,True,datetime('now'),0,False,Updated at for Encrypted guest email identity and keyed-HMAC lookup; retention-limited.,,guest_contacts.updated_at
+guest_contacts,10 Guest identity & saved matches (private),id,TEXT,True,,1,False,Stable internal identifier.,,guest_contacts.id
+guest_contacts,10 Guest identity & saved matches (private),tenant_id,TEXT,True,,0,False,Owning tenant; mandatory security and relationship scope.,tenants(id),guest_contacts.tenant_id
+guest_contacts,10 Guest identity & saved matches (private),email_ciphertext,BLOB,True,,0,False,AES-GCM encrypted email envelope including authentication tag; never plaintext.,,guest_contacts.email_ciphertext
+guest_contacts,10 Guest identity & saved matches (private),email_nonce,BLOB,True,,0,False,Unique 96-bit nonce for the email encryption key.,,guest_contacts.email_nonce
+guest_contacts,10 Guest identity & saved matches (private),encryption_key_version,TEXT,True,,0,False,Key version identifier only; secret remains outside database.,,guest_contacts.encryption_key_version
+guest_contacts,10 Guest identity & saved matches (private),email_hmac,BLOB,True,,0,False,Keyed normalized-email lookup digest; not reversible email.,,guest_contacts.email_hmac
+guest_contacts,10 Guest identity & saved matches (private),hmac_key_version,TEXT,True,,0,False,Lookup key version identifier only.,,guest_contacts.hmac_key_version
+guest_contacts,10 Guest identity & saved matches (private),verified_at,TEXT,False,,0,False,"Timestamp the contact verification succeeded, if verified.",,guest_contacts.verified_at
+guest_contacts,10 Guest identity & saved matches (private),created_at,TEXT,True,datetime('now'),0,False,Record creation timestamp (UTC).,,guest_contacts.created_at
+guest_contacts,10 Guest identity & saved matches (private),expires_at,TEXT,True,,0,False,Absolute purge/expiry deadline. Retention duration is a policy decision.,,guest_contacts.expires_at
+guest_email_deliveries,11 Recovery & delivery (private),updated_at,TEXT,True,datetime('now'),0,False,Updated at for Idempotent scheduled delivery attempts and provider correlation.,,guest_email_deliveries.updated_at
+guest_email_deliveries,11 Recovery & delivery (private),id,TEXT,True,,1,False,Stable internal identifier.,,guest_email_deliveries.id
+guest_email_deliveries,11 Recovery & delivery (private),tenant_id,TEXT,True,,0,False,Owning tenant; mandatory security and relationship scope.,booking_carts(tenant_id;id) | saved_room_matches(tenant_id;id) | recovery_campaigns(tenant_id;id) | guest_contacts(tenant_id;id),guest_email_deliveries.tenant_id
+guest_email_deliveries,11 Recovery & delivery (private),contact_id,TEXT,True,,0,False,Reference to guest_contacts.tenant_id;id; enforced by listed relationship(s).,guest_contacts(tenant_id;id),guest_email_deliveries.contact_id
+guest_email_deliveries,11 Recovery & delivery (private),campaign_id,TEXT,True,,0,False,Reference to recovery_campaigns.tenant_id;id; enforced by listed relationship(s).,recovery_campaigns(tenant_id;id),guest_email_deliveries.campaign_id
+guest_email_deliveries,11 Recovery & delivery (private),match_id,TEXT,False,,0,False,Reference to saved_room_matches.tenant_id;id; enforced by listed relationship(s).,saved_room_matches(tenant_id;id),guest_email_deliveries.match_id
+guest_email_deliveries,11 Recovery & delivery (private),cart_id,TEXT,False,,0,False,Reference to booking_carts.tenant_id;id; enforced by listed relationship(s).,booking_carts(tenant_id;id),guest_email_deliveries.cart_id
+guest_email_deliveries,11 Recovery & delivery (private),status,TEXT,True,'queued',0,False,Lifecycle state as constrained in this table; independent of active/visibility flags.,,guest_email_deliveries.status
+guest_email_deliveries,11 Recovery & delivery (private),idempotency_key,TEXT,True,,0,False,Unique delivery operation identity for safe retries.,,guest_email_deliveries.idempotency_key
+guest_email_deliveries,11 Recovery & delivery (private),scheduled_at,TEXT,True,,0,False,Scheduled delivery timestamp.,,guest_email_deliveries.scheduled_at
+guest_email_deliveries,11 Recovery & delivery (private),sent_at,TEXT,False,,0,False,Observed successful send timestamp.,,guest_email_deliveries.sent_at
+guest_email_deliveries,11 Recovery & delivery (private),provider_message_id,TEXT,False,,0,False,Delivery provider correlation ID.,,guest_email_deliveries.provider_message_id
+guest_email_deliveries,11 Recovery & delivery (private),attempts,INTEGER,True,0,0,False,Delivery attempts count.,,guest_email_deliveries.attempts
+guest_email_deliveries,11 Recovery & delivery (private),expires_at,TEXT,True,,0,False,Absolute purge/expiry deadline. Retention duration is a policy decision.,,guest_email_deliveries.expires_at
+guest_sessions,10 Guest identity & saved matches (private),id,TEXT,True,,1,False,Stable internal identifier.,,guest_sessions.id
+guest_sessions,10 Guest identity & saved matches (private),tenant_id,TEXT,True,,0,False,Owning tenant; mandatory security and relationship scope.,guest_contacts(tenant_id;id) | locations(tenant_id;id),guest_sessions.tenant_id
+guest_sessions,10 Guest identity & saved matches (private),location_id,TEXT,True,,0,False,Owning property or optional property scope as declared by nullability.,locations(tenant_id;id),guest_sessions.location_id
+guest_sessions,10 Guest identity & saved matches (private),anonymous_id,TEXT,True,,0,False,Pseudonymous browser/session identifier; not an email or direct identity.,,guest_sessions.anonymous_id
+guest_sessions,10 Guest identity & saved matches (private),contact_id,TEXT,False,,0,False,Optional encrypted-contact identity; no raw email in sessions.,guest_contacts(tenant_id;id),guest_sessions.contact_id
+guest_sessions,10 Guest identity & saved matches (private),created_at,TEXT,True,datetime('now'),0,False,Record creation timestamp (UTC).,,guest_sessions.created_at
+guest_sessions,10 Guest identity & saved matches (private),updated_at,TEXT,True,datetime('now'),0,False,Last record modification timestamp (UTC).,,guest_sessions.updated_at
+guest_sessions,10 Guest identity & saved matches (private),expires_at,TEXT,True,,0,False,Absolute purge/expiry deadline. Retention duration is a policy decision.,,guest_sessions.expires_at
+icon_locations,"03 Amenities, activities & icons",updated_at,TEXT,True,datetime('now'),0,False,Updated at for Location availability of non-global icons.,,icon_locations.updated_at
+icon_locations,"03 Amenities, activities & icons",tenant_id,TEXT,True,,1,False,Owning tenant; mandatory security and relationship scope.,locations(tenant_id;id) | icons(tenant_id;id),icon_locations.tenant_id
+icon_locations,"03 Amenities, activities & icons",icon_id,TEXT,True,,2,False,Canonical icon identity.,icons(tenant_id;id),icon_locations.icon_id
+icon_locations,"03 Amenities, activities & icons",location_id,TEXT,True,,3,False,Owning property or optional property scope as declared by nullability.,locations(tenant_id;id),icon_locations.location_id
+icons,"03 Amenities, activities & icons",id,TEXT,True,,1,False,Stable internal identifier.,,icons.id
+icons,"03 Amenities, activities & icons",tenant_id,TEXT,True,,0,False,Owning tenant; mandatory security and relationship scope.,tenants(id),icons.tenant_id
+icons,"03 Amenities, activities & icons",name,TEXT,True,,0,False,Human-readable internal name.,,icons.name
+icons,"03 Amenities, activities & icons",slug,TEXT,True,,0,False,"Stable editor/URL key, scoped by the declared unique constraints.",,icons.slug
+icons,"03 Amenities, activities & icons",category,TEXT,True,'general',0,False,"Category — Reusable SVG identity, safe renderable SVG and normalized hash.",,icons.category
+icons,"03 Amenities, activities & icons",svg_content,TEXT,True,,0,False,"Sanitized SVG markup, with validation at the application trust boundary.",,icons.svg_content
+icons,"03 Amenities, activities & icons",svg_hash,TEXT,True,,0,False,Hash of exact SVG markup.,,icons.svg_hash
+icons,"03 Amenities, activities & icons",normalized_svg_hash,TEXT,True,,0,False,Hash of normalized SVG markup for duplicate detection.,,icons.normalized_svg_hash
+icons,"03 Amenities, activities & icons",view_box,TEXT,False,,0,False,SVG viewBox geometry.,,icons.view_box
+icons,"03 Amenities, activities & icons",is_global,INTEGER,True,1,0,False,Tenant-wide scope; distinct from automatic room inclusion.,,icons.is_global
+icons,"03 Amenities, activities & icons",status,TEXT,True,'active',0,False,Lifecycle state as constrained in this table; independent of active/visibility flags.,,icons.status
+icons,"03 Amenities, activities & icons",created_at,TEXT,True,datetime('now'),0,False,Record creation timestamp (UTC).,,icons.created_at
+icons,"03 Amenities, activities & icons",updated_at,TEXT,True,datetime('now'),0,False,Last record modification timestamp (UTC).,,icons.updated_at
+location_extras,04 Policies & merchandising,updated_at,TEXT,True,datetime('now'),0,False,Updated at for Property assignments for shared extras.,,location_extras.updated_at
+location_extras,04 Policies & merchandising,tenant_id,TEXT,True,,1,False,Owning tenant; mandatory security and relationship scope.,extras(tenant_id;id) | locations(tenant_id;id),location_extras.tenant_id
+location_extras,04 Policies & merchandising,location_id,TEXT,True,,2,False,Owning property or optional property scope as declared by nullability.,locations(tenant_id;id),location_extras.location_id
+location_extras,04 Policies & merchandising,extra_id,TEXT,True,,3,False,Reference to extras.tenant_id;id; enforced by listed relationship(s).,extras(tenant_id;id),location_extras.extra_id
+locations,01 Foundation & access,updated_at,TEXT,True,datetime('now'),0,False,"Updated at for Property identity, public profile, contact and legal presentation.",,locations.updated_at
+locations,01 Foundation & access,country_code,TEXT,False,,0,False,Two-letter uppercase country code; unknown stays NULL.,,locations.country_code
+locations,01 Foundation & access,status,TEXT,True,'draft',0,False,Lifecycle state as constrained in this table; independent of active/visibility flags.,,locations.status
+locations,01 Foundation & access,id,TEXT,True,,1,False,Owning property or optional property scope as declared by nullability.,,locations.id
+locations,01 Foundation & access,tenant_id,TEXT,True,,0,False,Owning tenant; mandatory security and relationship scope.,tenants(id),locations.tenant_id
+locations,01 Foundation & access,slug,TEXT,True,,0,False,"Stable editor/URL key, scoped by the declared unique constraints.",,locations.slug
+locations,01 Foundation & access,name,TEXT,True,,0,False,Human-readable internal name.,,locations.name
+locations,01 Foundation & access,time_zone,TEXT,True,,0,False,IANA time zone used for local time/calendar interpretation.,,locations.time_zone
+locations,01 Foundation & access,mews_hotel_id,TEXT,False,,0,False,"Stable external hotel reference, never selects live Mews config.",,locations.mews_hotel_id
+locations,01 Foundation & access,created_at,TEXT,True,datetime('now'),0,False,Record creation timestamp (UTC).,,locations.created_at
+locations,01 Foundation & access,full_name,TEXT,False,,0,False,Expanded display name.,,locations.full_name
+locations,01 Foundation & access,short_name,TEXT,False,,0,False,Compact display name.,,locations.short_name
+locations,01 Foundation & access,address_line_1,TEXT,False,,0,False,"Address line 1 — Property identity, public profile, contact and legal presentation.",,locations.address_line_1
+locations,01 Foundation & access,address_line_2,TEXT,False,,0,False,"Address line 2 — Property identity, public profile, contact and legal presentation.",,locations.address_line_2
+locations,01 Foundation & access,city,TEXT,False,,0,False,"City — Property identity, public profile, contact and legal presentation.",,locations.city
+locations,01 Foundation & access,state,TEXT,False,,0,False,"State — Property identity, public profile, contact and legal presentation.",,locations.state
+locations,01 Foundation & access,postal_code,TEXT,False,,0,False,"Postal code for public address or geographic center, as table context specifies.",,locations.postal_code
+locations,01 Foundation & access,primary_phone,TEXT,False,,0,False,"Primary phone — Property identity, public profile, contact and legal presentation.",,locations.primary_phone
+locations,01 Foundation & access,front_desk_operations_emails,TEXT,False,,0,False,Public front-desk operation contact(s); review structured multi-address requirement.,,locations.front_desk_operations_emails
+locations,01 Foundation & access,reservations_email,TEXT,False,,0,False,Public business contact address(es) for reservations.,,locations.reservations_email
+locations,01 Foundation & access,sales_email,TEXT,False,,0,False,Public business contact address(es) for sales.,,locations.sales_email
+locations,01 Foundation & access,general_email,TEXT,False,,0,False,Public business contact address(es) for general.,,locations.general_email
+locations,01 Foundation & access,website,TEXT,False,,0,False,"Website — Property identity, public profile, contact and legal presentation.",,locations.website
+locations,01 Foundation & access,instagram,TEXT,False,,0,False,"Instagram — Property identity, public profile, contact and legal presentation.",,locations.instagram
+locations,01 Foundation & access,facebook,TEXT,False,,0,False,"Facebook — Property identity, public profile, contact and legal presentation.",,locations.facebook
+locations,01 Foundation & access,tripadvisor_url,TEXT,False,,0,False,Public or editorial URL for tripadvisor.,,locations.tripadvisor_url
+locations,01 Foundation & access,short_description,TEXT,False,,0,False,Concise guest-facing copy.,,locations.short_description
+locations,01 Foundation & access,long_description,TEXT,False,,0,False,Extended guest-facing copy.,,locations.long_description
+locations,01 Foundation & access,location_details,TEXT,False,,0,False,"Location details — Property identity, public profile, contact and legal presentation.",,locations.location_details
+locations,01 Foundation & access,google_maps_url,TEXT,False,,0,False,Public or editorial URL for google maps.,,locations.google_maps_url
+locations,01 Foundation & access,instagram_handle,TEXT,False,,0,False,"Social account handle, distinct from profile URL.",,locations.instagram_handle
+locations,01 Foundation & access,privacy_policy,TEXT,False,,0,False,Public property privacy notice or reference; review legal-document versioning.,,locations.privacy_policy
+locations,01 Foundation & access,terms_conditions,TEXT,False,,0,False,Public property terms or reference; review legal-document versioning.,,locations.terms_conditions
+locations,01 Foundation & access,accessibility,TEXT,False,,0,False,Public accessibility information.,,locations.accessibility
+locations,01 Foundation & access,youtube,TEXT,False,,0,False,"Youtube — Property identity, public profile, contact and legal presentation.",,locations.youtube
+match_feature_amenities,06 Room matching,updated_at,TEXT,True,datetime('now'),0,False,Updated at for Mapping amenity-backed signals to canonical amenity IDs.,,match_feature_amenities.updated_at
+match_feature_amenities,06 Room matching,tenant_id,TEXT,True,,1,False,Owning tenant; mandatory security and relationship scope.,amenities_features(tenant_id;id) | ref_match_features(tenant_id;code),match_feature_amenities.tenant_id
+match_feature_amenities,06 Room matching,feature_key,TEXT,True,,2,False,Matching feature definition key.,ref_match_features(tenant_id;code),match_feature_amenities.feature_key
+match_feature_amenities,06 Room matching,amenity_id,TEXT,True,,3,False,Reference to amenities_features.tenant_id;id; enforced by listed relationship(s).,amenities_features(tenant_id;id),match_feature_amenities.amenity_id
+media_aliases,07 Media & hotspots,updated_at,TEXT,True,datetime('now'),0,False,Updated at for Unambiguous external aliases to permanent asset IDs.,,media_aliases.updated_at
+media_aliases,07 Media & hotspots,id,TEXT,True,,1,False,Stable internal identifier.,,media_aliases.id
+media_aliases,07 Media & hotspots,tenant_id,TEXT,True,,0,False,Owning tenant; mandatory security and relationship scope.,media_assets(tenant_id;id) | tenants(id),media_aliases.tenant_id
+media_aliases,07 Media & hotspots,media_asset_id,TEXT,True,,0,False,"Permanent logical asset ID, not a source URL.",media_assets(tenant_id;id),media_aliases.media_asset_id
+media_aliases,07 Media & hotspots,alias_type,TEXT,True,,0,False,External alias namespace.,,media_aliases.alias_type
+media_aliases,07 Media & hotspots,alias_value,TEXT,True,,0,False,Unambiguous alias value in that namespace.,,media_aliases.alias_value
+media_aliases,07 Media & hotspots,created_at,TEXT,True,datetime('now'),0,False,Record creation timestamp (UTC).,,media_aliases.created_at
+media_assets,07 Media & hotspots,id,TEXT,True,,1,False,Stable internal identifier.,media_versions(tenant_id;media_asset_id;id),media_assets.id
+media_assets,07 Media & hotspots,tenant_id,TEXT,True,,0,False,Owning tenant; mandatory security and relationship scope.,media_versions(tenant_id;media_asset_id;id) | locations(tenant_id;id) | tenants(id),media_assets.tenant_id
+media_assets,07 Media & hotspots,location_id,TEXT,False,,0,False,Optional asset library ownership; placement target supplies actual usage scope.,locations(tenant_id;id),media_assets.location_id
+media_assets,07 Media & hotspots,kind,TEXT,True,,0,False,Domain discriminator or asset/content classification as constrained by DDL.,,media_assets.kind
+media_assets,07 Media & hotspots,original_filename,TEXT,False,,0,False,Original media filename.,,media_assets.original_filename
+media_assets,07 Media & hotspots,alt_text,TEXT,False,,0,False,"Alt text — Permanent logical asset identity, editorial metadata and selected current version.",,media_assets.alt_text
+media_assets,07 Media & hotspots,description,TEXT,False,,0,False,Editorial or explanatory text.,,media_assets.description
+media_assets,07 Media & hotspots,caption,TEXT,False,,0,False,"Caption — Permanent logical asset identity, editorial metadata and selected current version.",,media_assets.caption
+media_assets,07 Media & hotspots,tags,TEXT,False,,0,False,JSON array of editorial asset tags.,,media_assets.tags
+media_assets,07 Media & hotspots,attribution,TEXT,False,,0,False,"Attribution — Permanent logical asset identity, editorial metadata and selected current version.",,media_assets.attribution
+media_assets,07 Media & hotspots,status,TEXT,True,'active',0,False,Lifecycle state as constrained in this table; independent of active/visibility flags.,,media_assets.status
+media_assets,07 Media & hotspots,current_version_id,TEXT,False,,0,False,Selected immutable version belonging to the same media asset.,media_versions(tenant_id;media_asset_id;id),media_assets.current_version_id
+media_assets,07 Media & hotspots,created_at,TEXT,True,datetime('now'),0,False,Record creation timestamp (UTC).,,media_assets.created_at
+media_assets,07 Media & hotspots,updated_at,TEXT,True,datetime('now'),0,False,Last record modification timestamp (UTC).,,media_assets.updated_at
+media_placements,07 Media & hotspots,target_scope_id,TEXT,False,,0,True,Generated property scope for property-scoped group placements; empty for globally unique owner IDs.,,media_placements.target_scope_id
+media_placements,07 Media & hotspots,room_type_group_id,TEXT,False,,0,False,Reference to room_type_groups(tenant_id;location_id;id),room_type_groups(tenant_id;location_id;id),media_placements.room_type_group_id
+media_placements,07 Media & hotspots,group_location_id,TEXT,False,,0,False,Reference to room_type_groups(tenant_id;location_id;id),room_type_groups(tenant_id;location_id;id),media_placements.group_location_id
+media_placements,07 Media & hotspots,id,TEXT,True,,1,False,Stable internal identifier.,,media_placements.id
+media_placements,07 Media & hotspots,tenant_id,TEXT,True,,0,False,Owning tenant; mandatory security and relationship scope.,room_type_groups(tenant_id;location_id;id) | upgrades(tenant_id;id) | content_items(tenant_id;id) | activities(tenant_id;id) | policies(tenant_id;id) | events(tenant_id;id) | outlets(tenant_id;id) | amenities_features(tenant_id;id) | rate_cards(tenant_id;rate_id) | locations(tenant_id;id) | buildings(tenant_id;id) | extras(tenant_id;id) | room_types(tenant_id;id) | media_assets(tenant_id;id),media_placements.tenant_id
+media_placements,07 Media & hotspots,media_asset_id,TEXT,True,,0,False,"Permanent logical asset ID, not a source URL.",media_assets(tenant_id;id),media_placements.media_asset_id
+media_placements,07 Media & hotspots,room_type_id,TEXT,False,,0,False,Reference to room_types.tenant_id;id; enforced by listed relationship(s).,room_types(tenant_id;id),media_placements.room_type_id
+media_placements,07 Media & hotspots,extra_id,TEXT,False,,0,False,Reference to extras.tenant_id;id; enforced by listed relationship(s).,extras(tenant_id;id),media_placements.extra_id
+media_placements,07 Media & hotspots,building_id,TEXT,False,,0,False,Reference to buildings.tenant_id;id; enforced by listed relationship(s).,buildings(tenant_id;id),media_placements.building_id
+media_placements,07 Media & hotspots,location_id,TEXT,False,,0,False,Owning property or optional property scope as declared by nullability.,locations(tenant_id;id),media_placements.location_id
+media_placements,07 Media & hotspots,rate_card_id,TEXT,False,,0,False,Optional owner of additional card media; the three named artwork variants are stored directly on rate_cards.,rate_cards(tenant_id;rate_id),media_placements.rate_card_id
+media_placements,07 Media & hotspots,amenity_id,TEXT,False,,0,False,Reference to amenities_features.tenant_id;id; enforced by listed relationship(s).,amenities_features(tenant_id;id),media_placements.amenity_id
+media_placements,07 Media & hotspots,outlet_id,TEXT,False,,0,False,Reference to outlets.tenant_id;id; enforced by listed relationship(s).,outlets(tenant_id;id),media_placements.outlet_id
+media_placements,07 Media & hotspots,event_id,TEXT,False,,0,False,Reference to events.tenant_id;id; enforced by listed relationship(s).,events(tenant_id;id),media_placements.event_id
+media_placements,07 Media & hotspots,policy_id,TEXT,False,,0,False,Reference to policies.tenant_id;id; enforced by listed relationship(s).,policies(tenant_id;id),media_placements.policy_id
+media_placements,07 Media & hotspots,activity_id,TEXT,False,,0,False,Reference to activities.tenant_id;id; enforced by listed relationship(s).,activities(tenant_id;id),media_placements.activity_id
+media_placements,07 Media & hotspots,content_item_id,TEXT,False,,0,False,Reference to content_items.tenant_id;id; enforced by listed relationship(s).,content_items(tenant_id;id),media_placements.content_item_id
+media_placements,07 Media & hotspots,upgrade_id,TEXT,False,,0,False,Reference to upgrades.tenant_id;id; enforced by listed relationship(s).,upgrades(tenant_id;id),media_placements.upgrade_id
+media_placements,07 Media & hotspots,target_table,TEXT,False,,0,True,Generated target type from the one non-null typed owner column.,,media_placements.target_table
+media_placements,07 Media & hotspots,target_id,TEXT,False,,0,True,Generated target ID from the one non-null typed owner column.,,media_placements.target_id
+media_placements,07 Media & hotspots,placement_type,TEXT,True,,0,False,"Semantic usage role (e.g. room gallery, rate artwork, hero).",,media_placements.placement_type
+media_placements,07 Media & hotspots,alt_text_override,TEXT,False,,0,False,Placement-level override of alt text; NULL inherits asset-level value.,,media_placements.alt_text_override
+media_placements,07 Media & hotspots,caption_override,TEXT,False,,0,False,Placement-level override of caption; NULL inherits asset-level value.,,media_placements.caption_override
+media_placements,07 Media & hotspots,description_override,TEXT,False,,0,False,Placement-level override of description; NULL inherits asset-level value.,,media_placements.description_override
+media_placements,07 Media & hotspots,display_order,INTEGER,True,0,0,False,Relative order inside the owning association.,,media_placements.display_order
+media_placements,07 Media & hotspots,created_at,TEXT,True,datetime('now'),0,False,Record creation timestamp (UTC).,,media_placements.created_at
+media_placements,07 Media & hotspots,updated_at,TEXT,True,datetime('now'),0,False,Last record modification timestamp (UTC).,,media_placements.updated_at
+media_placements,07 Media & hotspots,excluded,INTEGER,True,0,0,False,Exclude this otherwise assigned item from presentation.,,media_placements.excluded
+media_revisions,07 Media & hotspots,id,TEXT,True,,1,False,Stable internal identifier.,,media_revisions.id
+media_revisions,07 Media & hotspots,tenant_id,TEXT,True,,0,False,Owning tenant; mandatory security and relationship scope.,media_versions(tenant_id;media_asset_id;id) | media_versions(tenant_id;media_asset_id;id) | media_assets(tenant_id;id) | tenants(id),media_revisions.tenant_id
+media_revisions,07 Media & hotspots,media_asset_id,TEXT,True,,0,False,"Permanent logical asset ID, not a source URL.",media_versions(tenant_id;media_asset_id;id) | media_versions(tenant_id;media_asset_id;id) | media_assets(tenant_id;id),media_revisions.media_asset_id
+media_revisions,07 Media & hotspots,action,TEXT,True,,0,False,Audit or revision action classification.,,media_revisions.action
+media_revisions,07 Media & hotspots,from_version_id,TEXT,False,,0,False,Prior version within the same asset.,media_versions(tenant_id;media_asset_id;id),media_revisions.from_version_id
+media_revisions,07 Media & hotspots,to_version_id,TEXT,False,,0,False,Destination version within the same asset.,media_versions(tenant_id;media_asset_id;id),media_revisions.to_version_id
+media_revisions,07 Media & hotspots,target_table,TEXT,False,,0,False,"Historical context label for replacement audit, intentionally not live polymorphic ownership.",,media_revisions.target_table
+media_revisions,07 Media & hotspots,target_id,TEXT,False,,0,False,Derived or historical target ID; not an independent live relation.,,media_revisions.target_id
+media_revisions,07 Media & hotspots,actor,TEXT,False,,0,False,Verified administrative/service principal responsible for audit action.,,media_revisions.actor
+media_revisions,07 Media & hotspots,note,TEXT,False,,0,False,Note — Asset/version replacement and rollback evidence.,,media_revisions.note
+media_revisions,07 Media & hotspots,metadata_json,TEXT,False,,0,False,Restricted administrative audit metadata; no raw secrets or guest PII.,,media_revisions.metadata_json
+media_revisions,07 Media & hotspots,created_at,TEXT,True,datetime('now'),0,False,Record creation timestamp (UTC).,,media_revisions.created_at
+media_versions,07 Media & hotspots,updated_at,TEXT,True,datetime('now'),0,False,"Updated at for Immutable upload/source version identity, provider source reference and intrinsic dimensions.",,media_versions.updated_at
+media_versions,07 Media & hotspots,delivery_provider,TEXT,False,,0,False,Provider used for delivery of this version.,,media_versions.delivery_provider
+media_versions,07 Media & hotspots,provider_file_id,TEXT,False,,0,False,External delivery provider file identity.,,media_versions.provider_file_id
+media_versions,07 Media & hotspots,provider_version,TEXT,False,,0,False,Provider-side immutable version identifier.,,media_versions.provider_version
+media_versions,07 Media & hotspots,sha256,TEXT,False,,0,False,Exact file content digest; unknown if not observed.,,media_versions.sha256
+media_versions,07 Media & hotspots,phash,TEXT,False,,0,False,"Perceptual/difference hash for review candidates, not proof of identity.",,media_versions.phash
+media_versions,07 Media & hotspots,exif_orientation,INTEGER,False,,0,False,EXIF image orientation 1–8.,,media_versions.exif_orientation
+media_versions,07 Media & hotspots,byte_size,INTEGER,False,,0,False,Observed file size in bytes.,,media_versions.byte_size
+media_versions,07 Media & hotspots,mime_type,TEXT,False,,0,False,Observed file media type.,,media_versions.mime_type
+media_versions,07 Media & hotspots,file_facts_created_at,TEXT,False,,0,False,"When optional file/delivery facts were recorded, distinct from version creation.",,media_versions.file_facts_created_at
+media_versions,07 Media & hotspots,id,TEXT,True,,1,False,Reference to media_versions.tenant_id;media_asset_id;id; enforced by listed relationship(s).,,media_versions.id
+media_versions,07 Media & hotspots,tenant_id,TEXT,True,,0,False,Owning tenant; mandatory security and relationship scope.,media_assets(tenant_id;id),media_versions.tenant_id
+media_versions,07 Media & hotspots,media_asset_id,TEXT,True,,0,False,"Permanent logical asset ID, not a source URL.",media_assets(tenant_id;id),media_versions.media_asset_id
+media_versions,07 Media & hotspots,version,INTEGER,True,,0,False,Version identifier or version ordinal in its owning domain.,,media_versions.version
+media_versions,07 Media & hotspots,source_system,TEXT,False,,0,False,External provenance system identifier.,,media_versions.source_system
+media_versions,07 Media & hotspots,source_external_id,TEXT,False,,0,False,Provider-neutral external ID at media version level.,,media_versions.source_external_id
+media_versions,07 Media & hotspots,source_url,TEXT,False,,0,False,Source version locator; not the permanent media identity.,,media_versions.source_url
+media_versions,07 Media & hotspots,width,INTEGER,False,,0,False,"Intrinsic image width in pixels, unknown if NULL.",,media_versions.width
+media_versions,07 Media & hotspots,height,INTEGER,False,,0,False,"Intrinsic image height in pixels, unknown if NULL.",,media_versions.height
+media_versions,07 Media & hotspots,created_at,TEXT,True,datetime('now'),0,False,Record creation timestamp (UTC).,,media_versions.created_at
+mews_reference_sync,09 Mews reference boundary,updated_at,TEXT,True,datetime('now'),0,False,Updated at for Property-scoped stable external reference catalog; no operational payload or ARI values.,,mews_reference_sync.updated_at
+mews_reference_sync,09 Mews reference boundary,tenant_id,TEXT,True,,1,False,Owning tenant; mandatory security and relationship scope.,locations(tenant_id;id),mews_reference_sync.tenant_id
+mews_reference_sync,09 Mews reference boundary,location_id,TEXT,True,,2,False,Owning property or optional property scope as declared by nullability.,locations(tenant_id;id),mews_reference_sync.location_id
+mews_reference_sync,09 Mews reference boundary,reference_type,TEXT,True,,3,False,Stable allowed Mews reference class; operational types prohibited.,,mews_reference_sync.reference_type
+mews_reference_sync,09 Mews reference boundary,reference_id,TEXT,True,,4,False,Stable external identifier in the specified reference class/property.,,mews_reference_sync.reference_id
+mews_reference_sync,09 Mews reference boundary,reference_name,TEXT,False,,0,False,"Descriptive external reference name, not a commercial value.",,mews_reference_sync.reference_name
+mews_reference_sync,09 Mews reference boundary,source_updated_at,TEXT,False,,0,False,External reference update timestamp if available.,,mews_reference_sync.source_updated_at
+mews_reference_sync,09 Mews reference boundary,synced_at,TEXT,True,,0,False,Timestamp stable reference data was retrieved.,,mews_reference_sync.synced_at
+mews_reference_sync,09 Mews reference boundary,reconciled_at,TEXT,False,,0,False,Timestamp reconciliation was completed.,,mews_reference_sync.reconciled_at
+mews_reference_sync,09 Mews reference boundary,status,TEXT,True,'active',0,False,Lifecycle state as constrained in this table; independent of active/visibility flags.,,mews_reference_sync.status
+outlets,05 Events & outlets,id,TEXT,True,,1,False,Stable internal identifier.,,outlets.id
+outlets,05 Events & outlets,tenant_id,TEXT,True,,0,False,Owning tenant; mandatory security and relationship scope.,media_assets(tenant_id;id) | ref_outlet_types(tenant_id;code) | locations(tenant_id;id) | tenants(id),outlets.tenant_id
+outlets,05 Events & outlets,location_id,TEXT,False,,0,False,Owning property or optional property scope as declared by nullability.,locations(tenant_id;id),outlets.location_id
+outlets,05 Events & outlets,name,TEXT,True,,0,False,Human-readable internal name.,,outlets.name
+outlets,05 Events & outlets,outlet_name,TEXT,False,,0,False,"Outlet name — Property dining, beverage or service outlet profile and contact information.",,outlets.outlet_name
+outlets,05 Events & outlets,short_name,TEXT,False,,0,False,Compact display name.,,outlets.short_name
+outlets,05 Events & outlets,slug,TEXT,False,,0,False,"Stable editor/URL key, scoped by the declared unique constraints.",,outlets.slug
+outlets,05 Events & outlets,status,TEXT,True,'draft',0,False,Lifecycle state as constrained in this table; independent of active/visibility flags.,,outlets.status
+outlets,05 Events & outlets,outlet_type_id,TEXT,False,,0,False,Reference to outlet_types.tenant_id;id; enforced by listed relationship(s).,ref_outlet_types(tenant_id;code),outlets.outlet_type_id
+outlets,05 Events & outlets,short_description,TEXT,False,,0,False,Concise guest-facing copy.,,outlets.short_description
+outlets,05 Events & outlets,long_description,TEXT,False,,0,False,Extended guest-facing copy.,,outlets.long_description
+outlets,05 Events & outlets,hours_of_operation,TEXT,False,,0,False,"Hours of operation — Property dining, beverage or service outlet profile and contact information.",,outlets.hours_of_operation
+outlets,05 Events & outlets,address_line_1,TEXT,False,,0,False,"Address line 1 — Property dining, beverage or service outlet profile and contact information.",,outlets.address_line_1
+outlets,05 Events & outlets,address_line_2,TEXT,False,,0,False,"Address line 2 — Property dining, beverage or service outlet profile and contact information.",,outlets.address_line_2
+outlets,05 Events & outlets,city,TEXT,False,,0,False,"City — Property dining, beverage or service outlet profile and contact information.",,outlets.city
+outlets,05 Events & outlets,state,TEXT,False,,0,False,"State — Property dining, beverage or service outlet profile and contact information.",,outlets.state
+outlets,05 Events & outlets,postal_code,TEXT,False,,0,False,"Postal code for public address or geographic center, as table context specifies.",,outlets.postal_code
+outlets,05 Events & outlets,phone,TEXT,False,,0,False,"Phone — Property dining, beverage or service outlet profile and contact information.",,outlets.phone
+outlets,05 Events & outlets,email,TEXT,False,,0,False,Public business contact or admin account identity only; never guest plaintext.,,outlets.email
+outlets,05 Events & outlets,website,TEXT,False,,0,False,"Website — Property dining, beverage or service outlet profile and contact information.",,outlets.website
+outlets,05 Events & outlets,instagram,TEXT,False,,0,False,"Instagram — Property dining, beverage or service outlet profile and contact information.",,outlets.instagram
+outlets,05 Events & outlets,facebook,TEXT,False,,0,False,"Facebook — Property dining, beverage or service outlet profile and contact information.",,outlets.facebook
+outlets,05 Events & outlets,yelp,TEXT,False,,0,False,"Yelp — Property dining, beverage or service outlet profile and contact information.",,outlets.yelp
+outlets,05 Events & outlets,reservations_url,TEXT,False,,0,False,Public or editorial URL for reservations.,,outlets.reservations_url
+outlets,05 Events & outlets,google_maps_url,TEXT,False,,0,False,Public or editorial URL for google maps.,,outlets.google_maps_url
+outlets,05 Events & outlets,image_media_asset_id,TEXT,False,,0,False,Reference to media_assets.tenant_id;id; enforced by listed relationship(s).,media_assets(tenant_id;id),outlets.image_media_asset_id
+outlets,05 Events & outlets,created_at,TEXT,True,datetime('now'),0,False,Record creation timestamp (UTC).,,outlets.created_at
+outlets,05 Events & outlets,updated_at,TEXT,True,datetime('now'),0,False,Last record modification timestamp (UTC).,,outlets.updated_at
+photo_hotspot_deletions,07 Media & hotspots,mapping_id,TEXT,True,,1,False,"Reference to photo_hotspot_mappings.tenant_id;id, photo_hotspot_mappings.tenant_id;media_asset_id;id; enforced by listed relationship(s).",photo_hotspot_mappings(tenant_id;media_asset_id;id) | photo_hotspot_mappings(tenant_id;id),photo_hotspot_deletions.mapping_id
+photo_hotspot_deletions,07 Media & hotspots,tenant_id,TEXT,True,,0,False,Owning tenant; mandatory security and relationship scope.,photo_hotspot_mappings(tenant_id;media_asset_id;id) | photo_hotspot_mappings(tenant_id;id) | tenants(id),photo_hotspot_deletions.tenant_id
+photo_hotspot_deletions,07 Media & hotspots,media_asset_id,TEXT,True,,0,False,"Permanent logical asset ID, not a source URL.",photo_hotspot_mappings(tenant_id;media_asset_id;id),photo_hotspot_deletions.media_asset_id
+photo_hotspot_deletions,07 Media & hotspots,snapshot_json,TEXT,True,,0,False,Historical or staged geometry snapshot for rollback/review.,,photo_hotspot_deletions.snapshot_json
+photo_hotspot_deletions,07 Media & hotspots,note,TEXT,False,,0,False,Note — Staged pin deletion evidence before publication.,,photo_hotspot_deletions.note
+photo_hotspot_deletions,07 Media & hotspots,created_at,TEXT,True,datetime('now'),0,False,Record creation timestamp (UTC).,,photo_hotspot_deletions.created_at
+photo_hotspot_drafts,07 Media & hotspots,mapping_id,TEXT,True,,1,False,"Reference to photo_hotspot_mappings.tenant_id;id, photo_hotspot_mappings.tenant_id;media_asset_id;id; enforced by listed relationship(s).",photo_hotspot_mappings(tenant_id;media_asset_id;id) | photo_hotspot_mappings(tenant_id;id),photo_hotspot_drafts.mapping_id
+photo_hotspot_drafts,07 Media & hotspots,tenant_id,TEXT,True,,0,False,Owning tenant; mandatory security and relationship scope.,photo_hotspot_mappings(tenant_id;media_asset_id;id) | photo_hotspot_mappings(tenant_id;id) | tenants(id),photo_hotspot_drafts.tenant_id
+photo_hotspot_drafts,07 Media & hotspots,media_asset_id,TEXT,True,,0,False,"Permanent logical asset ID, not a source URL.",photo_hotspot_mappings(tenant_id;media_asset_id;id),photo_hotspot_drafts.media_asset_id
+photo_hotspot_drafts,07 Media & hotspots,snapshot_json,TEXT,True,,0,False,Historical or staged geometry snapshot for rollback/review.,,photo_hotspot_drafts.snapshot_json
+photo_hotspot_drafts,07 Media & hotspots,updated_at,TEXT,True,datetime('now'),0,False,Last record modification timestamp (UTC).,,photo_hotspot_drafts.updated_at
+photo_hotspot_mapping_revisions,07 Media & hotspots,id,TEXT,True,,1,False,Stable internal identifier.,,photo_hotspot_mapping_revisions.id
+photo_hotspot_mapping_revisions,07 Media & hotspots,tenant_id,TEXT,True,,0,False,Owning tenant; mandatory security and relationship scope.,media_versions(tenant_id;media_asset_id;id) | media_versions(tenant_id;media_asset_id;id) | photo_hotspot_mappings(tenant_id;media_asset_id;id) | media_assets(tenant_id;id) | tenants(id),photo_hotspot_mapping_revisions.tenant_id
+photo_hotspot_mapping_revisions,07 Media & hotspots,mapping_id,TEXT,True,,0,False,Reference to photo_hotspot_mappings.tenant_id;media_asset_id;id; enforced by listed relationship(s).,photo_hotspot_mappings(tenant_id;media_asset_id;id),photo_hotspot_mapping_revisions.mapping_id
+photo_hotspot_mapping_revisions,07 Media & hotspots,media_asset_id,TEXT,True,,0,False,"Permanent logical asset ID, not a source URL.",media_versions(tenant_id;media_asset_id;id) | media_versions(tenant_id;media_asset_id;id) | photo_hotspot_mappings(tenant_id;media_asset_id;id) | media_assets(tenant_id;id),photo_hotspot_mapping_revisions.media_asset_id
+photo_hotspot_mapping_revisions,07 Media & hotspots,from_version_id,TEXT,False,,0,False,Prior version within the same asset.,media_versions(tenant_id;media_asset_id;id),photo_hotspot_mapping_revisions.from_version_id
+photo_hotspot_mapping_revisions,07 Media & hotspots,to_version_id,TEXT,True,,0,False,Destination version within the same asset.,media_versions(tenant_id;media_asset_id;id),photo_hotspot_mapping_revisions.to_version_id
+photo_hotspot_mapping_revisions,07 Media & hotspots,action,TEXT,True,,0,False,Audit or revision action classification.,,photo_hotspot_mapping_revisions.action
+photo_hotspot_mapping_revisions,07 Media & hotspots,snapshot_json,TEXT,True,,0,False,Historical or staged geometry snapshot for rollback/review.,,photo_hotspot_mapping_revisions.snapshot_json
+photo_hotspot_mapping_revisions,07 Media & hotspots,actor,TEXT,False,,0,False,Verified administrative/service principal responsible for audit action.,,photo_hotspot_mapping_revisions.actor
+photo_hotspot_mapping_revisions,07 Media & hotspots,note,TEXT,False,,0,False,Note — Historical pin geometry/version change evidence.,,photo_hotspot_mapping_revisions.note
+photo_hotspot_mapping_revisions,07 Media & hotspots,created_at,TEXT,True,datetime('now'),0,False,Record creation timestamp (UTC).,,photo_hotspot_mapping_revisions.created_at
+photo_hotspot_mappings,07 Media & hotspots,id,TEXT,True,,1,False,Stable internal identifier.,,photo_hotspot_mappings.id
+photo_hotspot_mappings,07 Media & hotspots,tenant_id,TEXT,True,,0,False,Owning tenant; mandatory security and relationship scope.,media_placements(tenant_id;media_asset_id;id) | photo_hotspot_mappings(tenant_id;id) | media_versions(tenant_id;media_asset_id;id) | amenities_features(tenant_id;id) | photo_hotspot_mappings(tenant_id;id) | media_assets(tenant_id;id) | tenants(id),photo_hotspot_mappings.tenant_id
+photo_hotspot_mappings,07 Media & hotspots,media_asset_id,TEXT,True,,0,False,"Permanent logical asset ID, not a source URL.",media_placements(tenant_id;media_asset_id;id) | media_versions(tenant_id;media_asset_id;id) | media_assets(tenant_id;id),photo_hotspot_mappings.media_asset_id
+photo_hotspot_mappings,07 Media & hotspots,placement_id,TEXT,True,,0,False,Exact placement context for media use.,media_placements(tenant_id;media_asset_id;id),photo_hotspot_mappings.placement_id
+photo_hotspot_mappings,07 Media & hotspots,amenity_id,TEXT,True,,0,False,Reference to amenities_features.tenant_id;id; enforced by listed relationship(s).,amenities_features(tenant_id;id),photo_hotspot_mappings.amenity_id
+photo_hotspot_mappings,07 Media & hotspots,source_x,REAL,True,,0,False,Normalized x coordinate in original version space (0–1).,,photo_hotspot_mappings.source_x
+photo_hotspot_mappings,07 Media & hotspots,source_y,REAL,True,,0,False,Normalized y coordinate in original version space (0–1).,,photo_hotspot_mappings.source_y
+photo_hotspot_mappings,07 Media & hotspots,source_version_id,TEXT,True,,0,False,Image version on which geometry was authored.,media_versions(tenant_id;media_asset_id;id),photo_hotspot_mappings.source_version_id
+photo_hotspot_mappings,07 Media & hotspots,source_width,INTEGER,False,,0,False,Image width in pixels at pin authoring.,,photo_hotspot_mappings.source_width
+photo_hotspot_mappings,07 Media & hotspots,source_height,INTEGER,False,,0,False,Image height in pixels at pin authoring.,,photo_hotspot_mappings.source_height
+photo_hotspot_mappings,07 Media & hotspots,exif_orientation,INTEGER,True,1,0,False,EXIF image orientation 1–8.,,photo_hotspot_mappings.exif_orientation
+photo_hotspot_mappings,07 Media & hotspots,crop_left,REAL,False,,0,False,Source-pixel left crop origin.,,photo_hotspot_mappings.crop_left
+photo_hotspot_mappings,07 Media & hotspots,crop_top,REAL,False,,0,False,Source-pixel top crop origin.,,photo_hotspot_mappings.crop_top
+photo_hotspot_mappings,07 Media & hotspots,crop_width,REAL,False,,0,False,Source-pixel crop width.,,photo_hotspot_mappings.crop_width
+photo_hotspot_mappings,07 Media & hotspots,crop_height,REAL,False,,0,False,Source-pixel crop height.,,photo_hotspot_mappings.crop_height
+photo_hotspot_mappings,07 Media & hotspots,display_order,INTEGER,True,0,0,False,Relative order inside the owning association.,,photo_hotspot_mappings.display_order
+photo_hotspot_mappings,07 Media & hotspots,status,TEXT,True,'draft',0,False,Lifecycle state as constrained in this table; independent of active/visibility flags.,,photo_hotspot_mappings.status
+photo_hotspot_mappings,07 Media & hotspots,review_state,TEXT,True,'none',0,False,"Whether hotspot geometry is safe, pending review or approved.",,photo_hotspot_mappings.review_state
+photo_hotspot_mappings,07 Media & hotspots,review_reason,TEXT,False,,0,False,Reason manual geometry review is needed or resolved.,,photo_hotspot_mappings.review_reason
+photo_hotspot_mappings,07 Media & hotspots,derived_from,TEXT,False,,0,False,Predecessor mapping for carried pin lineage.,photo_hotspot_mappings(tenant_id;id),photo_hotspot_mappings.derived_from
+photo_hotspot_mappings,07 Media & hotspots,duplicate_of,TEXT,False,,0,False,Candidate duplicate mapping identity; not auto-merge.,photo_hotspot_mappings(tenant_id;id),photo_hotspot_mappings.duplicate_of
+photo_hotspot_mappings,07 Media & hotspots,created_at,TEXT,True,datetime('now'),0,False,Record creation timestamp (UTC).,,photo_hotspot_mappings.created_at
+photo_hotspot_mappings,07 Media & hotspots,updated_at,TEXT,True,datetime('now'),0,False,Last record modification timestamp (UTC).,,photo_hotspot_mappings.updated_at
+policies,04 Policies & merchandising,id,TEXT,True,,1,False,Stable internal identifier.,,policies.id
+policies,04 Policies & merchandising,tenant_id,TEXT,True,,0,False,Owning tenant; mandatory security and relationship scope.,icons(tenant_id;id),policies.tenant_id
+policies,04 Policies & merchandising,type_id,TEXT,True,,0,False,Owning type vocabulary key.,sys_policy_types(code),policies.type_id
+policies,04 Policies & merchandising,name,TEXT,True,,0,False,Human-readable internal name.,,policies.name
+policies,04 Policies & merchandising,slug,TEXT,True,,0,False,"Stable editor/URL key, scoped by the declared unique constraints.",,policies.slug
+policies,04 Policies & merchandising,full_name,TEXT,False,,0,False,Expanded display name.,,policies.full_name
+policies,04 Policies & merchandising,short_name,TEXT,False,,0,False,Compact display name.,,policies.short_name
+policies,04 Policies & merchandising,short_description,TEXT,False,,0,False,Concise guest-facing copy.,,policies.short_description
+policies,04 Policies & merchandising,long_description,TEXT,False,,0,False,Extended guest-facing copy.,,policies.long_description
+policies,04 Policies & merchandising,benefit_headline,TEXT,False,,0,False,"Benefit headline — Reusable typed policy definition and editorial thresholds, never live Mews booking authority.",,policies.benefit_headline
+policies,04 Policies & merchandising,benefit_body,TEXT,False,,0,False,"Benefit body — Reusable typed policy definition and editorial thresholds, never live Mews booking authority.",,policies.benefit_body
+policies,04 Policies & merchandising,marketing_headline,TEXT,False,,0,False,"Marketing headline — Reusable typed policy definition and editorial thresholds, never live Mews booking authority.",,policies.marketing_headline
+policies,04 Policies & merchandising,marketing_subheadline,TEXT,False,,0,False,"Marketing subheadline — Reusable typed policy definition and editorial thresholds, never live Mews booking authority.",,policies.marketing_subheadline
+policies,04 Policies & merchandising,image_name,TEXT,False,,0,False,Item-specific source/render label; not a photo identity.,,policies.image_name
+policies,04 Policies & merchandising,image_path,TEXT,False,,0,False,Item-specific legacy path or renderer reference; not an asset identity.,,policies.image_path
+policies,04 Policies & merchandising,icon_id,TEXT,False,,0,False,Canonical icon identity.,icons(tenant_id;id),policies.icon_id
+policies,04 Policies & merchandising,active,INTEGER,True,1,0,False,Whether the record is enabled/active (0/1; NULL where unknown is allowed).,,policies.active
+policies,04 Policies & merchandising,sort_order,INTEGER,True,0,0,False,Configured display order.,,policies.sort_order
+policies,04 Policies & merchandising,availability_scope,TEXT,True,'unknown',0,False,"Reusable definition availability: unknown, tenant or selected locations.",,policies.availability_scope
+policies,04 Policies & merchandising,cancellation_penalty_window,INTEGER,False,,0,False,"Editorial partial-forfeit threshold magnitude, in referenced unit. Mews remains authoritative.",,policies.cancellation_penalty_window
+policies,04 Policies & merchandising,cancellation_penalty_timeline_id,TEXT,False,,0,False,Reference to policy_timeline.id; enforced by listed relationship(s).,sys_time_units(code),policies.cancellation_penalty_timeline_id
+policies,04 Policies & merchandising,cancellation_full_forfeit_window,INTEGER,False,,0,False,"Editorial full-forfeit threshold magnitude, in referenced unit. Mews remains authoritative.",,policies.cancellation_full_forfeit_window
+policies,04 Policies & merchandising,cancellation_full_forfeit_timeline_id,TEXT,False,,0,False,Reference to policy_timeline.id; enforced by listed relationship(s).,sys_time_units(code),policies.cancellation_full_forfeit_timeline_id
+policies,04 Policies & merchandising,created_at,TEXT,True,datetime('now'),0,False,Record creation timestamp (UTC).,,policies.created_at
+policies,04 Policies & merchandising,updated_at,TEXT,True,datetime('now'),0,False,Last record modification timestamp (UTC).,,policies.updated_at
+policy_assignments,04 Policies & merchandising,id,TEXT,True,,1,False,Stable internal identifier.,,policy_assignments.id
+policy_assignments,04 Policies & merchandising,tenant_id,TEXT,True,,0,False,Owning tenant; mandatory security and relationship scope.,rates(tenant_id;id) | room_types(tenant_id;id) | locations(tenant_id;id) | policies(tenant_id;id;type_id),policy_assignments.tenant_id
+policy_assignments,04 Policies & merchandising,policy_id,TEXT,True,,0,False,Reference to policies.tenant_id;id;type_id; enforced by listed relationship(s).,policies(tenant_id;id;type_id),policy_assignments.policy_id
+policy_assignments,04 Policies & merchandising,policy_type_id,TEXT,True,,0,False,Type copied into composite FK to enforce matching definition level.,policies(tenant_id;id;type_id),policy_assignments.policy_type_id
+policy_assignments,04 Policies & merchandising,location_id,TEXT,False,,0,False,Owning property or optional property scope as declared by nullability.,locations(tenant_id;id),policy_assignments.location_id
+policy_assignments,04 Policies & merchandising,room_type_id,TEXT,False,,0,False,Reference to room_types.tenant_id;id; enforced by listed relationship(s).,room_types(tenant_id;id),policy_assignments.room_type_id
+policy_assignments,04 Policies & merchandising,rate_id,TEXT,False,,0,False,Reference to rates.tenant_id;id; enforced by listed relationship(s).,rates(tenant_id;id),policy_assignments.rate_id
+policy_assignments,04 Policies & merchandising,is_global,INTEGER,True,0,0,False,Tenant-wide scope; distinct from automatic room inclusion.,,policy_assignments.is_global
+policy_assignments,04 Policies & merchandising,enabled,INTEGER,True,1,0,False,Enable/disable this configuration or association.,,policy_assignments.enabled
+policy_assignments,04 Policies & merchandising,member_only,INTEGER,True,0,0,False,Member-only editorial visibility/assignment; not a live Mews restriction.,,policy_assignments.member_only
+policy_assignments,04 Policies & merchandising,display_order,INTEGER,True,0,0,False,Relative order inside the owning association.,,policy_assignments.display_order
+policy_assignments,04 Policies & merchandising,override_priority,INTEGER,True,0,0,False,Deterministic precedence of applicable policy assignments.,,policy_assignments.override_priority
+policy_assignments,04 Policies & merchandising,booking_start_date,TEXT,False,,0,False,Inclusive start calendar date of booking-window applicability.,,policy_assignments.booking_start_date
+policy_assignments,04 Policies & merchandising,booking_start_time,TEXT,False,,0,False,Optional start local wall time of booking window.,,policy_assignments.booking_start_time
+policy_assignments,04 Policies & merchandising,booking_end_date,TEXT,False,,0,False,End calendar date of booking-window applicability.,,policy_assignments.booking_end_date
+policy_assignments,04 Policies & merchandising,booking_end_time,TEXT,False,,0,False,Optional end local wall time of booking window.,,policy_assignments.booking_end_time
+policy_assignments,04 Policies & merchandising,stay_start_date,TEXT,False,,0,False,Start calendar date of stay-window applicability.,,policy_assignments.stay_start_date
+policy_assignments,04 Policies & merchandising,stay_start_time,TEXT,False,,0,False,Optional start local wall time of stay window.,,policy_assignments.stay_start_time
+policy_assignments,04 Policies & merchandising,stay_end_date,TEXT,False,,0,False,End calendar date of stay-window applicability.,,policy_assignments.stay_end_date
+policy_assignments,04 Policies & merchandising,stay_end_time,TEXT,False,,0,False,Optional end local wall time of stay window.,,policy_assignments.stay_end_time
+policy_assignments,04 Policies & merchandising,created_at,TEXT,True,datetime('now'),0,False,Record creation timestamp (UTC).,,policy_assignments.created_at
+policy_assignments,04 Policies & merchandising,updated_at,TEXT,True,datetime('now'),0,False,Last record modification timestamp (UTC).,,policy_assignments.updated_at
+policy_availability_locations,04 Policies & merchandising,updated_at,TEXT,True,datetime('now'),0,False,Updated at for Where a reusable policy definition is available for selection.,,policy_availability_locations.updated_at
+policy_availability_locations,04 Policies & merchandising,tenant_id,TEXT,True,,1,False,Owning tenant; mandatory security and relationship scope.,locations(tenant_id;id) | policies(tenant_id;id),policy_availability_locations.tenant_id
+policy_availability_locations,04 Policies & merchandising,policy_id,TEXT,True,,2,False,Reference to policies.tenant_id;id; enforced by listed relationship(s).,policies(tenant_id;id),policy_availability_locations.policy_id
+policy_availability_locations,04 Policies & merchandising,location_id,TEXT,True,,3,False,Owning property or optional property scope as declared by nullability.,locations(tenant_id;id),policy_availability_locations.location_id
+policy_availability_locations,04 Policies & merchandising,enabled,INTEGER,True,1,0,False,Enable/disable this configuration or association.,,policy_availability_locations.enabled
+published_snapshots,08 Editorial & settings,property_scope_id,TEXT,False,,0,True,Generated nullable property FK: empty legacy tenant-wide scope maps to NULL.,locations(tenant_id;id),published_snapshots.property_scope_id
+published_snapshots,08 Editorial & settings,tenant_id,TEXT,True,,1,False,Owning tenant; mandatory security and relationship scope.,locations(tenant_id;id) | tenants(id),published_snapshots.tenant_id
+published_snapshots,08 Editorial & settings,location_id,TEXT,True,'',2,False,"Property scope; empty string denotes tenant-wide snapshot, enforced by scope guard.",,published_snapshots.location_id
+published_snapshots,08 Editorial & settings,collection,TEXT,True,,3,False,Published snapshot collection name.,,published_snapshots.collection
+published_snapshots,08 Editorial & settings,version,TEXT,True,,4,False,Version identifier or version ordinal in its owning domain.,,published_snapshots.version
+published_snapshots,08 Editorial & settings,payload_json,TEXT,True,,0,False,Derived immutable published projection; never editable or authoritative.,,published_snapshots.payload_json
+published_snapshots,08 Editorial & settings,item_count,INTEGER,True,,0,False,Number of records represented in snapshot.,,published_snapshots.item_count
+published_snapshots,08 Editorial & settings,checksum,TEXT,True,,0,False,Deterministic content checksum.,,published_snapshots.checksum
+published_snapshots,08 Editorial & settings,created_at,TEXT,True,datetime('now'),0,False,Record creation timestamp (UTC).,,published_snapshots.created_at
+rate_cards,04 Policies & merchandising,tenant_id,TEXT,True,,1,False,"Reference to ref_themes(tenant_id;code), rates(tenant_id;id)",ref_themes(tenant_id;code) | rates(tenant_id;id),rate_cards.tenant_id
+rate_cards,04 Policies & merchandising,rate_id,TEXT,True,,2,False,Reference to rates(tenant_id;id),rates(tenant_id;id),rate_cards.rate_id
+rate_cards,04 Policies & merchandising,eyebrow,TEXT,False,,0,False,"Eyebrow — Editorial rate overlay and stable Mews reference, member flag and ordering.",,rate_cards.eyebrow
+rate_cards,04 Policies & merchandising,headline,TEXT,False,,0,False,"Headline — Editorial rate overlay and stable Mews reference, member flag and ordering.",,rate_cards.headline
+rate_cards,04 Policies & merchandising,description,TEXT,False,,0,False,Editorial or explanatory text.,,rate_cards.description
+rate_cards,04 Policies & merchandising,cta_label,TEXT,False,,0,False,"Cta label — Editorial rate overlay and stable Mews reference, member flag and ordering.",,rate_cards.cta_label
+rate_cards,04 Policies & merchandising,full_card_path,TEXT,False,,0,False,Canonical optional uploaded artwork object key for the full card variant; resolve via the tenant-scoped upload storage.,,rate_cards.full_card_path
+rate_cards,04 Policies & merchandising,compact_card_path,TEXT,False,,0,False,Canonical optional uploaded artwork object key for the compact card variant; resolve via the tenant-scoped upload storage.,,rate_cards.compact_card_path
+rate_cards,04 Policies & merchandising,horizontal_card_path,TEXT,False,,0,False,Canonical optional uploaded artwork object key for the horizontal card variant; resolve via the tenant-scoped upload storage.,,rate_cards.horizontal_card_path
+rate_cards,04 Policies & merchandising,theme_id,TEXT,False,,0,False,"Explicit theme for this rate card; when NULL, resolve to the tenant-wide default-theme source.",ref_themes(tenant_id;code),rate_cards.theme_id
+rate_cards,04 Policies & merchandising,desktop_overlay_position_code,TEXT,True,'normal',0,False,Stable reference code; resolve display value from sys_overlay_positions.,sys_overlay_positions(code),rate_cards.desktop_overlay_position_code
+rate_cards,04 Policies & merchandising,mobile_overlay_position_code,TEXT,True,'normal',0,False,Stable reference code; resolve display value from sys_overlay_positions.,sys_overlay_positions(code),rate_cards.mobile_overlay_position_code
+rate_cards,04 Policies & merchandising,is_default_theme,INTEGER,True,0,0,False,Marks this card row as the tenant-wide default-theme source; its theme_id is inherited by cards with no explicit theme.,,rate_cards.is_default_theme
+rate_cards,04 Policies & merchandising,default_card,INTEGER,False,,0,False,Whether this card is the default card for its rate property; independent of which theme it uses.,,rate_cards.default_card
+rate_cards,04 Policies & merchandising,created_at,TEXT,True,datetime('now'),0,False,"Created at for Optional one-to-one configurable presentation record for a rate; owns card copy, theme selection, overlay positions, defaults and card artwork.",,rate_cards.created_at
+rate_cards,04 Policies & merchandising,updated_at,TEXT,True,datetime('now'),0,False,"Updated at for Optional one-to-one configurable presentation record for a rate; owns card copy, theme selection, overlay positions, defaults and card artwork.",,rate_cards.updated_at
+rates,04 Policies & merchandising,miles_from_center,REAL,False,,0,False,"Editorial distance setting, active only under configured rate-card switch.",,rates.miles_from_center
+rates,04 Policies & merchandising,postal_code,TEXT,False,,0,False,"Postal code for public address or geographic center, as table context specifies.",,rates.postal_code
+rates,04 Policies & merchandising,id,TEXT,True,,1,False,Reference to rates.tenant_id;id; enforced by listed relationship(s).,,rates.id
+rates,04 Policies & merchandising,tenant_id,TEXT,True,,0,False,Owning tenant; mandatory security and relationship scope.,locations(tenant_id;id) | tenants(id),rates.tenant_id
+rates,04 Policies & merchandising,location_id,TEXT,False,,0,False,Owning property or optional property scope as declared by nullability.,locations(tenant_id;id),rates.location_id
+rates,04 Policies & merchandising,name,TEXT,True,,0,False,Human-readable internal name.,,rates.name
+rates,04 Policies & merchandising,rate_product_id,TEXT,False,,0,False,Optional stable Mews rate reference for editorial overlay.,,rates.rate_product_id
+rates,04 Policies & merchandising,starts_at,TEXT,False,,0,False,UTC start instant; for recurring events this anchors local wall time.,,rates.starts_at
+rates,04 Policies & merchandising,ends_at,TEXT,False,,0,False,UTC end instant of individual event/rate applicability when known.,,rates.ends_at
+rates,04 Policies & merchandising,member_only,INTEGER,True,0,0,False,Member-only editorial visibility/assignment; not a live Mews restriction.,,rates.member_only
+rates,04 Policies & merchandising,status,TEXT,True,'draft',0,False,Lifecycle state as constrained in this table; independent of active/visibility flags.,,rates.status
+rates,04 Policies & merchandising,created_at,TEXT,True,datetime('now'),0,False,Record creation timestamp (UTC).,,rates.created_at
+rates,04 Policies & merchandising,updated_at,TEXT,True,datetime('now'),0,False,Last record modification timestamp (UTC).,,rates.updated_at
+rates,04 Policies & merchandising,long_description,TEXT,False,,0,False,Extended guest-facing copy.,,rates.long_description
+rates,04 Policies & merchandising,promo_code,TEXT,False,,0,False,"Editorial promo-code reference, validated by Mews when used.",,rates.promo_code
+rates,04 Policies & merchandising,rate_access_code,TEXT,False,,0,False,Editorial rate-access reference; confirm whether this must be secret rather than stored.,,rates.rate_access_code
+rates,04 Policies & merchandising,slug,TEXT,False,,0,False,"Stable editor/URL key, scoped by the declared unique constraints.",,rates.slug
+rates,04 Policies & merchandising,sort_order,INTEGER,False,,0,False,Configured display order.,,rates.sort_order
+recovery_campaigns,11 Recovery & delivery (private),updated_at,TEXT,True,datetime('now'),0,False,Updated at for Purpose-specific template and campaign lifecycle.,,recovery_campaigns.updated_at
+recovery_campaigns,11 Recovery & delivery (private),id,TEXT,True,,1,False,Stable internal identifier.,,recovery_campaigns.id
+recovery_campaigns,11 Recovery & delivery (private),tenant_id,TEXT,True,,0,False,Owning tenant; mandatory security and relationship scope.,tenants(id),recovery_campaigns.tenant_id
+recovery_campaigns,11 Recovery & delivery (private),template_key,TEXT,True,,0,False,"Email template selection, not rendered private payload.",,recovery_campaigns.template_key
+recovery_campaigns,11 Recovery & delivery (private),purpose,TEXT,True,,0,False,"Specific processing/delivery purpose, not a blanket opt-in.",,recovery_campaigns.purpose
+recovery_campaigns,11 Recovery & delivery (private),status,TEXT,True,'draft',0,False,Lifecycle state as constrained in this table; independent of active/visibility flags.,,recovery_campaigns.status
+recovery_campaigns,11 Recovery & delivery (private),created_at,TEXT,True,datetime('now'),0,False,Record creation timestamp (UTC).,,recovery_campaigns.created_at
+ref_amenity_feature_categories,"03 Amenities, activities & icons",updated_at,TEXT,True,datetime('now'),0,False,Updated at for Tenant categorization vocabulary for filtering and editor help.,,ref_amenity_feature_categories.updated_at
+ref_amenity_feature_categories,"03 Amenities, activities & icons",is_system_owned,INTEGER,True,0,0,False,Row ownership marker: 1 identifies an application-managed seed record; 0 identifies a non-system-managed record whose authorized management follows the table scope. Only trusted seed/bootstrap operations may set or change this field.,,ref_amenity_feature_categories.is_system_owned
+ref_amenity_feature_categories,"03 Amenities, activities & icons",tenant_id,TEXT,True,,1,False,Owning tenant; mandatory security and relationship scope.,tenants(id),ref_amenity_feature_categories.tenant_id
+ref_amenity_feature_categories,"03 Amenities, activities & icons",code,TEXT,True,,2,False,"Stable reusable reference code, independent of display label.",,ref_amenity_feature_categories.code
+ref_amenity_feature_categories,"03 Amenities, activities & icons",name,TEXT,True,,0,False,Human-readable internal name.,,ref_amenity_feature_categories.name
+ref_amenity_feature_categories,"03 Amenities, activities & icons",description,TEXT,False,,0,False,Editorial or explanatory text.,,ref_amenity_feature_categories.description
+ref_amenity_feature_categories,"03 Amenities, activities & icons",sort_order,INTEGER,True,0,0,False,Configured display order.,,ref_amenity_feature_categories.sort_order
+ref_amenity_feature_categories,"03 Amenities, activities & icons",active,INTEGER,True,1,0,False,Whether the record is enabled/active (0/1; NULL where unknown is allowed).,,ref_amenity_feature_categories.active
+ref_amenity_feature_types,"03 Amenities, activities & icons",updated_at,TEXT,True,datetime('now'),0,False,"Updated at for Tenant taxonomy distinguishing physical features, amenities, accessibility, wellness and environment.",,ref_amenity_feature_types.updated_at
+ref_amenity_feature_types,"03 Amenities, activities & icons",is_system_owned,INTEGER,True,0,0,False,Row ownership marker: 1 identifies an application-managed seed record; 0 identifies a non-system-managed record whose authorized management follows the table scope. Only trusted seed/bootstrap operations may set or change this field.,,ref_amenity_feature_types.is_system_owned
+ref_amenity_feature_types,"03 Amenities, activities & icons",tenant_id,TEXT,True,,1,False,Owning tenant; mandatory security and relationship scope.,tenants(id),ref_amenity_feature_types.tenant_id
+ref_amenity_feature_types,"03 Amenities, activities & icons",code,TEXT,True,,2,False,"Stable reusable reference code, independent of display label.",,ref_amenity_feature_types.code
+ref_amenity_feature_types,"03 Amenities, activities & icons",name,TEXT,True,,0,False,Human-readable internal name.,,ref_amenity_feature_types.name
+ref_amenity_feature_types,"03 Amenities, activities & icons",help_description,TEXT,False,,0,False,"Help description — Tenant taxonomy distinguishing physical features, amenities, accessibility, wellness and environment.",,ref_amenity_feature_types.help_description
+ref_amenity_feature_types,"03 Amenities, activities & icons",examples,TEXT,False,,0,False,"Examples — Tenant taxonomy distinguishing physical features, amenities, accessibility, wellness and environment.",,ref_amenity_feature_types.examples
+ref_amenity_feature_types,"03 Amenities, activities & icons",sort_order,INTEGER,True,0,0,False,Configured display order.,,ref_amenity_feature_types.sort_order
+ref_amenity_feature_types,"03 Amenities, activities & icons",active,INTEGER,True,1,0,False,Whether the record is enabled/active (0/1; NULL where unknown is allowed).,,ref_amenity_feature_types.active
+ref_bed_configurations,02 Accommodation & space,is_system_owned,INTEGER,True,0,0,False,Row ownership marker: 1 identifies an application-managed seed record; 0 identifies a non-system-managed record whose authorized management follows the table scope. Only trusted seed/bootstrap operations may set or change this field.,,ref_bed_configurations.is_system_owned
+ref_bed_configurations,02 Accommodation & space,tenant_id,TEXT,True,,1,False,Owning tenant; mandatory security and relationship scope.,tenants(id),ref_bed_configurations.tenant_id
+ref_bed_configurations,02 Accommodation & space,code,TEXT,True,,2,False,"Stable reusable reference code, independent of display label.",,ref_bed_configurations.code
+ref_bed_configurations,02 Accommodation & space,name,TEXT,True,,0,False,Human-readable internal name.,,ref_bed_configurations.name
+ref_bed_configurations,02 Accommodation & space,description,TEXT,False,,0,False,Editorial or explanatory text.,,ref_bed_configurations.description
+ref_bed_configurations,02 Accommodation & space,source_system,TEXT,False,,0,False,External provenance system identifier.,,ref_bed_configurations.source_system
+ref_bed_configurations,02 Accommodation & space,source_id,TEXT,False,,0,False,"External source identifier, not internal PK.",,ref_bed_configurations.source_id
+ref_bed_configurations,02 Accommodation & space,active,INTEGER,True,1,0,False,Whether the record is enabled/active (0/1; NULL where unknown is allowed).,,ref_bed_configurations.active
+ref_bed_configurations,02 Accommodation & space,sort_order,INTEGER,True,0,0,False,Configured display order.,,ref_bed_configurations.sort_order
+ref_bed_configurations,02 Accommodation & space,created_at,TEXT,True,datetime('now'),0,False,Record creation timestamp (UTC).,,ref_bed_configurations.created_at
+ref_bed_configurations,02 Accommodation & space,updated_at,TEXT,True,datetime('now'),0,False,Last record modification timestamp (UTC).,,ref_bed_configurations.updated_at
+ref_bed_types,02 Accommodation & space,updated_at,TEXT,True,datetime('now'),0,False,"Updated at for Reusable individual bed categories, independent of named sleeping configurations.",,ref_bed_types.updated_at
+ref_bed_types,02 Accommodation & space,is_system_owned,INTEGER,True,0,0,False,Row ownership marker: 1 identifies an application-managed seed record; 0 identifies a non-system-managed record whose authorized management follows the table scope. Only trusted seed/bootstrap operations may set or change this field.,,ref_bed_types.is_system_owned
+ref_bed_types,02 Accommodation & space,tenant_id,TEXT,True,,1,False,Reference to tenants(id),tenants(id),ref_bed_types.tenant_id
+ref_bed_types,02 Accommodation & space,code,TEXT,True,,2,False,"Stable reusable reference code, independent of display label.",,ref_bed_types.code
+ref_bed_types,02 Accommodation & space,name,TEXT,True,,0,False,"Name for Reusable individual bed categories, independent of named sleeping configurations.",,ref_bed_types.name
+ref_bed_types,02 Accommodation & space,description,TEXT,False,,0,False,"Description for Reusable individual bed categories, independent of named sleeping configurations.",,ref_bed_types.description
+ref_bed_types,02 Accommodation & space,active,INTEGER,True,1,0,False,"Active for Reusable individual bed categories, independent of named sleeping configurations.",,ref_bed_types.active
+ref_bed_types,02 Accommodation & space,sort_order,INTEGER,True,0,0,False,"Sort order for Reusable individual bed categories, independent of named sleeping configurations.",,ref_bed_types.sort_order
+ref_colors,04 Policies & merchandising,updated_at,TEXT,True,datetime('now'),0,False,Updated at for Tenant-owned reusable palette with validated hexadecimal values.,,ref_colors.updated_at
+ref_colors,04 Policies & merchandising,is_system_owned,INTEGER,True,0,0,False,Row ownership marker: 1 identifies an application-managed seed record; 0 identifies a non-system-managed record whose authorized management follows the table scope. Only trusted seed/bootstrap operations may set or change this field.,,ref_colors.is_system_owned
+ref_colors,04 Policies & merchandising,tenant_id,TEXT,True,,1,False,Reference to tenants(id),tenants(id),ref_colors.tenant_id
+ref_colors,04 Policies & merchandising,code,TEXT,True,,2,False,"Stable reusable reference code, independent of display label.",,ref_colors.code
+ref_colors,04 Policies & merchandising,name,TEXT,True,,0,False,Name for Tenant-owned reusable palette with validated hexadecimal values.,,ref_colors.name
+ref_colors,04 Policies & merchandising,hex_value,TEXT,True,,0,False,"Six-digit RGB hex color with leading #. Reject nonhex characters, embedded NUL and alpha values; normalize case in the write layer.",,ref_colors.hex_value
+ref_colors,04 Policies & merchandising,active,INTEGER,True,1,0,False,Active for Tenant-owned reusable palette with validated hexadecimal values.,,ref_colors.active
+ref_colors,04 Policies & merchandising,sort_order,INTEGER,True,0,0,False,Sort order for Tenant-owned reusable palette with validated hexadecimal values.,,ref_colors.sort_order
+ref_font_pairs,04 Policies & merchandising,updated_at,TEXT,True,datetime('now'),0,False,Updated at for Reusable named typography pair linking individual fonts.,,ref_font_pairs.updated_at
+ref_font_pairs,04 Policies & merchandising,is_system_owned,INTEGER,True,0,0,False,Row ownership marker: 1 identifies an application-managed seed record; 0 identifies a non-system-managed record whose authorized management follows the table scope. Only trusted seed/bootstrap operations may set or change this field.,,ref_font_pairs.is_system_owned
+ref_font_pairs,04 Policies & merchandising,tenant_id,TEXT,True,,1,False,"Reference to ref_fonts(tenant_id;code), ref_fonts(tenant_id;code)",ref_fonts(tenant_id;code) | ref_fonts(tenant_id;code),ref_font_pairs.tenant_id
+ref_font_pairs,04 Policies & merchandising,code,TEXT,True,,2,False,"Stable reusable reference code, independent of display label.",,ref_font_pairs.code
+ref_font_pairs,04 Policies & merchandising,name,TEXT,True,,0,False,Name for Reusable named typography pair linking individual fonts.,,ref_font_pairs.name
+ref_font_pairs,04 Policies & merchandising,primary_font_code,TEXT,True,,0,False,Stable reference code; resolve display value from ref_fonts.,ref_fonts(tenant_id;code),ref_font_pairs.primary_font_code
+ref_font_pairs,04 Policies & merchandising,secondary_font_code,TEXT,True,,0,False,Stable reference code; resolve display value from ref_fonts.,ref_fonts(tenant_id;code),ref_font_pairs.secondary_font_code
+ref_fonts,04 Policies & merchandising,updated_at,TEXT,True,datetime('now'),0,False,Updated at for Reusable individual font definitions and CSS family references.,,ref_fonts.updated_at
+ref_fonts,04 Policies & merchandising,is_system_owned,INTEGER,True,0,0,False,Row ownership marker: 1 identifies an application-managed seed record; 0 identifies a non-system-managed record whose authorized management follows the table scope. Only trusted seed/bootstrap operations may set or change this field.,,ref_fonts.is_system_owned
+ref_fonts,04 Policies & merchandising,tenant_id,TEXT,True,,1,False,Reference to tenants(id),tenants(id),ref_fonts.tenant_id
+ref_fonts,04 Policies & merchandising,code,TEXT,True,,2,False,"Stable reusable reference code, independent of display label.",,ref_fonts.code
+ref_fonts,04 Policies & merchandising,name,TEXT,True,,0,False,Primary font family display name.,,ref_fonts.name
+ref_fonts,04 Policies & merchandising,css_family,TEXT,True,,0,False,CSS family stack for primary rate typography.,,ref_fonts.css_family
+ref_fonts,04 Policies & merchandising,source_uri,TEXT,False,,0,False,"Nullable font locator: external HTTPS URL, bundled asset path or managed uploaded font object key; resolve at delivery.",,ref_fonts.source_uri
+ref_fonts,04 Policies & merchandising,fallback_font_code,TEXT,True,'sans_serif',0,False,Stable reference code; resolve display value from sys_websafe_fonts.,sys_websafe_fonts(code),ref_fonts.fallback_font_code
+ref_fonts,04 Policies & merchandising,active,INTEGER,True,1,0,False,Active for Reusable individual font definitions and CSS family references.,,ref_fonts.active
+ref_geo_rule_regions,04 Policies & merchandising,updated_at,TEXT,True,datetime('now'),0,False,Updated at for Selected geographic region assignments for a rate-specific rule.,,ref_geo_rule_regions.updated_at
+ref_geo_rule_regions,04 Policies & merchandising,tenant_id,TEXT,True,,1,False,Owning tenant; mandatory security and relationship scope.,ref_geo_rules(tenant_id;rate_id;mode),ref_geo_rule_regions.tenant_id
+ref_geo_rule_regions,04 Policies & merchandising,rate_id,TEXT,True,,2,False,Reference to rate_geo_rules.tenant_id;rate_id;mode; enforced by listed relationship(s).,ref_geo_rules(tenant_id;rate_id;mode),ref_geo_rule_regions.rate_id
+ref_geo_rule_regions,04 Policies & merchandising,region_id,TEXT,True,,3,False,One allowed individual geographic region.,sys_geo_regions(code),ref_geo_rule_regions.region_id
+ref_geo_rule_regions,04 Policies & merchandising,mode,TEXT,True,'international_selected',0,False,"Mutually exclusive geographic targeting mode, or fixed selected-mode child marker.",ref_geo_rules(tenant_id;rate_id;mode),ref_geo_rule_regions.mode
+ref_geo_rules,04 Policies & merchandising,updated_at,TEXT,True,datetime('now'),0,False,"Updated at for Rate-scoped mutually exclusive geographic rule assignment, not a master lookup.",,ref_geo_rules.updated_at
+ref_geo_rules,04 Policies & merchandising,tenant_id,TEXT,True,,1,False,Owning tenant; mandatory security and relationship scope.,rates(tenant_id;id),ref_geo_rules.tenant_id
+ref_geo_rules,04 Policies & merchandising,rate_id,TEXT,True,,2,False,Reference to rates.tenant_id;id; enforced by listed relationship(s).,rates(tenant_id;id),ref_geo_rules.rate_id
+ref_geo_rules,04 Policies & merchandising,mode,TEXT,True,'none',0,False,"Mutually exclusive geographic targeting mode, or fixed selected-mode child marker.",,ref_geo_rules.mode
+ref_match_features,06 Room matching,updated_at,TEXT,True,datetime('now'),0,False,Updated at for Named matching signals and evaluation method.,,ref_match_features.updated_at
+ref_match_features,06 Room matching,is_system_owned,INTEGER,True,0,0,False,Row ownership marker: 1 identifies an application-managed seed record; 0 identifies a non-system-managed record whose authorized management follows the table scope. Only trusted seed/bootstrap operations may set or change this field.,,ref_match_features.is_system_owned
+ref_match_features,06 Room matching,tenant_id,TEXT,True,,1,False,Owning tenant; mandatory security and relationship scope.,tenants(id),ref_match_features.tenant_id
+ref_match_features,06 Room matching,code,TEXT,True,,2,False,"Stable reusable reference code, independent of display label.",,ref_match_features.code
+ref_match_features,06 Room matching,name,TEXT,True,,0,False,Human-readable internal name.,,ref_match_features.name
+ref_match_features,06 Room matching,evaluation_mode,TEXT,True,,0,False,"Feature signal uses canonical amenity mapping, curated value or derived rule.",,ref_match_features.evaluation_mode
+ref_match_interests,06 Room matching,updated_at,TEXT,True,datetime('now'),0,False,Updated at for Interest vocabulary and scoring method.,,ref_match_interests.updated_at
+ref_match_interests,06 Room matching,is_system_owned,INTEGER,True,0,0,False,Row ownership marker: 1 identifies an application-managed seed record; 0 identifies a non-system-managed record whose authorized management follows the table scope. Only trusted seed/bootstrap operations may set or change this field.,,ref_match_interests.is_system_owned
+ref_match_interests,06 Room matching,tenant_id,TEXT,True,,1,False,Owning tenant; mandatory security and relationship scope.,tenants(id),ref_match_interests.tenant_id
+ref_match_interests,06 Room matching,code,TEXT,True,,2,False,"Stable reusable reference code, independent of display label.",,ref_match_interests.code
+ref_match_interests,06 Room matching,name,TEXT,True,,0,False,Human-readable internal name.,,ref_match_interests.name
+ref_match_interests,06 Room matching,sort_order,INTEGER,True,,0,False,Configured display order.,,ref_match_interests.sort_order
+ref_match_interests,06 Room matching,scoring_basis,TEXT,True,,0,False,"Interest signal basis: configured, feature or group.",,ref_match_interests.scoring_basis
+ref_outlet_types,05 Events & outlets,updated_at,TEXT,True,datetime('now'),0,False,Updated at for Tenant outlet classification vocabulary.,,ref_outlet_types.updated_at
+ref_outlet_types,05 Events & outlets,is_system_owned,INTEGER,True,0,0,False,Row ownership marker: 1 identifies an application-managed seed record; 0 identifies a non-system-managed record whose authorized management follows the table scope. Only trusted seed/bootstrap operations may set or change this field.,,ref_outlet_types.is_system_owned
+ref_outlet_types,05 Events & outlets,tenant_id,TEXT,True,,1,False,Owning tenant; mandatory security and relationship scope.,tenants(id),ref_outlet_types.tenant_id
+ref_outlet_types,05 Events & outlets,code,TEXT,True,,2,False,"Stable reusable reference code, independent of display label.",,ref_outlet_types.code
+ref_outlet_types,05 Events & outlets,name,TEXT,False,,0,False,Human-readable internal name.,,ref_outlet_types.name
+ref_outlet_types,05 Events & outlets,help_description,TEXT,False,,0,False,Help description — Tenant outlet classification vocabulary.,,ref_outlet_types.help_description
+ref_outlet_types,05 Events & outlets,sort_order,INTEGER,True,0,0,False,Configured display order.,,ref_outlet_types.sort_order
+ref_outlet_types,05 Events & outlets,active,INTEGER,True,1,0,False,Whether the record is enabled/active (0/1; NULL where unknown is allowed).,,ref_outlet_types.active
+ref_review_sources,02 Accommodation & space,updated_at,TEXT,True,datetime('now'),0,False,Updated at for Tenant review-source vocabulary.,,ref_review_sources.updated_at
+ref_review_sources,02 Accommodation & space,is_system_owned,INTEGER,True,0,0,False,Row ownership marker: 1 identifies an application-managed seed record; 0 identifies a non-system-managed record whose authorized management follows the table scope. Only trusted seed/bootstrap operations may set or change this field.,,ref_review_sources.is_system_owned
+ref_review_sources,02 Accommodation & space,tenant_id,TEXT,True,,1,False,Owning tenant; mandatory security and relationship scope.,tenants(id),ref_review_sources.tenant_id
+ref_review_sources,02 Accommodation & space,code,TEXT,True,,2,False,"Stable reusable reference code, independent of display label.",,ref_review_sources.code
+ref_review_sources,02 Accommodation & space,name,TEXT,True,,0,False,Human-readable internal name.,,ref_review_sources.name
+ref_review_sources,02 Accommodation & space,sort_order,INTEGER,True,,0,False,Configured display order.,,ref_review_sources.sort_order
+ref_room_classes,02 Accommodation & space,updated_at,TEXT,True,datetime('now'),0,False,Updated at for Tenant-wide lodging class vocabulary.,,ref_room_classes.updated_at
+ref_room_classes,02 Accommodation & space,is_system_owned,INTEGER,True,0,0,False,Row ownership marker: 1 identifies an application-managed seed record; 0 identifies a non-system-managed record whose authorized management follows the table scope. Only trusted seed/bootstrap operations may set or change this field.,,ref_room_classes.is_system_owned
+ref_room_classes,02 Accommodation & space,tenant_id,TEXT,True,,1,False,Owning tenant; mandatory security and relationship scope.,tenants(id),ref_room_classes.tenant_id
+ref_room_classes,02 Accommodation & space,code,TEXT,True,,2,False,"Stable reusable reference code, independent of display label.",,ref_room_classes.code
+ref_room_classes,02 Accommodation & space,name,TEXT,True,,0,False,Human-readable internal name.,,ref_room_classes.name
+ref_room_classes,02 Accommodation & space,sort_order,INTEGER,True,,0,False,Configured display order.,,ref_room_classes.sort_order
+ref_themes,04 Policies & merchandising,is_system_owned,INTEGER,True,0,0,False,Row ownership marker: 1 identifies an application-managed seed record; 0 identifies a non-system-managed record whose authorized management follows the table scope. Only trusted seed/bootstrap operations may set or change this field.,,ref_themes.is_system_owned
+ref_themes,04 Policies & merchandising,created_at,TEXT,True,datetime('now'),0,False,Created at for Reusable rate presentation and typography defaults.,,ref_themes.created_at
+ref_themes,04 Policies & merchandising,updated_at,TEXT,True,datetime('now'),0,False,Updated at for Reusable rate presentation and typography defaults.,,ref_themes.updated_at
+ref_themes,04 Policies & merchandising,code,TEXT,True,,2,False,"Stable reusable reference code, independent of display label.",,ref_themes.code
+ref_themes,04 Policies & merchandising,tenant_id,TEXT,True,,1,False,Owning tenant; mandatory security and relationship scope.,ref_font_pairs(tenant_id;code) | ref_colors(tenant_id;code) | ref_colors(tenant_id;code) | ref_colors(tenant_id;code) | tenants(id),ref_themes.tenant_id
+ref_themes,04 Policies & merchandising,name,TEXT,True,,0,False,Human-readable internal name.,,ref_themes.name
+ref_themes,04 Policies & merchandising,button_color_code,TEXT,False,,0,False,Stable reference code; resolve display value from ref_colors.,ref_colors(tenant_id;code),ref_themes.button_color_code
+ref_themes,04 Policies & merchandising,text_color_code,TEXT,False,,0,False,Stable reference code; resolve display value from ref_colors.,ref_colors(tenant_id;code),ref_themes.text_color_code
+ref_themes,04 Policies & merchandising,font_pair_code,TEXT,False,,0,False,Stable reference code; resolve display value from ref_font_pairs.,ref_font_pairs(tenant_id;code),ref_themes.font_pair_code
+ref_themes,04 Policies & merchandising,accent_color_code,TEXT,False,,0,False,Stable reference code; resolve display value from ref_colors.,ref_colors(tenant_id;code),ref_themes.accent_color_code
+ref_themes,04 Policies & merchandising,slug_name,TEXT,False,,0,True,Generated stable slug-like theme name.,,ref_themes.slug_name
+ref_themes,04 Policies & merchandising,button_style_code,TEXT,True,'filled',0,False,Stable reference code; resolve display value from sys_button_styles.,sys_button_styles(code),ref_themes.button_style_code
+ref_themes,04 Policies & merchandising,border_style_code,TEXT,True,'none',0,False,Stable reference code; resolve display value from sys_border_styles.,sys_border_styles(code),ref_themes.border_style_code
+reviews,02 Accommodation & space,location_id,TEXT,True,,0,False,"Reference to locations(tenant_id;id), room_types(tenant_id;location_id;id)",locations(tenant_id;id) | room_types(tenant_id;location_id;id),reviews.location_id
+reviews,02 Accommodation & space,id,TEXT,True,,1,False,Stable internal identifier.,,reviews.id
+reviews,02 Accommodation & space,tenant_id,TEXT,True,,0,False,Owning tenant; mandatory security and relationship scope.,locations(tenant_id;id) | ref_review_sources(tenant_id;code) | room_types(tenant_id;location_id;id),reviews.tenant_id
+reviews,02 Accommodation & space,room_type_id,TEXT,False,,0,False,Reference to room_types.tenant_id;id; enforced by listed relationship(s).,room_types(tenant_id;location_id;id),reviews.room_type_id
+reviews,02 Accommodation & space,review,TEXT,False,,0,False,Review — Multiple guest editorial reviews per sellable room type.,,reviews.review
+reviews,02 Accommodation & space,review_source,TEXT,False,,0,False,Reference to review_sources.tenant_id;id; enforced by listed relationship(s).,ref_review_sources(tenant_id;code),reviews.review_source
+reviews,02 Accommodation & space,review_url,TEXT,False,,0,False,Public or editorial URL for review.,,reviews.review_url
+reviews,02 Accommodation & space,review_date,TEXT,False,,0,False,Review date — Multiple guest editorial reviews per sellable room type.,,reviews.review_date
+reviews,02 Accommodation & space,reviewer_name_or_handle,TEXT,False,,0,False,Reviewer name or handle — Multiple guest editorial reviews per sellable room type.,,reviews.reviewer_name_or_handle
+reviews,02 Accommodation & space,status,TEXT,True,'draft',0,False,Lifecycle state as constrained in this table; independent of active/visibility flags.,,reviews.status
+reviews,02 Accommodation & space,created_at,TEXT,True,datetime('now'),0,False,Record creation timestamp (UTC).,,reviews.created_at
+reviews,02 Accommodation & space,updated_at,TEXT,True,datetime('now'),0,False,Last record modification timestamp (UTC).,,reviews.updated_at
+room_components,02 Accommodation & space,updated_at,TEXT,True,datetime('now'),0,False,Updated at for Acyclic composition of virtual lodging units.,,room_components.updated_at
+room_components,02 Accommodation & space,tenant_id,TEXT,True,,1,False,Owning tenant; mandatory security and relationship scope.,rooms(tenant_id;location_id;id) | rooms(tenant_id;location_id;id),room_components.tenant_id
+room_components,02 Accommodation & space,location_id,TEXT,True,,2,False,Owning property or optional property scope as declared by nullability.,rooms(tenant_id;location_id;id) | rooms(tenant_id;location_id;id),room_components.location_id
+room_components,02 Accommodation & space,room_id,TEXT,True,,3,False,Reference to rooms.tenant_id;location_id;id; enforced by listed relationship(s).,rooms(tenant_id;location_id;id),room_components.room_id
+room_components,02 Accommodation & space,component_room_id,TEXT,True,,4,False,Reference to rooms.tenant_id;location_id;id; enforced by listed relationship(s).,rooms(tenant_id;location_id;id),room_components.component_room_id
+room_match_features,06 Room matching,updated_at,TEXT,True,datetime('now'),0,False,Updated at for Curated verified feature values for profile signals; not a competing amenity catalog.,,room_match_features.updated_at
+room_match_features,06 Room matching,tenant_id,TEXT,True,,1,False,Owning tenant; mandatory security and relationship scope.,ref_match_features(tenant_id;code) | room_match_profiles(tenant_id;room_type_id),room_match_features.tenant_id
+room_match_features,06 Room matching,room_type_id,TEXT,True,,2,False,Reference to room_match_profiles.tenant_id;room_type_id; enforced by listed relationship(s).,room_match_profiles(tenant_id;room_type_id),room_match_features.room_type_id
+room_match_features,06 Room matching,feature_key,TEXT,True,,3,False,Matching feature definition key.,ref_match_features(tenant_id;code),room_match_features.feature_key
+room_match_features,06 Room matching,verified,INTEGER,True,,0,False,Curated fact for curated signals; amenity-backed and derived signals must be computed from their declared owners.,,room_match_features.verified
+room_match_interest_scores,06 Room matching,updated_at,TEXT,True,datetime('now'),0,False,"Updated at for Interest scores, order and recommendation rationale per room type.",,room_match_interest_scores.updated_at
+room_match_interest_scores,06 Room matching,tenant_id,TEXT,True,,1,False,Owning tenant; mandatory security and relationship scope.,ref_match_interests(tenant_id;code) | room_match_profiles(tenant_id;room_type_id),room_match_interest_scores.tenant_id
+room_match_interest_scores,06 Room matching,room_type_id,TEXT,True,,2,False,Reference to room_match_profiles.tenant_id;room_type_id; enforced by listed relationship(s).,room_match_profiles(tenant_id;room_type_id),room_match_interest_scores.room_type_id
+room_match_interest_scores,06 Room matching,interest_id,TEXT,True,,3,False,Reference to match_interests.tenant_id;id; enforced by listed relationship(s).,ref_match_interests(tenant_id;code),room_match_interest_scores.interest_id
+room_match_interest_scores,06 Room matching,score,INTEGER,False,,0,False,"Configured suitability score, not price or availability.",,room_match_interest_scores.score
+room_match_interest_scores,06 Room matching,priority,INTEGER,False,,0,False,Preference/order or merchandising priority within the owning context.,,room_match_interest_scores.priority
+room_match_interest_scores,06 Room matching,match_reason,TEXT,False,,0,False,Guest-facing recommendation explanation.,,room_match_interest_scores.match_reason
+room_match_party_scores,06 Room matching,updated_at,TEXT,True,datetime('now'),0,False,Updated at for Party suitability score per profile and party type.,,room_match_party_scores.updated_at
+room_match_party_scores,06 Room matching,tenant_id,TEXT,True,,1,False,Owning tenant; mandatory security and relationship scope.,room_match_profiles(tenant_id;room_type_id),room_match_party_scores.tenant_id
+room_match_party_scores,06 Room matching,room_type_id,TEXT,True,,2,False,Reference to room_match_profiles.tenant_id;room_type_id; enforced by listed relationship(s).,room_match_profiles(tenant_id;room_type_id),room_match_party_scores.room_type_id
+room_match_party_scores,06 Room matching,party_type,TEXT,True,,3,False,"Guest party preference: partner, friends, family or solo.",,room_match_party_scores.party_type
+room_match_party_scores,06 Room matching,score,INTEGER,True,,0,False,"Configured suitability score, not price or availability.",,room_match_party_scores.score
+room_match_profiles,06 Room matching,updated_at,TEXT,True,datetime('now'),0,False,Updated at for Canonical recommendation eligibility and merchandising profile per room type.,,room_match_profiles.updated_at
+room_match_profiles,06 Room matching,tenant_id,TEXT,True,,1,False,Owning tenant; mandatory security and relationship scope.,room_types(tenant_id;id),room_match_profiles.tenant_id
+room_match_profiles,06 Room matching,room_type_id,TEXT,True,,2,False,Reference to room_types.tenant_id;id; enforced by listed relationship(s).,room_types(tenant_id;id),room_match_profiles.room_type_id
+room_match_profiles,06 Room matching,profile_key,TEXT,True,,0,False,Stable recommendation profile key.,,room_match_profiles.profile_key
+room_match_profiles,06 Room matching,card_tagline,TEXT,False,,0,False,Room matching card headline/short tagline.,,room_match_profiles.card_tagline
+room_match_profiles,06 Room matching,card_description,TEXT,False,,0,False,Room matching card descriptive override.,,room_match_profiles.card_description
+room_match_profiles,06 Room matching,dog_policy,TEXT,True,,0,False,Canonical hard dog eligibility; policy labels must agree but cannot override it.,,room_match_profiles.dog_policy
+room_match_profiles,06 Room matching,age_policy,TEXT,True,,0,False,Canonical hard age eligibility; policy marketing copy cannot override it.,,room_match_profiles.age_policy
+room_type_amenities,"03 Amenities, activities & icons",updated_at,TEXT,True,datetime('now'),0,False,Updated at for Room-specific amenity inclusion/exclusion and order.,,room_type_amenities.updated_at
+room_type_amenities,"03 Amenities, activities & icons",tenant_id,TEXT,True,,1,False,Owning tenant; mandatory security and relationship scope.,room_types(tenant_id;id) | amenities_features(tenant_id;id),room_type_amenities.tenant_id
+room_type_amenities,"03 Amenities, activities & icons",room_type_id,TEXT,True,,2,False,Reference to room_types.tenant_id;id; enforced by listed relationship(s).,room_types(tenant_id;id),room_type_amenities.room_type_id
+room_type_amenities,"03 Amenities, activities & icons",amenity_id,TEXT,True,,3,False,Reference to amenities_features.tenant_id;id; enforced by listed relationship(s).,amenities_features(tenant_id;id),room_type_amenities.amenity_id
+room_type_amenities,"03 Amenities, activities & icons",display_order,INTEGER,True,0,0,False,Relative order inside the owning association.,,room_type_amenities.display_order
+room_type_amenities,"03 Amenities, activities & icons",excluded,INTEGER,True,0,0,False,Exclude this otherwise assigned item from presentation.,,room_type_amenities.excluded
+room_type_bed_types,02 Accommodation & space,updated_at,TEXT,True,datetime('now'),0,False,Updated at for Genuine room-type-to-bed-type junction; quantity counts atomic beds only.,,room_type_bed_types.updated_at
+room_type_bed_types,02 Accommodation & space,tenant_id,TEXT,True,,1,False,Owning tenant; mandatory security and relationship scope.,ref_bed_types(tenant_id;code) | room_types(tenant_id;id),room_type_bed_types.tenant_id
+room_type_bed_types,02 Accommodation & space,room_type_id,TEXT,True,,2,False,Reference to room_types.tenant_id;id; enforced by listed relationship(s).,room_types(tenant_id;id),room_type_bed_types.room_type_id
+room_type_bed_types,02 Accommodation & space,bed_type_code,TEXT,True,,3,False,Stable reference code; resolve display value from ref_bed_types.,ref_bed_types(tenant_id;code),room_type_bed_types.bed_type_code
+room_type_bed_types,02 Accommodation & space,quantity,INTEGER,True,,0,False,"Count of bed components, not room inventory or occupancy. Confirm configuration/component distinction.",,room_type_bed_types.quantity
+room_type_bed_types,02 Accommodation & space,sort_order,INTEGER,True,0,0,False,Configured display order.,,room_type_bed_types.sort_order
+room_type_groups,02 Accommodation & space,created_at,TEXT,True,datetime('now'),0,False,Created at for Guest-facing room grouping and recommendation context; property scoped.,,room_type_groups.created_at
+room_type_groups,02 Accommodation & space,updated_at,TEXT,True,datetime('now'),0,False,Updated at for Guest-facing room grouping and recommendation context; property scoped.,,room_type_groups.updated_at
+room_type_groups,02 Accommodation & space,slug,TEXT,False,,0,False,Slug for Guest-facing room grouping and recommendation context; property scoped.,,room_type_groups.slug
+room_type_groups,02 Accommodation & space,subheadline,TEXT,False,,0,False,Subheadline for Guest-facing room grouping and recommendation context; property scoped.,,room_type_groups.subheadline
+room_type_groups,02 Accommodation & space,short_description,TEXT,False,,0,False,Short description for Guest-facing room grouping and recommendation context; property scoped.,,room_type_groups.short_description
+room_type_groups,02 Accommodation & space,long_description,TEXT,False,,0,False,Long description for Guest-facing room grouping and recommendation context; property scoped.,,room_type_groups.long_description
+room_type_groups,02 Accommodation & space,status,TEXT,True,'draft',0,False,Lifecycle state as constrained in this table; independent of active/visibility flags.,,room_type_groups.status
+room_type_groups,02 Accommodation & space,tenant_id,TEXT,True,,1,False,Owning tenant; mandatory security and relationship scope.,locations(tenant_id;id),room_type_groups.tenant_id
+room_type_groups,02 Accommodation & space,location_id,TEXT,True,,2,False,Owning property or optional property scope as declared by nullability.,locations(tenant_id;id),room_type_groups.location_id
+room_type_groups,02 Accommodation & space,id,TEXT,True,,3,False,Stable internal identifier.,,room_type_groups.id
+room_type_groups,02 Accommodation & space,name,TEXT,True,,0,False,Human-readable internal name.,,room_type_groups.name
+room_type_groups,02 Accommodation & space,sort_order,INTEGER,True,,0,False,Configured display order.,,room_type_groups.sort_order
+room_type_groups,02 Accommodation & space,section_status,TEXT,True,,0,False,Whether room-group storytelling section is designed or pending.,,room_type_groups.section_status
+room_type_groups,02 Accommodation & space,distance_from_lodge_feet,INTEGER,False,,0,False,Configured group distance from lodge in feet.,,room_type_groups.distance_from_lodge_feet
+room_type_groups,02 Accommodation & space,core_proximity,TEXT,True,'unknown',0,False,Group proximity class for matching context.,,room_type_groups.core_proximity
+room_type_groups,02 Accommodation & space,privacy_level,TEXT,True,'unknown',0,False,Group privacy class for matching context.,,room_type_groups.privacy_level
+room_type_name_aliases,02 Accommodation & space,updated_at,TEXT,True,datetime('now'),0,False,Updated at for Alternate room category names associated with the durable internal ID.,,room_type_name_aliases.updated_at
+room_type_name_aliases,02 Accommodation & space,tenant_id,TEXT,True,,1,False,Owning tenant; mandatory security and relationship scope.,room_types(tenant_id;id),room_type_name_aliases.tenant_id
+room_type_name_aliases,02 Accommodation & space,room_type_id,TEXT,True,,2,False,Reference to room_types.tenant_id;id; enforced by listed relationship(s).,room_types(tenant_id;id),room_type_name_aliases.room_type_id
+room_type_name_aliases,02 Accommodation & space,alias,TEXT,True,,3,False,Alias — Alternate room category names associated with the durable internal ID.,,room_type_name_aliases.alias
+room_types,02 Accommodation & space,updated_at,TEXT,True,datetime('now'),0,False,"Updated at for Sellable room category, Mews identifier, editorial copy and static specifications.",,room_types.updated_at
+room_types,02 Accommodation & space,status,TEXT,True,'draft',0,False,Lifecycle state as constrained in this table; independent of active/visibility flags.,,room_types.status
+room_types,02 Accommodation & space,room_type_group_id,TEXT,False,,0,False,Reference to room_type_groups.tenant_id;location_id;id; enforced by listed relationship(s).,room_type_groups(tenant_id;location_id;id),room_types.room_type_group_id
+room_types,02 Accommodation & space,room_class_id,TEXT,False,,0,False,Reference to room_classes.tenant_id;id; enforced by listed relationship(s).,ref_room_classes(tenant_id;code),room_types.room_class_id
+room_types,02 Accommodation & space,bed_configuration_id,TEXT,False,,0,False,"Named sleeping configuration, not a count of physical beds.",ref_bed_configurations(tenant_id;code),room_types.bed_configuration_id
+room_types,02 Accommodation & space,id,TEXT,True,,1,False,Reference to room_types.tenant_id;id; enforced by listed relationship(s).,,room_types.id
+room_types,02 Accommodation & space,tenant_id,TEXT,True,,0,False,Owning tenant; mandatory security and relationship scope.,ref_bed_configurations(tenant_id;code) | ref_room_classes(tenant_id;code) | room_type_groups(tenant_id;location_id;id) | buildings(tenant_id;location_id;id) | locations(tenant_id;id) | tenants(id),room_types.tenant_id
+room_types,02 Accommodation & space,location_id,TEXT,True,,0,False,Owning property or optional property scope as declared by nullability.,room_type_groups(tenant_id;location_id;id) | buildings(tenant_id;location_id;id) | locations(tenant_id;id),room_types.location_id
+room_types,02 Accommodation & space,mews_room_category_id,TEXT,True,,0,False,Stable Mews RoomCategoryId; not a sellability or availability assertion.,,room_types.mews_room_category_id
+room_types,02 Accommodation & space,name,TEXT,True,,0,False,Human-readable internal name.,,room_types.name
+room_types,02 Accommodation & space,slug,TEXT,False,,0,False,"Stable editor/URL key, scoped by the declared unique constraints.",,room_types.slug
+room_types,02 Accommodation & space,sort_order,INTEGER,True,0,0,False,Configured display order.,,room_types.sort_order
+room_types,02 Accommodation & space,created_at,TEXT,True,datetime('now'),0,False,Record creation timestamp (UTC).,,room_types.created_at
+room_types,02 Accommodation & space,full_name,TEXT,False,,0,False,Expanded display name.,,room_types.full_name
+room_types,02 Accommodation & space,short_name,TEXT,False,,0,False,Compact display name.,,room_types.short_name
+room_types,02 Accommodation & space,name_split_2,TEXT,False,,0,False,Secondary display-name fragment.,,room_types.name_split_2
+room_types,02 Accommodation & space,short_description,TEXT,False,,0,False,Concise guest-facing copy.,,room_types.short_description
+room_types,02 Accommodation & space,long_description,TEXT,False,,0,False,Extended guest-facing copy.,,room_types.long_description
+room_types,02 Accommodation & space,benefit_statement,TEXT,False,,0,False,"Benefit statement — Sellable room category, Mews identifier, editorial copy and static specifications.",,room_types.benefit_statement
+room_types,02 Accommodation & space,building_id,TEXT,False,,0,False,Reference to buildings.tenant_id;location_id;id; enforced by listed relationship(s).,buildings(tenant_id;location_id;id),room_types.building_id
+room_types,02 Accommodation & space,square_feet,TEXT,False,,0,False,Original formatted room-size text.,,room_types.square_feet
+room_types,02 Accommodation & space,number_of_bedrooms,INTEGER,False,,0,False,"Static bedroom count, not occupancy.",,room_types.number_of_bedrooms
+room_types,02 Accommodation & space,number_of_beds,INTEGER,False,,0,False,"Static display/reference bed count, not maximum occupancy.",,room_types.number_of_beds
+room_types,02 Accommodation & space,is_suite,INTEGER,False,,0,False,Legacy descriptive suite classification flag; review derivation from Room Class.,,room_types.is_suite
+room_types,02 Accommodation & space,is_room,INTEGER,False,,0,False,Legacy descriptive room classification flag; review derivation from Room Class.,,room_types.is_room
+room_types,02 Accommodation & space,number_of_units,INTEGER,False,,0,False,Static descriptive unit count; never live sellable inventory. Review derivation from resource records.,,room_types.number_of_units
+room_types,02 Accommodation & space,component_room,INTEGER,False,,0,False,Legacy room-type component flag; individual unit composition lives in rooms/room_components.,,room_types.component_room
+room_types,02 Accommodation & space,active,INTEGER,False,,0,False,Whether the record is enabled/active (0/1; NULL where unknown is allowed).,,room_types.active
+room_types,02 Accommodation & space,square_feet_min,INTEGER,False,,0,False,Numeric lower room-size bound in square feet.,,room_types.square_feet_min
+room_types,02 Accommodation & space,square_feet_max,INTEGER,False,,0,False,Numeric upper room-size bound in square feet.,,room_types.square_feet_max
+rooms,02 Accommodation & space,created_at,TEXT,True,datetime('now'),0,False,"Created at for Individual physical or virtual lodging inventory reference, not live availability.",,rooms.created_at
+rooms,02 Accommodation & space,updated_at,TEXT,True,datetime('now'),0,False,"Updated at for Individual physical or virtual lodging inventory reference, not live availability.",,rooms.updated_at
+rooms,02 Accommodation & space,bed_configuration_id,TEXT,False,,0,False,Reference to ref_bed_configurations(tenant_id;id),ref_bed_configurations(tenant_id;code),rooms.bed_configuration_id
+rooms,02 Accommodation & space,tenant_id,TEXT,True,,1,False,Owning tenant; mandatory security and relationship scope.,ref_bed_configurations(tenant_id;code) | room_types(tenant_id;location_id;id),rooms.tenant_id
+rooms,02 Accommodation & space,location_id,TEXT,True,,2,False,Owning property or optional property scope as declared by nullability.,room_types(tenant_id;location_id;id),rooms.location_id
+rooms,02 Accommodation & space,id,TEXT,True,,3,False,Stable internal identifier.,,rooms.id
+rooms,02 Accommodation & space,room_type_id,TEXT,True,,0,False,Reference to room_types.tenant_id;location_id;id; enforced by listed relationship(s).,room_types(tenant_id;location_id;id),rooms.room_type_id
+rooms,02 Accommodation & space,name,TEXT,True,,0,False,Human-readable internal name.,,rooms.name
+rooms,02 Accommodation & space,inventory_kind,TEXT,True,,0,False,Physical or component/virtual lodging unit.,,rooms.inventory_kind
+rooms,02 Accommodation & space,mews_resource_id,TEXT,False,,0,False,"Stable external resource identity, not live inventory.",,rooms.mews_resource_id
+saved_match_interests,10 Guest identity & saved matches (private),tenant_id,TEXT,True,,1,False,Owning tenant; mandatory security and relationship scope.,ref_match_interests(tenant_id;code) | saved_room_matches(tenant_id;id),saved_match_interests.tenant_id
+saved_match_interests,10 Guest identity & saved matches (private),match_id,TEXT,True,,2,False,Reference to saved_room_matches.tenant_id;id; enforced by listed relationship(s).,saved_room_matches(tenant_id;id),saved_match_interests.match_id
+saved_match_interests,10 Guest identity & saved matches (private),interest_id,TEXT,True,,0,False,Reference to match_interests.tenant_id;id; enforced by listed relationship(s).,ref_match_interests(tenant_id;code),saved_match_interests.interest_id
+saved_match_interests,10 Guest identity & saved matches (private),position,INTEGER,True,,3,False,Ordered slot within a parent record.,,saved_match_interests.position
+saved_match_results,10 Guest identity & saved matches (private),tenant_id,TEXT,True,,1,False,Owning tenant; mandatory security and relationship scope.,saved_room_matches(tenant_id;id),saved_match_results.tenant_id
+saved_match_results,10 Guest identity & saved matches (private),match_id,TEXT,True,,2,False,Reference to saved_room_matches.tenant_id;id; enforced by listed relationship(s).,saved_room_matches(tenant_id;id),saved_match_results.match_id
+saved_match_results,10 Guest identity & saved matches (private),rank,INTEGER,True,,3,False,Recommendation rank: top and up to two alternates.,,saved_match_results.rank
+saved_match_results,10 Guest identity & saved matches (private),mews_room_category_id,TEXT,True,,0,False,Stable Mews RoomCategoryId; not a sellability or availability assertion.,,saved_match_results.mews_room_category_id
+saved_match_results,10 Guest identity & saved matches (private),match_reason,TEXT,False,,0,False,Guest-facing recommendation explanation.,,saved_match_results.match_reason
+saved_match_shares,10 Guest identity & saved matches (private),updated_at,TEXT,True,datetime('now'),0,False,Updated at for Expiring hashed selection-only share capability.,,saved_match_shares.updated_at
+saved_match_shares,10 Guest identity & saved matches (private),id,TEXT,True,,1,False,Stable internal identifier.,,saved_match_shares.id
+saved_match_shares,10 Guest identity & saved matches (private),tenant_id,TEXT,True,,0,False,Owning tenant; mandatory security and relationship scope.,saved_room_matches(tenant_id;id),saved_match_shares.tenant_id
+saved_match_shares,10 Guest identity & saved matches (private),match_id,TEXT,True,,0,False,Reference to saved_room_matches.tenant_id;id; enforced by listed relationship(s).,saved_room_matches(tenant_id;id),saved_match_shares.match_id
+saved_match_shares,10 Guest identity & saved matches (private),token_hash,BLOB,True,,0,False,Digest of a high-entropy bearer token; raw token never persisted.,,saved_match_shares.token_hash
+saved_match_shares,10 Guest identity & saved matches (private),created_at,TEXT,True,datetime('now'),0,False,Record creation timestamp (UTC).,,saved_match_shares.created_at
+saved_match_shares,10 Guest identity & saved matches (private),expires_at,TEXT,True,,0,False,Absolute purge/expiry deadline. Retention duration is a policy decision.,,saved_match_shares.expires_at
+saved_match_shares,10 Guest identity & saved matches (private),revoked_at,TEXT,False,,0,False,Explicit capability revocation timestamp.,,saved_match_shares.revoked_at
+saved_room_matches,10 Guest identity & saved matches (private),id,TEXT,True,,1,False,Stable internal identifier.,,saved_room_matches.id
+saved_room_matches,10 Guest identity & saved matches (private),tenant_id,TEXT,True,,0,False,Owning tenant; mandatory security and relationship scope.,guest_sessions(tenant_id;location_id;id),saved_room_matches.tenant_id
+saved_room_matches,10 Guest identity & saved matches (private),location_id,TEXT,True,,0,False,Owning property or optional property scope as declared by nullability.,guest_sessions(tenant_id;location_id;id),saved_room_matches.location_id
+saved_room_matches,10 Guest identity & saved matches (private),session_id,TEXT,True,,0,False,Reference to guest_sessions.tenant_id;location_id;id; enforced by listed relationship(s).,guest_sessions(tenant_id;location_id;id),saved_room_matches.session_id
+saved_room_matches,10 Guest identity & saved matches (private),check_in,TEXT,True,,0,False,"Requested check-in local calendar date, YYYY-MM-DD.",,saved_room_matches.check_in
+saved_room_matches,10 Guest identity & saved matches (private),check_out,TEXT,True,,0,False,Requested check-out local calendar date after check-in.,,saved_room_matches.check_out
+saved_room_matches,10 Guest identity & saved matches (private),adults,INTEGER,True,,0,False,Requested adult count.,,saved_room_matches.adults
+saved_room_matches,10 Guest identity & saved matches (private),children,INTEGER,True,0,0,False,Requested child count.,,saved_room_matches.children
+saved_room_matches,10 Guest identity & saved matches (private),party_type,TEXT,True,,0,False,"Guest party preference: partner, friends, family or solo.",,saved_room_matches.party_type
+saved_room_matches,10 Guest identity & saved matches (private),dog,INTEGER,True,,0,False,Whether guest brings a dog.,,saved_room_matches.dog
+saved_room_matches,10 Guest identity & saved matches (private),algorithm_version,TEXT,False,,0,False,Recommendation algorithm/configuration version used for saved results.,,saved_room_matches.algorithm_version
+saved_room_matches,10 Guest identity & saved matches (private),created_at,TEXT,True,datetime('now'),0,False,Record creation timestamp (UTC).,,saved_room_matches.created_at
+saved_room_matches,10 Guest identity & saved matches (private),expires_at,TEXT,True,,0,False,Absolute purge/expiry deadline. Retention duration is a policy decision.,,saved_room_matches.expires_at
+snapshot_pointers,08 Editorial & settings,tenant_id,TEXT,True,,1,False,Owning tenant; mandatory security and relationship scope.,published_snapshots(tenant_id;location_id;collection;version) | published_snapshots(tenant_id;location_id;collection;version) | tenants(id),snapshot_pointers.tenant_id
+snapshot_pointers,08 Editorial & settings,location_id,TEXT,True,'',2,False,Property scope; empty string denotes tenant-wide snapshot (documented existing convention).,published_snapshots(tenant_id;location_id;collection;version) | published_snapshots(tenant_id;location_id;collection;version),snapshot_pointers.location_id
+snapshot_pointers,08 Editorial & settings,collection,TEXT,True,,3,False,Published snapshot collection name.,published_snapshots(tenant_id;location_id;collection;version) | published_snapshots(tenant_id;location_id;collection;version),snapshot_pointers.collection
+snapshot_pointers,08 Editorial & settings,current_version,TEXT,True,,0,False,Current published collection version pointer.,published_snapshots(tenant_id;location_id;collection;version),snapshot_pointers.current_version
+snapshot_pointers,08 Editorial & settings,previous_version,TEXT,False,,0,False,Previous published collection version pointer.,published_snapshots(tenant_id;location_id;collection;version),snapshot_pointers.previous_version
+snapshot_pointers,08 Editorial & settings,updated_at,TEXT,True,datetime('now'),0,False,Last record modification timestamp (UTC).,,snapshot_pointers.updated_at
+spaces,02 Accommodation & space,tenant_id,TEXT,True,,1,False,Owning tenant; mandatory security and relationship scope.,buildings(tenant_id;location_id;id) | locations(tenant_id;id),spaces.tenant_id
+spaces,02 Accommodation & space,location_id,TEXT,True,,2,False,Owning property or optional property scope as declared by nullability.,buildings(tenant_id;location_id;id) | locations(tenant_id;id),spaces.location_id
+spaces,02 Accommodation & space,id,TEXT,True,,3,False,Stable internal identifier.,,spaces.id
+spaces,02 Accommodation & space,building_id,TEXT,False,,0,False,Reference to buildings.tenant_id;location_id;id; enforced by listed relationship(s).,buildings(tenant_id;location_id;id),spaces.building_id
+spaces,02 Accommodation & space,name,TEXT,True,,0,False,Human-readable internal name.,,spaces.name
+spaces,02 Accommodation & space,slug,TEXT,True,,0,False,"Stable editor/URL key, scoped by the declared unique constraints.",,spaces.slug
+spaces,02 Accommodation & space,description,TEXT,False,,0,False,Editorial or explanatory text.,,spaces.description
+spaces,02 Accommodation & space,space_type,TEXT,False,,0,False,Space type — Non-lodging rentable/function space and optional external resource reference.,,spaces.space_type
+spaces,02 Accommodation & space,mews_resource_id,TEXT,False,,0,False,"Stable external resource identity, not live inventory.",,spaces.mews_resource_id
+spaces,02 Accommodation & space,status,TEXT,True,'draft',0,False,Lifecycle state as constrained in this table; independent of active/visibility flags.,,spaces.status
+spaces,02 Accommodation & space,created_at,TEXT,True,datetime('now'),0,False,Record creation timestamp (UTC).,,spaces.created_at
+spaces,02 Accommodation & space,updated_at,TEXT,True,datetime('now'),0,False,Last record modification timestamp (UTC).,,spaces.updated_at
+sys_app_copy,08 Editorial & settings,copy_key,TEXT,True,,1,False,"Copy key for System-defined copy keys, labels, help text, default wording and customization scope.",,sys_app_copy.copy_key
+sys_app_copy,08 Editorial & settings,group_name,TEXT,True,'General',0,False,Admin navigation or configuration group.,,sys_app_copy.group_name
+sys_app_copy,08 Editorial & settings,portal_name,TEXT,True,,0,False,Human-readable admin portal label.,,sys_app_copy.portal_name
+sys_app_copy,08 Editorial & settings,description,TEXT,False,,0,False,Editorial or explanatory text.,,sys_app_copy.description
+sys_app_copy,08 Editorial & settings,default_text,TEXT,True,'',0,False,Application fallback copy.,,sys_app_copy.default_text
+sys_app_copy,08 Editorial & settings,value_type,TEXT,True,'text',0,False,Copy field kind: text or icon. Composite foreign keys preserve the system definition type.,,
+sys_app_copy,08 Editorial & settings,default_icon_path,TEXT,False,,0,False,Bundled application fallback icon path for an icon definition; not a tenant icon ID.,,
+sys_app_copy,08 Editorial & settings,is_global,INTEGER,True,0,0,False,"Is global for System-defined copy keys, labels, help text, default wording and customization scope.",,sys_app_copy.is_global
+sys_app_copy,08 Editorial & settings,sort_order,INTEGER,True,0,0,False,"Sort order for System-defined copy keys, labels, help text, default wording and customization scope.",,sys_app_copy.sort_order
+sys_app_copy,08 Editorial & settings,updated_at,TEXT,True,datetime('now'),0,False,"Updated at for System-defined copy keys, labels, help text, default wording and customization scope.",,sys_app_copy.updated_at
+sys_app_settings,08 Editorial & settings,setting_key,TEXT,True,,1,False,"Setting key for System catalog of supported settings, their types, scope and defaults; no tenant overrides.",,sys_app_settings.setting_key
+sys_app_settings,08 Editorial & settings,group_name,TEXT,True,'General',0,False,Admin navigation or configuration group.,,sys_app_settings.group_name
+sys_app_settings,08 Editorial & settings,portal_name,TEXT,True,,0,False,Human-readable admin portal label.,,sys_app_settings.portal_name
+sys_app_settings,08 Editorial & settings,description,TEXT,False,,0,False,Editorial or explanatory text.,,sys_app_settings.description
+sys_app_settings,08 Editorial & settings,value_type,TEXT,True,,0,False,"Value type for System catalog of supported settings, their types, scope and defaults; no tenant overrides.",,sys_app_settings.value_type
+sys_app_settings,08 Editorial & settings,default_value,TEXT,True,,0,False,Typed fallback JSON value if no override is configured.,,sys_app_settings.default_value
+sys_app_settings,08 Editorial & settings,is_global,INTEGER,True,1,0,False,"Is global for System catalog of supported settings, their types, scope and defaults; no tenant overrides.",,sys_app_settings.is_global
+sys_app_settings,08 Editorial & settings,updated_at,TEXT,True,datetime('now'),0,False,"Updated at for System catalog of supported settings, their types, scope and defaults; no tenant overrides.",,sys_app_settings.updated_at
+sys_border_styles,04 Policies & merchandising,updated_at,TEXT,True,datetime('now'),0,False,Updated at for Reusable border style vocabulary.,,sys_border_styles.updated_at
+sys_border_styles,04 Policies & merchandising,code,TEXT,True,,1,False,"Stable reusable reference code, independent of display label.",,sys_border_styles.code
+sys_border_styles,04 Policies & merchandising,name,TEXT,True,,0,False,Name for Reusable border style vocabulary.,,sys_border_styles.name
+sys_border_styles,04 Policies & merchandising,sort_order,INTEGER,True,0,0,False,Sort order for Reusable border style vocabulary.,,sys_border_styles.sort_order
+sys_button_styles,04 Policies & merchandising,updated_at,TEXT,True,datetime('now'),0,False,Updated at for Reusable button style vocabulary.,,sys_button_styles.updated_at
+sys_button_styles,04 Policies & merchandising,code,TEXT,True,,1,False,"Stable reusable reference code, independent of display label.",,sys_button_styles.code
+sys_button_styles,04 Policies & merchandising,name,TEXT,True,,0,False,Name for Reusable button style vocabulary.,,sys_button_styles.name
+sys_button_styles,04 Policies & merchandising,sort_order,INTEGER,True,0,0,False,Sort order for Reusable button style vocabulary.,,sys_button_styles.sort_order
+sys_geo_regions,04 Policies & merchandising,updated_at,TEXT,True,datetime('now'),0,False,Updated at for Allowed individual geographical region vocabulary.,,sys_geo_regions.updated_at
+sys_geo_regions,04 Policies & merchandising,code,TEXT,True,,1,False,"Stable reusable reference code, independent of display label.",,sys_geo_regions.code
+sys_geo_regions,04 Policies & merchandising,name,TEXT,True,,0,False,Human-readable internal name.,,sys_geo_regions.name
+sys_geo_regions,04 Policies & merchandising,sort_order,INTEGER,True,,0,False,Configured display order.,,sys_geo_regions.sort_order
+sys_overlay_positions,04 Policies & merchandising,updated_at,TEXT,True,datetime('now'),0,False,Updated at for Reusable price-overlay position vocabulary.,,sys_overlay_positions.updated_at
+sys_overlay_positions,04 Policies & merchandising,code,TEXT,True,,1,False,"Stable reusable reference code, independent of display label.",,sys_overlay_positions.code
+sys_overlay_positions,04 Policies & merchandising,name,TEXT,True,,0,False,Name for Reusable price-overlay position vocabulary.,,sys_overlay_positions.name
+sys_overlay_positions,04 Policies & merchandising,sort_order,INTEGER,True,0,0,False,Sort order for Reusable price-overlay position vocabulary.,,sys_overlay_positions.sort_order
+sys_policy_types,04 Policies & merchandising,updated_at,TEXT,True,datetime('now'),0,False,"Updated at for Exactly one assignment level per policy: property, room type or rate.",,sys_policy_types.updated_at
+sys_policy_types,04 Policies & merchandising,code,TEXT,True,,1,False,"Stable reusable reference code, independent of display label.",,sys_policy_types.code
+sys_policy_types,04 Policies & merchandising,name,TEXT,True,,0,False,Human-readable internal name.,,sys_policy_types.name
+sys_policy_types,04 Policies & merchandising,description,TEXT,False,,0,False,Editorial or explanatory text.,,sys_policy_types.description
+sys_policy_types,04 Policies & merchandising,sort_order,INTEGER,True,0,0,False,Configured display order.,,sys_policy_types.sort_order
+sys_policy_types,04 Policies & merchandising,active,INTEGER,True,1,0,False,Whether the record is enabled/active (0/1; NULL where unknown is allowed).,,sys_policy_types.active
+sys_schema_fields,13 Schema governance,table_name,TEXT,True,,1,False,Physical database table identifier for admin dictionary.,sys_schema_tables(table_name),sys_schema_fields.table_name
+sys_schema_fields,13 Schema governance,field_name,TEXT,True,,2,False,Physical database column identifier for admin dictionary.,,sys_schema_fields.field_name
+sys_schema_fields,13 Schema governance,label,TEXT,True,,0,False,Admin display label.,,sys_schema_fields.label
+sys_schema_fields,13 Schema governance,description,TEXT,False,,0,False,Editorial or explanatory text.,,sys_schema_fields.description
+sys_schema_fields,13 Schema governance,tooltip,TEXT,False,,0,False,Admin field guidance.,,sys_schema_fields.tooltip
+sys_schema_fields,13 Schema governance,sort_order,INTEGER,True,0,0,False,Configured display order.,,sys_schema_fields.sort_order
+sys_schema_fields,13 Schema governance,updated_at,TEXT,True,datetime('now'),0,False,Last record modification timestamp (UTC).,,sys_schema_fields.updated_at
+sys_schema_tables,13 Schema governance,table_name,TEXT,True,,1,False,Physical database table identifier for admin dictionary.,,sys_schema_tables.table_name
+sys_schema_tables,13 Schema governance,display_name,TEXT,True,,0,False,Display name — Tenant admin data dictionary display metadata for physical tables.,,sys_schema_tables.display_name
+sys_schema_tables,13 Schema governance,description,TEXT,False,,0,False,Editorial or explanatory text.,,sys_schema_tables.description
+sys_schema_tables,13 Schema governance,updated_at,TEXT,True,datetime('now'),0,False,Last record modification timestamp (UTC).,,sys_schema_tables.updated_at
+sys_time_units,04 Policies & merchandising,updated_at,TEXT,True,datetime('now'),0,False,Updated at for Reference units for cancellation thresholds.,,sys_time_units.updated_at
+sys_time_units,04 Policies & merchandising,code,TEXT,True,,1,False,"Stable reusable reference code, independent of display label.",,sys_time_units.code
+sys_time_units,04 Policies & merchandising,name,TEXT,True,,0,False,Human-readable internal name.,,sys_time_units.name
+sys_time_units,04 Policies & merchandising,sort_order,INTEGER,True,,0,False,Configured display order.,,sys_time_units.sort_order
+sys_websafe_fonts,04 Policies & merchandising,code,TEXT,True,,1,False,"Stable reusable reference code, independent of display label.",,sys_websafe_fonts.code
+sys_websafe_fonts,04 Policies & merchandising,name,TEXT,True,,0,False,Name for Global curated browser/system font fallback families; all records are system-owned.,,sys_websafe_fonts.name
+sys_websafe_fonts,04 Policies & merchandising,css_family,TEXT,True,,0,False,Css family for Global curated browser/system font fallback families; all records are system-owned.,,sys_websafe_fonts.css_family
+sys_websafe_fonts,04 Policies & merchandising,sort_order,INTEGER,True,0,0,False,Sort order for Global curated browser/system font fallback families; all records are system-owned.,,sys_websafe_fonts.sort_order
+sys_websafe_fonts,04 Policies & merchandising,updated_at,TEXT,True,datetime('now'),0,False,Updated at for Global curated browser/system font fallback families; all records are system-owned.,,sys_websafe_fonts.updated_at
+tenants,01 Foundation & access,updated_at,TEXT,True,datetime('now'),0,False,Updated at for Tenant boundary and brand identity.,,tenants.updated_at
+tenants,01 Foundation & access,id,TEXT,True,,1,False,Stable internal identifier.,,tenants.id
+tenants,01 Foundation & access,slug,TEXT,True,,0,False,"Stable editor/URL key, scoped by the declared unique constraints.",,tenants.slug
+tenants,01 Foundation & access,name,TEXT,True,,0,False,Human-readable internal name.,,tenants.name
+tenants,01 Foundation & access,created_at,TEXT,True,datetime('now'),0,False,Record creation timestamp (UTC).,,tenants.created_at
+upgrades,04 Policies & merchandising,id,TEXT,True,,1,False,Stable internal identifier.,,upgrades.id
+upgrades,04 Policies & merchandising,tenant_id,TEXT,True,,0,False,Owning tenant; mandatory security and relationship scope.,locations(tenant_id;id) | media_assets(tenant_id;id) | tenants(id),upgrades.tenant_id
+upgrades,04 Policies & merchandising,location_id,TEXT,False,,0,False,Owning property or optional property scope as declared by nullability.,locations(tenant_id;id),upgrades.location_id
+upgrades,04 Policies & merchandising,name,TEXT,True,,0,False,Human-readable internal name.,,upgrades.name
+upgrades,04 Policies & merchandising,description,TEXT,False,,0,False,Editorial or explanatory text.,,upgrades.description
+upgrades,04 Policies & merchandising,priority,INTEGER,True,0,0,False,Preference/order or merchandising priority within the owning context.,,upgrades.priority
+upgrades,04 Policies & merchandising,audience_rule,TEXT,False,,0,False,Upgrade merchandising audience rule; typed application contract required.,,upgrades.audience_rule
+upgrades,04 Policies & merchandising,room_rule,TEXT,False,,0,False,Upgrade merchandising room rule; typed application contract required.,,upgrades.room_rule
+upgrades,04 Policies & merchandising,media_asset_id,TEXT,False,,0,False,"Permanent logical asset ID, not a source URL.",media_assets(tenant_id;id),upgrades.media_asset_id
+upgrades,04 Policies & merchandising,status,TEXT,True,'draft',0,False,Lifecycle state as constrained in this table; independent of active/visibility flags.,,upgrades.status
+upgrades,04 Policies & merchandising,created_at,TEXT,True,datetime('now'),0,False,Record creation timestamp (UTC).,,upgrades.created_at
+upgrades,04 Policies & merchandising,updated_at,TEXT,True,datetime('now'),0,False,Last record modification timestamp (UTC).,,upgrades.updated_at
+user_locations,01 Foundation & access,updated_at,TEXT,True,datetime('now'),0,False,Updated at for Property-specific authorization for non-global users.,,user_locations.updated_at
+user_locations,01 Foundation & access,tenant_id,TEXT,True,,1,False,Owning tenant; mandatory security and relationship scope.,locations(tenant_id;id) | users(tenant_id;id),user_locations.tenant_id
+user_locations,01 Foundation & access,user_id,TEXT,True,,2,False,Reference to users.tenant_id;id; enforced by listed relationship(s).,users(tenant_id;id),user_locations.user_id
+user_locations,01 Foundation & access,location_id,TEXT,True,,3,False,Owning property or optional property scope as declared by nullability.,locations(tenant_id;id),user_locations.location_id
+users,01 Foundation & access,id,TEXT,True,,1,False,Stable internal identifier.,,users.id
+users,01 Foundation & access,tenant_id,TEXT,True,,0,False,Owning tenant; mandatory security and relationship scope.,tenants(id),users.tenant_id
+users,01 Foundation & access,auth_provider,TEXT,True,'cloudflare_access',0,False,External identity provider; no credential storage.,,users.auth_provider
+users,01 Foundation & access,external_subject,TEXT,True,,0,False,Verified external authentication subject.,,users.external_subject
+users,01 Foundation & access,email,TEXT,True,,0,False,Public business contact or admin account identity only; never guest plaintext.,,users.email
+users,01 Foundation & access,display_name,TEXT,False,,0,False,Display name — Administrative identity and tenant role.,,users.display_name
+users,01 Foundation & access,role,TEXT,True,'viewer',0,False,Administrative role/capability classification.,,users.role
+users,01 Foundation & access,status,TEXT,True,'invited',0,False,Lifecycle state as constrained in this table; independent of active/visibility flags.,,users.status
+users,01 Foundation & access,is_global,INTEGER,True,0,0,False,Tenant-wide scope; distinct from automatic room inclusion.,,users.is_global
+users,01 Foundation & access,last_sign_in_at,TEXT,False,,0,False,Last verified administrative sign-in timestamp.,,users.last_sign_in_at
+users,01 Foundation & access,created_at,TEXT,True,datetime('now'),0,False,Record creation timestamp (UTC).,,users.created_at
+users,01 Foundation & access,updated_at,TEXT,True,datetime('now'),0,False,Last record modification timestamp (UTC).,,users.updated_at

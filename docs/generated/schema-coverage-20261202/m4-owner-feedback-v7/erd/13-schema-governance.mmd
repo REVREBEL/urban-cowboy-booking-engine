@@ -1,0 +1,9 @@
+erDiagram
+  sys_schema_fields {
+    TEXT table_name PK
+    TEXT field_name PK
+  }
+  sys_schema_tables {
+    TEXT table_name PK
+  }
+  sys_schema_tables ||--o{ sys_schema_fields : "table_name"

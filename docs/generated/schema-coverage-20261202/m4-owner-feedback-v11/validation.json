@@ -1,0 +1,54 @@
+{
+  "tests": 12,
+  "passed": 12,
+  "results": [
+    {
+      "test": "No users seeded",
+      "result": "pass"
+    },
+    {
+      "test": "Avatar optional",
+      "result": "pass"
+    },
+    {
+      "test": "Same-tenant avatar accepted",
+      "result": "pass"
+    },
+    {
+      "test": "Cross-tenant avatar rejected",
+      "result": "pass"
+    },
+    {
+      "test": "Missing avatar rejected",
+      "result": "pass"
+    },
+    {
+      "test": "Referenced avatar asset cannot be deleted",
+      "result": "pass"
+    },
+    {
+      "test": "Current media version resolves avatar",
+      "result": "pass"
+    },
+    {
+      "test": "Avatar removal preserves user",
+      "result": "pass"
+    },
+    {
+      "test": "System metadata includes avatar",
+      "result": "pass"
+    },
+    {
+      "test": "Integrity",
+      "result": "pass"
+    },
+    {
+      "test": "Foreign keys",
+      "result": "pass"
+    },
+    {
+      "test": "Zero triggers",
+      "result": "pass"
+    }
+  ]
+}

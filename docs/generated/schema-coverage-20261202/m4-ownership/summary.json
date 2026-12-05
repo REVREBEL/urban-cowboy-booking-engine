@@ -1,0 +1,31 @@
+{
+  "index": 375,
+  "table": 98,
+  "view": 10,
+  "trigger": 0,
+  "columns": 959,
+  "foreign_keys": 220,
+  "prior_columns_accounted_for": 954,
+  "removed_tables": [
+    "location_publications",
+    "room_type_publications",
+    "content_item_pointers",
+    "rate_card_configuration",
+    "media_version_files",
+    "room_type_group_buildings"
+  ],
+  "new_metadata_fields": [
+    "buildings.updated_at",
+    "locations.updated_at",
+    "rate_card_themes.created_at",
+    "rate_card_themes.updated_at",
+    "recovery_campaigns.updated_at",
+    "room_type_groups.created_at",
+    "room_type_groups.updated_at",
+    "room_types.updated_at",
+    "rooms.created_at",
+    "rooms.updated_at",
+    "tenants.updated_at"
+  ],
+  "indexes_pruned": 0
+}

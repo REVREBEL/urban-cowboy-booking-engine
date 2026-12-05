@@ -1,0 +1,246 @@
+{
+  "tests": 60,
+  "passed": 60,
+  "results": [
+    {
+      "test": "All system catalogs seeded before tenant creation",
+      "result": "pass"
+    },
+    {
+      "test": "All ten system catalogs omit tenant and row ownership",
+      "result": "pass"
+    },
+    {
+      "test": "Three global policy types",
+      "result": "pass"
+    },
+    {
+      "test": "System settings preloaded",
+      "result": "pass"
+    },
+    {
+      "test": "No tenant override rows created",
+      "result": "pass"
+    },
+    {
+      "test": "All schema tables cataloged",
+      "result": "pass"
+    },
+    {
+      "test": "All schema fields cataloged",
+      "result": "pass"
+    },
+    {
+      "test": "No uncataloged schema fields",
+      "result": "pass"
+    },
+    {
+      "test": "Property settings use the source defaults and permitted scope",
+      "result": "pass"
+    },
+    {
+      "test": "Both properties inherit the standard card layout",
+      "result": "pass"
+    },
+    {
+      "test": "Independent property override: production_layout",
+      "result": "pass"
+    },
+    {
+      "test": "Other tenant retains default: production_layout",
+      "result": "pass"
+    },
+    {
+      "test": "Independent property override: demo_layout",
+      "result": "pass"
+    },
+    {
+      "test": "Other tenant retains default: demo_layout",
+      "result": "pass"
+    },
+    {
+      "test": "Independent property override: enable_demo_engine",
+      "result": "pass"
+    },
+    {
+      "test": "Other tenant retains default: enable_demo_engine",
+      "result": "pass"
+    },
+    {
+      "test": "Independent property override: enable_feature_section",
+      "result": "pass"
+    },
+    {
+      "test": "Other tenant retains default: enable_feature_section",
+      "result": "pass"
+    },
+    {
+      "test": "Independent property override: enable_event_dates_quick_selection",
+      "result": "pass"
+    },
+    {
+      "test": "Other tenant retains default: enable_event_dates_quick_selection",
+      "result": "pass"
+    },
+    {
+      "test": "Layout setting cannot be a Boolean",
+      "result": "pass"
+    },
+    {
+      "test": "Feature section setting requires Boolean JSON",
+      "result": "pass"
+    },
+    {
+      "test": "Both tenants inherit false without overrides",
+      "result": "pass"
+    },
+    {
+      "test": "Default off hides configured cards",
+      "result": "pass"
+    },
+    {
+      "test": "Unknown setting rejected",
+      "result": "pass"
+    },
+    {
+      "test": "Wrong type rejected",
+      "result": "pass"
+    },
+    {
+      "test": "Wrong scope rejected",
+      "result": "pass"
+    },
+    {
+      "test": "Wrong value rejected",
+      "result": "pass"
+    },
+    {
+      "test": "Tenant activation exposes only its cards",
+      "result": "pass"
+    },
+    {
+      "test": "Global setting cannot be overridden by property",
+      "result": "pass"
+    },
+    {
+      "test": "Disabling preserves card rows",
+      "result": "pass"
+    },
+    {
+      "test": "Disabling hides cards",
+      "result": "pass"
+    },
+    {
+      "test": "Disabled setting hides cards",
+      "result": "pass"
+    },
+    {
+      "test": "Location inherits system default without tenant record",
+      "result": "pass"
+    },
+    {
+      "test": "Location inherits tenant override",
+      "result": "pass"
+    },
+    {
+      "test": "Property override takes precedence",
+      "result": "pass"
+    },
+    {
+      "test": "Cross-tenant property override rejected",
+      "result": "pass"
+    },
+    {
+      "test": "Disabled location override falls back to tenant",
+      "result": "pass"
+    },
+    {
+      "test": "Fallback defaults to generic sans-serif",
+      "result": "pass"
+    },
+    {
+      "test": "Approved fallback resolves name and CSS",
+      "result": "pass"
+    },
+    {
+      "test": "Unapproved font fallback rejected",
+      "result": "pass"
+    },
+    {
+      "test": "NULL fallback rejected",
+      "result": "pass"
+    },
+    {
+      "test": "Referenced fallback cannot be removed",
+      "result": "pass"
+    },
+    {
+      "test": "Valid uppercase and lowercase RGB colors accepted",
+      "result": "pass"
+    },
+    {
+      "test": "Reject invalid hex '#ABC'",
+      "result": "pass"
+    },
+    {
+      "test": "Reject invalid hex '#ABCDEF80'",
+      "result": "pass"
+    },
+    {
+      "test": "Reject invalid hex '#GGHHII'",
+      "result": "pass"
+    },
+    {
+      "test": "Reject invalid hex 'ABCDEF'",
+      "result": "pass"
+    },
+    {
+      "test": "Reject invalid hex '#12345 '",
+      "result": "pass"
+    },
+    {
+      "test": "Reject invalid hex '#12#456'",
+      "result": "pass"
+    },
+    {
+      "test": "Reject invalid hex '#123456\\x00x'",
+      "result": "pass"
+    },
+    {
+      "test": "Reject invalid hex None",
+      "result": "pass"
+    },
+    {
+      "test": "Reject invalid hex <memory at 0x10e2f2f80>",
+      "result": "pass"
+    },
+    {
+      "test": "Unexpected sys row flagged by full-table seed audit",
+      "result": "pass"
+    },
+    {
+      "test": "System seed drift detected",
+      "result": "pass"
+    },
+    {
+      "test": "Re-seeding repairs drift without duplicates",
+      "result": "pass"
+    },
+    {
+      "test": "Strict seed gate blocks unresolved tenant seed definitions",
+      "result": "pass"
+    },
+    {
+      "test": "SQLite integrity",
+      "result": "pass"
+    },
+    {
+      "test": "Foreign-key integrity",
+      "result": "pass"
+    },
+    {
+      "test": "Zero triggers",
+      "result": "pass"
+    }
+  ]
+}

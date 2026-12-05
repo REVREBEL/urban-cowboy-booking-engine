@@ -1,0 +1,20 @@
+source_header,canonical_destination
+Name,instagram_posts.name
+Slug,instagram_posts.slug
+Collection ID,Historical source evidence; exact value not present in supplied headers
+Locale ID,Historical source revision cmsLocaleId
+Item ID,instagram_posts.id; preserve historical item identity
+Archived,instagram_posts.status; archive flag takes precedence
+Draft,instagram_posts.status; draft flag otherwise determines draft
+Created On,instagram_posts.created_at
+Updated On,instagram_posts.updated_at
+Published On,instagram_posts.published_at
+Media Type,instagram_posts.media_type; resolve post/reel from observed permalink route; preserve opaque option ID
+Caption,instagram_posts.caption
+Instagram url,instagram_posts.instagram_url
+Image,instagram_posts.image_asset_id; media_assets.id; media_versions.source_url
+Image URL,instagram_posts.image_url
+Shortcode,instagram_posts.shortcode
+Instagram Username,instagram_posts.instagram_username
+Sort,instagram_posts.sort_order
+Caption RIch Text,instagram_posts.caption_rich_text

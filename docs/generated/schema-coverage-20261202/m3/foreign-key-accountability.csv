@@ -1,0 +1,185 @@
+table,fk_id,child_columns,parent_table,parent_columns,on_update,on_delete,scope_review,leading_index
+activities,0,tenant_id,tenants,id,NO ACTION,NO ACTION,owner_derived_or_global,True
+activity_locations,0,tenant_id;location_id,locations,tenant_id;id,NO ACTION,NO ACTION,tenant_scoped,True
+activity_locations,1,tenant_id;activity_id,activities,tenant_id;id,NO ACTION,CASCADE,tenant_scoped,True
+amenities_features,0,tenant_id;icon_id,icons,tenant_id;id,NO ACTION,NO ACTION,tenant_scoped,True
+amenities_features,1,tenant_id;category_id,amenity_feature_categories,tenant_id;id,NO ACTION,NO ACTION,tenant_scoped,False
+amenities_features,2,tenant_id;type_id,amenity_feature_types,tenant_id;id,NO ACTION,NO ACTION,tenant_scoped,False
+amenities_features,3,tenant_id,tenants,id,NO ACTION,NO ACTION,owner_derived_or_global,True
+amenity_feature_categories,0,tenant_id,tenants,id,NO ACTION,NO ACTION,owner_derived_or_global,True
+amenity_feature_locations,0,tenant_id;location_id,locations,tenant_id;id,NO ACTION,NO ACTION,tenant_scoped,True
+amenity_feature_locations,1,tenant_id;amenity_feature_id,amenities_features,tenant_id;id,NO ACTION,CASCADE,tenant_scoped,True
+amenity_feature_types,0,tenant_id,tenants,id,NO ACTION,NO ACTION,owner_derived_or_global,True
+analytics_daily,0,tenant_id,tenants,id,NO ACTION,NO ACTION,owner_derived_or_global,True
+analytics_events,0,tenant_id,tenants,id,NO ACTION,NO ACTION,owner_derived_or_global,False
+app_copy,0,tenant_id;icon_id,icons,tenant_id;id,NO ACTION,NO ACTION,tenant_scoped,True
+app_copy,1,tenant_id;amenities_features_id,amenities_features,tenant_id;id,NO ACTION,NO ACTION,tenant_scoped,False
+app_copy,2,tenant_id,tenants,id,NO ACTION,NO ACTION,owner_derived_or_global,True
+app_settings,0,tenant_id;amenities_features_id,amenities_features,tenant_id;id,NO ACTION,NO ACTION,tenant_scoped,True
+app_settings,1,tenant_id;icon_id,icons,tenant_id;id,NO ACTION,NO ACTION,tenant_scoped,True
+app_settings,2,tenant_id,tenants,id,NO ACTION,NO ACTION,owner_derived_or_global,True
+app_settings_locations,0,tenant_id;location_id,locations,tenant_id;id,NO ACTION,NO ACTION,tenant_scoped,True
+app_settings_locations,1,tenant_id;setting_id,app_settings,tenant_id;id,NO ACTION,CASCADE,tenant_scoped,True
+bed_types,0,tenant_id,tenants,id,NO ACTION,NO ACTION,owner_derived_or_global,True
+buildings,0,tenant_id;image_media_asset_id,media_assets,tenant_id;id,NO ACTION,NO ACTION,tenant_scoped,True
+buildings,1,tenant_id;location_id,locations,tenant_id;id,NO ACTION,NO ACTION,tenant_scoped,True
+buildings,2,tenant_id,tenants,id,NO ACTION,NO ACTION,owner_derived_or_global,True
+cart_abandonments,0,session_id,guest_sessions,id,NO ACTION,NO ACTION,owner_derived_or_global,False
+content_item_pointers,0,content_item_id;working_revision_id,content_revisions,content_item_id;id,NO ACTION,NO ACTION,owner_derived_or_global,True
+content_item_pointers,1,tenant_id;content_item_id,content_items,tenant_id;id,NO ACTION,NO ACTION,tenant_scoped,True
+content_item_pointers,2,tenant_id,tenants,id,NO ACTION,NO ACTION,owner_derived_or_global,True
+content_items,0,id;current_revision_id,content_revisions,content_item_id;id,NO ACTION,NO ACTION,owner_derived_or_global,True
+content_items,1,tenant_id;location_id,locations,tenant_id;id,NO ACTION,NO ACTION,tenant_scoped,True
+content_items,2,tenant_id,tenants,id,NO ACTION,NO ACTION,owner_derived_or_global,True
+content_provenance,0,tenant_id;location_id,locations,tenant_id;id,NO ACTION,NO ACTION,tenant_scoped,True
+content_provenance,1,tenant_id,tenants,id,NO ACTION,NO ACTION,owner_derived_or_global,True
+content_revisions,0,content_item_id,content_items,id,NO ACTION,NO ACTION,owner_derived_or_global,True
+content_section_items,0,tenant_id;location_id;content_item_id;content_kind,content_items,tenant_id;location_id;id;kind,NO ACTION,NO ACTION,tenant_scoped,False
+content_section_items,1,tenant_id;location_id;section_id,content_sections,tenant_id;location_id;id,NO ACTION,NO ACTION,tenant_scoped,True
+content_sections,0,tenant_id;location_id;settings_content_id;settings_kind,content_items,tenant_id;location_id;id;kind,NO ACTION,NO ACTION,tenant_scoped,False
+content_sections,1,tenant_id;location_id,locations,tenant_id;id,NO ACTION,NO ACTION,tenant_scoped,True
+email_captures,0,session_id,guest_sessions,id,NO ACTION,NO ACTION,owner_derived_or_global,False
+event_recurrence_weekdays,0,tenant_id;event_id,events,tenant_id;id,NO ACTION,CASCADE,tenant_scoped,True
+events,0,tenant_id;onsite_location_id;venue_building_id,buildings,tenant_id;location_id;id,NO ACTION,NO ACTION,tenant_scoped,False
+events,1,tenant_id;onsite_location_id;venue_outlet_id,outlets,tenant_id;location_id;id,NO ACTION,NO ACTION,tenant_scoped,False
+events,2,tenant_id;venue_building_id,buildings,tenant_id;id,NO ACTION,NO ACTION,tenant_scoped,True
+events,3,tenant_id;venue_outlet_id,outlets,tenant_id;id,NO ACTION,NO ACTION,tenant_scoped,True
+events,4,tenant_id;location_id,locations,tenant_id;id,NO ACTION,NO ACTION,tenant_scoped,True
+extras,0,tenant_id,tenants,id,NO ACTION,NO ACTION,owner_derived_or_global,True
+guest_sessions,0,tenant_id,tenants,id,NO ACTION,NO ACTION,owner_derived_or_global,False
+icon_links,0,tenant_id;icon_id,icons,tenant_id;id,NO ACTION,CASCADE,tenant_scoped,True
+icon_locations,0,tenant_id;location_id,locations,tenant_id;id,NO ACTION,NO ACTION,tenant_scoped,True
+icon_locations,1,tenant_id;icon_id,icons,tenant_id;id,NO ACTION,CASCADE,tenant_scoped,True
+icons,0,tenant_id,tenants,id,NO ACTION,NO ACTION,owner_derived_or_global,True
+location_extras,0,tenant_id;extra_id,extras,tenant_id;id,NO ACTION,NO ACTION,tenant_scoped,False
+location_extras,1,tenant_id;location_id,locations,tenant_id;id,NO ACTION,NO ACTION,tenant_scoped,True
+location_publications,0,tenant_id;location_id,locations,tenant_id;id,NO ACTION,NO ACTION,tenant_scoped,True
+location_publications,1,tenant_id,tenants,id,NO ACTION,NO ACTION,owner_derived_or_global,True
+locations,0,tenant_id,tenants,id,NO ACTION,NO ACTION,owner_derived_or_global,True
+match_interests,0,tenant_id,tenants,id,NO ACTION,NO ACTION,owner_derived_or_global,True
+media_alias_conflicts,0,tenant_id;media_asset_id,media_assets,tenant_id;id,NO ACTION,NO ACTION,tenant_scoped,True
+media_aliases,0,tenant_id;media_asset_id,media_assets,tenant_id;id,NO ACTION,NO ACTION,tenant_scoped,False
+media_aliases,1,tenant_id,tenants,id,NO ACTION,NO ACTION,owner_derived_or_global,True
+media_assets,0,id;current_version_id,media_versions,media_asset_id;id,NO ACTION,NO ACTION,tenant_check_required,False
+media_assets,1,tenant_id;location_id,locations,tenant_id;id,NO ACTION,NO ACTION,tenant_scoped,True
+media_assets,2,tenant_id,tenants,id,NO ACTION,NO ACTION,owner_derived_or_global,True
+media_placement_flags,0,tenant_id;placement_id,media_placements,tenant_id;id,NO ACTION,NO ACTION,tenant_scoped,False
+media_placements,0,tenant_id;upgrade_id,upgrades,tenant_id;id,NO ACTION,NO ACTION,tenant_scoped,True
+media_placements,1,tenant_id;content_item_id,content_items,tenant_id;id,NO ACTION,NO ACTION,tenant_scoped,True
+media_placements,2,tenant_id;activity_id,activities,tenant_id;id,NO ACTION,NO ACTION,tenant_scoped,True
+media_placements,3,tenant_id;policy_id,policies,tenant_id;id,NO ACTION,NO ACTION,tenant_scoped,True
+media_placements,4,tenant_id;event_id,events,tenant_id;id,NO ACTION,NO ACTION,tenant_scoped,True
+media_placements,5,tenant_id;outlet_id,outlets,tenant_id;id,NO ACTION,NO ACTION,tenant_scoped,True
+media_placements,6,tenant_id;amenity_id,amenities_features,tenant_id;id,NO ACTION,NO ACTION,tenant_scoped,True
+media_placements,7,tenant_id;rate_id,rates,tenant_id;id,NO ACTION,NO ACTION,tenant_scoped,True
+media_placements,8,tenant_id;location_id,locations,tenant_id;id,NO ACTION,NO ACTION,tenant_scoped,True
+media_placements,9,tenant_id;building_id,buildings,tenant_id;id,NO ACTION,NO ACTION,tenant_scoped,True
+media_placements,10,tenant_id;extra_id,extras,tenant_id;id,NO ACTION,NO ACTION,tenant_scoped,True
+media_placements,11,tenant_id;room_type_id,room_types,tenant_id;id,NO ACTION,NO ACTION,tenant_scoped,True
+media_placements,12,tenant_id;media_asset_id,media_assets,tenant_id;id,NO ACTION,NO ACTION,tenant_scoped,True
+media_revisions,0,media_asset_id;to_version_id,media_versions,media_asset_id;id,NO ACTION,NO ACTION,tenant_check_required,True
+media_revisions,1,media_asset_id;from_version_id,media_versions,media_asset_id;id,NO ACTION,NO ACTION,tenant_check_required,True
+media_revisions,2,to_version_id,media_versions,id,NO ACTION,NO ACTION,tenant_check_required,False
+media_revisions,3,from_version_id,media_versions,id,NO ACTION,NO ACTION,tenant_check_required,False
+media_revisions,4,tenant_id;media_asset_id,media_assets,tenant_id;id,NO ACTION,NO ACTION,tenant_scoped,True
+media_revisions,5,tenant_id,tenants,id,NO ACTION,NO ACTION,owner_derived_or_global,True
+media_source_references,0,tenant_id;candidate_media_asset_id,media_assets,tenant_id;id,NO ACTION,NO ACTION,tenant_scoped,True
+media_source_references,1,tenant_id,tenants,id,NO ACTION,NO ACTION,owner_derived_or_global,True
+media_version_files,0,tenant_id;media_asset_id;version_id,media_versions,tenant_id;media_asset_id;id,NO ACTION,NO ACTION,tenant_scoped,True
+media_versions,0,tenant_id;media_asset_id,media_assets,tenant_id;id,NO ACTION,NO ACTION,tenant_scoped,True
+mews_mappings,0,tenant_id;location_id,locations,tenant_id;id,NO ACTION,NO ACTION,tenant_scoped,True
+mews_mappings,1,type,mews_data_collection,id,NO ACTION,NO ACTION,owner_derived_or_global,False
+mews_reference_sync,0,tenant_id;location_id,locations,tenant_id;id,NO ACTION,NO ACTION,tenant_scoped,False
+mews_reference_sync,1,tenant_id,tenants,id,NO ACTION,NO ACTION,owner_derived_or_global,True
+outlet_types,0,tenant_id,tenants,id,NO ACTION,NO ACTION,owner_derived_or_global,True
+outlets,0,tenant_id;image_media_asset_id,media_assets,tenant_id;id,NO ACTION,NO ACTION,tenant_scoped,False
+outlets,1,tenant_id;outlet_type_id,outlet_types,tenant_id;id,NO ACTION,NO ACTION,tenant_scoped,False
+outlets,2,tenant_id;location_id,locations,tenant_id;id,NO ACTION,NO ACTION,tenant_scoped,True
+outlets,3,tenant_id,tenants,id,NO ACTION,NO ACTION,owner_derived_or_global,True
+parity_reports,0,tenant_id,tenants,id,NO ACTION,NO ACTION,owner_derived_or_global,True
+photo_hotspot_deletions,0,tenant_id;media_asset_id;mapping_id,photo_hotspot_mappings,tenant_id;media_asset_id;id,NO ACTION,NO ACTION,tenant_scoped,True
+photo_hotspot_deletions,1,tenant_id;mapping_id,photo_hotspot_mappings,tenant_id;id,NO ACTION,NO ACTION,tenant_scoped,False
+photo_hotspot_deletions,2,tenant_id,tenants,id,NO ACTION,NO ACTION,owner_derived_or_global,True
+photo_hotspot_drafts,0,tenant_id;media_asset_id;mapping_id,photo_hotspot_mappings,tenant_id;media_asset_id;id,NO ACTION,NO ACTION,tenant_scoped,True
+photo_hotspot_drafts,1,tenant_id;mapping_id,photo_hotspot_mappings,tenant_id;id,NO ACTION,NO ACTION,tenant_scoped,False
+photo_hotspot_drafts,2,tenant_id,tenants,id,NO ACTION,NO ACTION,owner_derived_or_global,True
+photo_hotspot_import_queue,0,tenant_id;candidate_media_asset_id,media_assets,tenant_id;id,NO ACTION,NO ACTION,tenant_scoped,True
+photo_hotspot_import_queue,1,tenant_id;amenity_id,amenities_features,tenant_id;id,NO ACTION,NO ACTION,tenant_scoped,False
+photo_hotspot_mapping_revisions,0,media_asset_id;to_version_id,media_versions,media_asset_id;id,NO ACTION,NO ACTION,tenant_check_required,True
+photo_hotspot_mapping_revisions,1,media_asset_id;from_version_id,media_versions,media_asset_id;id,NO ACTION,NO ACTION,tenant_check_required,True
+photo_hotspot_mapping_revisions,2,tenant_id;media_asset_id;mapping_id,photo_hotspot_mappings,tenant_id;media_asset_id;id,NO ACTION,NO ACTION,tenant_scoped,True
+photo_hotspot_mapping_revisions,3,tenant_id;media_asset_id,media_assets,tenant_id;id,NO ACTION,NO ACTION,tenant_scoped,True
+photo_hotspot_mapping_revisions,4,to_version_id,media_versions,id,NO ACTION,NO ACTION,tenant_check_required,False
+photo_hotspot_mapping_revisions,5,from_version_id,media_versions,id,NO ACTION,NO ACTION,tenant_check_required,False
+photo_hotspot_mapping_revisions,6,tenant_id,tenants,id,NO ACTION,NO ACTION,owner_derived_or_global,True
+photo_hotspot_mappings,0,tenant_id;media_asset_id;placement_id,media_placements,tenant_id;media_asset_id;id,NO ACTION,NO ACTION,tenant_scoped,True
+photo_hotspot_mappings,1,tenant_id;duplicate_of,photo_hotspot_mappings,tenant_id;id,NO ACTION,NO ACTION,tenant_scoped,True
+photo_hotspot_mappings,2,media_asset_id;source_version_id,media_versions,media_asset_id;id,NO ACTION,NO ACTION,tenant_check_required,True
+photo_hotspot_mappings,3,tenant_id;amenity_id,amenities_features,tenant_id;id,NO ACTION,NO ACTION,tenant_scoped,True
+photo_hotspot_mappings,4,tenant_id;derived_from,photo_hotspot_mappings,tenant_id;id,NO ACTION,NO ACTION,tenant_scoped,True
+photo_hotspot_mappings,5,source_version_id,media_versions,id,NO ACTION,NO ACTION,tenant_check_required,False
+photo_hotspot_mappings,6,tenant_id;media_asset_id,media_assets,tenant_id;id,NO ACTION,NO ACTION,tenant_scoped,True
+photo_hotspot_mappings,7,tenant_id,tenants,id,NO ACTION,NO ACTION,owner_derived_or_global,True
+policies,0,tenant_id;icon_id,icons,tenant_id;id,NO ACTION,NO ACTION,tenant_scoped,True
+policies,1,tenant_id;type_id,policy_types,tenant_id;id,NO ACTION,NO ACTION,tenant_scoped,True
+policies,2,cancellation_full_forfeit_timeline_id,policy_timeline,id,NO ACTION,NO ACTION,owner_derived_or_global,False
+policies,3,cancellation_penalty_timeline_id,policy_timeline,id,NO ACTION,NO ACTION,owner_derived_or_global,False
+policy_assignments,0,tenant_id;rate_id,rates,tenant_id;id,NO ACTION,NO ACTION,tenant_scoped,True
+policy_assignments,1,tenant_id;room_type_id,room_types,tenant_id;id,NO ACTION,NO ACTION,tenant_scoped,True
+policy_assignments,2,tenant_id;location_id,locations,tenant_id;id,NO ACTION,NO ACTION,tenant_scoped,True
+policy_assignments,3,tenant_id;policy_id;policy_type_id,policies,tenant_id;id;type_id,NO ACTION,NO ACTION,tenant_scoped,True
+policy_availability_locations,0,tenant_id;location_id,locations,tenant_id;id,NO ACTION,NO ACTION,tenant_scoped,True
+policy_availability_locations,1,tenant_id;policy_id,policies,tenant_id;id,NO ACTION,CASCADE,tenant_scoped,True
+policy_types,0,tenant_id,tenants,id,NO ACTION,NO ACTION,owner_derived_or_global,True
+published_snapshots,0,tenant_id,tenants,id,NO ACTION,NO ACTION,owner_derived_or_global,True
+rate_card_configuration,0,tenant_id;theme_id,rate_card_themes,tenant_id;id,NO ACTION,NO ACTION,tenant_scoped,False
+rate_card_configuration,1,tenant_id;rate_id,rates,tenant_id;id,NO ACTION,NO ACTION,tenant_scoped,True
+rate_card_themes,0,tenant_id,tenants,id,NO ACTION,NO ACTION,owner_derived_or_global,True
+rate_geo_targets,0,tenant_id;app_setting_id,app_settings,tenant_id;id,NO ACTION,NO ACTION,tenant_scoped,True
+rate_geo_targets,1,tenant_id,tenants,id,NO ACTION,NO ACTION,owner_derived_or_global,True
+rates,0,tenant_id;location_id,locations,tenant_id;id,NO ACTION,NO ACTION,tenant_scoped,True
+rates,1,tenant_id,tenants,id,NO ACTION,NO ACTION,owner_derived_or_global,True
+recovery_campaigns,0,tenant_id,tenants,id,NO ACTION,NO ACTION,owner_derived_or_global,False
+review_sources,0,tenant_id,tenants,id,NO ACTION,NO ACTION,owner_derived_or_global,True
+room_classes,0,tenant_id,tenants,id,NO ACTION,NO ACTION,owner_derived_or_global,True
+room_components,0,tenant_id;location_id;component_room_id,rooms,tenant_id;location_id;id,NO ACTION,NO ACTION,tenant_scoped,True
+room_components,1,tenant_id;location_id;room_id,rooms,tenant_id;location_id;id,NO ACTION,CASCADE,tenant_scoped,True
+room_match_features,0,tenant_id;room_type_id,room_match_profiles,tenant_id;room_type_id,NO ACTION,CASCADE,tenant_scoped,True
+room_match_interest_scores,0,tenant_id;interest_id,match_interests,tenant_id;id,NO ACTION,NO ACTION,tenant_scoped,False
+room_match_interest_scores,1,tenant_id;room_type_id,room_match_profiles,tenant_id;room_type_id,NO ACTION,CASCADE,tenant_scoped,True
+room_match_party_scores,0,tenant_id;room_type_id,room_match_profiles,tenant_id;room_type_id,NO ACTION,CASCADE,tenant_scoped,True
+room_match_profiles,0,tenant_id;room_type_id,room_types,tenant_id;id,NO ACTION,CASCADE,tenant_scoped,True
+room_type_amenities,0,tenant_id;room_type_id,room_types,tenant_id;id,NO ACTION,NO ACTION,tenant_scoped,True
+room_type_amenities,1,tenant_id;amenity_id,amenities_features,tenant_id;id,NO ACTION,NO ACTION,tenant_scoped,True
+room_type_bed_configurations,0,tenant_id;bed_type_id,bed_types,tenant_id;id,NO ACTION,NO ACTION,tenant_scoped,False
+room_type_bed_configurations,1,tenant_id;room_type_id,room_types,tenant_id;id,NO ACTION,CASCADE,tenant_scoped,True
+room_type_beds,0,tenant_id;bed_type_id,bed_types,tenant_id;id,NO ACTION,NO ACTION,tenant_scoped,True
+room_type_beds,1,tenant_id;room_type_id,room_types,tenant_id;id,NO ACTION,CASCADE,tenant_scoped,True
+room_type_classes,0,tenant_id;room_class_id,room_classes,tenant_id;id,NO ACTION,NO ACTION,tenant_scoped,False
+room_type_classes,1,tenant_id;room_type_id,room_types,tenant_id;id,NO ACTION,CASCADE,tenant_scoped,True
+room_type_group_buildings,0,tenant_id;location_id;building_id,buildings,tenant_id;location_id;id,NO ACTION,NO ACTION,tenant_scoped,False
+room_type_group_buildings,1,tenant_id;location_id;group_id,room_type_groups,tenant_id;location_id;id,NO ACTION,CASCADE,tenant_scoped,True
+room_type_group_memberships,0,tenant_id;location_id;group_id,room_type_groups,tenant_id;location_id;id,NO ACTION,NO ACTION,tenant_scoped,True
+room_type_group_memberships,1,tenant_id;location_id;room_type_id,room_types,tenant_id;location_id;id,NO ACTION,CASCADE,tenant_scoped,True
+room_type_groups,0,tenant_id;location_id,locations,tenant_id;id,NO ACTION,NO ACTION,tenant_scoped,True
+room_type_name_aliases,0,tenant_id;room_type_id,room_types,tenant_id;id,NO ACTION,CASCADE,tenant_scoped,True
+room_type_publications,0,tenant_id;room_type_id,room_types,tenant_id;id,NO ACTION,NO ACTION,tenant_scoped,True
+room_type_publications,1,tenant_id,tenants,id,NO ACTION,NO ACTION,owner_derived_or_global,True
+room_type_reviews,0,tenant_id;room_type_id,room_types,tenant_id;id,NO ACTION,NO ACTION,tenant_scoped,True
+room_type_source_metadata,0,tenant_id;room_type_id,room_types,tenant_id;id,NO ACTION,NO ACTION,tenant_scoped,True
+room_types,0,tenant_id;location_id;building_id,buildings,tenant_id;location_id;id,NO ACTION,NO ACTION,tenant_scoped,True
+room_types,1,tenant_id;location_id,locations,tenant_id;id,NO ACTION,NO ACTION,tenant_scoped,True
+room_types,2,tenant_id,tenants,id,NO ACTION,NO ACTION,owner_derived_or_global,True
+rooms,0,tenant_id;location_id;room_type_id,room_types,tenant_id;location_id;id,NO ACTION,NO ACTION,tenant_scoped,True
+saved_room_matches,0,session_id,guest_sessions,id,NO ACTION,NO ACTION,owner_derived_or_global,False
+schema_fields,0,tenant_id;table_name,schema_tables,tenant_id;table_name,NO ACTION,CASCADE,tenant_scoped,True
+schema_tables,0,tenant_id,tenants,id,NO ACTION,NO ACTION,owner_derived_or_global,True
+snapshot_pointers,0,tenant_id;location_id;collection;previous_version,published_snapshots,tenant_id;location_id;collection;version,NO ACTION,NO ACTION,tenant_scoped,True
+snapshot_pointers,1,tenant_id;location_id;collection;current_version,published_snapshots,tenant_id;location_id;collection;version,NO ACTION,NO ACTION,tenant_scoped,True
+snapshot_pointers,2,tenant_id,tenants,id,NO ACTION,NO ACTION,owner_derived_or_global,True
+upgrades,0,tenant_id;location_id,locations,tenant_id;id,NO ACTION,NO ACTION,tenant_scoped,True
+upgrades,1,tenant_id;media_asset_id,media_assets,tenant_id;id,NO ACTION,NO ACTION,tenant_scoped,True
+upgrades,2,tenant_id,tenants,id,NO ACTION,NO ACTION,owner_derived_or_global,True
+user_locations,0,tenant_id;location_id,locations,tenant_id;id,NO ACTION,NO ACTION,tenant_scoped,True
+user_locations,1,tenant_id;user_id,users,tenant_id;id,NO ACTION,CASCADE,tenant_scoped,True
+users,0,tenant_id,tenants,id,NO ACTION,NO ACTION,owner_derived_or_global,True

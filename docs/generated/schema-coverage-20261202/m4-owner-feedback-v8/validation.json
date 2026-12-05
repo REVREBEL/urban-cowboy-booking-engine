@@ -1,0 +1,166 @@
+{
+  "tests": 40,
+  "passed": 40,
+  "results": [
+    {
+      "test": "Complete system catalogs seeded",
+      "result": "pass"
+    },
+    {
+      "test": "Five global keys",
+      "result": "pass"
+    },
+    {
+      "test": "Four location keys",
+      "result": "pass"
+    },
+    {
+      "test": "Duplicate visual rate card removed",
+      "result": "pass"
+    },
+    {
+      "test": "Incorrect scope rejected: amenities_features.new_icon_global_default",
+      "result": "pass"
+    },
+    {
+      "test": "Global property override rejected: amenities_features.new_icon_global_default",
+      "result": "pass"
+    },
+    {
+      "test": "Effective scope: amenities_features.new_icon_global_default",
+      "result": "pass"
+    },
+    {
+      "test": "Incorrect scope rejected: booking.configurable_rate_cards",
+      "result": "pass"
+    },
+    {
+      "test": "Global property override rejected: booking.configurable_rate_cards",
+      "result": "pass"
+    },
+    {
+      "test": "Effective scope: booking.configurable_rate_cards",
+      "result": "pass"
+    },
+    {
+      "test": "Incorrect scope rejected: booking.demo_layout",
+      "result": "pass"
+    },
+    {
+      "test": "Global property override rejected: booking.demo_layout",
+      "result": "pass"
+    },
+    {
+      "test": "Effective scope: booking.demo_layout",
+      "result": "pass"
+    },
+    {
+      "test": "Incorrect scope rejected: booking.enable_demo_engine",
+      "result": "pass"
+    },
+    {
+      "test": "Effective scope: booking.enable_demo_engine",
+      "result": "pass"
+    },
+    {
+      "test": "Incorrect scope rejected: booking.enable_event_dates_quick_selection",
+      "result": "pass"
+    },
+    {
+      "test": "Effective scope: booking.enable_event_dates_quick_selection",
+      "result": "pass"
+    },
+    {
+      "test": "Incorrect scope rejected: booking.enable_feature_section",
+      "result": "pass"
+    },
+    {
+      "test": "Global property override rejected: booking.enable_feature_section",
+      "result": "pass"
+    },
+    {
+      "test": "Effective scope: booking.enable_feature_section",
+      "result": "pass"
+    },
+    {
+      "test": "Incorrect scope rejected: booking.member_rates",
+      "result": "pass"
+    },
+    {
+      "test": "Effective scope: booking.member_rates",
+      "result": "pass"
+    },
+    {
+      "test": "Incorrect scope rejected: booking.production_layout",
+      "result": "pass"
+    },
+    {
+      "test": "Global property override rejected: booking.production_layout",
+      "result": "pass"
+    },
+    {
+      "test": "Effective scope: booking.production_layout",
+      "result": "pass"
+    },
+    {
+      "test": "Incorrect scope rejected: booking.rate_geo_targeting",
+      "result": "pass"
+    },
+    {
+      "test": "Effective scope: booking.rate_geo_targeting",
+      "result": "pass"
+    },
+    {
+      "test": "Retired key cannot be customized",
+      "result": "pass"
+    },
+    {
+      "test": "Font sources and uploaded paths remain distinct",
+      "result": "pass"
+    },
+    {
+      "test": "Invalid upload path rejected: ''",
+      "result": "pass"
+    },
+    {
+      "test": "Invalid upload path rejected: '  '",
+      "result": "pass"
+    },
+    {
+      "test": "Invalid upload path rejected: 'fonts/a/x\\x00.woff2'",
+      "result": "pass"
+    },
+    {
+      "test": "Invalid upload path rejected: <memory at 0x10bdc3280>",
+      "result": "pass"
+    },
+    {
+      "test": "Fallback font validation retained",
+      "result": "pass"
+    },
+    {
+      "test": "Uploaded path reflected in system metadata",
+      "result": "pass"
+    },
+    {
+      "test": "Policy and feature definitions retained",
+      "result": "pass"
+    },
+    {
+      "test": "Integrity",
+      "result": "pass"
+    },
+    {
+      "test": "Foreign keys",
+      "result": "pass"
+    },
+    {
+      "test": "No triggers",
+      "result": "pass"
+    },
+    {
+      "test": "System seed audit retained after overrides",
+      "result": "pass"
+    }
+  ]
+}

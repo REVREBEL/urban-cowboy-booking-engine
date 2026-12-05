@@ -1,0 +1,7 @@
+{
+  "original_d1_columns_accounted_for": 718,
+  "original_d1_tables": 79,
+  "source_fields_accounted_for": 322,
+  "source_target_paths_validated": true,
+  "target_value_parity": "not applicable: empty schema review, M5 pending"
+}

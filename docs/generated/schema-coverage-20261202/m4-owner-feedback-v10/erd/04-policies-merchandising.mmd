@@ -1,0 +1,177 @@
+erDiagram
+  extras {
+    TEXT id PK
+    TEXT tenant_id FK
+    TEXT icon_media_asset_id FK
+  }
+  icons {
+    TEXT id PK
+    TEXT tenant_id FK
+  }
+  location_extras {
+    TEXT tenant_id PK
+    TEXT location_id PK
+    TEXT extra_id PK
+  }
+  locations {
+    TEXT id PK
+    TEXT tenant_id FK
+  }
+  media_assets {
+    TEXT id PK
+    TEXT tenant_id FK
+    TEXT location_id FK
+    TEXT current_version_id FK
+  }
+  policies {
+    TEXT id PK
+    TEXT tenant_id FK
+    TEXT type_id FK
+    TEXT icon_id FK
+    TEXT cancellation_penalty_timeline_id FK
+    TEXT cancellation_full_forfeit_timeline_id FK
+  }
+  policy_assignments {
+    TEXT id PK
+    TEXT tenant_id FK
+    TEXT policy_id FK
+    TEXT policy_type_id FK
+    TEXT location_id FK
+    TEXT room_type_id FK
+    TEXT rate_id FK
+  }
+  policy_availability_locations {
+    TEXT tenant_id PK
+    TEXT policy_id PK
+    TEXT location_id PK
+  }
+  rate_cards {
+    TEXT tenant_id PK
+    TEXT rate_id PK
+    TEXT theme_id FK
+    TEXT desktop_overlay_position_code FK
+    TEXT mobile_overlay_position_code FK
+  }
+  rates {
+    TEXT id PK
+    TEXT tenant_id FK
+    TEXT location_id FK
+  }
+  ref_colors {
+    TEXT tenant_id PK
+    TEXT code PK
+  }
+  ref_font_pairs {
+    TEXT tenant_id PK
+    TEXT code PK
+    TEXT primary_font_code FK
+    TEXT secondary_font_code FK
+  }
+  ref_fonts {
+    TEXT tenant_id PK
+    TEXT code PK
+    TEXT fallback_font_code FK
+  }
+  ref_geo_rule_regions {
+    TEXT tenant_id PK
+    TEXT rate_id PK
+    TEXT region_id PK
+    TEXT mode FK
+  }
+  ref_geo_rules {
+    TEXT tenant_id PK
+    TEXT rate_id PK
+  }
+  ref_themes {
+    TEXT code PK
+    TEXT tenant_id PK
+    TEXT button_color_code FK
+    TEXT text_color_code FK
+    TEXT font_pair_code FK
+    TEXT accent_color_code FK
+    TEXT button_style_code FK
+    TEXT border_style_code FK
+  }
+  room_types {
+    TEXT room_type_group_id FK
+    TEXT room_class_id FK
+    TEXT bed_configuration_id FK
+    TEXT id PK
+    TEXT tenant_id FK
+    TEXT location_id FK
+    TEXT building_id FK
+  }
+  sys_border_styles {
+    TEXT code PK
+  }
+  sys_button_styles {
+    TEXT code PK
+  }
+  sys_geo_regions {
+    TEXT code PK
+  }
+  sys_overlay_positions {
+    TEXT code PK
+  }
+  sys_policy_types {
+    TEXT code PK
+  }
+  sys_time_units {
+    TEXT code PK
+  }
+  sys_websafe_fonts {
+    TEXT code PK
+  }
+  tenants {
+    TEXT id PK
+  }
+  upgrades {
+    TEXT id PK
+    TEXT tenant_id FK
+    TEXT location_id FK
+    TEXT media_asset_id FK
+  }
+  media_assets |o--o{ extras : "tenant_id,icon_media_asset_id"
+  tenants ||--o{ extras : "tenant_id"
+  tenants ||--o{ icons : "tenant_id"
+  extras ||--o{ location_extras : "tenant_id,extra_id"
+  locations ||--o{ location_extras : "tenant_id,location_id"
+  tenants ||--o{ locations : "tenant_id"
+  locations |o--o{ media_assets : "tenant_id,location_id"
+  tenants ||--o{ media_assets : "tenant_id"
+  icons |o--o{ policies : "tenant_id,icon_id"
+  sys_policy_types ||--o{ policies : "type_id"
+  sys_time_units |o--o{ policies : "cancellation_full_forfeit_timeline_id"
+  sys_time_units |o--o{ policies : "cancellation_penalty_timeline_id"
+  rates |o--o{ policy_assignments : "tenant_id,rate_id"
+  room_types |o--o{ policy_assignments : "tenant_id,room_type_id"
+  locations |o--o{ policy_assignments : "tenant_id,location_id"
+  policies ||--o{ policy_assignments : "tenant_id,policy_id,policy_type_id"
+  locations ||--o{ policy_availability_locations : "tenant_id,location_id"
+  policies ||--o{ policy_availability_locations : "tenant_id,policy_id"
+  sys_overlay_positions ||--o{ rate_cards : "mobile_overlay_position_code"
+  sys_overlay_positions ||--o{ rate_cards : "desktop_overlay_position_code"
+  ref_themes |o--o{ rate_cards : "tenant_id,theme_id"
+  rates ||--o| rate_cards : "tenant_id,rate_id"
+  locations |o--o{ rates : "tenant_id,location_id"
+  tenants ||--o{ rates : "tenant_id"
+  tenants ||--o{ ref_colors : "tenant_id"
+  ref_fonts ||--o{ ref_font_pairs : "tenant_id,secondary_font_code"
+  ref_fonts ||--o{ ref_font_pairs : "tenant_id,primary_font_code"
+  sys_websafe_fonts ||--o{ ref_fonts : "fallback_font_code"
+  tenants ||--o{ ref_fonts : "tenant_id"
+  ref_geo_rules ||--o{ ref_geo_rule_regions : "tenant_id,rate_id,mode"
+  sys_geo_regions ||--o{ ref_geo_rule_regions : "region_id"
+  rates ||--o| ref_geo_rules : "tenant_id,rate_id"
+  ref_font_pairs |o--o{ ref_themes : "tenant_id,font_pair_code"
+  ref_colors |o--o{ ref_themes : "tenant_id,accent_color_code"
+  ref_colors |o--o{ ref_themes : "tenant_id,text_color_code"
+  ref_colors |o--o{ ref_themes : "tenant_id,button_color_code"
+  tenants ||--o{ ref_themes : "tenant_id"
+  sys_border_styles ||--o{ ref_themes : "border_style_code"
+  sys_button_styles ||--o{ ref_themes : "button_style_code"
+  locations ||--o{ room_types : "tenant_id,location_id"
+  tenants ||--o{ room_types : "tenant_id"
+  locations |o--o{ upgrades : "tenant_id,location_id"
+  media_assets |o--o{ upgrades : "tenant_id,media_asset_id"
+  tenants ||--o{ upgrades : "tenant_id"

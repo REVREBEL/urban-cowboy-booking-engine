@@ -1,0 +1,154 @@
+{
+  "tests": 37,
+  "passed": 37,
+  "results": [
+    {
+      "test": "System catalog seeded",
+      "result": "pass"
+    },
+    {
+      "test": "Accept '#ABCDEF'",
+      "result": "pass"
+    },
+    {
+      "test": "Accept '#FFFFFF'",
+      "result": "pass"
+    },
+    {
+      "test": "Accept '#000000'",
+      "result": "pass"
+    },
+    {
+      "test": "Accept '#123456'",
+      "result": "pass"
+    },
+    {
+      "test": "Accept '#00A9F1'",
+      "result": "pass"
+    },
+    {
+      "test": "Reject insert '#abcdef'",
+      "result": "pass"
+    },
+    {
+      "test": "Reject update '#abcdef'",
+      "result": "pass"
+    },
+    {
+      "test": "Reject insert '#AbCDEF'",
+      "result": "pass"
+    },
+    {
+      "test": "Reject update '#AbCDEF'",
+      "result": "pass"
+    },
+    {
+      "test": "Reject insert '#12345a'",
+      "result": "pass"
+    },
+    {
+      "test": "Reject update '#12345a'",
+      "result": "pass"
+    },
+    {
+      "test": "Reject insert 'ABCDEF'",
+      "result": "pass"
+    },
+    {
+      "test": "Reject update 'ABCDEF'",
+      "result": "pass"
+    },
+    {
+      "test": "Reject insert '#ABC'",
+      "result": "pass"
+    },
+    {
+      "test": "Reject update '#ABC'",
+      "result": "pass"
+    },
+    {
+      "test": "Reject insert '#ABCDE'",
+      "result": "pass"
+    },
+    {
+      "test": "Reject update '#ABCDE'",
+      "result": "pass"
+    },
+    {
+      "test": "Reject insert '#ABCDEF00'",
+      "result": "pass"
+    },
+    {
+      "test": "Reject update '#ABCDEF00'",
+      "result": "pass"
+    },
+    {
+      "test": "Reject insert '#ABCDEG'",
+      "result": "pass"
+    },
+    {
+      "test": "Reject update '#ABCDEG'",
+      "result": "pass"
+    },
+    {
+      "test": "Reject insert '#ABCDEF '",
+      "result": "pass"
+    },
+    {
+      "test": "Reject update '#ABCDEF '",
+      "result": "pass"
+    },
+    {
+      "test": "Reject insert ' #ABCDEF'",
+      "result": "pass"
+    },
+    {
+      "test": "Reject update ' #ABCDEF'",
+      "result": "pass"
+    },
+    {
+      "test": "Reject insert '#ABCDEF\\x00'",
+      "result": "pass"
+    },
+    {
+      "test": "Reject update '#ABCDEF\\x00'",
+      "result": "pass"
+    },
+    {
+      "test": "Reject insert ''",
+      "result": "pass"
+    },
+    {
+      "test": "Reject update ''",
+      "result": "pass"
+    },
+    {
+      "test": "Reject insert None",
+      "result": "pass"
+    },
+    {
+      "test": "Reject update None",
+      "result": "pass"
+    },
+    {
+      "test": "Reject insert <memory at 0x10855e980>",
+      "result": "pass"
+    },
+    {
+      "test": "Reject update <memory at 0x10855e980>",
+      "result": "pass"
+    },
+    {
+      "test": "Rejected updates preserve stored value",
+      "result": "pass"
+    },
+    {
+      "test": "SQLite integrity and foreign keys",
+      "result": "pass"
+    },
+    {
+      "test": "System seed audit",
+      "result": "pass"
+    }
+  ]
+}

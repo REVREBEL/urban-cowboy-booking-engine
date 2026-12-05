@@ -1,0 +1,223 @@
+{
+  "tests": 43,
+  "passed": 43,
+  "integrity_check": "pass",
+  "foreign_key_check": "pass",
+  "schema_replay": "pass",
+  "catalog": {
+    "index": 268,
+    "table": 94,
+    "trigger": 116,
+    "view": 1,
+    "columns": 869,
+    "foreign_keys": 184
+  },
+  "results": [
+    {
+      "test": "Same-tenant amenity assignment",
+      "outcome": "pass"
+    },
+    {
+      "test": "Cross-tenant building location",
+      "outcome": "pass",
+      "rejection": "FOREIGN KEY constraint failed"
+    },
+    {
+      "test": "Cross-tenant room building",
+      "outcome": "pass",
+      "rejection": "FOREIGN KEY constraint failed"
+    },
+    {
+      "test": "Cross-tenant room amenity",
+      "outcome": "pass",
+      "rejection": "amenity_not_available_for_room"
+    },
+    {
+      "test": "Cannot move referenced room to another tenant",
+      "outcome": "pass",
+      "rejection": "FOREIGN KEY constraint failed"
+    },
+    {
+      "test": "Owned revision pointer",
+      "outcome": "pass"
+    },
+    {
+      "test": "Cross-content revision pointer",
+      "outcome": "pass",
+      "rejection": "FOREIGN KEY constraint failed"
+    },
+    {
+      "test": "Cross-content published revision",
+      "outcome": "pass",
+      "rejection": "FOREIGN KEY constraint failed"
+    },
+    {
+      "test": "Referenced content revision cannot be reparented",
+      "outcome": "pass",
+      "rejection": "UNIQUE constraint failed: content_revisions.content_item_id, content_revisions.revision"
+    },
+    {
+      "test": "Cannot delete pointed-to content revision",
+      "outcome": "pass",
+      "rejection": "FOREIGN KEY constraint failed"
+    },
+    {
+      "test": "Malformed revision JSON",
+      "outcome": "pass",
+      "rejection": "CHECK constraint failed: json_valid(payload_json)"
+    },
+    {
+      "test": "Typed placement in same tenant",
+      "outcome": "pass"
+    },
+    {
+      "test": "Cross-tenant typed placement",
+      "outcome": "pass",
+      "rejection": "FOREIGN KEY constraint failed"
+    },
+    {
+      "test": "Placement cannot have multiple typed targets",
+      "outcome": "pass",
+      "rejection": "CHECK constraint failed: (room_type_id IS NOT NULL)+(extra_id IS NOT NULL)+(building_id IS NOT NULL)+(location_id IS NOT NULL)+(rate_id IS NOT NULL)+(amenity_id IS NOT NULL)+(outlet_id IS NOT NULL)+(event_id IS NOT NULL)+(policy_id IS NOT NULL)+(activity_id IS NOT NULL)+(content_item_id IS NOT NULL)+(upgrade_id IS NOT NULL)=1"
+    },
+    {
+      "test": "Placement requires a target",
+      "outcome": "pass",
+      "rejection": "CHECK constraint failed: (room_type_id IS NOT NULL)+(extra_id IS NOT NULL)+(building_id IS NOT NULL)+(location_id IS NOT NULL)+(rate_id IS NOT NULL)+(amenity_id IS NOT NULL)+(outlet_id IS NOT NULL)+(event_id IS NOT NULL)+(policy_id IS NOT NULL)+(activity_id IS NOT NULL)+(content_item_id IS NOT NULL)+(upgrade_id IS NOT NULL)=1"
+    },
+    {
+      "test": "Cross-asset current media version",
+      "outcome": "pass",
+      "rejection": "FOREIGN KEY constraint failed"
+    },
+    {
+      "test": "Cross-tenant media version",
+      "outcome": "pass",
+      "rejection": "FOREIGN KEY constraint failed"
+    },
+    {
+      "test": "Cross-asset file facts",
+      "outcome": "pass",
+      "rejection": "FOREIGN KEY constraint failed"
+    },
+    {
+      "test": "Verified same-asset version facts",
+      "outcome": "pass"
+    },
+    {
+      "test": "Media master tenant immutable",
+      "outcome": "pass",
+      "rejection": "media_tenant_immutable"
+    },
+    {
+      "test": "Valid same-asset hotspot",
+      "outcome": "pass"
+    },
+    {
+      "test": "Cross-asset hotspot version",
+      "outcome": "pass",
+      "rejection": "invalid_hotspot_relationship"
+    },
+    {
+      "test": "Cross-tenant hotspot amenity",
+      "outcome": "pass",
+      "rejection": "invalid_hotspot_relationship"
+    },
+    {
+      "test": "Hotspot draft asset must match mapping",
+      "outcome": "pass",
+      "rejection": "FOREIGN KEY constraint failed"
+    },
+    {
+      "test": "Hotspot revision version must match asset",
+      "outcome": "pass",
+      "rejection": "FOREIGN KEY constraint failed"
+    },
+    {
+      "test": "Unresolved alias cannot become canonical",
+      "outcome": "pass",
+      "rejection": "unresolved_media_alias_conflict"
+    },
+    {
+      "test": "Tenant-wide snapshot",
+      "outcome": "pass"
+    },
+    {
+      "test": "Pointer to same-scope snapshot",
+      "outcome": "pass"
+    },
+    {
+      "test": "Pointer cannot select missing version",
+      "outcome": "pass",
+      "rejection": "FOREIGN KEY constraint failed"
+    },
+    {
+      "test": "Cannot delete referenced snapshot",
+      "outcome": "pass",
+      "rejection": "FOREIGN KEY constraint failed"
+    },
+    {
+      "test": "Snapshot location must belong to tenant",
+      "outcome": "pass",
+      "rejection": "invalid_snapshot_location"
+    },
+    {
+      "test": "Typed room policy in allowed property",
+      "outcome": "pass"
+    },
+    {
+      "test": "Policy type cannot change through assignment",
+      "outcome": "pass",
+      "rejection": "FOREIGN KEY constraint failed"
+    },
+    {
+      "test": "Location-scoped policy cannot be global",
+      "outcome": "pass",
+      "rejection": "policy_assignment_outside_location_scope"
+    },
+    {
+      "test": "Cross-tenant policy target",
+      "outcome": "pass",
+      "rejection": "policy_assignment_outside_location_scope"
+    },
+    {
+      "test": "Same-tenant policy outside assigned property",
+      "outcome": "pass",
+      "rejection": "policy_assignment_outside_location_scope"
+    },
+    {
+      "test": "Cannot disable assigned policy availability",
+      "outcome": "pass",
+      "rejection": "policy_availability_in_use"
+    },
+    {
+      "test": "Cannot delete assigned policy availability",
+      "outcome": "pass",
+      "rejection": "policy_availability_in_use"
+    },
+    {
+      "test": "Onsite venue belongs to event property",
+      "outcome": "pass"
+    },
+    {
+      "test": "Onsite venue cannot belong to another tenant",
+      "outcome": "pass",
+      "rejection": "FOREIGN KEY constraint failed"
+    },
+    {
+      "test": "Onsite venue cannot belong to another property",
+      "outcome": "pass",
+      "rejection": "FOREIGN KEY constraint failed"
+    },
+    {
+      "test": "One-time event cannot acquire weekdays",
+      "outcome": "pass",
+      "rejection": "one_time_event_has_no_weekdays"
+    },
+    {
+      "test": "Invalid event recurrence end",
+      "outcome": "pass",
+      "rejection": "CHECK constraint failed: recurrence_end_at IS NULL OR (julianday(recurrence_end_at) IS NOT NULL AND julianday(recurrence_end_at)>=julianday(starts_at))"
+    }
+  ]
+}

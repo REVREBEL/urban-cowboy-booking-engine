@@ -1,0 +1,28 @@
+{
+  "source_date": "2026-12-02",
+  "counts": {
+    "amenity_type": 72,
+    "amenity_category": 75,
+    "slug": 76,
+    "image_name": 72,
+    "image_path": 72,
+    "property_assignments": 76,
+    "benefit_headline": 34,
+    "benefit_body": 34,
+    "bed_configurations": 18,
+    "outlet_type_options": 10,
+    "theme_values": 31,
+    "overlay_values": 16,
+    "rate_order": 6,
+    "media_references": 423,
+    "media_alias_matched": 215,
+    "hotspots": 238,
+    "hotspots_matched": 177
+  },
+  "decisions": {
+    "amenity_global": "Source global-amenity is automatic inclusion, not tenant scope. Preserve unknown blanks, use 75 explicit location references and the existing room relationships for the one missing location.",
+    "legacy_amenity_types": "Three Policy and one Activity records remain unclassified pending separation. Do not infer eligibility from contradictory Webflow policy assignments.",
+    "bed_configuration": "Labels from live source; quantities and physical inventory remain unresolved.",
+    "media": "Exact alias matches are candidate identities, not verified geometry; no active hotspots imported. Instagram source query strings omitted from the versioned migration; original raw source retained locally."
+  }
+}

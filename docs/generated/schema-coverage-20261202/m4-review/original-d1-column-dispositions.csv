@@ -1,0 +1,719 @@
+original_table,original_column,disposition,proposed_destination
+amenities_features,active,retain/modify,amenities_features.active
+amenities_features,benefit_body,retain/modify,amenities_features.benefit_body
+amenities_features,benefit_headline,retain/modify,amenities_features.benefit_headline
+amenities_features,category_id,retain/modify,amenities_features.category_id
+amenities_features,created_at,retain/modify,amenities_features.created_at
+amenities_features,icon_id,retain/modify,amenities_features.icon_id
+amenities_features,id,retain/modify,amenities_features.id
+amenities_features,image_name,retain/modify,amenities_features.image_name
+amenities_features,image_path,retain/modify,amenities_features.image_path
+amenities_features,is_global,retain/modify,amenities_features.is_global
+amenities_features,long_description,retain/modify,amenities_features.long_description
+amenities_features,name,retain/modify,amenities_features.name
+amenities_features,short_description,retain/modify,amenities_features.short_description
+amenities_features,short_name,retain/modify,amenities_features.short_name
+amenities_features,slug,retain/modify,amenities_features.slug
+amenities_features,sort_order,retain/modify,amenities_features.sort_order
+amenities_features,tenant_id,retain/modify,amenities_features.tenant_id
+amenities_features,type_id,retain/modify,amenities_features.type_id
+amenities_features,updated_at,retain/modify,amenities_features.updated_at
+amenity_feature_categories,active,retain/modify,amenity_feature_categories.active
+amenity_feature_categories,description,retain/modify,amenity_feature_categories.description
+amenity_feature_categories,id,retain/modify,amenity_feature_categories.id
+amenity_feature_categories,name,retain/modify,amenity_feature_categories.name
+amenity_feature_categories,sort_order,retain/modify,amenity_feature_categories.sort_order
+amenity_feature_categories,tenant_id,retain/modify,amenity_feature_categories.tenant_id
+amenity_feature_locations,amenity_feature_id,retain/modify,amenity_feature_locations.amenity_feature_id
+amenity_feature_locations,enabled,retain/modify,amenity_feature_locations.enabled
+amenity_feature_locations,location_id,retain/modify,amenity_feature_locations.location_id
+amenity_feature_locations,overrides_json,retain/modify,amenity_feature_locations.overrides_json
+amenity_feature_locations,tenant_id,retain/modify,amenity_feature_locations.tenant_id
+amenity_feature_types,active,retain/modify,amenity_feature_types.active
+amenity_feature_types,examples,retain/modify,amenity_feature_types.examples
+amenity_feature_types,help_description,retain/modify,amenity_feature_types.help_description
+amenity_feature_types,id,retain/modify,amenity_feature_types.id
+amenity_feature_types,name,retain/modify,amenity_feature_types.name
+amenity_feature_types,sort_order,retain/modify,amenity_feature_types.sort_order
+amenity_feature_types,tenant_id,retain/modify,amenity_feature_types.tenant_id
+amenity_registry_assertions,valid,retire,Transactional scratch table; use actual constraints and atomic guarded writes.
+amenity_registry_revisions,id,replace,amenity_registry_revisions.tenant_id; one revision counter per tenant.
+amenity_registry_revisions,revision,retain/modify,amenity_registry_revisions.revision
+analytics_daily,day,retain/modify,analytics_daily.day
+analytics_daily,id,replace,"Composite primary key tenant_id,location_id,day,metric,currency."
+analytics_daily,location_id,retain/modify,analytics_daily.location_id
+analytics_daily,metric,retain/modify,analytics_daily.metric
+analytics_daily,tenant_id,retain/modify,analytics_daily.tenant_id
+analytics_daily,value,retain/modify,analytics_daily.value
+analytics_events,created_at,replace,analytics_events.occurred_at;analytics_events.received_at
+analytics_events,event_type,retain/modify,analytics_events.event_type
+analytics_events,id,retain/modify,analytics_events.id
+analytics_events,location_id,retain/modify,analytics_events.location_id
+analytics_events,payload_json,retire,Whitelisted typed analytics event fields; raw PII/tracking payload prohibited.
+analytics_events,session_id,retain/modify,analytics_events.session_id
+analytics_events,tenant_id,retain/modify,analytics_events.tenant_id
+app_copy,amenities_features_id,retain/modify,app_copy.amenities_features_id
+app_copy,amenities_features_name,derive,Join amenities_features.name through amenities_features_id.
+app_copy,copy_key,retain/modify,app_copy.copy_key
+app_copy,created_at,retain/modify,app_copy.created_at
+app_copy,custom_text,retain/modify,app_copy.custom_text
+app_copy,default_text,retain/modify,app_copy.default_text
+app_copy,description,retain/modify,app_copy.description
+app_copy,group_name,retain/modify,app_copy.group_name
+app_copy,icon_id,retain/modify,app_copy.icon_id
+app_copy,id,retain/modify,app_copy.id
+app_copy,portal_name,retain/modify,app_copy.portal_name
+app_copy,tenant_id,retain/modify,app_copy.tenant_id
+app_copy,updated_at,retain/modify,app_copy.updated_at
+app_settings,amenities_features_id,retain/modify,app_settings.amenities_features_id
+app_settings,amenities_features_name,derive,Join amenities_features.name through amenities_features_id.
+app_settings,created_at,retain/modify,app_settings.created_at
+app_settings,default_value,retain/modify,app_settings.default_value
+app_settings,description,retain/modify,app_settings.description
+app_settings,enabled,retain/modify,app_settings.enabled
+app_settings,group_name,retain/modify,app_settings.group_name
+app_settings,icon_id,retain/modify,app_settings.icon_id
+app_settings,id,retain/modify,app_settings.id
+app_settings,is_global,retain/modify,app_settings.is_global
+app_settings,portal_name,retain/modify,app_settings.portal_name
+app_settings,setting_key,retain/modify,app_settings.setting_key
+app_settings,target_id,replace,rate_geo_rules.rate_id for per-rate rules; setting key for tenant setting identity.
+app_settings,target_table,replace,Named tenant settings and typed per-rate geographic rules; no polymorphic target.
+app_settings,tenant_id,retain/modify,app_settings.tenant_id
+app_settings,updated_at,retain/modify,app_settings.updated_at
+app_settings,value,retain/modify,app_settings.value
+app_settings,value_type,retain/modify,app_settings.value_type
+app_settings_locations,location_id,retain/modify,app_settings_locations.location_id
+app_settings_locations,setting_id,retain/modify,app_settings_locations.setting_id
+app_settings_locations,tenant_id,retain/modify,app_settings_locations.tenant_id
+audit_logs,action,retain/modify,audit_logs.action
+audit_logs,actor,retain/modify,audit_logs.actor
+audit_logs,created_at,retain/modify,audit_logs.created_at
+audit_logs,id,retain/modify,audit_logs.id
+audit_logs,metadata_json,retain/modify,audit_logs.metadata_json
+audit_logs,target_id,retain/modify,audit_logs.target_id
+audit_logs,target_type,retain/modify,audit_logs.target_type
+audit_logs,tenant_id,retain/modify,audit_logs.tenant_id
+bed_types,active,retain/modify,bed_types.active
+bed_types,created_at,retain/modify,bed_types.created_at
+bed_types,description,retain/modify,bed_types.description
+bed_types,id,retain/modify,bed_types.id
+bed_types,name,retain/modify,bed_types.name
+bed_types,sort_order,retain/modify,bed_types.sort_order
+bed_types,source_id,retain/modify,bed_types.source_id
+bed_types,source_system,retain/modify,bed_types.source_system
+bed_types,tenant_id,retain/modify,bed_types.tenant_id
+bed_types,updated_at,retain/modify,bed_types.updated_at
+buildings,created_at,retain/modify,buildings.created_at
+buildings,feature_benefits,retain/modify,buildings.feature_benefits
+buildings,id,retain/modify,buildings.id
+buildings,image_media_asset_id,retain/modify,buildings.image_media_asset_id
+buildings,location_id,retain/modify,buildings.location_id
+buildings,long_description,retain/modify,buildings.long_description
+buildings,name,retain/modify,buildings.name
+buildings,short_description,retain/modify,buildings.short_description
+buildings,slug,retain/modify,buildings.slug
+buildings,sort_order,retain/modify,buildings.sort_order
+buildings,status,retain/modify,buildings.status
+buildings,subheadline,retain/modify,buildings.subheadline
+buildings,tenant_id,retain/modify,buildings.tenant_id
+cart_abandonments,created_at,replace,booking_carts; booking_reservation_links; analytics_events/daily. No legacy rows. Recovered value becomes observed conversion reporting.
+cart_abandonments,id,replace,booking_carts; booking_reservation_links; analytics_events/daily. No legacy rows. Recovered value becomes observed conversion reporting.
+cart_abandonments,recovered_value,replace,booking_carts; booking_reservation_links; analytics_events/daily. No legacy rows. Recovered value becomes observed conversion reporting.
+cart_abandonments,reservation_id,replace,booking_carts; booking_reservation_links; analytics_events/daily. No legacy rows. Recovered value becomes observed conversion reporting.
+cart_abandonments,session_id,replace,booking_carts; booking_reservation_links; analytics_events/daily. No legacy rows. Recovered value becomes observed conversion reporting.
+cart_abandonments,status,replace,booking_carts; booking_reservation_links; analytics_events/daily. No legacy rows. Recovered value becomes observed conversion reporting.
+cart_abandonments,updated_at,replace,booking_carts; booking_reservation_links; analytics_events/daily. No legacy rows. Recovered value becomes observed conversion reporting.
+content_item_pointers,content_item_id,retain/modify,content_item_pointers.content_item_id
+content_item_pointers,tenant_id,retain/modify,content_item_pointers.tenant_id
+content_item_pointers,updated_at,retain/modify,content_item_pointers.updated_at
+content_item_pointers,working_revision_id,retain/modify,content_item_pointers.working_revision_id
+content_items,created_at,retain/modify,content_items.created_at
+content_items,current_revision_id,retain/modify,content_items.current_revision_id
+content_items,group_name,retain/modify,content_items.group_name
+content_items,id,retain/modify,content_items.id
+content_items,kind,retain/modify,content_items.kind
+content_items,location_id,retain/modify,content_items.location_id
+content_items,portal_name,retain/modify,content_items.portal_name
+content_items,slug,retain/modify,content_items.slug
+content_items,status,retain/modify,content_items.status
+content_items,tenant_id,retain/modify,content_items.tenant_id
+content_items,updated_at,retain/modify,content_items.updated_at
+content_provenance,imported_at,archive,Preserve all historical source-to-target lineage in source evidence; operational Mews/media and publication provenance retained in their own domains.
+content_provenance,location_id,archive,Preserve all historical source-to-target lineage in source evidence; operational Mews/media and publication provenance retained in their own domains.
+content_provenance,source_collection,archive,Preserve all historical source-to-target lineage in source evidence; operational Mews/media and publication provenance retained in their own domains.
+content_provenance,source_hash,archive,Preserve all historical source-to-target lineage in source evidence; operational Mews/media and publication provenance retained in their own domains.
+content_provenance,source_id,archive,Preserve all historical source-to-target lineage in source evidence; operational Mews/media and publication provenance retained in their own domains.
+content_provenance,source_snapshot_date,archive,Preserve all historical source-to-target lineage in source evidence; operational Mews/media and publication provenance retained in their own domains.
+content_provenance,source_system,archive,Preserve all historical source-to-target lineage in source evidence; operational Mews/media and publication provenance retained in their own domains.
+content_provenance,target_id,archive,Preserve all historical source-to-target lineage in source evidence; operational Mews/media and publication provenance retained in their own domains.
+content_provenance,target_table,archive,Preserve all historical source-to-target lineage in source evidence; operational Mews/media and publication provenance retained in their own domains.
+content_provenance,tenant_id,archive,Preserve all historical source-to-target lineage in source evidence; operational Mews/media and publication provenance retained in their own domains.
+content_revisions,content_item_id,retain/modify,content_revisions.content_item_id
+content_revisions,created_at,retain/modify,content_revisions.created_at
+content_revisions,created_by,retain/modify,content_revisions.created_by
+content_revisions,id,retain/modify,content_revisions.id
+content_revisions,payload_json,retain/modify,content_revisions.payload_json
+content_revisions,published_at,retain/modify,content_revisions.published_at
+content_revisions,revision,retain/modify,content_revisions.revision
+content_section_items,content_item_id,retain/modify,content_section_items.content_item_id
+content_section_items,content_kind,retain/modify,content_section_items.content_kind
+content_section_items,location_id,retain/modify,content_section_items.location_id
+content_section_items,section_id,retain/modify,content_section_items.section_id
+content_section_items,tenant_id,retain/modify,content_section_items.tenant_id
+content_sections,id,retain/modify,content_sections.id
+content_sections,location_id,retain/modify,content_sections.location_id
+content_sections,name,retain/modify,content_sections.name
+content_sections,setting_key,retain/modify,content_sections.setting_key
+content_sections,settings_content_id,retain/modify,content_sections.settings_content_id
+content_sections,settings_kind,retain/modify,content_sections.settings_kind
+content_sections,slug,retain/modify,content_sections.slug
+content_sections,tenant_id,retain/modify,content_sections.tenant_id
+d1_migrations,applied_at,infrastructure,"D1-managed migration ledger, not business DDL"
+d1_migrations,id,infrastructure,"D1-managed migration ledger, not business DDL"
+d1_migrations,name,infrastructure,"D1-managed migration ledger, not business DDL"
+email_captures,consent_provenance,replace,"guest_consent_events.purpose, decision, notice_version, source, occurred_at."
+email_captures,created_at,retain/modify,email_captures.created_at
+email_captures,email,replace,guest_contacts.email_ciphertext; guest_contacts.email_hmac; email_captures.contact_id.
+email_captures,id,retain/modify,email_captures.id
+email_captures,session_id,retain/modify,email_captures.session_id
+email_captures,source,retain/modify,email_captures.source
+events,capacity,retain/modify,events.capacity
+events,created_at,retain/modify,events.created_at
+events,description,replace,events.short_description;events.long_description
+events,display_flag,retain/modify,events.display_flag
+events,ends_at,retain/modify,events.ends_at
+events,id,retain/modify,events.id
+events,location_id,retain/modify,events.location_id
+events,media_asset_id,replace,media_placements.event_id;media_placements.media_asset_id
+events,recurrence_rule,replace,events.recurrence_type;events.repeat_every;events.recurrence_end_at;event_recurrence_weekdays.weekday;events.venue_type;events.adults_only_21
+events,starts_at,retain/modify,events.starts_at
+events,tenant_id,retain/modify,events.tenant_id
+events,time_zone,retain/modify,events.time_zone
+events,title,retain/modify,events.title
+events,updated_at,retain/modify,events.updated_at
+events,venue,replace,events.venue_outlet_id;events.venue_building_id;events.venue_name
+extras,created_at,retain/modify,extras.created_at
+extras,enable_quantity,retain/modify,extras.enable_quantity
+extras,icon_media_asset_id,retain/modify,extras.icon_media_asset_id
+extras,id,retain/modify,extras.id
+extras,item_name,retain/modify,extras.item_name
+extras,long_description,retain/modify,extras.long_description
+extras,mews_product_id,retain/modify,extras.mews_product_id
+extras,name,retain/modify,extras.name
+extras,quantity_cap,retain/modify,extras.quantity_cap
+extras,short_description,retain/modify,extras.short_description
+extras,slug,retain/modify,extras.slug
+extras,sort_order,retain/modify,extras.sort_order
+extras,status,retain/modify,extras.status
+extras,tenant_id,retain/modify,extras.tenant_id
+extras,updated_at,retain/modify,extras.updated_at
+guest_sessions,anonymous_id,retain/modify,guest_sessions.anonymous_id
+guest_sessions,consent_status,derive,Latest applicable guest_consent_events decision by contact and purpose.
+guest_sessions,created_at,retain/modify,guest_sessions.created_at
+guest_sessions,id,retain/modify,guest_sessions.id
+guest_sessions,known_email,replace,guest_sessions.contact_id → guest_contacts; no plaintext email.
+guest_sessions,location_id,retain/modify,guest_sessions.location_id
+guest_sessions,tenant_id,retain/modify,guest_sessions.tenant_id
+guest_sessions,updated_at,retain/modify,guest_sessions.updated_at
+icon_links,icon_id,derive,Read-only icon_links view over icon_id foreign keys; no mutable backlink cache.
+icon_links,target_id,derive,Read-only icon_links view over icon_id foreign keys; no mutable backlink cache.
+icon_links,target_table,derive,Read-only icon_links view over icon_id foreign keys; no mutable backlink cache.
+icon_links,tenant_id,derive,Read-only icon_links view over icon_id foreign keys; no mutable backlink cache.
+icon_locations,icon_id,retain/modify,icon_locations.icon_id
+icon_locations,location_id,retain/modify,icon_locations.location_id
+icon_locations,tenant_id,retain/modify,icon_locations.tenant_id
+icons,category,retain/modify,icons.category
+icons,created_at,retain/modify,icons.created_at
+icons,id,retain/modify,icons.id
+icons,is_global,retain/modify,icons.is_global
+icons,linked_ids,derive,Read-only icon_links view over actual foreign keys.
+icons,name,retain/modify,icons.name
+icons,normalized_svg_hash,retain/modify,icons.normalized_svg_hash
+icons,slug,retain/modify,icons.slug
+icons,status,retain/modify,icons.status
+icons,svg_content,retain/modify,icons.svg_content
+icons,svg_hash,retain/modify,icons.svg_hash
+icons,tenant_id,retain/modify,icons.tenant_id
+icons,updated_at,retain/modify,icons.updated_at
+icons,view_box,retain/modify,icons.view_box
+location_extras,extra_id,retain/modify,location_extras.extra_id
+location_extras,location_id,retain/modify,location_extras.location_id
+location_extras,tenant_id,retain/modify,location_extras.tenant_id
+location_policies,display_order,merge,policy_assignments.location_id;policy_assignments.policy_id;policy_assignments.display_order
+location_policies,location_id,merge,policy_assignments.location_id;policy_assignments.policy_id;policy_assignments.display_order
+location_policies,policy_id,merge,policy_assignments.location_id;policy_assignments.policy_id;policy_assignments.display_order
+location_policies,policy_type,merge,policy_assignments.location_id;policy_assignments.policy_id;policy_assignments.display_order
+location_policies,tenant_id,merge,policy_assignments.location_id;policy_assignments.policy_id;policy_assignments.display_order
+location_publications,location_id,retain/modify,location_publications.location_id
+location_publications,source_snapshot_date,retain/modify,location_publications.source_snapshot_date
+location_publications,state_source,retain/modify,location_publications.state_source
+location_publications,status,retain/modify,location_publications.status
+location_publications,tenant_id,retain/modify,location_publications.tenant_id
+location_publications,updated_at,retain/modify,location_publications.updated_at
+locations,created_at,retain/modify,locations.created_at
+locations,id,retain/modify,locations.id
+locations,mews_hotel_id,retain/modify,locations.mews_hotel_id
+locations,name,retain/modify,locations.name
+locations,slug,retain/modify,locations.slug
+locations,tenant_id,retain/modify,locations.tenant_id
+locations,time_zone,retain/modify,locations.time_zone
+media_aliases,alias_type,retain/modify,media_aliases.alias_type
+media_aliases,alias_value,retain/modify,media_aliases.alias_value
+media_aliases,created_at,retain/modify,media_aliases.created_at
+media_aliases,id,retain/modify,media_aliases.id
+media_aliases,media_asset_id,retain/modify,media_aliases.media_asset_id
+media_aliases,tenant_id,retain/modify,media_aliases.tenant_id
+media_assets,alt_text,retain/modify,media_assets.alt_text
+media_assets,created_at,retain/modify,media_assets.created_at
+media_assets,height,replace,media_versions.height
+media_assets,id,retain/modify,media_assets.id
+media_assets,kind,retain/modify,media_assets.kind
+media_assets,location_id,retain/modify,media_assets.location_id
+media_assets,original_filename,retain/modify,media_assets.original_filename
+media_assets,squarespace_asset_id,replace,media_versions.source_external_id;media_aliases.alias_value
+media_assets,squarespace_url,replace,media_versions.source_url;media_aliases.alias_value
+media_assets,tenant_id,retain/modify,media_assets.tenant_id
+media_assets,updated_at,retain/modify,media_assets.updated_at
+media_assets,width,replace,media_versions.width
+media_assets_metadata,attribution,merge,media_assets; metadata now belongs to canonical asset
+media_assets_metadata,caption,merge,media_assets; metadata now belongs to canonical asset
+media_assets_metadata,created_at,merge,media_assets; metadata now belongs to canonical asset
+media_assets_metadata,current_version_id,merge,media_assets; metadata now belongs to canonical asset
+media_assets_metadata,description,merge,media_assets; metadata now belongs to canonical asset
+media_assets_metadata,media_asset_id,merge,media_assets; metadata now belongs to canonical asset
+media_assets_metadata,status,merge,media_assets; metadata now belongs to canonical asset
+media_assets_metadata,tags,merge,media_assets; metadata now belongs to canonical asset
+media_assets_metadata,tenant_id,merge,media_assets; metadata now belongs to canonical asset
+media_assets_metadata,updated_at,merge,media_assets; metadata now belongs to canonical asset
+media_placement_flags,excluded,merge,media_placements.excluded and updated_at; no separate one-to-one flag table.
+media_placement_flags,placement_id,merge,media_placements.excluded and updated_at; no separate one-to-one flag table.
+media_placement_flags,tenant_id,merge,media_placements.excluded and updated_at; no separate one-to-one flag table.
+media_placement_flags,updated_at,merge,media_placements.excluded and updated_at; no separate one-to-one flag table.
+media_placements,alt_text_override,retain/modify,media_placements.alt_text_override
+media_placements,caption_override,retain/modify,media_placements.caption_override
+media_placements,created_at,retain/modify,media_placements.created_at
+media_placements,description_override,retain/modify,media_placements.description_override
+media_placements,display_order,retain/modify,media_placements.display_order
+media_placements,id,retain/modify,media_placements.id
+media_placements,media_asset_id,retain/modify,media_placements.media_asset_id
+media_placements,placement_type,retain/modify,media_placements.placement_type
+media_placements,target_id,retain/modify,media_placements.target_id
+media_placements,target_table,retain/modify,media_placements.target_table
+media_placements,tenant_id,retain/modify,media_placements.tenant_id
+media_placements,updated_at,retain/modify,media_placements.updated_at
+media_revisions,action,retain/modify,media_revisions.action
+media_revisions,actor,retain/modify,media_revisions.actor
+media_revisions,created_at,retain/modify,media_revisions.created_at
+media_revisions,from_version_id,retain/modify,media_revisions.from_version_id
+media_revisions,id,retain/modify,media_revisions.id
+media_revisions,media_asset_id,retain/modify,media_revisions.media_asset_id
+media_revisions,metadata_json,retain/modify,media_revisions.metadata_json
+media_revisions,note,retain/modify,media_revisions.note
+media_revisions,target_id,retain/modify,media_revisions.target_id
+media_revisions,target_table,retain/modify,media_revisions.target_table
+media_revisions,tenant_id,retain/modify,media_revisions.tenant_id
+media_revisions,to_version_id,retain/modify,media_revisions.to_version_id
+media_version_files,byte_size,retain/modify,media_version_files.byte_size
+media_version_files,cloudinary_public_id,replace,media_version_files.provider_file_id
+media_version_files,cloudinary_version,replace,media_version_files.provider_version
+media_version_files,created_at,retain/modify,media_version_files.created_at
+media_version_files,media_asset_id,retain/modify,media_version_files.media_asset_id
+media_version_files,mime_type,retain/modify,media_version_files.mime_type
+media_version_files,sha256,retain/modify,media_version_files.sha256
+media_version_files,tenant_id,retain/modify,media_version_files.tenant_id
+media_version_files,version_id,retain/modify,media_version_files.version_id
+media_version_fingerprints,created_at,merge,media_version_files; media_versions; version-level dimensions and file facts
+media_version_fingerprints,exif_orientation,merge,media_version_files; media_versions; version-level dimensions and file facts
+media_version_fingerprints,height,merge,media_version_files; media_versions; version-level dimensions and file facts
+media_version_fingerprints,media_asset_id,merge,media_version_files; media_versions; version-level dimensions and file facts
+media_version_fingerprints,phash,merge,media_version_files; media_versions; version-level dimensions and file facts
+media_version_fingerprints,sha256,merge,media_version_files; media_versions; version-level dimensions and file facts
+media_version_fingerprints,tenant_id,merge,media_version_files; media_versions; version-level dimensions and file facts
+media_version_fingerprints,version_id,merge,media_version_files; media_versions; version-level dimensions and file facts
+media_version_fingerprints,width,merge,media_version_files; media_versions; version-level dimensions and file facts
+media_versions,created_at,retain/modify,media_versions.created_at
+media_versions,height,retain/modify,media_versions.height
+media_versions,id,retain/modify,media_versions.id
+media_versions,media_asset_id,retain/modify,media_versions.media_asset_id
+media_versions,squarespace_asset_id,replace,media_versions.source_external_id
+media_versions,squarespace_url,replace,media_versions.source_url
+media_versions,version,retain/modify,media_versions.version
+media_versions,width,retain/modify,media_versions.width
+mews_data_collection,id,replace,Stable reference-type constraint in mews_reference_sync. Legacy mapping menu vocabulary retained in source snapshot; operational blocks/contracts/vouchers not mirrored.
+mews_data_collection,name,replace,Stable reference-type constraint in mews_reference_sync. Legacy mapping menu vocabulary retained in source snapshot; operational blocks/contracts/vouchers not mirrored.
+mews_data_collection,sort_order,replace,Stable reference-type constraint in mews_reference_sync. Legacy mapping menu vocabulary retained in source snapshot; operational blocks/contracts/vouchers not mirrored.
+mews_mappings,created_at,replace,"Direct stable Mews IDs on locations, room_types, rates, extras, rooms and spaces; stable catalog in mews_reference_sync; no generic mapping or duplicated display names."
+mews_mappings,id,replace,"Direct stable Mews IDs on locations, room_types, rates, extras, rooms and spaces; stable catalog in mews_reference_sync; no generic mapping or duplicated display names."
+mews_mappings,internal_id,replace,"Direct stable Mews IDs on locations, room_types, rates, extras, rooms and spaces; stable catalog in mews_reference_sync; no generic mapping or duplicated display names."
+mews_mappings,internal_name,replace,"Direct stable Mews IDs on locations, room_types, rates, extras, rooms and spaces; stable catalog in mews_reference_sync; no generic mapping or duplicated display names."
+mews_mappings,last_synced_at,replace,"Direct stable Mews IDs on locations, room_types, rates, extras, rooms and spaces; stable catalog in mews_reference_sync; no generic mapping or duplicated display names."
+mews_mappings,location_id,replace,"Direct stable Mews IDs on locations, room_types, rates, extras, rooms and spaces; stable catalog in mews_reference_sync; no generic mapping or duplicated display names."
+mews_mappings,mapping_status,replace,"Direct stable Mews IDs on locations, room_types, rates, extras, rooms and spaces; stable catalog in mews_reference_sync; no generic mapping or duplicated display names."
+mews_mappings,mews_id,replace,"Direct stable Mews IDs on locations, room_types, rates, extras, rooms and spaces; stable catalog in mews_reference_sync; no generic mapping or duplicated display names."
+mews_mappings,mews_name,replace,"Direct stable Mews IDs on locations, room_types, rates, extras, rooms and spaces; stable catalog in mews_reference_sync; no generic mapping or duplicated display names."
+mews_mappings,tenant_id,replace,"Direct stable Mews IDs on locations, room_types, rates, extras, rooms and spaces; stable catalog in mews_reference_sync; no generic mapping or duplicated display names."
+mews_mappings,type,replace,"Direct stable Mews IDs on locations, room_types, rates, extras, rooms and spaces; stable catalog in mews_reference_sync; no generic mapping or duplicated display names."
+mews_mappings,updated_at,replace,"Direct stable Mews IDs on locations, room_types, rates, extras, rooms and spaces; stable catalog in mews_reference_sync; no generic mapping or duplicated display names."
+mews_reference_sync,created_at,replace,mews_reference_sync.synced_at; optional source_updated_at.
+mews_reference_sync,id,replace,"Composite primary key tenant_id,location_id,reference_type,reference_id."
+mews_reference_sync,location_id,retain/modify,mews_reference_sync.location_id
+mews_reference_sync,payload_json,retire,Typed stable reference identity/name/timestamps; no arbitrary live operational payload.
+mews_reference_sync,reconciled_at,retain/modify,mews_reference_sync.reconciled_at
+mews_reference_sync,reference_id,retain/modify,mews_reference_sync.reference_id
+mews_reference_sync,reference_type,retain/modify,mews_reference_sync.reference_type
+mews_reference_sync,source_system,derive,Table is exclusively Mews-owned.
+mews_reference_sync,synced_at,retain/modify,mews_reference_sync.synced_at
+mews_reference_sync,tenant_id,retain/modify,mews_reference_sync.tenant_id
+outlet_types,active,retain/modify,outlet_types.active
+outlet_types,help_description,retain/modify,outlet_types.help_description
+outlet_types,id,retain/modify,outlet_types.id
+outlet_types,name,retain/modify,outlet_types.name
+outlet_types,sort_order,retain/modify,outlet_types.sort_order
+outlet_types,tenant_id,retain/modify,outlet_types.tenant_id
+outlets,address_line_1,retain/modify,outlets.address_line_1
+outlets,address_line_2,retain/modify,outlets.address_line_2
+outlets,city,retain/modify,outlets.city
+outlets,created_at,retain/modify,outlets.created_at
+outlets,email,retain/modify,outlets.email
+outlets,facebook,retain/modify,outlets.facebook
+outlets,google_maps_url,retain/modify,outlets.google_maps_url
+outlets,hours_of_operation,retain/modify,outlets.hours_of_operation
+outlets,id,retain/modify,outlets.id
+outlets,image_media_asset_id,retain/modify,outlets.image_media_asset_id
+outlets,instagram,retain/modify,outlets.instagram
+outlets,location_id,retain/modify,outlets.location_id
+outlets,long_description,retain/modify,outlets.long_description
+outlets,name,retain/modify,outlets.name
+outlets,outlet_name,retain/modify,outlets.outlet_name
+outlets,outlet_type_id,retain/modify,outlets.outlet_type_id
+outlets,phone,retain/modify,outlets.phone
+outlets,postal_code,retain/modify,outlets.postal_code
+outlets,reservations_url,retain/modify,outlets.reservations_url
+outlets,short_description,retain/modify,outlets.short_description
+outlets,short_name,retain/modify,outlets.short_name
+outlets,slug,retain/modify,outlets.slug
+outlets,state,retain/modify,outlets.state
+outlets,status,retain/modify,outlets.status
+outlets,tenant_id,retain/modify,outlets.tenant_id
+outlets,updated_at,retain/modify,outlets.updated_at
+outlets,website,retain/modify,outlets.website
+outlets,yelp,retain/modify,outlets.yelp
+parity_reports,collection,archive,Import/parity evidence is external review output; not domain data.
+parity_reports,created_at,archive,Import/parity evidence is external review output; not domain data.
+parity_reports,difference_count,archive,Import/parity evidence is external review output; not domain data.
+parity_reports,id,archive,Import/parity evidence is external review output; not domain data.
+parity_reports,location_id,archive,Import/parity evidence is external review output; not domain data.
+parity_reports,summary_json,archive,Import/parity evidence is external review output; not domain data.
+parity_reports,tenant_id,archive,Import/parity evidence is external review output; not domain data.
+parity_reports,version,archive,Import/parity evidence is external review output; not domain data.
+photo_hotspot_deletions,created_at,retain/modify,photo_hotspot_deletions.created_at
+photo_hotspot_deletions,mapping_id,retain/modify,photo_hotspot_deletions.mapping_id
+photo_hotspot_deletions,media_asset_id,retain/modify,photo_hotspot_deletions.media_asset_id
+photo_hotspot_deletions,note,retain/modify,photo_hotspot_deletions.note
+photo_hotspot_deletions,snapshot_json,retain/modify,photo_hotspot_deletions.snapshot_json
+photo_hotspot_deletions,tenant_id,retain/modify,photo_hotspot_deletions.tenant_id
+photo_hotspot_drafts,mapping_id,retain/modify,photo_hotspot_drafts.mapping_id
+photo_hotspot_drafts,media_asset_id,retain/modify,photo_hotspot_drafts.media_asset_id
+photo_hotspot_drafts,snapshot_json,retain/modify,photo_hotspot_drafts.snapshot_json
+photo_hotspot_drafts,tenant_id,retain/modify,photo_hotspot_drafts.tenant_id
+photo_hotspot_drafts,updated_at,retain/modify,photo_hotspot_drafts.updated_at
+photo_hotspot_mapping_revisions,action,retain/modify,photo_hotspot_mapping_revisions.action
+photo_hotspot_mapping_revisions,actor,retain/modify,photo_hotspot_mapping_revisions.actor
+photo_hotspot_mapping_revisions,created_at,retain/modify,photo_hotspot_mapping_revisions.created_at
+photo_hotspot_mapping_revisions,from_version_id,retain/modify,photo_hotspot_mapping_revisions.from_version_id
+photo_hotspot_mapping_revisions,id,retain/modify,photo_hotspot_mapping_revisions.id
+photo_hotspot_mapping_revisions,mapping_id,retain/modify,photo_hotspot_mapping_revisions.mapping_id
+photo_hotspot_mapping_revisions,media_asset_id,retain/modify,photo_hotspot_mapping_revisions.media_asset_id
+photo_hotspot_mapping_revisions,note,retain/modify,photo_hotspot_mapping_revisions.note
+photo_hotspot_mapping_revisions,snapshot_json,retain/modify,photo_hotspot_mapping_revisions.snapshot_json
+photo_hotspot_mapping_revisions,tenant_id,retain/modify,photo_hotspot_mapping_revisions.tenant_id
+photo_hotspot_mapping_revisions,to_version_id,retain/modify,photo_hotspot_mapping_revisions.to_version_id
+photo_hotspot_mappings,amenity_id,retain/modify,photo_hotspot_mappings.amenity_id
+photo_hotspot_mappings,created_at,retain/modify,photo_hotspot_mappings.created_at
+photo_hotspot_mappings,crop_height,retain/modify,photo_hotspot_mappings.crop_height
+photo_hotspot_mappings,crop_left,retain/modify,photo_hotspot_mappings.crop_left
+photo_hotspot_mappings,crop_top,retain/modify,photo_hotspot_mappings.crop_top
+photo_hotspot_mappings,crop_width,retain/modify,photo_hotspot_mappings.crop_width
+photo_hotspot_mappings,derived_from,retain/modify,photo_hotspot_mappings.derived_from
+photo_hotspot_mappings,display_order,retain/modify,photo_hotspot_mappings.display_order
+photo_hotspot_mappings,duplicate_of,retain/modify,photo_hotspot_mappings.duplicate_of
+photo_hotspot_mappings,exif_orientation,retain/modify,photo_hotspot_mappings.exif_orientation
+photo_hotspot_mappings,id,retain/modify,photo_hotspot_mappings.id
+photo_hotspot_mappings,media_asset_id,retain/modify,photo_hotspot_mappings.media_asset_id
+photo_hotspot_mappings,placement_id,retain/modify,photo_hotspot_mappings.placement_id
+photo_hotspot_mappings,review_reason,retain/modify,photo_hotspot_mappings.review_reason
+photo_hotspot_mappings,review_state,retain/modify,photo_hotspot_mappings.review_state
+photo_hotspot_mappings,source_height,retain/modify,photo_hotspot_mappings.source_height
+photo_hotspot_mappings,source_version_id,retain/modify,photo_hotspot_mappings.source_version_id
+photo_hotspot_mappings,source_width,retain/modify,photo_hotspot_mappings.source_width
+photo_hotspot_mappings,source_x,retain/modify,photo_hotspot_mappings.source_x
+photo_hotspot_mappings,source_y,retain/modify,photo_hotspot_mappings.source_y
+photo_hotspot_mappings,status,retain/modify,photo_hotspot_mappings.status
+photo_hotspot_mappings,target_id,derive,Join media_placements.target_id using placement_id.
+photo_hotspot_mappings,target_table,derive,Join media_placements.target_table using placement_id.
+photo_hotspot_mappings,tenant_id,retain/modify,photo_hotspot_mappings.tenant_id
+photo_hotspot_mappings,updated_at,retain/modify,photo_hotspot_mappings.updated_at
+photo_hotspots,amenity_id,retire,photo_hotspot_mappings;photo_hotspot_mapping_revisions; historical source pins retained in M3 archive
+photo_hotspots,created_at,retire,photo_hotspot_mappings;photo_hotspot_mapping_revisions; historical source pins retained in M3 archive
+photo_hotspots,id,retire,photo_hotspot_mappings;photo_hotspot_mapping_revisions; historical source pins retained in M3 archive
+photo_hotspots,label,retire,photo_hotspot_mappings;photo_hotspot_mapping_revisions; historical source pins retained in M3 archive
+photo_hotspots,media_asset_id,retire,photo_hotspot_mappings;photo_hotspot_mapping_revisions; historical source pins retained in M3 archive
+photo_hotspots,media_version,retire,photo_hotspot_mappings;photo_hotspot_mapping_revisions; historical source pins retained in M3 archive
+photo_hotspots,x,retire,photo_hotspot_mappings;photo_hotspot_mapping_revisions; historical source pins retained in M3 archive
+photo_hotspots,y,retire,photo_hotspot_mappings;photo_hotspot_mapping_revisions; historical source pins retained in M3 archive
+policies,active,retain/modify,policies.active
+policies,amenities_features_id,retire,Policy has independent definition; historical link retained in M3 source evidence.
+policies,amenities_features_name,retire,Policy owns its name and editorial fields.
+policies,booking_end_date,replace,policy_assignments.booking_end_date
+policies,booking_end_time,replace,policy_assignments.booking_end_time
+policies,booking_start_date,replace,policy_assignments.booking_start_date
+policies,booking_start_time,replace,policy_assignments.booking_start_time
+policies,cancellation_full_forfeit_period_source_id,archive,policies.cancellation_full_forfeit_timeline_id; original provider option ID archived
+policies,cancellation_full_forfeit_timeline_id,retain/modify,policies.cancellation_full_forfeit_timeline_id
+policies,cancellation_full_forfeit_window,retain/modify,policies.cancellation_full_forfeit_window
+policies,cancellation_penalty_period_source_id,archive,policies.cancellation_penalty_timeline_id; original provider option ID archived
+policies,cancellation_penalty_timeline_id,retain/modify,policies.cancellation_penalty_timeline_id
+policies,cancellation_penalty_window,retain/modify,policies.cancellation_penalty_window
+policies,created_at,retain/modify,policies.created_at
+policies,display_order,replace,policy_assignments.display_order
+policies,enabled,replace,policy_assignments.enabled
+policies,icon_id,retain/modify,policies.icon_id
+policies,id,retain/modify,policies.id
+policies,image_name,retain/modify,policies.image_name
+policies,image_path,retain/modify,policies.image_path
+policies,is_global,replace,policy_assignments.is_global
+policies,long_description,retain/modify,policies.long_description
+policies,member_only,replace,policy_assignments.member_only
+policies,name,retain/modify,policies.name
+policies,override_priority,replace,policy_assignments.override_priority
+policies,policy_id,replace,policy_assignments.policy_id; reusable definition identity
+policies,policy_type,replace,policies.type_id;policy_assignments.policy_type_id
+policies,short_description,retain/modify,policies.short_description
+policies,short_name,retain/modify,policies.short_name
+policies,slug_name,replace,policies.slug
+policies,sort,derive,policies.sort_order
+policies,sort_order,retain/modify,policies.sort_order
+policies,stay_end_date,replace,policy_assignments.stay_end_date
+policies,stay_end_time,replace,policy_assignments.stay_end_time
+policies,stay_start_date,replace,policy_assignments.stay_start_date
+policies,stay_start_time,replace,policy_assignments.stay_start_time
+policies,target_id,replace,policy_assignments.location_id;policy_assignments.room_type_id;policy_assignments.rate_id
+policies,target_table,replace,policy_assignments.policy_type_id; typed assignment FKs
+policies,tenant_id,retain/modify,policies.tenant_id
+policies,type_id,retain/modify,policies.type_id
+policies,updated_at,retain/modify,policies.updated_at
+policy_timeline,id,retain/modify,policy_timeline.id
+policy_timeline,name,retain/modify,policy_timeline.name
+policy_timeline,sort_order,retain/modify,policy_timeline.sort_order
+policy_types,active,retain/modify,policy_types.active
+policy_types,description,retain/modify,policy_types.description
+policy_types,id,retain/modify,policy_types.id
+policy_types,name,retain/modify,policy_types.name
+policy_types,sort_order,retain/modify,policy_types.sort_order
+policy_types,tenant_id,retain/modify,policy_types.tenant_id
+published_snapshots,checksum,retain/modify,published_snapshots.checksum
+published_snapshots,collection,retain/modify,published_snapshots.collection
+published_snapshots,created_at,retain/modify,published_snapshots.created_at
+published_snapshots,item_count,retain/modify,published_snapshots.item_count
+published_snapshots,location_id,retain/modify,published_snapshots.location_id
+published_snapshots,payload_json,retain/modify,published_snapshots.payload_json
+published_snapshots,tenant_id,retain/modify,published_snapshots.tenant_id
+published_snapshots,version,retain/modify,published_snapshots.version
+rate_card_configuration,default_card,retain/modify,rate_card_configuration.default_card
+rate_card_configuration,desktop_overlay_position,retain/modify,rate_card_configuration.desktop_overlay_position
+rate_card_configuration,desktop_overlay_source_option_id,archive,Canonical desktop_overlay_position retained; source option ID archived.
+rate_card_configuration,miles_from_center,retain/modify,rate_card_configuration.miles_from_center
+rate_card_configuration,mobile_overlay_position,retain/modify,rate_card_configuration.mobile_overlay_position
+rate_card_configuration,mobile_overlay_source_option_id,archive,Canonical mobile_overlay_position retained; source option ID archived.
+rate_card_configuration,postal_code,retain/modify,rate_card_configuration.postal_code
+rate_card_configuration,rate_id,retain/modify,rate_card_configuration.rate_id
+rate_card_configuration,tenant_id,retain/modify,rate_card_configuration.tenant_id
+rate_card_configuration,theme_id,retain/modify,rate_card_configuration.theme_id
+rate_card_themes,accent_color,retain/modify,rate_card_themes.accent_color
+rate_card_themes,border_options,retain/modify,rate_card_themes.border_options
+rate_card_themes,button_color,retain/modify,rate_card_themes.button_color
+rate_card_themes,button_style,retain/modify,rate_card_themes.button_style
+rate_card_themes,card_fill,replace,rate_card_themes.button_style; review renderer-specific label mapping.
+rate_card_themes,desktop_overlay_position,retain/modify,rate_card_themes.desktop_overlay_position
+rate_card_themes,fallback_font_css_value,retain/modify,rate_card_themes.fallback_font_css_value
+rate_card_themes,fallback_font_names,retain/modify,rate_card_themes.fallback_font_names
+rate_card_themes,font_family_css_value,retain/modify,rate_card_themes.font_family_css_value
+rate_card_themes,font_family_name,retain/modify,rate_card_themes.font_family_name
+rate_card_themes,id,retain/modify,rate_card_themes.id
+rate_card_themes,is_default_theme,retain/modify,rate_card_themes.is_default_theme
+rate_card_themes,legacy_option_ids_json,archive,Historical source option IDs retained outside operational DDL.
+rate_card_themes,mobile_overlay_position,retain/modify,rate_card_themes.mobile_overlay_position
+rate_card_themes,name,retain/modify,rate_card_themes.name
+rate_card_themes,rate_font,retain/modify,rate_card_themes.rate_font
+rate_card_themes,slug_name,retain/modify,rate_card_themes.slug_name
+rate_card_themes,tenant_id,retain/modify,rate_card_themes.tenant_id
+rate_card_themes,text_color,retain/modify,rate_card_themes.text_color
+rate_card_themes,upload_fallback_font,retain/modify,rate_card_themes.upload_fallback_font
+rate_card_themes,upload_font_family,retain/modify,rate_card_themes.upload_font_family
+rate_geo_targets,app_setting_id,replace,rate_geo_regions for individual regions; rate_geo_rules.mode for mutually exclusive aggregate modes; app_settings for global switches.
+rate_geo_targets,geo_group,replace,rate_geo_regions for individual regions; rate_geo_rules.mode for mutually exclusive aggregate modes; app_settings for global switches.
+rate_geo_targets,is_domestic,replace,rate_geo_regions for individual regions; rate_geo_rules.mode for mutually exclusive aggregate modes; app_settings for global switches.
+rate_geo_targets,is_international,replace,rate_geo_regions for individual regions; rate_geo_rules.mode for mutually exclusive aggregate modes; app_settings for global switches.
+rate_geo_targets,is_north_america,replace,rate_geo_regions for individual regions; rate_geo_rules.mode for mutually exclusive aggregate modes; app_settings for global switches.
+rate_geo_targets,portal_name,replace,rate_geo_regions for individual regions; rate_geo_rules.mode for mutually exclusive aggregate modes; app_settings for global switches.
+rate_geo_targets,slug_name,replace,rate_geo_regions for individual regions; rate_geo_rules.mode for mutually exclusive aggregate modes; app_settings for global switches.
+rate_geo_targets,tenant_id,replace,rate_geo_regions for individual regions; rate_geo_rules.mode for mutually exclusive aggregate modes; app_settings for global switches.
+rate_merchandising,cancellation_rules,merge,rates;rate_card_configuration;rate_geo_rules;policy_assignments; original timestamps retained in archive
+rate_merchandising,created_at,merge,rates;rate_card_configuration;rate_geo_rules;policy_assignments; original timestamps retained in archive
+rate_merchandising,geo_targeting,merge,rates;rate_card_configuration;rate_geo_rules;policy_assignments; original timestamps retained in archive
+rate_merchandising,id,merge,rates;rate_card_configuration;rate_geo_rules;policy_assignments; original timestamps retained in archive
+rate_merchandising,location_id,merge,rates;rate_card_configuration;rate_geo_rules;policy_assignments; original timestamps retained in archive
+rate_merchandising,position,merge,rates;rate_card_configuration;rate_geo_rules;policy_assignments; original timestamps retained in archive
+rate_merchandising,rate_product_id,merge,rates;rate_card_configuration;rate_geo_rules;policy_assignments; original timestamps retained in archive
+rate_merchandising,styling,merge,rates;rate_card_configuration;rate_geo_rules;policy_assignments; original timestamps retained in archive
+rate_merchandising,tenant_id,merge,rates;rate_card_configuration;rate_geo_rules;policy_assignments; original timestamps retained in archive
+rate_merchandising,updated_at,merge,rates;rate_card_configuration;rate_geo_rules;policy_assignments; original timestamps retained in archive
+rates,created_at,retain/modify,rates.created_at
+rates,cta_label,retain/modify,rates.cta_label
+rates,description,retain/modify,rates.description
+rates,ends_at,retain/modify,rates.ends_at
+rates,eyebrow,retain/modify,rates.eyebrow
+rates,headline,retain/modify,rates.headline
+rates,id,retain/modify,rates.id
+rates,location_id,retain/modify,rates.location_id
+rates,long_description,retain/modify,rates.long_description
+rates,member_only,retain/modify,rates.member_only
+rates,name,retain/modify,rates.name
+rates,promo_code,retain/modify,rates.promo_code
+rates,rate_access_code,retain/modify,rates.rate_access_code
+rates,rate_product_id,retain/modify,rates.rate_product_id
+rates,starts_at,retain/modify,rates.starts_at
+rates,status,retain/modify,rates.status
+rates,tenant_id,retain/modify,rates.tenant_id
+rates,updated_at,retain/modify,rates.updated_at
+recovery_campaigns,created_at,retain/modify,recovery_campaigns.created_at
+recovery_campaigns,id,retain/modify,recovery_campaigns.id
+recovery_campaigns,status,retain/modify,recovery_campaigns.status
+recovery_campaigns,template_key,retain/modify,recovery_campaigns.template_key
+recovery_campaigns,tenant_id,retain/modify,recovery_campaigns.tenant_id
+room_type_amenities,amenity_id,retain/modify,room_type_amenities.amenity_id
+room_type_amenities,display_order,retain/modify,room_type_amenities.display_order
+room_type_amenities,excluded,retain/modify,room_type_amenities.excluded
+room_type_amenities,room_type_id,retain/modify,room_type_amenities.room_type_id
+room_type_beds,bed_type_id,retain/modify,room_type_beds.bed_type_id
+room_type_beds,quantity,retain/modify,room_type_beds.quantity
+room_type_beds,room_type_id,retain/modify,room_type_beds.room_type_id
+room_type_beds,sort_order,retain/modify,room_type_beds.sort_order
+room_type_beds,tenant_id,retain/modify,room_type_beds.tenant_id
+room_type_policies,display_order,merge,policy_assignments.room_type_id;policy_assignments.policy_id;policy_assignments.display_order
+room_type_policies,policy_id,merge,policy_assignments.room_type_id;policy_assignments.policy_id;policy_assignments.display_order
+room_type_policies,policy_type,merge,policy_assignments.room_type_id;policy_assignments.policy_id;policy_assignments.display_order
+room_type_policies,room_type_id,merge,policy_assignments.room_type_id;policy_assignments.policy_id;policy_assignments.display_order
+room_type_policies,tenant_id,merge,policy_assignments.room_type_id;policy_assignments.policy_id;policy_assignments.display_order
+room_type_publications,room_type_id,retain/modify,room_type_publications.room_type_id
+room_type_publications,source_snapshot_date,retain/modify,room_type_publications.source_snapshot_date
+room_type_publications,state_source,retain/modify,room_type_publications.state_source
+room_type_publications,status,retain/modify,room_type_publications.status
+room_type_publications,tenant_id,retain/modify,room_type_publications.tenant_id
+room_type_publications,updated_at,retain/modify,room_type_publications.updated_at
+room_type_reviews,created_at,retain/modify,room_type_reviews.created_at
+room_type_reviews,id,retain/modify,room_type_reviews.id
+room_type_reviews,review,retain/modify,room_type_reviews.review
+room_type_reviews,review_date,retain/modify,room_type_reviews.review_date
+room_type_reviews,review_source,retain/modify,room_type_reviews.review_source
+room_type_reviews,review_url,retain/modify,room_type_reviews.review_url
+room_type_reviews,reviewer_name_or_handle,retain/modify,room_type_reviews.reviewer_name_or_handle
+room_type_reviews,room_type_id,retain/modify,room_type_reviews.room_type_id
+room_type_reviews,status,retain/modify,room_type_reviews.status
+room_type_reviews,tenant_id,retain/modify,room_type_reviews.tenant_id
+room_type_reviews,updated_at,retain/modify,room_type_reviews.updated_at
+room_type_source_metadata,cms_locale_id,archive,"Source CMS locale and timestamps retained in dated evidence, not mutable operational fields."
+room_type_source_metadata,room_type_id,archive,"Source CMS locale and timestamps retained in dated evidence, not mutable operational fields."
+room_type_source_metadata,source_created_on,archive,"Source CMS locale and timestamps retained in dated evidence, not mutable operational fields."
+room_type_source_metadata,source_is_archived,archive,"Source CMS locale and timestamps retained in dated evidence, not mutable operational fields."
+room_type_source_metadata,source_is_draft,archive,"Source CMS locale and timestamps retained in dated evidence, not mutable operational fields."
+room_type_source_metadata,source_last_published,archive,"Source CMS locale and timestamps retained in dated evidence, not mutable operational fields."
+room_type_source_metadata,source_last_updated,archive,"Source CMS locale and timestamps retained in dated evidence, not mutable operational fields."
+room_type_source_metadata,source_system,archive,"Source CMS locale and timestamps retained in dated evidence, not mutable operational fields."
+room_type_source_metadata,tenant_id,archive,"Source CMS locale and timestamps retained in dated evidence, not mutable operational fields."
+room_types,active,retain/modify,room_types.active
+room_types,bed_type_source_id,replace,room_type_bed_configurations.bed_type_id → bed_types.source_id.
+room_types,benefit_statement,retain/modify,room_types.benefit_statement
+room_types,building_id,retain/modify,room_types.building_id
+room_types,component_room,retain/modify,room_types.component_room
+room_types,created_at,retain/modify,room_types.created_at
+room_types,full_name,retain/modify,room_types.full_name
+room_types,id,retain/modify,room_types.id
+room_types,is_room,retain/modify,room_types.is_room
+room_types,is_suite,retain/modify,room_types.is_suite
+room_types,location_id,retain/modify,room_types.location_id
+room_types,long_description,retain/modify,room_types.long_description
+room_types,mews_room_category_id,retain/modify,room_types.mews_room_category_id
+room_types,name,retain/modify,room_types.name
+room_types,name_split_2,retain/modify,room_types.name_split_2
+room_types,number_of_bedrooms,retain/modify,room_types.number_of_bedrooms
+room_types,number_of_beds,retain/modify,room_types.number_of_beds
+room_types,number_of_units,retain/modify,room_types.number_of_units
+room_types,short_description,retain/modify,room_types.short_description
+room_types,short_name,retain/modify,room_types.short_name
+room_types,slug,retain/modify,room_types.slug
+room_types,sort_order,retain/modify,room_types.sort_order
+room_types,square_feet,retain/modify,room_types.square_feet
+room_types,tenant_id,retain/modify,room_types.tenant_id
+room_types,webflow_policy_ids,replace,policy_assignments.policy_id; historical source references and three conflicts remain in archive.
+saved_room_matches,adults,retain/modify,saved_room_matches.adults
+saved_room_matches,check_in,retain/modify,saved_room_matches.check_in
+saved_room_matches,check_out,retain/modify,saved_room_matches.check_out
+saved_room_matches,children,retain/modify,saved_room_matches.children
+saved_room_matches,created_at,retain/modify,saved_room_matches.created_at
+saved_room_matches,id,retain/modify,saved_room_matches.id
+saved_room_matches,room_category_id,replace,saved_match_results.mews_room_category_id; rank=1 for top recommendation.
+saved_room_matches,session_id,retain/modify,saved_room_matches.session_id
+schema_fields,description,retain/modify,schema_fields.description
+schema_fields,field_name,retain/modify,schema_fields.field_name
+schema_fields,label,retain/modify,schema_fields.label
+schema_fields,sort_order,retain/modify,schema_fields.sort_order
+schema_fields,table_name,retain/modify,schema_fields.table_name
+schema_fields,tenant_id,retain/modify,schema_fields.tenant_id
+schema_fields,tooltip,retain/modify,schema_fields.tooltip
+schema_fields,updated_at,retain/modify,schema_fields.updated_at
+schema_tables,description,retain/modify,schema_tables.description
+schema_tables,display_name,retain/modify,schema_tables.display_name
+schema_tables,table_name,retain/modify,schema_tables.table_name
+schema_tables,tenant_id,retain/modify,schema_tables.tenant_id
+schema_tables,updated_at,retain/modify,schema_tables.updated_at
+snapshot_pointers,collection,retain/modify,snapshot_pointers.collection
+snapshot_pointers,current_version,retain/modify,snapshot_pointers.current_version
+snapshot_pointers,location_id,retain/modify,snapshot_pointers.location_id
+snapshot_pointers,previous_version,retain/modify,snapshot_pointers.previous_version
+snapshot_pointers,tenant_id,retain/modify,snapshot_pointers.tenant_id
+snapshot_pointers,updated_at,retain/modify,snapshot_pointers.updated_at
+sqlite_sequence,name,infrastructure,"SQLite-managed sequence, generated only where needed"
+sqlite_sequence,seq,infrastructure,"SQLite-managed sequence, generated only where needed"
+tenants,created_at,retain/modify,tenants.created_at
+tenants,id,retain/modify,tenants.id
+tenants,name,retain/modify,tenants.name
+tenants,slug,retain/modify,tenants.slug
+upgrades,audience_rule,retain/modify,upgrades.audience_rule
+upgrades,created_at,retain/modify,upgrades.created_at
+upgrades,description,retain/modify,upgrades.description
+upgrades,id,retain/modify,upgrades.id
+upgrades,location_id,retain/modify,upgrades.location_id
+upgrades,media_asset_id,retain/modify,upgrades.media_asset_id
+upgrades,name,retain/modify,upgrades.name
+upgrades,priority,retain/modify,upgrades.priority
+upgrades,room_rule,retain/modify,upgrades.room_rule
+upgrades,status,retain/modify,upgrades.status
+upgrades,tenant_id,retain/modify,upgrades.tenant_id
+upgrades,updated_at,retain/modify,upgrades.updated_at
+user_locations,location_id,retain/modify,user_locations.location_id
+user_locations,tenant_id,retain/modify,user_locations.tenant_id
+user_locations,user_id,retain/modify,user_locations.user_id
+users,auth_provider,retain/modify,users.auth_provider
+users,created_at,retain/modify,users.created_at
+users,display_name,retain/modify,users.display_name
+users,email,retain/modify,users.email
+users,external_subject,retain/modify,users.external_subject
+users,id,retain/modify,users.id
+users,is_global,retain/modify,users.is_global
+users,last_sign_in_at,retain/modify,users.last_sign_in_at
+users,role,retain/modify,users.role
+users,status,retain/modify,users.status
+users,tenant_id,retain/modify,users.tenant_id
+users,updated_at,retain/modify,users.updated_at

@@ -1,0 +1,26 @@
+{
+  "index": 356,
+  "table": 99,
+  "view": 11,
+  "trigger": 0,
+  "columns": 1022,
+  "foreign_keys": 219,
+  "rate_card_fields_moved": [
+    "eyebrow",
+    "headline",
+    "description",
+    "cta_label",
+    "theme_id",
+    "desktop_overlay_position_code",
+    "mobile_overlay_position_code",
+    "is_default_theme",
+    "default_card"
+  ],
+  "rate_card_artwork_fields": [
+    "full_card_path",
+    "compact_card_path",
+    "horizontal_card_path"
+  ],
+  "global_seed_records": 15,
+  "tenant_records": 0
+}

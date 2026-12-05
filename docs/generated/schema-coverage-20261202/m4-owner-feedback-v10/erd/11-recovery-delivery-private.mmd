@@ -1,0 +1,70 @@
+erDiagram
+  booking_cart_extras {
+    TEXT tenant_id PK
+    TEXT cart_id PK
+    TEXT mews_product_id PK
+  }
+  booking_cart_rooms {
+    TEXT tenant_id PK
+    TEXT cart_id PK
+    INTEGER position PK
+  }
+  booking_carts {
+    TEXT id PK
+    TEXT tenant_id FK
+    TEXT location_id FK
+    TEXT session_id FK
+  }
+  booking_recovery_tokens {
+    TEXT id PK
+    TEXT tenant_id FK
+    TEXT cart_id FK
+  }
+  booking_reservation_links {
+    TEXT tenant_id PK
+    TEXT cart_id PK
+  }
+  guest_contacts {
+    TEXT id PK
+    TEXT tenant_id FK
+  }
+  guest_email_deliveries {
+    TEXT id PK
+    TEXT tenant_id FK
+    TEXT contact_id FK
+    TEXT campaign_id FK
+    TEXT match_id FK
+    TEXT cart_id FK
+  }
+  guest_sessions {
+    TEXT id PK
+    TEXT tenant_id FK
+    TEXT location_id FK
+    TEXT contact_id FK
+  }
+  recovery_campaigns {
+    TEXT id PK
+    TEXT tenant_id FK
+  }
+  saved_room_matches {
+    TEXT id PK
+    TEXT tenant_id FK
+    TEXT location_id FK
+    TEXT session_id FK
+  }
+  tenants {
+    TEXT id PK
+  }
+  booking_carts ||--o{ booking_cart_extras : "tenant_id,cart_id"
+  booking_carts ||--o{ booking_cart_rooms : "tenant_id,cart_id"
+  guest_sessions ||--o{ booking_carts : "tenant_id,location_id,session_id"
+  booking_carts ||--o{ booking_recovery_tokens : "tenant_id,cart_id"
+  booking_carts ||--o| booking_reservation_links : "tenant_id,cart_id"
+  tenants ||--o{ guest_contacts : "tenant_id"
+  booking_carts |o--o{ guest_email_deliveries : "tenant_id,cart_id"
+  saved_room_matches |o--o{ guest_email_deliveries : "tenant_id,match_id"
+  recovery_campaigns ||--o{ guest_email_deliveries : "tenant_id,campaign_id"
+  guest_contacts ||--o{ guest_email_deliveries : "tenant_id,contact_id"
+  guest_contacts |o--o{ guest_sessions : "tenant_id,contact_id"
+  tenants ||--o{ recovery_campaigns : "tenant_id"
+  guest_sessions ||--o{ saved_room_matches : "tenant_id,location_id,session_id"

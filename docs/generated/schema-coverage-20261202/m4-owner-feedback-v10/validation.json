@@ -1,0 +1,103 @@
+{
+  "tests": 23,
+  "passed": 23,
+  "historical_posts": 20,
+  "observed_media_types": {
+    "post": 13,
+    "reel": 7
+  },
+  "results": [
+    {
+      "test": "Empty Instagram table before import",
+      "result": "pass"
+    },
+    {
+      "test": "Historical 20 posts have both staged image fields",
+      "result": "pass"
+    },
+    {
+      "test": "Historical opaque type IDs consistently match observed post/reel routes; all 20 rows fit without fabricated media IDs",
+      "result": "pass"
+    },
+    {
+      "test": "Twenty test imports",
+      "result": "pass"
+    },
+    {
+      "test": "Post/reel counts",
+      "result": "pass"
+    },
+    {
+      "test": "No invented image asset mappings",
+      "result": "pass"
+    },
+    {
+      "test": "Same-tenant image reference accepted",
+      "result": "pass"
+    },
+    {
+      "test": "Other tenant image rejected",
+      "result": "pass"
+    },
+    {
+      "test": "Other tenant property rejected",
+      "result": "pass"
+    },
+    {
+      "test": "Unrecognized media type rejected",
+      "result": "pass"
+    },
+    {
+      "test": "Negative sort rejected",
+      "result": "pass"
+    },
+    {
+      "test": "Published status requires timestamp",
+      "result": "pass"
+    },
+    {
+      "test": "Invalid publication date rejected",
+      "result": "pass"
+    },
+    {
+      "test": "Duplicate scoped shortcode rejected",
+      "result": "pass"
+    },
+    {
+      "test": "Duplicate scoped slug rejected",
+      "result": "pass"
+    },
+    {
+      "test": "Empty permalink rejected",
+      "result": "pass"
+    },
+    {
+      "test": "System table catalog includes Instagram",
+      "result": "pass"
+    },
+    {
+      "test": "System field catalog includes all 18 columns",
+      "result": "pass"
+    },
+    {
+      "test": "All 19 supplied headers accounted for",
+      "result": "pass"
+    },
+    {
+      "test": "Original source coverage and corrected global setting mappings retained",
+      "result": "pass"
+    },
+    {
+      "test": "Integrity",
+      "result": "pass"
+    },
+    {
+      "test": "Foreign keys",
+      "result": "pass"
+    },
+    {
+      "test": "Zero triggers",
+      "result": "pass"
+    }
+  ]
+}

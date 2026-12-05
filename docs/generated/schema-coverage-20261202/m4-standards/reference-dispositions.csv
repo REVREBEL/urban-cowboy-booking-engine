@@ -1,0 +1,23 @@
+previous_table,proposed_table,decision,note
+bed_types,ref_bed_configurations,rename reusable vocabulary,Legacy named sleeping configurations are not individual bed categories.
+room_classes,ref_room_classes,rename reusable vocabulary,Preserve scope and references.
+review_sources,ref_review_sources,rename reusable vocabulary,Preserve scope and references.
+outlet_types,ref_outlet_types,rename reusable vocabulary,Preserve scope and references.
+policy_types,ref_policy_types,rename reusable vocabulary,Preserve scope and references.
+policy_timeline,ref_time_units,rename reusable vocabulary,Preserve scope and references.
+amenity_feature_types,ref_amenity_feature_types,rename reusable vocabulary,Preserve scope and references.
+amenity_feature_categories,ref_amenity_feature_categories,rename reusable vocabulary,Preserve scope and references.
+rate_geo_regions,ref_geo_regions,rename reusable vocabulary,Preserve scope and references.
+match_interests,ref_match_interests,rename reusable vocabulary,Preserve scope and references.
+match_feature_definitions,ref_match_features,rename reusable vocabulary,Preserve scope and references.
+room_type_beds,room_type_bed_types,rename true junction,Preserve scope and references.
+room_type_group_memberships,room_types.room_type_group_id,direct FK,Single-valued relationship; retain nullable unknown until reviewed/imported.
+room_type_classes,room_types.room_class_id,direct FK,Single-valued relationship; retain nullable unknown until reviewed/imported.
+room_type_bed_configurations,room_types.bed_configuration_id,direct FK,Single-valued relationship; retain nullable unknown until reviewed/imported.
+,ref_bed_types,add reusable vocabulary,Seed values and ownership confirmed in M5; no invented source data.
+,ref_colors,add reusable vocabulary,Seed values and ownership confirmed in M5; no invented source data.
+,ref_fonts,add reusable vocabulary,Seed values and ownership confirmed in M5; no invented source data.
+,ref_font_pairs,add reusable vocabulary,Seed values and ownership confirmed in M5; no invented source data.
+,ref_button_styles,add reusable vocabulary,Seed values and ownership confirmed in M5; no invented source data.
+,ref_border_styles,add reusable vocabulary,Seed values and ownership confirmed in M5; no invented source data.
+,ref_overlay_positions,add reusable vocabulary,Seed values and ownership confirmed in M5; no invented source data.

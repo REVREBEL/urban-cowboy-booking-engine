@@ -30,6 +30,16 @@
       "id": 6,
       "file": "0006_schema_field_coverage.sql",
       "sha256": "e4a4fc26d2a787784a71a433f7889c31de90179fdd575b7a40240135e95ba9a9"
+    },
+    {
+      "id": 7,
+      "file": "0007_accommodation_domain.sql",
+      "sha256": "f6acea711e982c2f05086a49f58ec1f3b6b296399297f88a5156530bd0982efc"
+    },
+    {
+      "id": 8,
+      "file": "0008_source_metadata_reconciliation.sql",
+      "sha256": "7155cd0075e073f5c2c43822eaf94ba35a509f7e6c3061d8199cf4bdd9f6cfc5"
     }
   ]
 }
