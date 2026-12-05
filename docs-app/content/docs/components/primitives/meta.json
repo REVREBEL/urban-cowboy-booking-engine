@@ -3,6 +3,7 @@
   "pages": [
     "pill",
     "button",
+    "booking-components",
     "switch",
     "conversion-badges",
     "preference-icon-button",

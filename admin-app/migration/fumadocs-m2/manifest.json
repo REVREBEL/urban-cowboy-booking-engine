@@ -1,0 +1,95 @@
+{
+  "sourceRepository": "REVREBEL/fumadocs",
+  "sourceMilestone": "M0/M2",
+  "records": [
+    {
+      "sourcePath": "components/PricingCard.tsx",
+      "sourceSha256": "1fa75cf313c4ca7d905ba74b3f43def9aab8ac4466baa68881bea675189ff101",
+      "archivePath": "admin-app/migration/fumadocs-m2/originals/components/PricingCard.tsx.txt",
+      "archiveSha256": "1fa75cf313c4ca7d905ba74b3f43def9aab8ac4466baa68881bea675189ff101",
+      "livePath": "admin-app/components/PricingCard.tsx",
+      "liveSha256": "1fa75cf313c4ca7d905ba74b3f43def9aab8ac4466baa68881bea675189ff101",
+      "disposition": "existing live implementation retained; archived original is not a runtime import"
+    },
+    {
+      "sourcePath": "components/AdminNav.tsx",
+      "sourceSha256": "d5be11b8ae7c0948c08e3ac5577d540e6d2ada1f387949aeb8bc91d086234196",
+      "archivePath": "admin-app/migration/fumadocs-m2/originals/components/AdminNav.tsx.txt",
+      "archiveSha256": "d5be11b8ae7c0948c08e3ac5577d540e6d2ada1f387949aeb8bc91d086234196",
+      "livePath": "admin-app/components/AdminNav.tsx",
+      "liveSha256": "1c8f5d831b137418f13887efff6ca38a1eba2ae574c1290e12748771c8ba8bd2",
+      "disposition": "existing live implementation retained; archived original is not a runtime import"
+    },
+    {
+      "sourcePath": "components/AdminResourcePanel.tsx",
+      "sourceSha256": "d228648b9f43de9f7b407b189be8b8191f6c059b3203ef3b3e2e6a7e3f1caae2",
+      "archivePath": "admin-app/migration/fumadocs-m2/originals/components/AdminResourcePanel.tsx.txt",
+      "archiveSha256": "d228648b9f43de9f7b407b189be8b8191f6c059b3203ef3b3e2e6a7e3f1caae2",
+      "livePath": "admin-app/components/AdminResourcePanel.tsx",
+      "liveSha256": "900552453557e35eec97e7b25c28baabdaac363deee7d4302769d6d949fe7788",
+      "disposition": "existing live implementation retained; archived original is not a runtime import"
+    },
+    {
+      "sourcePath": "components/DashboardPanelHost.tsx",
+      "sourceSha256": "6a3bb1aa3b1bff5d1e4249d1d34e564da051f15803e19192c6aa344cc065924d",
+      "archivePath": "admin-app/migration/fumadocs-m2/originals/components/DashboardPanelHost.tsx.txt",
+      "archiveSha256": "6a3bb1aa3b1bff5d1e4249d1d34e564da051f15803e19192c6aa344cc065924d",
+      "livePath": "admin-app/components/DashboardPanelHost.tsx",
+      "liveSha256": "152cb7faa16946e63d0fd8120220a531b2fd1bcf4e3b60e1527dbd1ffb54169b",
+      "disposition": "existing live implementation retained; archived original is not a runtime import"
+    },
+    {
+      "sourcePath": "components/SignOutButton.tsx",
+      "sourceSha256": "f9bd574c4df371930f46067399b1fcc71a18576bc893e40bc024dad590a84ec0",
+      "archivePath": "admin-app/migration/fumadocs-m2/originals/components/SignOutButton.tsx.txt",
+      "archiveSha256": "f9bd574c4df371930f46067399b1fcc71a18576bc893e40bc024dad590a84ec0",
+      "livePath": "admin-app/components/SignOutButton.tsx",
+      "liveSha256": "85788f53454ab7533a3e6eab51b3fb364f9dd9173a35563a3456489d50735fef",
+      "disposition": "existing live implementation retained; archived original is not a runtime import"
+    },
+    {
+      "sourcePath": "components/navbars/TopNavbar.tsx",
+      "sourceSha256": "f48db6d5efb9171a4bc5a349814f30885fd28ea25c5d8413b35433fad05228b3",
+      "archivePath": "admin-app/migration/fumadocs-m2/originals/components/navbars/TopNavbar.tsx.txt",
+      "archiveSha256": "f48db6d5efb9171a4bc5a349814f30885fd28ea25c5d8413b35433fad05228b3",
+      "disposition": "preserved provenance; canonical replacement remains in fumadocs"
+    },
+    {
+      "sourcePath": "components/ComponentGallery.tsx",
+      "sourceSha256": "21a73092d4159ed75dc4d611eed51bb2ebcaa871e918e962c5a624a6044b1989",
+      "archivePath": "admin-app/migration/fumadocs-m2/originals/components/ComponentGallery.tsx.txt",
+      "archiveSha256": "21a73092d4159ed75dc4d611eed51bb2ebcaa871e918e962c5a624a6044b1989",
+      "disposition": "preserved provenance; canonical replacement remains in fumadocs"
+    },
+    {
+      "sourcePath": "lib/component-registry.data.ts",
+      "sourceSha256": "ba79ae7a498c60a4f434a3651ce9ee522017804199b5c35cebdb7b6b15347942",
+      "archivePath": "admin-app/migration/fumadocs-m2/originals/lib/component-registry.data.ts.txt",
+      "archiveSha256": "ba79ae7a498c60a4f434a3651ce9ee522017804199b5c35cebdb7b6b15347942",
+      "disposition": "preserved provenance; canonical replacement remains in fumadocs"
+    },
+    {
+      "sourcePath": "research/research_admin-portal_components_Sidebar.tsx",
+      "sourceSha256": "5804ab00ba4d1f0eaa6ba45fe57a4d329d26c53ab53668a45c109ff869edf70e",
+      "archivePath": "admin-app/migration/fumadocs-m2/originals/research/research_admin-portal_components_Sidebar.tsx.txt",
+      "archiveSha256": "5804ab00ba4d1f0eaa6ba45fe57a4d329d26c53ab53668a45c109ff869edf70e",
+      "disposition": "preserved provenance; canonical replacement remains in fumadocs"
+    },
+    {
+      "sourcePath": "content/docs/admin-portal/index.mdx",
+      "sourceSha256": "125ffa2f6cf2e2ebe96ff873e226031aa41f7d71991c997b67af2b2a8240bc38",
+      "archivePath": "admin-app/migration/fumadocs-m2/originals/content/docs/admin-portal/index.mdx.txt",
+      "archiveSha256": "125ffa2f6cf2e2ebe96ff873e226031aa41f7d71991c997b67af2b2a8240bc38",
+      "livePath": "admin-app/README.md",
+      "liveSha256": "396256ddfe5f85b8a132dda3fd4b1c727600a17d702a0c3820f5d5fa6d23f755",
+      "disposition": "existing live implementation retained; archived original is not a runtime import"
+    },
+    {
+      "sourcePath": "content/docs/admin-portal/meta.json",
+      "sourceSha256": "e0b486867a46cf166b8d1bff80c53957d6080615011136322c306852aafdd0f8",
+      "archivePath": "admin-app/migration/fumadocs-m2/originals/content/docs/admin-portal/meta.json.txt",
+      "archiveSha256": "e0b486867a46cf166b8d1bff80c53957d6080615011136322c306852aafdd0f8",
+      "disposition": "superseded documentation retained as provenance"
+    }
+  ]
+}

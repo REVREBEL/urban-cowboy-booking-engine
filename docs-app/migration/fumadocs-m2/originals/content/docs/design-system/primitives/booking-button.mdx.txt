@@ -1,0 +1,20 @@
+---
+title: Booking Button
+description: Guest-facing booking action from the Urban Cowboy application, registered through the shared component registry.
+---
+
+import { ComponentPlayground } from '@/components/ComponentPlayground';
+
+# Booking Button
+
+`BookingButton` is the real guest-facing action from the Urban Cowboy application. It is registered with the `guest` style scope, so the playground renders the production component rather than an approximation. Filled, outline and transparent treatments share the same visible label and accessible name.
+
+<ComponentPlayground componentKey="booking-button" />
+
+## Tokens
+
+Tones map to the Urban Cowboy palette: `lake-forest`, `copper`, `oxblood`, `oxidized-teal` and `paper`. Sizes are `small`, `default` and `large`.
+
+## Accessibility
+
+The booking action keeps its visible label in every treatment and uses `focus-visible` for keyboard focus. A disabled action blocks submission and is announced by the native button element.
