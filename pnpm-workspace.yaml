@@ -1,0 +1,35 @@
+packages:
+  - admin-app
+  - docs-app
+
+catalog:
+  fumadocs-core: "16.19.11"
+  "@playwright/test": "1.65.2"
+  "@tailwindcss/postcss": "4.3.5"
+  "@tailwindcss/vite": "4.3.5"
+  "@types/node": "26.6.6"
+  "@types/react": "19.3.0"
+  "@types/react-dom": "19.3.0"
+  "@vitejs/plugin-react": "6.3.0"
+  "playwright": "1.65.2"
+  "react": "19.3.1"
+  "react-dom": "19.3.1"
+  "react-is": "19.3.1"
+  "react-server-dom-webpack": "19.3.1"
+  "tailwindcss": "4.3.5"
+  "typescript": "7.0.2"
+  "vite": "8.3.8"
+
+strictPeerDependencies: false
+enablePrePostScripts: true
+
+onlyBuiltDependencies:
+  - "@swc/core"
+  - "@tailwindcss/oxide"
+  - "esbuild"
+  - "fsevents"
+  - "sharp"
+  - "tree-sitter"
+  - "tree-sitter-javascript"
+  - "tree-sitter-typescript"
+  - "workerd"

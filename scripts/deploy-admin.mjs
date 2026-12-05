@@ -109,7 +109,7 @@ if (checkOnly) {
   process.exit(0);
 }
 
-const result = spawnSync("npm", ["run", "deploy", "-w", "admin-app"], {
+const result = spawnSync("pnpm", ["--filter", "admin-app", "run", "deploy"], {
   cwd: root,
   env: childEnv,
   stdio: "inherit",

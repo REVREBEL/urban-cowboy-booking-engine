@@ -32,7 +32,7 @@ function countMdx(directory) {
 
 test("docs:prepare regenerates assets and search index from a clean checkout", () => {
   removeGenerated();
-  const run = spawnSync("npm", ["run", "docs:prepare"], { cwd: root, encoding: "utf8" });
+  const run = spawnSync("pnpm", ["run", "docs:prepare"], { cwd: root, encoding: "utf8" });
   assert.equal(run.status, 0, run.stderr || run.stdout);
 
   const indexPath = join(publicDir, "search-index.json");
@@ -71,7 +71,7 @@ test("search index refresh changes with MDX content", async () => {
 test("docs:dev serves search and representative assets without a prior build", async () => {
   removeGenerated();
   const port = 4319;
-  const child = spawn("npm", ["run", "docs:dev"], {
+  const child = spawn("pnpm", ["run", "docs:dev"], {
     cwd: root,
     env: { ...process.env, PORT: String(port) },
     detached: process.platform !== "win32",

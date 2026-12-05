@@ -12,16 +12,16 @@
   },
   "dependencies": {
     "@fumadocs/story": "^1.5.4",
-    "@tailwindcss/postcss": "^4.1.13",
-    "@types/node": "^26.6.5",
-    "@types/react": "^19.2.2",
-    "fumadocs-core": "^16.19.4",
+    "@tailwindcss/postcss": "catalog:",
+    "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "fumadocs-core": "catalog:",
     "fumadocs-mdx": "^15.6.3",
     "fumadocs-ui": "^16.19.4",
     "next": "^16.4.6",
-    "react": "^19.2.0",
-    "react-dom": "^19.2.0",
-    "tailwindcss": "^4.1.13",
-    "typescript": "^7.0.0"
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "tailwindcss": "catalog:",
+    "typescript": "catalog:"
   }
 }

@@ -261,9 +261,9 @@ test("component-name headings have a distinct docs title style", () => {
 test("Pages workflow validates PRs and gates publication behind an explicit variable", () => {
   assert.match(workflow, /pull_request:/);
   assert.match(workflow, /fetch-depth: 0/);
-  assert.match(workflow, /npm run lint:controls/);
-  assert.match(workflow, /npm run docs:build/);
-  assert.match(workflow, /npm run docs:smoke/);
+  assert.match(workflow, /pnpm run lint:controls/);
+  assert.match(workflow, /pnpm run docs:build/);
+  assert.match(workflow, /pnpm run docs:smoke/);
   assert.match(workflow, /DOCS_BASE_PATH: \$\{\{ vars\.DOCS_BASE_PATH \|\| '\/urban-cowboy-booking-engine' \}\}/);
   assert.doesNotMatch(workflow, /GITHUB_ENV/);
   assert.match(workflow, /vars\.DOCS_PAGES_ENABLED == 'true'/);

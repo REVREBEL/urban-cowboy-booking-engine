@@ -7,10 +7,10 @@
  * (an applied migration must never be edited), an idempotency/integrity gate for
  * CI, and a guarded remote apply that checks the approved Cloudflare account.
  *
- *   npm run d1:migrate:check    validate, apply, and replay idempotent migrations
- *   npm run d1:migrate:plan     print ordered migrations and checksums only
- *   npm run d1:migrate:record   rewrite migrations/manifest.json (review first)
- *   npm run d1:migrate:remote   guarded apply to the approved remote D1
+ *   pnpm run d1:migrate:check    validate, apply, and replay idempotent migrations
+ *   pnpm run d1:migrate:plan     print ordered migrations and checksums only
+ *   pnpm run d1:migrate:record   rewrite migrations/manifest.json (review first)
+ *   pnpm run d1:migrate:remote   guarded apply to the approved remote D1
  */
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
@@ -232,7 +232,7 @@ function remoteApply(migrations, manifest) {
   console.log("Backup saved locally at " + backup + " (store securely outside Git).");
   console.log("Applying pending migrations to remote D1 via Wrangler...");
   run(cli, ["d1", "migrations", "apply", D1_TARGET.dbName, "--remote", "--config", configPath], { env });
-  console.log("Remote migration apply completed. Verify with: npm run d1:migrate:plan");
+  console.log("Remote migration apply completed. Verify with: pnpm run d1:migrate:plan");
 }
 
 const mode = args[0] ?? "--check";

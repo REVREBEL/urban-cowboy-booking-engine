@@ -2,7 +2,6 @@
   "name": "admin-app",
   "version": "0.1.0",
   "private": true,
-  "packageManager": "npm@11.20.0",
   "type": "module",
   "scripts": {
     "dev": "vite dev",
@@ -13,22 +12,22 @@
   },
   "dependencies": {
     "@vinext/cloudflare": "1.4.0",
-    "react": "19.3.1",
-    "react-dom": "19.3.1",
-    "react-server-dom-webpack": "19.3.1",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "react-server-dom-webpack": "catalog:",
     "vinext": "1.4.6"
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "2.0.0-rc.4",
-    "@tailwindcss/postcss": "4.3.5",
-    "@types/node": "26.6.6",
-    "@types/react": "19.3.0",
-    "@types/react-dom": "19.3.0",
-    "@vitejs/plugin-react": "6.3.0",
+    "@tailwindcss/postcss": "catalog:",
+    "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "@vitejs/plugin-react": "catalog:",
     "@vitejs/plugin-rsc": "0.5.41",
     "cf": "1.0.0-rc.4",
-    "tailwindcss": "4.3.5",
-    "typescript": "7.0.2",
-    "vite": "8.3.8"
+    "tailwindcss": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:"
   }
 }

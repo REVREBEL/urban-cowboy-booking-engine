@@ -19,13 +19,13 @@ const withEnv = <T>(key: string, value: string | undefined, run: () => T): T => 
   }
 };
 
-test("admin app is an npm workspace with delegation scripts", () => {
+test("admin app is a pnpm workspace with delegation scripts", () => {
   const rootPkg = json("package.json");
-  const workspaces = rootPkg.workspaces as string[];
+  const workspaces = read("pnpm-workspace.yaml");
   const scripts = rootPkg.scripts as Record<string, string>;
-  assert.ok(workspaces.includes("admin-app"));
+  assert.ok(/^[ \t]+- admin-app$/m.test(workspaces));
   for (const script of ["admin:dev", "admin:build", "admin:typecheck"]) {
-    assert.match(scripts[script], /-w admin-app/);
+    assert.match(scripts[script], /--filter admin-app run/);
   }
   assert.equal(scripts["admin:deploy"], "node scripts/deploy-admin.mjs");
   assert.equal(scripts["admin:deploy:check"], "node scripts/deploy-admin.mjs --check");

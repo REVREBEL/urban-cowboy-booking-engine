@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Safe, explicit remote D1 content deployment. Intentionally separate from
- * npm run deploy (Worker code and bindings).
+ * pnpm run deploy (Worker code and bindings).
  *
  * Validates local schema/seed, snapshots remote data, applies idempotent seed,
  * and checks actual remote table counts and location time zones.
@@ -57,7 +57,7 @@ try {
 const env = { ...process.env, CLOUDFLARE_API_TOKEN: token, CLOUDFLARE_ACCOUNT_ID: accountId };
 
 console.log("Validating seed against the real D1 schema and foreign keys...");
-run("npm", ["run", "test:seed"], { env });
+run("pnpm", ["run", "test:seed"], { env });
 console.log("Refreshing ignored Wrangler configuration from shared .env...");
 run(process.execPath, [join(root, "scripts/deploy-worker.mjs"), "--render-only"], { env });
 if (!existsSync(configPath)) fail("No rendered Wrangler configuration");
