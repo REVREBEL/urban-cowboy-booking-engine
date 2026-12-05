@@ -1,3 +1,5 @@
+> **Superseded:** See [M4 owner feedback v9](../m4-owner-feedback-v9/README.md) for canonical uppercase hex validation.
+
 # M4 — Setting scope corrections and uploaded font paths
 
 Current review candidate, superseding v7. Retains prior rate-card, system catalog, copy and feature icon decisions.

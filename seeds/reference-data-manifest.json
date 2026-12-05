@@ -1,5 +1,5 @@
 {
-  "version": 5,
+  "version": 6,
   "description": "Canonical system catalogs and tenant-owned reference seed sets.",
   "ownership": {
     "column": "is_system_owned",
@@ -6762,7 +6762,7 @@
           "table_name": "ref_colors",
           "field_name": "hex_value",
           "label": "Hex Value",
-          "description": "Six-digit RGB hex color with leading #. Reject nonhex characters, embedded NUL and alpha values; normalize case in the write layer.",
+          "description": "Canonical uppercase six-digit RGB hex color with leading #. Reject lowercase, invalid digits, embedded NUL, binary data and alpha values. Normalize valid input before writing.",
           "tooltip": null,
           "sort_order": 60
         },
@@ -9400,7 +9400,7 @@
         }
       ],
       "purpose": "Global field definitions and UI help.",
-      "source_evidence": "Generated from v8 schema catalog.",
+      "source_evidence": "Generated from v9 schema catalog; uppercase color constraint reflected.",
       "review_note": "Entire table is system-owned."
     },
     {
