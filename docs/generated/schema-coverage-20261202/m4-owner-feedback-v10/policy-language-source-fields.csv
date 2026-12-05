@@ -1,0 +1,22 @@
+source_header,canonical_destination,disposition
+Milestone 1: Refundable Language,app_copy_locations.custom_text:policy_language.refundable_language,Import verified property wording; retain existing application default if empty; tenant override only if source explicitly tenant-wide
+Milestone 1: Refundable Language Sub Title,app_copy_locations.custom_text:policy_language.refundable_language_subtitle,Import verified property wording; retain existing application default if empty; tenant override only if source explicitly tenant-wide
+Milestone 2: Partially Refundable Language,app_copy_locations.custom_text:policy_language.partially_refundable_language,Import verified property wording; retain existing application default if empty; tenant override only if source explicitly tenant-wide
+Milestone 2: Partially Refundable Language Sub Title,app_copy_locations.custom_text:policy_language.partially_refundable_language_subtitle,Import verified property wording; retain existing application default if empty; tenant override only if source explicitly tenant-wide
+Milestone 3: Non-Refundable Language,app_copy_locations.custom_text:policy_language.non_refundable_language,Import verified property wording; retain existing application default if empty; tenant override only if source explicitly tenant-wide
+Milestone 3: Non-Refundable Language Sub Title,app_copy_locations.custom_text:policy_language.non_refundable_language_subtitle,Import verified property wording; retain existing application default if empty; tenant override only if source explicitly tenant-wide
+Timeline Date 1: At Time of Booking,app_copy_locations.custom_text:policy_language.at_time_of_booking,Import verified property wording; retain existing application default if empty; tenant override only if source explicitly tenant-wide
+Timeline Date 1: At Time of Booking Sub Title,app_copy_locations.custom_text:policy_language.at_time_of_booking_subtitle,Import verified property wording; retain existing application default if empty; tenant override only if source explicitly tenant-wide
+Timeline Date 2: Next Due Date,app_copy_locations.custom_text:policy_language.next_due_date,Import verified property wording; retain existing application default if empty; tenant override only if source explicitly tenant-wide
+Timeline Date 2: Next Due Date Sub TItle,app_copy_locations.custom_text:policy_language.next_due_date_subtitle,Import verified property wording; retain existing application default if empty; tenant override only if source explicitly tenant-wide
+Location,app_copy_locations.location_id,Resolve verified property identity; missing location is not automatically tenant-wide
+Name,Historical source archive,"Preserve source identity, locale, publication and history in import evidence; do not duplicate in system copy definitions"
+Slug,Historical source archive,"Preserve source identity, locale, publication and history in import evidence; do not duplicate in system copy definitions"
+Collection ID,Historical source archive,"Preserve source identity, locale, publication and history in import evidence; do not duplicate in system copy definitions"
+Locale ID,Historical source archive,"Preserve source identity, locale, publication and history in import evidence; do not duplicate in system copy definitions"
+Item ID,Historical source archive,"Preserve source identity, locale, publication and history in import evidence; do not duplicate in system copy definitions"
+Archived,Historical source archive,"Preserve source identity, locale, publication and history in import evidence; do not duplicate in system copy definitions"
+Draft,Historical source archive,"Preserve source identity, locale, publication and history in import evidence; do not duplicate in system copy definitions"
+Created On,Historical source archive,"Preserve source identity, locale, publication and history in import evidence; do not duplicate in system copy definitions"
+Updated On,Historical source archive,"Preserve source identity, locale, publication and history in import evidence; do not duplicate in system copy definitions"
+Published On,Historical source archive,"Preserve source identity, locale, publication and history in import evidence; do not duplicate in system copy definitions"

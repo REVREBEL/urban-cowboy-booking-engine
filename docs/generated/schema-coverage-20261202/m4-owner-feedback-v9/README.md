@@ -1,3 +1,5 @@
+> **Superseded:** See [M4 owner feedback v10](../m4-owner-feedback-v10/README.md) for the dedicated Instagram collection.
+
 # M4 — Canonical uppercase hex colors
 
 Current review candidate, superseding v8. Retains prior settings scopes, uploaded font paths, copy catalog, feature icons and rate-card decisions.

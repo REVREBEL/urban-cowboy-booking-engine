@@ -4,7 +4,7 @@ import argparse,json,pathlib,sqlite3
 from audit_reference_seeds import load_manifest,seed_connection,audit_connection
 p=argparse.ArgumentParser();p.add_argument('catalog',type=pathlib.Path);a=p.parse_args()
 db=sqlite3.connect(':memory:');db.executescript((a.catalog/'target-schema.sql').read_text());db.execute('PRAGMA foreign_keys=ON')
-m=load_manifest();checks=[]
+m=load_manifest(pathlib.Path(__file__).resolve().parents[2]/"seeds/reference-data-manifest-v6.json");checks=[]
 r=seed_connection(db,m,scope='global')
 assert r['inserted']==1194 and r['audit']['matched_seed_records']==1194
 checks.append('System catalog seeded')

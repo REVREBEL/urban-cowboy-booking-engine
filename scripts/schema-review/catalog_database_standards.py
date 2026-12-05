@@ -47,6 +47,7 @@ if explicit:
         if old_t not in after and new_t in after and new_t not in before and old_k==new_k:
             reverse.setdefault(new_t,old_t)
 new_defs={
+'instagram_posts':('08 Editorial & settings','Property-scoped curated Instagram posts and reels, captions, links, publication state and reusable preview media.'),
 'sys_app_copy':('08 Editorial & settings','System-defined copy keys, labels, help text, default wording and customization scope.'),
 'app_copy':('08 Editorial & settings','Sparse tenant copy overrides and tenant-specific icon or amenity associations; definition owned by sys_app_copy.'),
 'app_copy_locations':('08 Editorial & settings','Property-level text or icon overrides of permitted same-tenant copy definitions.'),
@@ -141,9 +142,13 @@ for r in source:
     }
     if 'sys_app_settings' in after and r['collection']=='Locations' and r['source_field'] in property_setting_keys:
         key='booking.'+property_setting_keys[r['source_field']]
-        dest=['app_settings_locations.value:'+key]
-        r['archive_destination']=r['previous_target']
-        r['proposed_disposition']='map property setting during M5; preserve historical site_settings revisions and reconcile source differences before activation'
+        if key in ('booking.production_layout','booking.demo_layout','booking.enable_feature_section') and "('booking.production_layout','booking.demo_layout') OR (is_global=1" in db.execute("SELECT sql FROM sqlite_schema WHERE name='sys_app_settings'").fetchone()[0]:
+            dest=['app_settings.value:'+key]
+            r['proposed_disposition']='M5: reconcile historical location values to one tenant-global override; preserve historical revisions and resolve conflicts before activation'
+        else:
+            dest=['app_settings_locations.value:'+key]
+            r['archive_destination']=r['previous_target']
+            r['proposed_disposition']='map property setting during M5; preserve historical site_settings revisions and reconcile source differences before activation'
     feature_match=re.fullmatch(r'feature-(headline|paragraph|icon)-([123])',r['source_field'])
     if 'sys_app_copy' in after and valid('sys_app_copy','value_type') and r['collection']=='Locations' and feature_match:
         kind,slot=feature_match.groups()
@@ -151,6 +156,18 @@ for r in source:
         dest=['app_copy_locations.'+('icon_id' if kind=='icon' else 'custom_text')+':'+key]
         if not r['archive_destination']:r['archive_destination']=r['previous_target']
         r['proposed_disposition']='M5: import verified property override; retain historical source evidence; resolve icon source into tenant icon registry' if kind=='icon' else 'M5: import verified property text override; preserve historical feature revision evidence'
+    if 'instagram_posts' in after and r['collection']=='Instagrams':
+        mapping={'id':'id','createdOn':'created_at','lastUpdated':'updated_at','lastPublished':'published_at','isArchived':'status','isDraft':'status','media-type':'media_type','caption':'caption','instagram-url':'instagram_url','image':'image_asset_id','image-url':'image_url','shortcode':'shortcode','instagram-username':'instagram_username','sort':'sort_order','caption-rich-text':'caption_rich_text','name':'name','slug':'slug'}
+        if not r['archive_destination']:r['archive_destination']=r['previous_target']
+        if r['source_field'] in mapping:
+            k=mapping[r['source_field']];assert valid('instagram_posts',k)
+            dest=['instagram_posts.'+k]
+            r['proposed_disposition']='M5: import verified values into dedicated Instagram posts; retain historical revision/source evidence'
+            if k=='image_asset_id':
+                dest+=['media_assets.id','media_versions.source_url']
+                r['proposed_disposition']='M5: resolve staged hosted image into reusable media asset; do not invent candidate identity'
+        else:
+            r['proposed_disposition']='Historical source metadata retained in source evidence; no duplicate canonical field'
     r['proposed_target']=';'.join(dest)
 write('source-field-dispositions.csv',source)
 # Offline browser with exact DDL and clickable inbound/outbound relationships.

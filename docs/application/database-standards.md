@@ -51,7 +51,7 @@ The [canonical ownership proposal](../generated/schema-coverage-20261202/m4-owne
 - Do not retain `publication_state_source`, `publication_source_snapshot_date` or `publication_updated_at` on `locations` or `room_types`. They are migration/provenance metadata, not canonical property attributes; current state is `status`, and general modification is `updated_at`.
 - Use one strongest scoped FK when overlapping FK paths represent the same relationship. Retention cascades must be tested with actual deletes and all relevant dependents, including session/cart analytics.
 
-See [owner-feedback candidate v9](../generated/schema-coverage-20261202/m4-owner-feedback-v9/README.md) for implementation choices and validation evidence. The two owner-requested names `ref_geo_rules` and `ref_geo_rule_regions` denote rate assignments, not master lookup tables.
+See [owner-feedback candidate v10](../generated/schema-coverage-20261202/m4-owner-feedback-v10/README.md) for implementation choices and validation evidence. The two owner-requested names `ref_geo_rules` and `ref_geo_rule_regions` denote rate assignments, not master lookup tables.
 
 ## DB-06 — System and tenant reference ownership
 
@@ -93,6 +93,12 @@ Eleven `sys_*` catalogs are now established: border styles, button styles, geogr
 - Feature Section has nine system copy definitions: headline, paragraph and icon for each of three slots. The six text and three bundled SVG defaults reproduce existing application fallbacks. `value_type` distinguishes text from icon definitions and is enforced through composite FKs. Icons are overridden via tenant-scoped registry IDs on `app_copy` or `app_copy_locations`; the system default icon path is separate. The effective property view resolves only active icons available at that property, then falls back to the bundled path. The canonical write layer must enforce location eligibility. Property icon backlinks participate in `icon_links`. The existing feature-section setting controls visibility. Import verified Webflow feature overrides during M5 and preserve prior feature revisions as historical evidence, not duplicate live authority.
 
 - The nine system setting definitions use the approved scope split: New Uploads, Configurable Rate Cards, Enable Feature Section, Production Layout and Demo Layout are global within the tenant; Member Rates, Rate Geo Targeting, Enable Demo Engine and Enable Event Dates Quick Selection are location-capable. Visual Rate Product Card is retired as a redundant legacy setting. Historical source values remain import evidence. Feature copy and icons retain location customization.
+
+## DB-10 — Curated Instagram feed
+
+- `instagram_posts` is the canonical property-scoped curated feed. Store name, slug, permalink, shortcode, username, media route classification, plain and rich caption, sort order, lifecycle status and publication timestamps as dedicated fields.
+- The hosted Image references a same-tenant media asset; the original Instagram Image URL is distinct source information. Preserve the historical Webflow payload and staged source references as evidence; do not fabricate media asset IDs or conflate an Instagram post route with a specific image format. Enforce property availability and media identity in the canonical write layer.
+- Normalize archived/draft flags to status, preserve source item identity and timestamps during M5 import, and keep CMS-specific collection and locale IDs in the source archive. The existing 20 historical posts are validated against the new table, not imported into the schema-only candidate.
 
 ## Review gate
 

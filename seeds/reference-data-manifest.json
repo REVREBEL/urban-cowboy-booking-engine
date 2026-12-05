@@ -1,5 +1,5 @@
 {
-  "version": 6,
+  "version": 7,
   "description": "Canonical system catalogs and tenant-owned reference seed sets.",
   "ownership": {
     "column": "is_system_owned",
@@ -757,6 +757,11 @@
           "description": "Reusable SVG identity, safe renderable SVG and normalized hash."
         },
         {
+          "table_name": "instagram_posts",
+          "display_name": "Instagram Posts",
+          "description": "Property-scoped curated Instagram posts and reels, captions, links, publication state and reusable preview media."
+        },
+        {
           "table_name": "location_extras",
           "display_name": "Location Extras",
           "description": "Property assignments for shared extras."
@@ -1103,7 +1108,7 @@
         }
       ],
       "purpose": "Global table descriptions and labels.",
-      "source_evidence": "Generated from v8 schema catalog.",
+      "source_evidence": "Generated from v10 schema catalog.",
       "review_note": "Entire table is system-owned."
     },
     {
@@ -3957,6 +3962,150 @@
           "description": "Last record modification timestamp (UTC).",
           "tooltip": null,
           "sort_order": 130
+        },
+        {
+          "table_name": "instagram_posts",
+          "field_name": "id",
+          "label": "Id",
+          "description": "Id for Property-scoped curated Instagram posts and reels, captions, links, publication state and reusable preview media.",
+          "tooltip": null,
+          "sort_order": 10
+        },
+        {
+          "table_name": "instagram_posts",
+          "field_name": "tenant_id",
+          "label": "Tenant Id",
+          "description": "Reference to media_assets(tenant_id;id), locations(tenant_id;id)",
+          "tooltip": null,
+          "sort_order": 20
+        },
+        {
+          "table_name": "instagram_posts",
+          "field_name": "location_id",
+          "label": "Location Id",
+          "description": "Reference to locations(tenant_id;id)",
+          "tooltip": null,
+          "sort_order": 30
+        },
+        {
+          "table_name": "instagram_posts",
+          "field_name": "name",
+          "label": "Name",
+          "description": "Name for Property-scoped curated Instagram posts and reels, captions, links, publication state and reusable preview media.",
+          "tooltip": null,
+          "sort_order": 40
+        },
+        {
+          "table_name": "instagram_posts",
+          "field_name": "slug",
+          "label": "Slug",
+          "description": "Slug for Property-scoped curated Instagram posts and reels, captions, links, publication state and reusable preview media.",
+          "tooltip": null,
+          "sort_order": 50
+        },
+        {
+          "table_name": "instagram_posts",
+          "field_name": "media_type",
+          "label": "Media Type",
+          "description": "Media type for Property-scoped curated Instagram posts and reels, captions, links, publication state and reusable preview media.",
+          "tooltip": null,
+          "sort_order": 60
+        },
+        {
+          "table_name": "instagram_posts",
+          "field_name": "caption",
+          "label": "Caption",
+          "description": "Caption for Property-scoped curated Instagram posts and reels, captions, links, publication state and reusable preview media.",
+          "tooltip": null,
+          "sort_order": 70
+        },
+        {
+          "table_name": "instagram_posts",
+          "field_name": "caption_rich_text",
+          "label": "Caption Rich Text",
+          "description": "Caption rich text for Property-scoped curated Instagram posts and reels, captions, links, publication state and reusable preview media.",
+          "tooltip": null,
+          "sort_order": 80
+        },
+        {
+          "table_name": "instagram_posts",
+          "field_name": "instagram_url",
+          "label": "Instagram Url",
+          "description": "Instagram url for Property-scoped curated Instagram posts and reels, captions, links, publication state and reusable preview media.",
+          "tooltip": null,
+          "sort_order": 90
+        },
+        {
+          "table_name": "instagram_posts",
+          "field_name": "image_asset_id",
+          "label": "Image Asset Id",
+          "description": "Reference to media_assets(tenant_id;id)",
+          "tooltip": null,
+          "sort_order": 100
+        },
+        {
+          "table_name": "instagram_posts",
+          "field_name": "image_url",
+          "label": "Image Url",
+          "description": "Image url for Property-scoped curated Instagram posts and reels, captions, links, publication state and reusable preview media.",
+          "tooltip": null,
+          "sort_order": 110
+        },
+        {
+          "table_name": "instagram_posts",
+          "field_name": "shortcode",
+          "label": "Shortcode",
+          "description": "Shortcode for Property-scoped curated Instagram posts and reels, captions, links, publication state and reusable preview media.",
+          "tooltip": null,
+          "sort_order": 120
+        },
+        {
+          "table_name": "instagram_posts",
+          "field_name": "instagram_username",
+          "label": "Instagram Username",
+          "description": "Instagram username for Property-scoped curated Instagram posts and reels, captions, links, publication state and reusable preview media.",
+          "tooltip": null,
+          "sort_order": 130
+        },
+        {
+          "table_name": "instagram_posts",
+          "field_name": "sort_order",
+          "label": "Sort Order",
+          "description": "Sort order for Property-scoped curated Instagram posts and reels, captions, links, publication state and reusable preview media.",
+          "tooltip": null,
+          "sort_order": 140
+        },
+        {
+          "table_name": "instagram_posts",
+          "field_name": "status",
+          "label": "Status",
+          "description": "Lifecycle state as constrained in this table; independent of active/visibility flags.",
+          "tooltip": null,
+          "sort_order": 150
+        },
+        {
+          "table_name": "instagram_posts",
+          "field_name": "published_at",
+          "label": "Published At",
+          "description": "Published at for Property-scoped curated Instagram posts and reels, captions, links, publication state and reusable preview media.",
+          "tooltip": null,
+          "sort_order": 160
+        },
+        {
+          "table_name": "instagram_posts",
+          "field_name": "created_at",
+          "label": "Created At",
+          "description": "Created at for Property-scoped curated Instagram posts and reels, captions, links, publication state and reusable preview media.",
+          "tooltip": null,
+          "sort_order": 170
+        },
+        {
+          "table_name": "instagram_posts",
+          "field_name": "updated_at",
+          "label": "Updated At",
+          "description": "Updated at for Property-scoped curated Instagram posts and reels, captions, links, publication state and reusable preview media.",
+          "tooltip": null,
+          "sort_order": 180
         },
         {
           "table_name": "location_extras",
@@ -9400,7 +9549,7 @@
         }
       ],
       "purpose": "Global field definitions and UI help.",
-      "source_evidence": "Generated from v9 schema catalog; uppercase color constraint reflected.",
+      "source_evidence": "Generated from v10 schema catalog.",
       "review_note": "Entire table is system-owned."
     },
     {
