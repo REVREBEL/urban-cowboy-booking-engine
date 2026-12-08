@@ -13,7 +13,7 @@ deployment state is changed by this issue.
 | --- | --- |
 | Admin app routes, deps, auth | `admin-app/app/**`, `admin-app/lib/**`, `admin-app/package.json`, `admin-app/cloudflare.config.ts` |
 | Booking Worker API surface | `worker/index.ts` (route table), `worker/access.ts`, `worker/auth.ts`, `worker/d1*.ts` |
-| D1 schema (deployed) | Read-only `wrangler d1 execute --remote` capture → [`v2.9/reports/schema-reference/current/schema-reference.md`](./v2.9/reports/schema-reference/current/schema-reference.md) |
+| D1 schema (deployed) | One read-only SQL statement captures schema objects, `pragma_table_xinfo` columns, foreign keys and migration ledger; versioned report directory is published through one atomic `reports/schema-reference/current` pointer → [`v2.9/reports/schema-reference/current/schema-reference.md`](./v2.9/reports/schema-reference/current/schema-reference.md). Per-table row counts are excluded from this consistent snapshot. |
 | Migrations | `migrations/` (live), `migration-history/0001-0031/` (history), remote `d1_migrations` → [`v2.9/reports/migration-inventory/current/migration-inventory.md`](./v2.9/reports/migration-inventory/current/migration-inventory.md) |
 | Prior project issues | Linear `P-COW-28` (Platform Migration) and `P-COW-40` (Admin Dashboard), COW-89 → COW-168 |
 | Blueprint pages and controls | 30 pages, 103 tables, 1,053 columns, 116 control bindings → [`v2.9/reports/control-matrix/current/control-matrix.md`](./v2.9/reports/control-matrix/current/control-matrix.md) |

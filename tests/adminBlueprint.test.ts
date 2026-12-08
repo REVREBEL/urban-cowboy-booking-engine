@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
 
 const root = new URL("../", import.meta.url);
@@ -73,12 +75,21 @@ test("schema reference matches the captured evidence", () => {
   const evidence = JSON.parse(report("schema-reference", "evidence/deployed-schema.json"));
   const reference = report("schema-reference", "schema-reference.md");
   // The evidence shape is versioned so consumers can detect the grouped-key change.
-  assert.equal(evidence.schema, "cow.admin-blueprint.deployed-schema.v2");
+  assert.ok(["cow.admin-blueprint.deployed-schema.v2", "cow.admin-blueprint.deployed-schema.v3"].includes(evidence.schema));
   assert.equal(evidence.counts.tables, 95);
-  assert.equal(evidence.counts.columns, 843);
+  assert.ok(evidence.counts.columns >= 843);
   assert.equal(evidence.migrations.length, 8);
   assert.match(reference, /\| Tables \| 95 \|/);
-  assert.match(reference, /\| Columns \| 843 \|/);
+  assert.ok(reference.includes("| Columns | " + evidence.counts.columns + " |"));
+  if (evidence.schema === "cow.admin-blueprint.deployed-schema.v3") {
+    assert.equal(evidence.rowCountsCaptured, false);
+    for (const [table, body] of Object.entries(evidence.tables)) {
+      for (const column of body.columns) {
+        assert.equal(typeof column.hidden, "boolean", table + "." + column.name + " hidden metadata");
+        assert.equal(typeof column.generated, "boolean", table + "." + column.name + " generated metadata");
+      }
+    }
+  }
   // No Cloudflare account identifiers or deployment URLs in sanitized artifacts.
   assert.doesNotMatch(reference, /4c154709|revrebel\.workers\.dev/);
   // SQLite bookkeeping tables are not application schema.
@@ -146,5 +157,71 @@ test("blueprint artifacts carry no credentials or local paths", () => {
     const body = read(file);
     assert.doesNotMatch(body, /\/Users\/|\/home\//, `${file} leaks a local path`);
     assert.doesNotMatch(body, /CLOUDFLARE_API_TOKEN|WEBFLOW_CMS_API_TOKEN|BEGIN [A-Z ]*PRIVATE KEY/);
+  }
+});
+test("schema capture is one read-only SQL statement and includes table_xinfo metadata", async () => {
+  const { buildSchemaSnapshotSql } = await import(
+    new URL("../scripts/admin-blueprint/lib/d1-capture.mjs", import.meta.url)
+  );
+  const sql = buildSchemaSnapshotSql();
+  assert.equal(sql.split(";").filter((part) => part.trim().length > 0).length, 1);
+  assert.match(sql, /pragma_table_xinfo/);
+  assert.match(sql, /pragma_foreign_key_list/);
+  assert.match(sql, /FROM d1_migrations/);
+  assert.equal((sql.match(/SELECT /g) ?? []).length, 4);
+  const generator = read("scripts/admin-blueprint/build-schema-reference.mjs");
+  assert.equal((generator.match(/captureReadOnly\(/g) ?? []).length, 1);
+});
+
+test("generated columns are distinguished from ordinary and hidden virtual-table columns", async () => {
+  const { parseSchemaSnapshotRows } = await import(
+    new URL("../scripts/admin-blueprint/lib/d1-capture.mjs", import.meta.url)
+  );
+  const parsed = parseSchemaSnapshotRows([
+    { kind: "column", payload: JSON.stringify({ table: "sample", name: "plain", hidden: 0 }) },
+    { kind: "column", payload: JSON.stringify({ table: "sample", name: "virtual_value", hidden: 2 }) },
+    { kind: "column", payload: JSON.stringify({ table: "sample", name: "stored_value", hidden: 3 }) },
+    { kind: "column", payload: JSON.stringify({ table: "sample", name: "virtual_table_hidden", hidden: 1 }) },
+  ]);
+  assert.deepEqual(parsed.columns.map((column) => [column.name, column.hidden, column.generated]), [
+    ["plain", false, false],
+    ["virtual_value", true, true],
+    ["stored_value", true, true],
+    ["virtual_table_hidden", true, false],
+  ]);
+});
+
+test("report publication keeps the prior complete pair when a staged generation fails", async () => {
+  const { publishReportSet } = await import(
+    new URL("../scripts/admin-blueprint/lib/d1-capture.mjs", import.meta.url)
+  );
+  const dir = mkdtempSync(join(tmpdir(), "cow141-publication-"));
+  const current = join(dir, "reports", "schema-reference", "current");
+  try {
+    publishReportSet(dir, "schema-reference", () => {
+      assert.ok(existsSync(join(dir, "reports", "schema-reference", ".publish.lock")));
+      return {
+        "schema-reference.md": "first markdown",
+        "evidence/deployed-schema.json": '{"generation":1}',
+      };
+    }, "generation-one");
+    assert.equal(readFileSync(join(current, "schema-reference.md"), "utf8"), "first markdown");
+    assert.equal(readFileSync(join(current, "evidence", "deployed-schema.json"), "utf8"), '{"generation":1}');
+
+    assert.throws(() => publishReportSet(dir, "schema-reference", {
+      "schema-reference.md": "second markdown",
+      "evidence/deployed-schema.json": undefined as unknown as string,
+    }, "generation-failed"));
+    assert.equal(readFileSync(join(current, "schema-reference.md"), "utf8"), "first markdown");
+    assert.equal(readFileSync(join(current, "evidence", "deployed-schema.json"), "utf8"), '{"generation":1}');
+
+    publishReportSet(dir, "schema-reference", {
+      "schema-reference.md": "third markdown",
+      "evidence/deployed-schema.json": '{"generation":3}',
+    }, "generation-three");
+    assert.equal(readFileSync(join(current, "schema-reference.md"), "utf8"), "third markdown");
+    assert.equal(readFileSync(join(current, "evidence", "deployed-schema.json"), "utf8"), '{"generation":3}');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
   }
 });

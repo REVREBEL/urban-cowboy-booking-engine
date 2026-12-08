@@ -159,6 +159,37 @@ export function captureReadOnly(sql) {
 }
 
 /**
+ * Build one SQLite statement that captures every schema object, table_xinfo
+ * row, foreign-key mapping and migration-ledger row under one read snapshot.
+ * Per-table row counts are intentionally excluded because they require
+ * dynamic SQL and would force a second observation.
+ */
+export function buildSchemaSnapshotSql() {
+  return [
+    "SELECT 'object' AS kind, json_object('type', type, 'name', name) AS payload FROM sqlite_master WHERE type IN ('table','view','index','trigger')",
+    "UNION ALL SELECT 'column', json_object('table', s.name, 'cid', c.cid, 'name', c.name, 'type', c.type, 'notnull', c.\"notnull\", 'dflt_value', c.dflt_value, 'pk', c.pk, 'hidden', c.hidden) FROM sqlite_master s JOIN pragma_table_xinfo(s.name) c WHERE s.type='table' AND s.name NOT LIKE 'sqlite_%' AND s.name <> '_cf_KV'",
+    "UNION ALL SELECT 'foreign_key', json_object('table', s.name, 'id', f.id, 'seq', f.seq, 'parent', f.\"table\", 'from', f.\"from\", 'to', f.\"to\", 'on_delete', f.on_delete, 'on_update', f.on_update) FROM sqlite_master s JOIN pragma_foreign_key_list(s.name) f WHERE s.type='table' AND s.name NOT LIKE 'sqlite_%' AND s.name <> '_cf_KV'",
+    "UNION ALL SELECT 'migration', json_object('id', id, 'name', name, 'applied_at', applied_at) AS payload FROM d1_migrations",
+    "ORDER BY kind, payload",
+  ].join("\n");
+}
+
+export function parseSchemaSnapshotRows(rows) {
+  const decoded = rows.map((row) => ({ kind: row.kind, ...JSON.parse(row.payload) }));
+  return {
+    objects: decoded.filter((row) => row.kind === "object"),
+    columns: decoded.filter((row) => row.kind === "column").map((row) => ({
+      ...row,
+      notNull: !!row.notnull,
+      hidden: Number(row.hidden) !== 0,
+      generated: Number(row.hidden) === 2 || Number(row.hidden) === 3,
+    })),
+    foreignKeys: decoded.filter((row) => row.kind === "foreign_key"),
+    migrations: decoded.filter((row) => row.kind === "migration"),
+  };
+}
+
+/**
  * Publish one report family as a versioned directory with a single atomic
  * pointer switch, so readers always see a complete set from one capture.
  *
@@ -166,18 +197,22 @@ export function captureReadOnly(sql) {
  *   <dir>/reports/<family>/current -> <stamp>  — the only atomic step
  *
  * Each family has its own pointer, so three generators never overwrite each
- * other's `current`. A lock serialises writers; abandoned locks are detected by
- * age and removed.
+ * other's `current`. A function-valued files argument is evaluated while the
+ * family lock is held, keeping capture and publication in the same critical
+ * section. Abandoned locks are detected by age and removed.
  */
-export function publishReportSet(dir, family, files, stamp) {
+export function publishReportSet(dir, family, filesOrFactory, stamp) {
   const familyDir = join(dir, "reports", family);
   const lockPath = join(familyDir, ".publish.lock");
   mkdirSync(familyDir, { recursive: true });
   acquireLock(lockPath);
 
-  const target = join(familyDir, stamp);
-  const next = join(familyDir, `.${stamp}.${process.pid}.tmp`);
+  let next;
   try {
+    const files = typeof filesOrFactory === "function" ? filesOrFactory() : filesOrFactory;
+    const publicationStamp = stamp || new Date().toISOString().replace(/[:.]/g, "-") + "-" + process.pid;
+    const target = join(familyDir, publicationStamp);
+    next = join(familyDir, "." + publicationStamp + "." + process.pid + ".tmp");
     rmSync(next, { recursive: true, force: true });
     mkdirSync(next, { recursive: true });
     for (const [name, body] of Object.entries(files)) {
@@ -185,14 +220,13 @@ export function publishReportSet(dir, family, files, stamp) {
       mkdirSync(dirname(file), { recursive: true });
       writeFileSync(file, body);
     }
-    // One atomic rename publishes the whole set; readers never see a partial set.
     renameSync(next, target);
-    linkPointer(familyDir, stamp);
+    linkPointer(familyDir, publicationStamp);
+    return target;
   } finally {
-    rmSync(next, { recursive: true, force: true });
+    if (next) rmSync(next, { recursive: true, force: true });
     releaseLock(lockPath);
   }
-  return target;
 }
 
 function linkPointer(reportsDir, stamp) {
