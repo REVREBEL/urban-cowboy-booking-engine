@@ -130,7 +130,7 @@
     "tailwindcss-animate": "^1.0.7",
     "typescript": "catalog:",
     "vite": "catalog:",
-    "vitest": "^4.1.10",
+    "vitest": "^5.0.0",
     "wrangler": "^4.149.0",
     "@svgr/cli": "8.1.0",
     "fumadocs-core": "catalog:"
