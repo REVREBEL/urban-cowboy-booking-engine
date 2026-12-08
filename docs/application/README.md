@@ -8,6 +8,7 @@ The goal is to preserve not only what the application does, but why particular i
 
 - [Cloudflare Next.js Admin Portal foundation](./admin-portal-nextjs-foundation.md) — COW-90 W1.2 application boundary, runtime choices, environment contract and deployment steps.
 - [Admin Portal parity matrix](../application/admin-portal-parity-matrix.md) — COW-89 W1.1 capability-by-capability source → destination matrix and migration sequence.
+- [Admin blueprint and migration audit](../admin-blueprint/README.md) — COW-141 M0 baseline: v2.9 registry, 30-page control matrix, deployed schema reference and exact migration inventory.
 - [Admin Portal auth, sessions and RBAC](./admin-portal-auth-rbac.md) — COW-91 W1.3 Access verifier reuse, capability matrix, protected layout and CSRF.
 - [Admin Portal route and workflow port](./admin-portal-route-port.md) — COW-92 W1.4 route parity, panel reuse, capability gates and legacy defect fix.
 - [W1.5 Sync Gate 1 readiness](./admin-portal-gate1-readiness.md) — COW-93 evidence, route/API/auth contract, and open cross-workstream decisions.

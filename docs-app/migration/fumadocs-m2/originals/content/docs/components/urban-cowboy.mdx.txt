@@ -1,0 +1,39 @@
+---
+title: Urban Cowboy Components
+description: Real React components with interactive props, documented directly in MDX without story files.
+---
+
+import { BookingButton } from '@/components/urban-cowboy/button';
+import { BookingPill } from '@/components/urban-cowboy/pill';
+import { BookingCard } from '@/components/urban-cowboy/card';
+import { ComponentPlayground } from '@/components/urban-cowboy/component-playground';
+
+These examples use the Urban Cowboy booking engine's component patterns and brand palette. There are no `.story.tsx` files and no Storybook or Fumadocs Story dependency.
+
+## Button: static variants
+
+<div className="not-prose flex flex-wrap items-center gap-3 rounded-xl bg-[#ebe8e0] p-5"><BookingButton>Filled</BookingButton><BookingButton variant="outline">Outline</BookingButton><BookingButton variant="transparent">Transparent</BookingButton><BookingButton tone="copper">Copper</BookingButton><BookingButton tone="oxblood">Oxblood</BookingButton></div>
+
+## Pill: component props
+
+<div className="not-prose flex flex-wrap gap-2"><BookingPill>Available</BookingPill><BookingPill tone="copper">Best rate</BookingPill><BookingPill tone="oxblood" variant="outline">Limited</BookingPill></div>
+
+## Card: composition
+
+<BookingCard><p className="text-xs font-semibold uppercase tracking-widest text-[#9a5636]">The Catskills</p><h3 className="mt-2 font-serif text-2xl text-[#0e301a]">A stay worth slowing down for.</h3><p className="mt-2 text-sm">A composed card using the same source component used by the playground.</p><div className="mt-4"><BookingButton tone="copper" size="small">Explore rooms</BookingButton></div></BookingCard>
+
+## Live prop controls without stories
+
+This playground is an ordinary client React component. Its state controls the props passed to `BookingButton`; no story registry or separate story file is involved.
+
+<ComponentPlayground />
+
+## Usage in another MDX page
+
+```mdx
+import { BookingButton } from '@/components/urban-cowboy/button';
+
+<BookingButton variant="outline" tone="copper" size="large">
+  Explore rooms
+</BookingButton>
+```

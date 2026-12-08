@@ -1,0 +1,19 @@
+---
+title: Booking component composition
+description: Compose the production booking Button, Pill and Card without duplicating application components.
+---
+
+import { Button } from '@/components/ui/Button';
+import { Pill } from '@/components/ui/Pill';
+import { Card } from '@/components/ui/card';
+
+The booking application owns these components. The foundation does not contain copies of the guest-facing library.
+
+<Card className="not-prose p-5">
+  <div className="flex flex-wrap items-center gap-3">
+    <Pill colorScheme="lake-forest">Available</Pill>
+    <Button colorScheme="lake-forest" variant="filled">Explore rooms</Button>
+  </div>
+</Card>
+
+See the [Button](./button) and [Pill](./pill) playgrounds for their interactive variants.
