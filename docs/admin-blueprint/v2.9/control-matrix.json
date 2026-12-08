@@ -1,0 +1,787 @@
+{
+  "schema": "cow.admin-blueprint.control-matrix.v1",
+  "generatedBy": "scripts/admin-blueprint/build-control-matrix.mjs",
+  "blueprintVersion": "v2.9",
+  "registrySource": "docs/admin-blueprint/v2.9/registry.json",
+  "classificationDefinitions": {
+    "editable": "Editable — a server-authorized editor writes this page's records.",
+    "read-only": "Read-only — the page renders Worker data; no write path exists.",
+    "inherited": "Inherited — values resolve from system/tenant/property scope, not from a page-local row.",
+    "system": "System — owned by the platform (definitions, audit, seeds); never tenant-editable.",
+    "backend-only": "Backend-only — no admin UI; records are changed by API, CLI or migration."
+  },
+  "rollup": {
+    "read-only": 7,
+    "editable": 7,
+    "system": 1,
+    "backend-only": 13,
+    "inherited": 2
+  },
+  "pages": [
+    {
+      "name": "Add-ons",
+      "label": "Extras",
+      "navigation": "Commercial Engine",
+      "registryStatus": "schema_reconciled_ui_pending",
+      "tables": [
+        "extras",
+        "location_extras",
+        "media_assets",
+        "media_placements"
+      ],
+      "fieldCount": 61,
+      "permissionCounts": {
+        "system_or_read_only": 17,
+        "unresolved_ui_binding": 44
+      },
+      "repoRoute": "/add-ons",
+      "repoSurface": "AdminResourcePanel (read-only)",
+      "classification": "read-only",
+      "classificationMeaning": "Read-only — the page renders Worker data; no write path exists.",
+      "unresolved": [
+        "Map quantity cap and asset identity; property availability through location_extras. Confirm per-room interpretation of quantity_cap."
+      ],
+      "issue": "COW-158"
+    },
+    {
+      "name": "Amenities",
+      "label": "The Benefits",
+      "navigation": "Stay",
+      "registryStatus": "schema_reconciled_ui_pending",
+      "tables": [
+        "amenities_features",
+        "amenity_feature_locations",
+        "room_type_amenities",
+        "ref_amenity_feature_categories",
+        "ref_amenity_feature_types",
+        "icons"
+      ],
+      "fieldCount": 65,
+      "permissionCounts": {
+        "system_or_read_only": 19,
+        "unresolved_ui_binding": 43,
+        "assignment_selector": 1,
+        "editable_or_assignment_control": 2
+      },
+      "repoRoute": "/amenities",
+      "repoSurface": "RoomAmenitiesPanel",
+      "classification": "editable",
+      "classificationMeaning": "Editable — a server-authorized editor writes this page's records.",
+      "unresolved": [
+        "Category lookup codes require actual records; distinguish global scope, auto-inclusion and explicit room assignments."
+      ],
+      "issue": "COW-153"
+    },
+    {
+      "name": "Audit Log",
+      "label": "Audit Log",
+      "navigation": "Controls",
+      "registryStatus": "prototype_schema_collection_initial",
+      "tables": [
+        "audit_logs"
+      ],
+      "fieldCount": 8,
+      "permissionCounts": {
+        "system_or_read_only": 3,
+        "unresolved_ui_binding": 5
+      },
+      "repoRoute": null,
+      "repoSurface": "audit_logs written, never read by UI",
+      "classification": "system",
+      "classificationMeaning": "System — owned by the platform (definitions, audit, seeds); never tenant-editable.",
+      "unresolved": [
+        "Page workflow and control coverage require review; schema availability does not establish UI implementation."
+      ],
+      "issue": "COW-166"
+    },
+    {
+      "name": "Booking Recovery",
+      "label": "Booking Recovery",
+      "navigation": "Commercial Engine",
+      "registryStatus": "prototype_schema_collection_initial",
+      "tables": [
+        "recovery_campaigns",
+        "booking_carts",
+        "guest_email_deliveries"
+      ],
+      "fieldCount": 43,
+      "permissionCounts": {
+        "system_or_read_only": 11,
+        "unresolved_ui_binding": 32
+      },
+      "repoRoute": "/recovery",
+      "repoSurface": "AdminResourcePanel (read-only)",
+      "classification": "read-only",
+      "classificationMeaning": "Read-only — the page renders Worker data; no write path exists.",
+      "unresolved": [
+        "Page workflow and control coverage require review; schema availability does not establish UI implementation."
+      ],
+      "issue": "COW-164"
+    },
+    {
+      "name": "Buildings",
+      "label": "Buildings",
+      "navigation": "The Collection",
+      "registryStatus": "schema_reconciled_ui_pending",
+      "tables": [
+        "buildings",
+        "room_types",
+        "media_placements"
+      ],
+      "fieldCount": 72,
+      "permissionCounts": {
+        "system_or_read_only": 15,
+        "selector_or_inherited": 2,
+        "editable_or_assignment_control": 28,
+        "unresolved_ui_binding": 27
+      },
+      "repoRoute": null,
+      "repoSurface": "guest read API only",
+      "classification": "backend-only",
+      "classificationMeaning": "Backend-only — no admin UI; records are changed by API, CLI or migration.",
+      "unresolved": [
+        "Map asset identity rather than filename; gallery uses placements."
+      ],
+      "issue": "COW-150"
+    },
+    {
+      "name": "Data Sync",
+      "label": "Data Sync",
+      "navigation": "Controls",
+      "registryStatus": "prototype_schema_collection_initial",
+      "tables": [
+        "mews_reference_sync"
+      ],
+      "fieldCount": 10,
+      "permissionCounts": {
+        "system_or_read_only": 2,
+        "unresolved_ui_binding": 8
+      },
+      "repoRoute": null,
+      "repoSurface": "mews_reference_sync + CLI scripts",
+      "classification": "backend-only",
+      "classificationMeaning": "Backend-only — no admin UI; records are changed by API, CLI or migration.",
+      "unresolved": [
+        "Page workflow and control coverage require review; schema availability does not establish UI implementation."
+      ],
+      "issue": "COW-166"
+    },
+    {
+      "name": "Design + Layout",
+      "label": "Design + Layout",
+      "navigation": "Content Studio",
+      "registryStatus": "landing_page",
+      "tables": [
+        "ref_themes",
+        "ref_colors",
+        "ref_fonts",
+        "ref_font_pairs"
+      ],
+      "fieldCount": 38,
+      "permissionCounts": {
+        "unresolved_ui_binding": 28,
+        "system_or_read_only": 10
+      },
+      "repoRoute": null,
+      "repoSurface": "landing page, no UI",
+      "classification": "inherited",
+      "classificationMeaning": "Inherited — values resolve from system/tenant/property scope, not from a page-local row.",
+      "unresolved": [
+        "Page workflow and control coverage require review; schema availability does not establish UI implementation."
+      ],
+      "issue": "COW-156"
+    },
+    {
+      "name": "Engine Options",
+      "label": "Engine Options",
+      "navigation": "Controls",
+      "registryStatus": "schema_reconciled_ui_pending",
+      "tables": [
+        "sys_app_settings",
+        "app_settings",
+        "app_settings_locations"
+      ],
+      "fieldCount": 27,
+      "permissionCounts": {
+        "read_only_lookup": 8,
+        "system_or_read_only": 17,
+        "editable_or_assignment_control": 2
+      },
+      "repoRoute": "/settings",
+      "repoSurface": "AppSettingsRegistryPanel + SiteSettingsPanel",
+      "classification": "editable",
+      "classificationMeaning": "Editable — a server-authorized editor writes this page's records.",
+      "unresolved": [
+        "JSON booleans must be true/false, not 0/1; location parent row must match tenant, type and non-global scope. Off-first presentation differs from some system defaults; do not persist untouched controls."
+      ],
+      "issue": "COW-146"
+    },
+    {
+      "name": "Events",
+      "label": "Events",
+      "navigation": "Experiences",
+      "registryStatus": "schema_reconciled_ui_pending",
+      "tables": [
+        "events",
+        "event_recurrence_weekdays",
+        "media_placements"
+      ],
+      "fieldCount": 57,
+      "permissionCounts": {
+        "system_or_read_only": 14,
+        "selector_or_inherited": 1,
+        "editable_or_assignment_control": 6,
+        "unresolved_ui_binding": 36
+      },
+      "repoRoute": "/events",
+      "repoSurface": "EventsCalendarPanel",
+      "classification": "editable",
+      "classificationMeaning": "Editable — a server-authorized editor writes this page's records.",
+      "unresolved": [
+        "Normalize recurrence fields and weekday rows; convert local timestamps to UTC; venue selection must satisfy typed venue constraints. Image roles need placement convention."
+      ],
+      "issue": "COW-161"
+    },
+    {
+      "name": "Guest Behavior",
+      "label": "Guest Behavior",
+      "navigation": "Signals",
+      "registryStatus": "prototype_schema_collection_initial",
+      "tables": [
+        "analytics_events"
+      ],
+      "fieldCount": 15,
+      "permissionCounts": {
+        "system_or_read_only": 2,
+        "unresolved_ui_binding": 13
+      },
+      "repoRoute": null,
+      "repoSurface": "analytics_events, no UI",
+      "classification": "backend-only",
+      "classificationMeaning": "Backend-only — no admin UI; records are changed by API, CLI or migration.",
+      "unresolved": [
+        "Page workflow and control coverage require review; schema availability does not establish UI implementation."
+      ],
+      "issue": "COW-165"
+    },
+    {
+      "name": "Highlights",
+      "label": "Highlights",
+      "navigation": "The Collection",
+      "registryStatus": "schema_reconciled_ui_pending",
+      "tables": [
+        "amenities_features",
+        "amenity_feature_locations",
+        "ref_amenity_feature_categories",
+        "ref_amenity_feature_types",
+        "icons"
+      ],
+      "fieldCount": 59,
+      "permissionCounts": {
+        "system_or_read_only": 16,
+        "unresolved_ui_binding": 43
+      },
+      "repoRoute": "/amenities",
+      "repoSurface": "RoomAmenitiesPanel (catalog slice)",
+      "classification": "editable",
+      "classificationMeaning": "Editable — a server-authorized editor writes this page's records.",
+      "unresolved": [
+        "Category lookup codes require actual records; add type, canonical icon and location availability controls."
+      ],
+      "issue": "COW-151"
+    },
+    {
+      "name": "Hotspots",
+      "label": "Visual Features",
+      "navigation": "Stay",
+      "registryStatus": "schema_reconciled_ui_pending",
+      "tables": [
+        "photo_hotspot_mappings",
+        "photo_hotspot_drafts",
+        "photo_hotspot_mapping_revisions",
+        "photo_hotspot_deletions",
+        "media_assets",
+        "media_versions",
+        "media_placements"
+      ],
+      "fieldCount": 107,
+      "permissionCounts": {
+        "system_or_read_only": 26,
+        "unresolved_ui_binding": 81
+      },
+      "repoRoute": "/hotspots",
+      "repoSurface": "RoomHotspotsPanel",
+      "classification": "editable",
+      "classificationMeaning": "Editable — a server-authorized editor writes this page's records.",
+      "unresolved": [
+        "Preserve placement and immutable source-version geometry; implement draft/revision and concurrency workflow rather than direct overwrite."
+      ],
+      "issue": "COW-153"
+    },
+    {
+      "name": "Icon Library",
+      "label": "Icon Library",
+      "navigation": "Content Studio",
+      "registryStatus": "local_icon_registry_prototype",
+      "tables": [
+        "icons",
+        "icon_locations"
+      ],
+      "fieldCount": 17,
+      "permissionCounts": {
+        "system_or_read_only": 8,
+        "unresolved_ui_binding": 9
+      },
+      "repoRoute": "/icons",
+      "repoSurface": "IconRegistryPanel",
+      "classification": "editable",
+      "classificationMeaning": "Editable — a server-authorized editor writes this page's records.",
+      "unresolved": [
+        "Server SVG sanitization, canonical normalization/hash algorithm and persistence required. Existing non-Wordsmith icon pickers require integration."
+      ],
+      "issue": "COW-148"
+    },
+    {
+      "name": "Local Insights",
+      "label": "Local Insights",
+      "navigation": "Experiences",
+      "registryStatus": "prototype_schema_collection_initial",
+      "tables": [
+        "activities",
+        "activity_locations"
+      ],
+      "fieldCount": 24,
+      "permissionCounts": {
+        "system_or_read_only": 6,
+        "unresolved_ui_binding": 18
+      },
+      "repoRoute": null,
+      "repoSurface": "no UI",
+      "classification": "backend-only",
+      "classificationMeaning": "Backend-only — no admin UI; records are changed by API, CLI or migration.",
+      "unresolved": [
+        "Page workflow and control coverage require review; schema availability does not establish UI implementation."
+      ],
+      "issue": "COW-161"
+    },
+    {
+      "name": "Locations",
+      "label": "Locations",
+      "navigation": "The Collection",
+      "registryStatus": "schema_reconciled_ui_pending",
+      "tables": [
+        "locations",
+        "media_placements",
+        "policy_assignments",
+        "app_settings_locations"
+      ],
+      "fieldCount": 93,
+      "permissionCounts": {
+        "system_or_read_only": 22,
+        "unresolved_ui_binding": 70,
+        "editable_or_assignment_control": 1
+      },
+      "repoRoute": null,
+      "repoSurface": "guest read API only",
+      "classification": "backend-only",
+      "classificationMeaning": "Backend-only — no admin UI; records are changed by API, CLI or migration.",
+      "unresolved": [
+        "Map identity/contact fields; media, policy and configuration associations require separate workflows."
+      ],
+      "issue": "COW-150"
+    },
+    {
+      "name": "Media",
+      "label": "Media Library",
+      "navigation": "Content Studio",
+      "registryStatus": "prototype_schema_collection_initial",
+      "tables": [
+        "media_assets",
+        "media_versions",
+        "media_placements",
+        "media_aliases",
+        "media_revisions"
+      ],
+      "fieldCount": 81,
+      "permissionCounts": {
+        "system_or_read_only": 22,
+        "unresolved_ui_binding": 59
+      },
+      "repoRoute": "/media",
+      "repoSurface": "AdminResourcePanel (read-only)",
+      "classification": "read-only",
+      "classificationMeaning": "Read-only — the page renders Worker data; no write path exists.",
+      "unresolved": [
+        "Implement asset/version/placement separation and placement-specific overrides."
+      ],
+      "issue": "COW-147"
+    },
+    {
+      "name": "Menu Builder",
+      "label": "Menu Builder",
+      "navigation": "Eat & Drink",
+      "registryStatus": "audit_pending_ui",
+      "tables": [],
+      "fieldCount": 0,
+      "permissionCounts": {},
+      "repoRoute": null,
+      "repoSurface": "no schema",
+      "classification": "backend-only",
+      "classificationMeaning": "Backend-only — no admin UI; records are changed by API, CLI or migration.",
+      "unresolved": [
+        "No dedicated menu schema identified; requires decision."
+      ],
+      "issue": "COW-162"
+    },
+    {
+      "name": "Messaging",
+      "label": "Messaging",
+      "navigation": "Content Studio",
+      "registryStatus": "prototype_schema_collection_initial",
+      "tables": [
+        "recovery_campaigns",
+        "sys_app_copy",
+        "app_copy",
+        "app_copy_locations"
+      ],
+      "fieldCount": 35,
+      "permissionCounts": {
+        "system_or_read_only": 10,
+        "unresolved_ui_binding": 15,
+        "read_only_lookup": 10
+      },
+      "repoRoute": null,
+      "repoSurface": "email_captures, guest_email_deliveries",
+      "classification": "backend-only",
+      "classificationMeaning": "Backend-only — no admin UI; records are changed by API, CLI or migration.",
+      "unresolved": [
+        "Page workflow and control coverage require review; schema availability does not establish UI implementation."
+      ],
+      "issue": "COW-164"
+    },
+    {
+      "name": "Outlets",
+      "label": "Outlets",
+      "navigation": "Eat & Drink",
+      "registryStatus": "schema_reconciled_ui_pending",
+      "tables": [
+        "outlets",
+        "ref_outlet_types",
+        "media_placements"
+      ],
+      "fieldCount": 64,
+      "permissionCounts": {
+        "system_or_read_only": 13,
+        "unresolved_ui_binding": 51
+      },
+      "repoRoute": null,
+      "repoSurface": "outlets + outlet_types tables",
+      "classification": "backend-only",
+      "classificationMeaning": "Backend-only — no admin UI; records are changed by API, CLI or migration.",
+      "unresolved": [
+        "Map type lookup and canonical location; review opening-hours representation and media assignment."
+      ],
+      "issue": "COW-161"
+    },
+    {
+      "name": "Performance Insights",
+      "label": "Performance Insights",
+      "navigation": "Signals",
+      "registryStatus": "prototype_schema_collection_initial",
+      "tables": [
+        "analytics_daily"
+      ],
+      "fieldCount": 7,
+      "permissionCounts": {
+        "system_or_read_only": 2,
+        "unresolved_ui_binding": 5
+      },
+      "repoRoute": "/analytics",
+      "repoSurface": "AdminResourcePanel (read-only)",
+      "classification": "read-only",
+      "classificationMeaning": "Read-only — the page renders Worker data; no write path exists.",
+      "unresolved": [
+        "Page workflow and control coverage require review; schema availability does not establish UI implementation."
+      ],
+      "issue": "COW-165"
+    },
+    {
+      "name": "Policies",
+      "label": "Policies",
+      "navigation": "Commercial Engine",
+      "registryStatus": "schema_reconciled_ui_pending",
+      "tables": [
+        "policies",
+        "policy_assignments",
+        "policy_availability_locations",
+        "sys_policy_types",
+        "sys_time_units",
+        "icons"
+      ],
+      "fieldCount": 75,
+      "permissionCounts": {
+        "system_or_read_only": 16,
+        "selector_or_inherited": 1,
+        "editable_or_assignment_control": 13,
+        "unresolved_ui_binding": 35,
+        "read_only_lookup": 10
+      },
+      "repoRoute": "/policies",
+      "repoSurface": "AdminResourcePanel (read-only)",
+      "classification": "read-only",
+      "classificationMeaning": "Read-only — the page renders Worker data; no write path exists.",
+      "unresolved": [
+        "Move eligibility, scope, order and priority from definition to assignment editor; feature association and legacy target fields have no direct definition column. Validate assignment target/type and availability."
+      ],
+      "issue": "COW-157"
+    },
+    {
+      "name": "Rate Cards",
+      "label": "Rate Cards",
+      "navigation": "Content Studio / Design + Layout",
+      "registryStatus": "prototype_schema_change_required",
+      "tables": [
+        "rate_cards",
+        "ref_themes",
+        "sys_overlay_positions",
+        "media_placements"
+      ],
+      "fieldCount": 61,
+      "permissionCounts": {
+        "system_or_read_only": 14,
+        "unresolved_ui_binding": 43,
+        "read_only_lookup": 4
+      },
+      "repoRoute": null,
+      "repoSurface": "rate_card_configuration, schema change required",
+      "classification": "backend-only",
+      "classificationMeaning": "Backend-only — no admin UI; records are changed by API, CLI or migration.",
+      "unresolved": [
+        "M4 v7 rate_cards PK (tenant_id,rate_id) is rate-owned, no independent card identity or name; reusable cards and rates assignment require schema migration."
+      ],
+      "issue": "COW-155"
+    },
+    {
+      "name": "Rates",
+      "label": "Rates + Offers",
+      "navigation": "Commercial Engine",
+      "registryStatus": "schema_reconciled_ui_pending",
+      "tables": [
+        "rates",
+        "rate_cards",
+        "policy_assignments",
+        "ref_themes",
+        "sys_overlay_positions",
+        "media_placements"
+      ],
+      "fieldCount": 101,
+      "permissionCounts": {
+        "unresolved_ui_binding": 75,
+        "system_or_read_only": 22,
+        "read_only_lookup": 4
+      },
+      "repoRoute": "/rates",
+      "repoSurface": "AdminResourcePanel (read-only)",
+      "classification": "read-only",
+      "classificationMeaning": "Read-only — the page renders Worker data; no write path exists.",
+      "unresolved": [
+        "Separate rates and rate_cards; starting price has no direct column; image-path vs media-placement authority needs decision.",
+        "Reusable rate_card_id assignment is prototype-only; rates has no such column in M4 v7."
+      ],
+      "issue": "COW-155"
+    },
+    {
+      "name": "Rooms",
+      "label": "Rooms",
+      "navigation": "Stay",
+      "registryStatus": "schema_reconciled_ui_pending",
+      "tables": [
+        "room_types",
+        "room_type_groups",
+        "room_type_bed_types",
+        "ref_bed_types",
+        "ref_bed_configurations",
+        "ref_room_classes",
+        "room_components",
+        "reviews",
+        "ref_review_sources",
+        "room_type_amenities",
+        "policy_assignments",
+        "media_placements",
+        "room_match_profiles",
+        "room_match_features",
+        "room_match_interest_scores",
+        "room_match_party_scores",
+        "ref_match_interests",
+        "ref_match_features"
+      ],
+      "fieldCount": 194,
+      "permissionCounts": {
+        "system_or_read_only": 51,
+        "unresolved_ui_binding": 120,
+        "selector_or_inherited": 1,
+        "editable_or_assignment_control": 21,
+        "assignment_selector": 1
+      },
+      "repoRoute": "/rooms",
+      "repoSurface": "RoomPhotosPanel (gallery slice)",
+      "classification": "editable",
+      "classificationMeaning": "Editable — a server-authorized editor writes this page's records.",
+      "unresolved": [
+        "Replace obsolete bed type and publication/review bindings; distinguish room class, bed configuration and bed-type associations. Review source and media placements require scoped selectors."
+      ],
+      "issue": "COW-152"
+    },
+    {
+      "name": "Social Feed",
+      "label": "Social Feed",
+      "navigation": "Content Studio",
+      "registryStatus": "local_editor",
+      "tables": [
+        "instagram_posts",
+        "media_assets",
+        "locations"
+      ],
+      "fieldCount": 67,
+      "permissionCounts": {
+        "system_or_read_only": 12,
+        "unresolved_ui_binding": 55
+      },
+      "repoRoute": null,
+      "repoSurface": "instagram_posts absent from deployed D1",
+      "classification": "backend-only",
+      "classificationMeaning": "Backend-only — no admin UI; records are changed by API, CLI or migration.",
+      "unresolved": [
+        "Production media library integration and publication workflow required."
+      ],
+      "issue": "COW-160"
+    },
+    {
+      "name": "Targeting",
+      "label": "Targeting",
+      "navigation": "Commercial Engine",
+      "registryStatus": "schema_reconciled_ui_pending",
+      "tables": [
+        "rates",
+        "ref_geo_rules",
+        "ref_geo_rule_regions",
+        "sys_geo_regions"
+      ],
+      "fieldCount": 31,
+      "permissionCounts": {
+        "unresolved_ui_binding": 19,
+        "system_or_read_only": 8,
+        "read_only_lookup": 4
+      },
+      "repoRoute": null,
+      "repoSurface": "rate_geo_targets + app_settings flags",
+      "classification": "backend-only",
+      "classificationMeaning": "Backend-only — no admin UI; records are changed by API, CLI or migration.",
+      "unresolved": [
+        "Mode and region rules need exact enums and multi-row persistence; radius fields belong to rates."
+      ],
+      "issue": "COW-157"
+    },
+    {
+      "name": "Themes",
+      "label": "Themes",
+      "navigation": "Content Studio / Design + Layout",
+      "registryStatus": "typography_ui_reconciled_prototype",
+      "tables": [
+        "ref_themes",
+        "ref_colors",
+        "ref_fonts",
+        "ref_font_pairs",
+        "sys_button_styles",
+        "sys_border_styles",
+        "sys_websafe_fonts",
+        "rate_cards"
+      ],
+      "fieldCount": 67,
+      "permissionCounts": {
+        "unresolved_ui_binding": 41,
+        "system_or_read_only": 13,
+        "read_only_lookup": 13
+      },
+      "repoRoute": null,
+      "repoSurface": "none",
+      "classification": "backend-only",
+      "classificationMeaning": "Backend-only — no admin UI; records are changed by API, CLI or migration.",
+      "unresolved": [
+        "Card fill absent from M4 v7. ref_fonts.file_path requested by owner but absent from M4 v7; migration required. System lookup seed rows not supplied. Custom colors still require reference-record reconciliation."
+      ],
+      "issue": "COW-156"
+    },
+    {
+      "name": "Upgrades",
+      "label": "Upgrades",
+      "navigation": "Commercial Engine",
+      "registryStatus": "prototype_schema_collection_initial",
+      "tables": [
+        "upgrades"
+      ],
+      "fieldCount": 12,
+      "permissionCounts": {
+        "system_or_read_only": 4,
+        "unresolved_ui_binding": 8
+      },
+      "repoRoute": "/upgrades",
+      "repoSurface": "AdminResourcePanel (read-only)",
+      "classification": "read-only",
+      "classificationMeaning": "Read-only — the page renders Worker data; no write path exists.",
+      "unresolved": [
+        "Page workflow and control coverage require review; schema availability does not establish UI implementation."
+      ],
+      "issue": "COW-158"
+    },
+    {
+      "name": "Users & Access",
+      "label": "Users & Access",
+      "navigation": "Controls",
+      "registryStatus": "prototype_schema_collection_initial",
+      "tables": [
+        "users",
+        "user_locations"
+      ],
+      "fieldCount": 16,
+      "permissionCounts": {
+        "system_or_read_only": 6,
+        "unresolved_ui_binding": 10
+      },
+      "repoRoute": null,
+      "repoSurface": "users table empty, no UI",
+      "classification": "backend-only",
+      "classificationMeaning": "Backend-only — no admin UI; records are changed by API, CLI or migration.",
+      "unresolved": [
+        "Page workflow and control coverage require review; schema availability does not establish UI implementation."
+      ],
+      "issue": "COW-163"
+    },
+    {
+      "name": "Wordsmith",
+      "label": "Wordsmith",
+      "navigation": "Content Studio",
+      "registryStatus": "system_copy_ui_prototype",
+      "tables": [
+        "sys_app_copy",
+        "app_copy",
+        "app_copy_locations",
+        "icons"
+      ],
+      "fieldCount": 41,
+      "permissionCounts": {
+        "read_only_lookup": 10,
+        "system_or_read_only": 12,
+        "unresolved_ui_binding": 19
+      },
+      "repoRoute": null,
+      "repoSurface": "app_copy tables, no UI",
+      "classification": "inherited",
+      "classificationMeaning": "Inherited — values resolve from system/tenant/property scope, not from a page-local row.",
+      "unresolved": [
+        "Use supplied Policy Language and Feature Section system definitions; historical editorial prototype superseded for these groups."
+      ],
+      "issue": "COW-159"
+    }
+  ]
+}
