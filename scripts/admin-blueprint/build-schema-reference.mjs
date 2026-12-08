@@ -2,19 +2,23 @@
 /**
  * Capture the deployed D1 schema reference for COW-141.
  *
- * Read-only. Runs `wrangler d1 execute --remote` with the account approved by
- * scripts/lib/d1-target.mjs, so it can never touch an unapproved database.
+ * Read-only. Every remote statement goes through lib/d1-capture.mjs, which:
+ *   - refuses to run unless .env and the shell agree with the approved account,
+ *   - pins the rendered Wrangler config to the approved account + database id,
+ *   - validates every table name against a plain-identifier allowlist,
+ *   - runs the whole capture as one batch, so all statements see one state,
+ *   - bounds the Wrangler subprocess with a timeout.
  *
  *   node scripts/admin-blueprint/build-schema-reference.mjs
  *
- * Outputs:
+ * Outputs (published as one atomic pair):
  *   docs/admin-blueprint/v2.9/schema-reference.md
  *   docs/admin-blueprint/v2.9/evidence/deployed-schema.json
  */
-import { execFileSync } from "node:child_process";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { assertIdentifier, capture, quote, writePair } from "./lib/d1-capture.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const version = "v2.9";
@@ -22,85 +26,92 @@ const dir = join(root, "docs", "admin-blueprint", version);
 const evidenceDir = join(dir, "evidence");
 mkdirSync(evidenceDir, { recursive: true });
 
-const cli = join(root, "node_modules", ".bin", "wrangler");
-const database = "urban-cowboy-content";
-
-function query(sql) {
-  const out = execFileSync(
-    cli,
-    ["d1", "execute", database, "--remote", "--command", sql, "--json"],
-    { cwd: root, encoding: "utf8", maxBuffer: 32 * 1024 * 1024 },
-  );
-  // Wrangler prints an ANSI banner before the JSON payload; start at the first
-  // line that opens the array, not at the first "[" (which is inside the banner).
-  const start = out.search(/^\s*\[\s*$/m);
-  const parsed = JSON.parse(out.slice(start));
-  // One result block per statement in a multi-statement --command.
-  return parsed.flatMap((block) => block.results ?? []);
-}
-
-const objects = query(
+// One batch = one API request = one consistent database state.
+const objects = capture(
   "SELECT type, name FROM sqlite_master WHERE type IN ('table','view','index','trigger') ORDER BY type, name",
 );
-const allIndexes = objects.filter((row) => row.type === "index").map((row) => row.name);
-// `_cf_KV` is Cloudflare-internal and not queryable through the D1 API.
+
+// `_cf_KV` is Cloudflare-internal and not queryable; `sqlite_%` are SQLite
+// bookkeeping tables, not application schema.
+const isApplicationTable = (name) => name !== "_cf_KV" && !name.startsWith("sqlite_");
+
 const tables = objects
-  .filter((row) => row.type === "table" && row.name !== "_cf_KV")
-  .map((row) => row.name);
+  .filter((row) => row.type === "table" && isApplicationTable(row.name))
+  .map((row) => assertIdentifier(row.name, "table"))
+  .sort();
 const views = objects.filter((row) => row.type === "view").map((row) => row.name);
+const allIndexes = objects.filter((row) => row.type === "index").map((row) => row.name);
 const indexes = allIndexes.filter((name) => !name.startsWith("sqlite_autoindex_"));
 const triggers = objects.filter((row) => row.type === "trigger").map((row) => row.name);
 
-const statements = tables
+const columnStatements = tables
   .map(
     (table) =>
-      `SELECT '${table}' AS t, name AS column_name, type AS sql_type, "notnull" AS not_null, dflt_value AS default_value, pk AS pk_pos FROM pragma_table_info('${table}');`,
+      `SELECT ${quote(table)} AS t, name AS column_name, type AS sql_type, "notnull" AS not_null, dflt_value AS default_value, pk AS pk_pos FROM pragma_table_info(${quote(table)});`,
   )
   .join("\n");
 
 const columnsByTable = {};
-for (const row of query(statements)) {
+const pkByTable = {};
+for (const row of capture(columnStatements)) {
   columnsByTable[row.t] ??= [];
   columnsByTable[row.t].push({
     name: row.column_name,
     type: row.sql_type,
     notNull: !!row.not_null,
     default: row.default_value,
-    pk: !!row.pk_pos,
   });
+  // Keep the 1-based position so composite primary keys keep their order.
+  if (row.pk_pos) {
+    pkByTable[row.t] ??= [];
+    pkByTable[row.t].push({ column: row.column_name, position: row.pk_pos });
+  }
+}
+for (const table of tables) {
+  pkByTable[table]?.sort((a, b) => a.position - b.position);
 }
 
 const fkStatements = tables
   .map(
     (table) =>
-      `SELECT '${table}' AS t, "table" AS parent, "from" AS child_column, "to" AS parent_column, "on_delete" AS on_delete FROM pragma_foreign_key_list('${table}');`,
+      `SELECT ${quote(table)} AS t, id AS fk_id, seq AS fk_seq, "table" AS parent, "from" AS child_column, "to" AS parent_column, "on_delete" AS on_delete, "on_update" AS on_update FROM pragma_foreign_key_list(${quote(table)});`,
   )
   .join("\n");
 
-const fksByTable = {};
-for (const row of query(fkStatements)) {
-  fksByTable[row.t] ??= [];
-  fksByTable[row.t].push({
-    parent: row.parent,
-    childColumn: row.child_column,
-    parentColumn: row.parent_column,
+// Group mapping rows by constraint id so a composite FK counts once.
+const fkGroups = {};
+for (const row of capture(fkStatements)) {
+  fkGroups[row.t] ??= new Map();
+  const group = fkGroups[row.t].get(row.fk_id) ?? {
+    id: row.fk_id,
     onDelete: row.on_delete,
-  });
+    onUpdate: row.on_update,
+    columns: [],
+  };
+  group.columns.push({ child: row.child_column, parent: row.parent, parentColumn: row.parent_column, seq: row.fk_seq });
+  fkGroups[row.t].set(row.fk_id, group);
+}
+const fksByTable = {};
+for (const table of tables) {
+  fksByTable[table] = [...(fkGroups[table]?.values() ?? [])].sort((a, b) => a.id - b.id);
+  for (const group of fksByTable[table]) group.columns.sort((a, b) => a.seq - b.seq);
 }
 
 const countStatements = tables
-  .map((table) => `SELECT '${table}' AS t, count(*) AS row_count FROM "${table}";`)
+  .map((table) => `SELECT ${quote(table)} AS t, count(*) AS row_count FROM "${table}";`)
   .join("\n");
 
 const rowCounts = {};
-for (const row of query(countStatements)) rowCounts[row.t] = row.row_count;
+for (const row of capture(countStatements)) rowCounts[row.t] = row.row_count;
 
-const migrations = query("SELECT id, name, applied_at FROM d1_migrations ORDER BY id");
+const migrations = capture("SELECT id, name, applied_at FROM d1_migrations ORDER BY id");
+
+const foreignKeyCount = Object.values(fksByTable).reduce((total, groups) => total + groups.length, 0);
 
 const payload = {
   capturedAt: new Date().toISOString(),
-  database,
-  captureMode: "read-only wrangler d1 execute --remote",
+  database: "urban-cowboy-content",
+  captureMode: "single read-only batch through the approved-account guard",
   counts: {
     tables: tables.length,
     views: views.length,
@@ -108,7 +119,7 @@ const payload = {
     indexesIncludingAuto: allIndexes.length,
     triggers: triggers.length,
     columns: Object.values(columnsByTable).reduce((total, cols) => total + cols.length, 0),
-    foreignKeys: Object.values(fksByTable).reduce((total, fks) => total + fks.length, 0),
+    foreignKeys: foreignKeyCount,
   },
   migrations,
   tables: Object.fromEntries(
@@ -116,17 +127,13 @@ const payload = {
       table,
       {
         columns: columnsByTable[table] ?? [],
+        primaryKey: pkByTable[table] ?? [],
         foreignKeys: fksByTable[table] ?? [],
         rowCount: rowCounts[table] ?? null,
       },
     ]),
   ),
 };
-
-writeFileSync(
-  join(evidenceDir, "deployed-schema.json"),
-  JSON.stringify(payload, null, 2) + "\n",
-);
 
 const populated = tables.filter((table) => (rowCounts[table] ?? 0) > 0);
 const empty = tables.filter((table) => (rowCounts[table] ?? 0) === 0);
@@ -135,9 +142,9 @@ const lines = [
   `# COW-141 — Deployed D1 schema reference (${version})`,
   "",
   "Generated by `scripts/admin-blueprint/build-schema-reference.mjs`; do not edit by hand.",
-  "Read-only capture. Row counts are live production values at capture time and are evidence only.",
+  "Read-only capture through the approved-account guard. Row counts are live production values at capture time and are evidence only.",
   "",
-  `Captured **${payload.capturedAt}** from \`${database}\` (remote).`,
+  `Captured **${payload.capturedAt}** from \`${payload.database}\` (remote, single batch).`,
   "",
   "| Metric | Count |",
   "| --- | ---: |",
@@ -159,11 +166,11 @@ const lines = [
   "",
   "## Tables",
   "",
-  "| Table | Columns | FKs | Rows |",
-  "| --- | ---: | ---: | ---: |",
+  "| Table | Columns | PK cols | FKs | Rows |",
+  "| --- | ---: | ---: | ---: | ---: |",
   ...tables.map(
     (table) =>
-      `| ${table} | ${(columnsByTable[table] ?? []).length} | ${(fksByTable[table] ?? []).length} | ${rowCounts[table] ?? "—"} |`,
+      `| ${table} | ${(columnsByTable[table] ?? []).length} | ${(pkByTable[table] ?? []).length} | ${(fksByTable[table] ?? []).length} | ${rowCounts[table] ?? "—"} |`,
   ),
   "",
   "## Empty tables (no rows at capture)",
@@ -171,7 +178,10 @@ const lines = [
   empty.map((table) => `- \`${table}\``).join("\n"),
   "",
 ];
-writeFileSync(join(dir, "schema-reference.md"), lines.join("\n"));
+writePair(join(dir, ".publish.lock"), {
+  [join(dir, "schema-reference.md")]: lines.join("\n"),
+  [join(evidenceDir, "deployed-schema.json")]: JSON.stringify(payload, null, 2) + "\n",
+});
 
 console.log(
   `schema reference: ${payload.counts.tables} tables, ${payload.counts.columns} columns, ${payload.counts.foreignKeys} FKs, ${migrations.length} migrations`,
