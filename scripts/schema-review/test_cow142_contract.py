@@ -30,13 +30,20 @@ class Contract(unittest.TestCase):
                 self.assertEqual(db.execute("PRAGMA integrity_check").fetchall(),[("ok",)])
                 self.assertEqual(db.execute("PRAGMA foreign_key_check").fetchall(),[])
     def test_production_evidence_and_immutable_ledger(self):
-        e = json.loads((BLUEPRINT / "reports/schema-reference/current/evidence/deployed-schema.json").read_text())
+        evidence = BLUEPRINT / "reports/schema-reference/2026-12-08T20-29-17-558Z-76175/evidence/deployed-schema.json"
+        inventory = BLUEPRINT / "reports/migration-inventory/2026-12-08T20-29-20-235Z/migration-inventory.json"
+        self.assertEqual(hashlib.sha256(evidence.read_bytes()).hexdigest(),"22a054c0dda075f2f08851c29fb7eacd1e9b9f9930f33ec9b034c8e8bf8d11b3")
+        self.assertEqual(hashlib.sha256(inventory.read_bytes()).hexdigest(),"fbb3ef5b740ef31b07b828a683d1f24e790e2c884f7a8a754e2767d77b65c4e8")
+        e = json.loads(evidence.read_text())
+        baseline = json.loads(inventory.read_text())["live"]["migrations"]
         manifest = json.loads((ROOT/"migrations/manifest.json").read_text())["migrations"]
         self.assertEqual(e["schema"],"cow.admin-blueprint.deployed-schema.v3")
         self.assertEqual((e["counts"]["tables"],e["counts"]["columns"],e["counts"]["foreignKeys"]),(95,846,178))
         self.assertEqual(sum(c["generated"] for t in e["tables"].values() for c in t["columns"]),3)
         self.assertEqual([x["name"] for x in e["migrations"]],[x["file"] for x in manifest])
-        for m in manifest:
+        self.assertEqual(manifest,[{k:m[k] for k in ("id","file","sha256")} for m in baseline])
+        self.assertEqual([(m["name"],m["applied_at"]) for m in e["migrations"]],[(m["file"],m["appliedAt"]) for m in baseline])
+        for m in baseline:
             self.assertEqual(hashlib.sha256((ROOT/"migrations"/m["file"]).read_bytes()).hexdigest(),m["sha256"])
     def test_v10_registry_is_exact_column_inventory(self):
         r=json.loads((BLUEPRINT/"registry.json").read_text())
@@ -108,7 +115,10 @@ class Contract(unittest.TestCase):
         with closing(sqlite3.connect(":memory:")) as db:
             db.executescript("""
             PRAGMA foreign_keys=ON;
-            CREATE TABLE card(tenant TEXT,id TEXT,name TEXT NOT NULL,PRIMARY KEY(tenant,id));
+            CREATE TABLE card(tenant TEXT,id TEXT,name TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'draft',
+                is_default_card INTEGER NOT NULL DEFAULT 0 CHECK(is_default_card IN (0,1)),
+                CHECK(is_default_card=0 OR status='published'),PRIMARY KEY(tenant,id));
+            CREATE UNIQUE INDEX one_default ON card(tenant) WHERE is_default_card=1;
             CREATE TABLE rate(tenant TEXT,id TEXT,card_id TEXT,PRIMARY KEY(tenant,id),
                 FOREIGN KEY(tenant,card_id) REFERENCES card(tenant,id));
             CREATE TABLE placement(tenant TEXT,id TEXT,card_id TEXT NOT NULL,PRIMARY KEY(tenant,id),
@@ -116,16 +126,16 @@ class Contract(unittest.TestCase):
             CREATE TABLE color(tenant TEXT,code TEXT,PRIMARY KEY(tenant,code));
             CREATE TABLE theme(tenant TEXT,code TEXT,fill TEXT,PRIMARY KEY(tenant,code),
                 FOREIGN KEY(tenant,fill) REFERENCES color(tenant,code));
-            INSERT INTO card VALUES('a','card','Card');
+            INSERT INTO card VALUES('a','card','Card','published',1),('a','other','Other','published',0);
             INSERT INTO rate VALUES('a','r1','card'),('a','r2','card'),('a','r3',NULL);
             INSERT INTO placement VALUES('a','p','card');
             INSERT INTO color VALUES('a','blue');
             INSERT INTO theme VALUES('a','theme','blue'),('b','theme',NULL);
             """)
-            for sql in ["INSERT INTO rate VALUES('b','r','card')","INSERT INTO placement VALUES('b','p','card')","UPDATE theme SET fill='blue' WHERE tenant='b'","DELETE FROM card"]:
+            for sql in ["INSERT INTO rate VALUES('b','r','card')","INSERT INTO placement VALUES('b','p','card')","UPDATE theme SET fill='blue' WHERE tenant='b'","DELETE FROM card WHERE id='card'","UPDATE card SET is_default_card=1 WHERE id='other'","UPDATE card SET status='archived' WHERE id='card'"]:
                 with self.assertRaises(sqlite3.IntegrityError): db.execute(sql)
             db.execute("DELETE FROM rate WHERE id='r1'")
-            self.assertEqual(db.execute("SELECT count(*) FROM card").fetchone()[0],1)
+            self.assertEqual(db.execute("SELECT count(*) FROM card WHERE id='card'").fetchone()[0],1)
             self.assertEqual(db.execute("SELECT count(*) FROM rate WHERE card_id='card'").fetchone()[0],1)
 
 if __name__ == "__main__":
