@@ -175,17 +175,17 @@ export function buildSchemaSnapshotSql() {
 }
 
 export function parseSchemaSnapshotRows(rows) {
-  const decoded = rows.map((row) => ({ kind: row.kind, ...JSON.parse(row.payload) }));
+  const decoded = rows.map((row) => ({ kind: row.kind, value: JSON.parse(row.payload) }));
   return {
-    objects: decoded.filter((row) => row.kind === "object"),
-    columns: decoded.filter((row) => row.kind === "column").map((row) => ({
-      ...row,
-      notNull: !!row.notnull,
-      hidden: Number(row.hidden) !== 0,
-      generated: Number(row.hidden) === 2 || Number(row.hidden) === 3,
+    objects: decoded.filter((row) => row.kind === "object").map((row) => row.value),
+    columns: decoded.filter((row) => row.kind === "column").map(({ value }) => ({
+      ...value,
+      notNull: !!value.notnull,
+      hidden: Number(value.hidden) !== 0,
+      generated: Number(value.hidden) === 2 || Number(value.hidden) === 3,
     })),
-    foreignKeys: decoded.filter((row) => row.kind === "foreign_key"),
-    migrations: decoded.filter((row) => row.kind === "migration"),
+    foreignKeys: decoded.filter((row) => row.kind === "foreign_key").map((row) => row.value),
+    migrations: decoded.filter((row) => row.kind === "migration").map((row) => row.value),
   };
 }
 

@@ -1,0 +1,501 @@
+{
+  "schema": "cow.admin-blueprint.migration-inventory.v1",
+  "generatedBy": "scripts/admin-blueprint/build-migration-inventory.mjs",
+  "blueprintVersion": "v2.9",
+  "live": {
+    "directory": "migrations/",
+    "manifest": "migrations/manifest.json",
+    "count": 8,
+    "migrations": [
+      {
+        "id": 1,
+        "file": "0001_baseline.sql",
+        "sha256": "7754c3b974e4d5b30238922f1b82594a45eb19b0da201ff1fa44734819b18add",
+        "manifestSha256": "7754c3b974e4d5b30238922f1b82594a45eb19b0da201ff1fa44734819b18add",
+        "checksumMatches": true,
+        "applyOnce": true,
+        "tablesCreated": [
+          "amenity_registry_assertions",
+          "amenity_registry_revisions",
+          "audit_logs",
+          "tenants",
+          "amenity_feature_categories",
+          "amenity_feature_types",
+          "analytics_daily",
+          "analytics_events",
+          "bed_types",
+          "extras",
+          "guest_sessions",
+          "icons",
+          "locations",
+          "outlet_types",
+          "parity_reports",
+          "policy_types",
+          "published_snapshots",
+          "rate_card_global_settings",
+          "rate_card_themes",
+          "recovery_campaigns",
+          "schema_tables",
+          "snapshot_pointers",
+          "users",
+          "amenities_features",
+          "cart_abandonments",
+          "content_items",
+          "content_provenance",
+          "email_captures",
+          "icon_links",
+          "icon_locations",
+          "location_extras",
+          "location_publications",
+          "media_assets",
+          "mews_mappings",
+          "mews_reference_sync",
+          "rate_merchandising",
+          "rates",
+          "saved_room_matches",
+          "schema_fields",
+          "user_locations",
+          "amenity_feature_locations",
+          "app_copy",
+          "app_settings",
+          "buildings",
+          "content_item_pointers",
+          "content_revisions",
+          "content_sections",
+          "events",
+          "media_aliases",
+          "media_placements",
+          "media_versions",
+          "outlets",
+          "photo_hotspots",
+          "policies",
+          "rate_card_configuration",
+          "upgrades",
+          "app_settings_locations",
+          "content_section_items",
+          "location_policies",
+          "media_assets_metadata",
+          "media_placement_flags",
+          "media_revisions",
+          "media_version_files",
+          "photo_hotspot_mappings",
+          "rate_card_geographic_settings",
+          "rate_policies",
+          "room_types",
+          "media_version_fingerprints",
+          "photo_hotspot_deletions",
+          "photo_hotspot_drafts",
+          "photo_hotspot_mapping_revisions",
+          "rate_card_eligible_regions",
+          "room_type_amenities",
+          "room_type_beds",
+          "room_type_policies",
+          "room_type_publications",
+          "room_type_reviews",
+          "room_type_source_metadata"
+        ],
+        "columnsAdded": [],
+        "appliedAt": "2026-12-01 04:03:48",
+        "applied": true
+      },
+      {
+        "id": 2,
+        "file": "0002_rate_card_theme_fields.sql",
+        "sha256": "4383e6652461ae04a34a37a605aa2305deca500e78dddb29e88c32135c5b1437",
+        "manifestSha256": "4383e6652461ae04a34a37a605aa2305deca500e78dddb29e88c32135c5b1437",
+        "checksumMatches": true,
+        "applyOnce": true,
+        "tablesCreated": [],
+        "columnsAdded": [
+          "rate_card_themes.slug_name",
+          "rate_card_themes.button_style",
+          "rate_card_themes.font_family_name",
+          "rate_card_themes.font_family_css_value",
+          "rate_card_themes.upload_font_family",
+          "rate_card_themes.fallback_font_names",
+          "rate_card_themes.fallback_font_css_value",
+          "rate_card_themes.upload_fallback_font",
+          "rate_card_themes.border_options",
+          "rate_card_themes.desktop_overlay_position",
+          "rate_card_themes.mobile_overlay_position",
+          "rate_card_themes.is_default_theme"
+        ],
+        "appliedAt": "2026-12-01 08:58:35",
+        "applied": true
+      },
+      {
+        "id": 3,
+        "file": "0003_rate_geo_targets.sql",
+        "sha256": "6ac5327189104df0fc03304ae87dadcd6e2c6d816c5732cba1d5ab34a10ac029",
+        "manifestSha256": "6ac5327189104df0fc03304ae87dadcd6e2c6d816c5732cba1d5ab34a10ac029",
+        "checksumMatches": true,
+        "applyOnce": true,
+        "tablesCreated": [
+          "rate_geo_targets"
+        ],
+        "columnsAdded": [],
+        "appliedAt": "2026-12-01 09:35:39",
+        "applied": true
+      },
+      {
+        "id": 4,
+        "file": "0004_policy_and_mews_collections.sql",
+        "sha256": "fa50b65a85a30c200a37fad2dca5096bf15ee782e17fd2dae0fe3cce714613e1",
+        "manifestSha256": "fa50b65a85a30c200a37fad2dca5096bf15ee782e17fd2dae0fe3cce714613e1",
+        "checksumMatches": true,
+        "applyOnce": true,
+        "tablesCreated": [
+          "policy_timeline",
+          "mews_data_collection",
+          "mews_mappings_next"
+        ],
+        "columnsAdded": [
+          "policies.booking_start_date",
+          "policies.booking_start_time",
+          "policies.booking_end_date",
+          "policies.booking_end_time",
+          "policies.stay_start_date",
+          "policies.stay_start_time",
+          "policies.stay_end_date",
+          "policies.stay_end_time",
+          "policies.target_table",
+          "policies.target_id",
+          "policies.enabled",
+          "policies.is_global",
+          "policies.slug_name",
+          "policies.policy_type",
+          "policies.policy_id",
+          "policies.display_order",
+          "policies.member_only",
+          "policies.sort",
+          "policies.override_priority",
+          "policies.cancellation_penalty_timeline_id",
+          "policies.cancellation_full_forfeit_timeline_id",
+          "rates.promo_code",
+          "rates.rate_access_code"
+        ],
+        "appliedAt": "2026-12-01 09:59:14",
+        "applied": true
+      },
+      {
+        "id": 5,
+        "file": "0005_boolean_constraints.sql",
+        "sha256": "0a09be798725e6b6e85a5fdbeec08acbfce3c501e08348b7bf42b08729d87376",
+        "manifestSha256": "0a09be798725e6b6e85a5fdbeec08acbfce3c501e08348b7bf42b08729d87376",
+        "checksumMatches": true,
+        "applyOnce": true,
+        "tablesCreated": [],
+        "columnsAdded": [],
+        "appliedAt": "2026-12-01 10:11:55",
+        "applied": true
+      },
+      {
+        "id": 6,
+        "file": "0006_schema_field_coverage.sql",
+        "sha256": "e4a4fc26d2a787784a71a433f7889c31de90179fdd575b7a40240135e95ba9a9",
+        "manifestSha256": "e4a4fc26d2a787784a71a433f7889c31de90179fdd575b7a40240135e95ba9a9",
+        "checksumMatches": true,
+        "applyOnce": true,
+        "tablesCreated": [],
+        "columnsAdded": [
+          "locations.full_name",
+          "locations.short_name",
+          "locations.address_line_",
+          "locations.address_line_",
+          "locations.city",
+          "locations.state",
+          "locations.postal_code",
+          "locations.primary_phone",
+          "locations.front_desk_operations_emails",
+          "locations.reservations_email",
+          "locations.sales_email",
+          "locations.general_email",
+          "locations.website",
+          "locations.instagram",
+          "locations.facebook",
+          "locations.tripadvisor_url",
+          "locations.short_description",
+          "locations.long_description",
+          "locations.location_details",
+          "locations.google_maps_url",
+          "locations.instagram_handle",
+          "locations.privacy_policy",
+          "locations.terms_conditions",
+          "locations.accessibility",
+          "locations.youtube",
+          "amenities_features.full_name",
+          "amenities_features.marketing_headline",
+          "amenities_features.marketing_subheadline",
+          "events.slug",
+          "events.short_description",
+          "events.long_description",
+          "events.read_more_url",
+          "events.adults_only_",
+          "rates.slug"
+        ],
+        "appliedAt": "2026-12-05 13:58:05",
+        "applied": true
+      },
+      {
+        "id": 7,
+        "file": "0007_accommodation_domain.sql",
+        "sha256": "f6acea711e982c2f05086a49f58ec1f3b6b296399297f88a5156530bd0982efc",
+        "manifestSha256": "f6acea711e982c2f05086a49f58ec1f3b6b296399297f88a5156530bd0982efc",
+        "checksumMatches": true,
+        "applyOnce": true,
+        "tablesCreated": [
+          "room_type_groups",
+          "room_type_group_buildings",
+          "room_type_group_memberships",
+          "room_classes",
+          "room_type_classes",
+          "rooms",
+          "room_components",
+          "room_match_profiles",
+          "room_match_party_scores",
+          "match_interests",
+          "room_match_interest_scores",
+          "room_match_features",
+          "room_type_name_aliases"
+        ],
+        "columnsAdded": [
+          "room_types.square_feet_min",
+          "room_types.square_feet_max"
+        ],
+        "appliedAt": "2026-12-05 13:58:06",
+        "applied": true
+      },
+      {
+        "id": 8,
+        "file": "0008_source_metadata_reconciliation.sql",
+        "sha256": "7155cd0075e073f5c2c43822eaf94ba35a509f7e6c3061d8199cf4bdd9f6cfc5",
+        "manifestSha256": "7155cd0075e073f5c2c43822eaf94ba35a509f7e6c3061d8199cf4bdd9f6cfc5",
+        "checksumMatches": true,
+        "applyOnce": true,
+        "tablesCreated": [
+          "room_type_bed_configurations",
+          "review_sources",
+          "media_source_references",
+          "photo_hotspot_import_queue"
+        ],
+        "columnsAdded": [
+          "amenities_features.auto_include_in_rooms",
+          "rates.sort_order"
+        ],
+        "appliedAt": "2026-12-05 13:58:06",
+        "applied": true
+      }
+    ]
+  },
+  "history": {
+    "directory": "migration-history/0001-0031/",
+    "purpose": "Pre-rebase 0001–0031 set, retained for lineage after b86f3c41 rebased D1 onto the production baseline. Not applied by Wrangler.",
+    "count": 31,
+    "migrations": [
+      {
+        "id": 1,
+        "file": "0001_init.sql",
+        "sha256": "0e8a6b32d621388bb4ea05f6bccdbe1dbf34187192b59085c10c44149612ede0"
+      },
+      {
+        "id": 2,
+        "file": "0002_module_list_indexes.sql",
+        "sha256": "5411a4c58e8454fe9ffd731b7483d033c376d71c9ba673afaa0c54eeca107a54"
+      },
+      {
+        "id": 3,
+        "file": "0003_property_scoped_contracts.sql",
+        "sha256": "a56e3fd9fab878666eb474e1348ae7e003fdcdae63ceff5c3c66d9f03b006f83"
+      },
+      {
+        "id": 4,
+        "file": "0004_published_snapshots.sql",
+        "sha256": "a6216ae7d1a2c1455e539b0993e2c274e161d431c1dd5a84ab3df03a9da486b2"
+      },
+      {
+        "id": 5,
+        "file": "0005_media_registry.sql",
+        "sha256": "3984d9e03e2cb2b4c9b6170ce44c4d5e6d465b811b79d29d501f22006f797b30"
+      },
+      {
+        "id": 6,
+        "file": "0006_working_revision_pointer.sql",
+        "sha256": "d295efccbc8cb6d7e76bef4fbf1bcd6ffebe5161c8da8978a56981a629597974"
+      },
+      {
+        "id": 7,
+        "file": "0007_amenity_editorial.sql",
+        "sha256": "ac075771f9e2983f5a978ca74fe005b451f731bd1e28af5a0c27230ef0e5babc"
+      },
+      {
+        "id": 8,
+        "file": "0008_durable_hotspots.sql",
+        "sha256": "8ac80f56cfe1fa4e84bb0b3d29a6fc37ca2a697d243c760297d0bb0a8e00d6ba"
+      },
+      {
+        "id": 9,
+        "file": "0009_media_placement_flags.sql",
+        "sha256": "f678db65b86abd023b29a380624a12e4bb54a2039e335c1aebc91046d0a7ffe3"
+      },
+      {
+        "id": 10,
+        "file": "0010_photo_hotspot_drafts.sql",
+        "sha256": "5256ca417d44a274c1b310fa190699772be6f8fb790bac1863824435d5dc078c"
+      },
+      {
+        "id": 11,
+        "file": "0011_photo_hotspot_deletions.sql",
+        "sha256": "86c31c433ce077c1c19d3318cfd07968f3719c6bbf39a5ae944ef0a672b5c74c"
+      },
+      {
+        "id": 12,
+        "file": "0012_editorial_publication_state.sql",
+        "sha256": "9567db97c2e0aad9b623cd73a3419b3dda4bfe56a839bac0460672f78ec17ad1"
+      },
+      {
+        "id": 13,
+        "file": "0013_amenity_foundation.sql",
+        "sha256": "b32c84130b3a3cb0858ab2e686e5fb53f1ff925d2e9284005d695f67b569a2ff"
+      },
+      {
+        "id": 14,
+        "file": "0014_policy_foundation.sql",
+        "sha256": "eabead6a7e21bc2112a6d51d5799bcd43009a1f69d6dc0b31ce3492f287e4a85"
+      },
+      {
+        "id": 15,
+        "file": "0015_outlet_foundation.sql",
+        "sha256": "df164e7e199ddb4454cd9c62e626c75ae0f642bacd2cbdf9e80d019769647575"
+      },
+      {
+        "id": 16,
+        "file": "0016_rate_card_foundation.sql",
+        "sha256": "374c3728c4e1a0c7570f7ae32553bf8f5199e370edb9a043a826c892a3f91e13"
+      },
+      {
+        "id": 17,
+        "file": "0017_extras_foundation.sql",
+        "sha256": "bd8ecfe4672e3db722ed127933e564e592845950652c8fe48b075e53002144c1"
+      },
+      {
+        "id": 18,
+        "file": "0018_editorial_fields.sql",
+        "sha256": "c4a00b59ad8d4e2dece3f320f1e74f3aefba1f838b13716ee89931a76402320f"
+      },
+      {
+        "id": 19,
+        "file": "0019_location_content_sections.sql",
+        "sha256": "e85e33a953da86ec779123f1c219cd456075a464d33d058b0be81a290df4d211"
+      },
+      {
+        "id": 20,
+        "file": "0020_extra_media.sql",
+        "sha256": "0e1084743c48b369012696e7736d523b78aa522646e1544fa3da46e3bf5046b7"
+      },
+      {
+        "id": 21,
+        "file": "0021_room_source_provenance.sql",
+        "sha256": "92257e4f8aefad421c3ac30bde3a2090a390fae04e1ccf9d4960ed2e3d473273"
+      },
+      {
+        "id": 22,
+        "file": "0022_mews_mappings.sql",
+        "sha256": "2bbce860d0729ef06b2b798c22fa67d35ddee27bdc3b081066fe3e943ea1e3a3"
+      },
+      {
+        "id": 23,
+        "file": "0023_room_bed_types.sql",
+        "sha256": "7e8344eb843029c04905ea307e88f7117d9b693624a09c09412dcd2e741084bb"
+      },
+      {
+        "id": 24,
+        "file": "0024_schema_metadata.sql",
+        "sha256": "bd4804a47256a38764407d7ba73163f5bbdb4662cac7da78fc9e5f0501733f6b"
+      },
+      {
+        "id": 25,
+        "file": "0025_canonical_rates_extras.sql",
+        "sha256": "4fc9e8b0e4fc67cac9665266a54b8c2d57945af33c2256bca6fb5f0319084333"
+      },
+      {
+        "id": 26,
+        "file": "0026_canonical_amenities.sql",
+        "sha256": "4722e51f06abd228c6a92b7416597841374c8a4acd80cd045c135eefe3b6bf7d"
+      },
+      {
+        "id": 27,
+        "file": "0027_review_index_parity.sql",
+        "sha256": "1deefa417a777d5fff4fd2fdb3cbe4fc1f90d7dadd6f411f3b3d52a30a9c67a9"
+      },
+      {
+        "id": 28,
+        "file": "0028_content_item_wordsmith_metadata.sql",
+        "sha256": "86fedcd13d6177cdef3fc554c5766bff8961c9e490b8bc62031e28f11512750d"
+      },
+      {
+        "id": 29,
+        "file": "0029_app_settings_registry.sql",
+        "sha256": "d6da724cf1a4d9c7f8b1eec5f8b3506a80506bfe06f46c2108d37bd8d879fac2"
+      },
+      {
+        "id": 30,
+        "file": "0030_icon_amenities_registry.sql",
+        "sha256": "6a584d3bc92f2713c7ca5b85db0cd54537a9a2901eea4d7e5ffd007db490f21d"
+      },
+      {
+        "id": 31,
+        "file": "0031_users.sql",
+        "sha256": "0e695a73bc0cd847b80f5510b30002f5ebd0f397ac1ec6f6906caf0eb59a5ded"
+      }
+    ]
+  },
+  "deployedLedger": {
+    "database": "urban-cowboy-content",
+    "capturedAt": "2026-12-08T20:29:17.553Z",
+    "ledgerReadAt": "2026-12-08T20:29:20.234Z",
+    "count": 8,
+    "entries": [
+      {
+        "id": 1,
+        "name": "0001_baseline.sql",
+        "applied_at": "2026-12-01 04:03:48"
+      },
+      {
+        "id": 32,
+        "name": "0002_rate_card_theme_fields.sql",
+        "applied_at": "2026-12-01 08:58:35"
+      },
+      {
+        "id": 33,
+        "name": "0003_rate_geo_targets.sql",
+        "applied_at": "2026-12-01 09:35:39"
+      },
+      {
+        "id": 34,
+        "name": "0004_policy_and_mews_collections.sql",
+        "applied_at": "2026-12-01 09:59:14"
+      },
+      {
+        "id": 35,
+        "name": "0005_boolean_constraints.sql",
+        "applied_at": "2026-12-01 10:11:55"
+      },
+      {
+        "id": 36,
+        "name": "0006_schema_field_coverage.sql",
+        "applied_at": "2026-12-05 13:58:05"
+      },
+      {
+        "id": 37,
+        "name": "0007_accommodation_domain.sql",
+        "applied_at": "2026-12-05 13:58:06"
+      },
+      {
+        "id": 38,
+        "name": "0008_source_metadata_reconciliation.sql",
+        "applied_at": "2026-12-05 13:58:06"
+      }
+    ],
+    "entriesWithoutLiveFile": []
+  }
+}

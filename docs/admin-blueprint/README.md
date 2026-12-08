@@ -73,11 +73,11 @@ actual control coverage.
 | | Blueprint v2.9 | Deployed D1 |
 | --- | ---: | ---: |
 | Tables | 103 | 95 |
-| Columns | 1,053 | 843 |
+| Columns | 1,053 | 846 |
 | Foreign keys | 223 | 178 |
 | Indexes | — | 89 named (215 incl. implicit) |
 | Triggers | — | 109 |
-| Tables with rows | — | 60 of 95 |
+
 
 - **50 blueprint tables are absent from production**, including `rate_cards`, `reviews`,
   `policy_assignments`, `policy_availability_locations`, `spaces`, `activities`,

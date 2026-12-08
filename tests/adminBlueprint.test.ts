@@ -182,7 +182,9 @@ test("generated columns are distinguished from ordinary and hidden virtual-table
     { kind: "column", payload: JSON.stringify({ table: "sample", name: "virtual_value", hidden: 2 }) },
     { kind: "column", payload: JSON.stringify({ table: "sample", name: "stored_value", hidden: 3 }) },
     { kind: "column", payload: JSON.stringify({ table: "sample", name: "virtual_table_hidden", hidden: 1 }) },
+    { kind: "migration", payload: JSON.stringify({ id: 1, name: "0001_test.sql", applied_at: "2026-12-08" }) },
   ]);
+  assert.deepEqual(parsed.migrations, [{ id: 1, name: "0001_test.sql", applied_at: "2026-12-08" }]);
   assert.deepEqual(parsed.columns.map((column) => [column.name, column.hidden, column.generated]), [
     ["plain", false, false],
     ["virtual_value", true, true],
