@@ -289,7 +289,7 @@
   },
   "history": {
     "directory": "migration-history/0001-0031/",
-    "purpose": "Pre-rebase 0001–0031 set, retained as history after b86f3c41 rebased D1 onto the production baseline. Not applied by Wrangler.",
+    "purpose": "Pre-rebase 0001–0031 set, retained for lineage after b86f3c41 rebased D1 onto the production baseline. Not applied by Wrangler.",
     "count": 31,
     "migrations": [
       {
@@ -451,7 +451,8 @@
   },
   "deployedLedger": {
     "database": "urban-cowboy-content",
-    "capturedAt": "2026-12-08T19:22:07.106Z",
+    "capturedAt": "2026-12-08T20:05:34.422Z",
+    "ledgerReadAt": "2026-12-08T20:05:44.907Z",
     "count": 8,
     "entries": [
       {

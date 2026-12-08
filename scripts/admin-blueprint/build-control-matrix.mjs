@@ -3,19 +3,19 @@
  * Build the COW-141 control matrix from the sanitized v2.9 registry.
  *
  * The registry (docs/admin-blueprint/v2.9/registry.json) is the sanitized
- * data-mapping contract extracted from the owner-supplied Admin Master
- * Blueprint v2.9. This script only joins it to the repository route map in
- * `pageMap` below; it never invents columns, tables or permissions.
+ * data-mapping contract from the owner-supplied Admin Master Blueprint v2.9.
+ * This script only joins it to the repository route map in `pageMap` below; it
+ * never invents columns, tables or permissions.
  *
  *   node scripts/admin-blueprint/build-control-matrix.mjs
  *
- * Outputs:
- *   docs/admin-blueprint/v2.9/control-matrix.json
- *   docs/admin-blueprint/v2.9/control-matrix.md
+ * Output: docs/admin-blueprint/v2.9/reports/<stamp>/ (control-matrix.json +
+ * control-matrix.md) with `reports/current` switched atomically.
  */
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { publishReportSet } from "./lib/d1-capture.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const version = "v2.9";
@@ -78,17 +78,15 @@ const permissionCounts = (tables) => {
 const pages = Object.entries(registry.pages).map(([name, page]) => {
   const map = pageMap[name];
   if (!map) throw new Error(`No repository mapping for blueprint page ${name}`);
+  const tables = page.tables.filter((table) => registry.tables[table]);
   return {
     name,
     label: page.label,
     navigation: page.navigation,
     registryStatus: page.status,
-    tables: page.tables,
-    fieldCount: page.tables.reduce(
-      (total, table) => total + (registry.tables[table]?.fields?.length ?? 0),
-      0,
-    ),
-    permissionCounts: permissionCounts(page.tables),
+    tables,
+    fieldCount: tables.reduce((total, table) => total + (registry.tables[table]?.fields?.length ?? 0), 0),
+    permissionCounts: permissionCounts(tables),
     repoRoute: map.route,
     repoSurface: map.surface,
     classification: map.classification,
@@ -112,8 +110,6 @@ const matrix = {
   rollup,
   pages,
 };
-
-writeFileSync(join(dir, "control-matrix.json"), JSON.stringify(matrix, null, 2) + "\n");
 
 const lines = [
   "# COW-141 — Control classification matrix (blueprint v2.9)",
@@ -144,8 +140,16 @@ const lines = [
     .map((page) => `- **${page.name}** — ${page.unresolved.join(" ")}`),
   "",
 ];
-writeFileSync(join(dir, "control-matrix.md"), lines.join("\n"));
 
-console.log(
-  `control matrix: ${pages.length} pages, rollup ${JSON.stringify(rollup)}`,
+const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+publishReportSet(
+  dir,
+  "control-matrix",
+  {
+    "control-matrix.json": JSON.stringify(matrix, null, 2) + "\n",
+    "control-matrix.md": lines.join("\n"),
+  },
+  stamp,
 );
+
+console.log(`control matrix: ${pages.length} pages, rollup ${JSON.stringify(rollup)}`);

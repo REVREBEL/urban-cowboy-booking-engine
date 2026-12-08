@@ -5,16 +5,23 @@
  * Reconciles three sources that are easy to confuse:
  *   1. migrations/            — the live, apply-once set (Wrangler ledger).
  *   2. migration-history/     — the pre-rebase 0001–0031 set, kept for history.
- *   3. the remote D1 ledger   — what production actually applied.
+ *   3. the remote D1 ledger   — read fresh here, never from a stale capture.
+ *
+ * The remote ledger is fetched through lib/d1-capture.mjs (approved-account
+ * guard, parsed config, read-only gate, bounded subprocess) and compared with
+ * the committed schema capture by CONTENT, not just length; any drift aborts
+ * the run instead of publishing wrong applied/unapplied state.
  *
  *   node scripts/admin-blueprint/build-migration-inventory.mjs
  *
- * Outputs docs/admin-blueprint/v2.9/migration-inventory.json and .md
+ * Output: docs/admin-blueprint/v2.9/reports/<stamp>/ (migration-inventory.json +
+ * migration-inventory.md) with `reports/current` switched atomically.
  */
 import { createHash } from "node:crypto";
-import { readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { captureReadOnly, publishReportSet } from "./lib/d1-capture.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const version = "v2.9";
@@ -22,32 +29,44 @@ const dir = join(root, "docs", "admin-blueprint", version);
 
 const sha256 = (file) => createHash("sha256").update(readFileSync(file)).digest("hex");
 
-const liveManifest = JSON.parse(
-  readFileSync(join(root, "migrations", "manifest.json"), "utf8"),
-);
+const liveManifest = JSON.parse(readFileSync(join(root, "migrations", "manifest.json"), "utf8"));
 const historyManifest = JSON.parse(
   readFileSync(join(root, "migration-history", "0001-0031", "manifest.json"), "utf8"),
 );
-const deployed = JSON.parse(
-  readFileSync(join(dir, "evidence", "deployed-schema.json"), "utf8"),
+const schemaCapture = JSON.parse(
+  readFileSync(
+  join(dir, "reports", "schema-reference", "current", "evidence", "deployed-schema.json"),
+  "utf8",
+),
 );
+
+// Read the ledger fresh; a stale capture must abort, not publish wrong state.
+const remoteLedger = captureReadOnly(
+  "SELECT id, name, applied_at FROM d1_migrations ORDER BY id;",
+).sort((a, b) => a.id - b.id);
+
+const capturedLedger = [...schemaCapture.migrations].sort((a, b) => a.id - b.id);
+if (JSON.stringify(remoteLedger) !== JSON.stringify(capturedLedger)) {
+  throw new Error(
+    `Deployed schema capture is stale: the remote d1_migrations ledger differs from the capture. Re-run build-schema-reference.mjs.`,
+  );
+}
 
 const live = liveManifest.migrations.map((entry) => {
   const file = join(root, "migrations", entry.file);
   const sql = readFileSync(file, "utf8");
-  const applied = deployed.migrations.find((row) => row.name === entry.file);
+  const applied = remoteLedger.find((row) => row.name === entry.file);
+  const actual = sha256(file);
   return {
     id: entry.id,
     file: entry.file,
-    sha256: sha256(file),
+    sha256: actual,
     manifestSha256: entry.sha256,
-    checksumMatches: sha256(file) === entry.sha256,
+    checksumMatches: actual === entry.sha256,
     applyOnce: sql.includes("-- d1-migration: apply-once"),
-    tablesCreated: [...sql.matchAll(/CREATE TABLE(?: IF NOT EXISTS)?\s+"?([a-z_]+)"?/gi)].map(
-      (match) => match[1],
-    ),
+    tablesCreated: [...sql.matchAll(/CREATE TABLE(?: IF NOT EXISTS)?\s+"?([a-z_]+)"?/gi)].map((m) => m[1]),
     columnsAdded: [...sql.matchAll(/ALTER TABLE\s+"?([a-z_]+)"?\s+ADD COLUMN\s+"?([a-z_]+)"?/gi)].map(
-      (match) => `${match[1]}.${match[2]}`,
+      (m) => `${m[1]}.${m[2]}`,
     ),
     appliedAt: applied?.applied_at ?? null,
     applied: !!applied,
@@ -60,7 +79,7 @@ const history = historyManifest.migrations.map((entry) => ({
   sha256: entry.sha256,
 }));
 
-const ledgerOnly = deployed.migrations.filter(
+const ledgerOnly = remoteLedger.filter(
   (row) => !liveManifest.migrations.some((entry) => entry.file === row.name),
 );
 
@@ -77,28 +96,25 @@ const inventory = {
   history: {
     directory: "migration-history/0001-0031/",
     purpose:
-      "Pre-rebase 0001–0031 set, retained as history after b86f3c41 rebased D1 onto the production baseline. Not applied by Wrangler.",
+      "Pre-rebase 0001–0031 set, retained for lineage after b86f3c41 rebased D1 onto the production baseline. Not applied by Wrangler.",
     count: history.length,
     migrations: history,
   },
   deployedLedger: {
-    database: deployed.database,
-    capturedAt: deployed.capturedAt,
-    count: deployed.migrations.length,
-    entries: deployed.migrations,
+    database: schemaCapture.database,
+    capturedAt: schemaCapture.capturedAt,
+    ledgerReadAt: new Date().toISOString(),
+    count: remoteLedger.length,
+    entries: remoteLedger,
     entriesWithoutLiveFile: ledgerOnly,
   },
 };
-
-writeFileSync(
-  join(dir, "migration-inventory.json"),
-  JSON.stringify(inventory, null, 2) + "\n",
-);
 
 const lines = [
   `# COW-141 — Migration inventory (${version})`,
   "",
   "Generated by `scripts/admin-blueprint/build-migration-inventory.mjs`; do not edit by hand.",
+  "The remote ledger is read fresh on every run and compared by content; a stale schema capture aborts the build.",
   "",
   "## Live set — `migrations/` (Wrangler ledger)",
   "",
@@ -121,11 +137,11 @@ const lines = [
   "",
   "## Deployed ledger vs live set",
   "",
-  `Remote \`d1_migrations\` rows: **${deployed.migrations.length}**. Rows with no matching live file: **${ledgerOnly.length}**.`,
+  `Remote \`d1_migrations\` rows: **${remoteLedger.length}**. Rows with no matching live file: **${ledgerOnly.length}**.`,
   "",
   "| id | name | applied_at | live file |",
   "| ---: | --- | --- | --- |",
-  ...deployed.migrations.map(
+  ...remoteLedger.map(
     (row) =>
       `| ${row.id} | ${row.name} | ${row.applied_at} | ${liveManifest.migrations.some((entry) => entry.file === row.name) ? "yes" : "**no**"} |`,
   ),
@@ -137,8 +153,18 @@ const lines = [
   "- Editing an applied migration is forbidden: `scripts/migrate-d1.mjs --check` fails on checksum drift.",
   "",
 ];
-writeFileSync(join(dir, "migration-inventory.md"), lines.join("\n"));
+
+const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+publishReportSet(
+  dir,
+  "migration-inventory",
+  {
+    "migration-inventory.json": JSON.stringify(inventory, null, 2) + "\n",
+    "migration-inventory.md": lines.join("\n"),
+  },
+  stamp,
+);
 
 console.log(
-  `migration inventory: ${live.length} live, ${history.length} historical, ${deployed.migrations.length} ledger rows`,
+  `migration inventory: ${live.length} live, ${history.length} historical, ${remoteLedger.length} ledger rows`,
 );
