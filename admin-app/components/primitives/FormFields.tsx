@@ -168,8 +168,10 @@ export type TermsAcceptanceProps = Omit<
   "type" | "id"
 > & {
   id?: string;
-  termsHref?: string;
-  privacyHref?: string;
+  /** Required: a real policy destination. A missing URL must not render "#". */
+  termsHref: string;
+  /** Required: a real policy destination. A missing URL must not render "#". */
+  privacyHref: string;
   termsLabel?: React.ReactNode;
   privacyLabel?: React.ReactNode;
   error?: React.ReactNode;
@@ -183,8 +185,8 @@ export const TermsAcceptance = React.forwardRef<
   (
     {
       id,
-      termsHref = "#",
-      privacyHref = "#",
+      termsHref,
+      privacyHref,
       termsLabel = "Terms of Service",
       privacyLabel = "Privacy Policy",
       error,

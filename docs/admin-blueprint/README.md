@@ -28,7 +28,7 @@ deployment state is changed by this issue.
 | `pnpm run build` | pass |
 | `pnpm run admin:build` | pass |
 | `pnpm run d1:migrate:check` | pass — 8 applied, replay clean, FK + integrity ok |
-| `pnpm test` | **692 / 694 pass, 2 pre-existing failures** (see §7) |
+| `pnpm test` | **699 / 701 pass, 2 pre-existing failures** (see §7) |
 
 ## 3. Admin app: what exists
 
@@ -72,12 +72,12 @@ actual control coverage.
 
 | | Blueprint v2.9 | Deployed D1 |
 | --- | ---: | ---: |
-| Tables | 103 | 96 |
-| Columns | 1,053 | 845 |
-| Foreign keys | 223 | 263 |
+| Tables | 103 | 95 |
+| Columns | 1,053 | 843 |
+| Foreign keys | 223 | 178 |
 | Indexes | — | 89 named (215 incl. implicit) |
 | Triggers | — | 109 |
-| Tables with rows | — | 61 of 96 |
+| Tables with rows | — | 60 of 95 |
 
 - **50 blueprint tables are absent from production**, including `rate_cards`, `reviews`,
   `policy_assignments`, `policy_availability_locations`, `spaces`, `activities`,

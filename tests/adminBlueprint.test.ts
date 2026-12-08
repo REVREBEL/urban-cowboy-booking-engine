@@ -65,13 +65,43 @@ test("migration inventory reconciles live, historical and deployed sets", () => 
 test("schema reference matches the captured evidence", () => {
   const evidence = JSON.parse(read(`${base}evidence/deployed-schema.json`));
   const reference = read(`${base}schema-reference.md`);
-  assert.equal(evidence.counts.tables, 96);
-  assert.equal(evidence.counts.columns, 845);
+  assert.equal(evidence.counts.tables, 95);
+  assert.equal(evidence.counts.columns, 843);
   assert.equal(evidence.migrations.length, 8);
-  assert.match(reference, /\| Tables \| 96 \|/);
-  assert.match(reference, /\| Columns \| 845 \|/);
+  assert.match(reference, /\| Tables \| 95 \|/);
+  assert.match(reference, /\| Columns \| 843 \|/);
   // No Cloudflare account identifiers or deployment URLs in sanitized artifacts.
   assert.doesNotMatch(reference, /4c154709|revrebel\.workers\.dev/);
+  // SQLite bookkeeping tables are not application schema.
+  assert.ok(!("sqlite_sequence" in evidence.tables));
+  assert.ok(!("_cf_KV" in evidence.tables));
+  // Composite keys keep their structure.
+  for (const [table, body] of Object.entries(evidence.tables)) {
+    assert.ok(Array.isArray(body.primaryKey), `${table} primaryKey`);
+    assert.ok(Array.isArray(body.foreignKeys), `${table} foreignKeys`);
+    for (const group of body.foreignKeys) {
+      assert.ok(Array.isArray(group.columns), `${table} FK ${group.id} columns`);
+    }
+  }
+});
+
+test("approved-target guard rejects a foreign account before any query", async () => {
+  const { approvedEnv, assertIdentifier } = await import(
+    new URL("../scripts/admin-blueprint/lib/d1-capture.mjs", import.meta.url)
+  );
+  // A conflicting shell account must abort before Wrangler is invoked.
+  const previous = process.env.CLOUDFLARE_ACCOUNT_ID;
+  process.env.CLOUDFLARE_ACCOUNT_ID = "00000000000000000000000000000000";
+  try {
+    assert.throws(() => approvedEnv(), /does not own Urban Cowboy D1|conflicts/);
+  } finally {
+    if (previous === undefined) delete process.env.CLOUDFLARE_ACCOUNT_ID;
+    else process.env.CLOUDFLARE_ACCOUNT_ID = previous;
+  }
+  // Identifiers that could carry SQL are refused outright.
+  assert.throws(() => assertIdentifier("rooms; DROP TABLE tenants"), /not a plain SQL identifier/);
+  assert.throws(() => assertIdentifier("rooms`--"), /not a plain SQL identifier/);
+  assert.equal(assertIdentifier("room_types"), "room_types");
 });
 
 test("blueprint artifacts carry no credentials or local paths", () => {
