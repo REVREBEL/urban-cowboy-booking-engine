@@ -9,14 +9,13 @@
  *
  *   node scripts/admin-blueprint/build-control-matrix.mjs
  *
- * Outputs (published as one atomic pair):
- *   docs/admin-blueprint/v2.9/control-matrix.json
- *   docs/admin-blueprint/v2.9/control-matrix.md
+ * Output: docs/admin-blueprint/v2.9/reports/<stamp>/ (control-matrix.json +
+ * control-matrix.md) with `reports/current` switched atomically.
  */
 import { readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { writePair } from "./lib/d1-capture.mjs";
+import { publishReportSet } from "./lib/d1-capture.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const version = "v2.9";
@@ -141,9 +140,16 @@ const lines = [
     .map((page) => `- **${page.name}** — ${page.unresolved.join(" ")}`),
   "",
 ];
-writePair(join(dir, ".publish.lock"), {
-  [join(dir, "control-matrix.json")]: JSON.stringify(matrix, null, 2) + "\n",
-  [join(dir, "control-matrix.md")]: lines.join("\n"),
-});
+
+const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+publishReportSet(
+  dir,
+  "control-matrix",
+  {
+    "control-matrix.json": JSON.stringify(matrix, null, 2) + "\n",
+    "control-matrix.md": lines.join("\n"),
+  },
+  stamp,
+);
 
 console.log(`control matrix: ${pages.length} pages, rollup ${JSON.stringify(rollup)}`);

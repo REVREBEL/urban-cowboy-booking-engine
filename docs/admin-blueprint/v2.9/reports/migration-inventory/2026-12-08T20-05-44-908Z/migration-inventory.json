@@ -451,8 +451,8 @@
   },
   "deployedLedger": {
     "database": "urban-cowboy-content",
-    "capturedAt": "2026-12-08T19:36:43.065Z",
-    "ledgerReadAt": "2026-12-08T19:36:45.062Z",
+    "capturedAt": "2026-12-08T20:05:34.422Z",
+    "ledgerReadAt": "2026-12-08T20:05:44.907Z",
     "count": 8,
     "entries": [
       {

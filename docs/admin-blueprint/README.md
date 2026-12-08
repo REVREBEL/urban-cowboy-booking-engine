@@ -13,10 +13,10 @@ deployment state is changed by this issue.
 | --- | --- |
 | Admin app routes, deps, auth | `admin-app/app/**`, `admin-app/lib/**`, `admin-app/package.json`, `admin-app/cloudflare.config.ts` |
 | Booking Worker API surface | `worker/index.ts` (route table), `worker/access.ts`, `worker/auth.ts`, `worker/d1*.ts` |
-| D1 schema (deployed) | Read-only `wrangler d1 execute --remote` capture → [`v2.9/schema-reference.md`](./v2.9/schema-reference.md) |
-| Migrations | `migrations/` (live), `migration-history/0001-0031/` (history), remote `d1_migrations` → [`v2.9/migration-inventory.md`](./v2.9/migration-inventory.md) |
+| D1 schema (deployed) | Read-only `wrangler d1 execute --remote` capture → [`v2.9/reports/schema-reference/current/schema-reference.md`](./v2.9/reports/schema-reference/current/schema-reference.md) |
+| Migrations | `migrations/` (live), `migration-history/0001-0031/` (history), remote `d1_migrations` → [`v2.9/reports/migration-inventory/current/migration-inventory.md`](./v2.9/reports/migration-inventory/current/migration-inventory.md) |
 | Prior project issues | Linear `P-COW-28` (Platform Migration) and `P-COW-40` (Admin Dashboard), COW-89 → COW-168 |
-| Blueprint pages and controls | 30 pages, 103 tables, 1,053 columns, 116 control bindings → [`v2.9/control-matrix.md`](./v2.9/control-matrix.md) |
+| Blueprint pages and controls | 30 pages, 103 tables, 1,053 columns, 116 control bindings → [`v2.9/reports/control-matrix/current/control-matrix.md`](./v2.9/reports/control-matrix/current/control-matrix.md) |
 
 ## 2. Baseline verification (run on `feature/cow-141`)
 
@@ -28,7 +28,7 @@ deployment state is changed by this issue.
 | `pnpm run build` | pass |
 | `pnpm run admin:build` | pass |
 | `pnpm run d1:migrate:check` | pass — 8 applied, replay clean, FK + integrity ok |
-| `pnpm test` | **699 / 701 pass, 2 pre-existing failures** (see §7) |
+| `pnpm test` | **700 / 702 pass, 2 pre-existing failures** (see §7) |
 
 ## 3. Admin app: what exists
 
@@ -53,7 +53,7 @@ deployment state is changed by this issue.
 
 ## 4. Blueprint reconciliation (30 pages)
 
-Full table: [`v2.9/control-matrix.md`](./v2.9/control-matrix.md). Rollup:
+Full table: [`v2.9/reports/control-matrix/current/control-matrix.md`](./v2.9/reports/control-matrix/current/control-matrix.md). Rollup:
 
 | Class | Pages | Meaning |
 | --- | ---: | --- |
@@ -126,7 +126,7 @@ pnpm test
 
 node scripts/admin-blueprint/build-control-matrix.mjs
 node scripts/admin-blueprint/build-schema-reference.mjs      # read-only remote capture
-node scripts/admin-blueprint/build-migration-inventory.mjs
+node scripts/admin-blueprint/build-migration-inventory.mjs   # needs the schema capture first
 ```
 
 ## 9. Acceptance mapping
@@ -134,9 +134,9 @@ node scripts/admin-blueprint/build-migration-inventory.mjs
 | Acceptance item | Where |
 | --- | --- |
 | Baseline tests / typecheck / build | §2 |
-| Exact migration inventory | [`v2.9/migration-inventory.md`](./v2.9/migration-inventory.md) |
-| Versioned sanitized blueprint + schema reference in repo | [`v2.9/`](./v2.9/) |
-| Classified controls (editable / read-only / inherited / system / backend-only) | [`v2.9/control-matrix.md`](./v2.9/control-matrix.md) |
+| Exact migration inventory | [`v2.9/reports/migration-inventory/current/migration-inventory.md`](./v2.9/reports/migration-inventory/current/migration-inventory.md) |
+| Versioned sanitized blueprint + schema reference in repo | [`v2.9/`](./v2.9/) with atomic `reports/<family>/current` pointers |
+| Classified controls (editable / read-only / inherited / system / backend-only) | [`v2.9/reports/control-matrix/current/control-matrix.md`](./v2.9/reports/control-matrix/current/control-matrix.md) |
 | Owner-approved implementation matrix | **Pending owner approval** — proposed sequence in §10 |
 
 ## 10. Proposed implementation sequence (needs owner approval)

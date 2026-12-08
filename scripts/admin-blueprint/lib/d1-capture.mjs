@@ -2,20 +2,25 @@
  * Guarded, read-only remote D1 capture for the COW-141 blueprint generators.
  *
  * Every remote call goes through here so the approved-account guard, the
- * rendered-config pin and the identifier allowlist cannot drift between the
- * schema reference and the migration inventory.
+ * rendered-config pin, the read-only statement check and the identifier
+ * allowlist cannot drift between the schema reference and the inventory.
  *
- * Read-only by construction: only SELECT and pragma_* statements are built,
- * and every identifier is validated against a strict allowlist first.
+ * Read-only by construction:
+ *   - `captureReadOnly` is the only public executor and rejects any statement
+ *     that is not a SELECT or a read-only pragma.
+ *   - every identifier is validated against a plain-identifier allowlist.
+ *   - the whole capture is one batch, so all statements see one database state.
  */
 import { spawnSync } from "node:child_process";
 import {
   closeSync,
   existsSync,
+  mkdirSync,
   openSync,
   readFileSync,
   renameSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
   writeSync,
 } from "node:fs";
@@ -36,7 +41,9 @@ export const IDENTIFIER = /^[a-z_][a-z0-9_]*$/;
 /** Reject anything that is not a plain lowercase SQL identifier. */
 export function assertIdentifier(value, label = "identifier") {
   if (typeof value !== "string" || !IDENTIFIER.test(value)) {
-    throw new Error(`Refusing to query: ${label} ${JSON.stringify(value)} is not a plain SQL identifier`);
+    throw new Error(
+      `Refusing to query: ${label} ${JSON.stringify(value)} is not a plain SQL identifier`,
+    );
   }
   return value;
 }
@@ -46,30 +53,75 @@ export function quote(value) {
   return `'${String(value).replace(/'/g, "''")}'`;
 }
 
+/**
+ * Read-only gate. Only a single SELECT/WITH/VALUES statement or a read-only
+ * pragma is allowed; anything that could mutate the database is refused before
+ * Wrangler is invoked.
+ */
+export function assertReadOnly(sql) {
+  const statements = String(sql)
+    .split(";")
+    .map((part) => part.trim())
+    .filter(Boolean);
+  if (statements.length === 0) throw new Error("Refusing to run an empty statement batch");
+  for (const statement of statements) {
+    const head = statement.split(/\s+/, 1)[0].toLowerCase();
+    const isSelect = /^(select|with|values)$/.test(head);
+    const isReadOnlyPragma =
+      head === "pragma" &&
+      /pragma_(table_info|foreign_key_list|index_list|index_info|table_xinfo)\b/i.test(statement) &&
+      !/\b(insert|update|delete|drop|alter|create|replace|attach|detach|vacuum|reindex)\b/i.test(
+        statement,
+      );
+    const isExplain = head === "explain";
+    if (!isSelect && !isReadOnlyPragma && !isExplain) {
+      throw new Error(`Refusing to run non-read-only statement: ${statement.slice(0, 60)}`);
+    }
+  }
+  return sql;
+}
+
 function renderConfig() {
-  const result = spawnSync(process.execPath, [join(root, "scripts/deploy-worker.mjs"), "--render-only"], {
-    cwd: root,
-    encoding: "utf8",
-    stdio: "inherit",
-  });
+  const result = spawnSync(
+    process.execPath,
+    [join(root, "scripts/deploy-worker.mjs"), "--render-only"],
+    { cwd: root, encoding: "utf8", stdio: "inherit", timeout: 120_000 },
+  );
   if (result.status !== 0) throw new Error("Could not render the Wrangler configuration");
 }
 
 /**
- * Verify the rendered config belongs to the approved account and database, then
- * return the environment to run Wrangler with. Ambient credentials are never
- * used: the token and account come from assertApprovedTarget.
+ * Parse the rendered config and confirm that the database Wrangler will select
+ * by name is the approved database id, in the approved account.
+ */
+export function verifyConfig(config) {
+  const accountMatch = config.match(/^account_id\s*=\s*"([^"]+)"/m);
+  if (!accountMatch || accountMatch[1].toLowerCase() !== D1_TARGET.accountId.toLowerCase()) {
+    throw new Error("Rendered Wrangler config does not match the approved Cloudflare account");
+  }
+  const blocks = config.split(/^\s*\[\[d1_databases\]\]\s*$/m).slice(1);
+  const entry = blocks.find((block) => {
+    const name = block.match(/^\s*database_name\s*=\s*"([^"]+)"/m);
+    return name && name[1] === D1_TARGET.dbName;
+  });
+  if (!entry) throw new Error("Rendered Wrangler config has no entry for the approved database name");
+  const id = entry.match(/^\s*database_id\s*=\s*"([^"]+)"/m);
+  if (!id || id[1].toLowerCase() !== D1_TARGET.databaseId.toLowerCase()) {
+    throw new Error("Rendered Wrangler config maps the approved database name to a different id");
+  }
+  return true;
+}
+
+/**
+ * Approved environment for Wrangler. Ambient credentials are never used: the
+ * token and account come from assertApprovedTarget, and the rendered config is
+ * parsed so a same-named database in another account cannot be captured.
  */
 export function approvedEnv() {
   const { accountId, token } = assertApprovedTarget(envPath);
   if (!existsSync(configPath)) renderConfig();
   const config = readFileSync(configPath, "utf8");
-  if (!config.startsWith(`account_id = "${accountId}"\n`)) {
-    throw new Error("Rendered Wrangler config does not match the approved Cloudflare account");
-  }
-  if (!config.includes(`database_id = "${D1_TARGET.databaseId}"`)) {
-    throw new Error("Rendered Wrangler config does not match the approved D1 database");
-  }
+  verifyConfig(config);
   return {
     ...process.env,
     CLOUDFLARE_API_TOKEN: token,
@@ -79,25 +131,15 @@ export function approvedEnv() {
 }
 
 /**
- * Run one multi-statement read-only batch against the approved remote database.
- * A single batch is a single API request, so every statement in it observes the
- * same database state.
+ * Run one read-only multi-statement batch against the approved remote database.
+ * A single batch is one API request, so every statement observes the same state.
  */
-export function capture(sql) {
+export function captureReadOnly(sql) {
+  assertReadOnly(sql);
   const env = approvedEnv();
   const result = spawnSync(
     cli,
-    [
-      "d1",
-      "execute",
-      D1_TARGET.dbName,
-      "--remote",
-      "--config",
-      configPath,
-      "--command",
-      sql,
-      "--json",
-    ],
+    ["d1", "execute", D1_TARGET.dbName, "--remote", "--config", configPath, "--command", sql, "--json"],
     {
       cwd: root,
       env,
@@ -117,37 +159,88 @@ export function capture(sql) {
 }
 
 /**
- * Write a JSON/Markdown report pair atomically: stage both files, then rename.
- * A lock prevents two generator runs from interleaving the pair.
+ * Publish one report family as a versioned directory with a single atomic
+ * pointer switch, so readers always see a complete set from one capture.
+ *
+ *   <dir>/reports/<family>/<stamp>/  — that family's files
+ *   <dir>/reports/<family>/current -> <stamp>  — the only atomic step
+ *
+ * Each family has its own pointer, so three generators never overwrite each
+ * other's `current`. A lock serialises writers; abandoned locks are detected by
+ * age and removed.
  */
-export function writePair(lockPath, files) {
-  const token = `${process.pid}`;
-  let handle;
+export function publishReportSet(dir, family, files, stamp) {
+  const familyDir = join(dir, "reports", family);
+  const lockPath = join(familyDir, ".publish.lock");
+  mkdirSync(familyDir, { recursive: true });
+  acquireLock(lockPath);
+
+  const target = join(familyDir, stamp);
+  const next = join(familyDir, `.${stamp}.${process.pid}.tmp`);
   try {
-    handle = openLock(lockPath, token);
-  } catch {
-    throw new Error(`Another blueprint generator run holds ${lockPath}; retry after it finishes`);
-  }
-  const staged = [];
-  try {
-    for (const [path, body] of Object.entries(files)) {
-      const temp = `${path}.${token}.tmp`;
-      writeFileSync(temp, body);
-      staged.push([temp, path]);
+    rmSync(next, { recursive: true, force: true });
+    mkdirSync(next, { recursive: true });
+    for (const [name, body] of Object.entries(files)) {
+      const file = join(next, name);
+      mkdirSync(dirname(file), { recursive: true });
+      writeFileSync(file, body);
     }
-    for (const [temp, path] of staged) renameSync(temp, path);
+    // One atomic rename publishes the whole set; readers never see a partial set.
+    renameSync(next, target);
+    linkPointer(familyDir, stamp);
   } finally {
-    staged.forEach(([temp]) => {
-      if (existsSync(temp)) rmSync(temp, { force: true });
-    });
-    rmSync(lockPath, { force: true });
-    if (handle) closeSync(handle);
+    rmSync(next, { recursive: true, force: true });
+    releaseLock(lockPath);
+  }
+  return target;
+}
+
+function linkPointer(reportsDir, stamp) {
+  const pointer = join(reportsDir, "current");
+  const temp = `${pointer}.${process.pid}.tmp`;
+  rmSync(temp, { force: true });
+  try {
+    symlinkSync(stamp, temp);
+  } catch {
+    // Filesystems without symlink support: write the stamp atomically instead.
+    writeFileSync(temp, stamp);
+  }
+  renameSync(temp, pointer);
+}
+
+const LOCK_STALE_MS = 10 * 60 * 1000;
+
+function acquireLock(lockPath) {
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      const handle = openSync(lockPath, "wx");
+      writeSync(handle, `${process.pid} ${Date.now()}`);
+      closeSync(handle);
+      return;
+    } catch (error) {
+      if (error.code !== "EEXIST") throw error;
+      // Recover an abandoned lock; a fresh lock from a live run is respected.
+      const age = Date.now() - lockAge(lockPath);
+      if (age > LOCK_STALE_MS) {
+        rmSync(lockPath, { force: true });
+        continue;
+      }
+      throw new Error(`Another blueprint generator run holds ${lockPath}; retry after it finishes`);
+    }
+  }
+  throw new Error(`Could not acquire ${lockPath}`);
+}
+
+function lockAge(lockPath) {
+  try {
+    const [, stamp] = readFileSync(lockPath, "utf8").split(" ");
+    const parsed = Number(stamp);
+    return Number.isFinite(parsed) ? parsed : 0;
+  } catch {
+    return 0;
   }
 }
 
-function openLock(lockPath, token) {
-  // openSync with "wx" is the atomic primitive; the token records the owner.
-  const handle = openSync(lockPath, "wx");
-  writeSync(handle, token);
-  return handle;
+function releaseLock(lockPath) {
+  rmSync(lockPath, { force: true });
 }

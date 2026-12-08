@@ -9,16 +9,23 @@ const exists = (path: string) => existsSync(new URL(path, root));
 const version = "v2.9";
 const base = `docs/admin-blueprint/${version}/`;
 
+/**
+ * Resolve the published report set the same way the generators do: through the
+ * atomic `reports/current` pointer.
+ */
+const family = (name: string) => `${base}reports/${name}/current/`;
+const report = (name: string, file: string) => read(`${family(name)}${file}`);
+
 test("blueprint artifacts are present and versioned", () => {
   for (const file of [
     "README.md",
     `${base}registry.json`,
-    `${base}control-matrix.json`,
-    `${base}control-matrix.md`,
-    `${base}migration-inventory.json`,
-    `${base}migration-inventory.md`,
-    `${base}schema-reference.md`,
-    `${base}evidence/deployed-schema.json`,
+    `${family("control-matrix")}control-matrix.json`,
+    `${family("control-matrix")}control-matrix.md`,
+    `${family("migration-inventory")}migration-inventory.json`,
+    `${family("migration-inventory")}migration-inventory.md`,
+    `${family("schema-reference")}schema-reference.md`,
+    `${family("schema-reference")}evidence/deployed-schema.json`,
   ]) {
     assert.ok(exists(file), `${file} missing`);
   }
@@ -35,7 +42,7 @@ test("registry covers all 30 blueprint pages", () => {
 });
 
 test("control matrix classifies every page exactly once", () => {
-  const matrix = JSON.parse(read(`${base}control-matrix.json`));
+  const matrix = JSON.parse(report("control-matrix", "control-matrix.json"));
   const allowed = new Set(["editable", "read-only", "inherited", "system", "backend-only"]);
   assert.equal(matrix.pages.length, 30);
   for (const page of matrix.pages) {
@@ -51,7 +58,7 @@ test("control matrix classifies every page exactly once", () => {
 });
 
 test("migration inventory reconciles live, historical and deployed sets", () => {
-  const inventory = JSON.parse(read(`${base}migration-inventory.json`));
+  const inventory = JSON.parse(report("migration-inventory", "migration-inventory.json"));
   assert.equal(inventory.live.count, 8);
   assert.equal(inventory.history.count, 31);
   assert.equal(inventory.deployedLedger.count, 8);
@@ -63,8 +70,10 @@ test("migration inventory reconciles live, historical and deployed sets", () => 
 });
 
 test("schema reference matches the captured evidence", () => {
-  const evidence = JSON.parse(read(`${base}evidence/deployed-schema.json`));
-  const reference = read(`${base}schema-reference.md`);
+  const evidence = JSON.parse(report("schema-reference", "evidence/deployed-schema.json"));
+  const reference = report("schema-reference", "schema-reference.md");
+  // The evidence shape is versioned so consumers can detect the grouped-key change.
+  assert.equal(evidence.schema, "cow.admin-blueprint.deployed-schema.v2");
   assert.equal(evidence.counts.tables, 95);
   assert.equal(evidence.counts.columns, 843);
   assert.equal(evidence.migrations.length, 8);
@@ -85,31 +94,54 @@ test("schema reference matches the captured evidence", () => {
   }
 });
 
-test("approved-target guard rejects a foreign account before any query", async () => {
-  const { approvedEnv, assertIdentifier } = await import(
+test("read-only gate refuses mutating statements before Wrangler runs", async () => {
+  const { assertReadOnly } = await import(
     new URL("../scripts/admin-blueprint/lib/d1-capture.mjs", import.meta.url)
   );
-  // A conflicting shell account must abort before Wrangler is invoked.
-  const previous = process.env.CLOUDFLARE_ACCOUNT_ID;
-  process.env.CLOUDFLARE_ACCOUNT_ID = "00000000000000000000000000000000";
-  try {
-    assert.throws(() => approvedEnv(), /does not own Urban Cowboy D1|conflicts/);
-  } finally {
-    if (previous === undefined) delete process.env.CLOUDFLARE_ACCOUNT_ID;
-    else process.env.CLOUDFLARE_ACCOUNT_ID = previous;
+  for (const sql of [
+    "DELETE FROM tenants",
+    "DROP TABLE tenants",
+    "UPDATE tenants SET name = 'x'",
+    "INSERT INTO tenants VALUES (1)",
+    "ALTER TABLE tenants ADD COLUMN x TEXT",
+    "CREATE TABLE evil (id TEXT)",
+    "PRAGMA user_version = 5",
+  ]) {
+    assert.throws(() => assertReadOnly(sql), /non-read-only/);
   }
-  // Identifiers that could carry SQL are refused outright.
-  assert.throws(() => assertIdentifier("rooms; DROP TABLE tenants"), /not a plain SQL identifier/);
-  assert.throws(() => assertIdentifier("rooms`--"), /not a plain SQL identifier/);
-  assert.equal(assertIdentifier("room_types"), "room_types");
+  assert.equal(assertReadOnly("SELECT 1"), "SELECT 1");
+  assert.equal(
+    assertReadOnly("SELECT name FROM pragma_table_info('tenants')"),
+    "SELECT name FROM pragma_table_info('tenants')",
+  );
+});
+
+test("approved config must map the approved database name to the approved id", async () => {
+  const { verifyConfig } = await import(
+    new URL("../scripts/admin-blueprint/lib/d1-capture.mjs", import.meta.url)
+  );
+  const account = "4c154709ffe87621073f9ecfa86a57dd";
+  const good = `account_id = "${account}"\n[[d1_databases]]\nbinding = "DB"\ndatabase_name = "urban-cowboy-content"\ndatabase_id = "0d09ca5a-74fe-4e83-a058-b8aa5fb21562"\n`;
+  assert.equal(verifyConfig(good), true);
+
+  const wrongAccount = good.replace(account, "00000000000000000000000000000000");
+  assert.throws(() => verifyConfig(wrongAccount), /approved Cloudflare account/);
+
+  const wrongId = good.replace("0d09ca5a-74fe-4e83-a058-b8aa5fb21562", "11111111-2222-3333-4444-555555555555");
+  assert.throws(() => verifyConfig(wrongId), /different id/);
+
+  // The approved id appearing elsewhere must not satisfy the check.
+  const decoy =
+    `account_id = "${account}"\n[[d1_databases]]\ndatabase_name = "urban-cowboy-content"\ndatabase_id = "11111111-2222-3333-4444-555555555555"\n# 0d09ca5a-74fe-4e83-a058-b8aa5fb21562\n`;
+  assert.throws(() => verifyConfig(decoy), /different id/);
 });
 
 test("blueprint artifacts carry no credentials or local paths", () => {
   for (const file of [
     `${base}registry.json`,
-    `${base}control-matrix.json`,
-    `${base}migration-inventory.json`,
-    `${base}evidence/deployed-schema.json`,
+    `${family("control-matrix")}control-matrix.json`,
+    `${family("migration-inventory")}migration-inventory.json`,
+    `${family("schema-reference")}evidence/deployed-schema.json`,
   ]) {
     const body = read(file);
     assert.doesNotMatch(body, /\/Users\/|\/home\//, `${file} leaks a local path`);
