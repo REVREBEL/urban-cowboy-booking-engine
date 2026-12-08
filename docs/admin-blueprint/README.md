@@ -137,11 +137,11 @@ node scripts/admin-blueprint/build-migration-inventory.mjs   # needs the schema 
 | Exact migration inventory | [`v2.9/reports/migration-inventory/current/migration-inventory.md`](./v2.9/reports/migration-inventory/current/migration-inventory.md) |
 | Versioned sanitized blueprint + schema reference in repo | [`v2.9/`](./v2.9/) with atomic `reports/<family>/current` pointers |
 | Classified controls (editable / read-only / inherited / system / backend-only) | [`v2.9/reports/control-matrix/current/control-matrix.md`](./v2.9/reports/control-matrix/current/control-matrix.md) |
-| Owner-approved implementation matrix | **Pending owner approval** — proposed sequence in §10 |
+| Owner-approved implementation matrix | **Approved by Gary Stringham, 2026-12-08** — sequence in §10; see COW-142 |
 
-## 10. Proposed implementation sequence (needs owner approval)
+## 10. Owner-approved implementation sequence
 
-1. **COW-142 first** — decide schema authority (deployed D1 vs M4 v10) and the rate/policy/media
+1. **COW-142 first** — reconcile schema authority (deployed D1 and M4 v12-derived target) and the rate/policy/media
    identity questions. Every later issue depends on it.
 2. **COW-144 / COW-143** — finish auth (close the `d1-modules.ts` gap, retire the Supabase gate)
    and the shadcn shell with all blueprint groups.
@@ -154,4 +154,4 @@ No page is dropped silently: the 13 backend-only pages stay in the matrix with t
 schema decision named.
 ## 11. COW-142 decision register
 
-See [schema and workflow decisions](v2.9/schema-decisions.md) for the proposed target, migration/rollback contract, validation and owner approval gate.
+See [schema and workflow decisions](v2.9/schema-decisions.md) for the owner-approved target, migration/rollback contract, validation and separate deployment approval gates.

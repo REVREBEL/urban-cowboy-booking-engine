@@ -1,7 +1,7 @@
 # COW-142 — Schema and workflow decision register
 
-Status: proposed for owner approval; implementation contract, not an applied migration.
-Prepared by: revrebel-chatgpt. Owner approval: pending. Baseline: merged COW-141 (db7c4fd7).
+Status: owner-approved architectural implementation contract; not an applied migration.
+Prepared by: revrebel-chatgpt. Owner approval: Gary Stringham, 2026-12-08 (explicit approval in ChatGPT; recorded in COW-142). Baseline: merged COW-141 (db7c4fd7).
 Authority: production D1 and its eight immutable migrations govern the running application; the approved future normalized schema will govern new admin writes after migration. The v2.9 registry is a UX/binding reference, not executable DDL.
 
 ## Source reconciliation
@@ -17,7 +17,7 @@ Sources: [v2.9 registry](registry.json), [production evidence](reports/schema-re
 
 ## Decisions
 
-All proposals below require owner sign-off before changes to production schema or runtime. Existing approved blueprint behavior is carried forward; proposed names below are explicitly NEW design choices, not existing fields.
+D01–D10 are approved as architectural decisions. Final executable DDL, exact tenant seeds, migration rehearsal and production cutover retain separate approval gates. Existing approved blueprint behavior is carried forward; proposed names below are explicitly NEW design choices, not existing fields.
 
 ### D01 — Authority and migration path (COW-143–168)
 
@@ -77,6 +77,14 @@ Keep avatar and urgency changes as candidate deltas; no live activation. Urgency
 
 ## Acceptance and sign-off
 
-Reproducible checks: python3 scripts/schema-review/test_cow142_contract.py; node scripts/migrate-d1.mjs --check (existing migration replay; see package script). The tests distinguish actual candidate DDL from isolated proposed identity/fill contract fixtures; fixtures are not deployable migrations. Required before M1: owner approval of target/version, decisions, and M0 control matrix; approval of exact tenant seed definitions before their dependent editors, not fabricated seed acceptance. No production migration, deployment, or final sign-off is implied by this document.
+Reproducible checks: python3 scripts/schema-review/test_cow142_contract.py; node scripts/migrate-d1.mjs --check (existing migration replay; see package script). The tests distinguish actual candidate DDL from isolated proposed identity/fill contract fixtures; fixtures are not deployable migrations. Owner approval of the target/version, D01–D10 and M0 implementation matrix is recorded below. PR review and merge remain the M0 closeout gate. Exact tenant seed definitions require approval before dependent editors; no production migration or deployment is authorized by this architectural approval.
 
-Owner: __________________  Date: __________  Decision: approve / revise
+**Owner:** Gary Stringham
+
+**Date:** 2026-12-08
+
+**Decision:** Approved D01–D10 and M0 implementation matrix.
+
+Recorded verbatim from the owner in ChatGPT: “I approve D01–D10 and the M0 implementation matrix.”
+
+[Linear approval record](https://linear.app/revrebel/issue/COW-142/resolve-open-schema-and-workflow-decisions#comment-decca44e-d9bf-476a-b02d-b116377a6d80)
