@@ -152,3 +152,6 @@ node scripts/admin-blueprint/build-migration-inventory.mjs   # needs the schema 
 
 No page is dropped silently: the 13 backend-only pages stay in the matrix with their blocking
 schema decision named.
+## 11. COW-142 decision register
+
+See [schema and workflow decisions](v2.9/schema-decisions.md) for the proposed target, migration/rollback contract, validation and owner approval gate.
