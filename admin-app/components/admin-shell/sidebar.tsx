@@ -17,12 +17,14 @@ import { cn } from "../../lib/utils.ts";
 export interface AdminSidebarProps {
   isOpen?: boolean;
   onClose?: () => void;
+  triggerRef?: React.RefObject<HTMLButtonElement | null>;
   className?: string;
 }
 
 export function AdminSidebar({
   isOpen = false,
   onClose,
+  triggerRef,
   className,
 }: AdminSidebarProps) {
   const pathname = usePathname();
@@ -243,7 +245,12 @@ export function AdminSidebar({
             className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs transition-opacity data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 lg:hidden"
           />
           <DialogPrimitive.Content
+            id="mobile-navigation-drawer"
             aria-describedby={undefined}
+            onCloseAutoFocus={(e) => {
+              e.preventDefault();
+              triggerRef?.current?.focus();
+            }}
             className="fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] border-r border-border bg-background shadow-2xl transition ease-in-out data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:slide-out-to-left data-[state=open]:slide-in-from-left duration-200 outline-none lg:hidden"
           >
             <DialogPrimitive.Title className="sr-only">

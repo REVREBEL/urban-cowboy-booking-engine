@@ -37,11 +37,12 @@ export function AdminShell({
   isAdmin = false,
   initialPropertyId = "all",
   authorizedPropertyId = null,
-  isSwitchingDelivered = true,
+  isSwitchingDelivered = false,
   onPropertyChange,
   className,
 }: AdminShellProps) {
   const [mobileNavOpen, setMobileNavOpen] = React.useState(false);
+  const menuTriggerRef = React.useRef<HTMLButtonElement | null>(null);
   const pathname = usePathname();
 
   // Close mobile nav on route change
@@ -73,6 +74,7 @@ export function AdminShell({
         <AdminSidebar
           isOpen={mobileNavOpen}
           onClose={() => setMobileNavOpen(false)}
+          triggerRef={menuTriggerRef}
         />
 
         {/* Main Content Column */}
@@ -82,10 +84,13 @@ export function AdminShell({
             <div className="flex items-center gap-2 sm:gap-3 min-w-0">
               {/* Mobile menu trigger */}
               <Button
+                ref={menuTriggerRef}
                 type="button"
                 variant="ghost"
                 size="icon"
                 aria-label="Open navigation menu"
+                aria-expanded={mobileNavOpen}
+                aria-controls="mobile-navigation-drawer"
                 onClick={() => setMobileNavOpen(true)}
                 className="h-8 w-8 lg:hidden shrink-0"
               >

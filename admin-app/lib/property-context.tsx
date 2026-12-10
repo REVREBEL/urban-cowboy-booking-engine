@@ -37,7 +37,7 @@ export function AdminPropertyProvider({
   children,
   initialPropertyId = "all",
   authorizedPropertyId = null,
-  isSwitchingDelivered = true,
+  isSwitchingDelivered = false,
   onPropertyChange,
 }: AdminPropertyProviderProps) {
   const [currentPropertyId, setCurrentPropertyId] = React.useState<string>(

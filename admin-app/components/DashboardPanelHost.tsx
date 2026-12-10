@@ -56,11 +56,15 @@ export function DashboardPanelHost({
   const api = useMemo<HostApi>(() => {
     if (!collectionScope) return rawApi;
 
+    const allowedCategories = collectionScope.filterCategories.map((c) =>
+      c.trim().toLowerCase(),
+    );
+
     return {
       ...rawApi,
       async getAdminAmenities<T>() {
         const items = await rawApi.getAdminAmenities<T>();
-        // If items contain category/type metadata, filter by collection scope categories
+        // Strict category filtering: fail closed if category metadata is missing or unclassified
         return items.filter((item: unknown) => {
           const record = item as Record<string, unknown>;
           const category =
@@ -69,9 +73,29 @@ export function DashboardPanelHost({
             record.categoryCode ||
             record.category_id ||
             record.code;
-          if (typeof category !== "string") return true;
-          return collectionScope.filterCategories.includes(category);
+          if (typeof category !== "string" || !category.trim()) return false;
+          return allowedCategories.includes(category.trim().toLowerCase());
         });
+      },
+      async post<R>(path: string, body: unknown): Promise<R> {
+        let payload = body;
+        // Enforce and inherit permitted category on feature creation within collection scope
+        if (
+          path.startsWith("/api/admin/amenities-features") &&
+          payload &&
+          typeof payload === "object" &&
+          !Array.isArray(payload)
+        ) {
+          const record = payload as Record<string, unknown>;
+          const rawCat =
+            typeof record.categoryId === "string"
+              ? record.categoryId.trim().toLowerCase()
+              : "";
+          const isAllowed = allowedCategories.includes(rawCat);
+          const categoryId = isAllowed ? rawCat : allowedCategories[0];
+          payload = { ...record, categoryId };
+        }
+        return rawApi.post<R>(path, payload);
       },
     };
   }, [rawApi, collectionScope]);

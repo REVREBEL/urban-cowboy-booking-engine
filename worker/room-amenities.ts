@@ -131,7 +131,7 @@ export async function listAdminAmenities(
       }
       return byId;
     })(),
-    db.prepare("SELECT id,is_global,icon_id FROM amenities_features WHERE tenant_id=?1")
+    db.prepare("SELECT id,is_global,icon_id,category_id FROM amenities_features WHERE tenant_id=?1")
       .bind(scope).all(),
     db.prepare("SELECT amenities_features_id,location_id FROM amenity_feature_locations WHERE tenant_id=?1 AND enabled=1")
       .bind(scope).all(),
@@ -186,6 +186,9 @@ export async function listAdminAmenities(
       imagePath: amenity.imagePath,
       iconId: scopeById.get(amenity.id)?.icon_id ?? null,
       isGlobal: scopeById.get(amenity.id)?.is_global === 1,
+      categoryId: (scopeById.get(amenity.id)?.category_id as string | undefined) ?? null,
+      category: (scopeById.get(amenity.id)?.category_id as string | undefined) ?? null,
+      categoryCode: (scopeById.get(amenity.id)?.category_id as string | undefined) ?? null,
       locationIds: locationIdsById.get(amenity.id) ?? [],
       shortName: content?.shortName ?? amenity.name,
       shortDescription: content?.shortDescription ?? null,

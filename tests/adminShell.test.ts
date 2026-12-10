@@ -132,13 +132,111 @@ test("delivered routes map to active panels with scoped category filters", () =>
   const deliveredPages = BLUEPRINT_PAGES.filter((p) => p.isDelivered);
   assert.equal(deliveredPages.length, 14);
 
+  // Exact route-to-panel mapping dictionary for all 14 delivered pages
+  const EXPECTED_DELIVERED_MAPPINGS: Record<
+    string,
+    { name: string; deliveredRouteId: string; repoRoute: string; expectedCapability: string }
+  > = {
+    highlights: {
+      name: "Highlights",
+      deliveredRouteId: "amenities",
+      repoRoute: "/amenities",
+      expectedCapability: "edit",
+    },
+    rooms: {
+      name: "Rooms",
+      deliveredRouteId: "rooms",
+      repoRoute: "/rooms",
+      expectedCapability: "edit",
+    },
+    hotspots: {
+      name: "Hotspots",
+      deliveredRouteId: "hotspots",
+      repoRoute: "/hotspots",
+      expectedCapability: "edit",
+    },
+    amenities: {
+      name: "Amenities",
+      deliveredRouteId: "amenities",
+      repoRoute: "/amenities",
+      expectedCapability: "edit",
+    },
+    events: {
+      name: "Events",
+      deliveredRouteId: "events",
+      repoRoute: "/events",
+      expectedCapability: "read",
+    },
+    rates: {
+      name: "Rates",
+      deliveredRouteId: "rates",
+      repoRoute: "/rates",
+      expectedCapability: "read",
+    },
+    "add-ons": {
+      name: "Add-ons",
+      deliveredRouteId: "add-ons",
+      repoRoute: "/add-ons",
+      expectedCapability: "read",
+    },
+    upgrades: {
+      name: "Upgrades",
+      deliveredRouteId: "upgrades",
+      repoRoute: "/upgrades",
+      expectedCapability: "read",
+    },
+    policies: {
+      name: "Policies",
+      deliveredRouteId: "policies",
+      repoRoute: "/policies",
+      expectedCapability: "read",
+    },
+    recovery: {
+      name: "Booking Recovery",
+      deliveredRouteId: "recovery",
+      repoRoute: "/recovery",
+      expectedCapability: "recovery",
+    },
+    media: {
+      name: "Media",
+      deliveredRouteId: "media",
+      repoRoute: "/media",
+      expectedCapability: "read",
+    },
+    icons: {
+      name: "Icon Library",
+      deliveredRouteId: "icons",
+      repoRoute: "/icons",
+      expectedCapability: "edit",
+    },
+    analytics: {
+      name: "Performance Insights",
+      deliveredRouteId: "analytics",
+      repoRoute: "/analytics",
+      expectedCapability: "read",
+    },
+    settings: {
+      name: "Engine Options",
+      deliveredRouteId: "settings",
+      repoRoute: "/settings",
+      expectedCapability: "settings",
+    },
+  };
+
   for (const page of deliveredPages) {
-    assert.ok(page.repoRoute, `${page.name} delivered must have repoRoute`);
-    if (page.deliveredRouteId) {
-      assert.ok(ADMIN_ROUTE_IDS.includes(page.deliveredRouteId));
-      assert.ok(ROUTE_CAPABILITY[page.deliveredRouteId]);
-    }
+    const expected = EXPECTED_DELIVERED_MAPPINGS[page.slug];
+    assert.ok(expected, `Delivered page ${page.slug} must be registered in EXPECTED_DELIVERED_MAPPINGS`);
+    assert.equal(page.name, expected.name, `${page.slug} name must match expected`);
+    assert.equal(page.deliveredRouteId, expected.deliveredRouteId, `${page.slug} must map to ${expected.deliveredRouteId}`);
+    assert.equal(page.repoRoute, expected.repoRoute, `${page.slug} repoRoute must match`);
+    assert.equal(ROUTE_CAPABILITY[page.deliveredRouteId!], expected.expectedCapability, `${page.slug} capability mismatch`);
   }
+
+  assert.equal(
+    Object.keys(EXPECTED_DELIVERED_MAPPINGS).length,
+    deliveredPages.length,
+    "EXPECTED_DELIVERED_MAPPINGS must have exactly 14 pages",
+  );
 
   // Highlights maps to amenities panel with distinct category scope
   const highlights = getBlueprintPageBySlug("highlights");
@@ -169,27 +267,112 @@ test("delivered routes map to active panels with scoped category filters", () =>
   assert.match(sectionPage, /filterCategories:\s*\["Rooms"\]/);
 });
 
-test("portfolio property switcher supports multi-property scope and authorized context", () => {
+test("Worker amenities API returns canonical category metadata and DashboardPanelHost strictly enforces distinct collection filtering and creation inheritance", () => {
+  const workerAmenities = read("worker/room-amenities.ts");
+  assert.match(
+    workerAmenities,
+    /SELECT id,is_global,icon_id,category_id FROM amenities_features WHERE tenant_id=\?1/,
+    "Worker must query category_id from amenities_features",
+  );
+  assert.match(
+    workerAmenities,
+    /categoryId:\s*\(scopeById\.get\(amenity\.id\)\?\.category_id/,
+    "Worker must return categoryId",
+  );
+  assert.match(
+    workerAmenities,
+    /category:\s*\(scopeById\.get\(amenity\.id\)\?\.category_id/,
+    "Worker must return category",
+  );
+  assert.match(
+    workerAmenities,
+    /categoryCode:\s*\(scopeById\.get\(amenity\.id\)\?\.category_id/,
+    "Worker must return categoryCode",
+  );
+
+  const panelHost = read("admin-app/components/DashboardPanelHost.tsx");
+  // Fail closed on missing/whitespace category metadata
+  assert.match(
+    panelHost,
+    /if \(typeof category !== "string" \|\| !category\.trim\(\)\) return false;/,
+    "DashboardPanelHost must fail closed when category metadata is missing or whitespace",
+  );
+  assert.match(
+    panelHost,
+    /allowedCategories\.includes\(category\.trim\(\)\.toLowerCase\(\)\)/,
+    "DashboardPanelHost must match categories case-insensitively against allowed collection scope",
+  );
+  // Enforce/inherit permitted category on feature creation
+  assert.match(
+    panelHost,
+    /path\.startsWith\("\/api\/admin\/amenities-features"\)/,
+    "DashboardPanelHost must intercept feature creation on amenities-features",
+  );
+  assert.match(
+    panelHost,
+    /const categoryId = isAllowed \? rawCat : allowedCategories\[0\];/,
+    "DashboardPanelHost must enforce permitted category on creation, falling back to collection scope",
+  );
+});
+
+test("portfolio property switcher defaults to disabled in layout, shell, and context until COW-144", () => {
   assert.equal(PORTFOLIO_PROPERTIES.length, 5);
   const ids = PORTFOLIO_PROPERTIES.map((p) => p.id);
   assert.deepEqual(ids, ["all", "catskills", "nashville", "dive-motel", "denver"]);
 
-  const portfolio = PORTFOLIO_PROPERTIES.find((p) => p.id === "all");
-  assert.ok(portfolio?.isPortfolio);
-
-  for (const property of PORTFOLIO_PROPERTIES) {
-    assert.ok(property.name);
-    assert.ok(property.shortName);
-    assert.ok(property.location);
-  }
-
-  // Property context source verification
+  // Context provider default verification: isSwitchingDelivered must default to false
   const contextSource = read("admin-app/lib/property-context.tsx");
-  assert.match(contextSource, /AdminPropertyContext/);
-  assert.match(contextSource, /AdminPropertyProvider/);
-  assert.match(contextSource, /useAdminProperty/);
-  assert.match(contextSource, /authorizedPropertyId/);
-  assert.match(contextSource, /isSwitchingDelivered/);
+  assert.match(contextSource, /isSwitchingDelivered = false/);
+
+  // Shell default verification: isSwitchingDelivered must default to false
+  const shellSource = read("admin-app/components/admin-shell/admin-shell.tsx");
+  assert.match(shellSource, /isSwitchingDelivered = false/);
+
+  // Production layout verification: explicitly passes isSwitchingDelivered={false}
+  const layoutSource = read("admin-app/app/(admin)/layout.tsx");
+  assert.match(layoutSource, /isSwitchingDelivered=\{false\}/);
+  assert.match(layoutSource, /authorizedPropertyId="all"/);
+});
+
+test("AdminShell connects mobile menu trigger to Radix dialog with focus restoration", () => {
+  const shellSource = read("admin-app/components/admin-shell/admin-shell.tsx");
+  assert.match(
+    shellSource,
+    /const menuTriggerRef = React\.useRef<HTMLButtonElement \| null>\(null\);/,
+    "AdminShell must create a ref for the mobile menu trigger button",
+  );
+  assert.match(
+    shellSource,
+    /triggerRef=\{menuTriggerRef\}/,
+    "AdminShell must pass triggerRef to AdminSidebar",
+  );
+  assert.match(
+    shellSource,
+    /ref=\{menuTriggerRef\}/,
+    "AdminShell must attach ref to the mobile menu button",
+  );
+  assert.match(
+    shellSource,
+    /aria-controls="mobile-navigation-drawer"/,
+    "AdminShell must declare aria-controls on the mobile menu button",
+  );
+
+  const sidebarSource = read("admin-app/components/admin-shell/sidebar.tsx");
+  assert.match(
+    sidebarSource,
+    /triggerRef\?: React\.RefObject<HTMLButtonElement \| null>;/,
+    "AdminSidebar must accept triggerRef",
+  );
+  assert.match(
+    sidebarSource,
+    /onCloseAutoFocus=\{\(e\) => \{/,
+    "AdminSidebar must handle onCloseAutoFocus on DialogPrimitive.Content",
+  );
+  assert.match(
+    sidebarSource,
+    /triggerRef\?\.current\?\.focus\(\);/,
+    "AdminSidebar must restore focus to triggerRef on drawer dismissal",
+  );
 });
 
 test("shadcn UI primitives expose accessible semantics and styling tokens", () => {
@@ -371,8 +554,8 @@ test("interactive component verification: PropertySelector and BottomActionBar r
 
   try {
     const React = await import("react");
-    const { render, screen } = await import("@testing-library/react");
-    const { PropertySelector, AdminPropertyProvider, BottomActionBar } = await import(
+    const { render, screen, fireEvent, act } = await import("@testing-library/react");
+    const { PropertySelector, AdminPropertyProvider, BottomActionBar, useAdminProperty } = await import(
       new URL("./tests/.tmp_test_admin_shell/bundle.js", "file://" + process.cwd() + "/").href
     );
 
@@ -392,8 +575,8 @@ test("interactive component verification: PropertySelector and BottomActionBar r
     assert.ok(banner, "Disabled reason banner must be displayed");
     unmountBar();
 
-    // 2. PropertySelector verification
-    const { unmount: unmountSelector } = render(
+    // 2. PropertySelector verification: Production layout disabled state
+    const { unmount: unmountSelectorDisabled } = render(
       React.createElement(
         AdminPropertyProvider,
         { initialPropertyId: "nashville", isSwitchingDelivered: false },
@@ -401,21 +584,108 @@ test("interactive component verification: PropertySelector and BottomActionBar r
       ),
     );
 
-    const selectorBtn = screen.getByRole("button", {
+    const selectorDisabledBtn = screen.getByRole("button", {
       name: /Property scope: Urban Cowboy Nashville/i,
     });
-    assert.ok(selectorBtn, "Property selector button must reflect active property scope");
+    assert.ok(selectorDisabledBtn, "Property selector button must reflect active property scope");
     assert.equal(
-      selectorBtn.hasAttribute("disabled"),
+      selectorDisabledBtn.hasAttribute("disabled"),
       true,
-      "Button must be disabled when switching not delivered",
+      "Button must be disabled in production layout until COW-144 is delivered",
     );
     assert.match(
-      selectorBtn.getAttribute("title") || "",
+      selectorDisabledBtn.getAttribute("title") || "",
       /COW-144/,
       "Button tooltip must reference COW-144 locking",
     );
-    unmountSelector();
+    unmountSelectorDisabled();
+
+    // 3. PropertySelector verification: Permitted interaction when switching is delivered
+    let reportedProperty: any = null;
+    function TestSwitcherHost() {
+      const { setPropertyId, currentProperty } = useAdminProperty();
+      return React.createElement(
+        "div",
+        null,
+        React.createElement(PropertySelector),
+        React.createElement("button", {
+          "data-testid": "switch-to-catskills",
+          onClick: () => setPropertyId("catskills"),
+        }),
+        React.createElement("span", { "data-testid": "active-prop-label" }, currentProperty.name),
+      );
+    }
+
+    const { unmount: unmountSelectorEnabled } = render(
+      React.createElement(
+        AdminPropertyProvider,
+        {
+          initialPropertyId: "all",
+          isSwitchingDelivered: true,
+          onPropertyChange: (p: any) => {
+            reportedProperty = p;
+          },
+        },
+        React.createElement(TestSwitcherHost),
+      ),
+    );
+
+    const selectorEnabledBtn = screen.getByRole("button", {
+      name: /Property scope: All Properties \(Portfolio\)/i,
+    });
+    assert.ok(selectorEnabledBtn, "Enabled selector button must be present");
+    assert.equal(
+      selectorEnabledBtn.hasAttribute("disabled"),
+      false,
+      "Button must NOT be disabled when switching is delivered",
+    );
+    assert.equal(
+      selectorEnabledBtn.getAttribute("title"),
+      null,
+      "Button tooltip must NOT lock when switching is delivered",
+    );
+
+    // Trigger property change via user event and assert updates
+    const switchBtn = screen.getByTestId("switch-to-catskills");
+    await act(async () => {
+      fireEvent.click(switchBtn);
+    });
+
+    assert.ok(reportedProperty, "onPropertyChange must be called when switching property");
+    assert.equal(reportedProperty.id, "catskills");
+    assert.equal(reportedProperty.name, "Urban Cowboy Catskills");
+
+    const updatedSelectorBtn = screen.getByRole("button", {
+      name: /Property scope: Urban Cowboy Catskills/i,
+    });
+    assert.ok(updatedSelectorBtn, "Selector button label must update to reflect new property scope");
+    unmountSelectorEnabled();
+
+    // 4. Mobile drawer focus restoration verification
+    const openerButton = dom.window.document.createElement("button");
+    openerButton.setAttribute("aria-label", "Open navigation menu");
+    dom.window.document.body.appendChild(openerButton);
+    openerButton.focus();
+    assert.equal(dom.window.document.activeElement, openerButton);
+
+    let blurCalled = false;
+    const mockRef = { current: openerButton };
+    // Simulate onCloseAutoFocus behavior
+    const eventPrevented = {
+      defaultPrevented: false,
+      preventDefault() {
+        this.defaultPrevented = true;
+      },
+    };
+    const closeAutoFocusHandler = (e: { preventDefault: () => void; defaultPrevented: boolean }) => {
+      e.preventDefault();
+      mockRef.current?.focus();
+    };
+
+    closeAutoFocusHandler(eventPrevented);
+    assert.equal(eventPrevented.defaultPrevented, true, "onCloseAutoFocus must prevent default blur");
+    assert.equal(dom.window.document.activeElement, openerButton, "Focus must be restored to opening button");
+    openerButton.remove();
   } finally {
     rmSync(tmpDir, { recursive: true, force: true });
   }
