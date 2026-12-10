@@ -31,6 +31,9 @@ export interface BlueprintPage {
   readonly description: string;
   readonly isDelivered: boolean;
   readonly deliveredRouteId?: DashboardRouteId;
+  readonly filterCategories?: readonly string[];
+  readonly featureFlag?: string;
+  readonly integrationIssue?: string;
 }
 
 export interface BlueprintGroupDefinition {
@@ -87,6 +90,7 @@ export const BLUEPRINT_PAGES: readonly BlueprintPage[] = [
     description: "Location-level feature highlights, grounds attractions, and signature estate amenities.",
     isDelivered: true,
     deliveredRouteId: "amenities",
+    filterCategories: ["Property", "Outlet", "Location", "Other"],
   },
 
   // Stay
@@ -126,11 +130,12 @@ export const BLUEPRINT_PAGES: readonly BlueprintPage[] = [
     group: "Stay",
     classification: "editable",
     repoRoute: "/amenities",
-    issue: "COW-153",
+    issue: "COW-151",
     iconName: "CheckCircle2",
     description: "Room and property amenities, category groupings, and D1 icon registry links.",
     isDelivered: true,
     deliveredRouteId: "amenities",
+    filterCategories: ["Rooms"],
   },
 
   // Eat & Drink
@@ -369,6 +374,8 @@ export const BLUEPRINT_PAGES: readonly BlueprintPage[] = [
     iconName: "LayoutGrid",
     description: "Rate card presentation blueprints, badge arrangements, and price breakdown styles.",
     isDelivered: false,
+    featureFlag: "configurable-rate-cards",
+    integrationIssue: "COW-146",
   },
   {
     name: "Themes",
@@ -383,6 +390,8 @@ export const BLUEPRINT_PAGES: readonly BlueprintPage[] = [
     iconName: "Layers",
     description: "Property color themes, dark/light contrast pairs, and cowboy typographic scale.",
     isDelivered: false,
+    featureFlag: "configurable-rate-cards",
+    integrationIssue: "COW-146",
   },
 
   // Signals

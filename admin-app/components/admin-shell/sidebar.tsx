@@ -3,6 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { ChevronDown, ChevronRight, X, Sparkles } from "lucide-react";
 import {
   BLUEPRINT_GROUPS,
@@ -43,18 +44,6 @@ export function AdminSidebar({
       [groupId]: !prev[groupId],
     }));
   };
-
-  // Close on Escape when mobile drawer is open
-  React.useEffect(() => {
-    if (!isOpen) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        onClose?.();
-      }
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, onClose]);
 
   const renderPageItem = (page: BlueprintPage, isNested = false) => {
     const isActive = currentSlug === page.slug || pathname === page.path;
@@ -116,10 +105,10 @@ export function AdminSidebar({
     );
   };
 
-  const renderGroup = (group: BlueprintGroupDefinition) => {
+  const renderGroup = (group: BlueprintGroupDefinition, idPrefix: "desktop" | "mobile") => {
     const isExpanded = !!expandedGroups[group.id];
     const GroupIcon = getNavIcon(group.iconName);
-    const contentId = `nav-group-${group.id}`;
+    const contentId = `${idPrefix}-nav-group-${group.id}`;
 
     return (
       <div key={group.id} className="py-2">
@@ -147,15 +136,15 @@ export function AdminSidebar({
 
             {/* Render nested subgroups (e.g. Design + Layout) */}
             {group.subgroups?.map((subgroup) => {
-              const subId = "design-layout-subgroup";
-              const isSubExpanded = !!expandedGroups[subId];
+              const subId = `${idPrefix}-design-layout-subgroup`;
+              const isSubExpanded = !!expandedGroups["design-layout-subgroup"];
               const SubIcon = getNavIcon(subgroup.iconName);
 
               return (
                 <li key={subgroup.title} className="pt-1">
                   <button
                     type="button"
-                    onClick={() => toggleGroup(subId)}
+                    onClick={() => toggleGroup("design-layout-subgroup")}
                     aria-expanded={isSubExpanded}
                     aria-controls={subId}
                     className="flex w-full items-center justify-between pl-3 pr-2 py-1 text-left text-[11px] font-medium text-muted-foreground hover:text-foreground"
@@ -184,7 +173,7 @@ export function AdminSidebar({
     );
   };
 
-  const navContent = (
+  const renderNavContent = (idPrefix: "desktop" | "mobile") => (
     <div className="flex h-full flex-col">
       {/* Brand Header */}
       <div className="flex items-center justify-between border-b border-border px-4 py-3.5">
@@ -201,7 +190,7 @@ export function AdminSidebar({
             Admin v2.9
           </span>
         </Link>
-        {onClose && (
+        {onClose && idPrefix === "mobile" && (
           <Button
             type="button"
             variant="ghost"
@@ -217,11 +206,11 @@ export function AdminSidebar({
 
       {/* Blueprint Groups Navigation */}
       <nav
-        aria-label="Blueprint Navigation"
+        aria-label={`${idPrefix === "mobile" ? "Mobile" : "Desktop"} Blueprint Navigation`}
         className="flex-1 overflow-y-auto px-2 py-3"
       >
         <div className="divide-y divide-border/60">
-          {BLUEPRINT_GROUPS.map((group) => renderGroup(group))}
+          {BLUEPRINT_GROUPS.map((group) => renderGroup(group, idPrefix))}
         </div>
       </nav>
 
@@ -244,29 +233,26 @@ export function AdminSidebar({
           className,
         )}
       >
-        <div className="sticky top-0 h-screen">{navContent}</div>
+        <div className="sticky top-0 h-screen">{renderNavContent("desktop")}</div>
       </aside>
 
-      {/* Mobile Drawer Backdrop & Sheet */}
-      {isOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden">
-          {/* Backdrop */}
-          <div
-            className="fixed inset-0 bg-black/60 backdrop-blur-xs transition-opacity animate-in fade-in"
-            onClick={onClose}
-            aria-hidden="true"
+      {/* Mobile Drawer Sheet with Radix Dialog for focus trapping & restoration */}
+      <DialogPrimitive.Root open={isOpen} onOpenChange={(open) => { if (!open) onClose?.(); }}>
+        <DialogPrimitive.Portal>
+          <DialogPrimitive.Overlay
+            className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs transition-opacity data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 lg:hidden"
           />
-          {/* Drawer content */}
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Mobile Navigation"
-            className="fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] border-r border-border bg-background shadow-2xl animate-in slide-in-from-left duration-200"
+          <DialogPrimitive.Content
+            aria-describedby={undefined}
+            className="fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] border-r border-border bg-background shadow-2xl transition ease-in-out data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:slide-out-to-left data-[state=open]:slide-in-from-left duration-200 outline-none lg:hidden"
           >
-            {navContent}
-          </div>
-        </div>
-      )}
+            <DialogPrimitive.Title className="sr-only">
+              Mobile Navigation Drawer
+            </DialogPrimitive.Title>
+            {renderNavContent("mobile")}
+          </DialogPrimitive.Content>
+        </DialogPrimitive.Portal>
+      </DialogPrimitive.Root>
     </>
   );
 }

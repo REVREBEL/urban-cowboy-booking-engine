@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { CheckCircle2, AlertCircle, Loader2 } from "lucide-react";
+import { CheckCircle2, AlertCircle, Loader2, ShieldAlert } from "lucide-react";
 import { Button } from "./button.tsx";
 import { cn } from "../../lib/utils.ts";
 
@@ -10,6 +10,9 @@ export interface BottomActionBarProps {
   statusText?: string;
   isSaving?: boolean;
   isPublishing?: boolean;
+  saveDisabled?: boolean;
+  publishDisabled?: boolean;
+  disabledReason?: string;
   onSave?: () => void;
   onPublish?: () => void;
   onDiscard?: () => void;
@@ -22,6 +25,9 @@ export function BottomActionBar({
   statusText,
   isSaving = false,
   isPublishing = false,
+  saveDisabled = false,
+  publishDisabled = false,
+  disabledReason,
   onSave,
   onPublish,
   onDiscard,
@@ -40,21 +46,26 @@ export function BottomActionBar({
       <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3">
         {/* Status Indicator */}
         <div
-          className="flex items-center gap-2 text-xs"
+          className="flex items-center gap-2 text-xs min-w-0"
           aria-live="polite"
           aria-atomic="true"
         >
-          {isDirty ? (
+          {disabledReason ? (
+            <div className="flex items-center gap-1.5 text-muted-foreground truncate">
+              <ShieldAlert className="h-4 w-4 text-muted-foreground shrink-0" />
+              <span className="truncate">{disabledReason}</span>
+            </div>
+          ) : isDirty ? (
             <>
               <AlertCircle className="h-4 w-4 text-amber-500 shrink-0" />
-              <span className="font-medium text-foreground">
+              <span className="font-medium text-foreground truncate">
                 {statusText || "Unsaved draft changes"}
               </span>
             </>
           ) : (
             <>
               <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" />
-              <span className="text-muted-foreground">
+              <span className="text-muted-foreground truncate">
                 {statusText || "All published changes saved"}
               </span>
             </>
@@ -62,7 +73,7 @@ export function BottomActionBar({
         </div>
 
         {/* Action Controls */}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 shrink-0">
           {children}
           {onDiscard && (
             <Button
@@ -81,7 +92,8 @@ export function BottomActionBar({
               variant="secondary"
               size="sm"
               onClick={onSave}
-              disabled={isSaving || isPublishing}
+              disabled={saveDisabled || isSaving || isPublishing}
+              title={saveDisabled ? disabledReason : undefined}
             >
               {isSaving && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
               Save Draft
@@ -93,7 +105,8 @@ export function BottomActionBar({
               variant="default"
               size="sm"
               onClick={onPublish}
-              disabled={isSaving || isPublishing}
+              disabled={publishDisabled || isSaving || isPublishing}
+              title={publishDisabled ? disabledReason : undefined}
             >
               {isPublishing && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
               Publish

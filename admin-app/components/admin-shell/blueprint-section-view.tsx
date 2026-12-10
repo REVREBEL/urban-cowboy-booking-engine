@@ -2,14 +2,13 @@
 
 import * as React from "react";
 import {
-  Sparkles,
   Database,
   ExternalLink,
-  Plus,
   Eye,
   FileCode,
   Tag,
-  CheckCircle,
+  ShieldAlert,
+  Info,
 } from "lucide-react";
 import type { BlueprintPage } from "../../lib/blueprint-nav.ts";
 import { getNavIcon } from "./icons.tsx";
@@ -30,85 +29,84 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "../ui/dialog.tsx";
 import { ResponsiveCollection } from "../ui/responsive-collection.tsx";
 import { BottomActionBar } from "../ui/bottom-action-bar.tsx";
 
-interface SampleItem {
+interface SpecRecord {
   id: string;
   name: string;
   subtitle: string;
   status: "active" | "draft" | "archived";
   updatedAt: string;
+  schemaClassification: string;
 }
 
 export function BlueprintSectionView({ page }: { page: BlueprintPage }) {
   const Icon = getNavIcon(page.iconName);
   const [activeTab, setActiveTab] = React.useState("overview");
   const [isDialogOpen, setIsDialogOpen] = React.useState(false);
-  const [selectedItem, setSelectedItem] = React.useState<SampleItem | null>(null);
-  const [isDirty, setIsDirty] = React.useState(false);
-  const [statusMessage, setStatusMessage] = React.useState<string | undefined>(
-    undefined,
-  );
+  const [selectedRecord, setSelectedRecord] = React.useState<SpecRecord | null>(null);
 
-  // Generate 4 contextual sample items based on the page slug
-  const sampleItems: SampleItem[] = React.useMemo(() => {
+  // Status message with timer cancellation
+  const [statusMessage, setStatusMessage] = React.useState<string | undefined>(undefined);
+  const statusTimerRef = React.useRef<NodeJS.Timeout | null>(null);
+
+  const setTimedStatus = React.useCallback((message: string) => {
+    if (statusTimerRef.current) {
+      clearTimeout(statusTimerRef.current);
+    }
+    setStatusMessage(message);
+    statusTimerRef.current = setTimeout(() => {
+      setStatusMessage(undefined);
+      statusTimerRef.current = null;
+    }, 3000);
+  }, []);
+
+  React.useEffect(() => {
+    return () => {
+      if (statusTimerRef.current) {
+        clearTimeout(statusTimerRef.current);
+      }
+    };
+  }, []);
+
+  // Contextual blueprint specification items (read-only reference models)
+  const specRecords: SpecRecord[] = React.useMemo(() => {
     return [
       {
-        id: `${page.slug}-1`,
-        name: `${page.label} Default Specification`,
-        subtitle: `Primary configuration entry for ${page.label}`,
+        id: `${page.slug}-spec-1`,
+        name: `${page.label} Standard Model`,
+        subtitle: `Baseline contract schema for ${page.label}`,
         status: "active",
-        updatedAt: "Today, 14:20",
+        updatedAt: "v2.9 Schema Baseline",
+        schemaClassification: page.classification,
       },
       {
-        id: `${page.slug}-2`,
-        name: `${page.label} Seasonal Variant`,
-        subtitle: `Custom property-scoped override`,
+        id: `${page.slug}-spec-2`,
+        name: `${page.label} Portfolio Rule Set`,
+        subtitle: `Property-scoped inheritance definitions`,
         status: "active",
-        updatedAt: "Yesterday",
+        updatedAt: "Inherited Scope",
+        schemaClassification: page.classification,
       },
       {
-        id: `${page.slug}-3`,
-        name: `${page.label} Draft Concept`,
-        subtitle: `Staged changes pending review`,
+        id: `${page.slug}-spec-3`,
+        name: `${page.label} Work Order Target`,
+        subtitle: `Planned mutations tracked in ${page.issue}`,
         status: "draft",
-        updatedAt: "3 days ago",
-      },
-      {
-        id: `${page.slug}-4`,
-        name: `${page.label} Archived Baseline`,
-        subtitle: `Historical record version`,
-        status: "archived",
-        updatedAt: "Last month",
+        updatedAt: `Scheduled: ${page.issue}`,
+        schemaClassification: page.classification,
       },
     ];
   }, [page]);
 
-  const handleInspect = (item: SampleItem) => {
-    setSelectedItem(item);
+  const handleInspect = (record: SpecRecord) => {
+    setSelectedRecord(record);
     setIsDialogOpen(true);
   };
 
-  const handleSave = () => {
-    setIsDirty(false);
-    setStatusMessage("Draft specification saved to local staging");
-    setTimeout(() => setStatusMessage(undefined), 3000);
-  };
-
-  const handlePublish = () => {
-    setIsDirty(false);
-    setStatusMessage("Staged changes published to blueprint ledger");
-    setTimeout(() => setStatusMessage(undefined), 3000);
-  };
-
-  const handleDiscard = () => {
-    setIsDirty(false);
-    setStatusMessage("Unsaved modifications reverted");
-    setTimeout(() => setStatusMessage(undefined), 3000);
-  };
+  const isRateCardOrTheme = page.slug === "rate-cards" || page.slug === "themes";
 
   return (
     <div className="flex flex-col gap-6">
@@ -148,144 +146,140 @@ export function BlueprintSectionView({ page }: { page: BlueprintPage }) {
               </p>
             </div>
           </div>
+        </div>
 
-          <div className="flex items-center gap-2">
-            <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-              <DialogTrigger asChild>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setSelectedItem(null)}
-                >
-                  <Plus className="mr-1.5 h-3.5 w-3.5" />
-                  New Specification
-                </Button>
-              </DialogTrigger>
-              <DialogContent>
-                <DialogHeader>
-                  <DialogTitle>
-                    {selectedItem ? "Inspect Record" : `New ${page.label} Item`}
-                  </DialogTitle>
-                  <DialogDescription>
-                    {selectedItem
-                      ? `Viewing schema details for ${selectedItem.name}`
-                      : `Draft a new entry for ${page.label} under ${page.group}.`}
-                  </DialogDescription>
-                </DialogHeader>
-                <div className="space-y-3 py-2 text-xs">
-                  <div className="rounded-md border border-border bg-muted/40 p-3">
-                    <p className="font-mono text-muted-foreground">
-                      Blueprint Slug:{" "}
-                      <span className="text-foreground">{page.slug}</span>
-                    </p>
-                    <p className="mt-1 font-mono text-muted-foreground">
-                      Classification:{" "}
-                      <span className="text-foreground">{page.classification}</span>
-                    </p>
-                    <p className="mt-1 font-mono text-muted-foreground">
-                      Owning Issue:{" "}
-                      <span className="text-foreground">{page.issue}</span>
-                    </p>
-                  </div>
-                  <div className="flex flex-col gap-1.5">
-                    <label
-                      htmlFor="spec-title"
-                      className="font-medium text-foreground"
-                    >
-                      Record Title
-                    </label>
-                    <input
-                      id="spec-title"
-                      type="text"
-                      defaultValue={selectedItem ? selectedItem.name : ""}
-                      onChange={() => setIsDirty(true)}
-                      placeholder="e.g. Standard Room Configuration"
-                      className="h-8 rounded-md border border-border bg-background px-2.5 text-xs placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
-                    />
-                  </div>
-                </div>
-                <DialogFooter>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setIsDialogOpen(false)}
-                  >
-                    Cancel
-                  </Button>
-                  <Button
-                    variant="default"
-                    size="sm"
-                    onClick={() => {
-                      setIsDirty(true);
-                      setIsDialogOpen(false);
-                    }}
-                  >
-                    Save Changes
-                  </Button>
-                </DialogFooter>
-              </DialogContent>
-            </Dialog>
+        {/* Blueprint Readiness / Durable Workflow Notice */}
+        <div className="mt-2 rounded-lg border border-amber-500/20 bg-amber-500/5 p-4 text-xs">
+          <div className="flex items-start gap-2.5">
+            <Info className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+            <div className="space-y-1">
+              <p className="font-semibold text-foreground">
+                Blueprint Specification Stage
+              </p>
+              <p className="text-muted-foreground leading-relaxed">
+                This section is registered in Master Blueprint v2.9 with classified schema
+                contracts. In accordance with the owner-approved publication contract (D06),
+                durable mutations and live publishing workflows are scheduled under issue{" "}
+                <span className="font-mono font-medium text-foreground">{page.issue}</span>.
+                Direct editing is currently locked to prevent unpersisted draft divergence.
+              </p>
+              {isRateCardOrTheme && (
+                <p className="text-muted-foreground pt-1 border-t border-amber-500/20 mt-2">
+                  <span className="font-semibold text-foreground">Feature Flag: </span>
+                  Rate Cards and Themes require the{" "}
+                  <code className="rounded bg-muted px-1 py-0.5 font-mono text-[11px] text-foreground">
+                    configurable-rate-cards
+                  </code>{" "}
+                  flag (<code className="font-mono text-[11px]">booking.configurable_rate_cards</code>).
+                  Final live UI integration is delivered under{" "}
+                  <span className="font-mono font-medium text-foreground">COW-146</span>.
+                </p>
+              )}
+            </div>
           </div>
         </div>
+
         <p className="text-xs text-muted-foreground leading-relaxed">
           {page.description}
         </p>
       </div>
 
-      {/* Blueprint Tabs Navigation */}
-      <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+      {/* Record Inspection Dialog (Read-only schema details; no phantom dirty state) */}
+      <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Inspect Specification Model</DialogTitle>
+            <DialogDescription>
+              {selectedRecord
+                ? `Contract schema details for ${selectedRecord.name}`
+                : `Blueprint specification details for ${page.label}`}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 py-2 text-xs">
+            <div className="rounded-md border border-border bg-muted/40 p-3 space-y-1.5 font-mono">
+              <p className="text-muted-foreground">
+                Blueprint Slug: <span className="text-foreground">{page.slug}</span>
+              </p>
+              <p className="text-muted-foreground">
+                Classification: <span className="text-foreground">{page.classification}</span>
+              </p>
+              <p className="text-muted-foreground">
+                Owning Issue: <span className="text-foreground">{page.issue}</span>
+              </p>
+              <p className="text-muted-foreground">
+                Status: <span className="text-foreground">Schema Reconciled / UI Delivery Pending</span>
+              </p>
+            </div>
+            {selectedRecord && (
+              <div className="rounded-md border border-border p-3 space-y-1 text-muted-foreground">
+                <p className="font-semibold text-foreground text-xs">{selectedRecord.name}</p>
+                <p>{selectedRecord.subtitle}</p>
+              </div>
+            )}
+          </div>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setIsDialogOpen(false)}
+            >
+              Close
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Blueprint Tabs */}
+      <Tabs value={activeTab} onValueChange={setActiveTab}>
         <TabsList className="grid w-full grid-cols-3 max-w-md">
           <TabsTrigger value="overview">Overview</TabsTrigger>
-          <TabsTrigger value="collection">Collection View</TabsTrigger>
-          <TabsTrigger value="schema">Blueprint Architecture</TabsTrigger>
+          <TabsTrigger value="collection">Specification Model</TabsTrigger>
+          <TabsTrigger value="schema">Schema Matrix</TabsTrigger>
         </TabsList>
 
         {/* Tab 1: Overview */}
         <TabsContent value="overview" className="mt-4 space-y-4">
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <Card>
               <CardHeader className="pb-2">
-                <CardDescription className="text-xs">Classification</CardDescription>
-                <CardTitle className="text-lg capitalize">
+                <CardDescription className="text-xs">
+                  Owning Work Order
+                </CardDescription>
+                <CardTitle className="text-xl font-bold flex items-center gap-1.5">
+                  <Tag className="h-4 w-4 text-primary" />
+                  {page.issue}
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="text-xs text-muted-foreground">
+                Assigned delivery issue for persistent workflow and D1 tables.
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader className="pb-2">
+                <CardDescription className="text-xs">
+                  Classification
+                </CardDescription>
+                <CardTitle className="text-xl font-bold capitalize text-foreground">
                   {page.classification}
                 </CardTitle>
               </CardHeader>
               <CardContent className="text-xs text-muted-foreground">
-                {page.classification === "backend-only" &&
-                  "Backend-only schema: managed through worker API, migrations, and system bindings."}
-                {page.classification === "editable" &&
-                  "Editable collection: server-authorized editor writes this section's records."}
-                {page.classification === "read-only" &&
-                  "Read-only section: renders Worker D1 data with no direct write controls."}
-                {page.classification === "inherited" &&
-                  "Inherited definitions: resolved from property or global tenant configuration."}
-                {page.classification === "system" &&
-                  "System platform records: immutable audit log and engine state."}
+                Access role requirement: {page.classification === "editable" ? "Admin (Edit)" : "Viewer (Read-only)"}.
               </CardContent>
             </Card>
 
-            <Card>
+            <Card className="sm:col-span-2 lg:col-span-1">
               <CardHeader className="pb-2">
-                <CardDescription className="text-xs">Delivery Stage</CardDescription>
-                <CardTitle className="text-lg">
-                  {page.isDelivered ? "Delivered Live" : "Planned (Blueprint)"}
+                <CardDescription className="text-xs">
+                  Blueprint Domain
+                </CardDescription>
+                <CardTitle className="text-xl font-bold text-foreground">
+                  {page.group}
                 </CardTitle>
               </CardHeader>
               <CardContent className="text-xs text-muted-foreground">
-                {page.isDelivered
-                  ? `Delivered panel mounted at route ${page.repoRoute}.`
-                  : `Schema reconciled under Master Blueprint v2.9, tracked in Linear issue ${page.issue}.`}
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader className="pb-2">
-                <CardDescription className="text-xs">Component Stack</CardDescription>
-                <CardTitle className="text-lg">shadcn / Radix</CardTitle>
-              </CardHeader>
-              <CardContent className="text-xs text-muted-foreground">
-                Tailwind v4 tokens, accessible ARIA dialogs, tabs, responsive
-                collection view, and action controls.
+                Subgroup: {page.subgroup || "Top-level domain section"}.
               </CardContent>
             </Card>
           </div>
@@ -293,80 +287,61 @@ export function BlueprintSectionView({ page }: { page: BlueprintPage }) {
           <Card>
             <CardHeader>
               <CardTitle className="text-sm font-semibold">
-                Blueprint Roadmap & Scope
+                Implementation Specification
               </CardTitle>
               <CardDescription className="text-xs">
-                Specification summary for {page.name} within {page.group}
+                Master Blueprint v2.9 architectural requirements
               </CardDescription>
             </CardHeader>
-            <CardContent className="space-y-2 text-xs text-muted-foreground">
+            <CardContent className="space-y-3 text-xs leading-relaxed text-muted-foreground">
               <p>
-                This blueprint section is part of the 30-page Urban Cowboy Admin
-                Dashboard architecture. Component primitives are powered by
-                shadcn/ui and Radix UI in the isolated admin app workspace,
-                preserving the guest booking engine design system.
+                The {page.label} console is defined in Master Blueprint v2.9. Navigation routing,
+                role authorization, and component layout are active under the shadcn/ui admin shell.
               </p>
-              <div className="flex flex-wrap gap-2 pt-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setIsDirty(true)}
-                >
-                  Simulate Draft Edit
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setActiveTab("collection")}
-                >
-                  View Responsive Collection &rarr;
-                </Button>
+              <div className="rounded-lg border border-border bg-muted/20 p-3 font-mono text-[11px]">
+                <p className="text-foreground">App Router Route: {page.path}</p>
+                <p className="text-muted-foreground mt-1">
+                  Status: Registered Blueprint Section (COW-143)
+                </p>
               </div>
             </CardContent>
           </Card>
         </TabsContent>
 
-        {/* Tab 2: Collection View */}
-        <TabsContent value="collection" className="mt-4">
-          <ResponsiveCollection<SampleItem>
-            items={sampleItems}
-            title={`${page.label} Records`}
-            description="Toggle between Card Grid and List Table view layouts"
-            keyExtractor={(item) => item.id}
-            searchFilter={(item, query) =>
-              item.name.toLowerCase().includes(query.toLowerCase()) ||
-              item.subtitle.toLowerCase().includes(query.toLowerCase())
+        {/* Tab 2: Specification Models Collection */}
+        <TabsContent value="collection" className="mt-4 space-y-4">
+          <ResponsiveCollection<SpecRecord>
+            items={specRecords}
+            keyExtractor={(record) => record.id}
+            searchFilter={(record, query) =>
+              record.name.toLowerCase().includes(query.toLowerCase()) ||
+              record.subtitle.toLowerCase().includes(query.toLowerCase())
             }
-            renderCard={(item) => (
-              <Card className="flex flex-col justify-between">
-                <CardHeader className="pb-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <span
-                      className={`inline-block h-2 w-2 rounded-full ${
-                        item.status === "active"
-                          ? "bg-emerald-500"
-                          : item.status === "draft"
-                          ? "bg-amber-500"
-                          : "bg-muted-foreground"
-                      }`}
-                    />
-                    <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
-                      {item.status}
+            searchPlaceholder={`Filter ${page.label} models...`}
+            renderCard={(record) => (
+              <Card key={record.id} className="flex flex-col justify-between">
+                <CardHeader>
+                  <div className="flex items-center justify-between">
+                    <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
+                      {record.schemaClassification}
+                    </span>
+                    <span className="text-[10px] text-muted-foreground">
+                      {record.status}
                     </span>
                   </div>
                   <CardTitle className="text-sm font-semibold text-foreground mt-2">
-                    {item.name}
+                    {record.name}
                   </CardTitle>
                   <CardDescription className="text-xs">
-                    {item.subtitle}
+                    {record.subtitle}
                   </CardDescription>
                 </CardHeader>
                 <CardFooter className="flex items-center justify-between pt-0 text-[11px] text-muted-foreground border-t border-border/50 py-2.5">
-                  <span>Updated {item.updatedAt}</span>
+                  <span>{record.updatedAt}</span>
                   <Button
                     variant="ghost"
                     size="sm"
-                    onClick={() => handleInspect(item)}
+                    onClick={() => handleInspect(record)}
                     className="h-7 px-2 text-xs"
                   >
                     <Eye className="mr-1 h-3 w-3" />
@@ -375,35 +350,27 @@ export function BlueprintSectionView({ page }: { page: BlueprintPage }) {
                 </CardFooter>
               </Card>
             )}
-            renderListItem={(item) => (
+            renderListItem={(record) => (
               <div className="flex items-center justify-between gap-4">
                 <div className="flex items-center gap-3 min-w-0">
-                  <span
-                    className={`h-2 w-2 shrink-0 rounded-full ${
-                      item.status === "active"
-                        ? "bg-emerald-500"
-                        : item.status === "draft"
-                        ? "bg-amber-500"
-                        : "bg-muted-foreground"
-                    }`}
-                  />
+                  <span className="h-2 w-2 shrink-0 rounded-full bg-primary/70" />
                   <div className="flex flex-col truncate">
                     <span className="truncate text-xs font-medium text-foreground">
-                      {item.name}
+                      {record.name}
                     </span>
                     <span className="truncate text-[11px] text-muted-foreground">
-                      {item.subtitle}
+                      {record.subtitle}
                     </span>
                   </div>
                 </div>
                 <div className="flex items-center gap-3 shrink-0">
                   <span className="hidden sm:inline-block text-[11px] text-muted-foreground">
-                    {item.updatedAt}
+                    {record.updatedAt}
                   </span>
                   <Button
                     variant="outline"
                     size="sm"
-                    onClick={() => handleInspect(item)}
+                    onClick={() => handleInspect(record)}
                     className="h-7 px-2 text-xs"
                   >
                     <Eye className="mr-1 h-3 w-3" />
@@ -452,6 +419,8 @@ export function BlueprintSectionView({ page }: { page: BlueprintPage }) {
                       classification: page.classification,
                       issue: page.issue,
                       repoRoute: page.repoRoute,
+                      featureFlag: page.featureFlag ?? null,
+                      integrationIssue: page.integrationIssue ?? null,
                     },
                     null,
                     2,
@@ -463,13 +432,13 @@ export function BlueprintSectionView({ page }: { page: BlueprintPage }) {
         </TabsContent>
       </Tabs>
 
-      {/* Sticky Bottom Action Bar */}
+      {/* Sticky Bottom Action Bar with D06-compliant disabled actions */}
       <BottomActionBar
-        isDirty={isDirty}
+        isDirty={false}
         statusText={statusMessage}
-        onSave={handleSave}
-        onPublish={handlePublish}
-        onDiscard={handleDiscard}
+        saveDisabled={true}
+        publishDisabled={true}
+        disabledReason={`Durable workflow delivered under ${page.issue} (D06 publication contract)`}
       />
     </div>
   );
