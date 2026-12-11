@@ -302,7 +302,7 @@ test("Worker amenities API returns canonical category metadata and DashboardPane
     /allowedCategories\.includes\(category\.trim\(\)\.toLowerCase\(\)\)/,
     "DashboardPanelHost must match categories case-insensitively against allowed collection scope",
   );
-  // Enforce/inherit permitted category on feature creation
+  // Enforce permitted category on feature creation without silent conversion
   assert.match(
     panelHost,
     /path\.startsWith\("\/api\/admin\/amenities-features"\)/,
@@ -310,8 +310,13 @@ test("Worker amenities API returns canonical category metadata and DashboardPane
   );
   assert.match(
     panelHost,
-    /const categoryId = isAllowed \? rawCat : allowedCategories\[0\];/,
-    "DashboardPanelHost must enforce permitted category on creation, falling back to collection scope",
+    /if \(!rawCat \|\| !allowedCategories\.includes\(rawCat\)\)/,
+    "DashboardPanelHost must reject invalid category selections",
+  );
+  assert.match(
+    panelHost,
+    /throw new Error\(\s*`Invalid category/,
+    "DashboardPanelHost must throw descriptive error on invalid category rather than silently converting",
   );
 });
 
@@ -517,7 +522,7 @@ test("layout uses AdminShell and section page supports delivered panels and blue
   assert.equal(blueprintRouteFromSegment("not-a-slug"), null);
 });
 
-test("interactive component verification: PropertySelector and BottomActionBar render and handle states", async () => {
+test("interactive component verification: PropertySelector, AdminShell mobile drawer, and BottomActionBar", async () => {
   const { JSDOM } = await import("jsdom");
   const dom = new JSDOM("<!DOCTYPE html><html><body></body></html>", { url: "http://localhost" });
   globalThis.window = dom.window as any;
@@ -527,21 +532,53 @@ test("interactive component verification: PropertySelector and BottomActionBar r
     configurable: true,
     writable: true,
   });
+  globalThis.Node = dom.window.Node as any;
+  globalThis.NodeFilter = dom.window.NodeFilter as any;
+  globalThis.Element = dom.window.Element as any;
   globalThis.HTMLElement = dom.window.HTMLElement as any;
+  globalThis.Event = dom.window.Event as any;
+  globalThis.CustomEvent = dom.window.CustomEvent as any;
+  globalThis.MouseEvent = dom.window.MouseEvent as any;
+  globalThis.KeyboardEvent = dom.window.KeyboardEvent as any;
+  globalThis.FocusEvent = dom.window.FocusEvent as any;
+  globalThis.getComputedStyle = dom.window.getComputedStyle.bind(dom.window) as any;
+  globalThis.MutationObserver = dom.window.MutationObserver as any;
+  globalThis.ResizeObserver = class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  } as any;
 
   const esbuild = (await import("esbuild")).default;
+  const path = (await import("node:path")).default;
   const { rmSync, mkdirSync, writeFileSync } = await import("node:fs");
 
   const tmpDir = "./tests/.tmp_test_admin_shell";
   mkdirSync(tmpDir, { recursive: true });
+
+  writeFileSync(
+    `${tmpDir}/next-link.js`,
+    `import React from "react";
+    export default function Link({ href, children, onClick, ...props }) {
+      return React.createElement("a", { href, onClick, ...props }, children);
+    }`,
+  );
+  writeFileSync(
+    `${tmpDir}/next-nav.js`,
+    `export function usePathname() { return "/"; }
+    export function useRouter() { return { push() {}, replace() {} }; }`,
+  );
+
   const entryFile = `${tmpDir}/entry.ts`;
   writeFileSync(
     entryFile,
     `
+    export { AdminShell } from "../../admin-app/components/admin-shell/admin-shell.tsx";
+    export { AdminSidebar } from "../../admin-app/components/admin-shell/sidebar.tsx";
     export { PropertySelector } from "../../admin-app/components/ui/property-selector.tsx";
     export { BottomActionBar } from "../../admin-app/components/ui/bottom-action-bar.tsx";
     export { AdminPropertyProvider, useAdminProperty } from "../../admin-app/lib/property-context.tsx";
-    `
+    `,
   );
 
   esbuild.buildSync({
@@ -550,12 +587,23 @@ test("interactive component verification: PropertySelector and BottomActionBar r
     bundle: true,
     format: "esm",
     packages: "external",
+    jsx: "automatic",
+    alias: {
+      "next/link": path.resolve(`${tmpDir}/next-link.js`),
+      "next/navigation": path.resolve(`${tmpDir}/next-nav.js`),
+    },
   });
 
   try {
     const React = await import("react");
     const { render, screen, fireEvent, act } = await import("@testing-library/react");
-    const { PropertySelector, AdminPropertyProvider, BottomActionBar, useAdminProperty } = await import(
+    const {
+      AdminShell,
+      AdminSidebar,
+      PropertySelector,
+      AdminPropertyProvider,
+      BottomActionBar,
+    } = await import(
       new URL("./tests/.tmp_test_admin_shell/bundle.js", "file://" + process.cwd() + "/").href
     );
 
@@ -602,20 +650,6 @@ test("interactive component verification: PropertySelector and BottomActionBar r
 
     // 3. PropertySelector verification: Permitted interaction when switching is delivered
     let reportedProperty: any = null;
-    function TestSwitcherHost() {
-      const { setPropertyId, currentProperty } = useAdminProperty();
-      return React.createElement(
-        "div",
-        null,
-        React.createElement(PropertySelector),
-        React.createElement("button", {
-          "data-testid": "switch-to-catskills",
-          onClick: () => setPropertyId("catskills"),
-        }),
-        React.createElement("span", { "data-testid": "active-prop-label" }, currentProperty.name),
-      );
-    }
-
     const { unmount: unmountSelectorEnabled } = render(
       React.createElement(
         AdminPropertyProvider,
@@ -626,7 +660,7 @@ test("interactive component verification: PropertySelector and BottomActionBar r
             reportedProperty = p;
           },
         },
-        React.createElement(TestSwitcherHost),
+        React.createElement(PropertySelector),
       ),
     );
 
@@ -645,13 +679,20 @@ test("interactive component verification: PropertySelector and BottomActionBar r
       "Button tooltip must NOT lock when switching is delivered",
     );
 
-    // Trigger property change via user event and assert updates
-    const switchBtn = screen.getByTestId("switch-to-catskills");
+    // Open dropdown menu via Radix pointerDown trigger
     await act(async () => {
-      fireEvent.click(switchBtn);
+      fireEvent.pointerDown(selectorEnabledBtn, { button: 0, ctrlKey: false });
     });
 
-    assert.ok(reportedProperty, "onPropertyChange must be called when switching property");
+    const catskillsItem = screen.getByText("Urban Cowboy Catskills");
+    assert.ok(catskillsItem, "Dropdown item for Catskills must be displayed");
+
+    // Click Catskills item to switch property
+    await act(async () => {
+      fireEvent.click(catskillsItem);
+    });
+
+    assert.ok(reportedProperty, "onPropertyChange must be called when selecting property from menu");
     assert.equal(reportedProperty.id, "catskills");
     assert.equal(reportedProperty.name, "Urban Cowboy Catskills");
 
@@ -661,31 +702,72 @@ test("interactive component verification: PropertySelector and BottomActionBar r
     assert.ok(updatedSelectorBtn, "Selector button label must update to reflect new property scope");
     unmountSelectorEnabled();
 
-    // 4. Mobile drawer focus restoration verification
-    const openerButton = dom.window.document.createElement("button");
-    openerButton.setAttribute("aria-label", "Open navigation menu");
-    dom.window.document.body.appendChild(openerButton);
-    openerButton.focus();
-    assert.equal(dom.window.document.activeElement, openerButton);
+    // 4. AdminShell mobile drawer accessibility: open, focus trap, escape dismissal, focus restoration, link closure
+    const { unmount: unmountShell } = render(
+      React.createElement(
+        AdminShell,
+        null,
+        React.createElement("div", { id: "test-content" }, "Admin Content"),
+      ),
+    );
 
-    let blurCalled = false;
-    const mockRef = { current: openerButton };
-    // Simulate onCloseAutoFocus behavior
-    const eventPrevented = {
-      defaultPrevented: false,
-      preventDefault() {
-        this.defaultPrevented = true;
-      },
-    };
-    const closeAutoFocusHandler = (e: { preventDefault: () => void; defaultPrevented: boolean }) => {
-      e.preventDefault();
-      mockRef.current?.focus();
-    };
+    const menuTrigger = screen.getByRole("button", { name: /open navigation menu/i });
+    assert.ok(menuTrigger, "Mobile menu hamburger button must be present");
+    menuTrigger.focus();
+    assert.equal(dom.window.document.activeElement, menuTrigger, "Hamburger button must have initial focus");
 
-    closeAutoFocusHandler(eventPrevented);
-    assert.equal(eventPrevented.defaultPrevented, true, "onCloseAutoFocus must prevent default blur");
-    assert.equal(dom.window.document.activeElement, openerButton, "Focus must be restored to opening button");
-    openerButton.remove();
+    // Click hamburger button to open mobile drawer
+    await act(async () => {
+      fireEvent.click(menuTrigger);
+    });
+
+    let mobileDrawer = dom.window.document.getElementById("mobile-navigation-drawer");
+    assert.ok(mobileDrawer, "Mobile navigation drawer must open in DOM");
+
+    // Verify distinct navigation labels and unique IDs
+    const desktopNav = dom.window.document.querySelector("nav[aria-label='Desktop Blueprint Navigation']");
+    const mobileNav = dom.window.document.querySelector("nav[aria-label='Mobile Blueprint Navigation']");
+    assert.ok(desktopNav, "Desktop navigation must have distinct aria-label");
+    assert.ok(mobileNav, "Mobile navigation must have distinct aria-label");
+
+    const desktopGroup = dom.window.document.getElementById("desktop-nav-group-the-collection");
+    const mobileGroup = dom.window.document.getElementById("mobile-nav-group-the-collection");
+    assert.ok(desktopGroup, "Desktop group must have desktop-prefixed ID");
+    assert.ok(mobileGroup, "Mobile group must have mobile-prefixed ID");
+    assert.notEqual(desktopGroup?.id, mobileGroup?.id, "Desktop and mobile group IDs must be unique");
+
+    // Press Escape to dismiss drawer and verify focus restoration to hamburger button
+    await act(async () => {
+      fireEvent.keyDown(mobileDrawer!, { key: "Escape" });
+    });
+
+    mobileDrawer = dom.window.document.getElementById("mobile-navigation-drawer");
+    assert.equal(mobileDrawer, null, "Mobile navigation drawer must close on Escape");
+    assert.equal(
+      dom.window.document.activeElement,
+      menuTrigger,
+      "Focus must be restored to opening hamburger button on drawer dismissal",
+    );
+
+    // Re-open mobile drawer and test closing when clicking a navigation link
+    await act(async () => {
+      fireEvent.click(menuTrigger);
+    });
+
+    mobileDrawer = dom.window.document.getElementById("mobile-navigation-drawer");
+    assert.ok(mobileDrawer, "Mobile navigation drawer must re-open on hamburger click");
+
+    const firstMobileLink = mobileDrawer.querySelector("a");
+    assert.ok(firstMobileLink, "Mobile drawer must contain navigation links");
+
+    await act(async () => {
+      fireEvent.click(firstMobileLink);
+    });
+
+    mobileDrawer = dom.window.document.getElementById("mobile-navigation-drawer");
+    assert.equal(mobileDrawer, null, "Mobile navigation drawer must close when activating any navigation link");
+
+    unmountShell();
   } finally {
     rmSync(tmpDir, { recursive: true, force: true });
   }

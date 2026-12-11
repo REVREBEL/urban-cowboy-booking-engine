@@ -19,7 +19,10 @@ import { useAdminProperty } from "../lib/property-context.tsx";
 import { Sparkles, Building } from "lucide-react";
 
 type HostApi = ReturnType<typeof createAdminDashboardApi>;
-type PanelComponent = (props: { api: HostApi }) => React.JSX.Element;
+type PanelComponent = (props: {
+  api: HostApi;
+  collectionScope?: CollectionScope;
+}) => React.JSX.Element;
 
 export interface CollectionScope {
   readonly slug: string;
@@ -79,7 +82,7 @@ export function DashboardPanelHost({
       },
       async post<R>(path: string, body: unknown): Promise<R> {
         let payload = body;
-        // Enforce and inherit permitted category on feature creation within collection scope
+        // Enforce permitted category on feature creation within collection scope without silent conversion
         if (
           path.startsWith("/api/admin/amenities-features") &&
           payload &&
@@ -91,9 +94,12 @@ export function DashboardPanelHost({
             typeof record.categoryId === "string"
               ? record.categoryId.trim().toLowerCase()
               : "";
-          const isAllowed = allowedCategories.includes(rawCat);
-          const categoryId = isAllowed ? rawCat : allowedCategories[0];
-          payload = { ...record, categoryId };
+          if (!rawCat || !allowedCategories.includes(rawCat)) {
+            throw new Error(
+              `Invalid category "${record.categoryId}". Permitted categories for ${collectionScope.label}: [${collectionScope.filterCategories.join(", ")}]`,
+            );
+          }
+          payload = { ...record, categoryId: rawCat };
         }
         return rawApi.post<R>(path, payload);
       },
@@ -132,7 +138,7 @@ export function DashboardPanelHost({
       )}
 
       {Panel ? (
-        <Panel api={api} />
+        <Panel api={api} collectionScope={collectionScope} />
       ) : RESOURCE_SECTIONS[route] ? (
         <AdminResourcePanel api={api} section={route} />
       ) : (

@@ -91,13 +91,34 @@ function FormFeedback({ feedback }: { feedback: Feedback }) {
   );
 }
 
-export function RoomAmenitiesPanel({ api }: { api: DashboardApi }) {
+export interface RoomAmenitiesPanelCollectionScope {
+  readonly slug: string;
+  readonly label: string;
+  readonly filterCategories: readonly string[];
+}
+
+export function RoomAmenitiesPanel({
+  api,
+  collectionScope,
+}: {
+  api: DashboardApi;
+  collectionScope?: RoomAmenitiesPanelCollectionScope;
+}) {
   const loadRooms = useCallback(() => api.getAdminRooms<Room>(), [api]);
   const loadCatalog = useCallback(() => api.getAdminAmenities<CatalogAmenity>(), [api]);
   const rooms = useDashboardResource(loadRooms);
   const catalog = useDashboardResource(loadCatalog);
+  const isHighlights = collectionScope?.slug === "highlights";
   const [roomId, setRoomId] = useState("");
-  const [mode, setMode] = useState<"assignments" | "content">("assignments");
+  const [mode, setMode] = useState<"assignments" | "content">(
+    isHighlights ? "content" : "assignments",
+  );
+
+  useEffect(() => {
+    if (isHighlights && mode !== "content") {
+      setMode("content");
+    }
+  }, [isHighlights, mode]);
 
   useEffect(() => {
     if (!roomId && rooms.data?.length) setRoomId(rooms.data[0].id);
@@ -110,71 +131,93 @@ export function RoomAmenitiesPanel({ api }: { api: DashboardApi }) {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end gap-4">
-        <label className="flex min-w-64 flex-1 flex-col gap-1 text-sm">
-          Room type
-          <select
-            value={roomId}
-            onChange={(event) => setRoomId(event.target.value)}
-            className="rounded-md border border-border bg-background px-3 py-2"
+      {isHighlights ? (
+        <div className="flex items-center justify-between gap-4">
+          <div className="text-sm font-medium text-foreground">
+            Highlights Catalog Editor
+          </div>
+          <Pill variant="outline" colorScheme="lake-forest" size="small" textCase="title">
+            Property &amp; Estate Scope
+          </Pill>
+        </div>
+      ) : (
+        <div className="flex flex-wrap items-end gap-4">
+          <label className="flex min-w-64 flex-1 flex-col gap-1 text-sm">
+            Room type
+            <select
+              value={roomId}
+              onChange={(event) => setRoomId(event.target.value)}
+              className="rounded-md border border-border bg-background px-3 py-2"
+            >
+              {rooms.data.map((room) => (
+                <option key={room.id} value={room.id}>{room.name}</option>
+              ))}
+            </select>
+          </label>
+          <Pill variant="outline" colorScheme="lake-forest" size="small" textCase="title">
+            D1 published source
+          </Pill>
+        </div>
+      )}
+
+      {!isHighlights && (
+        <div role="tablist" aria-label="Amenity editor" className="flex flex-wrap gap-2">
+          <Button
+            role="tab"
+            id="tab-assignments"
+            aria-selected={mode === "assignments"}
+            aria-controls="panel-assignments"
+            variant={mode === "assignments" ? "filled" : "outline"}
+            colorScheme="lake-forest"
+            size="small"
+            textCase="title"
+            onClick={() => setMode("assignments")}
           >
-            {rooms.data.map((room) => (
-              <option key={room.id} value={room.id}>{room.name}</option>
-            ))}
-          </select>
-        </label>
-        <Pill variant="outline" colorScheme="lake-forest" size="small" textCase="title">
-          D1 published source
-        </Pill>
-      </div>
+            Room assignments
+          </Button>
+          <Button
+            role="tab"
+            id="tab-content"
+            aria-selected={mode === "content"}
+            aria-controls="panel-content"
+            variant={mode === "content" ? "filled" : "outline"}
+            colorScheme="lake-forest"
+            size="small"
+            textCase="title"
+            onClick={() => setMode("content")}
+          >
+            Amenity content
+          </Button>
+        </div>
+      )}
 
-      <div role="tablist" aria-label="Amenity editor" className="flex flex-wrap gap-2">
-        <Button
-          role="tab"
-          id="tab-assignments"
-          aria-selected={mode === "assignments"}
-          aria-controls="panel-assignments"
-          variant={mode === "assignments" ? "filled" : "outline"}
-          colorScheme="lake-forest"
-          size="small"
-          textCase="title"
-          onClick={() => setMode("assignments")}
+      {isHighlights || mode === "content" ? (
+        <div
+          role="tabpanel"
+          id="panel-content"
+          aria-labelledby={isHighlights ? undefined : "tab-content"}
         >
-          Room assignments
-        </Button>
-        <Button
-          role="tab"
-          id="tab-content"
-          aria-selected={mode === "content"}
-          aria-controls="panel-content"
-          variant={mode === "content" ? "filled" : "outline"}
-          colorScheme="lake-forest"
-          size="small"
-          textCase="title"
-          onClick={() => setMode("content")}
-        >
-          Amenity content
-        </Button>
-      </div>
-
-      {mode === "assignments" ? (
+          <AmenityContentEditor
+            api={api}
+            amenities={catalog.data ?? []}
+            onSaved={catalog.reload}
+            collectionScope={collectionScope}
+          />
+        </div>
+      ) : (
         <div role="tabpanel" id="panel-assignments" aria-labelledby="tab-assignments">
           {roomId ? (
             <RoomAssignments
               key={roomId}
               api={api}
               roomId={roomId}
-              locationId={rooms.data.find(room=>room.id===roomId)?.locationId ?? null}
+              locationId={rooms.data.find((room) => room.id === roomId)?.locationId ?? null}
               amenities={catalog.data ?? []}
               onPublished={catalog.reload}
             />
           ) : (
             <EmptyPanel message="Select a room type to edit its amenities." />
           )}
-        </div>
-      ) : (
-        <div role="tabpanel" id="panel-content" aria-labelledby="tab-content">
-          <AmenityContentEditor api={api} amenities={catalog.data ?? []} onSaved={catalog.reload} />
         </div>
       )}
     </div>
@@ -475,11 +518,15 @@ function RoomAssignments({
 }
 
 function AmenityContentEditor({
-  api, amenities, onSaved,
+  api,
+  amenities,
+  onSaved,
+  collectionScope,
 }: {
   api: DashboardApi;
   amenities: CatalogAmenity[];
   onSaved: () => void;
+  collectionScope?: RoomAmenitiesPanelCollectionScope;
 }) {
   const [selectedId, setSelectedId] = useState("");
   const [form, setForm] = useState<AmenityContentPayload | null>(null);
@@ -490,27 +537,77 @@ function AmenityContentEditor({
   const [feedback, setFeedback] = useState<Feedback>(null);
   const [saving, setSaving] = useState(false);
   const [contentDirty, setContentDirty] = useState(false);
-  const [adding,setAdding]=useState(false);
-  const [newName,setNewName]=useState("");
-  const [newType,setNewType]=useState("feature");
-  const [newCategory,setNewCategory]=useState("rooms");
-  const [createBusy,setCreateBusy]=useState(false);
-  const [createFeedback,setCreateFeedback]=useState("");
+  const [adding, setAdding] = useState(false);
+  const [newName, setNewName] = useState("");
+  const [newType, setNewType] = useState("feature");
+
+  const categoryOptions = useMemo(() => {
+    const all = [
+      ["rooms", "Rooms"],
+      ["property", "Property"],
+      ["outlet", "Outlet"],
+      ["location", "Location"],
+      ["other", "Other"],
+    ] as const;
+    if (!collectionScope) return all;
+    const allowed = new Set(
+      collectionScope.filterCategories.map((c) => c.trim().toLowerCase()),
+    );
+    return all.filter(([id]) => allowed.has(id));
+  }, [collectionScope]);
+
+  const [newCategory, setNewCategory] = useState<string>(() => categoryOptions[0]?.[0] ?? "rooms");
+
+  useEffect(() => {
+    if (categoryOptions.length > 0) {
+      if (!categoryOptions.some(([id]) => id === newCategory)) {
+        setNewCategory(categoryOptions[0][0]);
+      }
+    }
+  }, [categoryOptions, newCategory]);
+
+  const [createBusy, setCreateBusy] = useState(false);
+  const [createFeedback, setCreateFeedback] = useState("");
 
   const selected = amenities.find((amenity) => amenity.id === selectedId) ?? null;
 
   async function createFeature() {
-    const name=newName.trim();
-    const slug=name.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
-    if (!name||!slug) {setCreateFeedback("Enter a valid feature name.");return;}
-    setCreateBusy(true);setCreateFeedback("");
+    const name = newName.trim();
+    const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+    if (!name || !slug) {
+      setCreateFeedback("Enter a valid feature name.");
+      return;
+    }
+    const cat = newCategory.trim().toLowerCase();
+    const allowed = collectionScope
+      ? collectionScope.filterCategories.map((c) => c.trim().toLowerCase())
+      : ["rooms", "property", "outlet", "location", "other"];
+    if (!allowed.includes(cat)) {
+      setCreateFeedback(
+        `Invalid category "${newCategory}". Permitted: [${allowed.join(", ")}]`,
+      );
+      return;
+    }
+    setCreateBusy(true);
+    setCreateFeedback("");
     try {
-      const created=await api.post<{id:string}>("/api/admin/amenities-features",{
-        name,slug,typeId:newType,categoryId:newCategory,isGlobal:true,locationIds:[],
+      const created = await api.post<{ id: string }>("/api/admin/amenities-features", {
+        name,
+        slug,
+        typeId: newType,
+        categoryId: cat,
+        isGlobal: true,
+        locationIds: [],
       });
-      setAdding(false);setNewName("");setSelectedId(created.id);onSaved();
-    } catch(e) {setCreateFeedback(e instanceof Error?e.message:String(e));}
-    finally {setCreateBusy(false);}
+      setAdding(false);
+      setNewName("");
+      setSelectedId(created.id);
+      onSaved();
+    } catch (e) {
+      setCreateFeedback(e instanceof Error ? e.message : String(e));
+    } finally {
+      setCreateBusy(false);
+    }
   }
 
 
@@ -677,9 +774,28 @@ function AmenityContentEditor({
           <label className="flex flex-col gap-1 text-sm">Type<select className="oc-input" value={newType} onChange={e=>setNewType(e.target.value)}>
             {[["feature","Feature"],["amenity","Amenity"],["accessibility","Accessibility"],["wellness","Wellness"],["nature_environment","Nature / Environment"]].map(([id,name])=><option value={id} key={id}>{name}</option>)}
           </select></label>
-          <label className="flex flex-col gap-1 text-sm">Category<select className="oc-input" value={newCategory} onChange={e=>setNewCategory(e.target.value)}>
-            {[["rooms","Rooms"],["property","Property"],["outlet","Outlet"],["location","Location"],["other","Other"]].map(([id,name])=><option value={id} key={id}>{name}</option>)}
-          </select></label>
+          <label className="flex flex-col gap-1 text-sm">
+            Category
+            {categoryOptions.length === 1 ? (
+              <input
+                className="oc-input bg-muted cursor-not-allowed"
+                readOnly
+                value={categoryOptions[0][1]}
+              />
+            ) : (
+              <select
+                className="oc-input"
+                value={newCategory}
+                onChange={(e) => setNewCategory(e.target.value)}
+              >
+                {categoryOptions.map(([id, name]) => (
+                  <option value={id} key={id}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+            )}
+          </label>
           <p className="text-xs text-muted-foreground">New features start global. Change location scope after creating them.</p>
           <button type="submit" className="oc-input" disabled={createBusy}>Create feature</button>
           {createFeedback && <p role="alert" className="text-sm">{createFeedback}</p>}
