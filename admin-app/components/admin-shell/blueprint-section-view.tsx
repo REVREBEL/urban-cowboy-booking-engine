@@ -113,12 +113,12 @@ export function BlueprintSectionView({ page }: { page: BlueprintPage }) {
       {/* Blueprint Header */}
       <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-6 shadow-xs">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
+          <div className="flex min-w-0 items-start gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
               <Icon className="h-5 w-5" />
             </div>
-            <div>
-              <div className="flex items-center gap-2">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
                 <h1 className="text-2xl font-bold tracking-tight text-foreground">
                   {page.label}
                 </h1>
@@ -231,10 +231,10 @@ export function BlueprintSectionView({ page }: { page: BlueprintPage }) {
 
       {/* Blueprint Tabs */}
       <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList className="grid w-full grid-cols-3 max-w-md">
-          <TabsTrigger value="overview">Overview</TabsTrigger>
-          <TabsTrigger value="collection">Specification Model</TabsTrigger>
-          <TabsTrigger value="schema">Schema Matrix</TabsTrigger>
+        <TabsList className="grid h-auto w-full max-w-md grid-cols-3">
+          <TabsTrigger value="overview" className="min-w-0 whitespace-normal px-1 text-xs sm:text-sm">Overview</TabsTrigger>
+          <TabsTrigger value="collection" className="min-w-0 whitespace-normal px-1 text-xs sm:text-sm">Specification Model</TabsTrigger>
+          <TabsTrigger value="schema" className="min-w-0 whitespace-normal px-1 text-xs sm:text-sm">Schema Matrix</TabsTrigger>
         </TabsList>
 
         {/* Tab 1: Overview */}

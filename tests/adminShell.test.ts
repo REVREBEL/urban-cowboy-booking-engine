@@ -290,7 +290,7 @@ test("Worker amenities API returns canonical category metadata and DashboardPane
     "Worker must return categoryCode",
   );
 
-  const panelHost = read("admin-app/components/DashboardPanelHost.tsx");
+  const panelHost = read("admin-app/lib/amenity-collection.ts");
   // Fail closed on missing/whitespace category metadata
   assert.match(
     panelHost,

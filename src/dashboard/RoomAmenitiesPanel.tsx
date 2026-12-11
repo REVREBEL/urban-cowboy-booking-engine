@@ -142,7 +142,7 @@ export function RoomAmenitiesPanel({
         </div>
       ) : (
         <div className="flex flex-wrap items-end gap-4">
-          <label className="flex min-w-64 flex-1 flex-col gap-1 text-sm">
+          <label className="flex min-w-0 flex-1 flex-col gap-1 text-sm sm:min-w-64">
             Room type
             <select
               value={roomId}
@@ -214,6 +214,7 @@ export function RoomAmenitiesPanel({
               locationId={rooms.data.find((room) => room.id === roomId)?.locationId ?? null}
               amenities={catalog.data ?? []}
               onPublished={catalog.reload}
+              collectionScoped={!!collectionScope}
             />
           ) : (
             <EmptyPanel message="Select a room type to edit its amenities." />
@@ -225,13 +226,14 @@ export function RoomAmenitiesPanel({
 }
 
 function RoomAssignments({
-  api, roomId, locationId, amenities, onPublished,
+  api, roomId, locationId, amenities, onPublished, collectionScoped = false,
 }: {
   api: DashboardApi;
   roomId: string;
   locationId: string | null;
   amenities: CatalogAmenity[];
   onPublished: () => void;
+  collectionScoped?: boolean;
 }) {
   const load = useCallback(
     () => api.getRoomAmenities<RoomAmenitiesResponse>(roomId),
@@ -374,6 +376,26 @@ function RoomAssignments({
   if (room.error) return <ErrorPanel message={room.error} onRetry={room.reload} />;
   if (!room.data) return <EmptyPanel message="No assignment data for this room." />;
 
+  // A complete assignment revision is replaced at publish time. A filtered
+  // catalog cannot safely edit a mixed or unclassified revision. Keep both
+  // published and working revisions intact until COW-151 reconciles them.
+  const allowedIds = new Set(amenities.map((amenity) => amenity.id));
+  const hasOutOfScopeAssignments = collectionScoped && [
+    ...room.data.items, ...(room.data.draft?.items ?? []), ...items,
+  ].some((item) => !allowedIds.has(item.amenityId));
+  if (hasOutOfScopeAssignments) {
+    return (
+      <section className="space-y-3" aria-label="Room assignments unavailable">
+        <p role="status">Room assignment editing is unavailable for mixed or unclassified assignments until COW-151. Existing published and draft assignments are preserved.</p>
+        <ul aria-label="In-scope assignments">
+          {items.filter((item) => allowedIds.has(item.amenityId)).map((item) => (
+            <li key={item.amenityId}>{nameFor(item.amenityId)}</li>
+          ))}
+        </ul>
+      </section>
+    );
+  }
+
   return (
     <div className="space-y-6">
       <p className="text-sm text-muted-foreground">
@@ -493,7 +515,10 @@ function RoomAssignments({
             Publish
           </Button>
         </div>
-        {room.data.revisions.length > 0 && (
+        {collectionScoped && room.data.revisions.length > 0 && (
+          <p className="text-xs text-muted-foreground">Historical assignment rollback is unavailable in scoped collections until COW-151.</p>
+        )}
+        {!collectionScoped && room.data.revisions.length > 0 && (
           <div className="flex flex-wrap items-end gap-3">
             <label className="flex flex-col gap-1 text-sm">
               Revision

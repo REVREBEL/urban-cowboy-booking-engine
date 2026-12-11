@@ -1,0 +1,168 @@
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { createRequire } from "node:module";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { once } from "node:events";
+import test from "node:test";
+import detectPort from "detect-port";
+import { chromium } from "playwright";
+
+test("COW-143 admin browser: direct routes, responsive shell, focus trap and scoped catalog workflows", { timeout: 180_000 }, async (t) => {
+  const admin = fileURLToPath(new URL("../admin-app/", import.meta.url));
+  const require = createRequire(resolve(admin, "package.json"));
+  const vite = resolve(dirname(require.resolve("vite/package.json")), "bin/vite.js");
+  const port = await detectPort(0);
+  const base = "http://127.0.0.1:" + port;
+  const child = spawn(process.execPath, [vite, "dev", "--host", "127.0.0.1", "--port", String(port), "--strictPort"], {
+    cwd: admin,
+    env: { ...process.env, NODE_ENV: "development", ADMIN_LOCAL_PREVIEW: "1", API_BASE_URL: "http://localhost:8787" },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  let logs = "";
+  for (const stream of [child.stdout, child.stderr]) stream.on("data", chunk => { logs = (logs + chunk.toString()).slice(-16000); });
+  t.after(async () => {
+    if (child.exitCode === null && child.signalCode === null) {
+      const closed = once(child, "exit");
+      child.kill("SIGTERM");
+      const timer = setTimeout(() => child.kill("SIGKILL"), 5000);
+      try { await closed; } finally { clearTimeout(timer); }
+    }
+  });
+  const deadline = Date.now() + 90_000;
+  while (!logs.includes("127.0.0.1:" + port)) {
+    if (child.exitCode !== null || Date.now() > deadline) throw new Error("Admin preview failed to start: " + logs);
+    await new Promise(r => setTimeout(r, 200));
+  }
+  const browser = await chromium.launch({ headless: true });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 375, height: 812 } });
+  page.setDefaultTimeout(30_000);
+  const browserErrors: string[] = [];
+  page.on("pageerror", e => browserErrors.push(e.message));
+  page.on("console", m => { if (m.type() === "error") browserErrors.push(m.text()); });
+  page.on("requestfailed", r => browserErrors.push(r.url() + " " + r.failure()?.errorText));
+  const records = ["rooms", "property", "outlet", "location", "other", "unknown", null].map((categoryId, i) => ({
+    id: "feature-" + i, name: "Fixture " + (categoryId ?? "unclassified"),
+    shortName: "Fixture " + (categoryId ?? "unclassified"),
+    categoryId, category: categoryId, categoryCode: categoryId,
+    sortOrder: i, imagePath: null, imageName: null, iconId: null,
+    isGlobal: true, locationIds: [], active: true, shortDescription: null,
+    longDescription: null, itemId: null, status: null, hasUnpublishedDraft: false,
+    workingRevisionId: null, revisions: [], draft: null,
+  }));
+  const originalAssignments = [{ amenityId: "feature-0", displayOrder: 0, excluded: false }, { amenityId: "feature-1", displayOrder: 1, excluded: false }];
+  const assignments = structuredClone(originalAssignments);
+  const mutations: { path: string; body: any }[] = [];
+  let assignmentReads = 0;
+  await page.route("**/api/**", async route => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    if (request.method() !== "GET") {
+      mutations.push({ path, body: request.postDataJSON() });
+      if (path === "/api/admin/amenities-features") {
+        await route.fulfill({ status: 201, json: { id: "created" } });
+      } else {
+        await route.fulfill({ status: 400, json: { error: "unexpected fixture mutation" } });
+      }
+      return;
+    }
+    if (path === "/api/admin/rooms") return route.fulfill({ json: { items: [{ id: "fixture-room", name: "Fixture Room", locationId: "catskills", slug: "fixture-room" }] } });
+    if (path === "/api/admin/amenities") return route.fulfill({ json: { items: records } });
+    if (path === "/api/admin/rooms/fixture-room/amenities") {
+      assignmentReads++;
+      return route.fulfill({ json: { roomId: "fixture-room", roomName: "Fixture Room", items: assignments, itemId: "fixture-item", status: "published", hasUnpublishedDraft: false, workingRevisionId: "fixture-revision", revisions: [{ id: "fixture-revision", revision: 1 }], draft: null } });
+    }
+    return route.fulfill({ json: { items: [], locations: [], settings: [] } });
+  });
+  const navigate = async (path: string, heading: string) => {
+    const response = await page.goto(base + path, { timeout: 90_000 });
+    assert.equal(response?.status(), 200, "direct route " + path);
+    await page.getByRole("heading", { name: heading, exact: true }).first().waitFor();
+    await page.waitForLoadState("networkidle", { timeout: 60_000 });
+  };
+  const assertWidth = async () => {
+    const width = await page.evaluate(() => ({ viewport: document.documentElement.clientWidth, page: document.documentElement.scrollWidth }));
+    assert.ok(width.page <= width.viewport + 1, JSON.stringify({ ...width, overflow: await page.evaluate(() => [...document.querySelectorAll("body *")].filter(e => e.getBoundingClientRect().right > document.documentElement.clientWidth + 1 && e.getBoundingClientRect().width > 0).slice(0, 8).map(e => ({ tag: e.tagName, className: String(e.className), right: e.getBoundingClientRect().right }))) }));
+  };
+  try {
+    await navigate("/locations", "Locations");
+    await page.getByRole("button", { name: /property scope/i }).waitFor();
+    assert.equal(await page.getByRole("button", { name: /property scope/i }).isDisabled(), true);
+    await assertWidth();
+    await page.setViewportSize({ width: 320, height: 700 });
+    await assertWidth();
+    const opener = page.getByRole("button", { name: "Open navigation menu" });
+    await opener.click();
+    const drawer = page.getByRole("dialog", { name: "Mobile Navigation Drawer" });
+    await drawer.waitFor();
+    const inside = () => drawer.evaluate(el => el.contains(document.activeElement));
+    assert.equal(await inside(), true, "focus starts inside drawer");
+    const tabbable = drawer.locator("button:visible, a[href]:visible");
+    await tabbable.last().focus();
+    await page.keyboard.press("Tab");
+    assert.equal(await inside(), true, "forward Tab wraps inside drawer");
+    await tabbable.first().focus();
+    await page.keyboard.press("Shift+Tab");
+    assert.equal(await inside(), true, "reverse Tab wraps inside drawer");
+    await page.keyboard.press("Escape");
+    await drawer.waitFor({ state: "hidden" });
+    assert.equal(await opener.evaluate(el => el === document.activeElement), true);
+    await opener.click();
+    await drawer.getByRole("link", { name: "Highlights", exact: false }).click();
+    await page.waitForURL("**/highlights");
+    await drawer.waitFor({ state: "hidden" });
+    await page.getByRole("heading", { name: "Highlights", exact: true }).waitFor();
+
+    await navigate("/highlights", "Highlights");
+    await page.getByRole("button", { name: "Fixture property", exact: false }).waitFor();
+    for (const name of ["outlet", "location", "other"]) assert.equal(await page.getByRole("button", { name: "Fixture " + name, exact: false }).count(), 1);
+    for (const name of ["rooms", "unknown", "unclassified"]) assert.equal(await page.getByRole("button", { name: "Fixture " + name, exact: false }).count(), 0);
+    assert.equal(await page.getByRole("tab", { name: "Room assignments" }).count(), 0);
+    assert.equal(assignmentReads, 0);
+    await page.getByRole("button", { name: "Add", exact: true }).click();
+    const category = page.locator("label").filter({ hasText: /^Category/ }).locator("select");
+    await category.waitFor();
+    assert.deepEqual(await category.locator("option").evaluateAll(options => options.map(option => (option as HTMLOptionElement).value)), ["property", "outlet", "location", "other"]);
+    await page.getByLabel("Feature name").fill("New outlet feature");
+    await category.selectOption("outlet");
+    await page.getByRole("button", { name: "Create feature" }).click();
+    await page.getByRole("button", { name: "Create feature" }).waitFor({ state: "hidden" });
+    assert.equal(mutations.length, 1);
+    assert.equal(mutations[0].body.categoryId, "outlet");
+
+    await navigate("/amenities", "The Benefits");
+    await page.getByText(/Room assignment editing is unavailable for mixed or unclassified assignments/).waitFor();
+    assert.equal(await page.getByRole("button", { name: /remove .* from this room/i }).count(), 0);
+    assert.equal(await page.getByRole("button", { name: "Save draft", exact: true }).count(), 0);
+    assert.equal(await page.getByRole("button", { name: "Publish", exact: true }).count(), 0);
+    assert.equal(await page.getByRole("list", { name: "In-scope assignments" }).innerText(), "Fixture rooms");
+    assert.deepEqual(assignments, originalAssignments);
+    await page.getByRole("tab", { name: "Amenity content" }).click();
+    await page.getByRole("button", { name: "Fixture rooms", exact: false }).waitFor();
+    for (const name of ["property", "outlet", "location", "other", "unknown", "unclassified"]) assert.equal(await page.getByRole("button", { name: "Fixture " + name, exact: false }).count(), 0);
+    await page.getByRole("button", { name: "Add", exact: true }).click();
+    const roomCategory = page.locator("label").filter({ hasText: /^Category/ }).locator("input");
+    await roomCategory.waitFor();
+    assert.equal(await roomCategory.inputValue(), "Rooms");
+    assert.equal(await roomCategory.getAttribute("readonly"), "");
+    await page.getByLabel("Feature name").fill("New room feature");
+    await page.getByRole("button", { name: "Create feature" }).click();
+    await page.getByRole("button", { name: "Create feature" }).waitFor({ state: "hidden" });
+    assert.equal(mutations.length, 2);
+    assert.equal(mutations[1].body.categoryId, "rooms");
+    assert.deepEqual(assignments, originalAssignments);
+    await navigate("/rate-cards", "Rate Cards");
+    assert.equal(await page.getByRole("button", { name: /save draft/i }).count(), 0);
+    assert.equal(await page.getByRole("button", { name: /publish/i }).count(), 0);
+    await page.getByRole("region", { name: "Workflow action bar" }).getByText(/Durable workflow/).waitFor();
+    const missing = await page.goto(base + "/not-a-blueprint-route");
+    // The App Router can stream its shell with HTTP 200 before rendering the
+    // notFound boundary. Require the visible not-found result in either case.
+    assert.ok([200, 404].includes(missing?.status() ?? 0));
+    await page.getByText(/404|This page could not be found|Not Found/i).first().waitFor();
+    assert.equal(await page.getByRole("heading", { name: "Rate Cards", exact: true }).count(), 0);
+  } catch (error) {
+    throw new Error(String(error) + "\nPage: " + (await page.locator("body").innerText().catch(() => "")).slice(0, 3000) + "\nBrowser errors: " + browserErrors.join("\n") + "\nServer: " + logs.slice(-4000));
+  }
+});
