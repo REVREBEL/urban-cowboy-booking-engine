@@ -75,8 +75,17 @@ function makeDb() {
   db.exec("ALTER TABLE amenities RENAME TO amenities_features");
   db.exec("ALTER TABLE amenities_features ADD COLUMN is_global INTEGER NOT NULL DEFAULT 1");
   db.exec("ALTER TABLE amenities_features ADD COLUMN icon_id TEXT");
+  db.exec("ALTER TABLE amenities_features ADD COLUMN category_id TEXT");
   db.exec("CREATE TABLE amenity_feature_locations(tenant_id TEXT,amenities_features_id TEXT,location_id TEXT,enabled INTEGER DEFAULT 1)");
   db.exec("CREATE TABLE amenity_registry_assertions(valid INTEGER NOT NULL CHECK(valid=1)); CREATE TABLE amenity_registry_revision(id INTEGER PRIMARY KEY, revision INTEGER NOT NULL); INSERT INTO amenity_registry_revision VALUES(1,0)");
+  db.exec(`
+    UPDATE amenities_features SET category_id = 'rooms' WHERE id IN ('tub', 'speaker', 'other-amenity');
+    INSERT INTO amenities_features (id, tenant_id, name, image_name, image_path, sort_order, short_name, short_description, long_description, active, is_global, category_id) VALUES
+      ('fire-pit','${TENANT}','Fire Pit',NULL,NULL,3,'Fire Pit','Outdoor fire pit','Cozy outdoor fire pit',1,1,'property'),
+      ('saloon-bar','${TENANT}','Saloon Bar',NULL,NULL,4,'Saloon Bar','Signature cocktails','Full service cocktail saloon',1,1,'outlet'),
+      ('swimming-hole','${TENANT}','Swimming Hole',NULL,NULL,5,'Swimming Hole','Natural pond','Natural swimming pond',1,1,'location'),
+      ('custom-service','${TENANT}','Custom Concierge',NULL,NULL,6,'Custom Concierge','Personal arrangements','Dedicated stay concierge',1,1,'other');
+  `);
   return db;
 }
 
@@ -147,11 +156,31 @@ test("amenity catalog and room assignments are viewer-readable and fail closed",
   assert.equal((await listAdminAmenities(readCtx(db), allowNoTenant)).status, 503);
 
   const catalog = await jsonBody(await listAdminAmenities(readCtx(db), allowViewer));
-  assert.equal(catalog.items.length, 2); // only this tenant's amenities
+  assert.equal(catalog.items.length, 6); // only this tenant's amenities across categories
   const tub = catalog.items.find((item: any) => item.id === "tub");
   assert.equal(tub.shortName, "Tub");
   assert.equal(tub.shortDescription, "Soak");
   assert.equal(tub.status, null);
+  assert.equal(tub.categoryId, "rooms");
+  assert.equal(tub.category, "rooms");
+
+  const speaker = catalog.items.find((item: any) => item.id === "speaker");
+  assert.equal(speaker.categoryId, "rooms");
+
+  const firePit = catalog.items.find((item: any) => item.id === "fire-pit");
+  assert.equal(firePit.categoryId, "property");
+
+  const saloonBar = catalog.items.find((item: any) => item.id === "saloon-bar");
+  assert.equal(saloonBar.categoryId, "outlet");
+
+  const swimmingHole = catalog.items.find((item: any) => item.id === "swimming-hole");
+  assert.equal(swimmingHole.categoryId, "location");
+
+  const customService = catalog.items.find((item: any) => item.id === "custom-service");
+  assert.equal(customService.categoryId, "other");
+
+  // Verify foreign tenant isolation: other-amenity not present
+  assert.equal(catalog.items.some((item: any) => item.id === "other-amenity"), false);
 
   assert.equal((await getRoomAmenities(readCtx(db, "https://example.test/api/admin/rooms/room-other/amenities"), "room-other", allowViewer)).status, 404);
   const room = await jsonBody(await getRoomAmenities(readCtx(db, "https://example.test/api/admin/rooms/room-a/amenities"), "room-a", allowViewer));
