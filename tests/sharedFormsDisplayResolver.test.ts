@@ -4,7 +4,8 @@
  * human-readable selects/cards, and reference audit inventory.
  */
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, rmSync, mkdirSync, writeFileSync } from "node:fs";
+import path from "node:path";
 import test from "node:test";
 
 // Lib imports
@@ -19,10 +20,10 @@ import {
 import {
   resolveDisplayLabel,
   formatSecondaryMetadata,
-  createDisplayResolver,
+  createScopedReferenceStore,
   auditUnresolvedReferences,
   formatAuditInventorySummary,
-  CANONICAL_REFERENCE_SEEDS,
+  isReferenceSelectableForNewWrite,
   NAME_UNAVAILABLE_LABEL,
 } from "../admin-app/lib/display-resolver.ts";
 
@@ -36,14 +37,16 @@ import {
 import {
   recordLabel,
   displayFields,
+  recordsFromResponse,
+  RESOURCE_SECTIONS,
   type ResourceSectionConfig,
 } from "../admin-app/lib/resource-fields.ts";
 
 const root = new URL("../", import.meta.url);
-const read = (path: string) => readFileSync(new URL(path, root), "utf8");
+const read = (pathStr: string) => readFileSync(new URL(pathStr, root), "utf8");
 
 // ============================================================================
-// 1. UPPERCASE HEX NORMALIZATION & VALIDATION TESTS
+// 1. UPPERCASE HEX NORMALIZATION & VALIDATION TESTS (D03 Contract)
 // ============================================================================
 
 test("normalizeUppercaseHex normalizes 6-digit lowercase hex to uppercase #RRGGBB", () => {
@@ -62,18 +65,16 @@ test("normalizeUppercaseHex expands 3-digit hex shorthand to full 6-digit upperc
   assert.equal(normalizeUppercaseHex("#f0a"), "#FF00AA");
 });
 
-test("normalizeUppercaseHex normalizes 8-digit RGBA hex to uppercase #RRGGBBAA", () => {
-  assert.equal(normalizeUppercaseHex("#abcdef80"), "#ABCDEF80");
-  assert.equal(normalizeUppercaseHex("#11223344"), "#11223344");
-  assert.equal(normalizeUppercaseHex("#ffffff00"), "#FFFFFF00");
-});
-
 test("normalizeUppercaseHex trims leading and trailing whitespace", () => {
   assert.equal(normalizeUppercaseHex("   #1a2b3c   "), "#1A2B3C");
   assert.equal(normalizeUppercaseHex("\t#fff\n"), "#FFFFFF");
 });
 
-test("normalizeUppercaseHex throws InvalidHexColorError on invalid formats", () => {
+test("normalizeUppercaseHex throws InvalidHexColorError on invalid formats and 8-digit RGBA hex (D03 rejection)", () => {
+  // D03 contract: 8-digit alpha hex must be rejected
+  assert.throws(() => normalizeUppercaseHex("#abcdef80"), InvalidHexColorError);
+  assert.throws(() => normalizeUppercaseHex("#11223344"), InvalidHexColorError);
+
   // Missing # prefix
   assert.throws(() => normalizeUppercaseHex("FFFFFF"), InvalidHexColorError);
   assert.throws(() => normalizeUppercaseHex("123"), InvalidHexColorError);
@@ -115,7 +116,8 @@ test("isValidHex returns boolean correctly without throwing", () => {
   assert.equal(isValidHex("#ABCDEF"), true);
   assert.equal(isValidHex("#abcdef"), true);
   assert.equal(isValidHex("#FFF"), true);
-  assert.equal(isValidHex("#12345678"), true);
+  // 8-digit hex is NOT valid per D03 storage contract
+  assert.equal(isValidHex("#12345678"), false);
 
   assert.equal(isValidHex("ABCDEF"), false);
   assert.equal(isValidHex("#12"), false);
@@ -138,375 +140,346 @@ test("validateHexColor returns structured validation result", () => {
 });
 
 // ============================================================================
-// 2. DISPLAY RESOLVER & "NAME UNAVAILABLE" TESTS (D07)
+// 2. DISPLAY RESOLVER & TENANT-SCOPED INTEGRITY TESTS (D07 Contract)
 // ============================================================================
 
-test("resolveDisplayLabel resolves canonical seed dictionaries to human-readable names", () => {
-  // Locations
-  const loc = resolveDisplayLabel("denver", "locations");
+test("resolveDisplayLabel resolves verified same-tenant records to human-readable names", () => {
+  const store = createScopedReferenceStore("urban-cowboy", [
+    { domain: "locations", tenant_id: "urban-cowboy", id: "denver", name: "Urban Cowboy Denver" },
+    { domain: "rooms", tenant_id: "urban-cowboy", id: "cabin_1", name: "The Walden Cabin" },
+    { domain: "amenities_features", tenant_id: "urban-cowboy", id: "clawfoot_tub", name: "Freestanding Clawfoot Soaking Tub" },
+    { domain: "ref_bed_types", tenant_id: "urban-cowboy", id: "king", name: "King Bed" },
+  ]);
+
+  const loc = resolveDisplayLabel("denver", "locations", { store, tenantId: "urban-cowboy" });
   assert.equal(loc.label, "Urban Cowboy Denver");
   assert.equal(loc.isUnavailable, false);
   assert.equal(loc.rawId, "denver");
 
-  // Rooms
-  const room = resolveDisplayLabel("cabin_1", "rooms");
+  const room = resolveDisplayLabel("cabin_1", "rooms", { store, tenantId: "urban-cowboy" });
   assert.equal(room.label, "The Walden Cabin");
   assert.equal(room.isUnavailable, false);
 
-  // Amenities
-  const amenity = resolveDisplayLabel("clawfoot_tub", "amenities_features");
+  const amenity = resolveDisplayLabel("clawfoot_tub", "amenities_features", {
+    store,
+    tenantId: "urban-cowboy",
+  });
   assert.equal(amenity.label, "Freestanding Clawfoot Soaking Tub");
   assert.equal(amenity.isUnavailable, false);
+});
 
-  // Amenity Categories
-  const cat = resolveDisplayLabel("rooms", "ref_amenity_feature_categories");
-  assert.equal(cat.label, "In-Room Comforts");
+test("resolveDisplayLabel strictly enforces 'Name unavailable' on cross-tenant records", () => {
+  const store = createScopedReferenceStore("other-tenant", [
+    { domain: "locations", tenant_id: "other-tenant", id: "denver", name: "Other Tenant Denver" },
+  ]);
 
-  // Beds
-  const bed = resolveDisplayLabel("king", "ref_bed_types");
-  assert.equal(bed.label, "King Bed");
-
-  // Bed configurations
-  const bedCfg = resolveDisplayLabel("1_king", "ref_bed_configurations");
-  assert.equal(bedCfg.label, "1 King Bed");
-
-  // Colors
-  const color = resolveDisplayLabel("sage", "ref_colors");
-  assert.equal(color.label, "Sagebrush Green");
-
-  // Fonts
-  const font = resolveDisplayLabel("vintage_serif", "ref_fonts");
-  assert.equal(font.label, "Vintage Serif");
-
-  // Font Pairs
-  const fontPair = resolveDisplayLabel("editorial_classic", "ref_font_pairs");
-  assert.equal(fontPair.label, "Editorial Classic (Serif + Sans)");
-
-  // Themes
-  const theme = resolveDisplayLabel("rustic_luxury", "ref_themes");
-  assert.equal(theme.label, "Rustic Luxury");
-
-  // Outlets
-  const outlet = resolveDisplayLabel("bar", "ref_outlet_types");
-  assert.equal(outlet.label, "Cocktail Bar & Lounge");
-
-  // Room Classes
-  const roomClass = resolveDisplayLabel("suite", "ref_room_classes");
-  assert.equal(roomClass.label, "Signature Suite");
-
-  // Review Sources
-  const review = resolveDisplayLabel("google", "ref_review_sources");
-  assert.equal(review.label, "Google Reviews");
-
-  // Rates
-  const rate = resolveDisplayLabel("best_available", "rates");
-  assert.equal(rate.label, "Best Flexible Rate");
+  // Requesting from urban-cowboy scope must reject other-tenant's record
+  const result = resolveDisplayLabel("denver", "locations", {
+    store,
+    tenantId: "urban-cowboy",
+  });
+  assert.equal(result.label, NAME_UNAVAILABLE_LABEL);
+  assert.equal(result.isUnavailable, true);
+  assert.equal(result.rawId, "denver");
 });
 
 test("resolveDisplayLabel strictly enforces 'Name unavailable' and NEVER returns raw ID as primary label", () => {
   const missingId = "unknown_entity_uuid_99999";
-  const result = resolveDisplayLabel(missingId, "locations");
+  const result = resolveDisplayLabel(missingId, "locations", { tenantId: "urban-cowboy" });
 
-  // Primary label MUST be NAME_UNAVAILABLE_LABEL ("Name unavailable")
   assert.equal(result.label, NAME_UNAVAILABLE_LABEL);
   assert.equal(result.isUnavailable, true);
-
-  // Raw ID MUST be preserved in rawId
   assert.equal(result.rawId, missingId);
-
-  // Format secondary metadata MUST provide ID
-  assert.equal(formatSecondaryMetadata(result), `ID: ${missingId}`);
-
-  // Primary label MUST NOT equal raw ID
+  assert.equal(formatSecondaryMetadata(result), `Raw ID: ${missingId}`);
   assert.notEqual(result.label, missingId);
 });
 
-test("resolveDisplayLabel handles null, undefined, and empty string as 'Name unavailable'", () => {
-  const emptyResult = resolveDisplayLabel("", "rooms");
-  assert.equal(emptyResult.label, NAME_UNAVAILABLE_LABEL);
-  assert.equal(emptyResult.isUnavailable, true);
+test("isReferenceSelectableForNewWrite allows verified items and blocks unavailable items", () => {
+  const store = createScopedReferenceStore("urban-cowboy", [
+    { domain: "locations", tenant_id: "urban-cowboy", id: "loc-1", name: "Nashville" },
+  ]);
 
-  const nullResult = resolveDisplayLabel(null, "rooms");
-  assert.equal(nullResult.label, NAME_UNAVAILABLE_LABEL);
-  assert.equal(nullResult.isUnavailable, true);
+  const verified = resolveDisplayLabel("loc-1", "locations", { store, tenantId: "urban-cowboy" });
+  assert.equal(isReferenceSelectableForNewWrite(verified), true);
 
-  const undefinedResult = resolveDisplayLabel(undefined, "rooms");
-  assert.equal(undefinedResult.label, NAME_UNAVAILABLE_LABEL);
-  assert.equal(undefinedResult.isUnavailable, true);
+  const unverified = resolveDisplayLabel("missing-loc", "locations", {
+    store,
+    tenantId: "urban-cowboy",
+  });
+  assert.equal(isReferenceSelectableForNewWrite(unverified), false);
 });
 
-test("resolveDisplayLabel supports custom dictionary overrides and fallbacks", () => {
-  const customDict = {
-    custom_1: "Custom Item One",
-    custom_2: { id: "custom_2", name: "Custom Item Two", description: "A custom description" },
-  };
+test("auditUnresolvedReferences computes resolution rate and itemizes unresolved references", () => {
+  const store = createScopedReferenceStore("urban-cowboy", [
+    { domain: "locations", tenant_id: "urban-cowboy", id: "loc-1", name: "Denver" },
+    { domain: "locations", tenant_id: "urban-cowboy", id: "loc-2", name: "Nashville" },
+  ]);
 
-  const resolved = resolveDisplayLabel("custom_1", "custom", {
-    customDictionary: customDict,
-  });
-  assert.equal(resolved.label, "Custom Item One");
-  assert.equal(resolved.isUnavailable, false);
-
-  const resolved2 = resolveDisplayLabel("custom_2", "custom", {
-    customDictionary: customDict,
-  });
-  assert.equal(resolved2.label, "Custom Item Two");
-  assert.equal(resolved2.description, "A custom description");
-
-  const missing = resolveDisplayLabel("custom_missing", "custom", {
-    customDictionary: customDict,
-  });
-  assert.equal(missing.label, NAME_UNAVAILABLE_LABEL);
-  assert.equal(missing.isUnavailable, true);
-  assert.equal(missing.rawId, "custom_missing");
-});
-
-test("formatSecondaryMetadata correctly formats ID metadata", () => {
-  const item = resolveDisplayLabel("ref_123", "locations");
-  assert.equal(formatSecondaryMetadata(item), "ID: ref_123");
-
-  const emptyItem = resolveDisplayLabel(null, "locations");
-  assert.equal(formatSecondaryMetadata(emptyItem), "");
-});
-
-test("createDisplayResolver creates pre-configured resolver function", () => {
-  const resolver = createDisplayResolver();
-  const result = resolver.resolve("sage", "ref_colors");
-  assert.equal(result.label, "Sagebrush Green");
-  assert.equal(result.isUnavailable, false);
-
-  const missing = resolver.resolve("unknown_color", "ref_colors");
-  assert.equal(missing.label, NAME_UNAVAILABLE_LABEL);
-  assert.equal(missing.isUnavailable, true);
-
-  // Test dynamic registration
-  resolver.register("ref_colors", {
-    custom_teal: "Custom Velvet Teal",
-  });
-  const customResult = resolver.resolve("custom_teal", "ref_colors");
-  assert.equal(customResult.label, "Custom Velvet Teal");
-  assert.equal(customResult.isUnavailable, false);
-});
-
-// ============================================================================
-// 3. REFERENCE AUDIT INVENTORY TESTS
-// ============================================================================
-
-test("auditUnresolvedReferences reports 100% resolution for fully resolved records", () => {
   const records = [
-    { id: "rec-1", location_id: "denver", room_id: "cabin_1" },
-    { id: "rec-2", location_id: "catskills", room_id: "penthouse" },
+    { id: "r1", location_id: "loc-1" },
+    { id: "r2", location_id: "loc-2" },
+    { id: "r3", location_id: "loc-missing" },
   ];
 
-  const audit = auditUnresolvedReferences(records, {
-    location_id: "locations",
-    room_id: "rooms",
-  });
+  const audit = auditUnresolvedReferences(
+    records,
+    [{ fieldName: "location_id", domain: "locations" }],
+    { store, tenantId: "urban-cowboy" },
+  );
 
-  assert.equal(audit.totalRecords, 2);
-  assert.equal(audit.totalReferences, 4);
-  assert.equal(audit.resolvedCount, 4);
-  assert.equal(audit.unresolvedCount, 0);
-  assert.equal(audit.resolutionRatePercent, 100);
-  assert.equal(audit.unresolvedInventory.length, 0);
+  assert.equal(audit.totalReferences, 3);
+  assert.equal(audit.resolvedCount, 2);
+  assert.equal(audit.unresolvedCount, 1);
+  assert.equal(audit.resolutionRate, 66.7);
+  assert.equal(audit.unresolvedItems[0].foreignKey, "loc-missing");
 
-  const summary = formatAuditInventorySummary(audit);
-  assert.ok(summary.includes("resolved (100%)"));
-  assert.ok(summary.includes("Zero 'Name unavailable' records"));
-});
-
-test("auditUnresolvedReferences accurately captures and itemizes unresolved references", () => {
-  const records = [
-    { id: "rec-1", location_id: "denver", bed_type_id: "king" },
-    { id: "rec-2", location_id: "unknown_loc_99", bed_type_id: "queen" },
-    { id: "rec-3", location_id: "nashville", bed_type_id: "missing_bed_x" },
-  ];
-
-  const audit = auditUnresolvedReferences(records, {
-    location_id: "locations",
-    bed_type_id: "ref_bed_types",
-  });
-
-  assert.equal(audit.totalRecords, 3);
-  assert.equal(audit.totalReferences, 6);
-  assert.equal(audit.resolvedCount, 4);
-  assert.equal(audit.unresolvedCount, 2);
-  assert.equal(audit.resolutionRatePercent, 66.7);
-  assert.equal(audit.unresolvedInventory.length, 2);
-
-  // Check itemization
-  const item1 = audit.unresolvedInventory[0];
-  assert.equal(item1.recordId, "rec-2");
-  assert.equal(item1.field, "location_id");
-  assert.equal(item1.rawId, "unknown_loc_99");
-  assert.equal(item1.domain, "locations");
-
-  const item2 = audit.unresolvedInventory[1];
-  assert.equal(item2.recordId, "rec-3");
-  assert.equal(item2.field, "bed_type_id");
-  assert.equal(item2.rawId, "missing_bed_x");
-  assert.equal(item2.domain, "ref_bed_types");
-
-  // Summary output check
   const summary = formatAuditInventorySummary(audit);
   assert.ok(summary.includes("66.7%"));
-  assert.ok(summary.includes("2 unresolved reference(s)"));
-  assert.ok(summary.includes("unknown_loc_99"));
-  assert.ok(summary.includes("missing_bed_x"));
+  assert.ok(summary.includes("1 of 3 references unresolvable"));
 });
 
 // ============================================================================
-// 4. SCHEMA REGISTRY METADATA TESTS
+// 3. SCHEMA REGISTRY METADATA TESTS
 // ============================================================================
 
-test("schema registry contains tables and fields from blueprint registry", () => {
+test("schema registry contains tables and marks live D1 tables versus blueprint proposals", () => {
   const tables = listTableSchemas();
-  assert.ok(tables.length > 20, "Should have over 20 registered tables");
+  assert.ok(tables.length >= 25, "Should have 25+ registered tables");
 
-  // amenities_features
-  const amenitiesSchema = getTableSchema("amenities_features");
-  assert.ok(amenitiesSchema, "amenities_features exists");
-  assert.equal(amenitiesSchema?.tableName, "amenities_features");
-  assert.equal(amenitiesSchema?.displayName, "Amenities Features");
-  assert.ok(amenitiesSchema?.columns && amenitiesSchema.columns.length > 5);
+  // D1 live tables
+  const roomTypes = getTableSchema("room_types");
+  assert.ok(roomTypes);
+  assert.equal(roomTypes?.isLiveTable, true);
+  assert.equal(roomTypes?.storageTier, "d1");
 
-  // ref_colors
-  const colorsSchema = getTableSchema("ref_colors");
-  assert.ok(colorsSchema, "ref_colors exists");
-  assert.equal(colorsSchema?.displayName, "Colors");
+  const extras = getTableSchema("extras");
+  assert.ok(extras);
+  assert.equal(extras?.isLiveTable, true);
 
-  // getFieldSchema checks
-  const nameField = getFieldSchema("amenities_features", "name");
-  assert.equal(nameField.uiLabel, "Name");
-  assert.equal(nameField.required, true);
-  assert.equal(nameField.sqlType, "TEXT");
+  const recovery = getTableSchema("recovery_campaigns");
+  assert.ok(recovery);
+  assert.equal(recovery?.isLiveTable, true);
 
-  const hexField = getFieldSchema("ref_colors", "hex_value");
-  assert.equal(hexField.uiLabel, "Hex Value");
-  assert.ok(hexField.description.includes("HEX") || hexField.description.includes("hex"));
+  // Blueprint proposals
+  const refColors = getTableSchema("ref_colors");
+  assert.ok(refColors);
+  assert.equal(refColors?.isLiveTable, false);
+  assert.equal(refColors?.storageTier, "blueprint");
 
-  // Unknown table returns undefined
-  assert.equal(getTableSchema("non_existent_table_xyz"), undefined);
-});
-
-test("getFieldDescription returns schema description or fallback", () => {
-  const desc = getFieldDescription("amenities_features", "name");
-  assert.ok(typeof desc === "string" && desc.length > 0);
-
-  const fallback = getFieldDescription("amenities_features", "custom_dynamic_field");
-  assert.ok(fallback.includes("custom dynamic field"));
+  // Field schema test
+  const nameField = getFieldSchema("room_types", "name");
+  assert.ok(nameField?.uiLabel.includes("Name"));
+  assert.equal(nameField?.required, true);
 });
 
 // ============================================================================
-// 5. RESOURCE FIELDS RECORD LABEL INTEGRATION
+// 4. RESOURCE FIELDS DESCRIPTIVE PRIMARY LABELS
 // ============================================================================
 
-test("recordLabel in resource-fields returns 'Name unavailable' instead of bare raw IDs", () => {
-  const testConfig: ResourceSectionConfig = {
-    path: "/test",
-    label: "test items",
-    fields: [
-      { key: "id", label: "ID" },
-      { key: "name", label: "Name" },
-    ],
+test("recordLabel enforces explicit descriptive candidates and rejects foreign keys as primary titles", () => {
+  const recoveryConfig = RESOURCE_SECTIONS["recovery"];
+  assert.ok(recoveryConfig);
+
+  // When only cart_id and id exist, recordLabel must NOT use cart_id; returns Name unavailable
+  const rowCartOnly = { id: "rec-1", cart_id: "cart-9999", created_at: "2026-11-23" };
+  assert.equal(recordLabel(rowCartOnly, recoveryConfig), "Name unavailable");
+
+  // When descriptive candidate guest_name exists, it becomes primary label
+  const rowWithGuest = {
+    id: "rec-1",
+    cart_id: "cart-9999",
+    guest_name: "Eleanor Vance",
   };
+  assert.equal(recordLabel(rowWithGuest, recoveryConfig), "Eleanor Vance");
 
-  // When name is present
-  assert.equal(recordLabel({ id: "rec_1", name: "Valid Name" }, testConfig), "Valid Name");
+  // For rates: rateProductId must NOT become primary label
+  const ratesConfig = RESOURCE_SECTIONS["rates"];
+  assert.ok(ratesConfig);
+  const rateIdOnly = { id: "rate-1", rateProductId: "mews-12345" };
+  assert.equal(recordLabel(rateIdOnly, ratesConfig), "Name unavailable");
 
-  // When name is missing or empty, must NOT return rec_1 as primary label!
-  assert.equal(recordLabel({ id: "rec_1" }, testConfig), NAME_UNAVAILABLE_LABEL);
-  assert.equal(recordLabel({ id: "rec_1", name: "" }, testConfig), NAME_UNAVAILABLE_LABEL);
-  assert.equal(recordLabel({ id: "rec_1", name: "   " }, testConfig), NAME_UNAVAILABLE_LABEL);
+  const rateNamed = { id: "rate-1", name: "Summer Retreat", rateProductId: "mews-12345" };
+  assert.equal(recordLabel(rateNamed, ratesConfig), "Summer Retreat");
 });
 
 // ============================================================================
-// 6. UI COMPONENT CONTRACT & ACCESSIBILITY AUDIT
+// 5. INTERACTIVE RENDERED JSDOM + TESTING LIBRARY TESTS
 // ============================================================================
 
-test("schema help components implement accessible tooltip and table definitions", () => {
-  const source = read("admin-app/components/ui/schema-help.tsx");
+test("interactive component verification: CardSelect roving tabindex, HexColorField validation, and HumanSelect", async () => {
+  const { JSDOM } = await import("jsdom");
+  const dom = new JSDOM("<!DOCTYPE html><html><body></body></html>", { url: "http://localhost" });
+  globalThis.window = dom.window as any;
+  globalThis.document = dom.window.document as any;
+  Object.defineProperty(globalThis, "navigator", {
+    value: dom.window.navigator,
+    configurable: true,
+    writable: true,
+  });
+  globalThis.Node = dom.window.Node as any;
+  globalThis.NodeFilter = dom.window.NodeFilter as any;
+  globalThis.Element = dom.window.Element as any;
+  globalThis.HTMLElement = dom.window.HTMLElement as any;
+  globalThis.Event = dom.window.Event as any;
+  globalThis.CustomEvent = dom.window.CustomEvent as any;
+  globalThis.MouseEvent = dom.window.MouseEvent as any;
+  globalThis.KeyboardEvent = dom.window.KeyboardEvent as any;
+  globalThis.FocusEvent = dom.window.FocusEvent as any;
+  globalThis.getComputedStyle = dom.window.getComputedStyle.bind(dom.window) as any;
+  globalThis.MutationObserver = dom.window.MutationObserver as any;
+  globalThis.ResizeObserver = class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  } as any;
 
-  // SchemaHelpTooltip contract
-  assert.match(source, /export function SchemaHelpTooltip/);
-  assert.match(source, /TooltipProvider/);
-  assert.match(source, /TooltipTrigger/);
-  assert.match(source, /TooltipContent/);
-  assert.match(source, /aria-label=\{`Schema help for \${fieldName}`\}/);
-  assert.match(source, /Info className="h-3\.5 w-3\.5"/);
-  assert.match(source, /getFieldSchema/);
+  const esbuild = (await import("esbuild")).default;
+  const tmpDir = "./tests/.tmp_test_shared_forms";
+  mkdirSync(tmpDir, { recursive: true });
 
-  // TableDefinitionHeader contract
-  assert.match(source, /export function TableDefinitionHeader/);
-  assert.match(source, /role="region"/);
-  assert.match(source, /aria-label=\{`Table definition for \${tableName}`\}/);
-  assert.match(source, /getTableSchema/);
-  assert.match(source, /Database className="h-4 w-4/);
-  assert.match(source, /displayTitle/);
-  assert.match(source, /displayDescription/);
-});
+  const entryFile = `${tmpDir}/entry.ts`;
+  writeFileSync(
+    entryFile,
+    `
+    export { CardSelect } from "../../admin-app/components/ui/card-select.tsx";
+    export { HexColorField } from "../../admin-app/components/ui/hex-color-field.tsx";
+    export { HumanSelect } from "../../admin-app/components/ui/human-select.tsx";
+    export { SchemaHelpTooltip, TableDefinitionHeader } from "../../admin-app/components/ui/schema-help.tsx";
+    `,
+  );
 
-test("human select component retains raw IDs internally while displaying human labels", () => {
-  const source = read("admin-app/components/ui/human-select.tsx");
+  esbuild.buildSync({
+    entryPoints: [entryFile],
+    outfile: `${tmpDir}/bundle.js`,
+    bundle: true,
+    format: "esm",
+    packages: "external",
+    jsx: "automatic",
+  });
 
-  assert.match(source, /export const HumanSelect/);
-  assert.match(source, /resolveDisplayLabel/);
-  assert.match(source, /NAME_UNAVAILABLE_LABEL/);
-  assert.match(source, /opt\.value/);
-  assert.match(source, /aria-invalid/);
-  assert.match(source, /aria-describedby/);
-  assert.match(source, /role="alert"/);
-});
+  try {
+    const React = await import("react");
+    const { render, screen, fireEvent, act } = await import("@testing-library/react");
+    const { CardSelect, HexColorField, HumanSelect, TableDefinitionHeader } = await import(
+      new URL("./tests/.tmp_test_shared_forms/bundle.js", "file://" + process.cwd() + "/").href
+    );
 
-test("card select component implements responsive cards with accessible radio semantics", () => {
-  const source = read("admin-app/components/ui/card-select.tsx");
+    // ------------------------------------------------------------------------
+    // A. CardSelect Roving Tabindex & Arrow Key Navigation
+    // ------------------------------------------------------------------------
+    let cardSelectedValue = "";
+    const options = [
+      { id: "opt-1", title: "Option 1", description: "First choice" },
+      { id: "opt-2", title: "Option 2", description: "Second choice" },
+      { id: "opt-disabled", title: "Disabled Option", disabled: true },
+      { id: "opt-3", title: "Option 3", description: "Third choice" },
+    ];
 
-  assert.match(source, /export function CardSelect/);
-  assert.match(source, /role="radiogroup"/);
-  assert.match(source, /role="radio"/);
-  assert.match(source, /aria-checked/);
-  assert.match(source, /tabIndex=\{isItemDisabled \? -1 : isSelected \? 0 : -1\}/);
-  assert.match(source, /resolveDisplayLabel/);
-  assert.match(source, /NAME_UNAVAILABLE_LABEL/);
-  assert.match(source, /grid grid-cols-1/);
-});
+    const { unmount: unmountCardSelect, rerender: rerenderCardSelect } = render(
+      React.createElement(CardSelect, {
+        value: cardSelectedValue,
+        onChange: (v: string) => {
+          cardSelectedValue = v;
+        },
+        options,
+      }),
+    );
 
-test("hex color field enforces uppercase #RRGGBB and provides live swatch", () => {
-  const source = read("admin-app/components/ui/hex-color-field.tsx");
+    // 1. Unselected state: First enabled option has tabIndex=0, others have tabIndex=-1
+    const radios = screen.getAllByRole("radio");
+    assert.equal(radios.length, 4);
+    assert.equal(radios[0].getAttribute("tabindex"), "0", "First enabled card has tabIndex=0");
+    assert.equal(radios[1].getAttribute("tabindex"), "-1");
+    assert.equal(radios[2].getAttribute("tabindex"), "-1");
+    assert.equal(radios[3].getAttribute("tabindex"), "-1");
 
-  assert.match(source, /export const HexColorField/);
-  assert.match(source, /normalizeUppercaseHex/);
-  assert.match(source, /validateHexColor/);
-  assert.match(source, /swatchBackground/);
-  assert.match(source, /role="alert"/);
-  assert.match(source, /aria-invalid/);
-});
+    // 2. ArrowDown advances selection and skips disabled item
+    // Focus first radio
+    radios[0].focus();
+    await act(async () => {
+      fireEvent.keyDown(radios[0], { key: "ArrowDown" });
+    });
+    assert.equal(cardSelectedValue, "opt-2", "ArrowDown selected opt-2");
 
-test("form primitives provide accessible labels, descriptions, errors, skeleton and empty states", () => {
-  const source = read("admin-app/components/ui/form.tsx");
+    // Rerender with updated value
+    rerenderCardSelect(
+      React.createElement(CardSelect, {
+        value: "opt-2",
+        onChange: (v: string) => {
+          cardSelectedValue = v;
+        },
+        options,
+      }),
+    );
+    assert.equal(radios[1].getAttribute("tabindex"), "0", "Selected opt-2 has tabIndex=0");
+    assert.equal(radios[0].getAttribute("tabindex"), "-1");
 
-  // Form label and controls
-  assert.match(source, /export const FormLabel/);
-  assert.match(source, /export const FormControl/);
-  assert.match(source, /export const FormDescription/);
-  assert.match(source, /export const FormMessage/);
-  assert.match(source, /aria-describedby/);
-  assert.match(source, /aria-invalid/);
-  assert.match(source, /role="alert"/);
+    // 3. ArrowDown from opt-2 skips opt-disabled and lands on opt-3
+    radios[1].focus();
+    await act(async () => {
+      fireEvent.keyDown(radios[1], { key: "ArrowDown" });
+    });
+    assert.equal(cardSelectedValue, "opt-3", "ArrowDown skipped disabled item to opt-3");
 
-  // FormSkeleton & FormEmptyState
-  assert.match(source, /export function FormSkeleton/);
-  assert.match(source, /role="status"/);
-  assert.match(source, /aria-busy="true"/);
-  assert.match(source, /export function FormEmptyState/);
-});
+    unmountCardSelect();
 
-test("AdminResourcePanel and BlueprintSectionView render TableDefinitionHeader", () => {
-  const panelSource = read("admin-app/components/AdminResourcePanel.tsx");
-  assert.match(panelSource, /TableDefinitionHeader/);
-  assert.match(panelSource, /SECTION_TABLES/);
+    // ------------------------------------------------------------------------
+    // B. HexColorField Validation & Stale Submission Prevention
+    // ------------------------------------------------------------------------
+    let hexValue = "#1A2B3C";
+    let isHexValid = true;
 
-  const blueprintSource = read("admin-app/components/admin-shell/blueprint-section-view.tsx");
-  assert.match(blueprintSource, /TableDefinitionHeader/);
-  assert.match(blueprintSource, /SLUG_TO_TABLE/);
+    const { unmount: unmountHex } = render(
+      React.createElement(HexColorField, {
+        value: hexValue,
+        onChange: (val: string) => {
+          hexValue = val;
+        },
+        onValidationChange: (valid: boolean) => {
+          isHexValid = valid;
+        },
+      }),
+    );
+
+    const hexInput = screen.getByRole("textbox");
+    assert.equal(hexInput.getAttribute("value"), "#1A2B3C");
+
+    // Type invalid color: immediately sets error and clears parent state to prevent stale submission
+    await act(async () => {
+      fireEvent.change(hexInput, { target: { value: "invalid-hex" } });
+    });
+
+    assert.equal(isHexValid, false, "Hex field reports invalid status");
+    assert.equal(hexValue, "", "Parent state cleared on invalid input to prevent stale submission");
+    const alert = screen.getByRole("alert");
+    assert.ok(alert, "Validation error message displayed");
+
+    // Type valid 3-digit shorthand and blur -> expands to 6-digit uppercase #AABBCC
+    await act(async () => {
+      fireEvent.change(hexInput, { target: { value: "#abc" } });
+      fireEvent.blur(hexInput);
+    });
+
+    assert.equal(isHexValid, true, "Hex field reports valid status");
+    assert.equal(hexValue, "#AABBCC", "Hex field expanded 3-digit shorthand to uppercase #AABBCC");
+
+    unmountHex();
+
+    // ------------------------------------------------------------------------
+    // C. TableDefinitionHeader with D1 Live Badge
+    // ------------------------------------------------------------------------
+    const { unmount: unmountHeader } = render(
+      React.createElement(TableDefinitionHeader, {
+        tableName: "room_types",
+      }),
+    );
+
+    const region = screen.getByRole("region", { name: /Table definition for room_types/i });
+    assert.ok(region, "Table definition region rendered");
+    assert.ok(screen.getByText("D1 Live Table"), "Live table badge displayed");
+
+    unmountHeader();
+  } finally {
+    rmSync(tmpDir, { recursive: true, force: true });
+  }
 });

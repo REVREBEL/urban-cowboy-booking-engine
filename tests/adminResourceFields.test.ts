@@ -87,6 +87,29 @@ test("recovery accepts snake_case cart rows without exposing an opaque label", (
   assert.equal(fields.Cart, "cart-9");
   assert.equal(fields.Created, "2026-11-23T00:00:00Z");
   assert.notEqual(recordLabel(rows[0], config), "Record");
+  // COW-145: Foreign keys (like cart_id) must NEVER become primary titles; returns "Name unavailable"
+  assert.equal(recordLabel(rows[0], config), "Name unavailable");
+
+  const namedRow = recordsFromResponse(
+    { items: [{ id: "r1", cart_id: "cart-9", guest_name: "Jane Doe" }] },
+    config,
+  )[0];
+  assert.equal(recordLabel(namedRow, config), "Jane Doe");
+});
+
+test("rates with only foreign mews id falls back to Name unavailable", () => {
+  const config = section("rates");
+  const rowWithoutName = recordsFromResponse(
+    { items: [{ id: "rate-1", rateProductId: "mews-prod-99" }] },
+    config,
+  )[0];
+  assert.equal(recordLabel(rowWithoutName, config), "Name unavailable");
+
+  const rowWithName = recordsFromResponse(
+    { items: [{ id: "rate-1", name: "Cowboy Summer Special", rateProductId: "mews-prod-99" }] },
+    config,
+  )[0];
+  assert.equal(recordLabel(rowWithName, config), "Cowboy Summer Special");
 });
 
 test("field labels and keys stay unique for snake_case and camelCase responses", () => {

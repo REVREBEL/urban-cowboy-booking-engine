@@ -13,6 +13,11 @@ export interface HexColorFieldProps
   extends Omit<React.InputHTMLAttributes<HTMLInputElement>, "onChange"> {
   readonly value?: string;
   readonly onChange?: (normalizedValue: string) => void;
+  /**
+   * Notifies parent/form whether the current field value is valid or in error,
+   * enabling submit blocking when visible input is invalid.
+   */
+  readonly onValidationChange?: (isValid: boolean, error: string | null) => void;
   readonly label?: string;
   readonly error?: string | null;
   readonly helperText?: string;
@@ -26,7 +31,8 @@ export interface HexColorFieldProps
  * Implements architectural decision D03:
  * "Normalize trim + uppercase #RRGGBB before writes; DDL already enforces uppercase."
  *
- * Enforces uppercase HEX format, provides live swatch preview, and displays field errors.
+ * Enforces uppercase 6-digit HEX format, provides live swatch preview, displays field errors,
+ * maintains separate editable text while typing, and prevents stale valid submissions when input is invalid.
  */
 export const HexColorField = React.forwardRef<HTMLInputElement, HexColorFieldProps>(
   (
@@ -34,6 +40,7 @@ export const HexColorField = React.forwardRef<HTMLInputElement, HexColorFieldPro
       className,
       value = "",
       onChange,
+      onValidationChange,
       label,
       error: externalError,
       helperText,
@@ -49,10 +56,18 @@ export const HexColorField = React.forwardRef<HTMLInputElement, HexColorFieldPro
 
     const [localValue, setLocalValue] = React.useState(value);
     const [localError, setLocalError] = React.useState<string | null>(null);
+    const isFocusedRef = React.useRef(false);
 
+    // Sync from parent only when not actively typing/focused
     React.useEffect(() => {
-      setLocalValue(value);
+      if (!isFocusedRef.current) {
+        setLocalValue(value);
+      }
     }, [value]);
+
+    const handleFocus = () => {
+      isFocusedRef.current = true;
+    };
 
     const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
       const raw = e.target.value;
@@ -60,9 +75,13 @@ export const HexColorField = React.forwardRef<HTMLInputElement, HexColorFieldPro
 
       if (!raw.trim()) {
         if (required) {
-          setLocalError("Color hex code is required.");
+          const err = "Color hex code is required.";
+          setLocalError(err);
+          onValidationChange?.(false, err);
+          onChange?.("");
         } else {
           setLocalError(null);
+          onValidationChange?.(true, null);
           onChange?.("");
         }
         return;
@@ -71,15 +90,36 @@ export const HexColorField = React.forwardRef<HTMLInputElement, HexColorFieldPro
       const res = validateHexColor(raw);
       if (res.isValid && res.normalized) {
         setLocalError(null);
-        onChange?.(res.normalized);
+        onValidationChange?.(true, null);
+        // Do not prematurely re-format/expand 3-digit shorthand while typing
+        // Only update parent if it is a complete 6-digit hex code
+        if (raw.trim().length === 7) {
+          onChange?.(res.normalized);
+        }
       } else {
-        setLocalError(res.error ?? "Invalid hex code");
+        const err = res.error ?? "Invalid hex code";
+        setLocalError(err);
+        onValidationChange?.(false, err);
+        // Invalidate parent state so stale previous valid color is not submitted
+        onChange?.("");
       }
     };
 
-    const handleBlur = () => {
+    const handleBlur = (e: React.FocusEvent<HTMLInputElement>) => {
+      isFocusedRef.current = false;
+      props.onBlur?.(e);
+
       if (!localValue.trim()) {
-        if (required) setLocalError("Color hex code is required.");
+        if (required) {
+          const err = "Color hex code is required.";
+          setLocalError(err);
+          onValidationChange?.(false, err);
+          onChange?.("");
+        } else {
+          setLocalError(null);
+          onValidationChange?.(true, null);
+          onChange?.("");
+        }
         return;
       }
 
@@ -87,11 +127,16 @@ export const HexColorField = React.forwardRef<HTMLInputElement, HexColorFieldPro
         const normalized = normalizeUppercaseHex(localValue);
         setLocalValue(normalized);
         setLocalError(null);
+        onValidationChange?.(true, null);
         onChange?.(normalized);
       } catch (err) {
-        setLocalError(
-          err instanceof Error ? err.message : "Invalid hex color format (e.g. #FFFFFF).",
-        );
+        const message =
+          err instanceof Error
+            ? err.message
+            : "Invalid hex color format (e.g. #FFFFFF).";
+        setLocalError(message);
+        onValidationChange?.(false, message);
+        onChange?.("");
       }
     };
 
@@ -122,6 +167,7 @@ export const HexColorField = React.forwardRef<HTMLInputElement, HexColorFieldPro
         <div className="relative flex items-center">
           <div
             aria-hidden="true"
+            data-testid="hex-swatch"
             className="absolute left-2.5 h-4 w-4 rounded border border-border shadow-2xs transition-colors"
             style={{ backgroundColor: swatchBackground }}
           />
@@ -132,10 +178,11 @@ export const HexColorField = React.forwardRef<HTMLInputElement, HexColorFieldPro
             type="text"
             value={localValue}
             onChange={handleChange}
+            onFocus={handleFocus}
             onBlur={handleBlur}
             disabled={disabled}
             placeholder="#FFFFFF"
-            maxLength={9}
+            maxLength={7}
             aria-invalid={Boolean(displayError) ? "true" : undefined}
             aria-describedby={
               displayError ? `${id}-error` : helperText ? `${id}-helper` : undefined

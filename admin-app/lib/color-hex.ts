@@ -4,7 +4,8 @@
  * Implements architectural decision D03 from docs/admin-blueprint/v2.9/schema-decisions.md:
  * "Normalize trim + uppercase #RRGGBB before writes; DDL already enforces uppercase."
  *
- * Enforces uppercase #RRGGBB (or #RRGGBBAA) hex format before persistence.
+ * Enforces strict uppercase six-digit #RRGGBB hex format before persistence.
+ * Rejects 8-digit alpha hex values (#RRGGBBAA) per the storage contract.
  */
 
 export class InvalidHexColorError extends Error {
@@ -21,24 +22,35 @@ export class InvalidHexColorError extends Error {
 }
 
 /**
- * Regex for valid 3, 6, or 8-digit hex colors with leading #.
+ * Regex for 6-digit hex color with leading #.
  */
-const HEX_COLOR_REGEX = /^#([0-9A-Fa-f]{3}|[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$/;
+const HEX_6_REGEX = /^#([0-9A-Fa-f]{6})$/;
 
 /**
- * Checks whether a given value is a valid hex color string.
+ * Regex for 3-digit shorthand hex color with leading #.
+ */
+const HEX_3_REGEX = /^#([0-9A-Fa-f]{3})$/;
+
+/**
+ * Regex matching unsupported 8-digit alpha hex.
+ */
+const HEX_8_ALPHA_REGEX = /^#([0-9A-Fa-f]{8})$/;
+
+/**
+ * Checks whether a given value is a valid 6-digit (or 3-digit expandable) hex color string.
+ * Alpha hex (#RRGGBBAA) is explicitly rejected per D03.
  */
 export function isValidHex(value: unknown): value is string {
   if (typeof value !== "string") return false;
   const trimmed = value.trim();
-  return HEX_COLOR_REGEX.test(trimmed);
+  return HEX_6_REGEX.test(trimmed) || HEX_3_REGEX.test(trimmed);
 }
 
 /**
- * Normalizes any valid hex color string into trimmed uppercase #RRGGBB (or #RRGGBBAA).
- * Expands 3-digit shorthand (#rgb -> #RRGGBB).
+ * Normalizes a hex color string into trimmed uppercase #RRGGBB.
+ * Expands 3-digit shorthand (#RGB -> #RRGGBB).
  *
- * @throws {InvalidHexColorError} if value is not a valid hex string
+ * @throws {InvalidHexColorError} if value is not a valid 6-digit hex string or has alpha
  */
 export function normalizeUppercaseHex(value: unknown): string {
   if (typeof value !== "string") {
@@ -50,31 +62,35 @@ export function normalizeUppercaseHex(value: unknown): string {
     throw new InvalidHexColorError(value, "Hex color value cannot be empty.");
   }
 
-  const match = trimmed.match(HEX_COLOR_REGEX);
-  if (!match) {
+  if (HEX_8_ALPHA_REGEX.test(trimmed)) {
     throw new InvalidHexColorError(
       value,
-      `Invalid hex color "${trimmed}". Expected #RRGGBB (or #RGB / #RRGGBBAA).`,
+      `Alpha hex colors ("${trimmed}") are rejected by the storage contract. Expected 6-digit #RRGGBB format.`,
     );
   }
 
-  const hexDigits = match[1];
-
-  // Expand 3-digit shorthand #RGB -> #RRGGBB
-  if (hexDigits.length === 3) {
-    const r = hexDigits[0];
-    const g = hexDigits[1];
-    const b = hexDigits[2];
+  const match3 = trimmed.match(HEX_3_REGEX);
+  if (match3) {
+    const r = match3[1][0];
+    const g = match3[1][1];
+    const b = match3[1][2];
     return `#${r}${r}${g}${g}${b}${b}`.toUpperCase();
   }
 
-  // 6-digit #RRGGBB or 8-digit #RRGGBBAA
-  return `#${hexDigits}`.toUpperCase();
+  const match6 = trimmed.match(HEX_6_REGEX);
+  if (match6) {
+    return `#${match6[1]}`.toUpperCase();
+  }
+
+  throw new InvalidHexColorError(
+    value,
+    `Invalid hex color "${trimmed}". Expected 6-digit #RRGGBB format (e.g. #FFFFFF).`,
+  );
 }
 
 /**
  * Strict enforcement function to be run before database persistence or API submission.
- * Throws InvalidHexColorError if the value cannot be normalized to valid uppercase HEX.
+ * Throws InvalidHexColorError if the value cannot be normalized to valid uppercase 6-digit #RRGGBB.
  */
 export function enforceUppercaseHex(value: unknown, fieldName?: string): string {
   try {
@@ -98,38 +114,36 @@ export interface HexValidationResult {
 
 /**
  * Safe validator suitable for form input validation and field error generation.
- * Returns isValid, normalized uppercase value (if valid), and user-friendly error message.
+ * Rejects 8-digit alpha hex and malformed formats with actionable error messages.
  */
 export function validateHexColor(value: unknown, fieldName?: string): HexValidationResult {
-  const prefix = fieldName ? `"${fieldName}" ` : "";
-  if (typeof value !== "string") {
+  if (typeof value !== "string" || !value.trim()) {
     return {
       isValid: false,
-      error: `${prefix}Color must be a text value in #RRGGBB format.`,
+      error: fieldName ? `"${fieldName}" is required.` : "Hex color is required.",
     };
   }
 
   const trimmed = value.trim();
-  if (!trimmed) {
+
+  if (HEX_8_ALPHA_REGEX.test(trimmed)) {
     return {
       isValid: false,
-      error: `${prefix}Color hex code is required.`,
+      error: "Alpha hex colors (#RRGGBBAA) are not supported. Please use 6-digit #RRGGBB.",
     };
   }
 
-  try {
-    const normalized = normalizeUppercaseHex(trimmed);
-    return {
-      isValid: true,
-      normalized,
-    };
-  } catch (err) {
+  if (!isValidHex(trimmed)) {
     return {
       isValid: false,
-      error:
-        err instanceof InvalidHexColorError
-          ? `${prefix}${err.message}`
-          : `${prefix}Invalid hex color code. Expected format #RRGGBB.`,
+      error: fieldName
+        ? `"${fieldName}" must be a valid 6-digit HEX color starting with "#" (e.g. #2C2C2C).`
+        : 'Must be a valid 6-digit HEX color starting with "#" (e.g. #2C2C2C).',
     };
   }
+
+  return {
+    isValid: true,
+    normalized: normalizeUppercaseHex(trimmed),
+  };
 }

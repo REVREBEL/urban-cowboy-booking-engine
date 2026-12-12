@@ -36,7 +36,7 @@ import { TableDefinitionHeader } from "../ui/schema-help.tsx";
 
 const SLUG_TO_TABLE: Record<string, string> = {
   locations: "locations",
-  "room-types": "rooms",
+  "room-types": "room_types",
   rooms: "rooms",
   amenities: "amenities_features",
   highlights: "amenities_features",
@@ -53,8 +53,14 @@ const SLUG_TO_TABLE: Record<string, string> = {
   "bed-types": "ref_bed_types",
   "room-classes": "ref_room_classes",
   "review-sources": "ref_review_sources",
-  "guest-recovery": "guest_recovery_events",
-  "audit-log": "audit_log",
+  "guest-recovery": "recovery_campaigns",
+  recovery: "recovery_campaigns",
+  "booking-recovery": "recovery_campaigns",
+  "audit-log": "audit_logs",
+  "add-ons": "extras",
+  upgrades: "upgrades",
+  analytics: "analytics_daily",
+  policies: "policies",
 };
 
 interface SpecRecord {

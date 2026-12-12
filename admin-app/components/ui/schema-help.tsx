@@ -158,7 +158,19 @@ export function TableDefinitionHeader({
         </div>
 
         {showDetails && schema ? (
-          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+            {schema.isLiveTable !== undefined && (
+              <span
+                className={cn(
+                  "rounded px-1.5 py-0.5 text-[10px] font-medium tracking-wide",
+                  schema.isLiveTable
+                    ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+                    : "bg-amber-500/10 text-amber-600 dark:text-amber-400"
+                )}
+              >
+                {schema.isLiveTable ? "D1 Live Table" : "Blueprint Specification"}
+              </span>
+            )}
             <span className="flex items-center gap-1">
               <Layers className="h-3 w-3" aria-hidden="true" />
               {schema.columns.length} columns

@@ -14,12 +14,15 @@ export interface ResourceSectionConfig {
   /** Some endpoints wrap their payload (e.g. policy language). */
   unwrap?: string;
   fields: readonly ResourceField[];
+  /** Explicit candidates for human-readable primary title in preference order. */
+  primaryTitleCandidates?: readonly string[];
 }
 
 export const RESOURCE_SECTIONS: Readonly<Record<string, ResourceSectionConfig>> = {
   media: {
     path: "/api/admin/media",
     label: "media assets",
+    primaryTitleCandidates: ["filename", "altText", "title"],
     fields: [
       { key: "filename", label: "File" },
       { key: "sourceUrl", label: "Source URL" },
@@ -32,6 +35,7 @@ export const RESOURCE_SECTIONS: Readonly<Record<string, ResourceSectionConfig>> 
   rates: {
     path: "/api/content/offers",
     label: "rate offers",
+    primaryTitleCandidates: ["name", "headline", "title"],
     fields: [
       { key: "name", label: "Name" },
       { key: "headline", label: "Headline" },
@@ -44,6 +48,7 @@ export const RESOURCE_SECTIONS: Readonly<Record<string, ResourceSectionConfig>> 
     path: "/api/content/policy-language",
     label: "policy language",
     unwrap: "language",
+    primaryTitleCandidates: ["refundableLanguage", "name", "title"],
     fields: [
       { key: "refundableLanguage", label: "Refundable" },
       { key: "refundableLanguageSubTitle", label: "Refundable detail" },
@@ -60,6 +65,7 @@ export const RESOURCE_SECTIONS: Readonly<Record<string, ResourceSectionConfig>> 
   "add-ons": {
     path: "/api/d1/add-ons",
     label: "add-ons",
+    primaryTitleCandidates: ["name", "itemName", "title"],
     fields: [
       { key: "name", label: "Name" },
       { key: "description", label: "Description" },
@@ -71,6 +77,7 @@ export const RESOURCE_SECTIONS: Readonly<Record<string, ResourceSectionConfig>> 
   upgrades: {
     path: "/api/content/upgrades",
     label: "upgrades",
+    primaryTitleCandidates: ["name", "title"],
     fields: [
       { key: "name", label: "Name" },
       { key: "description", label: "Description" },
@@ -81,6 +88,7 @@ export const RESOURCE_SECTIONS: Readonly<Record<string, ResourceSectionConfig>> 
   recovery: {
     path: "/api/recovery",
     label: "recovery records",
+    primaryTitleCandidates: ["guest_name", "email", "recovery_code", "title"],
     fields: [
       // One canonical key per semantic field: displayFields falls back between
       // snake_case and camelCase, so listing both would duplicate the label.
@@ -93,11 +101,43 @@ export const RESOURCE_SECTIONS: Readonly<Record<string, ResourceSectionConfig>> 
   analytics: {
     path: "/api/analytics/summary",
     label: "analytics",
+    primaryTitleCandidates: ["metric", "title"],
     fields: [
       { key: "day", label: "Day" },
       { key: "metric", label: "Metric" },
       { key: "value", label: "Value" },
       { key: "tenant_id", label: "Tenant" },
+    ],
+  },
+  locations: {
+    path: "/api/d1/locations",
+    label: "locations",
+    primaryTitleCandidates: ["name", "code", "slug"],
+    fields: [
+      { key: "name", label: "Name" },
+      { key: "code", label: "Code" },
+      { key: "slug", label: "Slug" },
+      { key: "id", label: "ID" },
+    ],
+  },
+  rooms: {
+    path: "/api/d1/rooms",
+    label: "rooms",
+    primaryTitleCandidates: ["name"],
+    fields: [
+      { key: "name", label: "Name" },
+      { key: "room_type_id", label: "Room Type" },
+      { key: "id", label: "ID" },
+    ],
+  },
+  outlets: {
+    path: "/api/d1/outlets",
+    label: "outlets",
+    primaryTitleCandidates: ["name", "slug"],
+    fields: [
+      { key: "name", label: "Name" },
+      { key: "slug", label: "Slug" },
+      { key: "id", label: "ID" },
     ],
   },
 };
@@ -152,14 +192,42 @@ export function displayFields(record: RecordValue, config: ResourceSectionConfig
 }
 
 export function recordLabel(record: RecordValue, config: ResourceSectionConfig): string {
+  // Check explicit descriptive candidates first if defined
+  if (config.primaryTitleCandidates && config.primaryTitleCandidates.length > 0) {
+    for (const key of config.primaryTitleCandidates) {
+      const raw =
+        record[key] ??
+        record[camelToSnake(key)] ??
+        record[snakeToCamel(key)];
+      if (typeof raw === "string" && raw.trim()) {
+        return raw.trim();
+      }
+      if (typeof raw === "number") {
+        return String(raw);
+      }
+    }
+    // Explicit candidates exist but none had a valid descriptive title.
+    // Strictly return "Name unavailable" rather than promoting foreign keys or IDs.
+    return "Name unavailable";
+  }
+
+  // Fallback for sections without explicit candidates: find first non-id/uuid/foreign-key field
   const fields = displayFields(record, config);
-  // Avoid using raw ID as primary label if any descriptive field exists
-  const descriptive = fields.find(
-    (f) =>
-      f.label.toLowerCase() !== "id" &&
-      f.label.toLowerCase() !== "uuid" &&
-      f.label.toLowerCase() !== "raw id",
-  );
+  const descriptive = fields.find((f) => {
+    const l = f.label.toLowerCase();
+    const isIdOrKey =
+      l === "id" ||
+      l === "uuid" ||
+      l === "raw id" ||
+      l.endsWith(" id") ||
+      l.endsWith("_id") ||
+      l === "cart" ||
+      l === "mews rate" ||
+      l === "mews product" ||
+      l === "tenant";
+    return !isIdOrKey && f.value && f.value.trim();
+  });
+
   if (descriptive && descriptive.value && descriptive.value.trim()) {
     return descriptive.value;
   }

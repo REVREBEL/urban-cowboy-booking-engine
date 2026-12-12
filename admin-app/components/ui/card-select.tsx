@@ -35,13 +35,15 @@ export interface CardSelectProps {
 }
 
 /**
- * Responsive Card Selection component ensuring human-readable labels.
+ * Responsive Card Selection component ensuring human-readable labels and accessible keyboard navigation.
  *
  * Implements COW-145 and D07:
  * - Card title is strictly human-readable or "Name unavailable".
  * - Raw database IDs are NEVER primary card headers.
  * - Unresolved items display "Name unavailable" with raw ID in secondary metadata badge.
+ * - Legacy unresolved references remain viewable if already selected, but are prevented from new selection.
  * - Retains raw ID internally as the selected value.
+ * - Accessible radio group semantics with roving tabIndex and arrow-key navigation.
  */
 export function CardSelect({
   name,
@@ -59,6 +61,7 @@ export function CardSelect({
 }: CardSelectProps) {
   const groupId = React.useId();
   const hasError = Boolean(error);
+  const cardRefs = React.useRef<(HTMLDivElement | null)[]>([]);
 
   const resolvedCards = React.useMemo(() => {
     return options.map((opt) => {
@@ -85,6 +88,11 @@ export function CardSelect({
         customDictionary,
       });
 
+      // Per D07: Unresolved references remain viewable for reconciliation,
+      // but cannot be newly selected for writes.
+      const isPreselected = value === rawId;
+      const itemDisabled = isDisabled || (resolved.isUnavailable && !isPreselected);
+
       return {
         id: rawId,
         title: resolved.label,
@@ -93,11 +101,97 @@ export function CardSelect({
           ? `Raw key: ${rawId}`
           : explicitBadge,
         isUnavailable: resolved.isUnavailable,
-        disabled: isDisabled,
+        disabled: itemDisabled,
         metadata: { ...resolved.metadata, ...extraMetadata },
       };
     });
-  }, [options, domain, customDictionary]);
+  }, [options, domain, customDictionary, value]);
+
+  // Indices of all enabled options
+  const enabledIndices = React.useMemo(() => {
+    return resolvedCards
+      .map((card, idx) => (!disabled && !card.disabled ? idx : -1))
+      .filter((idx) => idx !== -1);
+  }, [resolvedCards, disabled]);
+
+  // Selected index if enabled
+  const selectedIndex = React.useMemo(() => {
+    return resolvedCards.findIndex(
+      (card) => card.id === value && !disabled && !card.disabled,
+    );
+  }, [resolvedCards, value, disabled]);
+
+  // Roving tabIndex target: selected option if enabled, else first enabled option, else -1
+  const activeTabIndex =
+    selectedIndex !== -1
+      ? selectedIndex
+      : (enabledIndices[0] ?? -1);
+
+  const focusAndSelectIndex = (targetIdx: number) => {
+    const targetCard = resolvedCards[targetIdx];
+    if (targetCard && !disabled && !targetCard.disabled) {
+      onChange?.(targetCard.id);
+      cardRefs.current[targetIdx]?.focus();
+    }
+  };
+
+  const handleKeyDown = (
+    e: React.KeyboardEvent<HTMLDivElement>,
+    currentIndex: number,
+  ) => {
+    if (disabled || enabledIndices.length === 0) return;
+
+    const currentPosInEnabled = enabledIndices.indexOf(currentIndex);
+
+    switch (e.key) {
+      case "ArrowDown":
+      case "ArrowRight": {
+        e.preventDefault();
+        const nextPos =
+          currentPosInEnabled === -1 || currentPosInEnabled === enabledIndices.length - 1
+            ? 0
+            : currentPosInEnabled + 1;
+        focusAndSelectIndex(enabledIndices[nextPos]);
+        break;
+      }
+
+      case "ArrowUp":
+      case "ArrowLeft": {
+        e.preventDefault();
+        const prevPos =
+          currentPosInEnabled <= 0
+            ? enabledIndices.length - 1
+            : currentPosInEnabled - 1;
+        focusAndSelectIndex(enabledIndices[prevPos]);
+        break;
+      }
+
+      case "Home": {
+        e.preventDefault();
+        focusAndSelectIndex(enabledIndices[0]);
+        break;
+      }
+
+      case "End": {
+        e.preventDefault();
+        focusAndSelectIndex(enabledIndices[enabledIndices.length - 1]);
+        break;
+      }
+
+      case " ":
+      case "Enter": {
+        e.preventDefault();
+        const targetCard = resolvedCards[currentIndex];
+        if (targetCard && !disabled && !targetCard.disabled) {
+          onChange?.(targetCard.id);
+        }
+        break;
+      }
+
+      default:
+        break;
+    }
+  };
 
   if (isLoading) {
     return (
@@ -145,36 +239,36 @@ export function CardSelect({
         }
         className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3"
       >
-        {resolvedCards.map((card) => {
+        {resolvedCards.map((card, index) => {
           const isSelected = value === card.id;
           const isItemDisabled = disabled || card.disabled;
+          // Roving tabindex: exactly one item has tabIndex=0 when options exist
+          const tabIndex = isItemDisabled ? -1 : index === activeTabIndex ? 0 : -1;
 
           return (
             <div
               key={card.id}
+              ref={(el) => {
+                cardRefs.current[index] = el;
+              }}
               role="radio"
               aria-checked={isSelected}
               aria-disabled={isItemDisabled ? "true" : undefined}
-              tabIndex={isItemDisabled ? -1 : isSelected ? 0 : -1}
+              tabIndex={tabIndex}
               onClick={() => {
                 if (!isItemDisabled && onChange) {
                   onChange(card.id);
                 }
               }}
-              onKeyDown={(e) => {
-                if ((e.key === " " || e.key === "Enter") && !isItemDisabled && onChange) {
-                  e.preventDefault();
-                  onChange(card.id);
-                }
-              }}
+              onKeyDown={(e) => handleKeyDown(e, index)}
               className={cn(
-                "group relative flex flex-col justify-between rounded-lg border p-3.5 text-left transition-all outline-none",
+                "group relative flex flex-col justify-between rounded-lg border p-3.5 text-left transition-all outline-none cursor-pointer",
                 "hover:border-foreground/40 hover:bg-muted/10",
                 "focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1",
                 isSelected
                   ? "border-primary bg-primary/5 shadow-xs"
                   : "border-border bg-card",
-                isItemDisabled && "pointer-events-none opacity-50",
+                isItemDisabled && "cursor-not-allowed opacity-50 hover:border-border hover:bg-card",
                 card.isUnavailable && "border-dashed border-amber-500/40 bg-amber-500/5",
               )}
             >
@@ -220,7 +314,14 @@ export function CardSelect({
 
               {card.badge ? (
                 <div className="mt-3 flex items-center gap-1">
-                  <span className="rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
+                  <span
+                    className={cn(
+                      "rounded px-1.5 py-0.5 font-mono text-[10px]",
+                      card.isUnavailable
+                        ? "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300"
+                        : "bg-muted text-muted-foreground",
+                    )}
+                  >
                     {card.badge}
                   </span>
                 </div>
