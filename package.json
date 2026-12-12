@@ -135,5 +135,5 @@
     "@svgr/cli": "8.1.0",
     "fumadocs-core": "catalog:"
   },
-  "packageManager": "pnpm@10.34.1"
+  "packageManager": "pnpm@10.34.9"
 }
