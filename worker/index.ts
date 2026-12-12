@@ -39,6 +39,8 @@ import {
 import { eventOccurrences, eventPreview, eventVenues } from "./events.ts";
 import { adminSiteSettingsRead, siteSettingsRead } from "./property-settings.ts";
 import { listAppSettings, saveAppSetting } from "./app-settings.ts";
+import { engineOptionEnabled, listEngineOptions, saveEngineOption } from "./engine-options.ts";
+import { CONFIGURABLE_RATE_CARDS_KEY } from "../src/shared/engine-options.ts";
 import { createIcon, iconDuplicatePreview, listIcons, serveIcon,
   createAmenityFeature, setFeatureIcon, updateFeatureScope, updateIconScope } from "./icon-registry.ts";
 import { dashboardPageRequest, isAdminPageRoute } from "./admin-pages.ts";
@@ -113,6 +115,11 @@ async function handleRequest(request: Request, env: Env, ctx: ExecutionContext):
     }
     if (url.pathname.match(/^\/api\/content\/rate-cards\/?$/)) {
       if (request.method !== "GET") return json({ error: "not_found" }, 404);
+      // COW-146: the tenant-global flag gates configurable card presentation.
+      // Source records are retained; a disabled flag returns the standard path.
+      const tenantId = env.TENANT_ID?.trim() || "urban-cowboy";
+      const enabled = await engineOptionEnabled(env.DB, tenantId, CONFIGURABLE_RATE_CARDS_KEY);
+      if (!enabled) return json({ cards: [] }, 200);
       return rateCards({ env });
     }
     if (url.pathname.match(/^\/api\/content\/add-ons\/?$/)) {
@@ -164,6 +171,12 @@ async function handleRequest(request: Request, env: Env, ctx: ExecutionContext):
       if (request.method === "GET") return listIcons({request,env});
       if (request.method === "POST") return createIcon({request,env});
       return json({error:"not_found"},404);
+    }
+    // COW-146 — Engine Options: definition-driven typed overrides.
+    if (url.pathname.match(/^\/api\/admin\/engine-options\/?$/)) {
+      if (request.method === "GET") return listEngineOptions({ request, env });
+      if (request.method === "PATCH") return saveEngineOption({ request, env });
+      return json({ error: "not_found" }, 404);
     }
     // New Admin Portal registry; existing site-settings JSON stays live until cutover.
     const registryItem = url.pathname.match(/^\/api\/admin\/app-settings\/([^/]+)\/?$/);

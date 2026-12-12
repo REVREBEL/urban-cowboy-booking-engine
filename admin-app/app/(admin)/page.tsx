@@ -4,7 +4,8 @@ import {
   ArrowRight,
   ExternalLink,
 } from "lucide-react";
-import { BLUEPRINT_GROUPS, BLUEPRINT_PAGES } from "../../lib/blueprint-nav.ts";
+import { BLUEPRINT_GROUPS } from "../../lib/blueprint-nav.ts";
+import { DeliveredActiveCount } from "../../lib/use-engine-options.ts";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "../../components/ui/card.tsx";
 import { Button } from "../../components/ui/button.tsx";
 import { getAdminRuntimeConfig } from "../../lib/env.ts";
@@ -13,7 +14,6 @@ export const dynamic = "force-dynamic";
 
 export default function AdminHome() {
   const config = getAdminRuntimeConfig();
-  const deliveredPages = BLUEPRINT_PAGES.filter((p) => p.isDelivered);
 
   return (
     <section className="flex flex-col gap-8">
@@ -73,7 +73,7 @@ export default function AdminHome() {
           <CardHeader className="pb-2">
             <CardDescription className="text-xs">Delivered Live Panels</CardDescription>
             <CardTitle className="text-2xl font-bold text-emerald-600 dark:text-emerald-400">
-              {deliveredPages.length} Active
+              <DeliveredActiveCount /> Active
             </CardTitle>
           </CardHeader>
           <CardContent className="text-xs text-muted-foreground">
