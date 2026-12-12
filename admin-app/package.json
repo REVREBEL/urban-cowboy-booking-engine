@@ -23,7 +23,7 @@
     "react-dom": "catalog:",
     "react-server-dom-webpack": "catalog:",
     "tailwind-merge": "^3.7.3",
-    "vinext": "1.4.6"
+    "vinext": "1.4.7"
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "2.0.0-rc.4",
