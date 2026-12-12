@@ -39,8 +39,7 @@ import {
 import { eventOccurrences, eventPreview, eventVenues } from "./events.ts";
 import { adminSiteSettingsRead, siteSettingsRead } from "./property-settings.ts";
 import { listAppSettings, saveAppSetting } from "./app-settings.ts";
-import { engineOptionEnabled, listEngineOptions, saveEngineOption } from "./engine-options.ts";
-import { CONFIGURABLE_RATE_CARDS_KEY } from "../src/shared/engine-options.ts";
+import { engineOptionFlagsResponse, listEngineOptions, saveEngineOption } from "./engine-options.ts";
 import { createIcon, iconDuplicatePreview, listIcons, serveIcon,
   createAmenityFeature, setFeatureIcon, updateFeatureScope, updateIconScope } from "./icon-registry.ts";
 import { dashboardPageRequest, isAdminPageRoute } from "./admin-pages.ts";
@@ -115,11 +114,9 @@ async function handleRequest(request: Request, env: Env, ctx: ExecutionContext):
     }
     if (url.pathname.match(/^\/api\/content\/rate-cards\/?$/)) {
       if (request.method !== "GET") return json({ error: "not_found" }, 404);
-      // COW-146: the tenant-global flag gates configurable card presentation.
-      // Source records are retained; a disabled flag returns the standard path.
-      const tenantId = env.TENANT_ID?.trim() || "urban-cowboy";
-      const enabled = await engineOptionEnabled(env.DB, tenantId, CONFIGURABLE_RATE_CARDS_KEY);
-      if (!enabled) return json({ cards: [] }, 200);
+      // COW-146: the published Webflow presentation stays authoritative until a
+      // D1 replacement is explicitly enabled and verified. The flag gates admin
+      // configuration surfaces, not existing guest-facing artwork or presets.
       return rateCards({ env });
     }
     if (url.pathname.match(/^\/api\/content\/add-ons\/?$/)) {
@@ -171,6 +168,11 @@ async function handleRequest(request: Request, env: Env, ctx: ExecutionContext):
       if (request.method === "GET") return listIcons({request,env});
       if (request.method === "POST") return createIcon({request,env});
       return json({error:"not_found"},404);
+    }
+    // COW-146 — read-only flag view for viewers and guest consumers (least privilege).
+    if (url.pathname.match(/^\/api\/engine-options\/flags\/?$/)) {
+      if (request.method !== "GET") return json({ error: "not_found" }, 404);
+      return engineOptionFlagsResponse(env);
     }
     // COW-146 — Engine Options: definition-driven typed overrides.
     if (url.pathname.match(/^\/api\/admin\/engine-options\/?$/)) {

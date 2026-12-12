@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import {
   Database,
   ExternalLink,
@@ -11,6 +12,7 @@ import {
   Info,
 } from "lucide-react";
 import type { BlueprintPage } from "../../lib/blueprint-nav.ts";
+import { useRateCardsFlag } from "../../lib/use-engine-options.ts";
 import { getNavIcon } from "./icons.tsx";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "../ui/tabs.tsx";
 import {
@@ -43,6 +45,9 @@ interface SpecRecord {
 }
 
 export function BlueprintSectionView({ page }: { page: BlueprintPage }) {
+  // COW-146 review: the flag hook runs unconditionally before any early
+  // return, keeping the guard below rules-of-hooks safe.
+  const { rateCardsEnabled } = useRateCardsFlag();
   const Icon = getNavIcon(page.iconName);
   const [activeTab, setActiveTab] = React.useState("overview");
   const [isDialogOpen, setIsDialogOpen] = React.useState(false);
@@ -108,8 +113,27 @@ export function BlueprintSectionView({ page }: { page: BlueprintPage }) {
 
   const isRateCardOrTheme = page.slug === "rate-cards" || page.slug === "themes";
 
+  // COW-146 review: direct routes to flag-gated pages are checked, not just
+  // sidebar links. The blueprint spec view stays readable for administrators,
+  // but is marked unavailable while the option is off.
+  const flagDisabled = page.featureFlag === "configurable-rate-cards" && !rateCardsEnabled;
+
   return (
     <div className="flex flex-col gap-6">
+      {flagDisabled && (
+        <section
+          role="status"
+          aria-label={`${page.label} availability`}
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-4 shadow-xs"
+        >
+          <p className="text-sm text-muted-foreground">
+            This feature is off. Enable Configurable Rate Cards in Engine Options.
+          </p>
+          <Button asChild variant="outline" size="sm">
+            <Link href="/settings">Open Engine Options</Link>
+          </Button>
+        </section>
+      )}
       {/* Blueprint Header */}
       <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-6 shadow-xs">
         <div className="flex flex-wrap items-center justify-between gap-3">

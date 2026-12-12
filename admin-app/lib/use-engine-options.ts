@@ -10,7 +10,10 @@
  * cards stay in their default (flag-off) state until the option is enabled.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CONFIGURABLE_RATE_CARDS_KEY } from "../../src/shared/engine-options.ts";
+import {
+  CONFIGURABLE_RATE_CARDS_KEY,
+  ENGINE_OPTIONS_CHANGE_EVENT,
+} from "../../src/shared/engine-options.ts";
 import { BLUEPRINT_PAGES } from "./blueprint-nav.ts";
 
 export type EngineOptionSource = "system" | "tenant" | "property";
@@ -160,7 +163,14 @@ export function useEngineOptions(): UseEngineOptionsResult {
 
   useEffect(() => {
     void load();
+    // COW-146 review: the admin panel is the only full resolver consumer, but
+    // it must still refresh when a panel elsewhere saves an override.
+    const handleEngineOptionsChanged = () => {
+      void load();
+    };
+    window.addEventListener(ENGINE_OPTIONS_CHANGE_EVENT, handleEngineOptionsChanged);
     return () => {
+      window.removeEventListener(ENGINE_OPTIONS_CHANGE_EVENT, handleEngineOptionsChanged);
       requestId.current += 1;
     };
   }, [load]);
@@ -172,16 +182,88 @@ export function useEngineOptions(): UseEngineOptionsResult {
   return { data, loading, error, reload };
 }
 
+export interface UseRateCardsFlagResult {
+  rateCardsEnabled: boolean;
+  loading: boolean;
+  error: string | null;
+  reload: () => void;
+}
+
+/**
+ * Viewer-safe read of the public GET /api/engine-options/flags endpoint,
+ * which needs no admin permission. Same contract as useEngineOptions: never
+ * caches (no-store), never throws on non-OK responses, ignores stale
+ * responses, degrades to the { rateCardsEnabled: false } fallback, and
+ * reloads on ENGINE_OPTIONS_CHANGE_EVENT. Navigation, the landing count, and
+ * direct route guards use this; the full admin resolver stays in
+ * useEngineOptions().
+ */
+export function useRateCardsFlag(): UseRateCardsFlagResult {
+  const [rateCardsEnabled, setRateCardsEnabled] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  // Stale responses are ignored: only the newest request may update state.
+  const requestId = useRef(0);
+
+  const load = useCallback(async () => {
+    const id = ++requestId.current;
+    setLoading(true);
+    setError(null);
+    try {
+      const response = await fetch("/api/engine-options/flags", {
+        headers: { accept: "application/json" },
+        credentials: "same-origin",
+        cache: "no-store",
+      });
+      if (id !== requestId.current) return;
+      if (!response.ok) {
+        setRateCardsEnabled(false);
+        setError(`Request failed with ${response.status}`);
+        return;
+      }
+      const payload: unknown = await response.json();
+      const record =
+        payload && typeof payload === "object" ? (payload as Record<string, unknown>) : {};
+      setRateCardsEnabled(record.rateCardsEnabled === true);
+    } catch (cause) {
+      if (id !== requestId.current) return;
+      setRateCardsEnabled(false);
+      setError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      if (id === requestId.current) setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+    // COW-146 review: flag consumers refresh when a panel saves an override.
+    const handleEngineOptionsChanged = () => {
+      void load();
+    };
+    window.addEventListener(ENGINE_OPTIONS_CHANGE_EVENT, handleEngineOptionsChanged);
+    return () => {
+      window.removeEventListener(ENGINE_OPTIONS_CHANGE_EVENT, handleEngineOptionsChanged);
+      requestId.current += 1;
+    };
+  }, [load]);
+
+  const reload = useCallback(() => {
+    void load();
+  }, [load]);
+
+  return { rateCardsEnabled, loading, error, reload };
+}
+
 /**
  * Landing-page helper (client component rendered inside the server page):
  * count of delivered blueprint panels, excluding any delivered page gated
- * behind the configurable-rate-cards flag while the flag is off. It lives in
- * this client file because app/(admin)/page.tsx must stay a server component
+ * behind the configurable-rate-cards flag while the flag is off. It reads the
+ * viewer-safe flags endpoint (no admin permission needed) and lives in this
+ * client file because app/(admin)/page.tsx must stay a server component
  * (it imports the server-only runtime config).
  */
 export function DeliveredActiveCount(): number {
-  const { data } = useEngineOptions();
-  const rateCardsEnabled = data?.rateCardsEnabled === true;
+  const { rateCardsEnabled } = useRateCardsFlag();
   return BLUEPRINT_PAGES.filter(
     (page) =>
       page.isDelivered &&

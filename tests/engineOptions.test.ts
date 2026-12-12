@@ -9,10 +9,13 @@ import {
 } from "../src/shared/engine-options.ts";
 import {
   engineOptionEnabled,
+  engineOptionFlagsResponse,
   engineOptionValue,
   listEngineOptions,
   saveEngineOption,
 } from "../worker/engine-options.ts";
+import { saveAppSetting } from "../worker/app-settings.ts";
+import { onRequestGet as rateCards } from "../worker/webflow/rate-cards.ts";
 
 const read = (file: string) => readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
 const TENANT = "urban-cowboy";
@@ -110,18 +113,28 @@ function view(body: any, key: string): any {
 }
 
 test("all nine v10 definitions resolve with exact keys, types, defaults and scope", async () => {
+  // Independent expectation: the checked-in v10 seed manifest, not the shared array.
+  const manifest = JSON.parse(read("seeds/reference-data-manifest.json"));
+  const seedEntry = manifest.reference_tables.find((entry: any) => entry.table === "sys_app_settings");
+  const expected = new Map<string, any>(
+    seedEntry.records.map((record: any) => [record.setting_key, record]),
+  );
+  assert.equal(expected.size, 9);
   const db = candidateDb();
   const body = await payload(db);
   assert.equal(body.definitions.length, 9);
   assert.deepEqual(
     body.definitions.map((definition: any) => definition.settingKey).sort(),
-    ENGINE_OPTION_DEFINITIONS.map((definition) => definition.settingKey).sort(),
+    [...expected.keys()].sort(),
   );
-  for (const definition of ENGINE_OPTION_DEFINITIONS) {
-    const actual = view(body, definition.settingKey);
-    assert.equal(actual.valueType, definition.valueType);
-    assert.equal(actual.isGlobal, definition.isGlobal);
-    assert.equal(actual.defaultValue, definition.defaultValue);
+  for (const [settingKey, record] of expected) {
+    const actual = view(body, settingKey);
+    assert.equal(actual.valueType, record.value_type, settingKey);
+    assert.equal(actual.isGlobal, record.is_global === 1, settingKey);
+    assert.equal(actual.defaultValue, JSON.parse(record.default_value), settingKey);
+    const contract = ENGINE_OPTION_DEFINITIONS.find((definition) => definition.settingKey === settingKey);
+    assert.ok(contract, `contract missing ${settingKey}`);
+    assert.equal(contract.defaultValue, JSON.parse(record.default_value), settingKey);
   }
   assert.equal(body.definitions.filter((definition: any) => definition.isGlobal).length, 5);
   assert.equal(body.definitions.filter((definition: any) => !definition.isGlobal).length, 4);
@@ -285,5 +298,88 @@ test("deployed eight-migration D1 falls back to embedded definitions and derived
   assert.equal(view(after, "booking.member_rates").properties[DENVER].source, "property");
   assert.equal(await engineOptionEnabled(d1(db), TENANT, CONFIGURABLE_RATE_CARDS_KEY), true);
   assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);
+  db.close();
+});
+
+test("disabled tenant setting gates properties and a property save preserves parent state", async () => {
+  const db = candidateDb();
+  db.prepare(`INSERT INTO app_settings(id,tenant_id,setting_key,value_type,value,enabled,is_global)
+    VALUES ('disabled-parent',?1,'booking.member_rates','boolean','true',0,0)`).run(TENANT);
+  const saved = await saveEngineOption(ctx(db, {
+    settingKey: "booking.member_rates", value: true, locationId: DENVER,
+  }), allow);
+  assert.equal(saved.status, 200);
+  const parent = db.prepare("SELECT value,enabled FROM app_settings WHERE id='disabled-parent'").get() as any;
+  assert.equal(parent.enabled, 0, "property save must not re-enable the tenant setting");
+  assert.equal(parent.value, "true", "property save must not rewrite the tenant value");
+  const body = await payload(db);
+  const memberRates = view(body, "booking.member_rates");
+  assert.equal(memberRates.tenant.enabled, false);
+  assert.equal(memberRates.properties[DENVER].source, "system");
+  assert.equal(memberRates.properties[DENVER].enabled, false);
+  assert.equal(await engineOptionEnabled(d1(db), TENANT, "booking.member_rates", DENVER), false);
+  db.close();
+});
+
+test("deployed assignment-only rows do not mask derived property values", async () => {
+  const db = deployedDb();
+  const saved = await saveEngineOption(ctx(db, {
+    settingKey: "booking.enable_demo_engine", value: true, locationId: DENVER,
+  }), allow);
+  assert.equal(saved.status, 200);
+  assert.ok(db.prepare("SELECT 1 FROM app_settings_locations WHERE tenant_id=? AND location_id=?").get(TENANT, DENVER));
+  const body = await payload(db);
+  assert.equal(view(body, "booking.enable_demo_engine").properties[DENVER].value, true);
+  assert.equal(view(body, "booking.enable_demo_engine").properties[DENVER].source, "property");
+  assert.equal(await engineOptionValue(d1(db), TENANT, "booking.enable_demo_engine", DENVER), true);
+  db.close();
+});
+
+test("viewer-safe flags endpoint and legacy rate-cards source work with the flag off and on", async () => {
+  const db = candidateDb();
+  const env: any = { TENANT_ID: TENANT, DB: d1(db) };
+  const flagCtx = { env } as any;
+  const off = await engineOptionFlagsResponse(env);
+  assert.deepEqual(await off.json(), { rateCardsEnabled: false });
+  const legacyOff = await rateCards(flagCtx);
+  assert.equal(legacyOff.status, 200);
+  assert.deepEqual(await legacyOff.json(), { cards: [] });
+
+  await saveEngineOption(ctx(db, { settingKey: CONFIGURABLE_RATE_CARDS_KEY, value: true }), allow);
+  const on = await engineOptionFlagsResponse(env);
+  assert.deepEqual(await on.json(), { rateCardsEnabled: true });
+  const legacyOn = await rateCards(flagCtx);
+  assert.equal(legacyOn.status, 200);
+  assert.deepEqual(await legacyOn.json(), { cards: [] }, "legacy guest presentation is unchanged");
+
+  const unavailable = await engineOptionFlagsResponse({ TENANT_ID: TENANT, DB: undefined } as any);
+  assert.deepEqual(await unavailable.json(), { rateCardsEnabled: false });
+  db.close();
+});
+
+test("disabling the flag preserves stored rate-card records", async () => {
+  const db = deployedDb();
+  db.exec("INSERT INTO rates(id,tenant_id,name) VALUES ('rate-a','urban-cowboy','Rate A')");
+  db.exec("INSERT INTO rate_card_configuration(tenant_id,rate_id) VALUES ('urban-cowboy','rate-a')");
+  const before = db.prepare("SELECT COUNT(*) AS n FROM rate_card_configuration").get()?.n;
+  await saveEngineOption(ctx(db, { settingKey: CONFIGURABLE_RATE_CARDS_KEY, value: true }), allow);
+  await saveEngineOption(ctx(db, { settingKey: CONFIGURABLE_RATE_CARDS_KEY, value: false }), allow);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM rate_card_configuration").get()?.n, before);
+  db.close();
+});
+
+test("generic settings registry cannot rewrite typed engine-option rows", async () => {
+  const db = candidateDb();
+  const body = {
+    settingKey: CONFIGURABLE_RATE_CARDS_KEY, groupName: "Rates", portalName: "Configurable Rate Cards",
+    description: null, valueType: "boolean", defaultValue: false, value: true,
+    enabled: true, isGlobal: true, targetTable: null, targetId: null, locationIds: [],
+  };
+  const request = new Request("https://example.test/api/admin/app-settings", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+  });
+  const result = await saveAppSetting({ request, env: { DB: d1(db) } } as any, null, allow);
+  assert.equal(result.status, 400);
+  assert.equal((await result.json() as any).error, "typed_engine_option_write_via_registry_forbidden");
   db.close();
 });

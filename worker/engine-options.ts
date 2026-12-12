@@ -108,13 +108,18 @@ function resolve(
   tenantRow: any | undefined,
   propertyRow: any | undefined,
 ): EngineOptionResolved {
-  if (propertyRow && propertyRow.enabled === 1 && propertyRow.value !== null && propertyRow.value !== undefined) {
+  // A disabled tenant setting gates the capability for every property.
+  if (tenantRow && tenantRow.enabled !== 1) {
+    return { value: definition.defaultValue, source: "system", configured: false, enabled: false };
+  }
+  // Assignment-only rows on deployed D1 have no value; prefer a derived value row.
+  if (propertyRow && propertyRow.value !== null && propertyRow.value !== undefined && propertyRow.enabled !== 0) {
     return { value: parseValue(propertyRow.value, definition.defaultValue), source: "property", configured: true, enabled: true };
   }
-  if (tenantRow && tenantRow.enabled === 1 && tenantRow.value !== null && tenantRow.value !== undefined) {
+  if (tenantRow && tenantRow.value !== null && tenantRow.value !== undefined) {
     return { value: parseValue(tenantRow.value, definition.defaultValue), source: "tenant", configured: true, enabled: true };
   }
-  return { value: definition.defaultValue, source: "system", configured: false, enabled: tenantRow ? tenantRow.enabled === 1 : true };
+  return { value: definition.defaultValue, source: "system", configured: false, enabled: true };
 }
 
 async function principalFor(ctx: EngineOptionsCtx, authorize: EngineOptionsAuthorize) {
@@ -162,7 +167,9 @@ export async function listEngineOptions(
     if (!definition.isGlobal) for (const location of locationsList) {
       const assigned = assignmentByKey.get(definition.settingKey)?.get(location.id);
       const derived = info.hasLocationValue ? undefined : settingsByKey.get(locationOverrideKey(definition.settingKey, location.id));
-      properties[location.id] = resolve(definition, tenantRow, assigned ?? derived);
+      // Deployed D1 assignments carry no value; the derived row is the override.
+      const propertyRow = assigned && "value" in assigned ? assigned : derived;
+      properties[location.id] = resolve(definition, tenantRow, propertyRow);
     }
     return { ...definition, tenant: resolve(definition, tenantRow, undefined), properties };
   });
@@ -170,7 +177,7 @@ export async function listEngineOptions(
   const payload: EngineOptionsPayload = {
     definitions: views,
     locations: locationsList,
-    rateCardsEnabled: rateCards?.tenant.value === true,
+    rateCardsEnabled: rateCards?.tenant.enabled === true && rateCards.tenant.value === true,
   };
   return respond(payload);
 }
@@ -206,35 +213,36 @@ export async function saveEngineOption(
     if (!owned) return respond({ error: "invalid_location" }, 400);
   }
   const valueJson = JSON.stringify(parsed.data.value);
-  const existing = await db.prepare("SELECT id,is_global,value FROM app_settings WHERE tenant_id=?1 AND setting_key=?2")
+  const existing = await db.prepare("SELECT id FROM app_settings WHERE tenant_id=?1 AND setting_key=?2")
     .bind(principal.tenantId, definition.settingKey).first() as any | null;
-  // A property write must not erase an existing tenant-level override.
-  const tenantValueJson = locationId ? (existing ? existing.value : null) : valueJson;
   const parentId = existing?.id ?? crypto.randomUUID();
   // Deployed migrations require three v10 property settings to remain global booleans.
   const physicalGlobal = !info.candidate && LEGACY_GLOBAL_KEYS.has(definition.settingKey) ? 1 : (definition.isGlobal ? 1 : 0);
   const statements: D1PreparedStatement[] = [];
 
-  if (info.tenantColumns.has("group_name")) {
-    statements.push(existing
-      ? db.prepare(`UPDATE app_settings SET group_name=?1,portal_name=?2,description=?3,value_type=?4,
-          default_value=?5,value=?6,enabled=1,is_global=?7,target_table=NULL,target_id=NULL,updated_at=datetime('now')
-          WHERE id=?8 AND tenant_id=?9`)
-        .bind(definition.groupName, definition.portalName, definition.description, definition.valueType,
-          JSON.stringify(definition.defaultValue), tenantValueJson, physicalGlobal, parentId, principal.tenantId)
-      : db.prepare(`INSERT INTO app_settings(id,tenant_id,setting_key,group_name,portal_name,description,
-          value_type,default_value,value,enabled,is_global)
-          VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,1,?10)`)
+  // A property-only save must never rewrite an existing parent: that would
+  // re-enable a disabled tenant setting and could overwrite a concurrent
+  // tenant edit. The parent is created sparsely only when the location FK
+  // requires it. Tenant saves use one atomic upsert with no captured value.
+  if (!locationId || !existing) {
+    const parentValueJson = locationId ? null : valueJson;
+    if (info.tenantColumns.has("group_name")) {
+      statements.push(db.prepare(`INSERT INTO app_settings(id,tenant_id,setting_key,group_name,portal_name,description,
+          value_type,default_value,value,enabled,is_global,target_table,target_id)
+          VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,1,?10,NULL,NULL)
+          ON CONFLICT(tenant_id,setting_key) DO UPDATE SET
+            value=excluded.value,enabled=1,value_type=excluded.value_type,
+            is_global=excluded.is_global,updated_at=datetime('now')`)
         .bind(parentId, principal.tenantId, definition.settingKey, definition.groupName, definition.portalName,
-          definition.description, definition.valueType, JSON.stringify(definition.defaultValue), tenantValueJson, physicalGlobal));
-  } else {
-    statements.push(existing
-      ? db.prepare(`UPDATE app_settings SET value_type=?1,is_global=?2,value=?3,enabled=1,updated_at=datetime('now')
-          WHERE id=?4 AND tenant_id=?5`)
-        .bind(definition.valueType, physicalGlobal, tenantValueJson, parentId, principal.tenantId)
-      : db.prepare(`INSERT INTO app_settings(id,tenant_id,setting_key,value_type,is_global,value,enabled)
-          VALUES (?1,?2,?3,?4,?5,?6,1)`)
-        .bind(parentId, principal.tenantId, definition.settingKey, definition.valueType, physicalGlobal, tenantValueJson));
+          definition.description, definition.valueType, JSON.stringify(definition.defaultValue), parentValueJson, physicalGlobal));
+    } else {
+      statements.push(db.prepare(`INSERT INTO app_settings(id,tenant_id,setting_key,value_type,is_global,value,enabled)
+          VALUES (?1,?2,?3,?4,?5,?6,1)
+          ON CONFLICT(tenant_id,setting_key) DO UPDATE SET
+            value=excluded.value,enabled=1,value_type=excluded.value_type,
+            is_global=excluded.is_global,updated_at=datetime('now')`)
+        .bind(parentId, principal.tenantId, definition.settingKey, definition.valueType, physicalGlobal, parentValueJson));
+    }
   }
 
   if (locationId) {
@@ -290,16 +298,15 @@ export async function saveEngineOption(
   });
 }
 
-/** Resolve a single engine option without trusting client-side controls. */
-export async function engineOptionValue(
+/** Resolve one option's effective state without trusting client-side controls. */
+export async function engineOptionState(
   db: D1Database,
   tenantId: string,
   settingKey: string,
   locationId: string | null = null,
-  fallback: EngineOptionValue = false,
-): Promise<EngineOptionValue> {
+): Promise<EngineOptionResolved> {
   const definition = getEngineOptionDefinition(settingKey);
-  if (!definition) return fallback;
+  if (!definition) return { value: false, source: "system", configured: false, enabled: false };
   const info = await schemaInfo(db);
   const tenantRow = await db.prepare("SELECT value,enabled FROM app_settings WHERE tenant_id=?1 AND setting_key=?2")
     .bind(tenantId, settingKey).first() as any | null;
@@ -315,7 +322,16 @@ export async function engineOptionValue(
         .bind(tenantId, locationOverrideKey(settingKey, locationId)).first() as any | null;
     }
   }
-  return resolve(definition, tenantRow ?? undefined, propertyRow ?? undefined).value;
+  return resolve(definition, tenantRow ?? undefined, propertyRow ?? undefined);
+}
+
+export async function engineOptionValue(
+  db: D1Database,
+  tenantId: string,
+  settingKey: string,
+  locationId: string | null = null,
+): Promise<EngineOptionValue> {
+  return (await engineOptionState(db, tenantId, settingKey, locationId)).value;
 }
 
 export async function engineOptionEnabled(
@@ -325,6 +341,23 @@ export async function engineOptionEnabled(
   locationId: string | null = null,
 ): Promise<boolean> {
   if (!db) return false;
-  try { return await engineOptionValue(db, tenantId, settingKey, locationId) === true; }
-  catch { return false; }
+  try {
+    const state = await engineOptionState(db, tenantId, settingKey, locationId);
+    return state.enabled && state.value === true;
+  } catch (error) {
+    // Fail closed, but make a resolver/D1 outage distinguishable from an
+    // intentionally disabled flag in the Worker logs.
+    console.warn("[engine-options] flag resolution failed", settingKey, error);
+    return false;
+  }
+}
+
+/** Read-only, non-sensitive flag view for viewers and guest consumers. */
+export async function engineOptionFlags(tenantId: string, db: D1Database | undefined) {
+  return { rateCardsEnabled: await engineOptionEnabled(db, tenantId, CONFIGURABLE_RATE_CARDS_KEY) };
+}
+
+export async function engineOptionFlagsResponse(env: Env): Promise<Response> {
+  const tenantId = env.TENANT_ID?.trim() || "urban-cowboy";
+  return respond(await engineOptionFlags(tenantId, env.DB));
 }

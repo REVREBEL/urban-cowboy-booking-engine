@@ -2,16 +2,22 @@
  * COW-146 Engine Options panel for the nine v10 `sys_app_settings` definitions.
  *
  * Values resolve through system defaults, tenant overrides, and property
- * overrides. Unconfigured controls deliberately display Off (booleans) or
- * nothing selected (layouts) and never write on render: only an explicit user
- * edit PATCHes an override, and there is no reset/inherit action.
+ * overrides. Unconfigured booleans render an explicit On/Off pair with
+ * neither option selected, so an administrator can save either value in one
+ * click (needed for options whose system default is true); unconfigured
+ * layouts show nothing selected. Controls never write on render: only an
+ * explicit user edit PATCHes an override, and there is no reset/inherit
+ * action. A successful PATCH also notifies stale flag consumers through
+ * notifyEngineOptionsChanged().
  */
 import { useCallback, useState } from "react";
 import {
   ENGINE_OPTION_DEFINITIONS,
   LAYOUT_OPTIONS,
+  notifyEngineOptionsChanged,
   type EngineOptionValue,
 } from "@/shared/engine-options";
+import { Button } from "@/components/ui/Button";
 import type { DashboardApi } from "./api";
 import { EmptyPanel, ErrorPanel, LoadingPanel } from "./states";
 import { useDashboardResource } from "./useDashboardResource";
@@ -121,6 +127,10 @@ export function EngineOptionsPanel({ api }: { api: DashboardApi }) {
           enabled: previous.enabled,
         },
       }));
+      // COW-146 review: sidebar, landing count and direct-route guards reload
+      // on ENGINE_OPTIONS_CHANGE_EVENT, so a save here never leaves their
+      // flags stale (this panel keeps its local overlay and needs no reload).
+      notifyEngineOptionsChanged();
     } catch (cause) {
       setActionError(cause instanceof Error ? cause.message : String(cause));
     } finally {
@@ -195,33 +205,73 @@ export function EngineOptionsPanel({ api }: { api: DashboardApi }) {
                   )}
                   <SourceBadge state={state} />
                   {entry.valueType === "boolean" ? (
-                    <label className="oc-field">
-                      <span className="sr-only">{entry.portalName}</span>
-                      <input
-                        className="oc-switch"
-                        type="checkbox"
-                        checked={state.configured && state.value === true}
-                        disabled={pending}
-                        onChange={(event) =>
-                          void save(entry, event.target.checked, scopeId)
-                        }
-                      />
-                    </label>
+                    state.configured ? (
+                      <label className="oc-field">
+                        <span className="sr-only">{entry.portalName}</span>
+                        <input
+                          className="oc-switch"
+                          type="checkbox"
+                          checked={state.configured && state.value === true}
+                          disabled={pending}
+                          onChange={(event) =>
+                            void save(entry, event.target.checked, scopeId)
+                          }
+                        />
+                      </label>
+                    ) : (
+                      // COW-146 review: an unconfigured boolean shows an
+                      // explicit On/Off pair with NEITHER option aria-pressed,
+                      // so either value can be saved in one click (a plain
+                      // unchecked switch misrepresented default-true options
+                      // and could not reach Off in a single action).
+                      <div
+                        className="oc-segmented"
+                        role="group"
+                        aria-label={`${entry.portalName} on or off`}
+                      >
+                        <Button
+                          variant="outline"
+                          colorScheme="light"
+                          size="small"
+                          textCase="title"
+                          disabled={pending}
+                          onClick={() => void save(entry, false, scopeId)}
+                        >
+                          Off
+                        </Button>
+                        <Button
+                          variant="outline"
+                          colorScheme="light"
+                          size="small"
+                          textCase="title"
+                          disabled={pending}
+                          onClick={() => void save(entry, true, scopeId)}
+                        >
+                          On
+                        </Button>
+                      </div>
+                    )
                   ) : (
                     <div className="oc-segmented" role="group" aria-label={`${entry.portalName} layout`}>
-                      {LAYOUT_OPTIONS.map((option) => (
-                        <button
-                          key={option}
-                          type="button"
-                          aria-pressed={state.configured && state.value === option}
-                          disabled={pending}
-                          onClick={() =>
-                            void save(entry, option, scopeId)
-                          }
-                        >
-                          {option === "card" ? "Card Layout" : "Photo Layout"}
-                        </button>
-                      ))}
+                      {LAYOUT_OPTIONS.map((option) => {
+                        const selected = state.configured && state.value === option;
+                        return (
+                          <Button
+                            key={option}
+                            variant={selected ? "filled" : "outline"}
+                            colorScheme="light"
+                            size="small"
+                            textCase="title"
+                            aria-pressed={selected}
+                            disabled={pending}
+                            onClick={() =>
+                              void save(entry, option, scopeId)
+                            }
+                          >
+                            {option === "card" ? "Card Layout" : "Photo Layout"}
+                          </Button>
+                        );
+                      })}
                     </div>
                   )}
                 </div>

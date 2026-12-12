@@ -11,7 +11,7 @@ import {
   type BlueprintPage,
 } from "../../lib/blueprint-nav.ts";
 import { getNavIcon } from "./icons.tsx";
-import { useEngineOptions } from "../../lib/use-engine-options.ts";
+import { useRateCardsFlag } from "../../lib/use-engine-options.ts";
 import { Button } from "../ui/button.tsx";
 import { cn } from "../../lib/utils.ts";
 
@@ -34,8 +34,10 @@ export function AdminSidebar({
   // COW-146: pages behind the configurable-rate-cards flag stay hidden until
   // the engine option is enabled (the default). UI hiding only; the routes
   // themselves remain guarded server-side.
-  const { data: engineOptions } = useEngineOptions();
-  const rateCardsEnabled = engineOptions?.rateCardsEnabled === true;
+  // COW-146 review: the sidebar only needs the public flag, so it reads the
+  // viewer-safe /api/engine-options/flags endpoint instead of the admin
+  // resolver (no admin permission required, same flag-off fallback).
+  const { rateCardsEnabled } = useRateCardsFlag();
   const isFlagHiddenPage = (page: BlueprintPage) =>
     !rateCardsEnabled && page.featureFlag === "configurable-rate-cards";
 

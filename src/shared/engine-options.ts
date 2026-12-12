@@ -130,6 +130,17 @@ export function isValidEngineOptionValue(
   return typeof value === "string" && (LAYOUT_OPTIONS as readonly string[]).includes(value);
 }
 
+/** Lets the admin panel tell sidebar/landing flag consumers to refresh after a save. */
+export const ENGINE_OPTIONS_CHANGE_EVENT = "engine-options-changed";
+
+export function notifyEngineOptionsChanged(): void {
+  // Shared by browser-only panels and the Worker, so avoid DOM-only globals.
+  const scope = globalThis as any;
+  if (scope.window && scope.Event) {
+    scope.window.dispatchEvent(new scope.Event(ENGINE_OPTIONS_CHANGE_EVENT));
+  }
+}
+
 const LOCATION_SUFFIX = ".locations.";
 
 /**
