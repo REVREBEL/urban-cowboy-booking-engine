@@ -1,0 +1,249 @@
+"use client";
+
+import * as React from "react";
+import { Check, AlertCircle, HelpCircle } from "lucide-react";
+import { cn } from "../../lib/utils.ts";
+import {
+  resolveDisplayLabel,
+  NAME_UNAVAILABLE_LABEL,
+  type ReferenceDomain,
+  type ReferenceEntry,
+} from "../../lib/display-resolver.ts";
+
+export interface CardSelectOption {
+  readonly id: string;
+  readonly title?: string;
+  readonly description?: string;
+  readonly badge?: string;
+  readonly disabled?: boolean;
+  readonly metadata?: Record<string, unknown>;
+}
+
+export interface CardSelectProps {
+  readonly name?: string;
+  readonly value?: string | null;
+  readonly onChange?: (value: string) => void;
+  readonly options: readonly (string | CardSelectOption)[];
+  readonly domain?: ReferenceDomain | string;
+  readonly customDictionary?: Record<string, string | ReferenceEntry>;
+  readonly label?: string;
+  readonly error?: string | null;
+  readonly helperText?: string;
+  readonly isLoading?: boolean;
+  readonly disabled?: boolean;
+  readonly className?: string;
+}
+
+/**
+ * Responsive Card Selection component ensuring human-readable labels.
+ *
+ * Implements COW-145 and D07:
+ * - Card title is strictly human-readable or "Name unavailable".
+ * - Raw database IDs are NEVER primary card headers.
+ * - Unresolved items display "Name unavailable" with raw ID in secondary metadata badge.
+ * - Retains raw ID internally as the selected value.
+ */
+export function CardSelect({
+  name,
+  value,
+  onChange,
+  options,
+  domain = "general",
+  customDictionary,
+  label,
+  error,
+  helperText,
+  isLoading = false,
+  disabled = false,
+  className,
+}: CardSelectProps) {
+  const groupId = React.useId();
+  const hasError = Boolean(error);
+
+  const resolvedCards = React.useMemo(() => {
+    return options.map((opt) => {
+      const rawId = typeof opt === "string" ? opt : opt.id;
+      const explicitTitle = typeof opt === "string" ? undefined : opt.title;
+      const explicitDesc = typeof opt === "string" ? undefined : opt.description;
+      const explicitBadge = typeof opt === "string" ? undefined : opt.badge;
+      const isDisabled = typeof opt === "string" ? false : Boolean(opt.disabled);
+      const extraMetadata = typeof opt === "string" ? undefined : opt.metadata;
+
+      if (explicitTitle) {
+        return {
+          id: rawId,
+          title: explicitTitle,
+          description: explicitDesc,
+          badge: explicitBadge,
+          isUnavailable: false,
+          disabled: isDisabled,
+          metadata: extraMetadata,
+        };
+      }
+
+      const resolved = resolveDisplayLabel(rawId, domain, {
+        customDictionary,
+      });
+
+      return {
+        id: rawId,
+        title: resolved.label,
+        description: explicitDesc ?? resolved.description,
+        badge: resolved.isUnavailable
+          ? `Raw key: ${rawId}`
+          : explicitBadge,
+        isUnavailable: resolved.isUnavailable,
+        disabled: isDisabled,
+        metadata: { ...resolved.metadata, ...extraMetadata },
+      };
+    });
+  }, [options, domain, customDictionary]);
+
+  if (isLoading) {
+    return (
+      <div
+        role="status"
+        aria-busy="true"
+        className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 animate-pulse"
+      >
+        <span className="sr-only">Loading selection cards...</span>
+        {Array.from({ length: 3 }).map((_, i) => (
+          <div
+            key={i}
+            className="h-24 rounded-lg border border-border/50 bg-muted/30 p-3"
+          />
+        ))}
+      </div>
+    );
+  }
+
+  if (resolvedCards.length === 0) {
+    return (
+      <div
+        role="status"
+        className="rounded-lg border border-dashed border-border p-6 text-center text-xs text-muted-foreground"
+      >
+        No selectable cards available.
+      </div>
+    );
+  }
+
+  return (
+    <div className={cn("space-y-2", className)}>
+      {label ? (
+        <span id={`${groupId}-label`} className="text-sm font-medium text-foreground">
+          {label}
+        </span>
+      ) : null}
+
+      <div
+        role="radiogroup"
+        aria-labelledby={label ? `${groupId}-label` : undefined}
+        aria-invalid={hasError ? "true" : undefined}
+        aria-describedby={
+          error ? `${groupId}-error` : helperText ? `${groupId}-helper` : undefined
+        }
+        className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3"
+      >
+        {resolvedCards.map((card) => {
+          const isSelected = value === card.id;
+          const isItemDisabled = disabled || card.disabled;
+
+          return (
+            <div
+              key={card.id}
+              role="radio"
+              aria-checked={isSelected}
+              aria-disabled={isItemDisabled ? "true" : undefined}
+              tabIndex={isItemDisabled ? -1 : isSelected ? 0 : -1}
+              onClick={() => {
+                if (!isItemDisabled && onChange) {
+                  onChange(card.id);
+                }
+              }}
+              onKeyDown={(e) => {
+                if ((e.key === " " || e.key === "Enter") && !isItemDisabled && onChange) {
+                  e.preventDefault();
+                  onChange(card.id);
+                }
+              }}
+              className={cn(
+                "group relative flex flex-col justify-between rounded-lg border p-3.5 text-left transition-all outline-none",
+                "hover:border-foreground/40 hover:bg-muted/10",
+                "focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1",
+                isSelected
+                  ? "border-primary bg-primary/5 shadow-xs"
+                  : "border-border bg-card",
+                isItemDisabled && "pointer-events-none opacity-50",
+                card.isUnavailable && "border-dashed border-amber-500/40 bg-amber-500/5",
+              )}
+            >
+              <div className="space-y-1">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-center gap-1.5">
+                    {card.isUnavailable ? (
+                      <HelpCircle
+                        className="h-3.5 w-3.5 text-amber-500 shrink-0"
+                        aria-hidden="true"
+                      />
+                    ) : null}
+                    <h4
+                      className={cn(
+                        "text-sm font-medium",
+                        card.isUnavailable
+                          ? "text-amber-600 dark:text-amber-400 font-semibold"
+                          : "text-foreground",
+                      )}
+                    >
+                      {card.title}
+                    </h4>
+                  </div>
+
+                  <div
+                    className={cn(
+                      "flex h-4 w-4 shrink-0 items-center justify-center rounded-full border transition-colors",
+                      isSelected
+                        ? "border-primary bg-primary text-primary-foreground"
+                        : "border-muted-foreground/30",
+                    )}
+                  >
+                    {isSelected ? <Check className="h-2.5 w-2.5 stroke-[3]" /> : null}
+                  </div>
+                </div>
+
+                {card.description ? (
+                  <p className="text-xs text-muted-foreground line-clamp-2 leading-relaxed">
+                    {card.description}
+                  </p>
+                ) : null}
+              </div>
+
+              {card.badge ? (
+                <div className="mt-3 flex items-center gap-1">
+                  <span className="rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
+                    {card.badge}
+                  </span>
+                </div>
+              ) : null}
+            </div>
+          );
+        })}
+      </div>
+
+      {error ? (
+        <p
+          id={`${groupId}-error`}
+          role="alert"
+          className="flex items-center gap-1 text-xs font-medium text-destructive"
+        >
+          <AlertCircle className="h-3 w-3 shrink-0" aria-hidden="true" />
+          <span>{error}</span>
+        </p>
+      ) : helperText ? (
+        <p id={`${groupId}-helper`} className="text-xs text-muted-foreground">
+          {helperText}
+        </p>
+      ) : null}
+    </div>
+  );
+}

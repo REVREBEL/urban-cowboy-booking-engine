@@ -152,8 +152,16 @@ export function displayFields(record: RecordValue, config: ResourceSectionConfig
 }
 
 export function recordLabel(record: RecordValue, config: ResourceSectionConfig): string {
-  const first = displayFields(record, config)[0]?.value;
-  if (first) return first;
-  if (typeof record.id === "string") return record.id;
-  return config.label;
+  const fields = displayFields(record, config);
+  // Avoid using raw ID as primary label if any descriptive field exists
+  const descriptive = fields.find(
+    (f) =>
+      f.label.toLowerCase() !== "id" &&
+      f.label.toLowerCase() !== "uuid" &&
+      f.label.toLowerCase() !== "raw id",
+  );
+  if (descriptive && descriptive.value && descriptive.value.trim()) {
+    return descriptive.value;
+  }
+  return "Name unavailable";
 }
