@@ -33,7 +33,7 @@
     "@types/react-dom": "catalog:",
     "@vitejs/plugin-react": "catalog:",
     "@vitejs/plugin-rsc": "0.5.41",
-    "cf": "1.0.0-rc.4",
+    "cf": "1.0.0-rc.6",
     "tailwindcss": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:"
