@@ -29,11 +29,31 @@ test("COW-143 admin browser: direct routes, responsive shell, focus trap and sco
       try { await closed; } finally { clearTimeout(timer); }
     }
   });
+  // Probe the actual admin health endpoint rather than Vite's terminal banner,
+  // whose ANSI formatting differs between local terminals and CI runners.
   const deadline = Date.now() + 90_000;
-  while (!logs.includes("127.0.0.1:" + port)) {
-    if (child.exitCode !== null || Date.now() > deadline) throw new Error("Admin preview failed to start: " + logs);
+  let ready = false;
+  while (Date.now() < deadline && child.exitCode === null && child.signalCode === null) {
+    try {
+      const response = await fetch(base + "/api/health", {
+        signal: AbortSignal.timeout(Math.min(5_000, Math.max(1, deadline - Date.now()))),
+        redirect: "manual",
+      });
+      if (response.ok) {
+        const health = await response.json();
+        if (health.status === "ok" && health.app === "admin-app") {
+          ready = true;
+          break;
+        }
+      } else {
+        await response.body?.cancel();
+      }
+    } catch {
+      // Connection refused or an incomplete startup response: retry until deadline.
+    }
     await new Promise(r => setTimeout(r, 200));
   }
+  assert.ok(ready, "Admin preview health endpoint did not become ready: " + logs);
   const browser = await chromium.launch({ headless: true });
   t.after(() => browser.close());
   const page = await browser.newPage({ viewport: { width: 375, height: 812 } });
