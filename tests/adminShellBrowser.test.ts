@@ -108,7 +108,7 @@ test("COW-143 admin browser: direct routes, responsive shell, focus trap and sco
   try {
     await navigate("/locations", "Locations");
     await page.getByRole("button", { name: /property scope/i }).waitFor();
-    assert.equal(await page.getByRole("button", { name: /property scope/i }).isDisabled(), true);
+    assert.equal(await page.getByRole("button", { name: /property scope/i }).isDisabled(), false);
     await assertWidth();
     await page.setViewportSize({ width: 320, height: 700 });
     await assertWidth();

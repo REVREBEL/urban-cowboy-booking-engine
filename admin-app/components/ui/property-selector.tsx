@@ -36,8 +36,18 @@ export function PropertySelector({
   const propertyCtx = useAdminProperty();
 
   const activeId = currentPropertyId ?? propertyCtx.currentPropertyId;
+  const isLockedToProperty =
+    Boolean(propertyCtx.authorizedPropertyId) &&
+    propertyCtx.authorizedPropertyId !== "all";
+
   const isSwitchingDisabled =
-    disabled ?? !propertyCtx.isSwitchingDelivered;
+    disabled ?? (!propertyCtx.isSwitchingDelivered || isLockedToProperty);
+
+  const activeDisabledReason =
+    disabledReason ||
+    (isLockedToProperty
+      ? "Property scope locked to authorized property"
+      : "Tenant switching locked to authorized property (COW-144)");
 
   const currentProperty =
     PORTFOLIO_PROPERTIES.find((p) => p.id === activeId) ??
@@ -60,11 +70,7 @@ export function PropertySelector({
         isSwitchingDisabled && "cursor-not-allowed opacity-80",
         className,
       )}
-      title={
-        isSwitchingDisabled
-          ? disabledReason || "Tenant switching locked to authorized property (COW-144)"
-          : undefined
-      }
+      title={isSwitchingDisabled ? activeDisabledReason : undefined}
     >
       <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 truncate">
         {currentProperty.isPortfolio ? (

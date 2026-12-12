@@ -1,9 +1,13 @@
-import type { Env } from "./mews/_lib";
-import { getDb, listContentItems } from "./d1";
+import type { Env } from "./mews/_lib.ts";
+import { getDb, listContentItems } from "./d1.ts";
+import { authorizeScopedRequest } from "./auth.ts";
 
 type Ctx = { request: Request; env: Env };
 
 export async function onRequestGet(ctx: Ctx): Promise<Response> {
+  const principal = await authorizeScopedRequest(ctx.request, ctx.env, "viewer");
+  if (principal instanceof Response) return principal;
+
   const db = getDb(ctx.env);
   if (!db) {
     return new Response(JSON.stringify({ error: "D1 not configured" }), {
@@ -12,7 +16,7 @@ export async function onRequestGet(ctx: Ctx): Promise<Response> {
     });
   }
   const url = new URL(ctx.request.url);
-  const tenantId = url.searchParams.get("tenant") ?? "urban-cowboy";
+  const tenantId = principal.tenantId;
   const kind = url.searchParams.get("kind") ?? undefined;
   const locationId = url.searchParams.get("location") ?? undefined;
   const rows = await listContentItems(db, { tenantId, locationId }, kind, true);

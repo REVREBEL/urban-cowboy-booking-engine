@@ -320,23 +320,34 @@ test("Worker amenities API returns canonical category metadata and DashboardPane
   );
 });
 
-test("portfolio property switcher defaults to disabled in layout, shell, and context until COW-144", () => {
+test("portfolio property switcher is delivered with authorized scoping in COW-144", () => {
   assert.equal(PORTFOLIO_PROPERTIES.length, 5);
   const ids = PORTFOLIO_PROPERTIES.map((p) => p.id);
   assert.deepEqual(ids, ["all", "catskills", "nashville", "dive-motel", "denver"]);
 
-  // Context provider default verification: isSwitchingDelivered must default to false
+  // Context provider verification: isSwitchingDelivered is enabled in COW-144
   const contextSource = read("admin-app/lib/property-context.tsx");
-  assert.match(contextSource, /isSwitchingDelivered = false/);
+  assert.match(contextSource, /isSwitchingDelivered = true/);
+  // Must enforce property scope lock
+  assert.match(
+    contextSource,
+    /authorizedPropertyId\s*&&\s*authorizedPropertyId !== "all"\s*&&\s*id !== authorizedPropertyId/,
+    "AdminPropertyProvider must prevent switching outside authorized single-property scope",
+  );
 
-  // Shell default verification: isSwitchingDelivered must default to false
+  // Shell verification: isSwitchingDelivered is delivered
   const shellSource = read("admin-app/components/admin-shell/admin-shell.tsx");
-  assert.match(shellSource, /isSwitchingDelivered = false/);
+  assert.match(shellSource, /isSwitchingDelivered = true/);
 
-  // Production layout verification: explicitly passes isSwitchingDelivered={false}
+  // Production layout verification: delivers switching and passes authorizedPropertyId
   const layoutSource = read("admin-app/app/(admin)/layout.tsx");
-  assert.match(layoutSource, /isSwitchingDelivered=\{false\}/);
+  assert.match(layoutSource, /isSwitchingDelivered=\{true\}/);
   assert.match(layoutSource, /authorizedPropertyId="all"/);
+
+  // Property selector verification: handles locked single-property users
+  const selectorSource = read("admin-app/components/ui/property-selector.tsx");
+  assert.match(selectorSource, /isLockedToProperty/);
+  assert.match(selectorSource, /Property scope locked to authorized property/);
 });
 
 test("AdminShell connects mobile menu trigger to Radix dialog with focus restoration", () => {

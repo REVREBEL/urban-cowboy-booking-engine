@@ -37,12 +37,15 @@ export function AdminPropertyProvider({
   children,
   initialPropertyId = "all",
   authorizedPropertyId = null,
-  isSwitchingDelivered = false,
+  isSwitchingDelivered = true,
   onPropertyChange,
 }: AdminPropertyProviderProps) {
-  const [currentPropertyId, setCurrentPropertyId] = React.useState<string>(
-    authorizedPropertyId ?? initialPropertyId,
-  );
+  const effectiveInitial =
+    authorizedPropertyId && authorizedPropertyId !== "all"
+      ? authorizedPropertyId
+      : initialPropertyId;
+
+  const [currentPropertyId, setCurrentPropertyId] = React.useState<string>(effectiveInitial);
 
   const currentProperty = React.useMemo(() => {
     return (
@@ -53,12 +56,20 @@ export function AdminPropertyProvider({
 
   const setPropertyId = React.useCallback(
     (id: string) => {
+      // Enforce authorized property boundary: reject switching outside authorized scope
+      if (
+        authorizedPropertyId &&
+        authorizedPropertyId !== "all" &&
+        id !== authorizedPropertyId
+      ) {
+        return;
+      }
       const target =
         PORTFOLIO_PROPERTIES.find((p) => p.id === id) ?? PORTFOLIO_PROPERTIES[0];
       setCurrentPropertyId(target.id);
       onPropertyChange?.(target);
     },
-    [onPropertyChange],
+    [authorizedPropertyId, onPropertyChange],
   );
 
   const value = React.useMemo<AdminPropertyContextValue>(

@@ -20,7 +20,7 @@ export default async function AdminLayout({
     <AdminShell
       userEmail={viewer?.email}
       isAdmin={can(session, "settings")}
-      isSwitchingDelivered={false}
+      isSwitchingDelivered={true}
       authorizedPropertyId="all"
     >
       {children}

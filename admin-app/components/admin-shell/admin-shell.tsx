@@ -37,7 +37,7 @@ export function AdminShell({
   isAdmin = false,
   initialPropertyId = "all",
   authorizedPropertyId = null,
-  isSwitchingDelivered = false,
+  isSwitchingDelivered = true,
   onPropertyChange,
   className,
 }: AdminShellProps) {
