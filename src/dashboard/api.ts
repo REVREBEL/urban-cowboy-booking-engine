@@ -24,6 +24,7 @@ export class DashboardApiError extends Error {
 
 export interface DashboardApiOptions {
   fetchImpl?: typeof fetch;
+  locationId?: string;
 }
 
 // Bound every dashboard network call so a stalled connection rejects into the
@@ -127,6 +128,7 @@ function errorFrom(status: number, text: string): DashboardApiError {
 
 export function createDashboardApi(options: DashboardApiOptions = {}): DashboardApi {
   const doFetch = options.fetchImpl ?? fetch;
+  const scopedLocation = options.locationId && options.locationId !== "all" ? options.locationId : undefined;
 
   async function get<T>(
     path: string,
@@ -135,7 +137,11 @@ export function createDashboardApi(options: DashboardApiOptions = {}): Dashboard
   ): Promise<T> {
     if (!path.startsWith("/api/")) throw new Error("Dashboard API paths must start with /api/");
     const query = new URLSearchParams();
-    for (const [key, value] of Object.entries(params)) {
+    const effectiveParams = { ...params };
+    if (scopedLocation && effectiveParams.location === undefined && effectiveParams.location_id === undefined) {
+      effectiveParams.location = scopedLocation;
+    }
+    for (const [key, value] of Object.entries(effectiveParams)) {
       if (value !== undefined && value !== "") query.set(key, String(value));
     }
     const search = query.toString();

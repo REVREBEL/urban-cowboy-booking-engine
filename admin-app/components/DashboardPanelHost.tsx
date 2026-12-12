@@ -50,9 +50,18 @@ export function DashboardPanelHost({
   collectionScope?: CollectionScope;
 }) {
   const { currentProperty } = useAdminProperty();
-  const rawApi = useMemo(() => createAdminDashboardApi(), []);
+  const rawApi = useMemo(
+    () =>
+      createAdminDashboardApi({
+        locationId: currentProperty.isPortfolio ? undefined : currentProperty.id,
+      }),
+    [currentProperty.id, currentProperty.isPortfolio],
+  );
 
-  const api = useMemo(() => collectionScope ? scopeAmenityApi(rawApi, collectionScope) : rawApi, [rawApi, collectionScope]);
+  const api = useMemo(
+    () => (collectionScope ? scopeAmenityApi(rawApi, collectionScope) : rawApi),
+    [rawApi, collectionScope],
+  );
 
   const Panel = REUSED_PANELS[route];
 

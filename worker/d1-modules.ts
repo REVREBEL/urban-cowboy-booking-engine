@@ -1,6 +1,6 @@
 import type { Env } from "./mews/_lib.ts";
 import { getDb } from "./d1.ts";
-import { authorizeScopedRequest } from "./auth.ts";
+import { authorizeScopedRequest, verifyLocationAuthorized } from "./auth.ts";
 
 type Ctx = { request: Request; env: Env };
 
@@ -28,6 +28,10 @@ function makeList(table: string) {
     const tenantId = principal.tenantId;
     const locationId = url.searchParams.get("location_id") ?? url.searchParams.get("location");
     const isLocationScoped = Boolean(locationId && locationId !== "all");
+
+    // Enforce property authorization: fail-closed for restricted principals
+    const propertyDenial = await verifyLocationAuthorized(principal, locationId, db);
+    if (propertyDenial) return propertyDenial;
 
     let stmt;
     if (table === "events") {

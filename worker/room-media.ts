@@ -2,7 +2,7 @@
 // Tenant scope comes from the verified Access principal (the bound TENANT_ID),
 // never from a query parameter, and a missing scope fails closed.
 import { json, type Env } from "./mews/_lib.ts";
-import { authorizeScopedRequest, type Principal } from "./auth.ts";
+import { authorizeScopedRequest, isPropertyAuthorized, verifyLocationAuthorized, type Principal } from "./auth.ts";
 import { getDb, listRoomGallery as queryRoomGallery, listScopedRoomTypes } from "./d1.ts";
 import { ROOM_GALLERY_KIND } from "../src/types/editor-contracts.ts";
 
@@ -36,6 +36,13 @@ export async function listAdminMedia(
   if (scope instanceof Response) return scope;
   const db = getDb(ctx.env);
   if (!db) return json({ error: "D1 not configured" }, 503, "no-store");
+
+  const url = new URL(ctx.request.url);
+  const locationId = url.searchParams.get("location_id") ?? url.searchParams.get("location");
+  if (!(authorization instanceof Response)) {
+    const propertyDenial = await verifyLocationAuthorized(authorization, locationId, db);
+    if (propertyDenial) return propertyDenial;
+  }
   const result = await db.prepare(
     `SELECT a.id, a.original_filename, a.squarespace_asset_id, a.squarespace_url, a.alt_text,
             COALESCE(v.width, a.width) AS width, COALESCE(v.height, a.height) AS height
@@ -67,7 +74,29 @@ export async function listRooms(
   if (scope instanceof Response) return scope;
   const db = getDb(ctx.env);
   if (!db) return json({ error: "D1 not configured" }, 503, "no-store");
-  const rows = await listScopedRoomTypes(db, { tenantId: scope });
+
+  const url = new URL(ctx.request.url);
+  const locationId = url.searchParams.get("location_id") ?? url.searchParams.get("location");
+  if (!(authorization instanceof Response)) {
+    const propertyDenial = await verifyLocationAuthorized(authorization, locationId, db);
+    if (propertyDenial) return propertyDenial;
+  }
+
+  let rows = await listScopedRoomTypes(db, { tenantId: scope });
+  if (
+    !(authorization instanceof Response) &&
+    authorization.authorizedProperties !== "all" &&
+    Array.isArray(authorization.authorizedProperties)
+  ) {
+    rows = rows.filter(
+      (room) =>
+        room.locationId &&
+        authorization.authorizedProperties.includes(room.locationId.toLowerCase()),
+    );
+  }
+  if (locationId && locationId !== "all") {
+    rows = rows.filter((room) => room.locationId === locationId);
+  }
   return json({
     items: rows.map((room) => ({ id: room.id, name: room.name, slug: room.slug, locationId: room.locationId })),
   }, 200, "no-store");
@@ -84,9 +113,13 @@ export async function listRoomGallery(
   const db = getDb(ctx.env);
   if (!db) return json({ error: "D1 not configured" }, 503, "no-store");
   const room = await db.prepare(
-    "SELECT id FROM room_types WHERE id = ?1 AND tenant_id = ?2",
-  ).bind(roomId, scope).first();
+    "SELECT id, location_id FROM room_types WHERE id = ?1 AND tenant_id = ?2",
+  ).bind(roomId, scope).first() as { id: string; location_id?: string | null } | null;
   if (!room) return json({ error: "room_not_found" }, 404, "no-store");
+
+  if (!(authorization instanceof Response) && !isPropertyAuthorized(authorization, room.location_id)) {
+    return json({ error: "forbidden" }, 403, "no-store");
+  }
 
   const rows = await queryRoomGallery(db, scope, roomId);
   const item = await db.prepare(

@@ -2,7 +2,7 @@
 // admin-authorized and tenant scoped through the verified principal, and every
 // geometry change writes a COW-34 revision snapshot. Guest reads are unchanged.
 import { json, type Env } from "./mews/_lib.ts";
-import { authorizeScopedRequest, type Principal } from "./auth.ts";
+import { authorizeScopedRequest, isPropertyAuthorized, type Principal } from "./auth.ts";
 import { getDb } from "./d1.ts";
 import {
   photoHotspotMappingRowSchema,
@@ -109,10 +109,21 @@ async function readJson<T extends z.ZodTypeAny>(request: Request, schema: T): Pr
   return parsed.data;
 }
 
-async function ownedRoom(db: D1Database, tenant: string, roomId: string): Promise<boolean> {
-  return Boolean(await db.prepare(
-    "SELECT id FROM room_types WHERE id = ?1 AND tenant_id = ?2",
-  ).bind(roomId, tenant).first());
+async function ownedRoom(
+  db: D1Database,
+  principal: Principal,
+  roomId: string,
+): Promise<{ ok: true; locationId: string } | { ok: false; status: 403 | 404; error: string }> {
+  const row = await db.prepare(
+    "SELECT id, location_id FROM room_types WHERE id = ?1 AND tenant_id = ?2",
+  ).bind(roomId, principal.tenantId).first() as { id: string; location_id: string } | null;
+  if (!row) {
+    return { ok: false, status: 404, error: "room_not_found" };
+  }
+  if (!isPropertyAuthorized(principal, row.location_id)) {
+    return { ok: false, status: 403, error: "forbidden" };
+  }
+  return { ok: true, locationId: row.location_id };
 }
 
 /** A shared media asset must be bound to this room's placement for the operation. */
@@ -293,7 +304,8 @@ export async function listRoomHotspots(
   const tenant = principal.tenantId;
   const db = getDb(ctx.env);
   if (!db) return json({ error: "D1 not configured" }, 503, "no-store");
-  if (!await ownedRoom(db, tenant, roomId)) return json({ error: "room_not_found" }, 404, "no-store");
+  const roomCheck = await ownedRoom(db, principal, roomId);
+  if (!roomCheck.ok) return json({ error: roomCheck.error }, roomCheck.status, "no-store");
 
   const [mappings, amenities] = await Promise.all([
     db.prepare(
@@ -336,7 +348,8 @@ export async function createRoomHotspot(
   if (input instanceof Response) return input;
   const db = getDb(ctx.env);
   if (!db) return json({ error: "D1 not configured" }, 503, "no-store");
-  if (!await ownedRoom(db, tenant, roomId)) return json({ error: "room_not_found" }, 404, "no-store");
+  const roomCheck = await ownedRoom(db, principal, roomId);
+  if (!roomCheck.ok) return json({ error: roomCheck.error }, roomCheck.status, "no-store");
 
   // The placement, its media asset, the version and the room must all belong
   // to the same tenant and to each other; unrelated/cross-tenant ids are rejected.
@@ -407,6 +420,9 @@ export async function updateRoomHotspot(
   if (input instanceof Response) return input;
   const db = getDb(ctx.env);
   if (!db) return json({ error: "D1 not configured" }, 503, "no-store");
+
+  const roomCheck = await ownedRoom(db, principal, roomId);
+  if (!roomCheck.ok) return json({ error: roomCheck.error }, roomCheck.status, "no-store");
 
   const row = await db.prepare(
     `SELECT ${MAPPING_COLUMNS} FROM photo_hotspot_mappings
@@ -491,7 +507,8 @@ export async function publishRoomHotspots(
   if (input instanceof Response) return input;
   const db = getDb(ctx.env);
   if (!db) return json({ error: "D1 not configured" }, 503, "no-store");
-  if (!await ownedRoom(db, tenant, roomId)) return json({ error: "room_not_found" }, 404, "no-store");
+  const roomCheck = await ownedRoom(db, principal, roomId);
+  if (!roomCheck.ok) return json({ error: roomCheck.error }, roomCheck.status, "no-store");
   if (!await placementInRoom(db, tenant, roomId, input.placementId, input.mediaAssetId)) {
     return json({ error: "placement_asset_mismatch" }, 400, "no-store");
   }
@@ -606,7 +623,8 @@ export async function rollbackRoomHotspots(
   if (input instanceof Response) return input;
   const db = getDb(ctx.env);
   if (!db) return json({ error: "D1 not configured" }, 503, "no-store");
-  if (!await ownedRoom(db, tenant, roomId)) return json({ error: "room_not_found" }, 404, "no-store");
+  const roomCheck = await ownedRoom(db, principal, roomId);
+  if (!roomCheck.ok) return json({ error: roomCheck.error }, roomCheck.status, "no-store");
   if (!await placementInRoom(db, tenant, roomId, input.placementId, input.mediaAssetId)) {
     return json({ error: "placement_asset_mismatch" }, 400, "no-store");
   }
@@ -744,7 +762,8 @@ async function runReplacement(
   if (input instanceof Response) return input;
   const db = getDb(ctx.env);
   if (!db) return json({ error: "D1 not configured" }, 503, "no-store");
-  if (!await ownedRoom(db, tenant, roomId)) return json({ error: "room_not_found" }, 404, "no-store");
+  const roomCheck = await ownedRoom(db, principal, roomId);
+  if (!roomCheck.ok) return json({ error: roomCheck.error }, roomCheck.status, "no-store");
   if (!await placementInRoom(db, tenant, roomId, input.placementId, input.mediaAssetId)) {
     return json({ error: "placement_asset_mismatch" }, 400, "no-store");
   }
@@ -890,7 +909,9 @@ export async function deleteRoomHotspot(
   const tenant = principal.tenantId;
   const db = getDb(ctx.env);
   if (!db) return json({ error: "D1 not configured" }, 503, "no-store");
-  if (!await ownedRoom(db, tenant, roomId)) return json({ error: "room_not_found" }, 404, "no-store");
+  const roomCheck = await ownedRoom(db, principal, roomId);
+  if (!roomCheck.ok) return json({ error: roomCheck.error }, roomCheck.status, "no-store");
+
   const row = await db.prepare(
     `SELECT ${MAPPING_COLUMNS} FROM photo_hotspot_mappings
       WHERE id = ?1 AND tenant_id = ?2 AND target_table = 'room_types' AND target_id = ?3`,

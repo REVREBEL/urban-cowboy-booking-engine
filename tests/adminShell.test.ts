@@ -339,10 +339,10 @@ test("portfolio property switcher is delivered with authorized scoping in COW-14
   const shellSource = read("admin-app/components/admin-shell/admin-shell.tsx");
   assert.match(shellSource, /isSwitchingDelivered = true/);
 
-  // Production layout verification: delivers switching and passes authorizedPropertyId
+  // Production layout verification: passes dynamic session-derived property authorization
   const layoutSource = read("admin-app/app/(admin)/layout.tsx");
-  assert.match(layoutSource, /isSwitchingDelivered=\{true\}/);
-  assert.match(layoutSource, /authorizedPropertyId="all"/);
+  assert.match(layoutSource, /isSwitchingDelivered=\{isSwitchingDelivered\}/);
+  assert.match(layoutSource, /authorizedPropertyId=\{authorizedPropertyId\}/);
 
   // Property selector verification: handles locked single-property users
   const selectorSource = read("admin-app/components/ui/property-selector.tsx");

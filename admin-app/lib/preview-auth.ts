@@ -30,6 +30,7 @@ export function previewAdminSession(env: NodeJS.ProcessEnv = process.env): Admin
     groups: [],
     roles: ["viewer", "admin"],
     tenantId,
+    authorizedProperties: "all",
     expiresAt: null,
   };
 }

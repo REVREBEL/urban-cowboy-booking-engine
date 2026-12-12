@@ -7,7 +7,7 @@
  * the server; the UI is not part of the authorization boundary.
  */
 import type { Env } from "./mews/_lib.ts";
-import { authorizeScopedRequest, type Principal } from "./auth.ts";
+import { authorizeScopedRequest, isPropertyAuthorized, verifyLocationAuthorized, type Principal } from "./auth.ts";
 import { buildSnapshot, loadPublishedCollection, type ContentCollection } from "./content-provider.ts";
 import { saveSnapshot } from "./published-snapshots.ts";
 import { parseSiteSettings, SITE_SETTINGS_KIND } from "../src/types/site-settings.ts";
@@ -164,9 +164,20 @@ export async function listEditorItems(
   if (principal instanceof Response) return principal;
   const db = ctx.env.DB;
   if (!db) return json({ error: "D1 not configured" }, 503);
-  const result = await db.prepare(
-    "SELECT ci.id, ci.kind, ci.slug, ci.group_name, ci.portal_name, ci.status, ci.current_revision_id, ci.updated_at, p.working_revision_id FROM content_items ci LEFT JOIN content_item_pointers p ON p.tenant_id = ci.tenant_id AND p.content_item_id = ci.id WHERE ci.tenant_id = ?1 ORDER BY ci.group_name COLLATE NOCASE, ci.portal_name COLLATE NOCASE, ci.updated_at DESC, ci.id",
-  ).bind(principal.tenantId).all();
+
+  const url = new URL(ctx.request.url);
+  const locationParam = url.searchParams.get("locationId") || url.searchParams.get("location");
+  const propertyDenial = await verifyLocationAuthorized(principal, locationParam, db);
+  if (propertyDenial) return propertyDenial;
+
+  let query = "SELECT ci.id, ci.kind, ci.slug, ci.group_name, ci.portal_name, ci.status, ci.current_revision_id, ci.updated_at, p.working_revision_id FROM content_items ci LEFT JOIN content_item_pointers p ON p.tenant_id = ci.tenant_id AND p.content_item_id = ci.id WHERE ci.tenant_id = ?1";
+  const params: unknown[] = [principal.tenantId];
+  if (locationParam && locationParam !== "all") {
+    query += " AND ci.location_id = ?2";
+    params.push(locationParam);
+  }
+  query += " ORDER BY ci.group_name COLLATE NOCASE, ci.portal_name COLLATE NOCASE, ci.updated_at DESC, ci.id";
+  const result = await db.prepare(query).bind(...params).all();
   return json({ items: (result.results ?? []).map((row: any) => toEditorItemSummary(row, row.working_revision_id)) });
 }
 
@@ -184,6 +195,9 @@ export async function updateEditorItemMetadata(
   if (!db) return json({ error: "D1 not configured" }, 503);
   const previous = await ownedItem(db, id, principal.tenantId);
   if (!previous) return json({ error: "not_found" }, 404);
+  if (previous.location_id && !isPropertyAuthorized(principal, previous.location_id)) {
+    return json({ error: "forbidden" }, 403);
+  }
   await db.prepare(
     "UPDATE content_items SET group_name = ?1, portal_name = ?2, updated_at = datetime('now') WHERE id = ?3 AND tenant_id = ?4",
   ).bind(input.groupName, input.portalName, id, principal.tenantId).run();
@@ -204,6 +218,9 @@ export async function getEditorItem(
   if (!db) return json({ error: "D1 not configured" }, 503);
   const item = await ownedItem(db, id, principal.tenantId);
   if (!item) return json({ error: "not_found" }, 404);
+  if (item.location_id && !isPropertyAuthorized(principal, item.location_id)) {
+    return json({ error: "forbidden" }, 403);
+  }
 
   const revisions = await db.prepare(
     "SELECT id, revision, payload_json, published_at, created_by, created_at FROM content_revisions WHERE content_item_id = ?1 ORDER BY revision",
@@ -243,10 +260,19 @@ export async function createEditorDraft(
   // A caller-supplied location must belong to the authorized tenant: the FK
   // alone only proves the row exists somewhere.
   if (input.locationId) {
+    if (!isPropertyAuthorized(principal, input.locationId)) {
+      return json({ error: "forbidden" }, 403);
+    }
     const location = await db.prepare(
       "SELECT id FROM locations WHERE id = ?1 AND tenant_id = ?2",
     ).bind(input.locationId, principal.tenantId).first();
     if (!location) return json({ error: "invalid_location" }, 400);
+  } else if (
+    principal.authorizedProperties !== "all" &&
+    principal.authorizedProperties !== undefined
+  ) {
+    // Restricted property users cannot create global unassigned content items
+    return json({ error: "forbidden" }, 403);
   }
 
   // Pre-check for a readable conflict; the UNIQUE constraint remains the
@@ -299,6 +325,9 @@ export async function saveEditorDraft(
   if (!db) return json({ error: "D1 not configured" }, 503);
   const item = await ownedItem(db, id, principal.tenantId);
   if (!item) return json({ error: "not_found" }, 404);
+  if (item.location_id && !isPropertyAuthorized(principal, item.location_id)) {
+    return json({ error: "forbidden" }, 403);
+  }
   if (item.kind === SITE_SETTINGS_KIND && !parseSiteSettings(input.payload)) {
     return json({ error: "invalid_site_settings" }, 400);
   }
@@ -359,6 +388,9 @@ export async function publishEditorItem(
   if (!db) return json({ error: "D1 not configured" }, 503);
   const item = await ownedItem(db, id, principal.tenantId);
   if (!item) return json({ error: "not_found" }, 404);
+  if (item.location_id && !isPropertyAuthorized(principal, item.location_id)) {
+    return json({ error: "forbidden" }, 403);
+  }
   // With no explicit revision, publish the current draft (working pointer),
   // not the already-published pointer. An item with neither has nothing to publish.
   let revisionId: string;
@@ -427,6 +459,9 @@ export async function rollbackEditorItem(
   if (!db) return json({ error: "D1 not configured" }, 503);
   const item = await ownedItem(db, id, principal.tenantId);
   if (!item) return json({ error: "not_found" }, 404);
+  if (item.location_id && !isPropertyAuthorized(principal, item.location_id)) {
+    return json({ error: "forbidden" }, 403);
+  }
   const revision = await db.prepare(
     "SELECT id, payload_json FROM content_revisions WHERE id = ?1 AND content_item_id = ?2",
   ).bind(input.revisionId, id).first() as { id: string; payload_json: string } | null;

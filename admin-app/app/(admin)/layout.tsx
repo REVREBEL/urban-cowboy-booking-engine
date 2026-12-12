@@ -16,12 +16,18 @@ export default async function AdminLayout({
   if (!session) redirect("/login?next=%2F");
   const viewer = publicSession(session);
 
+  const isPortfolio = session.authorizedProperties === "all";
+  const authorizedPropertyId = isPortfolio
+    ? "all"
+    : (session.authorizedProperties[0] ?? null);
+  const isSwitchingDelivered = isPortfolio;
+
   return (
     <AdminShell
       userEmail={viewer?.email}
       isAdmin={can(session, "settings")}
-      isSwitchingDelivered={true}
-      authorizedPropertyId="all"
+      isSwitchingDelivered={isSwitchingDelivered}
+      authorizedPropertyId={authorizedPropertyId}
     >
       {children}
     </AdminShell>

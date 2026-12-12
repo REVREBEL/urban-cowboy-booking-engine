@@ -5,6 +5,6 @@
  */
 import { createDashboardApi, type DashboardApi } from "../../src/dashboard/api.ts";
 
-export function createAdminDashboardApi(): DashboardApi {
-  return createDashboardApi();
+export function createAdminDashboardApi(options?: { locationId?: string }): DashboardApi {
+  return createDashboardApi(options);
 }

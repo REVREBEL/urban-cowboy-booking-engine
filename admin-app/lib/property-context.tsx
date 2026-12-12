@@ -47,6 +47,13 @@ export function AdminPropertyProvider({
 
   const [currentPropertyId, setCurrentPropertyId] = React.useState<string>(effectiveInitial);
 
+  // Synchronize currentPropertyId if authorizedPropertyId changes while mounted (resolves stale selection)
+  React.useEffect(() => {
+    if (authorizedPropertyId && authorizedPropertyId !== "all") {
+      setCurrentPropertyId(authorizedPropertyId);
+    }
+  }, [authorizedPropertyId]);
+
   const currentProperty = React.useMemo(() => {
     return (
       PORTFOLIO_PROPERTIES.find((p) => p.id === currentPropertyId) ??
