@@ -3,7 +3,7 @@ packages:
   - docs-app
 
 catalog:
-  fumadocs-core: "16.19.11"
+  fumadocs-core: "16.20.4"
   "@playwright/test": "1.65.2"
   "@tailwindcss/postcss": "4.3.5"
   "@tailwindcss/vite": "4.3.5"
