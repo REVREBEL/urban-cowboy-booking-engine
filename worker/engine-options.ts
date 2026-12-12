@@ -352,9 +352,44 @@ export async function engineOptionEnabled(
   }
 }
 
+export type RateCardsRuntimeState = "unconfigured" | "enabled" | "disabled";
+
+/** Single decision point used by the rate-cards route and its tests. */
+export function rateCardsRouteDecision(runtime: RateCardsRuntimeState): {
+  serveCards: boolean;
+  cacheControl?: string;
+} {
+  if (runtime === "disabled") return { serveCards: false };
+  return { serveCards: true, cacheControl: runtime === "unconfigured" ? undefined : "no-store" };
+}
+
+/**
+ * Unconfigured keeps the current published Webflow presentation authoritative;
+ * only an explicit tenant save changes the configurable-card runtime path.
+ */
+export async function rateCardsRuntimeState(
+  db: D1Database | undefined,
+  tenantId: string,
+): Promise<RateCardsRuntimeState> {
+  if (!db) return "unconfigured";
+  try {
+    const state = await engineOptionState(db, tenantId, CONFIGURABLE_RATE_CARDS_KEY);
+    if (!state.configured) return "unconfigured";
+    return state.enabled && state.value === true ? "enabled" : "disabled";
+  } catch (error) {
+    console.warn("[engine-options] rate-cards runtime state failed", error);
+    return "unconfigured";
+  }
+}
+
 /** Read-only, non-sensitive flag view for viewers and guest consumers. */
 export async function engineOptionFlags(tenantId: string, db: D1Database | undefined) {
-  return { rateCardsEnabled: await engineOptionEnabled(db, tenantId, CONFIGURABLE_RATE_CARDS_KEY) };
+  const state = await rateCardsRuntimeState(db, tenantId);
+  return {
+    rateCardsEnabled: state === "enabled",
+    rateCardsConfigured: state !== "unconfigured",
+    rateCardsState: state,
+  };
 }
 
 export async function engineOptionFlagsResponse(env: Env): Promise<Response> {

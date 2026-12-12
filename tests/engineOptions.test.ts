@@ -12,10 +12,11 @@ import {
   engineOptionFlagsResponse,
   engineOptionValue,
   listEngineOptions,
+  rateCardsRouteDecision,
+  rateCardsRuntimeState,
   saveEngineOption,
 } from "../worker/engine-options.ts";
 import { saveAppSetting } from "../worker/app-settings.ts";
-import { onRequestGet as rateCards } from "../worker/webflow/rate-cards.ts";
 
 const read = (file: string) => readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
 const TENANT = "urban-cowboy";
@@ -335,25 +336,36 @@ test("deployed assignment-only rows do not mask derived property values", async 
   db.close();
 });
 
-test("viewer-safe flags endpoint and legacy rate-cards source work with the flag off and on", async () => {
+test("viewer-safe flags endpoint and rate-cards runtime honor unconfigured, on and off", async () => {
   const db = candidateDb();
   const env: any = { TENANT_ID: TENANT, DB: d1(db) };
-  const flagCtx = { env } as any;
-  const off = await engineOptionFlagsResponse(env);
-  assert.deepEqual(await off.json(), { rateCardsEnabled: false });
-  const legacyOff = await rateCards(flagCtx);
-  assert.equal(legacyOff.status, 200);
-  assert.deepEqual(await legacyOff.json(), { cards: [] });
+
+  const unconfiguredFlags = await engineOptionFlagsResponse(env);
+  assert.deepEqual(await unconfiguredFlags.json(), {
+    rateCardsEnabled: false, rateCardsConfigured: false, rateCardsState: "unconfigured",
+  });
+  assert.equal(await rateCardsRuntimeState(env.DB, TENANT), "unconfigured");
+  assert.deepEqual(rateCardsRouteDecision("unconfigured"), { serveCards: true, cacheControl: undefined }, "unconfigured keeps legacy caching");
 
   await saveEngineOption(ctx(db, { settingKey: CONFIGURABLE_RATE_CARDS_KEY, value: true }), allow);
   const on = await engineOptionFlagsResponse(env);
-  assert.deepEqual(await on.json(), { rateCardsEnabled: true });
-  const legacyOn = await rateCards(flagCtx);
-  assert.equal(legacyOn.status, 200);
-  assert.deepEqual(await legacyOn.json(), { cards: [] }, "legacy guest presentation is unchanged");
+  assert.deepEqual(await on.json(), {
+    rateCardsEnabled: true, rateCardsConfigured: true, rateCardsState: "enabled",
+  });
+  assert.deepEqual(rateCardsRouteDecision("enabled"), { serveCards: true, cacheControl: "no-store" });
+
+  await saveEngineOption(ctx(db, { settingKey: CONFIGURABLE_RATE_CARDS_KEY, value: false }), allow);
+  const off = await engineOptionFlagsResponse(env);
+  assert.deepEqual(await off.json(), {
+    rateCardsEnabled: false, rateCardsConfigured: true, rateCardsState: "disabled",
+  });
+  assert.equal(await rateCardsRuntimeState(env.DB, TENANT), "disabled");
+  assert.deepEqual(rateCardsRouteDecision("disabled"), { serveCards: false });
 
   const unavailable = await engineOptionFlagsResponse({ TENANT_ID: TENANT, DB: undefined } as any);
-  assert.deepEqual(await unavailable.json(), { rateCardsEnabled: false });
+  assert.deepEqual(await unavailable.json(), {
+    rateCardsEnabled: false, rateCardsConfigured: false, rateCardsState: "unconfigured",
+  });
   db.close();
 });
 
