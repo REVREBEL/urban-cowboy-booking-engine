@@ -20,6 +20,7 @@ const env: AdminAuthEnv = {
   CF_ACCESS_TEAM_DOMAIN: "example.cloudflareaccess.com",
   CF_ACCESS_AUD: "admin-aud",
   ADMIN_EMAILS: "admin@example.com",
+    PORTFOLIO_ADMIN_EMAILS: "admin@example.com,viewer@example.com",
   ADMIN_GROUPS: "group-admin",
   TENANT_ID: "urban-cowboy",
 };

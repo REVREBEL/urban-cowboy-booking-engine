@@ -63,8 +63,9 @@ function request(path: string, jwt: string): Request {
 function fixture() {
   const db = new DatabaseSync(":memory:");
   db.exec(`
-    CREATE TABLE analytics_daily (tenant_id TEXT NOT NULL, day TEXT NOT NULL, metric TEXT NOT NULL, value REAL NOT NULL);
-    CREATE TABLE guest_sessions (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL);
+    CREATE TABLE locations (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL);
+    CREATE TABLE analytics_daily (location_id TEXT, tenant_id TEXT NOT NULL, day TEXT NOT NULL, metric TEXT NOT NULL, value REAL NOT NULL);
+    CREATE TABLE guest_sessions (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, location_id TEXT);
     CREATE TABLE cart_abandonments (id TEXT PRIMARY KEY, session_id TEXT NOT NULL, created_at TEXT NOT NULL);
   `);
   db.prepare("INSERT INTO analytics_daily (tenant_id, day, metric, value) VALUES (?1, ?2, ?3, ?4)")
@@ -99,6 +100,7 @@ function fixture() {
     CF_ACCESS_TEAM_DOMAIN: TEAM,
     CF_ACCESS_AUD: AUD,
     ADMIN_EMAILS: "admin@example.com",
+    PORTFOLIO_ADMIN_EMAILS: "admin@example.com,viewer@example.com",
     TENANT_ID: TENANT,
     DB: d1,
   };

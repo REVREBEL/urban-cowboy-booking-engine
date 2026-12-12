@@ -103,7 +103,7 @@ function d1(db: DatabaseSync): any {
   };
 }
 
-const viewer = { sub: "v", email: "viewer@example.test", groups: [], roles: ["viewer" as const], tenantId: TENANT };
+const viewer = { sub: "v", email: "viewer@example.test", groups: [], roles: ["viewer" as const], authorizedProperties: "all" as const, tenantId: TENANT };
 const admin = { ...viewer, sub: "a", email: "admin@example.test", roles: ["admin" as const] };
 const allowViewer: HotspotAdminAuthorize = async () => viewer;
 const allowAdmin: HotspotAdminAuthorize = async () => admin;

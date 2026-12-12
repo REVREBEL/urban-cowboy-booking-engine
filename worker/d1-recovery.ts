@@ -1,5 +1,5 @@
 import type { Env } from "./mews/_lib.ts";
-import { authorizeScopedRequest, verifyLocationAuthorized } from "./auth.ts";
+import { authorizeScopedRequest, verifyLocationAuthorized, requestedProperty } from "./auth.ts";
 
 type Ctx = { request: Request; env: Env };
 
@@ -16,7 +16,8 @@ export async function recoveryList(ctx: Ctx): Promise<Response> {
   }
 
   const url = new URL(ctx.request.url);
-  const locationId = url.searchParams.get("location_id") ?? url.searchParams.get("location");
+  const locationId = requestedProperty(ctx.request);
+    if (locationId instanceof Response) return locationId;
   const isLocationScoped = Boolean(locationId && locationId !== "all");
 
   // Enforce property authorization: restricted admins cannot access recovery data without authorized scope
@@ -31,7 +32,7 @@ export async function recoveryList(ctx: Ctx): Promise<Response> {
         .bind(principal.tenantId, locationId)
     : db
         .prepare(
-          "SELECT ca.* FROM cart_abandonments ca JOIN guest_sessions gs ON gs.id = ca.session_id WHERE gs.tenant_id = ?1 ORDER BY ca.created_at DESC LIMIT 100",
+          "SELECT ca.* FROM cart_abandonments ca JOIN guest_sessions gs ON gs.id = ca.session_id WHERE gs.tenant_id = ?1 AND (gs.location_id IS NULL OR EXISTS (SELECT 1 FROM locations l WHERE l.id=gs.location_id AND l.tenant_id=gs.tenant_id)) ORDER BY ca.created_at DESC LIMIT 100",
         )
         .bind(principal.tenantId);
 

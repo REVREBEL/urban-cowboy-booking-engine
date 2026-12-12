@@ -19,6 +19,7 @@ const env: AuthEnv = {
   CF_ACCESS_TEAM_DOMAIN: TEAM,
   CF_ACCESS_AUD: AUD,
   ADMIN_EMAILS: "admin@example.com",
+    PORTFOLIO_ADMIN_EMAILS: "admin@example.com,viewer@example.com",
   TENANT_ID: "urban-cowboy",
 };
 

@@ -106,8 +106,6 @@ export function principalFromClaims(claims: AccessClaims, env: AuthEnv): Princip
 
   // Derive authorizedProperties
   let authorizedProperties: string[] | "all" = [];
-  const hasPortfolioAdminEnv =
-    env.PORTFOLIO_ADMIN_EMAILS !== undefined || env.PORTFOLIO_ADMIN_GROUPS !== undefined;
   const portfolioAdminEmails = allowlist(env.PORTFOLIO_ADMIN_EMAILS);
   const portfolioAdminGroups = allowlist(env.PORTFOLIO_ADMIN_GROUPS);
 
@@ -150,8 +148,8 @@ export function principalFromClaims(claims: AccessClaims, env: AuthEnv): Princip
   const explicitProperties = [
     ...new Set(
       rawProps
-        .map((p) => p.trim().toLowerCase())
-        .filter(Boolean),
+        .map((p) => p.trim())
+        .filter((p) => p && p !== "all" && p !== "*"),
     ),
   ];
 
@@ -163,10 +161,6 @@ export function principalFromClaims(claims: AccessClaims, env: AuthEnv): Princip
     authorizedProperties = "all";
   } else if (explicitProperties.length > 0) {
     authorizedProperties = explicitProperties;
-  } else if (!hasPortfolioAdminEnv && roles.includes("admin")) {
-    // When portfolio admin policies are not explicitly configured in env,
-    // tenant administrators retain portfolio-wide property scope by default.
-    authorizedProperties = "all";
   } else {
     // Fail-closed: unassigned users or admins under an active portfolio policy without grants
     authorizedProperties = [];
@@ -271,6 +265,7 @@ export async function authorizeScopedRequest(
   if (!principal.tenantId) return deny(503, "tenant_scope_not_configured");
   const requested = new URL(request.url).searchParams.get("tenant");
   if (requested && requested !== principal.tenantId) return deny(403, "forbidden");
+  if (principal.authorizedProperties !== "all" && !principal.authorizedProperties?.length) return deny(403, "forbidden");
   return principal;
 }
 
@@ -286,11 +281,11 @@ export function isPropertyAuthorized(
   principal: Principal,
   locationId: string | null | undefined,
 ): boolean {
-  if (principal.authorizedProperties === "all" || principal.authorizedProperties === undefined) return true;
+  if (principal.authorizedProperties === "all") return true;
   if (!locationId || locationId === "all") return false;
   return (
     Array.isArray(principal.authorizedProperties) &&
-    principal.authorizedProperties.includes(locationId.trim().toLowerCase())
+    principal.authorizedProperties.includes(locationId.trim())
   );
 }
 
@@ -299,10 +294,10 @@ export async function verifyLocationAuthorized(
   locationId: string | null | undefined,
   db?: { prepare: (sql: string) => { bind: (...args: any[]) => { first: () => Promise<any> } } } | null,
 ): Promise<Response | null> {
-  const normalized = locationId?.trim().toLowerCase();
+  const normalized = locationId?.trim();
   const isPortfolioRequest = !normalized || normalized === "all";
 
-  if (principal.authorizedProperties === "all" || principal.authorizedProperties === undefined) {
+  if (principal.authorizedProperties === "all") {
     if (isPortfolioRequest) return null;
     if (db) {
       const loc = await db
@@ -335,4 +330,38 @@ export async function verifyLocationAuthorized(
   }
 
   return null;
+}
+
+/** Scope parsing is shared; conflicting aliases and empty explicit values are invalid. */
+export function requestedProperty(request: Request): string | null | Response {
+  const params = new URL(request.url).searchParams;
+  const values = ["location", "location_id", "locationId"].flatMap(key => params.getAll(key));
+  if (!values.length) return null;
+  if (values.some(value => !value || value !== value.trim() || value !== values[0])) return deny(403, "forbidden");
+  return values[0] === "all" ? null : values[0];
+}
+
+/** Workflows without proven property-level ownership remain portfolio-only. */
+export async function authorizePortfolioRequest(request: Request, env: AuthEnv, role: Role): Promise<Principal | Response> {
+  const principal = await authorizeScopedRequest(request, env, role);
+  if (principal instanceof Response) return principal;
+  if (principal.authorizedProperties !== "all") return deny(403, "forbidden");
+  const location = requestedProperty(request);
+  if (location instanceof Response) return location;
+  if (location !== null) return deny(403, "property_workflow_unavailable");
+  return principal;
+}
+
+/** Existing portfolio workflows with a proven location filter (not a restricted-role grant). */
+export async function authorizePortfolioFilteredRequest(
+  request: Request, env: AuthEnv & { DB?: Parameters<typeof verifyLocationAuthorized>[2] }, role: Role,
+): Promise<Principal | Response> {
+  const principal = await authorizeScopedRequest(request, env, role);
+  if (principal instanceof Response) return principal;
+  if (principal.authorizedProperties !== "all") return deny(403, "forbidden");
+  const location = requestedProperty(request);
+  if (location instanceof Response) return location;
+  if (location && !env.DB) return deny(503, "D1 not configured");
+  const denied = await verifyLocationAuthorized(principal, location, env.DB);
+  return denied ?? principal;
 }

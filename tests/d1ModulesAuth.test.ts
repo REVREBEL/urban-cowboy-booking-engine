@@ -3,7 +3,10 @@
 // Grounded strictly in the eight immutable database migrations (0001_baseline.sql - 0008).
 import assert from "node:assert/strict";
 import { generateKeyPairSync, sign } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { readFileSync, mkdtempSync, writeFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
 import { authorizeScopedRequest, type AuthEnv, type Principal } from "../worker/auth.ts";
@@ -11,6 +14,10 @@ import { eventsList, addOnsList, offersList, upgradesList } from "../worker/d1-m
 import { onRequestGet as contentList } from "../worker/d1-content.ts";
 import { recoveryList } from "../worker/d1-recovery.ts";
 import { createEditorDraft } from "../worker/content-editor.ts";
+import { build } from "esbuild";
+import { proxyDashboardRequest } from "../admin-app/lib/api-proxy.ts";
+import { BOOKING_API_ORIGIN } from "../admin-app/lib/env.ts";
+import { verifyAccessJwt } from "../worker/access.ts";
 
 const TEAM = "cow144-auth-test.cloudflareaccess.com";
 const AUD = "cow144-auth-aud";
@@ -96,17 +103,6 @@ function createFixtureDb() {
     const sql = readFileSync(`migrations/${filename}`, "utf8");
     db.exec(sql);
   }
-
-  // Create audit_log compatibility view and INSTEAD OF trigger over real audit_logs table
-  db.exec("CREATE VIEW IF NOT EXISTS audit_log AS SELECT * FROM audit_logs;");
-  db.exec(`
-    CREATE TRIGGER IF NOT EXISTS audit_log_insert_trg
-    INSTEAD OF INSERT ON audit_log
-    BEGIN
-      INSERT INTO audit_logs (id, tenant_id, actor, action, target_type, target_id, metadata_json, created_at)
-      VALUES (NEW.id, NEW.tenant_id, NEW.actor, NEW.action, NEW.target_type, NEW.target_id, NEW.metadata_json, COALESCE(NEW.created_at, datetime('now')));
-    END;
-  `);
 
   // Seed baseline tenants
   db.prepare("INSERT INTO tenants (id, name, slug) VALUES (?1, ?2, ?3)").run(TENANT, "Urban Cowboy", "urban-cowboy");
@@ -531,23 +527,14 @@ test("real production mutation writes audit actor and excludes all credentials a
         kind: "policy",
         slug: "audit-test-policy",
         locationId: "catskills",
-        payload: { title: "Audit Verification Policy" },
+        payload: { title: "Audit Verification Policy", testMarker: sentinelApiKey },
       }),
     });
 
-    const allowAdmin = async () => ({
-      sub: "admin-sub",
-      email: actorEmail,
-      tenantId: TENANT,
-      roles: ["admin"] as ("viewer" | "admin")[],
-      authorizedProperties: "all" as const,
-    });
-
-    const res = await createEditorDraft(
-      { request: mutationReq, env: f.env, waitUntil: () => {} },
-      allowAdmin,
-    );
+    const res = await createEditorDraft({ request: mutationReq, env: f.env, waitUntil: () => {} });
     assert.equal(res.status, 201, "Draft creation mutation must succeed");
+    const responseText = await res.text();
+    for (const marker of [sentinelToken, sentinelApiKey, adminJwt, "sensitive-secret-cookie"]) assert.ok(!responseText.includes(marker));
 
     // Query real audit_logs table populated by mutation
     const auditRows = f.db.prepare("SELECT * FROM audit_logs WHERE target_type = 'content_item'").all() as any[];
@@ -563,7 +550,7 @@ test("real production mutation writes audit actor and excludes all credentials a
     assert.ok(!metaStr.includes(sentinelToken), "Must not leak Authorization bearer token");
     assert.ok(!metaStr.includes(sentinelApiKey), "Must not leak API key header");
     assert.ok(!metaStr.includes("sensitive-secret-cookie"), "Must not leak cookies");
-    assert.ok(!metaStr.includes("jwt"), "Must not leak JWT assertion");
+    assert.ok(!metaStr.includes(adminJwt), "Must not leak JWT assertion");
 
     const parsed = JSON.parse(metaStr);
     assert.equal(parsed.kind, "policy");
@@ -606,33 +593,119 @@ test("public unauthenticated read succeeds for published content on configured t
 // 7. Property Context Scoping and Dynamic Session Authorization
 // ---------------------------------------------------------------------------
 
-test("admin property scope locks to single property when authorizedPropertyId is specified", () => {
-  const authorizedPropertyId: string | null = "catskills";
-  let currentProperty = "catskills";
-  const setProperty = (targetId: string) => {
-    if (authorizedPropertyId && authorizedPropertyId !== "all" && targetId !== authorizedPropertyId) {
-      return;
+test("missing property grants never imply portfolio access", async () => {
+  const f = createFixtureDb();
+  try {
+    const env = { ...f.env, PORTFOLIO_ADMIN_EMAILS: undefined, PORTFOLIO_ADMIN_GROUPS: undefined, PROPERTY_GRANTS: undefined };
+    const denied = await eventsList({ request: req("/api/content/events", adminJwt), env });
+    assert.equal(denied.status, 403);
+  } finally { f.db.close(); }
+});
+
+test("real Worker and admin proxy enforce canonical property grants and deny unsupported operations", async (t) => {
+  const bundled = await build({ entryPoints: ["worker/index.ts"], bundle: true, write: false, platform: "node", format: "esm" });
+  const dir = mkdtempSync(join(tmpdir(), "cow144-worker-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const file = join(dir, "worker.mjs");
+  writeFileSync(file, bundled.outputFiles[0].contents);
+  const { default: worker } = await import(pathToFileURL(file).href);
+  const f = createFixtureDb();
+  const ctx = { waitUntil() {} } as any;
+  const previousOrigin = process.env.API_BASE_URL;
+  process.env.API_BASE_URL = BOOKING_API_ORIGIN;
+  // Signed identity, no injected authorizer; use the production Worker dispatcher.
+  const direct = (path: string, jwt: string, init?: RequestInit) => worker.fetch(req(path, jwt, init), f.env as any, ctx);
+  try {
+    const restricted = catskillsAdminJwt;
+    const count = () => f.db.prepare("SELECT COUNT(*) AS n FROM content_items").get()?.n;
+    const before = count();
+    const scope = await direct("/api/admin/property-scope", restricted);
+    assert.equal(scope.status, 200);
+    const options = await scope.json() as any;
+    assert.equal(options.portfolio, false);
+    assert.deepEqual(options.items.map((row: any) => row.id), ["catskills"]);
+    for (const path of [
+      "/api/content/events", "/api/content/events?location=all",
+      "/api/content/events?location=nashville", "/api/content/events?location=foreign-loc",
+      "/api/content/events?location=catskills&location_id=nashville",
+      "/api/content/events?location=", "/api/admin/icons", "/api/admin/amenities",
+      "/api/admin/app-settings", "/api/admin/site-settings", "/api/analytics/summary",
+      "/api/content/editor/items", "/api/content/editor/items/ci-uc-global",
+      "/api/admin/rooms/unknown/photos", "/api/admin/rooms/unknown/hotspots",
+      "/api/content/events/venues",
+    ]) assert.equal((await direct(path, restricted)).status, 403, path);
+    const allowed = await direct("/api/content/events?location=catskills", restricted);
+    assert.equal(allowed.status, 200);
+    assert.deepEqual((await allowed.json() as any).items.map((row: any) => row.id).sort(), ["ev-uc-cat","ev-uc-global"]);
+    f.db.prepare("INSERT INTO media_assets (id,tenant_id,location_id,kind,original_filename) VALUES (?1,?2,?3,'image',?4)").run("asset-cat",TENANT,"catskills","catskills.jpg");
+    f.db.prepare("INSERT INTO media_assets (id,tenant_id,location_id,kind,original_filename) VALUES (?1,?2,?3,'image',?4)").run("asset-nash",TENANT,"nashville","nashville.jpg");
+    const scopedMedia = await direct("/api/admin/media?location=catskills", restricted);
+    assert.equal(scopedMedia.status, 200);
+    assert.deepEqual((await scopedMedia.json() as any).items.map((row:any)=>row.id), ["asset-cat"]);
+    const unsupported = [
+      ["POST", "/api/admin/icons"], ["POST", "/api/admin/icons/check"],
+      ["PATCH", "/api/admin/icons/00000000-0000-0000-0000-000000000001/scope"],
+      ["POST", "/api/admin/amenities-features"], ["PATCH", "/api/admin/amenities-features/fixture/scope"],
+      ["PATCH", "/api/admin/amenities-features/fixture/icon"], ["POST", "/api/admin/app-settings"],
+      ["PATCH", "/api/admin/app-settings/fixture"], ["POST", "/api/content/editor/items"],
+      ["PATCH", "/api/content/editor/items/ci-uc-cat"], ["PATCH", "/api/content/editor/items/ci-uc-cat/metadata"],
+      ["POST", "/api/content/editor/items/ci-uc-cat/publish"], ["POST", "/api/content/editor/items/ci-uc-cat/rollback"],
+      ["POST", "/api/admin/rooms/fixture/hotspots"], ["PATCH", "/api/admin/rooms/fixture/hotspots/pin"],
+      ["DELETE", "/api/admin/rooms/fixture/hotspots/pin"], ["POST", "/api/admin/rooms/fixture/hotspots/publish"],
+      ["POST", "/api/admin/rooms/fixture/hotspots/rollback"], ["POST", "/api/admin/rooms/fixture/hotspots/plan"],
+      ["POST", "/api/admin/rooms/fixture/hotspots/apply"], ["POST", "/api/content/snapshots"],
+      ["POST", "/api/content/snapshots/rollback"], ["POST", "/api/content/events/preview"],
+    ];
+    for (const [method,path] of unsupported) {
+      const init = {method,headers:{"content-type":"application/json"},body:"{}"};
+      assert.equal((await direct(path,restricted,init)).status,403,method+" "+path);
+      assert.equal((await direct(path,viewerJwt,init)).status,403,method+" "+path+" viewer");
     }
-    currentProperty = targetId;
-  };
-
-  setProperty("nashville");
-  assert.equal(currentProperty, "catskills", "Switching to unauthorized property must be rejected");
-
-  setProperty("catskills");
-  assert.equal(currentProperty, "catskills", "Switching to authorized property is permitted");
-
-  const portfolioAuthorized: string | null = "all";
-  let portfolioCurrent = "all";
-  const setPortfolioProperty = (targetId: string) => {
-    if (portfolioAuthorized && portfolioAuthorized !== "all" && targetId !== portfolioAuthorized) {
-      return;
+    assert.equal(count(), before);
+    assert.equal((await direct("/api/admin/icons?location=nashville", restricted)).status,403);
+    assert.equal((await direct("/api/admin/amenities?location=catskills", adminJwt)).status,403);
+    const attempt = { method: "POST", headers: {"content-type":"application/json"}, body: JSON.stringify({kind:"policy",slug:"forbidden-scope",locationId:"nashville",payload:{title:"Rejected"}}) };
+    assert.equal((await direct("/api/content/editor/items", restricted, attempt)).status, 403);
+    assert.equal(count(), before);
+    const proxyFetch: typeof fetch = async (input, init) => worker.fetch(new Request(String(input), init), f.env as any, ctx);
+    const proxyGet = (path: string, jwt: string) => proxyDashboardRequest(new Request("https://admin.example.test"+path), jwt, {fetchImpl: proxyFetch});
+    assert.equal((await proxyGet("/api/content/events?location=nashville", restricted)).status, 403);
+    const throughProxy = await proxyGet("/api/content/events?location=catskills", restricted);
+    assert.equal(throughProxy.status, 200);
+    assert.deepEqual((await throughProxy.json() as any).items.map((row: any) => row.id).sort(), ["ev-uc-cat","ev-uc-global"]);
+    const deniedWrite = await proxyDashboardRequest(new Request("https://admin.example.test/api/content/editor/items", {...attempt,headers:{"content-type":"application/json",origin:"https://admin.example.test"}}), restricted, {fetchImpl:proxyFetch});
+    assert.equal(deniedWrite.status, 403);
+    assert.equal(count(), before);
+    // The deployed separate FK permits this legacy inconsistency; the service must not expose it.
+    f.db.prepare("INSERT INTO events (id,tenant_id,location_id,title,starts_at) VALUES ('legacy-cross',?1,'foreign-loc','Invalid',datetime('now'))").run(TENANT);
+    const portfolio = await direct("/api/content/events", adminJwt);
+    assert.equal(portfolio.status,200);
+    assert.ok(!(await portfolio.json() as any).items.some((row:any)=>row.id==="legacy-cross"));
+    f.db.prepare("INSERT INTO content_items (id,tenant_id,location_id,kind,slug,status) VALUES ('legacy-cross-item',?1,'foreign-loc','policy','invalid','published')").run(TENANT);
+    assert.equal((await direct("/api/content/editor/items/legacy-cross-item",adminJwt)).status,403);
+    const publicItems = await contentList({request:req("/api/content/items"),env:f.env as any});
+    assert.equal(publicItems.status,200);
+    assert.ok(!(await publicItems.json() as any).items.some((row:any)=>row.id==="legacy-cross-item"));
+    assert.equal((await direct("/api/content/events?location=catskills", token("admin@example.com","admin",{exp:1}))).status,401);
+  } finally {
+    if (previousOrigin === undefined) delete process.env.API_BASE_URL; else process.env.API_BASE_URL = previousOrigin;
+    f.db.close();
+  }
+});
+test("JWKS network failure, timeout and malformed response fail closed", async () => {
+  const saved = globalThis.fetch;
+  try {
+    for (const mode of ["reject", "timeout", "malformed"]) {
+      let called = 0;
+      globalThis.fetch = (async (_input: unknown, init?: RequestInit) => {
+        called++;
+        assert.ok(init?.signal);
+        if (mode === "reject") throw new Error("network unavailable");
+        if (mode === "timeout") throw new DOMException("expired", "TimeoutError");
+        return new Response("not json");
+      }) as typeof fetch;
+      assert.equal(await verifyAccessJwt(adminJwt, {CF_ACCESS_TEAM_DOMAIN: mode+".cloudflareaccess.com",CF_ACCESS_AUD:AUD}),null);
+      assert.ok(called > 0);
     }
-    portfolioCurrent = targetId;
-  };
-
-  setPortfolioProperty("nashville");
-  assert.equal(portfolioCurrent, "nashville", "Portfolio admin can switch to Nashville");
-  setPortfolioProperty("denver");
-  assert.equal(portfolioCurrent, "denver", "Portfolio admin can switch to Denver");
+  } finally { globalThis.fetch = saved; }
 });

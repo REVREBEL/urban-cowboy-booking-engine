@@ -31,6 +31,7 @@ function makeDb() {
     "migration-history/0001-0031/0009_media_placement_flags.sql",
   ]) db.exec(read(file));
   db.exec(read("migration-history/0001-0031/0028_content_item_wordsmith_metadata.sql"));
+  db.exec("ALTER TABLE audit_log RENAME TO audit_logs");
   db.exec(`
     INSERT INTO tenants (id, slug, name) VALUES
       ('${TENANT}','${TENANT}','Urban Cowboy'), ('${OTHER}','${OTHER}','Other');
@@ -95,7 +96,7 @@ function d1(db: DatabaseSync): any {
 
 const admin = {
   sub: "admin-1", email: "admin@example.test", groups: [],
-  roles: ["viewer", "admin"] as ("viewer" | "admin")[], tenantId: TENANT,
+  roles: ["viewer", "admin"] as ("viewer" | "admin")[], authorizedProperties: "all" as const, tenantId: TENANT,
 };
 const viewer = { ...admin, roles: ["viewer"] as ("viewer" | "admin")[] };
 const allowAdmin: Authorize = async (_r, _e, role) =>
@@ -213,6 +214,8 @@ test("a draft stays out of canonical rows and the published snapshot until publi
 
 test("admin media catalog is tenant scoped and viewer readable", async () => {
   const db = makeDb();
+  // Align this historical fixture with the deployed baseline table name.
+  db.exec("ALTER TABLE media_asset_metadata RENAME TO media_assets_metadata");
   const ctx = (authorize: RoomMediaAuthorize) => ({
     request: new Request("https://example.test/api/admin/media"),
     env: { DB: d1(db) } as any, waitUntil: () => {},

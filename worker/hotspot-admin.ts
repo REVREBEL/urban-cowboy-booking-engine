@@ -2,7 +2,7 @@
 // admin-authorized and tenant scoped through the verified principal, and every
 // geometry change writes a COW-34 revision snapshot. Guest reads are unchanged.
 import { json, type Env } from "./mews/_lib.ts";
-import { authorizeScopedRequest, isPropertyAuthorized, type Principal } from "./auth.ts";
+import { authorizePortfolioRequest, isPropertyAuthorized, type Principal } from "./auth.ts";
 import { getDb } from "./d1.ts";
 import {
   photoHotspotMappingRowSchema,
@@ -115,7 +115,7 @@ async function ownedRoom(
   roomId: string,
 ): Promise<{ ok: true; locationId: string } | { ok: false; status: 403 | 404; error: string }> {
   const row = await db.prepare(
-    "SELECT id, location_id FROM room_types WHERE id = ?1 AND tenant_id = ?2",
+    "SELECT id, location_id FROM room_types WHERE id = ?1 AND tenant_id = ?2 AND (location_id IS NULL OR EXISTS (SELECT 1 FROM locations l WHERE l.id=room_types.location_id AND l.tenant_id=room_types.tenant_id))",
   ).bind(roomId, principal.tenantId).first() as { id: string; location_id: string } | null;
   if (!row) {
     return { ok: false, status: 404, error: "room_not_found" };
@@ -297,7 +297,7 @@ function guardedRevision(
 export async function listRoomHotspots(
   ctx: HotspotAdminCtx,
   roomId: string,
-  authorize: HotspotAdminAuthorize = authorizeScopedRequest,
+  authorize: HotspotAdminAuthorize = authorizePortfolioRequest,
 ): Promise<Response> {
   const principal = await principalFor(ctx, authorize, "viewer");
   if (principal instanceof Response) return principal;
@@ -339,7 +339,7 @@ export async function listRoomHotspots(
 export async function createRoomHotspot(
   ctx: HotspotAdminCtx,
   roomId: string,
-  authorize: HotspotAdminAuthorize = authorizeScopedRequest,
+  authorize: HotspotAdminAuthorize = authorizePortfolioRequest,
 ): Promise<Response> {
   const principal = await principalFor(ctx, authorize, "admin");
   if (principal instanceof Response) return principal;
@@ -411,7 +411,7 @@ export async function updateRoomHotspot(
   ctx: HotspotAdminCtx,
   roomId: string,
   mappingId: string,
-  authorize: HotspotAdminAuthorize = authorizeScopedRequest,
+  authorize: HotspotAdminAuthorize = authorizePortfolioRequest,
 ): Promise<Response> {
   const principal = await principalFor(ctx, authorize, "admin");
   if (principal instanceof Response) return principal;
@@ -498,7 +498,7 @@ export async function updateRoomHotspot(
 export async function publishRoomHotspots(
   ctx: HotspotAdminCtx,
   roomId: string,
-  authorize: HotspotAdminAuthorize = authorizeScopedRequest,
+  authorize: HotspotAdminAuthorize = authorizePortfolioRequest,
 ): Promise<Response> {
   const principal = await principalFor(ctx, authorize, "admin");
   if (principal instanceof Response) return principal;
@@ -614,7 +614,7 @@ export async function publishRoomHotspots(
 export async function rollbackRoomHotspots(
   ctx: HotspotAdminCtx,
   roomId: string,
-  authorize: HotspotAdminAuthorize = authorizeScopedRequest,
+  authorize: HotspotAdminAuthorize = authorizePortfolioRequest,
 ): Promise<Response> {
   const principal = await principalFor(ctx, authorize, "admin");
   if (principal instanceof Response) return principal;
@@ -884,7 +884,7 @@ async function runReplacement(
 export function planHotspotReplacement(
   ctx: HotspotAdminCtx,
   roomId: string,
-  authorize: HotspotAdminAuthorize = authorizeScopedRequest,
+  authorize: HotspotAdminAuthorize = authorizePortfolioRequest,
 ): Promise<Response> {
   return runReplacement(ctx, roomId, authorize, false);
 }
@@ -892,7 +892,7 @@ export function planHotspotReplacement(
 export function applyHotspotReplacement(
   ctx: HotspotAdminCtx,
   roomId: string,
-  authorize: HotspotAdminAuthorize = authorizeScopedRequest,
+  authorize: HotspotAdminAuthorize = authorizePortfolioRequest,
 ): Promise<Response> {
   return runReplacement(ctx, roomId, authorize, true);
 }
@@ -902,7 +902,7 @@ export async function deleteRoomHotspot(
   ctx: HotspotAdminCtx,
   roomId: string,
   mappingId: string,
-  authorize: HotspotAdminAuthorize = authorizeScopedRequest,
+  authorize: HotspotAdminAuthorize = authorizePortfolioRequest,
 ): Promise<Response> {
   const principal = await principalFor(ctx, authorize, "admin");
   if (principal instanceof Response) return principal;

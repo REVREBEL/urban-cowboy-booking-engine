@@ -38,6 +38,7 @@ function makeDb() {
   ]) db.exec(read(file));
   db.exec(read("seed.sql"));
   db.exec(read("migration-history/0001-0031/0028_content_item_wordsmith_metadata.sql"));
+  db.exec("ALTER TABLE audit_log RENAME TO audit_logs");
   return db;
 }
 
@@ -71,7 +72,7 @@ function d1(db: DatabaseSync): any {
   };
 }
 
-const admin = { sub: "s", email: "admin@example.test", groups: [], roles: ["admin"], tenantId: TENANT };
+const admin = { sub: "s", email: "admin@example.test", groups: [], roles: ["admin"], authorizedProperties: "all" as const, tenantId: TENANT };
 const allowAdmin = async () => admin as any;
 const deny = async () => new Response(JSON.stringify({ error: "unauthorized" }), { status: 401 });
 

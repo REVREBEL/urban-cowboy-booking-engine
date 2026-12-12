@@ -1,6 +1,6 @@
 import type { Env } from "./mews/_lib.ts";
 import { getDb } from "./d1.ts";
-import { authorizeScopedRequest, verifyLocationAuthorized } from "./auth.ts";
+import { authorizeScopedRequest, verifyLocationAuthorized, requestedProperty } from "./auth.ts";
 
 type Ctx = { request: Request; env: Env };
 
@@ -26,7 +26,8 @@ function makeList(table: string) {
 
     const url = new URL(ctx.request.url);
     const tenantId = principal.tenantId;
-    const locationId = url.searchParams.get("location_id") ?? url.searchParams.get("location");
+    const locationId = requestedProperty(ctx.request);
+    if (locationId instanceof Response) return locationId;
     const isLocationScoped = Boolean(locationId && locationId !== "all");
 
     // Enforce property authorization: fail-closed for restricted principals
@@ -38,12 +39,12 @@ function makeList(table: string) {
       if (isLocationScoped) {
         stmt = db
           .prepare(
-            "SELECT * FROM events WHERE tenant_id = ?1 AND display_flag = 1 AND (location_id = ?2 OR location_id IS NULL) ORDER BY created_at DESC",
+            "SELECT * FROM events WHERE tenant_id = ?1 AND display_flag = 1 AND (location_id IS NULL OR EXISTS (SELECT 1 FROM locations l WHERE l.id=events.location_id AND l.tenant_id=events.tenant_id)) AND (location_id = ?2 OR location_id IS NULL) ORDER BY created_at DESC",
           )
           .bind(tenantId, locationId);
       } else {
         stmt = db
-          .prepare("SELECT * FROM events WHERE tenant_id = ?1 AND display_flag = 1 ORDER BY created_at DESC")
+          .prepare("SELECT * FROM events WHERE tenant_id = ?1 AND display_flag = 1 AND (location_id IS NULL OR EXISTS (SELECT 1 FROM locations l WHERE l.id=events.location_id AND l.tenant_id=events.tenant_id)) ORDER BY created_at DESC")
           .bind(tenantId);
       }
     } else if (table === "extras") {
@@ -66,12 +67,12 @@ function makeList(table: string) {
       if (isLocationScoped) {
         stmt = db
           .prepare(
-            `SELECT * FROM ${table} WHERE tenant_id = ?1 AND status = 'published' AND (location_id = ?2 OR location_id IS NULL) ORDER BY created_at DESC`,
+            `SELECT * FROM ${table} WHERE tenant_id = ?1 AND status = 'published' AND (location_id IS NULL OR EXISTS (SELECT 1 FROM locations l WHERE l.id=${table}.location_id AND l.tenant_id=${table}.tenant_id)) AND (location_id = ?2 OR location_id IS NULL) ORDER BY created_at DESC`,
           )
           .bind(tenantId, locationId);
       } else {
         stmt = db
-          .prepare(`SELECT * FROM ${table} WHERE tenant_id = ?1 AND status = 'published' ORDER BY created_at DESC`)
+          .prepare(`SELECT * FROM ${table} WHERE tenant_id = ?1 AND status = 'published' AND (location_id IS NULL OR EXISTS (SELECT 1 FROM locations l WHERE l.id=${table}.location_id AND l.tenant_id=${table}.tenant_id)) ORDER BY created_at DESC`)
           .bind(tenantId);
       }
     }

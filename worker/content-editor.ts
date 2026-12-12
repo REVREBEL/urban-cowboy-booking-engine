@@ -7,7 +7,7 @@
  * the server; the UI is not part of the authorization boundary.
  */
 import type { Env } from "./mews/_lib.ts";
-import { authorizeScopedRequest, isPropertyAuthorized, verifyLocationAuthorized, type Principal } from "./auth.ts";
+import { authorizePortfolioRequest, authorizePortfolioFilteredRequest, requestedProperty, isPropertyAuthorized, verifyLocationAuthorized, type Principal } from "./auth.ts";
 import { buildSnapshot, loadPublishedCollection, type ContentCollection } from "./content-provider.ts";
 import { saveSnapshot } from "./published-snapshots.ts";
 import { parseSiteSettings, SITE_SETTINGS_KIND } from "../src/types/site-settings.ts";
@@ -99,7 +99,8 @@ async function readBody<T>(request: Request, schema: { parse(value: unknown): T 
 }
 
 async function admin(ctx: EditorCtx, authorize: Authorize): Promise<Principal | Response> {
-  return authorize(ctx.request, ctx.env, "admin");
+  const result = await authorize(ctx.request, ctx.env, "admin");
+  return result instanceof Response || result.authorizedProperties === "all" ? result : json({error:"forbidden"},403);
 }
 
 /** D1 rows stay snake_case internally; the editor API speaks camelCase. */
@@ -158,7 +159,7 @@ async function refreshPublishedSnapshot(
 
 export async function listEditorItems(
   ctx: EditorCtx,
-  authorize: Authorize = authorizeScopedRequest,
+  authorize: Authorize = authorizePortfolioFilteredRequest,
 ): Promise<Response> {
   const principal = await admin(ctx, authorize);
   if (principal instanceof Response) return principal;
@@ -166,11 +167,12 @@ export async function listEditorItems(
   if (!db) return json({ error: "D1 not configured" }, 503);
 
   const url = new URL(ctx.request.url);
-  const locationParam = url.searchParams.get("locationId") || url.searchParams.get("location");
+  const locationParam = requestedProperty(ctx.request);
+  if (locationParam instanceof Response) return locationParam;
   const propertyDenial = await verifyLocationAuthorized(principal, locationParam, db);
   if (propertyDenial) return propertyDenial;
 
-  let query = "SELECT ci.id, ci.kind, ci.slug, ci.group_name, ci.portal_name, ci.status, ci.current_revision_id, ci.updated_at, p.working_revision_id FROM content_items ci LEFT JOIN content_item_pointers p ON p.tenant_id = ci.tenant_id AND p.content_item_id = ci.id WHERE ci.tenant_id = ?1";
+  let query = "SELECT ci.id, ci.kind, ci.slug, ci.group_name, ci.portal_name, ci.status, ci.current_revision_id, ci.updated_at, p.working_revision_id FROM content_items ci LEFT JOIN content_item_pointers p ON p.tenant_id = ci.tenant_id AND p.content_item_id = ci.id WHERE ci.tenant_id = ?1 AND (ci.location_id IS NULL OR EXISTS (SELECT 1 FROM locations l WHERE l.id=ci.location_id AND l.tenant_id=ci.tenant_id))";
   const params: unknown[] = [principal.tenantId];
   if (locationParam && locationParam !== "all") {
     query += " AND ci.location_id = ?2";
@@ -185,7 +187,7 @@ export async function listEditorItems(
 export async function updateEditorItemMetadata(
   ctx: EditorCtx,
   id: string,
-  authorize: Authorize = authorizeScopedRequest,
+  authorize: Authorize = authorizePortfolioRequest,
 ): Promise<Response> {
   const principal = await admin(ctx, authorize);
   if (principal instanceof Response) return principal;
@@ -195,7 +197,7 @@ export async function updateEditorItemMetadata(
   if (!db) return json({ error: "D1 not configured" }, 503);
   const previous = await ownedItem(db, id, principal.tenantId);
   if (!previous) return json({ error: "not_found" }, 404);
-  if (previous.location_id && !isPropertyAuthorized(principal, previous.location_id)) {
+  if (await verifyLocationAuthorized(principal, previous.location_id, db)) {
     return json({ error: "forbidden" }, 403);
   }
   await db.prepare(
@@ -210,7 +212,7 @@ export async function updateEditorItemMetadata(
 export async function getEditorItem(
   ctx: EditorCtx,
   id: string,
-  authorize: Authorize = authorizeScopedRequest,
+  authorize: Authorize = authorizePortfolioRequest,
 ): Promise<Response> {
   const principal = await admin(ctx, authorize);
   if (principal instanceof Response) return principal;
@@ -218,7 +220,7 @@ export async function getEditorItem(
   if (!db) return json({ error: "D1 not configured" }, 503);
   const item = await ownedItem(db, id, principal.tenantId);
   if (!item) return json({ error: "not_found" }, 404);
-  if (item.location_id && !isPropertyAuthorized(principal, item.location_id)) {
+  if (await verifyLocationAuthorized(principal, item.location_id, db)) {
     return json({ error: "forbidden" }, 403);
   }
 
@@ -248,7 +250,7 @@ export async function getEditorItem(
 
 export async function createEditorDraft(
   ctx: EditorCtx,
-  authorize: Authorize = authorizeScopedRequest,
+  authorize: Authorize = authorizePortfolioRequest,
 ): Promise<Response> {
   const principal = await admin(ctx, authorize);
   if (principal instanceof Response) return principal;
@@ -268,8 +270,7 @@ export async function createEditorDraft(
     ).bind(input.locationId, principal.tenantId).first();
     if (!location) return json({ error: "invalid_location" }, 400);
   } else if (
-    principal.authorizedProperties !== "all" &&
-    principal.authorizedProperties !== undefined
+    principal.authorizedProperties !== "all"
   ) {
     // Restricted property users cannot create global unassigned content items
     return json({ error: "forbidden" }, 403);
@@ -302,7 +303,7 @@ export async function createEditorDraft(
       "INSERT INTO content_item_pointers (tenant_id, content_item_id, working_revision_id) VALUES (?1, ?2, ?3)",
     ).bind(principal.tenantId, id, revisionId),
     db.prepare(
-      "INSERT INTO audit_log (id, tenant_id, actor, action, target_type, target_id, metadata_json) VALUES (?1, ?2, ?3, 'draft_created', 'content_item', ?4, ?5)",
+      "INSERT INTO audit_logs (id, tenant_id, actor, action, target_type, target_id, metadata_json) VALUES (?1, ?2, ?3, 'draft_created', 'content_item', ?4, ?5)",
     ).bind(crypto.randomUUID(), principal.tenantId, actor, id, JSON.stringify({ kind: input.kind, slug: input.slug, revisionId })),
   ]);
   } catch (err) {
@@ -315,7 +316,7 @@ export async function createEditorDraft(
 export async function saveEditorDraft(
   ctx: EditorCtx,
   id: string,
-  authorize: Authorize = authorizeScopedRequest,
+  authorize: Authorize = authorizePortfolioRequest,
 ): Promise<Response> {
   const principal = await admin(ctx, authorize);
   if (principal instanceof Response) return principal;
@@ -325,7 +326,7 @@ export async function saveEditorDraft(
   if (!db) return json({ error: "D1 not configured" }, 503);
   const item = await ownedItem(db, id, principal.tenantId);
   if (!item) return json({ error: "not_found" }, 404);
-  if (item.location_id && !isPropertyAuthorized(principal, item.location_id)) {
+  if (await verifyLocationAuthorized(principal, item.location_id, db)) {
     return json({ error: "forbidden" }, 403);
   }
   if (item.kind === SITE_SETTINGS_KIND && !parseSiteSettings(input.payload)) {
@@ -361,7 +362,7 @@ export async function saveEditorDraft(
     ).bind(revisionId, id, next, JSON.stringify(input.payload), actor, principal.tenantId, input.expectedRevisionId),
     // Audit must run before the pointer moves: its guard checks the old pointer.
     db.prepare(
-      "INSERT INTO audit_log (id, tenant_id, actor, action, target_type, target_id, metadata_json) SELECT ?1, ?2, ?3, 'draft_saved', 'content_item', ?4, ?5 WHERE EXISTS (SELECT 1 FROM content_item_pointers WHERE tenant_id = ?6 AND content_item_id = ?4 AND working_revision_id = ?7)",
+      "INSERT INTO audit_logs (id, tenant_id, actor, action, target_type, target_id, metadata_json) SELECT ?1, ?2, ?3, 'draft_saved', 'content_item', ?4, ?5 WHERE EXISTS (SELECT 1 FROM content_item_pointers WHERE tenant_id = ?6 AND content_item_id = ?4 AND working_revision_id = ?7)",
     ).bind(crypto.randomUUID(), principal.tenantId, actor, id, JSON.stringify({ revisionId, basedOn: input.expectedRevisionId }), principal.tenantId, input.expectedRevisionId),
     db.prepare(
       "UPDATE content_item_pointers SET working_revision_id = ?1, updated_at = datetime('now') WHERE tenant_id = ?2 AND content_item_id = ?3 AND working_revision_id = ?4",
@@ -378,7 +379,7 @@ export async function saveEditorDraft(
 export async function publishEditorItem(
   ctx: EditorCtx,
   id: string,
-  authorize: Authorize = authorizeScopedRequest,
+  authorize: Authorize = authorizePortfolioRequest,
 ): Promise<Response> {
   const principal = await admin(ctx, authorize);
   if (principal instanceof Response) return principal;
@@ -388,7 +389,7 @@ export async function publishEditorItem(
   if (!db) return json({ error: "D1 not configured" }, 503);
   const item = await ownedItem(db, id, principal.tenantId);
   if (!item) return json({ error: "not_found" }, 404);
-  if (item.location_id && !isPropertyAuthorized(principal, item.location_id)) {
+  if (await verifyLocationAuthorized(principal, item.location_id, db)) {
     return json({ error: "forbidden" }, 403);
   }
   // With no explicit revision, publish the current draft (working pointer),
@@ -428,7 +429,7 @@ export async function publishEditorItem(
       "INSERT INTO content_item_pointers (tenant_id, content_item_id, working_revision_id) VALUES (?1, ?2, ?3) ON CONFLICT (tenant_id, content_item_id) DO UPDATE SET working_revision_id = excluded.working_revision_id, updated_at = datetime('now')",
     ).bind(principal.tenantId, id, revisionId),
     db.prepare(
-      "INSERT INTO audit_log (id, tenant_id, actor, action, target_type, target_id, metadata_json) VALUES (?1, ?2, ?3, 'content_published', 'content_item', ?4, ?5)",
+      "INSERT INTO audit_logs (id, tenant_id, actor, action, target_type, target_id, metadata_json) VALUES (?1, ?2, ?3, 'content_published', 'content_item', ?4, ?5)",
     ).bind(crypto.randomUUID(), principal.tenantId, actor, id, JSON.stringify({ revisionId })),
     ...writeThrough.statements,
   ]); }
@@ -449,7 +450,7 @@ export async function publishEditorItem(
 export async function rollbackEditorItem(
   ctx: EditorCtx,
   id: string,
-  authorize: Authorize = authorizeScopedRequest,
+  authorize: Authorize = authorizePortfolioRequest,
 ): Promise<Response> {
   const principal = await admin(ctx, authorize);
   if (principal instanceof Response) return principal;
@@ -459,7 +460,7 @@ export async function rollbackEditorItem(
   if (!db) return json({ error: "D1 not configured" }, 503);
   const item = await ownedItem(db, id, principal.tenantId);
   if (!item) return json({ error: "not_found" }, 404);
-  if (item.location_id && !isPropertyAuthorized(principal, item.location_id)) {
+  if (await verifyLocationAuthorized(principal, item.location_id, db)) {
     return json({ error: "forbidden" }, 403);
   }
   const revision = await db.prepare(
@@ -481,7 +482,7 @@ export async function rollbackEditorItem(
       "INSERT INTO content_item_pointers (tenant_id, content_item_id, working_revision_id) VALUES (?1, ?2, ?3) ON CONFLICT (tenant_id, content_item_id) DO UPDATE SET working_revision_id = excluded.working_revision_id, updated_at = datetime('now')",
     ).bind(principal.tenantId, id, input.revisionId),
     db.prepare(
-      "INSERT INTO audit_log (id, tenant_id, actor, action, target_type, target_id, metadata_json) VALUES (?1, ?2, ?3, 'content_rolled_back', 'content_item', ?4, ?5)",
+      "INSERT INTO audit_logs (id, tenant_id, actor, action, target_type, target_id, metadata_json) VALUES (?1, ?2, ?3, 'content_rolled_back', 'content_item', ?4, ?5)",
     ).bind(crypto.randomUUID(), principal.tenantId, actor, id, JSON.stringify({
       fromRevisionId: item.current_revision_id, toRevisionId: input.revisionId,
     })),

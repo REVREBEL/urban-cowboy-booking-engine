@@ -71,10 +71,10 @@ export async function listContentItems(
   const statusClause = publishedOnly ? " AND status = 'published'" : "";
   const stmt = kind
     ? db.prepare(
-        `SELECT id, tenant_id, location_id, kind, slug, status, current_revision_id, created_at, updated_at FROM content_items WHERE tenant_id = ?1 AND (?2 IS NULL OR location_id = ?2) AND kind = ?3${statusClause} ORDER BY updated_at DESC`,
+        `SELECT id, tenant_id, location_id, kind, slug, status, current_revision_id, created_at, updated_at FROM content_items WHERE tenant_id = ?1 AND (location_id IS NULL OR EXISTS (SELECT 1 FROM locations l WHERE l.id=content_items.location_id AND l.tenant_id=content_items.tenant_id)) AND (?2 IS NULL OR location_id = ?2) AND kind = ?3${statusClause} ORDER BY updated_at DESC`,
       ).bind(scope.tenantId, scope.locationId ?? null, kind)
     : db.prepare(
-        `SELECT id, tenant_id, location_id, kind, slug, status, current_revision_id, created_at, updated_at FROM content_items WHERE tenant_id = ?1 AND (?2 IS NULL OR location_id = ?2)${statusClause} ORDER BY updated_at DESC`,
+        `SELECT id, tenant_id, location_id, kind, slug, status, current_revision_id, created_at, updated_at FROM content_items WHERE tenant_id = ?1 AND (location_id IS NULL OR EXISTS (SELECT 1 FROM locations l WHERE l.id=content_items.location_id AND l.tenant_id=content_items.tenant_id)) AND (?2 IS NULL OR location_id = ?2)${statusClause} ORDER BY updated_at DESC`,
       ).bind(scope.tenantId, scope.locationId ?? null);
   const result = await stmt.all();
   return result.results ?? [];
@@ -286,8 +286,8 @@ export function listScopedRoomTypes(db: D1Database, scope: TenantScope): Promise
   return allScoped(
     db,
     scope.locationId != null
-      ? `${ROOM_TYPES_SELECT} WHERE tenant_id = ?1 AND location_id = ?2 ORDER BY sort_order, id`
-      : `${ROOM_TYPES_SELECT} WHERE tenant_id = ?1 ORDER BY sort_order, id`,
+      ? `${ROOM_TYPES_SELECT} WHERE tenant_id = ?1 AND (location_id IS NULL OR EXISTS (SELECT 1 FROM locations l WHERE l.id=room_types.location_id AND l.tenant_id=room_types.tenant_id)) AND location_id = ?2 ORDER BY sort_order, id`
+      : `${ROOM_TYPES_SELECT} WHERE tenant_id = ?1 AND (location_id IS NULL OR EXISTS (SELECT 1 FROM locations l WHERE l.id=room_types.location_id AND l.tenant_id=room_types.tenant_id)) ORDER BY sort_order, id`,
     scope.locationId != null ? [scope.tenantId, scope.locationId] : [scope.tenantId],
     roomTypeRowSchema,
   );

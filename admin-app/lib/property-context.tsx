@@ -2,13 +2,13 @@
 
 import * as React from "react";
 import {
-  PORTFOLIO_PROPERTIES,
   type PropertyScope,
 } from "./blueprint-nav.ts";
 
 export interface AdminPropertyContextValue {
   /** Currently selected portfolio property scope */
   readonly currentProperty: PropertyScope;
+  readonly properties: readonly PropertyScope[];
   /** Property ID string e.g. 'all', 'catskills', 'nashville' */
   readonly currentPropertyId: string;
   /** Update the active property scope */
@@ -27,88 +27,47 @@ const AdminPropertyContext = React.createContext<AdminPropertyContextValue | nul
 
 export interface AdminPropertyProviderProps {
   readonly children: React.ReactNode;
+  readonly properties?: readonly PropertyScope[];
   readonly initialPropertyId?: string;
   readonly authorizedPropertyId?: string | null;
   readonly isSwitchingDelivered?: boolean;
   readonly onPropertyChange?: (property: PropertyScope) => void;
 }
 
+const UNAVAILABLE: PropertyScope = { id: "", name: "Property access unavailable", shortName: "Unavailable", location: "" };
+
 export function AdminPropertyProvider({
   children,
-  initialPropertyId = "all",
+  initialPropertyId = "",
   authorizedPropertyId = null,
-  isSwitchingDelivered = true,
+  properties = [],
+  isSwitchingDelivered = false,
   onPropertyChange,
 }: AdminPropertyProviderProps) {
-  const effectiveInitial =
-    authorizedPropertyId && authorizedPropertyId !== "all"
-      ? authorizedPropertyId
-      : initialPropertyId;
-
-  const [currentPropertyId, setCurrentPropertyId] = React.useState<string>(effectiveInitial);
-
-  // Synchronize currentPropertyId if authorizedPropertyId changes while mounted (resolves stale selection)
-  React.useEffect(() => {
-    if (authorizedPropertyId && authorizedPropertyId !== "all") {
-      setCurrentPropertyId(authorizedPropertyId);
-    }
-  }, [authorizedPropertyId]);
-
-  const currentProperty = React.useMemo(() => {
-    return (
-      PORTFOLIO_PROPERTIES.find((p) => p.id === currentPropertyId) ??
-      PORTFOLIO_PROPERTIES[0]
-    );
-  }, [currentPropertyId]);
-
-  const setPropertyId = React.useCallback(
-    (id: string) => {
-      // Enforce authorized property boundary: reject switching outside authorized scope
-      if (
-        authorizedPropertyId &&
-        authorizedPropertyId !== "all" &&
-        id !== authorizedPropertyId
-      ) {
-        return;
-      }
-      const target =
-        PORTFOLIO_PROPERTIES.find((p) => p.id === id) ?? PORTFOLIO_PROPERTIES[0];
-      setCurrentPropertyId(target.id);
-      onPropertyChange?.(target);
-    },
-    [authorizedPropertyId, onPropertyChange],
-  );
-
-  const value = React.useMemo<AdminPropertyContextValue>(
-    () => ({
-      currentProperty,
-      currentPropertyId,
-      setPropertyId,
-      authorizedPropertyId,
-      isSwitchingDelivered,
-    }),
-    [currentProperty, currentPropertyId, setPropertyId, authorizedPropertyId, isSwitchingDelivered],
-  );
-
-  return (
-    <AdminPropertyContext.Provider value={value}>
-      {children}
-    </AdminPropertyContext.Provider>
-  );
+  const allowed = React.useMemo(() => properties.filter(p => !authorizedPropertyId || p.id === authorizedPropertyId), [properties, authorizedPropertyId]);
+  const [selectedId, setSelectedId] = React.useState(initialPropertyId);
+  // Derive the effective selection during render, never expose a stale grant even for one render.
+  const currentProperty = allowed.find(p => p.id === selectedId) ?? allowed[0] ?? UNAVAILABLE;
+  const currentPropertyId = currentProperty.id;
+  React.useEffect(() => { if (selectedId !== currentPropertyId) setSelectedId(currentPropertyId); }, [selectedId, currentPropertyId]);
+  const switching = isSwitchingDelivered && allowed.length > 1;
+  const setPropertyId = React.useCallback((id: string) => {
+    if (!switching) return;
+    const target = allowed.find(p => p.id === id);
+    if (!target) return;
+    setSelectedId(target.id);
+    onPropertyChange?.(target);
+  }, [allowed, switching, onPropertyChange]);
+  const value: AdminPropertyContextValue = {
+    currentProperty, currentPropertyId, properties: allowed,
+    setPropertyId, authorizedPropertyId, isSwitchingDelivered: switching,
+  };
+  return <AdminPropertyContext.Provider value={value}>{children}</AdminPropertyContext.Provider>;
 }
 
 export function useAdminProperty(): AdminPropertyContextValue {
-  const ctx = React.useContext(AdminPropertyContext);
-  if (!ctx) {
-    // Graceful fallback if rendered outside provider (e.g. standalone test)
-    const fallback = PORTFOLIO_PROPERTIES[0];
-    return {
-      currentProperty: fallback,
-      currentPropertyId: fallback.id,
-      setPropertyId: () => {},
-      authorizedPropertyId: null,
-      isSwitchingDelivered: true,
-    };
-  }
-  return ctx;
+  return React.useContext(AdminPropertyContext) ?? {
+    currentProperty: UNAVAILABLE, currentPropertyId: "", properties: [],
+    setPropertyId: () => {}, authorizedPropertyId: null, isSwitchingDelivered: false,
+  };
 }

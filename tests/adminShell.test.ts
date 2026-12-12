@@ -320,34 +320,12 @@ test("Worker amenities API returns canonical category metadata and DashboardPane
   );
 });
 
-test("portfolio property switcher is delivered with authorized scoping in COW-144", () => {
-  assert.equal(PORTFOLIO_PROPERTIES.length, 5);
-  const ids = PORTFOLIO_PROPERTIES.map((p) => p.id);
-  assert.deepEqual(ids, ["all", "catskills", "nashville", "dive-motel", "denver"]);
-
-  // Context provider verification: isSwitchingDelivered is enabled in COW-144
-  const contextSource = read("admin-app/lib/property-context.tsx");
-  assert.match(contextSource, /isSwitchingDelivered = true/);
-  // Must enforce property scope lock
-  assert.match(
-    contextSource,
-    /authorizedPropertyId\s*&&\s*authorizedPropertyId !== "all"\s*&&\s*id !== authorizedPropertyId/,
-    "AdminPropertyProvider must prevent switching outside authorized single-property scope",
-  );
-
-  // Shell verification: isSwitchingDelivered is delivered
-  const shellSource = read("admin-app/components/admin-shell/admin-shell.tsx");
-  assert.match(shellSource, /isSwitchingDelivered = true/);
-
-  // Production layout verification: passes dynamic session-derived property authorization
-  const layoutSource = read("admin-app/app/(admin)/layout.tsx");
-  assert.match(layoutSource, /isSwitchingDelivered=\{isSwitchingDelivered\}/);
-  assert.match(layoutSource, /authorizedPropertyId=\{authorizedPropertyId\}/);
-
-  // Property selector verification: handles locked single-property users
-  const selectorSource = read("admin-app/components/ui/property-selector.tsx");
-  assert.match(selectorSource, /isLockedToProperty/);
-  assert.match(selectorSource, /Property scope locked to authorized property/);
+test("production shell derives property choices from the verified Worker response", () => {
+  const layout = read("admin-app/app/(admin)/layout.tsx");
+  assert.match(layout, /await getAdminPropertyOptions\(session\)/);
+  assert.match(layout, /properties=\{properties\}/);
+  const session = read("admin-app/lib/session.ts");
+  assert.match(session, /api\/admin\/property-scope/);
 });
 
 test("AdminShell connects mobile menu trigger to Radix dialog with focus restoration", () => {
@@ -613,6 +591,7 @@ test("interactive component verification: PropertySelector, AdminShell mobile dr
       AdminSidebar,
       PropertySelector,
       AdminPropertyProvider,
+      useAdminProperty,
       BottomActionBar,
     } = await import(
       new URL("./tests/.tmp_test_admin_shell/bundle.js", "file://" + process.cwd() + "/").href
@@ -638,7 +617,7 @@ test("interactive component verification: PropertySelector, AdminShell mobile dr
     const { unmount: unmountSelectorDisabled } = render(
       React.createElement(
         AdminPropertyProvider,
-        { initialPropertyId: "nashville", isSwitchingDelivered: false },
+        { properties: PORTFOLIO_PROPERTIES, initialPropertyId: "nashville", isSwitchingDelivered: false },
         React.createElement(PropertySelector),
       ),
     );
@@ -665,6 +644,7 @@ test("interactive component verification: PropertySelector, AdminShell mobile dr
       React.createElement(
         AdminPropertyProvider,
         {
+          properties: PORTFOLIO_PROPERTIES,
           initialPropertyId: "all",
           isSwitchingDelivered: true,
           onPropertyChange: (p: any) => {
@@ -712,6 +692,29 @@ test("interactive component verification: PropertySelector, AdminShell mobile dr
     });
     assert.ok(updatedSelectorBtn, "Selector button label must update to reflect new property scope");
     unmountSelectorEnabled();
+
+    // Exercise the real provider setter and effective selection after grant changes.
+    const cats = PORTFOLIO_PROPERTIES.find(p => p.id === "catskills")!;
+    const nash = PORTFOLIO_PROPERTIES.find(p => p.id === "nashville")!;
+    function ScopeProbe() {
+      const scope = useAdminProperty();
+      return React.createElement("div", null,
+        React.createElement("output", { "data-testid": "actual-scope" }, scope.currentPropertyId),
+        React.createElement("button", { onClick: () => scope.setPropertyId("nashville") }, "Choose Nashville"),
+        React.createElement("button", { onClick: () => scope.setPropertyId("all") }, "Choose All"));
+    }
+    const provider = (properties: typeof PORTFOLIO_PROPERTIES) => React.createElement(AdminPropertyProvider,
+      { properties, initialPropertyId: "catskills", isSwitchingDelivered: true }, React.createElement(ScopeProbe));
+    const scoped = render(provider([cats, nash]));
+    await act(async () => { fireEvent.click(screen.getByText("Choose All")); });
+    assert.equal(screen.getByTestId("actual-scope").textContent, "catskills");
+    await act(async () => { fireEvent.click(screen.getByText("Choose Nashville")); });
+    assert.equal(screen.getByTestId("actual-scope").textContent, "nashville");
+    scoped.rerender(provider([cats]));
+    assert.equal(screen.getByTestId("actual-scope").textContent, "catskills");
+    scoped.rerender(provider([]));
+    assert.equal(screen.getByTestId("actual-scope").textContent, "");
+    scoped.unmount();
 
     // 4. AdminShell mobile drawer accessibility: open, focus trap, escape dismissal, focus restoration, link closure
     const { unmount: unmountShell } = render(

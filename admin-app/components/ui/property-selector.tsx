@@ -3,7 +3,6 @@
 import * as React from "react";
 import { ChevronsUpDown, Check, Building, Globe, Lock } from "lucide-react";
 import {
-  PORTFOLIO_PROPERTIES,
   type PropertyScope,
 } from "../../lib/blueprint-nav.ts";
 import {
@@ -41,7 +40,7 @@ export function PropertySelector({
     propertyCtx.authorizedPropertyId !== "all";
 
   const isSwitchingDisabled =
-    disabled ?? (!propertyCtx.isSwitchingDelivered || isLockedToProperty);
+    Boolean(disabled) || !propertyCtx.isSwitchingDelivered || isLockedToProperty;
 
   const activeDisabledReason =
     disabledReason ||
@@ -50,8 +49,7 @@ export function PropertySelector({
       : "Tenant switching locked to authorized property (COW-144)");
 
   const currentProperty =
-    PORTFOLIO_PROPERTIES.find((p) => p.id === activeId) ??
-    PORTFOLIO_PROPERTIES[0];
+    propertyCtx.properties.find((p) => p.id === activeId) ?? propertyCtx.currentProperty;
 
   const handleSelect = (property: PropertyScope) => {
     if (isSwitchingDisabled) return;
@@ -112,7 +110,7 @@ export function PropertySelector({
           Property Scope
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
-        {PORTFOLIO_PROPERTIES.map((property) => {
+        {propertyCtx.properties.map((property) => {
           const isSelected = property.id === currentProperty.id;
           return (
             <DropdownMenuItem

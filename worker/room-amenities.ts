@@ -4,7 +4,7 @@
 // never from a query parameter. Reads are viewer-authorized; every write goes
 // through the admin-only COW-38 content editor in worker/content-editor.ts.
 import { json, type Env } from "./mews/_lib.ts";
-import { authorizeScopedRequest, isPropertyAuthorized, verifyLocationAuthorized, type Principal } from "./auth.ts";
+import { authorizePortfolioRequest, isPropertyAuthorized, verifyLocationAuthorized, type Principal } from "./auth.ts";
 import {
   getDb,
   listRoomAmenityAssignments,
@@ -99,7 +99,7 @@ async function draftFor(
 /** Catalog of every tenant amenity, with its published values and optional working draft. */
 export async function listAdminAmenities(
   ctx: RoomAmenitiesCtx,
-  authorize: RoomAmenitiesAuthorize = authorizeScopedRequest,
+  authorize: RoomAmenitiesAuthorize = authorizePortfolioRequest,
 ): Promise<Response> {
   const authorization = await authorize(ctx.request, ctx.env, "viewer");
   const scope = failClosedTenant(authorization);
@@ -218,7 +218,7 @@ export async function listAdminAmenities(
 export async function getRoomAmenities(
   ctx: RoomAmenitiesCtx,
   roomId: string,
-  authorize: RoomAmenitiesAuthorize = authorizeScopedRequest,
+  authorize: RoomAmenitiesAuthorize = authorizePortfolioRequest,
 ): Promise<Response> {
   const authorization = await authorize(ctx.request, ctx.env, "viewer");
   const scope = failClosedTenant(authorization);
@@ -226,7 +226,7 @@ export async function getRoomAmenities(
   const db = getDb(ctx.env);
   if (!db) return json({ error: "D1 not configured" }, 503, "no-store");
   const room = await db.prepare(
-    "SELECT id, name, location_id FROM room_types WHERE id = ?1 AND tenant_id = ?2",
+    "SELECT id, name, location_id FROM room_types WHERE id = ?1 AND tenant_id = ?2 AND (location_id IS NULL OR EXISTS (SELECT 1 FROM locations l WHERE l.id=room_types.location_id AND l.tenant_id=room_types.tenant_id))",
   ).bind(roomId, scope).first() as { id: string; name: string; location_id?: string | null } | null;
   if (!room) return json({ error: "room_not_found" }, 404, "no-store");
 
