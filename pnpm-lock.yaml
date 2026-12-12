@@ -181,7 +181,7 @@ importers:
         version: 19.3.1(react@19.3.1)
       react-hook-form:
         specifier: ^7.89.0
-        version: 7.92.0(@types/react@19.3.0)(react@19.3.1)
+        version: 7.93.0(@types/react@19.3.0)(react@19.3.1)
       react-is:
         specifier: 'catalog:'
         version: 19.3.1
@@ -4276,8 +4276,8 @@ packages:
     resolution: {integrity: sha512-7o1wEA2RyMP7Iu7GNba9vc0RWWGACJOCZBJX2GJWip0ikV+wcOsgVuY9uE8CPiyQhkGFSlhuSkZPavN7u1c2Fw==}
     engines: {node: '>=10'}
 
-  minimizer-webpack-plugin@5.16.0:
-    resolution: {integrity: sha512-jUhMjI2Bmz5M4QGZUfPSIoowY9fIl+bFqGm4ZKadKrEreK2JDVaqtBwPcwincRvWg4b0lawKzdcb8Ag/4+WLwg==}
+  minimizer-webpack-plugin@5.16.1:
+    resolution: {integrity: sha512-GTAiZx8Bhk8J2chYwvErMUKUvXc1JFs4FVgCAYpI7KJjlM/Eyd2iuLbbtK/wJ2CaP28Bpj3ALMglESW930wE1g==}
     engines: {node: '>= 10.13.0'}
     peerDependencies:
       '@minify-html/node': '*'
@@ -4565,8 +4565,8 @@ packages:
     peerDependencies:
       react: ^19.3.1
 
-  react-hook-form@7.92.0:
-    resolution: {integrity: sha512-O5ILyY5fYHN7N13Pfxpe55KboyNFsJdM03BHpshQkClJd8raugiAUGY7VjifITrfhVxyx81ko25azXCoayhf1w==}
+  react-hook-form@7.93.0:
+    resolution: {integrity: sha512-2SOCGeOwo6l9e9ztFj43WaqfxHYmum0hPtESqbfLxMJVdcDtHk6SU0Jp5ErBDNYilCO6hRJeMu79cqZuMQAhsA==}
     engines: {node: '>=18.0.0'}
     peerDependencies:
       '@types/react': '*'
@@ -9213,7 +9213,7 @@ snapshots:
     dependencies:
       brace-expansion: 2.1.8
 
-  minimizer-webpack-plugin@5.16.0(esbuild@0.28.2)(postcss@8.5.34)(webpack@5.113.0(esbuild@0.28.2)(postcss@8.5.34)):
+  minimizer-webpack-plugin@5.16.1(esbuild@0.28.2)(postcss@8.5.34)(webpack@5.113.0(esbuild@0.28.2)(postcss@8.5.34)):
     dependencies:
       jest-worker: 27.5.1
       schema-utils: 4.8.7(webpack@5.113.0(esbuild@0.28.2)(postcss@8.5.34))
@@ -9428,7 +9428,7 @@ snapshots:
       react: 19.3.1
       scheduler: 0.28.0
 
-  react-hook-form@7.92.0(@types/react@19.3.0)(react@19.3.1):
+  react-hook-form@7.93.0(@types/react@19.3.0)(react@19.3.1):
     dependencies:
       react: 19.3.1
     optionalDependencies:
@@ -10263,7 +10263,7 @@ snapshots:
       events: 3.3.0
       graceful-fs: 4.2.12
       mime-db: 1.54.0
-      minimizer-webpack-plugin: 5.16.0(esbuild@0.28.2)(postcss@8.5.34)(webpack@5.113.0(esbuild@0.28.2)(postcss@8.5.34))
+      minimizer-webpack-plugin: 5.16.1(esbuild@0.28.2)(postcss@8.5.34)(webpack@5.113.0(esbuild@0.28.2)(postcss@8.5.34))
       schema-utils: 4.8.7(webpack@5.113.0(esbuild@0.28.2)(postcss@8.5.34))
       tapable: 2.3.6
       watchpack: 2.6.4
