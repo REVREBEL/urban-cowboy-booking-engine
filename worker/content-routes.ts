@@ -2,9 +2,10 @@
 
 import type { Env } from "./mews/_lib.ts";
 import {
-  authorizeScopedRequest,
+  authorizePortfolioRequest,
+  authorizePortfolioFilteredRequest,
+  requestedProperty,
   requireAdmin,
-  requireViewer,
 } from "./auth.ts";
 import {
   CONTENT_COLLECTIONS,
@@ -67,10 +68,12 @@ export async function snapshotGet(
   if (!isContentCollection(collectionName)) return error(404, "unknown_collection");
   const source = contentSource(ctx.env);
   if (source !== "d1") {
-    const denied = await requireViewer(ctx.request, ctx.env);
-    if (denied) return denied;
+    const principal = await authorizePortfolioFilteredRequest(ctx.request, ctx.env, "viewer");
+    if (principal instanceof Response) return principal;
   }
-  const scope = scopeFor(ctx.request, ctx.env);
+  const location = requestedProperty(ctx.request);
+  if (location instanceof Response) return location;
+  const scope = { ...scopeFor(ctx.request, ctx.env), locationId: location ?? undefined };
   const pinned = new URL(ctx.request.url).searchParams.get("version");
 
   // Authenticated reads (anything outside d1 mode) must never be publicly
@@ -127,7 +130,7 @@ export async function snapshotGet(
 export async function snapshotsRefresh(ctx: ContentCtx): Promise<Response> {
   const denied = await requireAdmin(ctx.request, ctx.env);
   if (denied) return denied;
-  const principal = await authorizeScopedRequest(ctx.request, ctx.env, "admin");
+  const principal = await authorizePortfolioRequest(ctx.request, ctx.env, "admin");
   if (principal instanceof Response) return principal;
 
   let requested: string | undefined;
@@ -176,7 +179,7 @@ export async function snapshotsRefresh(ctx: ContentCtx): Promise<Response> {
 export async function snapshotsRollback(ctx: ContentCtx): Promise<Response> {
   const denied = await requireAdmin(ctx.request, ctx.env);
   if (denied) return denied;
-  const principal = await authorizeScopedRequest(ctx.request, ctx.env, "admin");
+  const principal = await authorizePortfolioRequest(ctx.request, ctx.env, "admin");
   if (principal instanceof Response) return principal;
 
   let requested: string | undefined;
@@ -205,7 +208,7 @@ export async function snapshotsRollback(ctx: ContentCtx): Promise<Response> {
 export async function parityGet(ctx: ContentCtx): Promise<Response> {
   const denied = await requireAdmin(ctx.request, ctx.env);
   if (denied) return denied;
-  const principal = await authorizeScopedRequest(ctx.request, ctx.env, "admin");
+  const principal = await authorizePortfolioRequest(ctx.request, ctx.env, "admin");
   if (principal instanceof Response) return principal;
 
   const db = dbForContent(ctx.env);

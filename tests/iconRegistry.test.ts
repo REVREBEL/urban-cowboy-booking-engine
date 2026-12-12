@@ -51,8 +51,8 @@ function d1(db: DatabaseSync): any {
     },
   };
 }
-const admin = async () => ({tenantId:TENANT, roles:["admin"],sub:"s",email:"admin@example.test"} as any);
-const viewer = async () => ({tenantId:TENANT, roles:["viewer"],sub:"s",email:"viewer@example.test"} as any);
+const admin = async () => ({tenantId:TENANT, authorizedProperties: "all" as const, roles:["admin"],sub:"s",email:"admin@example.test"} as any);
+const viewer = async () => ({tenantId:TENANT, authorizedProperties: "all" as const, roles:["viewer"],sub:"s",email:"viewer@example.test"} as any);
 const forbidden = async () => new Response("forbidden", {status:403});
 function ctx(db:DatabaseSync, body: unknown, requestMethod="POST") : any {
   return { env:{DB:d1(db),TENANT_ID:TENANT}, request:new Request("https://example.test/api/admin/icons",{

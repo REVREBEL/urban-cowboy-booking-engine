@@ -39,6 +39,7 @@ function makeDb() {
     "migration-history/0001-0031/0012_editorial_publication_state.sql",
   ]) db.exec(read(file));
   db.exec(read("migration-history/0001-0031/0028_content_item_wordsmith_metadata.sql"));
+  db.exec("ALTER TABLE audit_log RENAME TO audit_logs");
   db.exec(`
     INSERT INTO tenants (id, slug, name) VALUES
       ('${TENANT}','${TENANT}','Urban Cowboy'), ('${OTHER}','${OTHER}','Other');
@@ -123,7 +124,7 @@ function d1(db: DatabaseSync): any {
 }
 
 const viewer = {
-  sub: "viewer-1", email: "viewer@example.test", groups: [], roles: ["viewer"] as ("viewer" | "admin")[],
+  sub: "viewer-1", email: "viewer@example.test", groups: [], roles: ["viewer"] as ("viewer" | "admin")[], authorizedProperties: "all" as const,
   tenantId: TENANT,
 };
 const admin = { ...viewer, sub: "admin-1", email: "admin@example.test", roles: ["viewer", "admin"] as ("viewer" | "admin")[] };

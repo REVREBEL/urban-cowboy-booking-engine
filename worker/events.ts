@@ -1,7 +1,7 @@
 /** Events module endpoints (COW-40): editor preview and scoped occurrences. */
 
 import type { Env } from "./mews/_lib.ts";
-import { authorizeScopedRequest, type Principal } from "./auth.ts";
+import { authorizePortfolioRequest, authorizePortfolioFilteredRequest, requestedProperty, type Principal } from "./auth.ts";
 import {
   EVENT_TIME_ZONE,
   type EventSchedule,
@@ -32,7 +32,7 @@ const isDate = (value: string | null | undefined): value is string =>
 /** Admin preview of a draft event: expands the schedule without publishing. */
 export async function eventPreview(
   ctx: EventCtx,
-  authorize: EventAuthorize = authorizeScopedRequest,
+  authorize: EventAuthorize = authorizePortfolioRequest,
 ): Promise<Response> {
   const principal = await authorize(ctx.request, ctx.env, "admin");
   if (principal instanceof Response) return principal;
@@ -75,7 +75,7 @@ export async function eventPreview(
 /** Venue references for the calendar editor: onsite buildings and outlet records. */
 export async function eventVenues(
   ctx: EventCtx,
-  authorize: EventAuthorize = authorizeScopedRequest,
+  authorize: EventAuthorize = authorizePortfolioRequest,
 ): Promise<Response> {
   const principal = await authorize(ctx.request, ctx.env, "admin");
   if (principal instanceof Response) return principal;
@@ -98,7 +98,7 @@ export async function eventVenues(
 /** Published event occurrences in a local date range, scoped by tenant/location. */
 export async function eventOccurrences(
   ctx: EventCtx,
-  authorize: EventAuthorize = authorizeScopedRequest,
+  authorize: EventAuthorize = authorizePortfolioFilteredRequest,
 ): Promise<Response> {
   const principal = await authorize(ctx.request, ctx.env, "viewer");
   if (principal instanceof Response) return principal;
@@ -111,7 +111,8 @@ export async function eventOccurrences(
   if (!isDate(from) || !isDate(to) || from > to) {
     return json({ error: "invalid_range" }, 400);
   }
-  const locationId = url.searchParams.get("location");
+  const locationId = requestedProperty(ctx.request);
+  if (locationId instanceof Response) return locationId;
   if (locationId && !/^[a-zA-Z0-9]+$/.test(locationId)) {
     return json({ error: "invalid_location" }, 400);
   }

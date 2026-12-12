@@ -50,11 +50,25 @@ export function DashboardPanelHost({
   collectionScope?: CollectionScope;
 }) {
   const { currentProperty } = useAdminProperty();
-  const rawApi = useMemo(() => createAdminDashboardApi(), []);
+  const rawApi = useMemo(
+    () =>
+      createAdminDashboardApi({
+        locationId: currentProperty.isPortfolio ? undefined : currentProperty.id,
+      }),
+    [currentProperty.id, currentProperty.isPortfolio],
+  );
 
-  const api = useMemo(() => collectionScope ? scopeAmenityApi(rawApi, collectionScope) : rawApi, [rawApi, collectionScope]);
+  const api = useMemo(
+    () => (collectionScope ? scopeAmenityApi(rawApi, collectionScope) : rawApi),
+    [rawApi, collectionScope],
+  );
 
   const Panel = REUSED_PANELS[route];
+  // Only read-only resource sections with verified server filtering are delivered for selected properties.
+  const scopedRead = ["media", "rates", "add-ons", "upgrades", "recovery"].includes(route);
+  if (!currentProperty.id || (!currentProperty.isPortfolio && !scopedRead)) {
+    return <section role="status">This workflow is unavailable in the selected property scope. Portfolio access is required until property-specific ownership is supported.</section>;
+  }
 
   return (
     <div className="flex flex-col gap-4">
@@ -86,9 +100,9 @@ export function DashboardPanelHost({
       )}
 
       {Panel ? (
-        <Panel api={api} collectionScope={collectionScope} />
+        <Panel key={currentProperty.id} api={api} collectionScope={collectionScope} />
       ) : RESOURCE_SECTIONS[route] ? (
-        <AdminResourcePanel api={api} section={route} />
+        <AdminResourcePanel key={currentProperty.id} api={api} section={route} />
       ) : (
         <section className="flex flex-col gap-2 rounded-md border border-border p-4">
           <h2 className="text-lg font-semibold">

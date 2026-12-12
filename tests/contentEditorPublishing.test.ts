@@ -34,6 +34,7 @@ function makeDb() {
     "migration-history/0001-0031/0007_amenity_editorial.sql",
   ]) db.exec(read(file));
   db.exec(read("migration-history/0001-0031/0028_content_item_wordsmith_metadata.sql"));
+  db.exec("ALTER TABLE audit_log RENAME TO audit_logs");
   db.exec("INSERT INTO tenants (id, slug, name) VALUES ('urban-cowboy','urban-cowboy','Urban Cowboy')");
   db.exec("INSERT INTO locations (id, tenant_id, slug, name) VALUES ('catskills','urban-cowboy','catskills','Catskills')");
   return db;
@@ -74,7 +75,7 @@ function d1(db: DatabaseSync, failBatch = false): any {
 }
 
 const principal = {
-  sub: "editor-1", email: "editor@example.test", groups: [], roles: ["viewer", "admin"] as ("viewer" | "admin")[],
+  sub: "editor-1", email: "editor@example.test", groups: [], roles: ["viewer", "admin"] as ("viewer" | "admin")[], authorizedProperties: "all" as const,
   tenantId: TENANT,
 };
 const allowAdmin: Authorize = async (_request, _env, role) =>
@@ -123,7 +124,7 @@ test("draft creation and draft edits never change the published snapshot", async
   assert.equal(item.current_revision_id, null); // published pointer never moves on edit
   const working = db.prepare("SELECT working_revision_id FROM content_item_pointers WHERE tenant_id=? AND content_item_id=?").get(TENANT, id) as any;
   assert.equal(working.working_revision_id, savedBody.revisionId);
-  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM audit_log WHERE action='draft_saved'").get().n, 1);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM audit_logs WHERE action='draft_saved'").get().n, 1);
   db.close();
 });
 
@@ -142,7 +143,7 @@ test("competing saves with the same expected revision produce one winner and no 
   // Exactly one revision and one audit row were committed; the pointer points
   // at the winner, and no draft was silently overwritten.
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM content_revisions WHERE content_item_id=?").get(id).n, 2);
-  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM audit_log WHERE action='draft_saved'").get().n, 1);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM audit_logs WHERE action='draft_saved'").get().n, 1);
   const working = db.prepare("SELECT working_revision_id FROM content_item_pointers WHERE content_item_id=?").get(id).working_revision_id;
   assert.equal(working, `${id}-r2`);
   assert.equal(db.prepare("SELECT payload_json FROM content_revisions WHERE id=?").get(working).payload_json, '{"title":"winner"}');
@@ -169,7 +170,7 @@ test("publish makes a revision live and refresh; rollback repoints an earlier on
   assert.equal((await rolled.json() as any).revisionId, v1);
   assert.equal(db.prepare("SELECT current_revision_id FROM content_items WHERE id=?").get(id).current_revision_id, v1);
   assert.equal(db.prepare("SELECT working_revision_id FROM content_item_pointers WHERE tenant_id=? AND content_item_id=?").get(TENANT, id).working_revision_id, v1);
-  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM audit_log WHERE action='content_rolled_back'").get().n, 1);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM audit_logs WHERE action='content_rolled_back'").get().n, 1);
   const previewCtx: EditorCtx = {
     ...ctx(db),
     request: new Request(`https://example.test/api/content/editor/items/${id}?revisionId=${v1}`),
@@ -261,7 +262,7 @@ test("an injected batch failure leaves no partial revision or audit writes", asy
     payload: { title: "v2" }, expectedRevisionId: revisionId,
   }, true), id, allowAdmin));
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM content_revisions WHERE content_item_id=?").get(id).n, 1);
-  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM audit_log WHERE action='draft_saved'").get().n, 0);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM audit_logs WHERE action='draft_saved'").get().n, 0);
   assert.equal(db.prepare("SELECT working_revision_id FROM content_item_pointers WHERE content_item_id=?").get(id).working_revision_id, revisionId);
   db.close();
 });

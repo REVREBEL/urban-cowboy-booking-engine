@@ -18,6 +18,9 @@ export interface AccessClaims {
   aud?: unknown;
   exp?: unknown;
   nbf?: unknown;
+  properties?: unknown;
+  locations?: unknown;
+  [key: string]: unknown;
 }
 
 type Jwk = {
@@ -61,23 +64,28 @@ async function jwks(team: string, forceRefresh = false): Promise<Jwk[]> {
     return cache.keys;
   }
   // Fail closed: a JWKS fetch failure never falls back to stale keys here.
-  const response = await fetch(`https://${team}/cdn-cgi/access/certs`, {
-    headers: { accept: "application/json" },
-  });
-  if (!response.ok) return [];
-  let body: { keys?: unknown };
   try {
-    body = await response.json() as { keys?: unknown };
+    const response = await fetch(`https://${team}/cdn-cgi/access/certs`, {
+      headers: { accept: "application/json" },
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!response.ok) return [];
+    let body: { keys?: unknown };
+    try {
+      body = await response.json() as { keys?: unknown };
+    } catch {
+      return [];
+    }
+    if (!Array.isArray(body.keys)) return [];
+    const keys = body.keys.filter((key): key is Jwk =>
+      !!key && typeof key === "object" && typeof (key as Jwk).kid === "string" &&
+      (key as Jwk).kty === "RSA",
+    );
+    cache = { team, keys, fetchedAt: Date.now() };
+    return keys;
   } catch {
     return [];
   }
-  if (!Array.isArray(body.keys)) return [];
-  const keys = body.keys.filter((key): key is Jwk =>
-    !!key && typeof key === "object" && typeof (key as Jwk).kid === "string" &&
-    (key as Jwk).kty === "RSA",
-  );
-  cache = { team, keys, fetchedAt: Date.now() };
-  return keys;
 }
 
 function audienceMatches(aud: unknown, expected: string): boolean {

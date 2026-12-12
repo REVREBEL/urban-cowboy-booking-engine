@@ -30,6 +30,9 @@ export interface AdminAuthEnv {
   CF_ACCESS_AUD?: string;
   ADMIN_EMAILS?: string;
   ADMIN_GROUPS?: string;
+  PORTFOLIO_ADMIN_EMAILS?: string;
+  PORTFOLIO_ADMIN_GROUPS?: string;
+  PROPERTY_GRANTS?: string;
   TENANT_ID?: string;
 }
 
@@ -44,6 +47,9 @@ export function authEnvFromProcess(): AdminAuthEnv {
     CF_ACCESS_AUD: process.env.CF_ACCESS_AUD,
     ADMIN_EMAILS: process.env.ADMIN_EMAILS,
     ADMIN_GROUPS: process.env.ADMIN_GROUPS,
+    PORTFOLIO_ADMIN_EMAILS: process.env.PORTFOLIO_ADMIN_EMAILS,
+    PORTFOLIO_ADMIN_GROUPS: process.env.PORTFOLIO_ADMIN_GROUPS,
+    PROPERTY_GRANTS: process.env.PROPERTY_GRANTS,
     TENANT_ID: process.env.TENANT_ID,
   };
 }

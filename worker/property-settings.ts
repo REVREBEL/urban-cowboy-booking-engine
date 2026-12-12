@@ -1,7 +1,7 @@
 /** Property-scoped site settings: flagged D1 reads, parity and admin view (COW-68). */
 
 import type { Env } from "./mews/_lib.ts";
-import { authorizeScopedRequest } from "./auth.ts";
+import { authorizePortfolioFilteredRequest, requestedProperty } from "./auth.ts";
 import { dbForContent } from "./content-provider.ts";
 import { listScopedContentItems, publishedRevisionPayload, type TenantScope } from "./d1.ts";
 import { routeContentSource } from "./content-source.ts";
@@ -110,7 +110,7 @@ export async function siteSettingsRead(ctx: SettingsCtx): Promise<Response> {
 /** Admin view: published and working values plus revision history. */
 export async function adminSiteSettingsRead(
   ctx: SettingsCtx,
-  authorize: (request: Request, env: Env, role: "admin") => Promise<any> = authorizeScopedRequest,
+  authorize: (request: Request, env: Env, role: "admin") => Promise<any> = authorizePortfolioFilteredRequest,
 ): Promise<Response> {
   const principal = await authorize(ctx.request, ctx.env, "admin");
   if (principal instanceof Response) return principal;
@@ -119,7 +119,9 @@ export async function adminSiteSettingsRead(
     status: 503, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
   });
 
-  const scope = scopeFor(ctx.request, ctx.env);
+  const location = requestedProperty(ctx.request);
+  if (location instanceof Response) return location;
+  const scope = { tenantId: principal.tenantId, locationId: location ?? undefined };
   const item = await db.prepare(
     "SELECT id, status, current_revision_id FROM content_items WHERE tenant_id = ?1 AND kind = 'site_settings' AND slug = ?2 AND (?3 IS NULL OR location_id = ?3) ORDER BY location_id DESC, id DESC LIMIT 2",
   ).bind(scope.tenantId, SITE_SETTINGS_SLUG, scope.locationId ?? null).all();

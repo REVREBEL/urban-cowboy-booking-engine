@@ -1,11 +1,11 @@
 /** Validated SVG registry: location-aware reads, duplicate review, atomic icon/feature linkage. */
 import { z } from "zod";
-import { authorizeScopedRequest } from "./auth.ts";
+import { authorizePortfolioRequest, authorizePortfolioFilteredRequest, requestedProperty } from "./auth.ts";
 import type { Env } from "./mews/_lib.ts";
 import { refreshAmenitySnapshots } from "./amenity-publication.ts";
 
 export type IconCtx = { request: Request; env: Env };
-export type IconAuth = typeof authorizeScopedRequest;
+export type IconAuth = typeof authorizePortfolioRequest;
 const jsonHeaders = { "Content-Type": "application/json", "Cache-Control": "no-store, private" };
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: jsonHeaders });
 
@@ -71,7 +71,8 @@ function similarNames(a: string, b: string) {
 }
 
 async function authorized(ctx: IconCtx, auth: IconAuth, role: "viewer" | "admin") {
-  return auth(ctx.request, ctx.env, role);
+  const result = await auth(ctx.request, ctx.env, role);
+  return result instanceof Response || result.authorizedProperties === "all" ? result : json({error:"forbidden"},403);
 }
 async function ownedLocations(db: D1Database, tenant: string, ids: string[]) {
   if (new Set(ids).size !== ids.length) return false;
@@ -102,12 +103,13 @@ export async function checkIconDuplicates(db: D1Database, tenant: string, name: 
   return { matches, hash, normalizedHash, viewBox: valid.viewBox };
 }
 
-export async function listIcons(ctx: IconCtx, auth: IconAuth = authorizeScopedRequest): Promise<Response> {
+export async function listIcons(ctx: IconCtx, auth: IconAuth = authorizePortfolioFilteredRequest): Promise<Response> {
   const principal = await authorized(ctx, auth, "viewer");
   if (principal instanceof Response) return principal;
   const db = ctx.env.DB;
   if (!db) return json({ error: "D1 not configured" }, 503);
-  const location = new URL(ctx.request.url).searchParams.get("location");
+  const location = requestedProperty(ctx.request);
+  if (location instanceof Response) return location;
   if (location && !await ownedLocations(db, principal.tenantId, [location])) return json({ error: "invalid_location" }, 400);
   const rows = await db.prepare(`SELECT id,name,slug,category,svg_hash,view_box,linked_ids,is_global,status,updated_at FROM icons i
      WHERE i.tenant_id=?1 AND i.status='active' AND (?2 IS NULL OR i.is_global=1 OR
@@ -123,7 +125,7 @@ export async function listIcons(ctx: IconCtx, auth: IconAuth = authorizeScopedRe
   return json({ items: (rows.results ?? []).map((row: any) => ({...row, linked_ids: JSON.parse(row.linked_ids), locationIds:byIcon.get(String(row.id))??[] })) });
 }
 
-export async function iconDuplicatePreview(ctx: IconCtx, auth: IconAuth = authorizeScopedRequest): Promise<Response> {
+export async function iconDuplicatePreview(ctx: IconCtx, auth: IconAuth = authorizePortfolioRequest): Promise<Response> {
   const principal = await authorized(ctx, auth, "admin");
   if (principal instanceof Response) return principal;
   const db = ctx.env.DB;
@@ -137,7 +139,7 @@ export async function iconDuplicatePreview(ctx: IconCtx, auth: IconAuth = author
   return json(duplicates);
 }
 
-export async function createIcon(ctx: IconCtx, auth: IconAuth = authorizeScopedRequest): Promise<Response> {
+export async function createIcon(ctx: IconCtx, auth: IconAuth = authorizePortfolioRequest): Promise<Response> {
   const principal = await authorized(ctx, auth, "admin");
   if (principal instanceof Response) return principal;
   const db = ctx.env.DB;
@@ -234,7 +236,7 @@ function featureScopeAssertions(db: D1Database, tenant: string, id: string, byIc
 const isScopeConflict = (error: unknown) => /CHECK constraint failed: valid=1|amenity_registry_assertions/.test(String(error));
 
 /** Feature visibility is separate from its assigned SVG; both are tenant scoped. */
-export async function updateFeatureScope(ctx: IconCtx, featureId: string, auth: IconAuth = authorizeScopedRequest): Promise<Response> {
+export async function updateFeatureScope(ctx: IconCtx, featureId: string, auth: IconAuth = authorizePortfolioRequest): Promise<Response> {
   const principal = await authorized(ctx, auth, "admin");
   if (principal instanceof Response) return principal;
   const db = ctx.env.DB;
@@ -282,7 +284,7 @@ async function iconCompatible(db: D1Database, tenantId: string, iconId: string, 
   return locations.every(id=>set.has(id));
 }
 
-export async function setFeatureIcon(ctx: IconCtx, featureId: string, auth: IconAuth = authorizeScopedRequest): Promise<Response> {
+export async function setFeatureIcon(ctx: IconCtx, featureId: string, auth: IconAuth = authorizePortfolioRequest): Promise<Response> {
   const principal = await authorized(ctx, auth, "admin");
   if (principal instanceof Response) return principal;
   const db = ctx.env.DB;
@@ -307,7 +309,7 @@ export async function setFeatureIcon(ctx: IconCtx, featureId: string, auth: Icon
   return json({id:featureId,iconId:result.data.iconId,snapshotRefreshed});
 }
 
-export async function updateIconScope(ctx: IconCtx, iconId: string, auth: IconAuth = authorizeScopedRequest): Promise<Response> {
+export async function updateIconScope(ctx: IconCtx, iconId: string, auth: IconAuth = authorizePortfolioRequest): Promise<Response> {
   const principal = await authorized(ctx,auth,"admin");
   if (principal instanceof Response) return principal;
   const db = ctx.env.DB;
@@ -360,7 +362,7 @@ const createFeatureSchema = z.object({
 }).strict();
 
 /** A new feature can be created before uploading its icon; uploads link by ID atomically. */
-export async function createAmenityFeature(ctx:IconCtx, auth:IconAuth=authorizeScopedRequest):Promise<Response> {
+export async function createAmenityFeature(ctx:IconCtx, auth:IconAuth=authorizePortfolioRequest):Promise<Response> {
   const principal=await authorized(ctx,auth,"admin");
   if (principal instanceof Response) return principal;
   const db=ctx.env.DB;

@@ -43,6 +43,9 @@ export interface Env {
   CF_ACCESS_AUD?: string;
   ADMIN_EMAILS?: string;
   ADMIN_GROUPS?: string;
+  PORTFOLIO_ADMIN_EMAILS?: string;
+  PORTFOLIO_ADMIN_GROUPS?: string;
+  PROPERTY_GRANTS?: string;
   // Fixed tenant scope for private analytics/recovery routes.
   TENANT_ID?: string;
   // Legacy shared secret. Kept bound for backward compatibility only; no

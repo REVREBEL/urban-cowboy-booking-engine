@@ -25,7 +25,7 @@ const requiredVars = [
   "TENANT_ID",
   "API_BASE_URL",
 ];
-const optionalVars = ["ADMIN_GROUPS", "API_REQUEST_TIMEOUT_MS"];
+const optionalVars = ["ADMIN_GROUPS", "API_REQUEST_TIMEOUT_MS", "PORTFOLIO_ADMIN_EMAILS", "PORTFOLIO_ADMIN_GROUPS", "PROPERTY_GRANTS"];
 
 function fail(message) {
   console.error("Admin deploy configuration error: " + message);

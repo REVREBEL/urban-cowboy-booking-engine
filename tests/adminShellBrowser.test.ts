@@ -75,6 +75,7 @@ test("COW-143 admin browser: direct routes, responsive shell, focus trap and sco
   const assignments = structuredClone(originalAssignments);
   const mutations: { path: string; body: any }[] = [];
   let assignmentReads = 0;
+  const observedRateScopes: string[] = [];
   await page.route("**/api/**", async route => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
@@ -86,6 +87,13 @@ test("COW-143 admin browser: direct routes, responsive shell, focus trap and sco
         await route.fulfill({ status: 400, json: { error: "unexpected fixture mutation" } });
       }
       return;
+    }
+    if (path === "/api/content/offers") {
+      const scope = new URL(request.url()).searchParams.get("location") ?? "all";
+      observedRateScopes.push(scope);
+      const rates = [{ id: "rate-cat", name: "Catskills fixture rate", locationId: "catskills", status: "published" },
+        { id: "rate-nash", name: "Nashville fixture rate", locationId: "nashville", status: "published" }];
+      return route.fulfill({ json: { items: rates.filter(rate => scope === "all" || rate.locationId === scope) } });
     }
     if (path === "/api/admin/rooms") return route.fulfill({ json: { items: [{ id: "fixture-room", name: "Fixture Room", locationId: "catskills", slug: "fixture-room" }] } });
     if (path === "/api/admin/amenities") return route.fulfill({ json: { items: records } });
@@ -108,7 +116,7 @@ test("COW-143 admin browser: direct routes, responsive shell, focus trap and sco
   try {
     await navigate("/locations", "Locations");
     await page.getByRole("button", { name: /property scope/i }).waitFor();
-    assert.equal(await page.getByRole("button", { name: /property scope/i }).isDisabled(), true);
+    assert.equal(await page.getByRole("button", { name: /property scope/i }).isDisabled(), false);
     await assertWidth();
     await page.setViewportSize({ width: 320, height: 700 });
     await assertWidth();
@@ -172,6 +180,29 @@ test("COW-143 admin browser: direct routes, responsive shell, focus trap and sco
     assert.equal(mutations.length, 2);
     assert.equal(mutations[1].body.categoryId, "rooms");
     assert.deepEqual(assignments, originalAssignments);
+    await navigate("/rates", "Rates");
+    await page.getByText("Catskills fixture rate", { exact: true }).waitFor();
+    await page.getByText("Nashville fixture rate", { exact: true }).waitFor();
+    const scopeButton = page.getByRole("button", { name: /property scope/i });
+    await scopeButton.click();
+    await page.getByRole("menuitem", { name: /Urban Cowboy Catskills/i }).click();
+    await page.getByText("Catskills fixture rate", { exact: true }).waitFor();
+    await page.getByText("Nashville fixture rate", { exact: true }).waitFor({ state: "hidden" });
+    assert.ok(observedRateScopes.includes("catskills"));
+    await scopeButton.click();
+    await page.getByRole("menuitem", { name: /Urban Cowboy Nashville/i }).click();
+    await page.getByText("Nashville fixture rate", { exact: true }).waitFor();
+    await page.getByText("Catskills fixture rate", { exact: true }).waitFor({ state: "hidden" });
+    assert.ok(observedRateScopes.includes("nashville"));
+    // Property-scoped editing of a shared collection is explicitly unavailable.
+    await page.getByRole("button", { name: "Open navigation menu" }).click();
+    await page.getByRole("dialog").getByRole("link", { name: "Highlights", exact: false }).click();
+    await page.waitForURL("**/highlights");
+    await page.getByText(/This workflow is unavailable in the selected property scope/).waitFor();
+    assert.equal(await page.getByRole("button", { name: "Add", exact: true }).count(), 0);
+    await scopeButton.click();
+    await page.getByRole("menuitem", { name: /All Properties/ }).click();
+    await page.getByRole("button", { name: "Fixture property", exact: false }).waitFor();
     await navigate("/rate-cards", "Rate Cards");
     assert.equal(await page.getByRole("button", { name: /save draft/i }).count(), 0);
     assert.equal(await page.getByRole("button", { name: /publish/i }).count(), 0);
