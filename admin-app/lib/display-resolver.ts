@@ -105,9 +105,12 @@ export function createScopedReferenceStore(
   if (initialRecords) {
     for (const rec of initialRecords) {
       const recTenant = rec.tenantId ?? rec.tenant_id;
-      // Cross-tenant protection: reject records with mismatched tenantId
-      if (tenantId && recTenant && recTenant !== tenantId) {
-        continue;
+      // Cross-tenant & unverified protection: if store is scoped to a tenant,
+      // require verified tenant ownership (or explicit global reference).
+      if (tenantId) {
+        if (!recTenant || (recTenant !== tenantId && recTenant !== "global")) {
+          continue;
+        }
       }
       const dom = rec.domain ?? "general";
       if (!store.records[dom]) {
@@ -177,27 +180,67 @@ export function resolveDisplayLabel(
     };
   }
 
+  const requiredTenant = options.tenantId ?? options.store?.tenantId;
+
   // 1. Check explicit local dictionary override
   if (options.customDictionary && idStr in options.customDictionary) {
     const entry = options.customDictionary[idStr];
-    if (typeof entry === "string" && entry.trim().length > 0) {
-      return {
-        label: entry.trim(),
-        isUnavailable: false,
-        rawId: idStr,
-        domain: String(domain),
-        metadata: { rawId: idStr },
-      };
-    }
-    if (typeof entry === "object" && entry && entry.name && entry.name.trim().length > 0) {
-      return {
-        label: entry.name.trim(),
-        isUnavailable: false,
-        rawId: idStr,
-        domain: String(domain),
-        description: entry.description,
-        metadata: { ...entry.metadata, rawId: idStr },
-      };
+    if (requiredTenant) {
+      // Per D07: custom dictionaries cannot bypass tenant verification.
+      // String entries lack tenant evidence. Object entries must have verified tenantId or "global".
+      if (typeof entry === "string") {
+        return {
+          label: NAME_UNAVAILABLE_LABEL,
+          isUnavailable: true,
+          rawId: idStr,
+          domain: String(domain),
+          metadata: { rawId: idStr, reason: "custom_dictionary_missing_tenant_evidence" },
+        };
+      }
+      if (
+        typeof entry === "object" &&
+        entry &&
+        entry.name &&
+        entry.name.trim().length > 0
+      ) {
+        if (!entry.tenantId || (entry.tenantId !== requiredTenant && entry.tenantId !== "global")) {
+          return {
+            label: NAME_UNAVAILABLE_LABEL,
+            isUnavailable: true,
+            rawId: idStr,
+            domain: String(domain),
+            metadata: { rawId: idStr, reason: "tenant_scope_mismatch" },
+          };
+        }
+        return {
+          label: entry.name.trim(),
+          isUnavailable: false,
+          rawId: idStr,
+          domain: String(domain),
+          description: entry.description,
+          metadata: { ...entry.metadata, rawId: idStr, tenantId: entry.tenantId },
+        };
+      }
+    } else {
+      if (typeof entry === "string" && entry.trim().length > 0) {
+        return {
+          label: entry.trim(),
+          isUnavailable: false,
+          rawId: idStr,
+          domain: String(domain),
+          metadata: { rawId: idStr },
+        };
+      }
+      if (typeof entry === "object" && entry && entry.name && entry.name.trim().length > 0) {
+        return {
+          label: entry.name.trim(),
+          isUnavailable: false,
+          rawId: idStr,
+          domain: String(domain),
+          description: entry.description,
+          metadata: { ...entry.metadata, rawId: idStr },
+        };
+      }
     }
   }
 
@@ -216,8 +259,7 @@ export function resolveDisplayLabel(
 
     const entry = options.store.records[domain][idStr];
     if (entry && entry.name && entry.name.trim().length > 0) {
-      const requiredTenant = options.tenantId ?? options.store.tenantId;
-      if (!requiredTenant || !entry.tenantId || entry.tenantId === requiredTenant) {
+      if (!requiredTenant || entry.tenantId === "global" || (entry.tenantId && entry.tenantId === requiredTenant)) {
         return {
           label: entry.name.trim(),
           isUnavailable: false,
@@ -292,6 +334,12 @@ export interface ReferenceAuditSummary {
   readonly unresolvedCount: number;
   readonly resolutionRate: number; // 0 to 100 percentage
   readonly unresolvedItems: readonly UnresolvedReferenceItem[];
+  readonly lookupUnavailableDomains: readonly string[];
+  readonly lookupUnavailableCount: number;
+}
+
+function snakeToCamelCase(str: string): string {
+  return str.replace(/_([a-z])/g, (_, letter: string) => letter.toUpperCase());
 }
 
 /**
@@ -312,18 +360,36 @@ export function auditUnresolvedReferences<T extends Record<string, unknown>>(
 ): ReferenceAuditSummary {
   let totalReferences = 0;
   let resolvedCount = 0;
+  let lookupUnavailableCount = 0;
   const unresolvedItems: UnresolvedReferenceItem[] = [];
+  const lookupUnavailableDomainSet = new Set<string>();
 
   for (const record of records) {
     const recordId = String(record.id ?? record.uuid ?? "unknown_record");
 
     for (const ref of referenceFields) {
-      const rawValue = record[ref.fieldName];
+      const rawKey = ref.fieldName;
+      const camelKey = snakeToCamelCase(rawKey);
+      const rawValue = record[rawKey] ?? record[camelKey];
       if (rawValue === undefined || rawValue === null || rawValue === "") {
         continue;
       }
 
       totalReferences++;
+      const domainName = String(ref.domain);
+
+      // Check if lookup data exists for this domain in store or customDictionary
+      const hasDomainLookup = Boolean(
+        (options.store?.records[domainName] && Object.keys(options.store.records[domainName]).length > 0) ||
+        (options.customDictionary && Object.keys(options.customDictionary).length > 0)
+      );
+
+      if (!hasDomainLookup) {
+        lookupUnavailableDomainSet.add(domainName);
+        lookupUnavailableCount++;
+        continue;
+      }
+
       const resolved = resolveDisplayLabel(rawValue, ref.domain, options);
 
       if (resolved.isUnavailable) {
@@ -340,10 +406,11 @@ export function auditUnresolvedReferences<T extends Record<string, unknown>>(
   }
 
   const unresolvedCount = unresolvedItems.length;
+  const verifiedReferences = resolvedCount + unresolvedCount;
   const resolutionRate =
-    totalReferences === 0
+    verifiedReferences === 0
       ? 100
-      : Math.round((resolvedCount / totalReferences) * 1000) / 10;
+      : Math.round((resolvedCount / verifiedReferences) * 1000) / 10;
 
   return {
     totalReferences,
@@ -351,6 +418,8 @@ export function auditUnresolvedReferences<T extends Record<string, unknown>>(
     unresolvedCount,
     resolutionRate,
     unresolvedItems,
+    lookupUnavailableDomains: Array.from(lookupUnavailableDomainSet),
+    lookupUnavailableCount,
   };
 }
 
@@ -360,6 +429,11 @@ export function auditUnresolvedReferences<T extends Record<string, unknown>>(
 export function formatAuditInventorySummary(audit: ReferenceAuditSummary): string {
   if (audit.totalReferences === 0) {
     return "No reference foreign keys present in collection.";
+  }
+
+  if (audit.lookupUnavailableDomains.length > 0) {
+    const domains = audit.lookupUnavailableDomains.join(", ");
+    return `Lookup data unavailable for ${domains}; ${audit.unresolvedCount} missing references verified.`;
   }
 
   const status =

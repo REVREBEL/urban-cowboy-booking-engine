@@ -88,7 +88,7 @@ export const RESOURCE_SECTIONS: Readonly<Record<string, ResourceSectionConfig>> 
   recovery: {
     path: "/api/recovery",
     label: "recovery records",
-    primaryTitleCandidates: ["guest_name", "email", "recovery_code", "title"],
+    primaryTitleCandidates: ["guest_name", "guest_email", "email", "guestName", "name", "title"],
     fields: [
       // One canonical key per semantic field: displayFields falls back between
       // snake_case and camelCase, so listing both would duplicate the label.

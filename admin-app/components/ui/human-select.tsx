@@ -8,6 +8,7 @@ import {
   NAME_UNAVAILABLE_LABEL,
   type ReferenceDomain,
   type ReferenceEntry,
+  type ScopedReferenceStore,
 } from "../../lib/display-resolver.ts";
 
 export interface HumanSelectOption {
@@ -22,6 +23,8 @@ export interface HumanSelectProps
   readonly domain?: ReferenceDomain | string;
   readonly options: readonly (string | HumanSelectOption)[];
   readonly customDictionary?: Record<string, string | ReferenceEntry>;
+  readonly store?: ScopedReferenceStore;
+  readonly tenantId?: string;
   readonly placeholder?: string;
   readonly isLoading?: boolean;
   readonly error?: string | null;
@@ -44,6 +47,8 @@ export const HumanSelect = React.forwardRef<HTMLSelectElement, HumanSelectProps>
       domain = "general",
       options,
       customDictionary,
+      store,
+      tenantId,
       placeholder = "Select an option...",
       isLoading = false,
       error,
@@ -76,10 +81,13 @@ export const HumanSelect = React.forwardRef<HTMLSelectElement, HumanSelectProps>
         }
 
         const resolved = resolveDisplayLabel(rawValue, domain, {
+          store,
+          tenantId,
           customDictionary,
         });
 
-        // If unavailable, primary label is strictly "Name unavailable" and raw key is secondary
+        // If unavailable, primary label is strictly "Name unavailable" and raw key is secondary.
+        // Per D07: Unresolved options cannot be selected for new writes.
         const displayLabel = resolved.isUnavailable
           ? `${NAME_UNAVAILABLE_LABEL} (${rawValue})`
           : resolved.label;
@@ -88,10 +96,10 @@ export const HumanSelect = React.forwardRef<HTMLSelectElement, HumanSelectProps>
           value: rawValue,
           label: displayLabel,
           isUnavailable: resolved.isUnavailable,
-          disabled: isDisabled,
+          disabled: isDisabled || resolved.isUnavailable,
         };
       });
-    }, [options, domain, customDictionary]);
+    }, [options, domain, customDictionary, store, tenantId]);
 
     if (isLoading) {
       return (
@@ -150,7 +158,7 @@ export const HumanSelect = React.forwardRef<HTMLSelectElement, HumanSelectProps>
             <option
               key={opt.value}
               value={opt.value}
-              disabled={opt.disabled}
+              disabled={opt.disabled || opt.isUnavailable}
               className={opt.isUnavailable ? "text-muted-foreground italic" : "text-foreground"}
             >
               {opt.label}

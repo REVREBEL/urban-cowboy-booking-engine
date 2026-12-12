@@ -194,19 +194,107 @@ test("resolveDisplayLabel strictly enforces 'Name unavailable' and NEVER returns
   assert.notEqual(result.label, missingId);
 });
 
-test("isReferenceSelectableForNewWrite allows verified items and blocks unavailable items", () => {
-  const store = createScopedReferenceStore("urban-cowboy", [
-    { domain: "locations", tenant_id: "urban-cowboy", id: "loc-1", name: "Nashville" },
-  ]);
+test("resolveDisplayLabel strictly enforces tenant verification on customDictionary (D07)", () => {
+  // Plain string dictionary entry has no tenant evidence; must be rejected when tenantId is required
+  const customDictionary = {
+    "loc-bypass": "Bypassed Location",
+    "loc-valid": {
+      id: "loc-valid",
+      name: "Authorized Urban Cowboy Location",
+      tenantId: "urban-cowboy",
+    },
+    "loc-other": {
+      id: "loc-other",
+      name: "Other Tenant Location",
+      tenantId: "other-tenant",
+    },
+    "loc-global": {
+      id: "loc-global",
+      name: "Global Location",
+      tenantId: "global",
+    },
+  };
 
-  const verified = resolveDisplayLabel("loc-1", "locations", { store, tenantId: "urban-cowboy" });
-  assert.equal(isReferenceSelectableForNewWrite(verified), true);
-
-  const unverified = resolveDisplayLabel("missing-loc", "locations", {
-    store,
+  // 1. Plain string lacks tenant verification -> Name unavailable
+  const stringResult = resolveDisplayLabel("loc-bypass", "locations", {
+    customDictionary,
     tenantId: "urban-cowboy",
   });
-  assert.equal(isReferenceSelectableForNewWrite(unverified), false);
+  assert.equal(stringResult.label, NAME_UNAVAILABLE_LABEL);
+  assert.equal(stringResult.isUnavailable, true);
+
+  // 2. Mismatched tenantId -> Name unavailable
+  const mismatchedResult = resolveDisplayLabel("loc-other", "locations", {
+    customDictionary,
+    tenantId: "urban-cowboy",
+  });
+  assert.equal(mismatchedResult.label, NAME_UNAVAILABLE_LABEL);
+  assert.equal(mismatchedResult.isUnavailable, true);
+
+  // 3. Matching tenantId -> Verified label
+  const matchingResult = resolveDisplayLabel("loc-valid", "locations", {
+    customDictionary,
+    tenantId: "urban-cowboy",
+  });
+  assert.equal(matchingResult.label, "Authorized Urban Cowboy Location");
+  assert.equal(matchingResult.isUnavailable, false);
+
+  // 4. Global tenantId -> Verified label
+  const globalResult = resolveDisplayLabel("loc-global", "locations", {
+    customDictionary,
+    tenantId: "urban-cowboy",
+  });
+  assert.equal(globalResult.label, "Global Location");
+  assert.equal(globalResult.isUnavailable, false);
+});
+
+test("createScopedReferenceStore rejects records lacking tenant verification or from other tenants", () => {
+  const store = createScopedReferenceStore("urban-cowboy", [
+    { domain: "locations", id: "loc-no-tenant", name: "Unverified Location" } as any,
+    { domain: "locations", tenant_id: "other-tenant", id: "loc-other", name: "Other Location" },
+    { domain: "locations", tenant_id: "urban-cowboy", id: "loc-verified", name: "Verified Location" },
+  ]);
+
+  // Unverified record must have been skipped
+  assert.equal(store.records["locations"]["loc-no-tenant"], undefined);
+  // Other tenant record must have been skipped
+  assert.equal(store.records["locations"]["loc-other"], undefined);
+  // Verified record is retained
+  assert.ok(store.records["locations"]["loc-verified"]);
+  assert.equal(store.records["locations"]["loc-verified"].name, "Verified Location");
+});
+
+test("auditUnresolvedReferences distinguishes unavailable lookup data from missing references", () => {
+  const store = createScopedReferenceStore("urban-cowboy", [
+    { domain: "locations", tenant_id: "urban-cowboy", id: "loc-1", name: "Denver" },
+  ]);
+
+  const records = [
+    { id: "r1", location_id: "loc-1", category_id: "cat-1" },
+    { id: "r2", locationId: "loc-missing", categoryId: "cat-2" },
+  ];
+
+  const audit = auditUnresolvedReferences(
+    records,
+    [
+      { fieldName: "location_id", domain: "locations" },
+      { fieldName: "category_id", domain: "ref_amenity_feature_categories" },
+    ],
+    { store, tenantId: "urban-cowboy" },
+  );
+
+  // Locations domain had lookup data (store): 1 resolved, 1 missing
+  assert.equal(audit.resolvedCount, 1);
+  assert.equal(audit.unresolvedCount, 1);
+  assert.equal(audit.unresolvedItems[0].foreignKey, "loc-missing");
+
+  // ref_amenity_feature_categories had NO lookup data in store: flagged in lookupUnavailableDomains
+  assert.ok(audit.lookupUnavailableDomains.includes("ref_amenity_feature_categories"));
+  assert.equal(audit.lookupUnavailableCount, 2);
+
+  const summary = formatAuditInventorySummary(audit);
+  assert.ok(summary.includes("Lookup data unavailable for ref_amenity_feature_categories"));
+  assert.ok(summary.includes("1 missing references verified"));
 });
 
 test("auditUnresolvedReferences computes resolution rate and itemizes unresolved references", () => {
@@ -251,6 +339,14 @@ test("schema registry contains tables and marks live D1 tables versus blueprint 
   assert.ok(roomTypes);
   assert.equal(roomTypes?.isLiveTable, true);
   assert.equal(roomTypes?.storageTier, "d1");
+
+  const cartAbandonments = getTableSchema("cart_abandonments");
+  assert.ok(cartAbandonments, "cart_abandonments must be registered in schema registry");
+  assert.equal(cartAbandonments?.isLiveTable, true);
+  assert.equal(cartAbandonments?.storageTier, "d1");
+  assert.ok(cartAbandonments?.columns.includes("session_id"));
+  assert.ok(cartAbandonments?.columns.includes("reservation_id"));
+  assert.ok(cartAbandonments?.columns.includes("status"));
 
   const extras = getTableSchema("extras");
   assert.ok(extras);
@@ -345,6 +441,8 @@ test("interactive component verification: CardSelect roving tabindex, HexColorFi
     export { HexColorField } from "../../admin-app/components/ui/hex-color-field.tsx";
     export { HumanSelect } from "../../admin-app/components/ui/human-select.tsx";
     export { SchemaHelpTooltip, TableDefinitionHeader } from "../../admin-app/components/ui/schema-help.tsx";
+    export { AdminResourcePanel } from "../../admin-app/components/AdminResourcePanel.tsx";
+    export { Form, FormField, FormItem, FormLabel, FormControl, FormMessage } from "../../admin-app/components/ui/form.tsx";
     `,
   );
 
@@ -360,7 +458,13 @@ test("interactive component verification: CardSelect roving tabindex, HexColorFi
   try {
     const React = await import("react");
     const { render, screen, fireEvent, act } = await import("@testing-library/react");
-    const { CardSelect, HexColorField, HumanSelect, TableDefinitionHeader } = await import(
+    const {
+      CardSelect,
+      HexColorField,
+      HumanSelect,
+      TableDefinitionHeader,
+      AdminResourcePanel,
+    } = await import(
       new URL("./tests/.tmp_test_shared_forms/bundle.js", "file://" + process.cwd() + "/").href
     );
 
@@ -454,19 +558,82 @@ test("interactive component verification: CardSelect roving tabindex, HexColorFi
     const alert = screen.getByRole("alert");
     assert.ok(alert, "Validation error message displayed");
 
-    // Type valid 3-digit shorthand and blur -> expands to 6-digit uppercase #AABBCC
+    // Type valid 3-digit shorthand without blur: immediately expands and updates parent state
     await act(async () => {
       fireEvent.change(hexInput, { target: { value: "#abc" } });
-      fireEvent.blur(hexInput);
     });
 
-    assert.equal(isHexValid, true, "Hex field reports valid status");
-    assert.equal(hexValue, "#AABBCC", "Hex field expanded 3-digit shorthand to uppercase #AABBCC");
+    assert.equal(isHexValid, true, "Hex field reports valid status immediately on typing shorthand");
+    assert.equal(hexValue, "#AABBCC", "Parent state immediately updated to canonical #AABBCC without waiting for blur");
+
+    // On blur, input display value updates to canonical #AABBCC
+    await act(async () => {
+      fireEvent.blur(hexInput);
+    });
+    assert.equal(hexInput.getAttribute("value"), "#AABBCC", "Input value normalized on blur");
 
     unmountHex();
 
     // ------------------------------------------------------------------------
-    // C. TableDefinitionHeader with D1 Live Badge
+    // C. HumanSelect Disables Unresolvable Options
+    // ------------------------------------------------------------------------
+    const testStore = createScopedReferenceStore("urban-cowboy", [
+      { domain: "locations", tenant_id: "urban-cowboy", id: "verified-loc", name: "Urban Cowboy Catskills" },
+    ]);
+
+    const { unmount: unmountHumanSelect } = render(
+      React.createElement(HumanSelect, {
+        value: "verified-loc",
+        domain: "locations",
+        options: ["verified-loc", "unresolved-loc"],
+        store: testStore,
+        tenantId: "urban-cowboy",
+        placeholder: "",
+      }),
+    );
+
+    const selectEl = screen.getByRole("combobox");
+    const optionEls = selectEl.querySelectorAll("option");
+    assert.equal(optionEls.length, 2);
+    // First option (verified) is enabled
+    assert.equal(optionEls[0].disabled, false);
+    assert.equal(optionEls[0].textContent, "Urban Cowboy Catskills");
+
+    // Second option (unresolved) is disabled and labelled Name unavailable
+    assert.equal(optionEls[1].disabled, true, "Unresolvable option must be disabled for new selection");
+    assert.ok(optionEls[1].textContent?.includes(NAME_UNAVAILABLE_LABEL));
+    unmountHumanSelect();
+
+    // ------------------------------------------------------------------------
+    // D. CardSelect Disables Unresolvable Cards Even If Preselected
+    // ------------------------------------------------------------------------
+    let cardChangedValue = "unresolved-card";
+    const { unmount: unmountUnresolvedCard } = render(
+      React.createElement(CardSelect, {
+        value: "unresolved-card",
+        domain: "locations",
+        options: ["verified-loc", "unresolved-card"],
+        store: testStore,
+        tenantId: "urban-cowboy",
+        onChange: (val: string) => {
+          cardChangedValue = val;
+        },
+      }),
+    );
+
+    const cardRadios = screen.getAllByRole("radio");
+    assert.equal(cardRadios.length, 2);
+    // Unresolved card is disabled
+    assert.equal(cardRadios[1].getAttribute("aria-disabled"), "true");
+    // Attempting to click unresolved card does not fire change
+    await act(async () => {
+      fireEvent.click(cardRadios[1]);
+    });
+    assert.equal(cardChangedValue, "unresolved-card", "Unresolved card click is blocked");
+    unmountUnresolvedCard();
+
+    // ------------------------------------------------------------------------
+    // E. TableDefinitionHeader with D1 Live Badge
     // ------------------------------------------------------------------------
     const { unmount: unmountHeader } = render(
       React.createElement(TableDefinitionHeader, {
@@ -479,6 +646,68 @@ test("interactive component verification: CardSelect roving tabindex, HexColorFi
     assert.ok(screen.getByText("D1 Live Table"), "Live table badge displayed");
 
     unmountHeader();
+
+    // ------------------------------------------------------------------------
+    // F. AdminResourcePanel Read-Only Inspection Dialog & Field Retention
+    // ------------------------------------------------------------------------
+    const mockRecoveryApi = {
+      get: async () => ({
+        items: [
+          {
+            id: "cart-recovery-1",
+            cart_id: "cart-abc-123",
+            status: "open",
+            created_at: "2026-12-01T12:00:00Z",
+          },
+        ],
+      }),
+      post: async () => ({}),
+      put: async () => ({}),
+      patch: async () => ({}),
+      delete: async () => ({}),
+    };
+
+    const { unmount: unmountAdminPanel } = render(
+      React.createElement(AdminResourcePanel, {
+        api: mockRecoveryApi as any,
+        section: "recovery",
+      }),
+    );
+
+    // Wait for resource to load
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 50));
+    });
+
+    // 1. TableDefinitionHeader maps recovery to cart_abandonments
+    const tableHeader = screen.getByRole("region", { name: /Table definition for cart_abandonments/i });
+    assert.ok(tableHeader, "Recovery section maps to cart_abandonments table definition");
+
+    // 2. All fields including cart_id are retained (fields.slice(1) bug fixed)
+    assert.ok(screen.getByText("Cart:"), "Cart field retained in list view");
+    assert.ok(screen.getByText("cart-abc-123"), "Cart ID value displayed");
+
+    // 3. Inspect opens dialog
+    const inspectBtn = screen.getByRole("button", { name: /^Inspect$/i });
+    await act(async () => {
+      fireEvent.click(inspectBtn);
+    });
+
+    const dialog = screen.getByRole("dialog");
+    assert.ok(dialog, "Inspect dialog opened");
+
+    // 4. Dialog is read-only and truthful: contains Close, NO Save Changes
+    const closeBtns = screen.getAllByRole("button", { name: /^Close$/i });
+    assert.ok(closeBtns.length >= 1, "Close button present in inspect dialog");
+    const saveBtn = screen.queryByRole("button", { name: /Save Changes/i });
+    assert.equal(saveBtn, null, "No simulated Save Changes button in inspect dialog");
+
+    // 5. Close dialog
+    await act(async () => {
+      fireEvent.click(closeBtns[0]);
+    });
+
+    unmountAdminPanel();
   } finally {
     rmSync(tmpDir, { recursive: true, force: true });
   }

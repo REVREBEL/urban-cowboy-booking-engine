@@ -8,6 +8,7 @@ import {
   NAME_UNAVAILABLE_LABEL,
   type ReferenceDomain,
   type ReferenceEntry,
+  type ScopedReferenceStore,
 } from "../../lib/display-resolver.ts";
 
 export interface CardSelectOption {
@@ -26,6 +27,8 @@ export interface CardSelectProps {
   readonly options: readonly (string | CardSelectOption)[];
   readonly domain?: ReferenceDomain | string;
   readonly customDictionary?: Record<string, string | ReferenceEntry>;
+  readonly store?: ScopedReferenceStore;
+  readonly tenantId?: string;
   readonly label?: string;
   readonly error?: string | null;
   readonly helperText?: string;
@@ -52,6 +55,8 @@ export function CardSelect({
   options,
   domain = "general",
   customDictionary,
+  store,
+  tenantId,
   label,
   error,
   helperText,
@@ -85,13 +90,14 @@ export function CardSelect({
       }
 
       const resolved = resolveDisplayLabel(rawId, domain, {
+        store,
+        tenantId,
         customDictionary,
       });
 
       // Per D07: Unresolved references remain viewable for reconciliation,
-      // but cannot be newly selected for writes.
-      const isPreselected = value === rawId;
-      const itemDisabled = isDisabled || (resolved.isUnavailable && !isPreselected);
+      // but cannot be selected for writes (always disabled).
+      const itemDisabled = isDisabled || resolved.isUnavailable;
 
       return {
         id: rawId,
@@ -105,7 +111,7 @@ export function CardSelect({
         metadata: { ...resolved.metadata, ...extraMetadata },
       };
     });
-  }, [options, domain, customDictionary, value]);
+  }, [options, domain, customDictionary, store, tenantId, value]);
 
   // Indices of all enabled options
   const enabledIndices = React.useMemo(() => {

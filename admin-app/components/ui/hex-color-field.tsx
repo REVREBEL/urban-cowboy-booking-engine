@@ -47,7 +47,9 @@ export const HexColorField = React.forwardRef<HTMLInputElement, HexColorFieldPro
       required,
       id: customId,
       disabled,
-      ...props
+      onFocus: externalOnFocus,
+      onBlur: externalOnBlur,
+      ...restProps
     },
     ref,
   ) => {
@@ -57,6 +59,9 @@ export const HexColorField = React.forwardRef<HTMLInputElement, HexColorFieldPro
     const [localValue, setLocalValue] = React.useState(value);
     const [localError, setLocalError] = React.useState<string | null>(null);
     const isFocusedRef = React.useRef(false);
+    const inputRef = React.useRef<HTMLInputElement | null>(null);
+
+    React.useImperativeHandle(ref, () => inputRef.current!);
 
     // Sync from parent only when not actively typing/focused
     React.useEffect(() => {
@@ -65,8 +70,9 @@ export const HexColorField = React.forwardRef<HTMLInputElement, HexColorFieldPro
       }
     }, [value]);
 
-    const handleFocus = () => {
+    const handleFocus = (e: React.FocusEvent<HTMLInputElement>) => {
       isFocusedRef.current = true;
+      externalOnFocus?.(e);
     };
 
     const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -78,10 +84,12 @@ export const HexColorField = React.forwardRef<HTMLInputElement, HexColorFieldPro
           const err = "Color hex code is required.";
           setLocalError(err);
           onValidationChange?.(false, err);
+          inputRef.current?.setCustomValidity(err);
           onChange?.("");
         } else {
           setLocalError(null);
           onValidationChange?.(true, null);
+          inputRef.current?.setCustomValidity("");
           onChange?.("");
         }
         return;
@@ -91,15 +99,15 @@ export const HexColorField = React.forwardRef<HTMLInputElement, HexColorFieldPro
       if (res.isValid && res.normalized) {
         setLocalError(null);
         onValidationChange?.(true, null);
-        // Do not prematurely re-format/expand 3-digit shorthand while typing
-        // Only update parent if it is a complete 6-digit hex code
-        if (raw.trim().length === 7) {
-          onChange?.(res.normalized);
-        }
+        inputRef.current?.setCustomValidity("");
+        // Immediately notify parent with canonical #RRGGBB value so keyboard
+        // Enter submissions without blur carry the normalized color.
+        onChange?.(res.normalized);
       } else {
         const err = res.error ?? "Invalid hex code";
         setLocalError(err);
         onValidationChange?.(false, err);
+        inputRef.current?.setCustomValidity(err);
         // Invalidate parent state so stale previous valid color is not submitted
         onChange?.("");
       }
@@ -107,17 +115,19 @@ export const HexColorField = React.forwardRef<HTMLInputElement, HexColorFieldPro
 
     const handleBlur = (e: React.FocusEvent<HTMLInputElement>) => {
       isFocusedRef.current = false;
-      props.onBlur?.(e);
+      externalOnBlur?.(e);
 
       if (!localValue.trim()) {
         if (required) {
           const err = "Color hex code is required.";
           setLocalError(err);
           onValidationChange?.(false, err);
+          inputRef.current?.setCustomValidity(err);
           onChange?.("");
         } else {
           setLocalError(null);
           onValidationChange?.(true, null);
+          inputRef.current?.setCustomValidity("");
           onChange?.("");
         }
         return;
@@ -128,6 +138,7 @@ export const HexColorField = React.forwardRef<HTMLInputElement, HexColorFieldPro
         setLocalValue(normalized);
         setLocalError(null);
         onValidationChange?.(true, null);
+        inputRef.current?.setCustomValidity("");
         onChange?.(normalized);
       } catch (err) {
         const message =
@@ -136,6 +147,7 @@ export const HexColorField = React.forwardRef<HTMLInputElement, HexColorFieldPro
             : "Invalid hex color format (e.g. #FFFFFF).";
         setLocalError(message);
         onValidationChange?.(false, message);
+        inputRef.current?.setCustomValidity(message);
         onChange?.("");
       }
     };
@@ -173,7 +185,7 @@ export const HexColorField = React.forwardRef<HTMLInputElement, HexColorFieldPro
           />
 
           <input
-            ref={ref}
+            ref={inputRef}
             id={id}
             type="text"
             value={localValue}
@@ -191,7 +203,7 @@ export const HexColorField = React.forwardRef<HTMLInputElement, HexColorFieldPro
               "flex h-9 w-full rounded-md border border-input bg-background pl-9 pr-3 py-1 font-mono text-xs uppercase text-foreground shadow-2xs transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50",
               displayError && "border-destructive focus-visible:ring-destructive",
             )}
-            {...props}
+            {...restProps}
           />
         </div>
 
