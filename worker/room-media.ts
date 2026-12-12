@@ -2,7 +2,7 @@
 // Tenant scope comes from the verified Access principal (the bound TENANT_ID),
 // never from a query parameter, and a missing scope fails closed.
 import { json, type Env } from "./mews/_lib.ts";
-import { authorizeScopedRequest, type Principal } from "./auth.ts";
+import { authorizeScopedRequest, authorizePortfolioRequest, requestedProperty, isPropertyAuthorized, verifyLocationAuthorized, type Principal } from "./auth.ts";
 import { getDb, listRoomGallery as queryRoomGallery, listScopedRoomTypes } from "./d1.ts";
 import { ROOM_GALLERY_KIND } from "../src/types/editor-contracts.ts";
 
@@ -36,16 +36,25 @@ export async function listAdminMedia(
   if (scope instanceof Response) return scope;
   const db = getDb(ctx.env);
   if (!db) return json({ error: "D1 not configured" }, 503, "no-store");
+
+  const locationId = requestedProperty(ctx.request);
+  if (locationId instanceof Response) return locationId;
+  if (!(authorization instanceof Response)) {
+    const propertyDenial = await verifyLocationAuthorized(authorization, locationId, db);
+    if (propertyDenial) return propertyDenial;
+  }
   const result = await db.prepare(
     `SELECT a.id, a.original_filename, a.squarespace_asset_id, a.squarespace_url, a.alt_text,
             COALESCE(v.width, a.width) AS width, COALESCE(v.height, a.height) AS height
        FROM media_assets a
-       LEFT JOIN media_asset_metadata md
+       LEFT JOIN media_assets_metadata md
          ON md.media_asset_id = a.id AND md.tenant_id = a.tenant_id
-       LEFT JOIN media_versions v ON v.id = md.current_version_id
+       LEFT JOIN media_versions v ON v.id = md.current_version_id AND v.media_asset_id=a.id
       WHERE a.tenant_id = ?1 AND a.kind = 'image'
+        AND (a.location_id IS NULL OR EXISTS (SELECT 1 FROM locations l WHERE l.id=a.location_id AND l.tenant_id=a.tenant_id))
+        AND (?2 IS NULL OR a.location_id = ?2)
       ORDER BY a.id`,
-  ).bind(scope).all();
+  ).bind(scope, locationId).all();
   const items = (result.results ?? []).map((row: any) => ({
     id: row.id as string,
     filename: row.original_filename ?? null,
@@ -67,7 +76,29 @@ export async function listRooms(
   if (scope instanceof Response) return scope;
   const db = getDb(ctx.env);
   if (!db) return json({ error: "D1 not configured" }, 503, "no-store");
-  const rows = await listScopedRoomTypes(db, { tenantId: scope });
+
+  const locationId = requestedProperty(ctx.request);
+  if (locationId instanceof Response) return locationId;
+  if (!(authorization instanceof Response)) {
+    const propertyDenial = await verifyLocationAuthorized(authorization, locationId, db);
+    if (propertyDenial) return propertyDenial;
+  }
+
+  let rows = await listScopedRoomTypes(db, { tenantId: scope, locationId: locationId ?? undefined });
+  if (
+    !(authorization instanceof Response) &&
+    authorization.authorizedProperties !== "all" &&
+    Array.isArray(authorization.authorizedProperties)
+  ) {
+    rows = rows.filter(
+      (room) =>
+        room.locationId &&
+        authorization.authorizedProperties.includes(room.locationId),
+    );
+  }
+  if (locationId && locationId !== "all") {
+    rows = rows.filter((room) => room.locationId === locationId);
+  }
   return json({
     items: rows.map((room) => ({ id: room.id, name: room.name, slug: room.slug, locationId: room.locationId })),
   }, 200, "no-store");
@@ -76,7 +107,7 @@ export async function listRooms(
 export async function listRoomGallery(
   ctx: RoomMediaCtx,
   roomId: string,
-  authorize: RoomMediaAuthorize = authorizeScopedRequest,
+  authorize: RoomMediaAuthorize = authorizePortfolioRequest,
 ): Promise<Response> {
   const authorization = await authorize(ctx.request, ctx.env, "viewer");
   const scope = failClosedTenant(authorization);
@@ -84,9 +115,13 @@ export async function listRoomGallery(
   const db = getDb(ctx.env);
   if (!db) return json({ error: "D1 not configured" }, 503, "no-store");
   const room = await db.prepare(
-    "SELECT id FROM room_types WHERE id = ?1 AND tenant_id = ?2",
-  ).bind(roomId, scope).first();
+    "SELECT id, location_id FROM room_types WHERE id = ?1 AND tenant_id = ?2 AND (location_id IS NULL OR EXISTS (SELECT 1 FROM locations l WHERE l.id=room_types.location_id AND l.tenant_id=room_types.tenant_id))",
+  ).bind(roomId, scope).first() as { id: string; location_id?: string | null } | null;
   if (!room) return json({ error: "room_not_found" }, 404, "no-store");
+
+  if (!(authorization instanceof Response) && !isPropertyAuthorized(authorization, room.location_id)) {
+    return json({ error: "forbidden" }, 403, "no-store");
+  }
 
   const rows = await queryRoomGallery(db, scope, roomId);
   const item = await db.prepare(

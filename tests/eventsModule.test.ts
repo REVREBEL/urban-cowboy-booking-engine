@@ -188,7 +188,7 @@ test("the seed stores a canonical schedule with venue and adults-only flags", ()
 
 test("preview and occurrence endpoints are Access-gated and stay schedule-only", async () => {
   const db = makeDb();
-  const admin: any = { sub: "s", email: "e@x.test", groups: [], roles: ["admin"], tenantId: "urban-cowboy" };
+  const admin: any = { sub: "s", email: "e@x.test", groups: [], roles: ["admin"], authorizedProperties: "all" as const, tenantId: "urban-cowboy" };
   const ctx = {
     request: new Request("https://example.test/api/content/events/preview", {
       method: "POST", headers: { "Content-Type": "application/json" },
@@ -224,7 +224,7 @@ test("preview and occurrence endpoints are Access-gated and stay schedule-only",
   assert.equal(listedBody.duringStay.length, 1);
   assert.equal(listedBody.source, "d1_schedule");
   assert.match(listedBody.note, /no availability or price/i);
-  const crossTenant = await eventOccurrences(occurrencesCtx, async () => ({ ...admin, roles: ["viewer"], tenantId: "other" }) as any);
+  const crossTenant = await eventOccurrences(occurrencesCtx, async () => ({ ...admin, roles: ["viewer"], authorizedProperties: "all" as const, tenantId: "other" }) as any);
   assert.equal(crossTenant.status, 200);
   assert.deepEqual((await crossTenant.json() as any).occurrences, []);
   db.close();
@@ -241,13 +241,13 @@ test("venue references are admin-only and tenant-scoped", async () => {
   const deny = async () => new Response(JSON.stringify({ error: "unauthorized" }), { status: 401 });
   assert.equal((await eventVenues(ctx, deny)).status, 401);
 
-  const admin = async () => ({ sub: "s", email: "a@x.test", groups: [], roles: ["admin"], tenantId: "urban-cowboy" }) as any;
+  const admin = async () => ({ sub: "s", email: "a@x.test", groups: [], roles: ["admin"], authorizedProperties: "all" as const, tenantId: "urban-cowboy" }) as any;
   const res = await eventVenues(ctx, admin);
   assert.equal(res.status, 200);
   const body = await res.json() as any;
   assert.deepEqual(body.onsite, [{ id: "b1", name: "Main Lodge", type: "onsite" }]);
   assert.deepEqual(body.outlets, [{ id: "o1", name: "Ralphs", type: "offsite" }]);
-  const other = await eventVenues(ctx, async () => ({ sub: "s", email: "a@x.test", groups: [], roles: ["admin"], tenantId: "other" }) as any);
+  const other = await eventVenues(ctx, async () => ({ sub: "s", email: "a@x.test", groups: [], roles: ["admin"], authorizedProperties: "all" as const, tenantId: "other" }) as any);
   assert.deepEqual((await other.json() as any).onsite, [{ id: "b2", name: "Other Lodge", type: "onsite" }]);
   db.close();
 });

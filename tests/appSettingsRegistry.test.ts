@@ -45,7 +45,7 @@ function d1(db: DatabaseSync): any {
     },
   };
 }
-const allow = async () => ({ tenantId: TENANT, roles: ["admin"], sub: "admin", email: "admin@example.test" } as any);
+const allow = async () => ({ tenantId: TENANT, authorizedProperties: "all" as const, roles: ["admin"], sub: "admin", email: "admin@example.test" } as any);
 const deny = async () => new Response(JSON.stringify({ error: "forbidden" }), { status: 403 });
 const base = {
   settingKey: "booking.room_feature", groupName: "Rooms", portalName: "Room Feature",
@@ -104,7 +104,7 @@ test("setting inputs enforce location ownership, typed values, global scope, and
   const { id } = await created.json() as any;
   assert.equal((await saveAppSetting(ctx(db, { ...base, settingKey: "booking.room_feature_second" }), null, allow)).status, 201);
   assert.equal((await saveAppSetting(ctx(db, base), null, allow)).status, 409);
-  const other = async () => ({ tenantId: "other-tenant", roles: ["admin"] } as any);
+  const other = async () => ({ tenantId: "other-tenant", authorizedProperties: "all" as const, roles: ["admin"] } as any);
   assert.equal((await saveAppSetting(ctx(db, base), id, other)).status, 400);
   assert.equal((await saveAppSetting(ctx(db, { ...base, locationIds: [] }), id, other)).status, 404);
   assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);

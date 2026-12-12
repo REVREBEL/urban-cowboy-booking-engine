@@ -5,6 +5,7 @@ import { Check, AlertCircle, HelpCircle } from "lucide-react";
 import { cn } from "../../lib/utils.ts";
 import {
   resolveDisplayLabel,
+  isReferenceSelectableForNewWrite,
   NAME_UNAVAILABLE_LABEL,
   type ReferenceDomain,
   type ReferenceEntry,
@@ -77,7 +78,7 @@ export function CardSelect({
       const isDisabled = typeof opt === "string" ? false : Boolean(opt.disabled);
       const extraMetadata = typeof opt === "string" ? undefined : opt.metadata;
 
-      if (explicitTitle) {
+      if (explicitTitle && domain === "general" && !tenantId && !store) {
         return {
           id: rawId,
           title: explicitTitle,
@@ -97,7 +98,7 @@ export function CardSelect({
 
       // Per D07: Unresolved references remain viewable for reconciliation,
       // but cannot be selected for writes (always disabled).
-      const itemDisabled = isDisabled || resolved.isUnavailable;
+      const itemDisabled = isDisabled || !isReferenceSelectableForNewWrite(resolved);
 
       return {
         id: rawId,

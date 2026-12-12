@@ -75,6 +75,7 @@ test("COW-143 admin browser: direct routes, responsive shell, focus trap and sco
   const assignments = structuredClone(originalAssignments);
   const mutations: { path: string; body: any }[] = [];
   let assignmentReads = 0;
+  const observedRateScopes: string[] = [];
   await page.route("**/api/**", async route => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
@@ -86,6 +87,19 @@ test("COW-143 admin browser: direct routes, responsive shell, focus trap and sco
         await route.fulfill({ status: 400, json: { error: "unexpected fixture mutation" } });
       }
       return;
+    }
+    if (path === "/api/admin/references") {
+      const tenantId = "urban-cowboy";
+      const loc = new URL(request.url()).searchParams.get("location");
+      const rows = (pairs: string[][]) => pairs.map(([id,name])=>({id,name,tenant_id:tenantId,active:1}));
+      return route.fulfill({json:{tenantId,domains:{locations:rows([["catskills","Urban Cowboy Catskills"],["nashville","Urban Cowboy Nashville"]].filter(r=>!loc || r[0]===loc)),room_types:[],...(loc?{}:{amenity_feature_categories:rows([["rooms","Rooms"],["property","Property"],["outlet","Outlet"],["location","Location"],["other","Other"]]),amenity_feature_types:rows([["feature","Feature"],["amenity","Amenity"]])})}}});
+    }
+    if (path === "/api/content/offers") {
+      const scope = new URL(request.url()).searchParams.get("location") ?? "all";
+      observedRateScopes.push(scope);
+      const rates = [{ id: "rate-cat", name: "Catskills fixture rate", locationId: "catskills", status: "published" },
+        { id: "rate-nash", name: "Nashville fixture rate", locationId: "nashville", status: "published" }];
+      return route.fulfill({ json: { items: rates.filter(rate => scope === "all" || rate.locationId === scope) } });
     }
     if (path === "/api/admin/rooms") return route.fulfill({ json: { items: [{ id: "fixture-room", name: "Fixture Room", locationId: "catskills", slug: "fixture-room" }] } });
     if (path === "/api/admin/amenities") return route.fulfill({ json: { items: records } });
@@ -108,7 +122,7 @@ test("COW-143 admin browser: direct routes, responsive shell, focus trap and sco
   try {
     await navigate("/locations", "Locations");
     await page.getByRole("button", { name: /property scope/i }).waitFor();
-    assert.equal(await page.getByRole("button", { name: /property scope/i }).isDisabled(), true);
+    assert.equal(await page.getByRole("button", { name: /property scope/i }).isDisabled(), false);
     await assertWidth();
     await page.setViewportSize({ width: 320, height: 700 });
     await assertWidth();
@@ -141,15 +155,25 @@ test("COW-143 admin browser: direct routes, responsive shell, focus trap and sco
     assert.equal(await page.getByRole("tab", { name: "Room assignments" }).count(), 0);
     assert.equal(assignmentReads, 0);
     await page.getByRole("button", { name: "Add", exact: true }).click();
-    const category = page.locator("label").filter({ hasText: /^Category/ }).locator("select");
+    const category = page.getByLabel("Category", {exact:true});
     await category.waitFor();
     assert.deepEqual(await category.locator("option").evaluateAll(options => options.map(option => (option as HTMLOptionElement).value)), ["property", "outlet", "location", "other"]);
-    await page.getByLabel("Feature name").fill("New outlet feature");
+    await page.getByRole("textbox",{name:"Feature name",exact:true}).fill("New outlet feature");
     await category.selectOption("outlet");
+    const group = page.getByRole("radiogroup",{name:"Type"});
+    await group.getByRole("radio",{name:"Feature"}).focus();
+    await page.keyboard.press("ArrowRight");
+    assert.equal(await group.getByRole("radio",{name:"Amenity"}).getAttribute("aria-checked"),"true");
+    const help = page.getByRole("button",{name:/Schema help for Feature name/i});
+    await help.focus();
+    await page.getByRole("tooltip").waitFor();
+    await page.keyboard.press("Escape");
+    await assertWidth();
     await page.getByRole("button", { name: "Create feature" }).click();
     await page.getByRole("button", { name: "Create feature" }).waitFor({ state: "hidden" });
     assert.equal(mutations.length, 1);
     assert.equal(mutations[0].body.categoryId, "outlet");
+    assert.equal(mutations[0].body.typeId,"amenity");
 
     await navigate("/amenities", "The Benefits");
     await page.getByText(/Room assignment editing is unavailable for mixed or unclassified assignments/).waitFor();
@@ -162,16 +186,39 @@ test("COW-143 admin browser: direct routes, responsive shell, focus trap and sco
     await page.getByRole("button", { name: "Fixture rooms", exact: false }).waitFor();
     for (const name of ["property", "outlet", "location", "other", "unknown", "unclassified"]) assert.equal(await page.getByRole("button", { name: "Fixture " + name, exact: false }).count(), 0);
     await page.getByRole("button", { name: "Add", exact: true }).click();
-    const roomCategory = page.locator("label").filter({ hasText: /^Category/ }).locator("input");
+    const roomCategory = page.getByLabel("Category", {exact:true});
     await roomCategory.waitFor();
     assert.equal(await roomCategory.inputValue(), "Rooms");
     assert.equal(await roomCategory.getAttribute("readonly"), "");
-    await page.getByLabel("Feature name").fill("New room feature");
+    await page.getByRole("textbox",{name:"Feature name",exact:true}).fill("New room feature");
     await page.getByRole("button", { name: "Create feature" }).click();
     await page.getByRole("button", { name: "Create feature" }).waitFor({ state: "hidden" });
     assert.equal(mutations.length, 2);
     assert.equal(mutations[1].body.categoryId, "rooms");
     assert.deepEqual(assignments, originalAssignments);
+    await navigate("/rates", "Rates");
+    await page.getByText("Catskills fixture rate", { exact: true }).waitFor();
+    await page.getByText("Nashville fixture rate", { exact: true }).waitFor();
+    const scopeButton = page.getByRole("button", { name: /property scope/i });
+    await scopeButton.click();
+    await page.getByRole("menuitem", { name: /Urban Cowboy Catskills/i }).click();
+    await page.getByText("Catskills fixture rate", { exact: true }).waitFor();
+    await page.getByText("Nashville fixture rate", { exact: true }).waitFor({ state: "hidden" });
+    assert.ok(observedRateScopes.includes("catskills"));
+    await scopeButton.click();
+    await page.getByRole("menuitem", { name: /Urban Cowboy Nashville/i }).click();
+    await page.getByText("Nashville fixture rate", { exact: true }).waitFor();
+    await page.getByText("Catskills fixture rate", { exact: true }).waitFor({ state: "hidden" });
+    assert.ok(observedRateScopes.includes("nashville"));
+    // Property-scoped editing of a shared collection is explicitly unavailable.
+    await page.getByRole("button", { name: "Open navigation menu" }).click();
+    await page.getByRole("dialog").getByRole("link", { name: "Highlights", exact: false }).click();
+    await page.waitForURL("**/highlights");
+    await page.getByText(/This workflow is unavailable in the selected property scope/).waitFor();
+    assert.equal(await page.getByRole("button", { name: "Add", exact: true }).count(), 0);
+    await scopeButton.click();
+    await page.getByRole("menuitem", { name: /All Properties/ }).click();
+    await page.getByRole("button", { name: "Fixture property", exact: false }).waitFor();
     await navigate("/rate-cards", "Rate Cards");
     assert.equal(await page.getByRole("button", { name: /save draft/i }).count(), 0);
     assert.equal(await page.getByRole("button", { name: /publish/i }).count(), 0);

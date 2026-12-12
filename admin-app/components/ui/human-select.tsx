@@ -5,6 +5,7 @@ import { ChevronDown, AlertCircle } from "lucide-react";
 import { cn } from "../../lib/utils.ts";
 import {
   resolveDisplayLabel,
+  isReferenceSelectableForNewWrite,
   NAME_UNAVAILABLE_LABEL,
   type ReferenceDomain,
   type ReferenceEntry,
@@ -71,7 +72,7 @@ export const HumanSelect = React.forwardRef<HTMLSelectElement, HumanSelectProps>
         const explicitLabel = typeof opt === "string" ? undefined : opt.label;
         const isDisabled = typeof opt === "string" ? false : Boolean(opt.disabled);
 
-        if (explicitLabel) {
+        if (explicitLabel && domain === "general" && !tenantId && !store) {
           return {
             value: rawValue,
             label: explicitLabel,
@@ -96,7 +97,7 @@ export const HumanSelect = React.forwardRef<HTMLSelectElement, HumanSelectProps>
           value: rawValue,
           label: displayLabel,
           isUnavailable: resolved.isUnavailable,
-          disabled: isDisabled || resolved.isUnavailable,
+          disabled: isDisabled || !isReferenceSelectableForNewWrite(resolved),
         };
       });
     }, [options, domain, customDictionary, store, tenantId]);

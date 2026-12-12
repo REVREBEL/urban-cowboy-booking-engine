@@ -97,12 +97,21 @@ export interface RoomAmenitiesPanelCollectionScope {
   readonly filterCategories: readonly string[];
 }
 
+export interface AmenityCreateFormProps {
+  api: DashboardApi;
+  collectionScope?: RoomAmenitiesPanelCollectionScope;
+  onCreated: (id: string) => void;
+}
+export type AmenityCreateForm = React.ComponentType<AmenityCreateFormProps>;
+
 export function RoomAmenitiesPanel({
   api,
   collectionScope,
+  CreateForm,
 }: {
   api: DashboardApi;
   collectionScope?: RoomAmenitiesPanelCollectionScope;
+  CreateForm?: AmenityCreateForm;
 }) {
   const loadRooms = useCallback(() => api.getAdminRooms<Room>(), [api]);
   const loadCatalog = useCallback(() => api.getAdminAmenities<CatalogAmenity>(), [api]);
@@ -202,6 +211,7 @@ export function RoomAmenitiesPanel({
             amenities={catalog.data ?? []}
             onSaved={catalog.reload}
             collectionScope={collectionScope}
+            CreateForm={CreateForm}
           />
         </div>
       ) : (
@@ -547,11 +557,13 @@ function AmenityContentEditor({
   amenities,
   onSaved,
   collectionScope,
+  CreateForm,
 }: {
   api: DashboardApi;
   amenities: CatalogAmenity[];
   onSaved: () => void;
   collectionScope?: RoomAmenitiesPanelCollectionScope;
+  CreateForm?: AmenityCreateForm;
 }) {
   const [selectedId, setSelectedId] = useState("");
   const [form, setForm] = useState<AmenityContentPayload | null>(null);
@@ -794,7 +806,8 @@ function AmenityContentEditor({
           <h3 id="amenity-list-heading" className="font-heading text-lg">Amenities & Features</h3>
           <button type="button" className="oc-input" onClick={()=>setAdding(x=>!x)}>{adding?"Cancel":"Add"}</button>
         </div>
-        {adding && <form className="space-y-2 rounded-md border border-border p-3" onSubmit={e=>{e.preventDefault();void createFeature();}}>
+        {adding && CreateForm && <CreateForm api={api} collectionScope={collectionScope} onCreated={id => {setAdding(false);setSelectedId(id);onSaved();}} />}
+        {adding && !CreateForm && <form className="space-y-2 rounded-md border border-border p-3" onSubmit={e=>{e.preventDefault();void createFeature();}}>
           <label className="flex flex-col gap-1 text-sm">Feature name<input className="oc-input" required value={newName} onChange={e=>setNewName(e.target.value)}/></label>
           <label className="flex flex-col gap-1 text-sm">Type<select className="oc-input" value={newType} onChange={e=>setNewType(e.target.value)}>
             {[["feature","Feature"],["amenity","Amenity"],["accessibility","Accessibility"],["wellness","Wellness"],["nature_environment","Nature / Environment"]].map(([id,name])=><option value={id} key={id}>{name}</option>)}

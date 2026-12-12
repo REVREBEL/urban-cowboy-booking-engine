@@ -99,22 +99,18 @@ export function createScopedReferenceStore(
 ): ScopedReferenceStore {
   const store: ScopedReferenceStore = {
     tenantId,
-    records: {},
+    records: Object.create(null),
   };
 
   if (initialRecords) {
     for (const rec of initialRecords) {
       const recTenant = rec.tenantId ?? rec.tenant_id;
       // Cross-tenant & unverified protection: if store is scoped to a tenant,
-      // require verified tenant ownership (or explicit global reference).
-      if (tenantId) {
-        if (!recTenant || (recTenant !== tenantId && recTenant !== "global")) {
-          continue;
-        }
-      }
+      // require verified tenant ownership.
+      if (!tenantId || recTenant !== tenantId) continue;
       const dom = rec.domain ?? "general";
       if (!store.records[dom]) {
-        store.records[dom] = {};
+        store.records[dom] = Object.create(null);
       }
       store.records[dom][rec.id] = {
         id: rec.id,
@@ -182,94 +178,23 @@ export function resolveDisplayLabel(
 
   const requiredTenant = options.tenantId ?? options.store?.tenantId;
 
-  // 1. Check explicit local dictionary override
-  if (options.customDictionary && idStr in options.customDictionary) {
-    const entry = options.customDictionary[idStr];
-    if (requiredTenant) {
-      // Per D07: custom dictionaries cannot bypass tenant verification.
-      // String entries lack tenant evidence. Object entries must have verified tenantId or "global".
-      if (typeof entry === "string") {
-        return {
-          label: NAME_UNAVAILABLE_LABEL,
-          isUnavailable: true,
-          rawId: idStr,
-          domain: String(domain),
-          metadata: { rawId: idStr, reason: "custom_dictionary_missing_tenant_evidence" },
-        };
-      }
-      if (
-        typeof entry === "object" &&
-        entry &&
-        entry.name &&
-        entry.name.trim().length > 0
-      ) {
-        if (!entry.tenantId || (entry.tenantId !== requiredTenant && entry.tenantId !== "global")) {
-          return {
-            label: NAME_UNAVAILABLE_LABEL,
-            isUnavailable: true,
-            rawId: idStr,
-            domain: String(domain),
-            metadata: { rawId: idStr, reason: "tenant_scope_mismatch" },
-          };
-        }
-        return {
-          label: entry.name.trim(),
-          isUnavailable: false,
-          rawId: idStr,
-          domain: String(domain),
-          description: entry.description,
-          metadata: { ...entry.metadata, rawId: idStr, tenantId: entry.tenantId },
-        };
-      }
-    } else {
-      if (typeof entry === "string" && entry.trim().length > 0) {
-        return {
-          label: entry.trim(),
-          isUnavailable: false,
-          rawId: idStr,
-          domain: String(domain),
-          metadata: { rawId: idStr },
-        };
-      }
-      if (typeof entry === "object" && entry && entry.name && entry.name.trim().length > 0) {
-        return {
-          label: entry.name.trim(),
-          isUnavailable: false,
-          rawId: idStr,
-          domain: String(domain),
-          description: entry.description,
-          metadata: { ...entry.metadata, rawId: idStr },
-        };
-      }
-    }
-  }
-
-  // 2. Check authoritative scoped reference store
-  if (options.store?.records[domain]) {
-    // If caller specified a tenantId and store has a different tenantId, reject cross-tenant store
-    if (options.tenantId && options.store.tenantId && options.store.tenantId !== options.tenantId) {
-      return {
-        label: NAME_UNAVAILABLE_LABEL,
-        isUnavailable: true,
-        rawId: idStr,
-        domain: String(domain),
-        metadata: { rawId: idStr, reason: "tenant_scope_mismatch" },
-      };
-    }
-
-    const entry = options.store.records[domain][idStr];
-    if (entry && entry.name && entry.name.trim().length > 0) {
-      if (!requiredTenant || entry.tenantId === "global" || (entry.tenantId && entry.tenantId === requiredTenant)) {
-        return {
-          label: entry.name.trim(),
-          isUnavailable: false,
-          rawId: idStr,
-          domain: String(domain),
-          description: entry.description,
-          metadata: { ...entry.metadata, rawId: idStr, tenantId: entry.tenantId },
-        };
-      }
-    }
+  // Generic UI choices are not database references. Scoped references must
+  // use a verified tenant store only; dictionaries are generic UI labels.
+  const scoped = domain !== "general" || Boolean(requiredTenant || options.store);
+  const entry = options.store?.tenantId === requiredTenant
+    ? options.store?.records[domain]?.[idStr] : undefined;
+  const custom = options.customDictionary && Object.hasOwn(options.customDictionary,idStr)
+    ? options.customDictionary[idStr] : undefined;
+  const candidate = scoped ? entry : custom;
+  const verified = scoped
+    ? Boolean(requiredTenant && candidate && typeof candidate === "object" && candidate.tenantId === requiredTenant)
+    : Boolean(candidate);
+  if (verified && candidate) {
+    const name = typeof candidate === "string" ? candidate : candidate.name;
+    if (typeof name === "string" && name.trim()) return {
+      label:name.trim(), isUnavailable:false, rawId:idStr, domain:String(domain),
+      ...(typeof candidate === "object" ? {description:candidate.description,metadata:{...candidate.metadata,rawId:idStr,tenantId:candidate.tenantId}} : {metadata:{rawId:idStr}}),
+    };
   }
 
   // 3. STRICT D07: If reference cannot be verified against authoritative tenant records,
@@ -293,7 +218,7 @@ export function resolveDisplayLabel(
  * Legacy unresolved rows remain viewable, but cannot be selected for new writes.
  */
 export function isReferenceSelectableForNewWrite(item: ResolvedDisplayItem): boolean {
-  return !item.isUnavailable;
+  return !item.isUnavailable && item.metadata?.active !== false && item.metadata?.active !== 0;
 }
 
 /**
@@ -380,8 +305,7 @@ export function auditUnresolvedReferences<T extends Record<string, unknown>>(
 
       // Check if lookup data exists for this domain in store or customDictionary
       const hasDomainLookup = Boolean(
-        (options.store?.records[domainName] && Object.keys(options.store.records[domainName]).length > 0) ||
-        (options.customDictionary && Object.keys(options.customDictionary).length > 0)
+        options.store?.tenantId && options.store.tenantId === (options.tenantId ?? options.store.tenantId) && Object.hasOwn(options.store.records,domainName)
       );
 
       if (!hasDomainLookup) {

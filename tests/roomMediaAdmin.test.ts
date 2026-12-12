@@ -119,7 +119,7 @@ function d1(db: DatabaseSync): any {
 
 const principal = {
   sub: "viewer-1", email: "viewer@example.test", groups: [],
-  roles: ["viewer" as const], tenantId: TENANT,
+  roles: ["viewer" as const], authorizedProperties: "all" as const, tenantId: TENANT,
 };
 const allowViewer: RoomMediaAuthorize = async () => principal;
 const deny: RoomMediaAuthorize = async () =>

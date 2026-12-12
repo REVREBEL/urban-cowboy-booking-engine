@@ -26,6 +26,8 @@ export interface AdminShellProps {
   isAdmin?: boolean;
   initialPropertyId?: string;
   authorizedPropertyId?: string | null;
+  properties?: readonly PropertyScope[];
+  tenantId?: string;
   isSwitchingDelivered?: boolean;
   onPropertyChange?: (property: PropertyScope) => void;
   className?: string;
@@ -37,6 +39,8 @@ export function AdminShell({
   isAdmin = false,
   initialPropertyId = "all",
   authorizedPropertyId = null,
+  properties,
+  tenantId,
   isSwitchingDelivered = false,
   onPropertyChange,
   className,
@@ -58,6 +62,9 @@ export function AdminShell({
     <AdminPropertyProvider
       initialPropertyId={initialPropertyId}
       authorizedPropertyId={authorizedPropertyId}
+      properties={properties}
+      tenantId={tenantId}
+      canEdit={isAdmin}
       isSwitchingDelivered={isSwitchingDelivered}
       onPropertyChange={onPropertyChange}
     >

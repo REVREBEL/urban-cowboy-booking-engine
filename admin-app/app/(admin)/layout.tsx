@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { AdminShell } from "../../components/admin-shell/admin-shell.tsx";
-import { can, getAdminSession, publicSession } from "../../lib/session.ts";
+import { can, getAdminSession, getAdminPropertyOptions, publicSession } from "../../lib/session.ts";
 
 export const dynamic = "force-dynamic";
 
@@ -16,12 +16,20 @@ export default async function AdminLayout({
   if (!session) redirect("/login?next=%2F");
   const viewer = publicSession(session);
 
+  const properties = await getAdminPropertyOptions(session);
+  if (!properties.length) return <main><h1>Property access unavailable</h1><p>No verified property scope is available for this session.</p></main>;
+  const authorizedPropertyId = properties.length === 1 ? properties[0].id : null;
+  const isSwitchingDelivered = properties.length > 1;
+
   return (
     <AdminShell
       userEmail={viewer?.email}
       isAdmin={can(session, "settings")}
-      isSwitchingDelivered={false}
-      authorizedPropertyId="all"
+      isSwitchingDelivered={isSwitchingDelivered}
+      authorizedPropertyId={authorizedPropertyId}
+      properties={properties}
+      tenantId={session.tenantId}
+      initialPropertyId={properties[0].id}
     >
       {children}
     </AdminShell>

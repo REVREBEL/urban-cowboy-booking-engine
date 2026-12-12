@@ -1,3 +1,5 @@
+import { LIVE_SCHEMA_COLUMNS } from "./live-schema-columns.ts";
+
 /**
  * Schema Registry and Schema Help Metadata
  *
@@ -4176,7 +4178,20 @@ export const BLUEPRINT_TABLE_SCHEMAS: Record<string, TableSchemaInfo> = {
  * Retrieves the table schema information for a given table name.
  */
 export function getTableSchema(tableName: string): TableSchemaInfo | undefined {
-  return BLUEPRINT_TABLE_SCHEMAS[tableName];
+  const blueprint = BLUEPRINT_TABLE_SCHEMAS[tableName];
+  const live = LIVE_SCHEMA_COLUMNS[tableName];
+  if (!live) return blueprint && {...blueprint,isLiveTable:false,storageTier:"blueprint"};
+  const title = tableName.replace(/_/g," ").replace(/\b\w/g,c=>c.toUpperCase());
+  return {
+    tableName, displayName:blueprint?.displayName ?? title,
+    description:blueprint?.description ?? "Live D1 storage for "+title.toLowerCase()+".",
+    evidence:"immutable_migrations_0001_0008",isLiveTable:true,storageTier:"d1",
+    columns:live.map(c=>c.column),
+    fields:live.map(c=>{
+      const documented=blueprint?.fields.find(f=>f.column===c.column);
+      return {...documented, ...c,uiLabel:documented?.uiLabel ?? c.column.replace(/_/g," "),description:documented?.description ?? "Stored "+c.column.replace(/_/g," ")+".",relationshipTable:c.relationshipTable};
+    }),
+  };
 }
 
 /**
@@ -4208,5 +4223,21 @@ export function getFieldDescription(
  * Returns all registered blueprint table schemas.
  */
 export function listTableSchemas(): TableSchemaInfo[] {
-  return Object.values(BLUEPRINT_TABLE_SCHEMAS);
+  return [...new Set([...Object.keys(BLUEPRINT_TABLE_SCHEMAS),...Object.keys(LIVE_SCHEMA_COLUMNS)])].map(name=>getTableSchema(name)!);
+}
+
+/** One shared mapping for delivered resources and blueprint-only sections. */
+const PAGE_TABLES: Readonly<Record<string,string>> = {
+  locations:"locations", "room-types":"room_types", rooms:"room_types",
+  amenities:"amenities_features", highlights:"amenities_features", benefits:"amenities_features",
+  colors:"ref_colors", fonts:"ref_fonts", "font-pairs":"ref_font_pairs", themes:"ref_themes",
+  outlets:"outlets", rates:"rates", "rate-cards":"rate_cards",
+  media:"media_assets", "media-library":"media_assets", "icon-library":"icons",
+  "bed-types":"ref_bed_types", "room-classes":"ref_room_classes", "review-sources":"ref_review_sources",
+  recovery:"cart_abandonments", "guest-recovery":"cart_abandonments", "booking-recovery":"cart_abandonments",
+  "audit-log":"audit_logs", "add-ons":"extras", upgrades:"upgrades", analytics:"analytics_daily", policies:"content_items",
+};
+export function getSectionTable(section: string): string | undefined {
+  const table = PAGE_TABLES[section];
+  return table && getTableSchema(table) ? table : undefined;
 }

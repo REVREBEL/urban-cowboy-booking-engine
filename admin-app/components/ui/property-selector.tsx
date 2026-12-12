@@ -3,7 +3,6 @@
 import * as React from "react";
 import { ChevronsUpDown, Check, Building, Globe, Lock } from "lucide-react";
 import {
-  PORTFOLIO_PROPERTIES,
   type PropertyScope,
 } from "../../lib/blueprint-nav.ts";
 import {
@@ -36,12 +35,21 @@ export function PropertySelector({
   const propertyCtx = useAdminProperty();
 
   const activeId = currentPropertyId ?? propertyCtx.currentPropertyId;
+  const isLockedToProperty =
+    Boolean(propertyCtx.authorizedPropertyId) &&
+    propertyCtx.authorizedPropertyId !== "all";
+
   const isSwitchingDisabled =
-    disabled ?? !propertyCtx.isSwitchingDelivered;
+    Boolean(disabled) || !propertyCtx.isSwitchingDelivered || isLockedToProperty;
+
+  const activeDisabledReason =
+    disabledReason ||
+    (isLockedToProperty
+      ? "Property scope locked to authorized property"
+      : "Tenant switching locked to authorized property (COW-144)");
 
   const currentProperty =
-    PORTFOLIO_PROPERTIES.find((p) => p.id === activeId) ??
-    PORTFOLIO_PROPERTIES[0];
+    propertyCtx.properties.find((p) => p.id === activeId) ?? propertyCtx.currentProperty;
 
   const handleSelect = (property: PropertyScope) => {
     if (isSwitchingDisabled) return;
@@ -60,11 +68,7 @@ export function PropertySelector({
         isSwitchingDisabled && "cursor-not-allowed opacity-80",
         className,
       )}
-      title={
-        isSwitchingDisabled
-          ? disabledReason || "Tenant switching locked to authorized property (COW-144)"
-          : undefined
-      }
+      title={isSwitchingDisabled ? activeDisabledReason : undefined}
     >
       <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 truncate">
         {currentProperty.isPortfolio ? (
@@ -106,7 +110,7 @@ export function PropertySelector({
           Property Scope
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
-        {PORTFOLIO_PROPERTIES.map((property) => {
+        {propertyCtx.properties.map((property) => {
           const isSelected = property.id === currentProperty.id;
           return (
             <DropdownMenuItem

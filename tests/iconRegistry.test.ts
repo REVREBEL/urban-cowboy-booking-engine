@@ -51,8 +51,8 @@ function d1(db: DatabaseSync): any {
     },
   };
 }
-const admin = async () => ({tenantId:TENANT, roles:["admin"],sub:"s",email:"admin@example.test"} as any);
-const viewer = async () => ({tenantId:TENANT, roles:["viewer"],sub:"s",email:"viewer@example.test"} as any);
+const admin = async () => ({tenantId:TENANT, authorizedProperties: "all" as const, roles:["admin"],sub:"s",email:"admin@example.test"} as any);
+const viewer = async () => ({tenantId:TENANT, authorizedProperties: "all" as const, roles:["viewer"],sub:"s",email:"viewer@example.test"} as any);
 const forbidden = async () => new Response("forbidden", {status:403});
 function ctx(db:DatabaseSync, body: unknown, requestMethod="POST") : any {
   return { env:{DB:d1(db),TENANT_ID:TENANT}, request:new Request("https://example.test/api/admin/icons",{
@@ -152,6 +152,15 @@ test("users are tenant-scoped, unique by provider subject and email, with global
 
 test("new amenities/features can be created and their icon upload linked automatically", async () => {
   const db=makeDb();
+  // Historical icon fixture predates the baseline reference tables. Mirror the
+  // actual baseline tables and trigger's tenant defaults for this legacy test.
+  const baseline=read("migrations/0001_baseline.sql");
+  for(const table of ["amenity_feature_categories","amenity_feature_types"]) {
+    const start=baseline.indexOf('CREATE TABLE "'+table+'"');
+    db.exec(baseline.slice(start,baseline.indexOf(");",start)+2));
+  }
+  db.prepare("INSERT INTO amenity_feature_categories(tenant_id,id,name) VALUES (?,'rooms','Rooms')").run(TENANT);
+  db.prepare("INSERT INTO amenity_feature_types(tenant_id,id,name) VALUES (?,'feature','Feature'),(?,'amenity','Amenity')").run(TENANT,TENANT);
   const created=await createAmenityFeature(ctx(db,{
     name:"Copper Tub Test",slug:"copper-tub-test",typeId:"feature",categoryId:"rooms",isGlobal:true,locationIds:[],
   }),admin);

@@ -16,6 +16,7 @@ export interface ResourceSectionConfig {
   fields: readonly ResourceField[];
   /** Explicit candidates for human-readable primary title in preference order. */
   primaryTitleCandidates?: readonly string[];
+  referenceFields?: readonly {fieldName:string;domain:string}[];
 }
 
 export const RESOURCE_SECTIONS: Readonly<Record<string, ResourceSectionConfig>> = {
@@ -23,7 +24,9 @@ export const RESOURCE_SECTIONS: Readonly<Record<string, ResourceSectionConfig>> 
     path: "/api/admin/media",
     label: "media assets",
     primaryTitleCandidates: ["filename", "altText", "title"],
+    referenceFields: [{fieldName:"location_id",domain:"locations"}],
     fields: [
+      { key: "location_id", label: "Property" },
       { key: "filename", label: "File" },
       { key: "sourceUrl", label: "Source URL" },
       { key: "altText", label: "Alt text" },
@@ -36,7 +39,9 @@ export const RESOURCE_SECTIONS: Readonly<Record<string, ResourceSectionConfig>> 
     path: "/api/content/offers",
     label: "rate offers",
     primaryTitleCandidates: ["name", "headline", "title"],
+    referenceFields: [{fieldName:"location_id",domain:"locations"}],
     fields: [
+      { key: "location_id", label: "Property" },
       { key: "name", label: "Name" },
       { key: "headline", label: "Headline" },
       { key: "status", label: "Status" },
@@ -66,6 +71,7 @@ export const RESOURCE_SECTIONS: Readonly<Record<string, ResourceSectionConfig>> 
     path: "/api/d1/add-ons",
     label: "add-ons",
     primaryTitleCandidates: ["name", "itemName", "title"],
+    referenceFields: [{fieldName:"location_id",domain:"locations"}],
     fields: [
       { key: "name", label: "Name" },
       { key: "description", label: "Description" },
@@ -78,7 +84,9 @@ export const RESOURCE_SECTIONS: Readonly<Record<string, ResourceSectionConfig>> 
     path: "/api/content/upgrades",
     label: "upgrades",
     primaryTitleCandidates: ["name", "title"],
+    referenceFields: [{fieldName:"location_id",domain:"locations"}],
     fields: [
+      { key: "location_id", label: "Property" },
       { key: "name", label: "Name" },
       { key: "description", label: "Description" },
       { key: "status", label: "Status" },
@@ -102,7 +110,9 @@ export const RESOURCE_SECTIONS: Readonly<Record<string, ResourceSectionConfig>> 
     path: "/api/analytics/summary",
     label: "analytics",
     primaryTitleCandidates: ["metric", "title"],
+    referenceFields: [{fieldName:"location_id",domain:"locations"}],
     fields: [
+      { key: "location_id", label: "Property" },
       { key: "day", label: "Day" },
       { key: "metric", label: "Metric" },
       { key: "value", label: "Value" },
@@ -124,7 +134,9 @@ export const RESOURCE_SECTIONS: Readonly<Record<string, ResourceSectionConfig>> 
     path: "/api/d1/rooms",
     label: "rooms",
     primaryTitleCandidates: ["name"],
+    referenceFields: [{fieldName:"location_id",domain:"locations"},{fieldName:"room_type_id",domain:"room_types"}],
     fields: [
+      { key: "location_id", label: "Property" },
       { key: "name", label: "Name" },
       { key: "room_type_id", label: "Room Type" },
       { key: "id", label: "ID" },
@@ -134,7 +146,9 @@ export const RESOURCE_SECTIONS: Readonly<Record<string, ResourceSectionConfig>> 
     path: "/api/d1/outlets",
     label: "outlets",
     primaryTitleCandidates: ["name", "slug"],
+    referenceFields: [{fieldName:"location_id",domain:"locations"}],
     fields: [
+      { key: "location_id", label: "Property" },
       { key: "name", label: "Name" },
       { key: "slug", label: "Slug" },
       { key: "id", label: "ID" },
@@ -168,6 +182,7 @@ export function recordsFromResponse(value: unknown, config: ResourceSectionConfi
 }
 
 export interface DisplayField {
+  key: string;
   label: string;
   value: string;
 }
@@ -186,7 +201,7 @@ export function displayFields(record: RecordValue, config: ResourceSectionConfig
     if (seen.has(field.label)) continue;
     seen.add(field.label);
     const text = typeof raw === "object" ? JSON.stringify(raw) : String(raw);
-    result.push({ label: field.label, value: text.length > 240 ? `${text.slice(0, 240)}…` : text });
+    result.push({ key: field.key, label: field.label, value: text.length > 240 ? `${text.slice(0, 240)}…` : text });
   }
   return result;
 }
@@ -232,4 +247,11 @@ export function recordLabel(record: RecordValue, config: ResourceSectionConfig):
     return descriptive.value;
   }
   return "Name unavailable";
+}
+
+export function recordTitleKey(record: RecordValue, config: ResourceSectionConfig): string | undefined {
+  return config.primaryTitleCandidates?.find(key => {
+    const raw = record[key] ?? record[camelToSnake(key)] ?? record[snakeToCamel(key)];
+    return typeof raw === "string" && Boolean(raw.trim()) || typeof raw === "number";
+  });
 }

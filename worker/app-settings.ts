@@ -1,10 +1,10 @@
 /** Tenant-scoped application setting registry with explicit location assignments. */
 import { z } from "zod";
 import type { Env } from "./mews/_lib.ts";
-import { authorizeScopedRequest } from "./auth.ts";
+import { authorizePortfolioRequest } from "./auth.ts";
 
 export type SettingsRegistryCtx = { request: Request; env: Env };
-export type SettingsRegistryAuthorize = typeof authorizeScopedRequest;
+export type SettingsRegistryAuthorize = typeof authorizePortfolioRequest;
 
 const settingInput = z.object({
   settingKey: z.string().trim().min(1).max(160).regex(/^[a-z][a-z0-9_.-]*$/),
@@ -56,7 +56,8 @@ const headers = { "Content-Type": "application/json", "Cache-Control": "no-store
 const respond = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers });
 
 async function principalFor(ctx: SettingsRegistryCtx, authorize: SettingsRegistryAuthorize) {
-  return authorize(ctx.request, ctx.env, "admin");
+  const result = await authorize(ctx.request, ctx.env, "admin");
+  return result instanceof Response || result.authorizedProperties === "all" ? result : respond({error:"forbidden"},403);
 }
 
 function mapSetting(row: any, locations: string[]) {
@@ -80,7 +81,7 @@ function mapSetting(row: any, locations: string[]) {
 
 export async function listAppSettings(
   ctx: SettingsRegistryCtx,
-  authorize: SettingsRegistryAuthorize = authorizeScopedRequest,
+  authorize: SettingsRegistryAuthorize = authorizePortfolioRequest,
 ): Promise<Response> {
   const principal = await principalFor(ctx, authorize);
   if (principal instanceof Response) return principal;
@@ -134,7 +135,7 @@ function params(value: AppSettingInput) {
 export async function saveAppSetting(
   ctx: SettingsRegistryCtx,
   id: string | null,
-  authorize: SettingsRegistryAuthorize = authorizeScopedRequest,
+  authorize: SettingsRegistryAuthorize = authorizePortfolioRequest,
 ): Promise<Response> {
   const principal = await principalFor(ctx, authorize);
   if (principal instanceof Response) return principal;

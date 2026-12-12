@@ -32,36 +32,8 @@ import {
 } from "../ui/dialog.tsx";
 import { ResponsiveCollection } from "../ui/responsive-collection.tsx";
 import { BottomActionBar } from "../ui/bottom-action-bar.tsx";
+import { getSectionTable } from "../../lib/schema-registry.ts";
 import { TableDefinitionHeader } from "../ui/schema-help.tsx";
-
-const SLUG_TO_TABLE: Record<string, string> = {
-  locations: "locations",
-  "room-types": "room_types",
-  rooms: "rooms",
-  amenities: "amenities_features",
-  highlights: "amenities_features",
-  benefits: "amenities_features",
-  colors: "ref_colors",
-  fonts: "ref_fonts",
-  "font-pairs": "ref_font_pairs",
-  themes: "ref_themes",
-  outlets: "outlets",
-  rates: "rates",
-  "rate-cards": "rates",
-  "media-library": "media_assets",
-  "icon-library": "icons",
-  "bed-types": "ref_bed_types",
-  "room-classes": "ref_room_classes",
-  "review-sources": "ref_review_sources",
-  "guest-recovery": "cart_abandonments",
-  recovery: "cart_abandonments",
-  "booking-recovery": "cart_abandonments",
-  "audit-log": "audit_logs",
-  "add-ons": "extras",
-  upgrades: "upgrades",
-  analytics: "analytics_daily",
-  policies: "policies",
-};
 
 interface SpecRecord {
   id: string;
@@ -414,8 +386,8 @@ export function BlueprintSectionView({ page }: { page: BlueprintPage }) {
 
         {/* Tab 3: Schema Architecture */}
         <TabsContent value="schema" className="mt-4 space-y-4">
-          {SLUG_TO_TABLE[page.slug] && (
-            <TableDefinitionHeader tableName={SLUG_TO_TABLE[page.slug]} />
+          {getSectionTable(page.slug) && (
+            <TableDefinitionHeader tableName={getSectionTable(page.slug)!} />
           )}
           <Card>
             <CardHeader>

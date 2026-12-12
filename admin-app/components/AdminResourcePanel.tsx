@@ -8,6 +8,7 @@ import {
   RESOURCE_SECTIONS,
   displayFields,
   recordLabel,
+  recordTitleKey,
   recordsFromResponse,
   type ResourceSectionConfig,
 } from "../lib/resource-fields.ts";
@@ -25,22 +26,10 @@ import {
   auditUnresolvedReferences,
   formatAuditInventorySummary,
 } from "../lib/display-resolver.ts";
+import { loadAdminReferences } from "../lib/reference-data.ts";
+import { getSectionTable } from "../lib/schema-registry.ts";
+import { resolveDisplayLabel } from "../lib/display-resolver.ts";
 import { useAdminProperty } from "../lib/property-context.tsx";
-
-const SECTION_TABLES: Record<string, string> = {
-  media: "media_assets",
-  rates: "rates",
-  policies: "policies",
-  "add-ons": "extras",
-  upgrades: "upgrades",
-  recovery: "cart_abandonments",
-  analytics: "analytics_daily",
-  locations: "locations",
-  rooms: "rooms",
-  outlets: "outlets",
-  "guest-recovery": "cart_abandonments",
-  "rate-cards": "rates",
-};
 
 const FALLBACK: ResourceSectionConfig = {
   path: "",
@@ -69,27 +58,23 @@ export function AdminResourcePanel({
 
   const [inspectingRecord, setInspectingRecord] = useState<Record<string, unknown> | null>(null);
 
-  const tableName = SECTION_TABLES[section];
-  const { currentProperty } = useAdminProperty();
-  const activeTenant = (currentProperty && currentProperty.id !== "all" ? currentProperty.id : null) ?? "urban-cowboy";
-
-  // Audit reference resolution health across loaded records
+  const tableName = getSectionTable(section);
+  const { tenantId } = useAdminProperty();
+  const loadReferences = useCallback(() => loadAdminReferences(api, tenantId), [api,tenantId]);
+  const references = useDashboardResource(loadReferences);
+  const store = references.loading || references.error ? undefined : references.data ?? undefined;
+  const referenceFields = config.referenceFields ?? [];
   const audit = useMemo(() => {
-    if (!data?.length) return null;
-    const summary = auditUnresolvedReferences(
-      data,
-      [
-        { fieldName: "category_id", domain: "ref_amenity_feature_categories" },
-        { fieldName: "type_id", domain: "ref_amenity_feature_types" },
-        { fieldName: "location_id", domain: "locations" },
-        { fieldName: "room_type_id", domain: "room_types" },
-        { fieldName: "session_id", domain: "guest_sessions" },
-      ],
-      { tenantId: activeTenant },
-    );
-    if (summary.totalReferences === 0) return null;
-    return summary;
-  }, [data, activeTenant]);
+    if (!data?.length || loading || error) return null;
+    const summary = auditUnresolvedReferences(data,referenceFields,{tenantId:tenantId ?? undefined,store});
+    return summary.totalReferences ? summary : null;
+  }, [data,loading,error,referenceFields,tenantId,store]);
+  const describe = (key: string, raw: unknown) => {
+    const field = referenceFields.find(f => f.fieldName === key || f.fieldName.replace(/_([a-z])/g,(_,l)=>l.toUpperCase()) === key);
+    if (!field || raw == null || raw === "") return raw == null || raw === "" ? "—" : String(raw);
+    const resolved = resolveDisplayLabel(raw,field.domain,{tenantId:tenantId ?? undefined,store});
+    return resolved.label + (resolved.isUnavailable ? " (raw key: "+String(raw)+")" : "");
+  };
 
   return (
     <div className="space-y-4">
@@ -100,7 +85,7 @@ export function AdminResourcePanel({
       {audit ? (
         <div className="rounded-md border border-border/80 bg-muted/30 p-3 text-xs text-muted-foreground space-y-1.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="font-medium text-foreground">Reference Integrity Audit ({activeTenant}):</span>
+            <span className="font-medium text-foreground">Reference Integrity Audit ({tenantId ?? "unavailable"}):</span>
             <span className="font-mono text-[11px]">{formatAuditInventorySummary(audit)}</span>
           </div>
           {audit.unresolvedItems.length > 0 || audit.lookupUnavailableDomains.length > 0 ? (
@@ -138,7 +123,7 @@ export function AdminResourcePanel({
       ) : (
         <ul className="space-y-2">
           {data.map((record, index) => {
-            const fields = displayFields(record, config);
+            const fields = displayFields(record, config).filter(field => field.key !== recordTitleKey(record, config));
             const label = recordLabel(record, config);
             return (
               <li
@@ -158,7 +143,7 @@ export function AdminResourcePanel({
                     {fields.map((field, fIdx) => (
                       <div key={`${field.label}-${fIdx}`} className="flex min-w-0 gap-2">
                         <dt className="shrink-0 font-medium">{field.label}:</dt>
-                        <dd className="min-w-0 break-all">{field.value}</dd>
+                        <dd className="min-w-0 break-all">{describe(field.key,field.value)}</dd>
                       </div>
                     ))}
                   </dl>
@@ -186,7 +171,7 @@ export function AdminResourcePanel({
             <DialogTitle>Inspect Resource</DialogTitle>
             <DialogDescription>
               {inspectingRecord
-                ? `Schema-validated details for ${recordLabel(inspectingRecord, config)}`
+                ? `Read-only details for ${recordLabel(inspectingRecord, config)}`
                 : "Resource details"}
             </DialogDescription>
           </DialogHeader>
@@ -212,8 +197,8 @@ export function AdminResourcePanel({
                 <h4 className="font-semibold text-foreground text-xs">Schema Fields & Values</h4>
                 <div className="divide-y divide-border/60 rounded-md border border-border">
                   {config.fields.map((field) => {
-                    const rawValue = inspectingRecord[field.key] ?? inspectingRecord[field.key.replace(/_([a-z])/g, (_, l) => l.toUpperCase())];
-                    const displayValue = rawValue === undefined || rawValue === null || rawValue === "" ? "—" : String(rawValue);
+                    const rawValue = inspectingRecord[field.key] ?? inspectingRecord[field.key.replace(/_([a-z])/g, (_, l) => l.toUpperCase())] ?? inspectingRecord[field.key.replace(/[A-Z]/g,l=>"_"+l.toLowerCase())];
+                    const displayValue = describe(field.key,rawValue);
                     const isHex = typeof rawValue === "string" && /^#[0-9A-Fa-f]{6}$/.test(rawValue.trim());
 
                     return (
@@ -222,7 +207,7 @@ export function AdminResourcePanel({
                           <span className="font-medium text-foreground">{field.label}</span>
                           <SchemaHelpTooltip
                             tableName={tableName}
-                            column={field.key}
+                            column={field.key.replace(/[A-Z]/g, l => "_"+l.toLowerCase())}
                             label={field.label}
                           />
                         </div>

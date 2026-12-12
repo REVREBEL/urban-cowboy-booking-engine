@@ -26,6 +26,9 @@ export default defineConfig({
       CF_ACCESS_AUD: textBinding("CF_ACCESS_AUD", ADMIN_ACCESS_AUD),
       ADMIN_EMAILS: textBinding("ADMIN_EMAILS"),
       ADMIN_GROUPS: textBinding("ADMIN_GROUPS"),
+      PORTFOLIO_ADMIN_EMAILS: textBinding("PORTFOLIO_ADMIN_EMAILS"),
+      PORTFOLIO_ADMIN_GROUPS: textBinding("PORTFOLIO_ADMIN_GROUPS"),
+      PROPERTY_GRANTS: textBinding("PROPERTY_GRANTS"),
       TENANT_ID: textBinding("TENANT_ID"),
       // Server-only. The same-origin proxy forwards the verified assertion to
       // this origin, so the booking Worker must use the same Access AUD.

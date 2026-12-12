@@ -7,6 +7,8 @@ import assert from "node:assert/strict";
 import { readFileSync, rmSync, mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
+import { DatabaseSync } from "node:sqlite";
+import { readdirSync } from "node:fs";
 
 // Lib imports
 import {
@@ -32,6 +34,7 @@ import {
   getFieldSchema,
   getFieldDescription,
   listTableSchemas,
+  getSectionTable,
 } from "../admin-app/lib/schema-registry.ts";
 
 import {
@@ -231,21 +234,21 @@ test("resolveDisplayLabel strictly enforces tenant verification on customDiction
   assert.equal(mismatchedResult.label, NAME_UNAVAILABLE_LABEL);
   assert.equal(mismatchedResult.isUnavailable, true);
 
-  // 3. Matching tenantId -> Verified label
+  // 3. Caller supplied dictionary is not verified scoped lookup data
   const matchingResult = resolveDisplayLabel("loc-valid", "locations", {
     customDictionary,
     tenantId: "urban-cowboy",
   });
-  assert.equal(matchingResult.label, "Authorized Urban Cowboy Location");
-  assert.equal(matchingResult.isUnavailable, false);
+  assert.equal(matchingResult.label, NAME_UNAVAILABLE_LABEL);
+  assert.equal(matchingResult.isUnavailable, true);
 
-  // 4. Global tenantId -> Verified label
+  // 4. A global marker cannot authorize tenant-specific locations
   const globalResult = resolveDisplayLabel("loc-global", "locations", {
     customDictionary,
     tenantId: "urban-cowboy",
   });
-  assert.equal(globalResult.label, "Global Location");
-  assert.equal(globalResult.isUnavailable, false);
+  assert.equal(globalResult.label, NAME_UNAVAILABLE_LABEL);
+  assert.equal(globalResult.isUnavailable, true);
 });
 
 test("createScopedReferenceStore rejects records lacking tenant verification or from other tenants", () => {
@@ -372,6 +375,29 @@ test("schema registry contains tables and marks live D1 tables versus blueprint 
 // 4. RESOURCE FIELDS DESCRIPTIVE PRIMARY LABELS
 // ============================================================================
 
+test("live schema labels and columns match the actual immutable migrations", () => {
+  const db = new DatabaseSync(":memory:");
+  try {
+    for (const file of readdirSync(new URL("../migrations/",import.meta.url)).filter(f=>f.endsWith(".sql")).sort()) db.exec(read("migrations/"+file));
+    for(const table of listTableSchemas()) {
+      const rows=db.prepare("SELECT name,type,[notnull],pk FROM pragma_table_info(?)").all(table.tableName);
+      assert.equal(table.isLiveTable,rows.length>0,table.tableName);
+      if(rows.length) {
+        assert.deepEqual(table.columns,rows.map(r=>r.name),table.tableName);
+        for(const row of rows) {
+          const field=getFieldSchema(table.tableName,String(row.name));
+          assert.equal(field?.sqlType,row.type);
+          assert.equal(field?.required,Boolean(row.notnull || row.pk));
+        }
+      }
+    }
+    assert.equal(getSectionTable("rates"),"rates");
+    assert.equal(getSectionTable("rate-cards"),"rate_cards");
+    assert.equal(getSectionTable("policies"),"content_items");
+    assert.equal(getSectionTable("recovery"),"cart_abandonments");
+  } finally {db.close();}
+});
+
 test("recordLabel enforces explicit descriptive candidates and rejects foreign keys as primary titles", () => {
   const recoveryConfig = RESOURCE_SECTIONS["recovery"];
   assert.ok(recoveryConfig);
@@ -463,7 +489,7 @@ test("interactive component verification: CardSelect roving tabindex, HexColorFi
       HexColorField,
       HumanSelect,
       TableDefinitionHeader,
-      AdminResourcePanel,
+      AdminResourcePanel, Form, FormField, FormItem, FormLabel, FormControl,
     } = await import(
       new URL("./tests/.tmp_test_shared_forms/bundle.js", "file://" + process.cwd() + "/").href
     );
@@ -574,6 +600,28 @@ test("interactive component verification: CardSelect roving tabindex, HexColorFi
 
     unmountHex();
 
+    const submitted: string[] = [];
+    function ColorForm() {
+      const [value,setValue] = React.useState("");
+      return React.createElement(Form,{onSubmit:(e:any)=>{e.preventDefault();submitted.push(value);}},
+        React.createElement(FormField,{name:"color"},React.createElement(FormItem,null,
+          React.createElement(FormLabel,null,"Color"),
+          React.createElement(FormControl,null,React.createElement(HexColorField,{required:true,value,onChange:setValue})))),
+        React.createElement("button",{type:"submit"},"Submit color"));
+    }
+    const formRender = render(React.createElement(ColorForm));
+    const input = screen.getByRole("textbox",{name:"Color"}) as HTMLInputElement;
+    assert.equal(input.checkValidity(),false);
+    await act(async()=>{input.form!.requestSubmit();});
+    assert.deepEqual(submitted,[]);
+    await act(async()=>{input.focus();fireEvent.change(input,{target:{value:"#zzzzzz"}});input.form!.requestSubmit();});
+    assert.deepEqual(submitted,[]);
+    await act(async()=>{fireEvent.change(input,{target:{value:"#abc"}});});
+    assert.equal(input.checkValidity(),true);
+    await act(async()=>{input.form!.requestSubmit();});
+    assert.deepEqual(submitted,["#AABBCC"]);
+    formRender.unmount();
+
     // ------------------------------------------------------------------------
     // C. HumanSelect Disables Unresolvable Options
     // ------------------------------------------------------------------------
@@ -585,7 +633,7 @@ test("interactive component verification: CardSelect roving tabindex, HexColorFi
       React.createElement(HumanSelect, {
         value: "verified-loc",
         domain: "locations",
-        options: ["verified-loc", "unresolved-loc"],
+        options: ["verified-loc", {value:"unresolved-loc",label:"Forged label"}],
         store: testStore,
         tenantId: "urban-cowboy",
         placeholder: "",

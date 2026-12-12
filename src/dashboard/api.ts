@@ -24,6 +24,7 @@ export class DashboardApiError extends Error {
 
 export interface DashboardApiOptions {
   fetchImpl?: typeof fetch;
+  locationId?: string;
 }
 
 // Bound every dashboard network call so a stalled connection rejects into the
@@ -127,6 +128,18 @@ function errorFrom(status: number, text: string): DashboardApiError {
 
 export function createDashboardApi(options: DashboardApiOptions = {}): DashboardApi {
   const doFetch = options.fetchImpl ?? fetch;
+  const scopedLocation = options.locationId && options.locationId !== "all" ? options.locationId : undefined;
+
+  function scopedPath(path: string): string {
+    if (!scopedLocation) return path;
+    const url = new URL(path, "https://dashboard.invalid");
+    for (const key of ["location", "location_id", "locationId"]) {
+      if (url.searchParams.has(key) && url.searchParams.get(key) !== scopedLocation) throw new Error("Conflicting property scope");
+      url.searchParams.delete(key);
+    }
+    url.searchParams.set("location", scopedLocation);
+    return url.pathname + url.search;
+  }
 
   async function get<T>(
     path: string,
@@ -135,11 +148,15 @@ export function createDashboardApi(options: DashboardApiOptions = {}): Dashboard
   ): Promise<T> {
     if (!path.startsWith("/api/")) throw new Error("Dashboard API paths must start with /api/");
     const query = new URLSearchParams();
-    for (const [key, value] of Object.entries(params)) {
+    const effectiveParams = { ...params };
+    if (scopedLocation && effectiveParams.location === undefined && effectiveParams.location_id === undefined) {
+      effectiveParams.location = scopedLocation;
+    }
+    for (const [key, value] of Object.entries(effectiveParams)) {
       if (value !== undefined && value !== "") query.set(key, String(value));
     }
     const search = query.toString();
-    const requestPath = search ? `${path}?${search}` : path;
+    const requestPath = scopedPath(search ? `${path}?${search}` : path);
     const headers = new Headers(init.headers);
     headers.set("accept", "application/json");
     // Same-origin credentials carry the Access cookie. Workers verify the JWT
@@ -166,7 +183,7 @@ export function createDashboardApi(options: DashboardApiOptions = {}): Dashboard
     if (!path.startsWith("/api/")) throw new Error("Dashboard API paths must start with /api/");
     const timed = requestSignal();
     try {
-      const response = await doFetch(path, {
+      const response = await doFetch(scopedPath(path), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "same-origin",
@@ -187,7 +204,7 @@ export function createDashboardApi(options: DashboardApiOptions = {}): Dashboard
     if (!path.startsWith("/api/")) throw new Error("Dashboard API paths must start with /api/");
     const timed = requestSignal();
     try {
-      const response = await doFetch(path, {
+      const response = await doFetch(scopedPath(path), {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         credentials: "same-origin",
@@ -208,7 +225,7 @@ export function createDashboardApi(options: DashboardApiOptions = {}): Dashboard
     if (!path.startsWith("/api/")) throw new Error("Dashboard API paths must start with /api/");
     const timed = requestSignal();
     try {
-      const response = await doFetch(path, {
+      const response = await doFetch(scopedPath(path), {
         method: "DELETE",
         credentials: "same-origin",
         signal: timed.signal,
