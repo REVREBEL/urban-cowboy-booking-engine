@@ -130,8 +130,7 @@ test("media asset creation persists stable ID, version 1, and revision log", asy
     height: 1600,
     altText: "Lodge front porch at sunset",
     file: {
-      cloudinaryPublicId: "urban-cowboy/hero-catskills-v1",
-      cloudinaryVersion: "v1",
+      sourceUrl: "https://cdn.prod.website-files.com/urban-cowboy/media-lifecycle-1.jpg",
       sha256: "hash-sha256-1111",
       byteSize: 524288,
       mimeType: "image/jpeg",
@@ -185,6 +184,7 @@ test("duplicate detection rejects matching SHA256 and original filename with 409
     kind: "image",
     originalFilename: "cabin-view.jpg",
     file: {
+        sourceUrl: "https://cdn.prod.website-files.com/urban-cowboy/media-lifecycle-2.jpg",
       sha256: "unique-sha-9999",
       byteSize: 1024,
       mimeType: "image/jpeg",
@@ -212,6 +212,7 @@ test("duplicate detection rejects matching SHA256 and original filename with 409
       kind: "image",
       originalFilename: "different-name.jpg",
       file: {
+        sourceUrl: "https://cdn.prod.website-files.com/urban-cowboy/media-lifecycle-3.jpg",
         sha256: "unique-sha-9999",
       },
     }),
@@ -233,6 +234,7 @@ test("duplicate detection rejects matching SHA256 and original filename with 409
       kind: "image",
       originalFilename: "cabin-view.jpg",
       file: {
+        sourceUrl: "https://cdn.prod.website-files.com/urban-cowboy/media-lifecycle-4.jpg",
         sha256: "brand-new-sha",
       },
     }),
@@ -251,6 +253,7 @@ test("duplicate detection rejects matching SHA256 and original filename with 409
       originalFilename: "cabin-view.jpg",
       allowDuplicate: true,
       file: {
+        sourceUrl: "https://cdn.prod.website-files.com/urban-cowboy/media-lifecycle-5.jpg",
         sha256: "unique-sha-9999",
       },
     }),
@@ -272,7 +275,7 @@ test("version replacement advances to v2, preserves logical media identity and e
       originalFilename: "v1.png",
       width: 1000,
       height: 1000,
-      file: { sha256: "sha-v1", mimeType: "image/png" },
+      file: { sourceUrl: "https://cdn.prod.website-files.com/urban-cowboy/media-lifecycle-6.jpg", sha256: "sha-v1", mimeType: "image/png" },
     }),
   });
   await createAdminMedia(makeCtx(db, initialReq), makeAuth(adminPrincipal));
@@ -302,8 +305,7 @@ test("version replacement advances to v2, preserves logical media identity and e
       width: 2000,
       height: 2000,
       file: {
-        cloudinaryPublicId: "urban-cowboy/v2-updated",
-        cloudinaryVersion: "v2",
+        sourceUrl: "https://cdn.prod.website-files.com/urban-cowboy/media-lifecycle-7.jpg",
         sha256: "sha-v2",
         byteSize: 1048576,
         mimeType: "image/png",
@@ -357,7 +359,7 @@ test("version replacement advances to v2, preserves logical media identity and e
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       version: 2, // cannot replace with existing or lower version
-      file: { sha256: "sha-conflict" },
+      file: { sourceUrl: "https://cdn.prod.website-files.com/urban-cowboy/media-lifecycle-8.jpg", sha256: "sha-conflict" },
     }),
   });
   const conflictRes = await replaceAdminMediaVersion(makeCtx(db, conflictReq), "stable-asset-42", makeAuth(adminPrincipal));
@@ -375,7 +377,7 @@ test("aliases and asset retirement update metadata without deleting rows", async
       locationId: "catskills",
       kind: "image",
       originalFilename: "vintage.jpg",
-      file: { sha256: "sha-vintage" },
+      file: { sourceUrl: "https://cdn.prod.website-files.com/urban-cowboy/media-lifecycle-9.jpg", sha256: "sha-vintage" },
     }),
   });
   await createAdminMedia(makeCtx(db, initialReq), makeAuth(adminPrincipal));
@@ -430,7 +432,7 @@ test("property authorization and listing filters strictly enforce location acces
           locationId: "catskills",
           kind: "image",
           originalFilename: "catskills.jpg",
-          file: { sha256: "sha-cat" },
+          file: { sourceUrl: "https://cdn.prod.website-files.com/urban-cowboy/media-lifecycle-10.jpg", sha256: "sha-cat" },
         }),
       }),
     ),
@@ -448,7 +450,7 @@ test("property authorization and listing filters strictly enforce location acces
           locationId: "nashville",
           kind: "video",
           originalFilename: "nashville.mp4",
-          file: { sha256: "sha-nash" },
+          file: { sourceUrl: "https://cdn.prod.website-files.com/urban-cowboy/media-lifecycle-11.jpg", sha256: "sha-nash" },
         }),
       }),
     ),
@@ -510,7 +512,7 @@ test("placement target validation enforces existence, property authorization, an
           locationId: "catskills",
           kind: "image",
           originalFilename: "catskills.jpg",
-          file: { sha256: "sha-catskills-place" },
+          file: { sourceUrl: "https://cdn.prod.website-files.com/urban-cowboy/media-lifecycle-12.jpg", sha256: "sha-catskills-place" },
         }),
       }),
     ),
@@ -528,7 +530,7 @@ test("placement target validation enforces existence, property authorization, an
           locationId: "nashville",
           kind: "image",
           originalFilename: "nashville.jpg",
-          file: { sha256: "sha-nashville-place" },
+          file: { sourceUrl: "https://cdn.prod.website-files.com/urban-cowboy/media-lifecycle-13.jpg", sha256: "sha-nashville-place" },
         }),
       }),
     ),
@@ -604,7 +606,7 @@ test("retirement and alias creation strictly enforce property authorization", as
           locationId: "nashville",
           kind: "image",
           originalFilename: "nash.jpg",
-          file: { sha256: "sha-nash-scoped" },
+          file: { sourceUrl: "https://cdn.prod.website-files.com/urban-cowboy/media-lifecycle-14.jpg", sha256: "sha-nash-scoped" },
         }),
       }),
     ),
@@ -645,7 +647,7 @@ test("audit actor is derived from authenticated principal and rejects client spo
           kind: "image",
           originalFilename: "actor.jpg",
           actor: "spoofed@evil.com",
-          file: { sha256: "sha-actor-test" },
+          file: { sourceUrl: "https://cdn.prod.website-files.com/urban-cowboy/media-lifecycle-15.jpg", sha256: "sha-actor-test" },
         }),
       }),
     ),
@@ -667,7 +669,7 @@ test("audit actor is derived from authenticated principal and rejects client spo
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       actor: "spoofed-second@evil.com",
-      file: { sha256: "sha-actor-test-v2" },
+      file: { sourceUrl: "https://cdn.prod.website-files.com/urban-cowboy/media-lifecycle-16.jpg", sha256: "sha-actor-test-v2" },
       note: "Version 2 update",
     }),
   });
@@ -704,7 +706,7 @@ test("legacy pre-migration asset without metadata row advances versions and reco
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       file: {
-        cloudinaryPublicId: "urban-cowboy/legacy-v2",
+        sourceUrl: "https://cdn.prod.website-files.com/urban-cowboy/media-lifecycle-17.jpg",
         sha256: "sha-legacy-v2",
       },
       note: "Legacy asset upgrade",
@@ -745,7 +747,7 @@ test("legacy pre-migration asset without metadata row advances versions and reco
   assert.equal(retiredData.item.status, "retired");
 });
 
-test("browser-deliverable HTTPS sourceUrl is resolved for Cloudinary assets", async () => {
+test("Webflow source URLs are preserved verbatim for browser delivery", async () => {
   const db = d1(makeDb());
 
   await createAdminMedia(
@@ -755,12 +757,12 @@ test("browser-deliverable HTTPS sourceUrl is resolved for Cloudinary assets", as
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          mediaId: "cloudinary-delivery-test",
+          mediaId: "webflow-source-url-test",
           locationId: "catskills",
           kind: "image",
           originalFilename: "delivery.jpg",
           file: {
-            cloudinaryPublicId: "urban-cowboy/cloudinary-test-id",
+            sourceUrl: "https://cdn.prod.website-files.com/urban-cowboy/source-url-delivery-test.jpg",
             sha256: "sha-delivery-test",
           },
         }),
@@ -770,15 +772,15 @@ test("browser-deliverable HTTPS sourceUrl is resolved for Cloudinary assets", as
   );
 
   const itemGet = await getAdminMediaItem(
-    makeCtx(db, new Request("https://example.test/api/admin/media/cloudinary-delivery-test")),
-    "cloudinary-delivery-test",
+    makeCtx(db, new Request("https://example.test/api/admin/media/webflow-source-url-test")),
+    "webflow-source-url-test",
     makeAuth(adminPrincipal),
   );
   assert.equal(itemGet.status, 200);
   const itemData = await itemGet.json() as any;
   assert.equal(
     itemData.item.sourceUrl,
-    "https://res.cloudinary.com/urban-cowboy/image/upload/urban-cowboy/cloudinary-test-id",
+    "https://cdn.prod.website-files.com/urban-cowboy/source-url-delivery-test.jpg",
   );
 });
 
@@ -797,7 +799,7 @@ test("duplicate detection across unauthorized properties returns 409 without lea
           locationId: "nashville",
           kind: "image",
           originalFilename: "nashville-secret.jpg",
-          file: { sha256: "sha-nashville-secret-999" },
+          file: { sourceUrl: "https://cdn.prod.website-files.com/urban-cowboy/media-lifecycle-19.jpg", sha256: "sha-nashville-secret-999" },
         }),
       }),
     ),
@@ -813,7 +815,7 @@ test("duplicate detection across unauthorized properties returns 409 without lea
       locationId: "catskills",
       kind: "image",
       originalFilename: "my-catskills.jpg",
-      file: { sha256: "sha-nashville-secret-999" },
+      file: { sourceUrl: "https://cdn.prod.website-files.com/urban-cowboy/media-lifecycle-20.jpg", sha256: "sha-nashville-secret-999" },
     }),
   });
   const dupRes = await createAdminMedia(makeCtx(db, dupReq), makeAuth(catskillsOnlyPrincipal));
@@ -836,7 +838,7 @@ test("restricted admin cannot create tenant-wide assets and derives effective pr
       locationId: null,
       kind: "image",
       originalFilename: "global.jpg",
-      file: { sha256: "sha-global-test" },
+      file: { sourceUrl: "https://cdn.prod.website-files.com/urban-cowboy/media-lifecycle-21.jpg", sha256: "sha-global-test" },
     }),
   });
   const globalRes = await createAdminMedia(makeCtx(db, globalReq), makeAuth(catskillsOnlyPrincipal));
@@ -850,7 +852,7 @@ test("restricted admin cannot create tenant-wide assets and derives effective pr
       mediaId: "derived-catskills-asset",
       kind: "image",
       originalFilename: "derived.jpg",
-      file: { sha256: "sha-derived-test" },
+      file: { sourceUrl: "https://cdn.prod.website-files.com/urban-cowboy/media-lifecycle-22.jpg", sha256: "sha-derived-test" },
     }),
   });
   const derivedRes = await createAdminMedia(makeCtx(db, derivedReq), makeAuth(catskillsOnlyPrincipal));
@@ -861,6 +863,431 @@ test("restricted admin cannot create tenant-wide assets and derives effective pr
   assert.equal(getRes.status, 200);
   const getData = await getRes.json() as any;
   assert.equal(getData.item.locationId, "catskills");
+});
+
+test("media catalog uses stable bounded pages, defaults to active assets, and includes shared assets", async () => {
+  const db = d1(makeDb());
+  const register = (body: unknown) => createAdminMedia(
+    makeCtx(db, new Request("https://example.test/api/admin/media", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    })),
+    makeAuth(adminPrincipal),
+  );
+
+  assert.equal((await register({
+    mediaId: "a-global",
+    locationId: null,
+    kind: "image",
+    originalFilename: "global.jpg",
+    file: { sourceUrl: "https://cdn.prod.website-files.com/urban-cowboy/global.jpg" },
+  })).status, 201);
+  assert.equal((await register({
+    mediaId: "b-catskills",
+    locationId: "catskills",
+    kind: "image",
+    originalFilename: "catskills.jpg",
+    file: { sourceUrl: "https://cdn.prod.website-files.com/urban-cowboy/catskills.jpg" },
+  })).status, 201);
+  assert.equal((await register({
+    mediaId: "c-retired",
+    locationId: "catskills",
+    kind: "image",
+    originalFilename: "retired.jpg",
+    file: { sourceUrl: "https://cdn.prod.website-files.com/urban-cowboy/retired.jpg" },
+  })).status, 201);
+  await retireAdminMedia(
+    makeCtx(db, new Request("https://example.test/api/admin/media/c-retired/retire", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ note: "test retirement" }),
+    })),
+    "c-retired",
+    makeAuth(adminPrincipal),
+  );
+
+  const first = await listAdminMedia(
+    makeCtx(db, new Request("https://example.test/api/admin/media?location=catskills&kind=image&limit=1")),
+    makeAuth(adminPrincipal),
+  );
+  assert.equal(first.status, 200);
+  const firstPage = await first.json() as any;
+  assert.deepEqual(firstPage.items.map((item: any) => item.id), ["a-global"]);
+  assert.equal(firstPage.hasMore, true);
+  assert.equal(firstPage.nextCursor, "a-global");
+
+  const second = await listAdminMedia(
+    makeCtx(db, new Request("https://example.test/api/admin/media?location=catskills&kind=image&limit=1&cursor=a-global")),
+    makeAuth(adminPrincipal),
+  );
+  const secondPage = await second.json() as any;
+  assert.deepEqual(secondPage.items.map((item: any) => item.id), ["b-catskills"]);
+  assert.equal(secondPage.hasMore, false);
+  assert.equal(secondPage.items[0].sourceUrl, "https://cdn.prod.website-files.com/urban-cowboy/catskills.jpg");
+
+  const allStatuses = await listAdminMedia(
+    makeCtx(db, new Request("https://example.test/api/admin/media?location=catskills&status=all&limit=10")),
+    makeAuth(adminPrincipal),
+  );
+  assert.equal((await allStatuses.json() as any).items.length, 3);
+
+  const retiredOnly = await listAdminMedia(
+    makeCtx(db, new Request("https://example.test/api/admin/media?location=catskills&status=retired")),
+    makeAuth(adminPrincipal),
+  );
+  assert.deepEqual((await retiredOnly.json() as any).items.map((item: any) => item.id), ["c-retired"]);
+
+  const invalidLimit = await listAdminMedia(
+    makeCtx(db, new Request("https://example.test/api/admin/media?limit=101")),
+    makeAuth(adminPrincipal),
+  );
+  assert.equal(invalidLimit.status, 400);
+});
+
+test("property-scoped administrators can use shared assets but cannot mutate their tenant-wide identity", async () => {
+  const db = d1(makeDb());
+  const created = await createAdminMedia(
+    makeCtx(db, new Request("https://example.test/api/admin/media", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        mediaId: "shared-global-asset",
+        locationId: null,
+        kind: "image",
+        originalFilename: "shared.jpg",
+        file: { sourceUrl: "https://cdn.prod.website-files.com/urban-cowboy/shared.jpg" },
+      }),
+    })),
+    makeAuth(adminPrincipal),
+  );
+  assert.equal(created.status, 201);
+
+  const detail = await getAdminMediaItem(
+    makeCtx(db, new Request("https://example.test/api/admin/media/shared-global-asset")),
+    "shared-global-asset",
+    makeAuth(catskillsOnlyPrincipal),
+  );
+  assert.equal(detail.status, 200);
+
+  const replace = await replaceAdminMediaVersion(
+    makeCtx(db, new Request("https://example.test/api/admin/media/shared-global-asset/replace", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        file: { sourceUrl: "https://cdn.prod.website-files.com/urban-cowboy/shared-v2.jpg" },
+      }),
+    })),
+    "shared-global-asset",
+    makeAuth(catskillsOnlyPrincipal),
+  );
+  assert.equal(replace.status, 403);
+
+  const alias = await linkAdminMediaAlias(
+    makeCtx(db, new Request("https://example.test/api/admin/media/shared-global-asset/aliases", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ aliasType: "webflow_file_id", aliasValue: "shared-webflow-id" }),
+    })),
+    "shared-global-asset",
+    makeAuth(catskillsOnlyPrincipal),
+  );
+  assert.equal(alias.status, 403);
+
+  const retire = await retireAdminMedia(
+    makeCtx(db, new Request("https://example.test/api/admin/media/shared-global-asset/retire", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ note: "unauthorized" }),
+    })),
+    "shared-global-asset",
+    makeAuth(catskillsOnlyPrincipal),
+  );
+  assert.equal(retire.status, 403);
+
+  const placement = await setAdminMediaPlacement(
+    makeCtx(db, new Request("https://example.test/api/admin/media/shared-global-asset/placements", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        targetTable: "room_types",
+        targetId: "room-lodge-suite",
+        placementType: "gallery",
+      }),
+    })),
+    "shared-global-asset",
+    makeAuth(catskillsOnlyPrincipal),
+  );
+  assert.equal(placement.status, 200);
+});
+
+test("retired assets cannot be placed and arbitrary placement table names are rejected", async () => {
+  const db = d1(makeDb());
+  const created = await createAdminMedia(
+    makeCtx(db, new Request("https://example.test/api/admin/media", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        mediaId: "retired-placement-asset",
+        locationId: "catskills",
+        kind: "image",
+        originalFilename: "retired-placement.jpg",
+        file: { sourceUrl: "https://cdn.prod.website-files.com/urban-cowboy/retired-placement.jpg" },
+      }),
+    })),
+    makeAuth(adminPrincipal),
+  );
+  assert.equal(created.status, 201);
+  await retireAdminMedia(
+    makeCtx(db, new Request("https://example.test/api/admin/media/retired-placement-asset/retire", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({}),
+    })),
+    "retired-placement-asset",
+    makeAuth(adminPrincipal),
+  );
+
+  const retiredPlacement = await setAdminMediaPlacement(
+    makeCtx(db, new Request("https://example.test/api/admin/media/retired-placement-asset/placements", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        targetTable: "room_types",
+        targetId: "room-lodge-suite",
+        placementType: "gallery",
+      }),
+    })),
+    "retired-placement-asset",
+    makeAuth(adminPrincipal),
+  );
+  assert.equal(retiredPlacement.status, 409);
+
+  const active = await createAdminMedia(
+    makeCtx(db, new Request("https://example.test/api/admin/media", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        mediaId: "active-target-asset",
+        locationId: "catskills",
+        kind: "image",
+        originalFilename: "active.jpg",
+        file: { sourceUrl: "https://cdn.prod.website-files.com/urban-cowboy/active-target.jpg" },
+      }),
+    })),
+    makeAuth(adminPrincipal),
+  );
+  assert.equal(active.status, 201);
+
+  const injectedTarget = await setAdminMediaPlacement(
+    makeCtx(db, new Request("https://example.test/api/admin/media/active-target-asset/placements", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        targetTable: "room_types; DROP TABLE locations",
+        targetId: "room-lodge-suite",
+        placementType: "gallery",
+      }),
+    })),
+    "active-target-asset",
+    makeAuth(adminPrincipal),
+  );
+  assert.equal(injectedTarget.status, 400);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM locations WHERE id = 'catskills'").get().n, 1);
+});
+
+test("aliases are stable per value and multiple aliases of one type coexist", async () => {
+  const db = d1(makeDb());
+  const created = await createAdminMedia(
+    makeCtx(db, new Request("https://example.test/api/admin/media", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        mediaId: "multi-alias-asset",
+        locationId: "catskills",
+        kind: "image",
+        originalFilename: "aliases.jpg",
+        file: { sourceUrl: "https://cdn.prod.website-files.com/urban-cowboy/aliases.jpg" },
+      }),
+    })),
+    makeAuth(adminPrincipal),
+  );
+  assert.equal(created.status, 201);
+
+  const link = (aliasValue: string) => linkAdminMediaAlias(
+    makeCtx(db, new Request("https://example.test/api/admin/media/multi-alias-asset/aliases", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ aliasType: "webflow_file_id", aliasValue }),
+    })),
+    "multi-alias-asset",
+    makeAuth(adminPrincipal),
+  );
+  const first = await (await link("webflow-file-a")).json() as any;
+  const second = await (await link("webflow-file-b")).json() as any;
+  const retry = await (await link("webflow-file-a")).json() as any;
+  assert.notEqual(first.aliasId, second.aliasId);
+  assert.equal(first.aliasId, retry.aliasId);
+  assert.equal(
+    db.prepare("SELECT COUNT(*) AS n FROM media_aliases WHERE media_asset_id = 'multi-alias-asset'").get().n,
+    2,
+  );
+});
+
+test("duplicate checks cover historical versions and concurrent requests cannot duplicate a source URL", async () => {
+  const db = d1(makeDb());
+  const create = (mediaId: string, sourceUrl: string, sha256?: string) => createAdminMedia(
+    makeCtx(db, new Request("https://example.test/api/admin/media", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        mediaId,
+        locationId: "catskills",
+        kind: "image",
+        originalFilename: `${mediaId}.jpg`,
+        file: { sourceUrl, ...(sha256 ? { sha256 } : {}) },
+      }),
+    })),
+    makeAuth(adminPrincipal),
+  );
+
+  assert.equal((await create(
+    "versioned-duplicate-source",
+    "https://cdn.prod.website-files.com/urban-cowboy/versioned-v1.jpg",
+    "sha-historical-v1",
+  )).status, 201);
+  const replace = await replaceAdminMediaVersion(
+    makeCtx(db, new Request("https://example.test/api/admin/media/versioned-duplicate-source/replace", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        file: {
+          sourceUrl: "https://cdn.prod.website-files.com/urban-cowboy/versioned-v2.jpg",
+          sha256: "sha-historical-v2",
+        },
+      }),
+    })),
+    "versioned-duplicate-source",
+    makeAuth(adminPrincipal),
+  );
+  assert.equal(replace.status, 200);
+
+  const historicalDuplicate = await create(
+    "historical-hash-duplicate",
+    "https://cdn.prod.website-files.com/urban-cowboy/historical-duplicate.jpg",
+    "sha-historical-v1",
+  );
+  assert.equal(historicalDuplicate.status, 409);
+
+  const concurrentUrl = "https://cdn.prod.website-files.com/urban-cowboy/concurrent-source.jpg";
+  const concurrentCreates = await Promise.all([
+    create("concurrent-media-a", concurrentUrl),
+    create("concurrent-media-b", concurrentUrl),
+  ]);
+  assert.deepEqual(concurrentCreates.map((response) => response.status).sort(), [201, 409]);
+  assert.equal(
+    db.prepare("SELECT COUNT(*) AS n FROM media_assets WHERE squarespace_url = ?1")
+      .get(concurrentUrl).n,
+    1,
+  );
+});
+
+test("concurrent replacement versions cannot move the current pointer backwards", async () => {
+  const db = d1(makeDb());
+  const initial = await createAdminMedia(
+    makeCtx(db, new Request("https://example.test/api/admin/media", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        mediaId: "concurrent-version-asset",
+        locationId: "catskills",
+        kind: "image",
+        originalFilename: "concurrent-version.jpg",
+        file: { sourceUrl: "https://cdn.prod.website-files.com/urban-cowboy/concurrent-v1.jpg" },
+      }),
+    })),
+    makeAuth(adminPrincipal),
+  );
+  assert.equal(initial.status, 201);
+
+  const replace = (version: number) => replaceAdminMediaVersion(
+    makeCtx(db, new Request("https://example.test/api/admin/media/concurrent-version-asset/replace", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        version,
+        file: { sourceUrl: `https://cdn.prod.website-files.com/urban-cowboy/concurrent-v${version}.jpg` },
+      }),
+    })),
+    "concurrent-version-asset",
+    makeAuth(adminPrincipal),
+  );
+  const results = await Promise.all([replace(2), replace(3)]);
+  assert.equal(results[1].status, 200);
+  assert.ok([200, 409].includes(results[0].status));
+
+  const detail = await getAdminMediaItem(
+    makeCtx(db, new Request("https://example.test/api/admin/media/concurrent-version-asset")),
+    "concurrent-version-asset",
+    makeAuth(adminPrincipal),
+  );
+  const data = await detail.json() as any;
+  assert.equal(data.item.currentVersionId, "concurrent-version-asset:v3");
+  assert.equal(data.item.version, 3);
+});
+
+test("concurrent placement allocation assigns distinct display orders", async () => {
+  const db = d1(makeDb());
+  for (const id of ["concurrent-place-a", "concurrent-place-b", "concurrent-place-c"]) {
+    const response = await createAdminMedia(
+      makeCtx(db, new Request("https://example.test/api/admin/media", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mediaId: id,
+          locationId: "catskills",
+          kind: "image",
+          originalFilename: `${id}.jpg`,
+          file: { sourceUrl: `https://cdn.prod.website-files.com/urban-cowboy/${id}.jpg` },
+        }),
+      })),
+      makeAuth(adminPrincipal),
+    );
+    assert.equal(response.status, 201);
+  }
+
+  const place = (id: string) => setAdminMediaPlacement(
+    makeCtx(db, new Request(`https://example.test/api/admin/media/${id}/placements`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        targetTable: "room_types",
+        targetId: "room-lodge-suite",
+        placementType: "gallery",
+      }),
+    })),
+    id,
+    makeAuth(adminPrincipal),
+  );
+  const results = await Promise.all([
+    place("concurrent-place-a"),
+    place("concurrent-place-b"),
+  ]);
+  assert.deepEqual(results.map((response) => response.status), [200, 200]);
+  const duplicatePlacementResults = await Promise.all([
+    place("concurrent-place-c"),
+    place("concurrent-place-c"),
+  ]);
+  assert.deepEqual(duplicatePlacementResults.map((response) => response.status), [200, 200]);
+  assert.equal(
+    db.prepare("SELECT COUNT(*) AS n FROM media_placements WHERE media_asset_id = 'concurrent-place-c'").get().n,
+    1,
+  );
+
+  const orders = db.prepare(
+    "SELECT display_order FROM media_placements WHERE target_id = 'room-lodge-suite' ORDER BY display_order",
+  ).all().map((row: any) => row.display_order);
+  assert.deepEqual(orders, [0, 1, 2]);
 });
 
 test("reusable media asset picker and admin media library panel contracts", () => {
@@ -878,6 +1305,11 @@ test("reusable media asset picker and admin media library panel contracts", () =
   assert.match(pickerSource, /captionOverride/);
   assert.match(pickerSource, /descriptionOverride/);
   assert.match(pickerSource, /allowDuplicate/);
+  assert.match(pickerSource, /getAdminMediaPage/);
+  assert.match(pickerSource, /catalogRequestId/);
+  assert.match(pickerSource, /value === null/);
+  assert.match(pickerSource, /Load more/);
+  assert.doesNotMatch(pickerSource, /cloudinaryPublicId:/);
 
   // Dedicated MediaLibraryPanel contracts
   assert.match(panelSource, /export function MediaLibraryPanel/);
@@ -888,7 +1320,12 @@ test("reusable media asset picker and admin media library panel contracts", () =
   assert.match(panelSource, /api\.retireAdminMedia/);
   assert.match(panelSource, /replaceTarget/);
   assert.match(panelSource, /createOpen/);
-  assert.match(panelSource, /Stable media identity preserved/);
+  assert.match(panelSource, /Stable media identity is preserved/);
+  assert.match(panelSource, /getAdminMediaPage/);
+  assert.match(panelSource, /inspectRequestId/);
+  assert.match(panelSource, /Load more/);
+  assert.match(panelSource, /sourceUrl: createUrl\.trim\(\)/);
+  assert.doesNotMatch(panelSource, /cloudinaryPublicId: createUrl/);
 
   // Dashboard host registration
   assert.match(hostSource, /media:\s*MediaLibraryPanel/);
