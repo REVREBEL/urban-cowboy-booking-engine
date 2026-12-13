@@ -102,6 +102,11 @@ export interface DashboardApi {
   rollbackRoomHotspots<T>(roomId: string, input: unknown): Promise<T>;
   /** COW-84 image catalog for linking room gallery photos. */
   getAdminMedia<T>(params?: Record<string, string | number | undefined>): Promise<T[]>;
+  getAdminMediaPage<T>(params?: Record<string, string | number | undefined>): Promise<{
+    items: T[];
+    nextCursor: string | null;
+    hasMore: boolean;
+  }>;
   getAdminMediaItem<T>(mediaId: string): Promise<T>;
   createAdminMedia<T>(input: unknown): Promise<T>;
   replaceAdminMediaVersion<T>(mediaId: string, input: unknown): Promise<T>;
@@ -304,6 +309,21 @@ export function createDashboardApi(options: DashboardApiOptions = {}): Dashboard
     async getAdminMedia<T>(params?: Record<string, string | number | undefined>): Promise<T[]> {
       const data = await get<{ items?: T[] }>("/api/admin/media", params);
       return data.items ?? [];
+    },
+    async getAdminMediaPage<T>(params?: Record<string, string | number | undefined>): Promise<{
+      items: T[];
+      nextCursor: string | null;
+      hasMore: boolean;
+    }> {
+      const data = await get<{ items?: T[]; nextCursor?: string | null; hasMore?: boolean }>(
+        "/api/admin/media",
+        params,
+      );
+      return {
+        items: data.items ?? [],
+        nextCursor: data.nextCursor ?? null,
+        hasMore: data.hasMore === true,
+      };
     },
     async getAdminMediaItem<T>(mediaId: string): Promise<T> {
       return get<T>(`/api/admin/media/${encodeURIComponent(mediaId)}`);
