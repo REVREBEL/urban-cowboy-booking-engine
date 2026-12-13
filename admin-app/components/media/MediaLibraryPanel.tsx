@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import type { DashboardApi } from "../../../src/dashboard/api.ts";
 import { useDashboardResource } from "../../../src/dashboard/useDashboardResource.ts";
 import { EmptyPanel, ErrorPanel, LoadingPanel } from "../../../src/dashboard/states.tsx";
@@ -32,6 +32,15 @@ import {
   ArrowUpRight,
   Archive,
 } from "lucide-react";
+
+function isHttpSourceUrl(value: string): boolean {
+  try {
+    const protocol = new URL(value).protocol;
+    return protocol === "https:" || protocol === "http:";
+  } catch {
+    return false;
+  }
+}
 
 interface MediaAssetSummary {
   id: string;
@@ -115,24 +124,82 @@ export function MediaLibraryPanel({ api }: { api: DashboardApi }) {
   const { currentPropertyId } = useAdminProperty();
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedKind, setSelectedKind] = useState("all");
-  const [selectedStatus, setSelectedStatus] = useState("all");
+  const [selectedStatus, setSelectedStatus] = useState("active");
+  const [additionalItems, setAdditionalItems] = useState<MediaAssetSummary[]>([]);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [hasMore, setHasMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [loadMoreError, setLoadMoreError] = useState<string | null>(null);
+  const catalogRequestId = useRef(0);
 
-  const loadMedia = useCallback(async () => {
-    const params: Record<string, string | number | undefined> = {};
+  const buildMediaParams = useCallback((): Record<string, string | number | undefined> => {
+    const params: Record<string, string | number | undefined> = { limit: 50 };
     if (currentPropertyId && currentPropertyId !== "all") params.location = currentPropertyId;
     if (selectedKind !== "all") params.kind = selectedKind;
     if (selectedStatus !== "all") params.status = selectedStatus;
     if (searchQuery.trim()) params.q = searchQuery.trim();
-    return api.getAdminMedia<MediaAssetSummary>(params);
-  }, [api, currentPropertyId, selectedKind, selectedStatus, searchQuery]);
+    return params;
+  }, [currentPropertyId, selectedKind, selectedStatus, searchQuery]);
+
+  const loadMedia = useCallback(async () => {
+    const requestId = ++catalogRequestId.current;
+    setAdditionalItems([]);
+    setNextCursor(null);
+    setHasMore(false);
+    setLoadingMore(false);
+    setLoadMoreError(null);
+    const page = await api.getAdminMediaPage<MediaAssetSummary>(buildMediaParams());
+    if (requestId === catalogRequestId.current) {
+      setNextCursor(page.nextCursor);
+      setHasMore(page.hasMore);
+    }
+    return page.items;
+  }, [api, buildMediaParams]);
 
   const { data, loading, error, reload } = useDashboardResource(loadMedia);
+  const items = [...(data ?? []), ...additionalItems];
+
+  const loadMore = async () => {
+    if (!nextCursor || loadingMore) return;
+    const requestId = catalogRequestId.current;
+    setLoadingMore(true);
+    setLoadMoreError(null);
+    try {
+      const page = await api.getAdminMediaPage<MediaAssetSummary>({
+        ...buildMediaParams(),
+        cursor: nextCursor,
+      });
+      if (requestId === catalogRequestId.current) {
+        setAdditionalItems((current) => [
+          ...current,
+          ...page.items.filter((item) =>
+            !current.some((existing) => existing.id === item.id) &&
+            !(data ?? []).some((existing) => existing.id === item.id)
+          ),
+        ]);
+        setNextCursor(page.nextCursor);
+        setHasMore(page.hasMore);
+      }
+    } catch (cause: unknown) {
+      if (requestId === catalogRequestId.current) {
+        setLoadMoreError(cause instanceof Error ? cause.message : String(cause));
+      }
+    } finally {
+      if (requestId === catalogRequestId.current) setLoadingMore(false);
+    }
+  };
 
   // Inspector dialog state
   const [inspectingId, setInspectingId] = useState<string | null>(null);
   const [inspectData, setInspectData] = useState<MediaAssetDetailResponse | null>(null);
   const [inspectLoading, setInspectLoading] = useState(false);
   const [inspectError, setInspectError] = useState<string | null>(null);
+  const inspectRequestId = useRef(0);
+  const inspectingIdRef = useRef<string | null>(null);
+  const updateInspectingId = (assetId: string | null) => {
+    inspectingIdRef.current = assetId;
+    setInspectingId(assetId);
+  };
 
   // Version replacement dialog state
   const [replaceTarget, setReplaceTarget] = useState<MediaAssetSummary | null>(null);
@@ -159,8 +226,11 @@ export function MediaLibraryPanel({ api }: { api: DashboardApi }) {
 
   // Load details when inspectingId changes
   useEffect(() => {
+    const requestId = ++inspectRequestId.current;
     if (!inspectingId) {
       setInspectData(null);
+      setInspectError(null);
+      setInspectLoading(false);
       return;
     }
     let cancelled = false;
@@ -170,19 +240,30 @@ export function MediaLibraryPanel({ api }: { api: DashboardApi }) {
     api
       .getAdminMediaItem<MediaAssetDetailResponse>(inspectingId)
       .then((res) => {
-        if (!cancelled) setInspectData(res);
+        if (!cancelled && inspectRequestId.current === requestId) setInspectData(res);
       })
       .catch((err) => {
-        if (!cancelled) setInspectError(err?.message || "Failed to load asset details");
+        if (!cancelled && inspectRequestId.current === requestId) {
+          setInspectError(err?.message || "Failed to load asset details");
+        }
       })
       .finally(() => {
-        if (!cancelled) setInspectLoading(false);
+        if (!cancelled && inspectRequestId.current === requestId) setInspectLoading(false);
       });
 
     return () => {
       cancelled = true;
     };
   }, [api, inspectingId]);
+
+  const refreshInspectedAsset = async (assetId: string) => {
+    if (inspectingIdRef.current !== assetId) return;
+    const requestId = ++inspectRequestId.current;
+    const updated = await api.getAdminMediaItem<MediaAssetDetailResponse>(assetId);
+    if (inspectRequestId.current === requestId && inspectingIdRef.current === assetId) {
+      setInspectData(updated);
+    }
+  };
 
   const handleReplaceVersion = async () => {
     if (!replaceTarget) return;
@@ -193,7 +274,7 @@ export function MediaLibraryPanel({ api }: { api: DashboardApi }) {
         width: typeof replaceWidth === "number" ? replaceWidth : null,
         height: typeof replaceHeight === "number" ? replaceHeight : null,
         file: {
-          cloudinaryPublicId: replaceUrl.trim() || null,
+          sourceUrl: replaceUrl.trim(),
           sha256: replaceSha256.trim() || null,
         },
         note: replaceNote.trim() || `Replaced version for ${replaceTarget.id}`,
@@ -206,12 +287,14 @@ export function MediaLibraryPanel({ api }: { api: DashboardApi }) {
       setReplaceNote("");
       reload();
       if (inspectingId === replaceTarget.id) {
-        // Refresh inspected asset
-        const updated = await api.getAdminMediaItem<MediaAssetDetailResponse>(replaceTarget.id);
-        setInspectData(updated);
+        try {
+          await refreshInspectedAsset(replaceTarget.id);
+        } catch (refreshError: any) {
+          setInspectError(refreshError?.message || "Asset updated, but its details could not be refreshed");
+        }
       }
     } catch (err: any) {
-      setReplaceError(err?.message || "Failed to replace version");
+      setReplaceError(err?.message || "Failed to register replacement source URL");
     } finally {
       setReplacing(false);
     }
@@ -229,7 +312,7 @@ export function MediaLibraryPanel({ api }: { api: DashboardApi }) {
         height: typeof createHeight === "number" ? createHeight : null,
         altText: createAltText.trim() || null,
         file: {
-          cloudinaryPublicId: createUrl.trim() || null,
+          sourceUrl: createUrl.trim(),
           sha256: createSha256.trim() || null,
         },
         metadata: {
@@ -258,8 +341,11 @@ export function MediaLibraryPanel({ api }: { api: DashboardApi }) {
       await api.retireAdminMedia(assetId, { note: "Retired from admin media library" });
       reload();
       if (inspectingId === assetId) {
-        const updated = await api.getAdminMediaItem<MediaAssetDetailResponse>(assetId);
-        setInspectData(updated);
+        try {
+          await refreshInspectedAsset(assetId);
+        } catch (refreshError: any) {
+          setInspectError(refreshError?.message || "Asset retired, but its details could not be refreshed");
+        }
       }
     } catch (err: any) {
       alert(`Error retiring asset: ${err?.message || String(err)}`);
@@ -323,11 +409,11 @@ export function MediaLibraryPanel({ api }: { api: DashboardApi }) {
         <LoadingPanel label="Loading media assets" />
       ) : error ? (
         <ErrorPanel message={error} onRetry={reload} />
-      ) : !data?.length ? (
+      ) : !items.length ? (
         <EmptyPanel message="No media assets match the current filter or exist in D1 yet." />
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-          {data.map((asset) => (
+          {items.map((asset) => (
             <div
               key={asset.id}
               className={`flex flex-col justify-between rounded-lg border bg-card p-3 shadow-2xs transition-all hover:border-primary/50 ${
@@ -337,7 +423,7 @@ export function MediaLibraryPanel({ api }: { api: DashboardApi }) {
               <div className="space-y-2">
                 {/* Thumbnail Preview */}
                 <div className="relative aspect-video w-full overflow-hidden rounded-md bg-muted">
-                  {asset.sourceUrl ? (
+                  {asset.kind === "image" && asset.sourceUrl ? (
                     <img
                       src={asset.sourceUrl}
                       alt={asset.altText ?? asset.filename ?? "Media asset"}
@@ -346,6 +432,12 @@ export function MediaLibraryPanel({ api }: { api: DashboardApi }) {
                         (e.target as HTMLElement).style.display = "none";
                       }}
                     />
+                  ) : asset.kind === "video" && asset.sourceUrl ? (
+                    <video src={asset.sourceUrl} muted preload="metadata" className="h-full w-full object-cover" />
+                  ) : asset.kind === "document" && asset.sourceUrl ? (
+                    <a href={asset.sourceUrl} target="_blank" rel="noreferrer" className="flex h-full w-full items-center justify-center text-xs text-primary">
+                      Open document
+                    </a>
                   ) : (
                     <div className="flex h-full w-full items-center justify-center text-muted-foreground">
                       <ImageIcon className="h-10 w-10 opacity-30" />
@@ -404,7 +496,7 @@ export function MediaLibraryPanel({ api }: { api: DashboardApi }) {
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={() => setInspectingId(asset.id)}
+                  onClick={() => updateInspectingId(asset.id)}
                   className="text-xs flex-1"
                 >
                   Inspect
@@ -423,9 +515,19 @@ export function MediaLibraryPanel({ api }: { api: DashboardApi }) {
           ))}
         </div>
       )}
+      {!loading && hasMore && (
+        <div className="flex justify-center">
+          <Button variant="outline" size="sm" disabled={loadingMore || !nextCursor} onClick={loadMore}>
+            {loadingMore ? "Loading..." : "Load more"}
+          </Button>
+        </div>
+      )}
+      {loadMoreError && (
+        <div role="alert" className="text-xs text-destructive">{loadMoreError}</div>
+      )}
 
       {/* INSPECT ASSET DIALOG */}
-      <Dialog open={!!inspectingId} onOpenChange={(open) => !open && setInspectingId(null)}>
+      <Dialog open={!!inspectingId} onOpenChange={(open) => !open && updateInspectingId(null)}>
         <DialogContent className="max-w-3xl max-h-[85vh] flex flex-col gap-4 overflow-hidden">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
@@ -433,7 +535,7 @@ export function MediaLibraryPanel({ api }: { api: DashboardApi }) {
               Asset Details: {inspectData?.item.filename ?? inspectingId}
             </DialogTitle>
             <DialogDescription>
-              Stable media identity preserved across immutable file upload versions.
+              Stable media identity is preserved while source URLs are versioned.
             </DialogDescription>
           </DialogHeader>
 
@@ -488,7 +590,7 @@ export function MediaLibraryPanel({ api }: { api: DashboardApi }) {
                 {/* VERSION HISTORY TAB */}
                 <TabsContent value="versions" className="space-y-2.5 pt-2">
                   <p className="text-[11px] text-muted-foreground">
-                    Each version represents an immutable file upload. When a photo is replaced, a new version is recorded without altering existing placements.
+                    Each version records a source URL change without altering existing placements.
                   </p>
                   <div className="space-y-2">
                     {inspectData.versions.map((ver) => (
@@ -619,7 +721,7 @@ export function MediaLibraryPanel({ api }: { api: DashboardApi }) {
                 </Button>
               )}
             </div>
-            <Button variant="outline" size="sm" onClick={() => setInspectingId(null)}>
+            <Button variant="outline" size="sm" onClick={() => updateInspectingId(null)}>
               Close
             </Button>
           </DialogFooter>
@@ -635,7 +737,7 @@ export function MediaLibraryPanel({ api }: { api: DashboardApi }) {
               Replace Media Version
             </DialogTitle>
             <DialogDescription>
-              Uploading a replacement will advance this asset from{" "}
+              Registering a replacement source URL will advance this asset from{" "}
               <strong>v{replaceTarget?.version}</strong> to{" "}
               <strong>v{(replaceTarget?.version ?? 1) + 1}</strong>. Its stable identity (
               <span className="font-mono">{replaceTarget?.id}</span>) and existing placements are preserved.
@@ -650,10 +752,10 @@ export function MediaLibraryPanel({ api }: { api: DashboardApi }) {
 
           <div className="space-y-3 text-xs">
             <label className="flex flex-col gap-1">
-              <span className="font-medium text-foreground">New Source URL / Cloudinary ID</span>
+              <span className="font-medium text-foreground">New Webflow Source URL</span>
               <input
-                type="text"
-                placeholder="https://... or urban-cowboy/photo-new"
+                type="url"
+                placeholder="https://cdn.prod.website-files.com/..."
                 value={replaceUrl}
                 onChange={(e) => setReplaceUrl(e.target.value)}
                 className="rounded border border-border bg-background px-2.5 py-1.5 text-xs"
@@ -713,10 +815,10 @@ export function MediaLibraryPanel({ api }: { api: DashboardApi }) {
             <Button
               variant="default"
               size="sm"
-              disabled={replacing || !replaceUrl.trim()}
+              disabled={replacing || !isHttpSourceUrl(replaceUrl)}
               onClick={handleReplaceVersion}
             >
-              {replacing ? "Replacing..." : `Deploy v${(replaceTarget?.version ?? 1) + 1}`}
+              {replacing ? "Registering..." : `Register v${(replaceTarget?.version ?? 1) + 1}`}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -767,10 +869,10 @@ export function MediaLibraryPanel({ api }: { api: DashboardApi }) {
             </label>
 
             <label className="flex flex-col gap-1">
-              <span className="font-medium text-foreground">Source URL / Cloudinary ID</span>
+              <span className="font-medium text-foreground">Existing Webflow Source URL</span>
               <input
-                type="text"
-                placeholder="https://... or urban-cowboy/photo-1"
+                type="url"
+                placeholder="https://cdn.prod.website-files.com/..."
                 value={createUrl}
                 onChange={(e) => setCreateUrl(e.target.value)}
                 className="rounded border border-border bg-background px-2.5 py-1.5 text-xs"
@@ -843,7 +945,7 @@ export function MediaLibraryPanel({ api }: { api: DashboardApi }) {
             <Button
               variant="default"
               size="sm"
-              disabled={creating || (!createFilename.trim() && !createUrl.trim())}
+              disabled={creating || !isHttpSourceUrl(createUrl)}
               onClick={handleCreateAsset}
             >
               {creating ? "Creating..." : "Create Asset (v1)"}
