@@ -16,13 +16,17 @@ import {
   ROOM_AMENITIES_KIND,
   ROOM_GALLERY_KIND,
   amenityContentPayloadSchema,
+  archiveSchema,
   createDraftSchema,
   contentItemMetadataSchema,
+  discardSchema,
+  editorialEntityLinkSchema,
   publishSchema,
   rollbackSchema,
   roomAmenitiesPayloadSchema,
   roomGalleryPayloadSchema,
   saveDraftSchema,
+  type EditorialEntityLinkInput,
 } from "../src/types/editor-contracts.ts";
 import {
   amenitySnapshotCollections,
@@ -30,6 +34,7 @@ import {
   refreshAmenitySnapshots,
 } from "./amenity-publication.ts";
 import { gallerySnapshotCollections, galleryWriteThrough } from "./gallery-publication.ts";
+import { getEntityLink, linkContentItemToEntity, unlinkContentItemEntity } from "./d1.ts";
 
 export type EditorCtx = { request: Request; env: Env; waitUntil: (promise: Promise<unknown>) => void };
 
@@ -291,8 +296,7 @@ export async function createEditorDraft(
   const id = crypto.randomUUID();
   const revisionId = `${id}-r1`;
   const actor = principal.email || principal.sub || "unknown";
-  try {
-  await db.batch([
+  const statements: D1PreparedStatement[] = [
     db.prepare(
       "INSERT INTO content_items (id, tenant_id, location_id, kind, slug, group_name, portal_name, status, current_revision_id) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 'draft', NULL)",
     ).bind(id, principal.tenantId, input.locationId ?? null, input.kind, input.slug, input.groupName ?? null, input.portalName ?? null),
@@ -305,7 +309,43 @@ export async function createEditorDraft(
     db.prepare(
       "INSERT INTO audit_logs (id, tenant_id, actor, action, target_type, target_id, metadata_json) VALUES (?1, ?2, ?3, 'draft_created', 'content_item', ?4, ?5)",
     ).bind(crypto.randomUUID(), principal.tenantId, actor, id, JSON.stringify({ kind: input.kind, slug: input.slug, revisionId })),
-  ]);
+  ];
+  // COW-149: bind the draft to its concrete owning entity in the same batch so
+  // an item never exists without its structured owner (or with a partial one).
+  if (input.entityLink) {
+    statements.push(
+      db.prepare(
+        `INSERT INTO editorial_entity_links
+           (tenant_id, content_item_id, kind, group_location_id, location_id,
+            building_id, room_type_id, room_type_group_id, amenity_id,
+            policy_definition_id, activity_id, rate_id, extra_id, outlet_id,
+            event_id, upgrade_id, icon_id, rate_theme_id, setting_id, copy_id)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14,
+                 ?15, ?16, ?17, ?18, ?19, ?20)`,
+      ).bind(
+        principal.tenantId, id, input.kind,
+        input.entityLink.groupLocationId ?? null,
+        input.entityLink.locationId ?? null,
+        input.entityLink.buildingId ?? null,
+        input.entityLink.roomTypeId ?? null,
+        input.entityLink.roomTypeGroupId ?? null,
+        input.entityLink.amenityId ?? null,
+        input.entityLink.policyDefinitionId ?? null,
+        input.entityLink.activityId ?? null,
+        input.entityLink.rateId ?? null,
+        input.entityLink.extraId ?? null,
+        input.entityLink.outletId ?? null,
+        input.entityLink.eventId ?? null,
+        input.entityLink.upgradeId ?? null,
+        input.entityLink.iconId ?? null,
+        input.entityLink.rateThemeId ?? null,
+        input.entityLink.settingId ?? null,
+        input.entityLink.copyId ?? null,
+      ),
+    );
+  }
+  try {
+  await db.batch(statements);
   } catch (err) {
     if (/UNIQUE constraint failed/i.test(String(err))) return json({ error: "slug_conflict" }, 409);
     throw err;
@@ -498,6 +538,85 @@ export async function rollbackEditorItem(
   );
   return json({
     id, revisionId: input.revisionId, status: "published",
+    snapshotRefreshed: refreshed, amenitySnapshotsRefreshed: amenityRefreshed,
+  });
+}
+
+/** Discard an unpublished draft: the item and every revision/pointer/link/audit
+ * row for it are removed in one atomic batch. Published items cannot be
+ * discarded (use rollback) and archived items have nothing to discard. */
+export async function discardEditorItem(
+  ctx: EditorCtx,
+  id: string,
+  authorize: Authorize = authorizePortfolioRequest,
+): Promise<Response> {
+  const principal = await admin(ctx, authorize);
+  if (principal instanceof Response) return principal;
+  const db = ctx.env.DB;
+  if (!db) return json({ error: "D1 not configured" }, 503);
+  const item = await ownedItem(db, id, principal.tenantId);
+  if (!item) return json({ error: "not_found" }, 404);
+  if (await verifyLocationAuthorized(principal, item.location_id, db)) {
+    return json({ error: "forbidden" }, 403);
+  }
+  if (item.status !== "draft") {
+    return json({ error: "cannot_discard_published" }, 409);
+  }
+  const actor = principal.email || principal.sub || "unknown";
+  try { await db.batch([
+    db.prepare(
+      "DELETE FROM audit_logs WHERE target_type = 'content_item' AND target_id = ?1 AND tenant_id = ?2",
+    ).bind(id, principal.tenantId),
+    db.prepare("DELETE FROM content_revisions WHERE content_item_id = ?1").bind(id),
+    db.prepare(
+      "DELETE FROM content_item_pointers WHERE content_item_id = ?1 AND tenant_id = ?2",
+    ).bind(id, principal.tenantId),
+    db.prepare(
+      "DELETE FROM editorial_entity_links WHERE content_item_id = ?1 AND tenant_id = ?2",
+    ).bind(id, principal.tenantId),
+    db.prepare("DELETE FROM content_items WHERE id = ?1 AND tenant_id = ?2").bind(id, principal.tenantId),
+    db.prepare(
+      "INSERT INTO audit_logs (id, tenant_id, actor, action, target_type, target_id, metadata_json) VALUES (?1, ?2, ?3, 'draft_discarded', 'content_item', ?4, ?5)",
+    ).bind(crypto.randomUUID(), principal.tenantId, actor, id, JSON.stringify({ kind: item.kind, slug: item.slug })),
+  ]); } catch (err) { throw err; }
+  return json({ id, status: "discarded" }, 200);
+}
+
+/** Archive a content item so it is no longer guest-visible. Idempotent when
+ * already archived; the entity link is retained so the item can be restored. */
+export async function archiveEditorItem(
+  ctx: EditorCtx,
+  id: string,
+  authorize: Authorize = authorizePortfolioRequest,
+): Promise<Response> {
+  const principal = await admin(ctx, authorize);
+  if (principal instanceof Response) return principal;
+  const db = ctx.env.DB;
+  if (!db) return json({ error: "D1 not configured" }, 503);
+  const item = await ownedItem(db, id, principal.tenantId);
+  if (!item) return json({ error: "not_found" }, 404);
+  if (await verifyLocationAuthorized(principal, item.location_id, db)) {
+    return json({ error: "forbidden" }, 403);
+  }
+  if (item.status === "archived") {
+    return json({ id, status: "archived" }, 200);
+  }
+  const actor = principal.email || principal.sub || "unknown";
+  try { await db.batch([
+    db.prepare(
+      "UPDATE content_items SET status = 'archived', updated_at = datetime('now') WHERE id = ?1 AND tenant_id = ?2",
+    ).bind(id, principal.tenantId),
+    db.prepare(
+      "INSERT INTO audit_logs (id, tenant_id, actor, action, target_type, target_id, metadata_json) VALUES (?1, ?2, ?3, 'content_archived', 'content_item', ?4, ?5)",
+    ).bind(crypto.randomUUID(), principal.tenantId, actor, id, JSON.stringify({ kind: item.kind, slug: item.slug, fromStatus: item.status })),
+  ]); } catch (err) { throw err; }
+  // A previously-published item must drop out of public snapshots when archived.
+  const refreshed = await refreshPublishedSnapshot(db, ctx.env, principal.tenantId, item.location_id);
+  const amenityRefreshed = await refreshAmenitySnapshots(
+    db, principal.tenantId, snapshotsFor(item.kind),
+  );
+  return json({
+    id, status: "archived",
     snapshotRefreshed: refreshed, amenitySnapshotsRefreshed: amenityRefreshed,
   });
 }

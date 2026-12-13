@@ -11,6 +11,7 @@ import {
   buildingRowSchema,
   contentItemRowSchema,
   contentProvenanceRowSchema,
+  editorialEntityLinkRowSchema,
   eventRowSchema,
   locationPublicationRowSchema,
   locationRowSchema,
@@ -27,6 +28,7 @@ import {
   type BuildingContract,
   type ContentItemContract,
   type ContentProvenanceContract,
+  type EditorialEntityLinkRow,
   type EditorialStatus,
   type EventContract,
   type LocationContract,
@@ -662,6 +664,132 @@ export async function setLocationPublication(
   const updated = rows.find((row) => row.locationId === locationId);
   if (!updated) throw new Error(`location ${locationId} is outside the requested scope`);
   return updated;
+}
+
+// ---------------------------------------------------------------------------
+// COW-149 shared editorial entity links
+// ---------------------------------------------------------------------------
+
+/** Bind one editor item to its concrete owning entity (exactly one owner col). */
+export async function linkContentItemToEntity(
+  db: D1Database,
+  tenantId: string,
+  contentItemId: string,
+  kind: string,
+  link: {
+    groupLocationId?: string | null;
+    locationId?: string | null;
+    buildingId?: string | null;
+    roomTypeId?: string | null;
+    roomTypeGroupId?: string | null;
+    amenityId?: string | null;
+    policyDefinitionId?: string | null;
+    activityId?: string | null;
+    rateId?: string | null;
+    extraId?: string | null;
+    outletId?: string | null;
+    eventId?: string | null;
+    upgradeId?: string | null;
+    iconId?: string | null;
+    rateThemeId?: string | null;
+    settingId?: string | null;
+    copyId?: string | null;
+  },
+): Promise<EditorialEntityLinkRow> {
+  const {
+    groupLocationId, locationId, buildingId, roomTypeId, roomTypeGroupId,
+    amenityId, policyDefinitionId, activityId, rateId, extraId, outletId,
+    eventId, upgradeId, iconId, rateThemeId, settingId, copyId,
+  } = link;
+  await db.prepare(
+    `INSERT INTO editorial_entity_links
+       (tenant_id, content_item_id, kind, group_location_id, location_id,
+        building_id, room_type_id, room_type_group_id, amenity_id,
+        policy_definition_id, activity_id, rate_id, extra_id, outlet_id,
+        event_id, upgrade_id, icon_id, rate_theme_id, setting_id, copy_id)
+     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14,
+             ?15, ?16, ?17, ?18, ?19, ?20)
+     ON CONFLICT (tenant_id, content_item_id) DO UPDATE SET
+        kind = excluded.kind,
+        group_location_id = excluded.group_location_id,
+        location_id = excluded.location_id,
+        building_id = excluded.building_id,
+        room_type_id = excluded.room_type_id,
+        room_type_group_id = excluded.room_type_group_id,
+        amenity_id = excluded.amenity_id,
+        policy_definition_id = excluded.policy_definition_id,
+        activity_id = excluded.activity_id,
+        rate_id = excluded.rate_id,
+        extra_id = excluded.extra_id,
+        outlet_id = excluded.outlet_id,
+        event_id = excluded.event_id,
+        upgrade_id = excluded.upgrade_id,
+        icon_id = excluded.icon_id,
+        rate_theme_id = excluded.rate_theme_id,
+        setting_id = excluded.setting_id,
+        copy_id = excluded.copy_id,
+        updated_at = datetime('now')`,
+  ).bind(
+    tenantId, contentItemId, kind,
+    groupLocationId ?? null, locationId ?? null, buildingId ?? null,
+    roomTypeId ?? null, roomTypeGroupId ?? null, amenityId ?? null,
+    policyDefinitionId ?? null, activityId ?? null, rateId ?? null,
+    extraId ?? null, outletId ?? null, eventId ?? null, upgradeId ?? null,
+    iconId ?? null, rateThemeId ?? null, settingId ?? null, copyId ?? null,
+  ).run();
+  const linkRow = await getEntityLink(db, tenantId, contentItemId);
+  if (!linkRow) throw new Error("editorial_entity_link_insert_failed");
+  return linkRow;
+}
+
+/** Remove the entity link for one editor item. */
+export async function unlinkContentItemEntity(
+  db: D1Database,
+  tenantId: string,
+  contentItemId: string,
+): Promise<void> {
+  await db.prepare(
+    "DELETE FROM editorial_entity_links WHERE tenant_id = ?1 AND content_item_id = ?2",
+  ).bind(tenantId, contentItemId).run();
+}
+
+/** The concrete owner of one editor item, tenant scoped. */
+export async function getEntityLink(
+  db: D1Database,
+  tenantId: string,
+  contentItemId: string,
+): Promise<EditorialEntityLinkRow | null> {
+  const row = await db.prepare(
+    `SELECT tenant_id, content_item_id, kind, group_location_id, location_id,
+            building_id, room_type_id, room_type_group_id, amenity_id,
+            policy_definition_id, activity_id, rate_id, extra_id, outlet_id,
+            event_id, upgrade_id, icon_id, rate_theme_id, setting_id, copy_id,
+            updated_at
+       FROM editorial_entity_links
+      WHERE tenant_id = ?1 AND content_item_id = ?2`,
+  ).bind(tenantId, contentItemId).first();
+  if (!row) return null;
+  return editorialEntityLinkRowSchema.parse(row);
+}
+
+/** All entity links for a tenant, optionally filtered by kind. */
+export function listEntityLinks(
+  db: D1Database,
+  tenantId: string,
+  kind?: string,
+): Promise<EditorialEntityLinkRow[]> {
+  const columns =
+    "tenant_id, content_item_id, kind, group_location_id, location_id, " +
+    "building_id, room_type_id, room_type_group_id, amenity_id, " +
+    "policy_definition_id, activity_id, rate_id, extra_id, outlet_id, " +
+    "event_id, upgrade_id, icon_id, rate_theme_id, setting_id, copy_id, " +
+    "updated_at";
+  const sql = kind
+    ? `SELECT ${columns} FROM editorial_entity_links WHERE tenant_id = ?1 AND kind = ?2 ORDER BY updated_at DESC, content_item_id`
+    : `SELECT ${columns} FROM editorial_entity_links WHERE tenant_id = ?1 ORDER BY updated_at DESC, content_item_id`;
+  return allScoped(
+    db, sql, kind ? [tenantId, kind] : [tenantId], editorialEntityLinkRowSchema,
+  );
 }
 
 export function listScopedEvents(

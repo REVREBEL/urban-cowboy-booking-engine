@@ -77,6 +77,31 @@ export const draftPayloadSchema = z.record(z.string(), z.unknown())
     catch { return false; }
   }, "payload too large or not JSON-serializable");
 
+/** Exactly one concrete entity owner per editor item (mirrors the D1 CHECK). */
+export const editorialEntityLinkSchema = z.object({
+  groupLocationId: z.string().nullable().optional(),
+  locationId: z.string().nullable().optional(),
+  buildingId: z.string().nullable().optional(),
+  roomTypeId: z.string().nullable().optional(),
+  roomTypeGroupId: z.string().nullable().optional(),
+  amenityId: z.string().nullable().optional(),
+  policyDefinitionId: z.string().nullable().optional(),
+  activityId: z.string().nullable().optional(),
+  rateId: z.string().nullable().optional(),
+  extraId: z.string().nullable().optional(),
+  outletId: z.string().nullable().optional(),
+  eventId: z.string().nullable().optional(),
+  upgradeId: z.string().nullable().optional(),
+  iconId: z.string().nullable().optional(),
+  rateThemeId: z.string().nullable().optional(),
+  settingId: z.string().nullable().optional(),
+  copyId: z.string().nullable().optional(),
+}).refine(
+  (link) => Object.values(link).filter((value) => value != null && value !== "").length === 1,
+  "exactly one entity owner must be provided",
+);
+export type EditorialEntityLinkInput = z.infer<typeof editorialEntityLinkSchema>;
+
 export const createDraftSchema = z.object({
   kind: z.enum(EDITOR_KINDS),
   slug: z.string().min(1).max(200),
@@ -84,6 +109,7 @@ export const createDraftSchema = z.object({
   groupName: z.string().trim().min(1).max(120).nullable().optional(),
   portalName: z.string().trim().min(1).max(200).nullable().optional(),
   payload: draftPayloadSchema,
+  entityLink: editorialEntityLinkSchema.nullable().optional(),
 });
 export type CreateDraftInput = z.infer<typeof createDraftSchema>;
 
@@ -110,3 +136,9 @@ export const rollbackSchema = z.object({
 });
 
 export const contentStatusSchema = z.enum(["draft", "published", "archived"]);
+
+/** Discard an unpublished draft (deletes the item and all its revisions). */
+export const discardSchema = z.object({}).strict();
+
+/** Archive a content item so it is no longer guest-visible. */
+export const archiveSchema = z.object({}).strict();

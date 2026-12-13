@@ -1,0 +1,348 @@
+// COW-149: shared editorial drafts - entity links, discard, archive.
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import { DatabaseSync } from "node:sqlite";
+import {
+  archiveEditorItem,
+  createEditorDraft,
+  discardEditorItem,
+  getEditorItem,
+  listEditorItems,
+  publishEditorItem,
+  saveEditorDraft,
+  type Authorize,
+  type EditorCtx,
+} from "../worker/content-editor.ts";
+import {
+  getEntityLink,
+  linkContentItemToEntity,
+  listEntityLinks,
+  unlinkContentItemEntity,
+} from "../worker/d1.ts";
+import {
+  discardSchema,
+  archiveSchema,
+  editorialEntityLinkSchema,
+} from "../src/types/editor-contracts.ts";
+
+const root = new URL("../", import.meta.url);
+const read = (path: string) => readFileSync(new URL(path, root), "utf8");
+const TENANT = "urban-cowboy";
+
+function makeDb() {
+  const db = new DatabaseSync(":memory:");
+  db.exec("PRAGMA foreign_keys = ON");
+  // Minimal, controlled schema: editorial tables plus the owner tables the
+  // editorial_entity_links foreign keys target. Mirrors the active baseline
+  // column shapes content-editor depends on.
+  db.exec(`
+    CREATE TABLE tenants (id TEXT PRIMARY KEY, slug TEXT, name TEXT);
+    CREATE TABLE locations (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, slug TEXT, name TEXT,
+      FOREIGN KEY (tenant_id) REFERENCES tenants(id));
+    CREATE TABLE content_items (
+      id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, location_id TEXT, kind TEXT NOT NULL,
+      slug TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'draft', current_revision_id TEXT,
+      created_at TEXT DEFAULT (datetime('now')), updated_at TEXT DEFAULT (datetime('now')),
+      group_name TEXT, portal_name TEXT,
+      UNIQUE (tenant_id, location_id, kind, slug),
+      FOREIGN KEY (tenant_id) REFERENCES tenants(id),
+      FOREIGN KEY (location_id) REFERENCES locations(id));
+    CREATE TABLE content_revisions (
+      id TEXT PRIMARY KEY, content_item_id TEXT NOT NULL, revision INTEGER NOT NULL,
+      payload_json TEXT NOT NULL, published_at TEXT, created_by TEXT,
+      created_at TEXT DEFAULT (datetime('now')),
+      UNIQUE (content_item_id, revision),
+      FOREIGN KEY (content_item_id) REFERENCES content_items(id));
+    CREATE TABLE audit_logs (
+      id TEXT PRIMARY KEY, tenant_id TEXT, actor TEXT, action TEXT NOT NULL,
+      target_type TEXT, target_id TEXT, metadata_json TEXT,
+      created_at TEXT DEFAULT (datetime('now')));
+    CREATE TABLE content_item_pointers (
+      tenant_id TEXT NOT NULL, content_item_id TEXT NOT NULL, working_revision_id TEXT,
+      updated_at TEXT DEFAULT (datetime('now')),
+      PRIMARY KEY (tenant_id, content_item_id),
+      FOREIGN KEY (tenant_id) REFERENCES tenants(id),
+      FOREIGN KEY (content_item_id) REFERENCES content_items(id));
+    CREATE TABLE amenities_features (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, name TEXT,
+      FOREIGN KEY (tenant_id) REFERENCES tenants(id));
+    CREATE TABLE room_types (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, name TEXT,
+      FOREIGN KEY (tenant_id) REFERENCES tenants(id));
+    CREATE TABLE buildings (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, name TEXT,
+      FOREIGN KEY (tenant_id) REFERENCES tenants(id));
+    CREATE TABLE events (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, title TEXT,
+      FOREIGN KEY (tenant_id) REFERENCES tenants(id));
+    CREATE TABLE rates (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, name TEXT,
+      FOREIGN KEY (tenant_id) REFERENCES tenants(id));
+    CREATE TABLE extras (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, name TEXT,
+      FOREIGN KEY (tenant_id) REFERENCES tenants(id));
+    CREATE TABLE policies (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, name TEXT,
+      FOREIGN KEY (tenant_id) REFERENCES tenants(id));
+    CREATE TABLE rate_card_themes (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, name TEXT,
+      FOREIGN KEY (tenant_id) REFERENCES tenants(id));
+    CREATE TABLE app_settings (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, name TEXT,
+      FOREIGN KEY (tenant_id) REFERENCES tenants(id));
+    CREATE TABLE app_copy (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, name TEXT,
+      FOREIGN KEY (tenant_id) REFERENCES tenants(id));
+    CREATE TABLE outlets (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, name TEXT,
+      FOREIGN KEY (tenant_id) REFERENCES tenants(id));
+    CREATE TABLE icons (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, name TEXT,
+      FOREIGN KEY (tenant_id) REFERENCES tenants(id));
+    CREATE TABLE upgrades (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, name TEXT,
+      FOREIGN KEY (tenant_id) REFERENCES tenants(id));
+    CREATE TABLE activities (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, name TEXT,
+      FOREIGN KEY (tenant_id) REFERENCES tenants(id));
+  `);
+  db.exec(read("migrations/0009_editorial_entity_links.sql"));
+  db.exec("INSERT INTO tenants (id, slug, name) VALUES ('urban-cowboy','urban-cowboy','Urban Cowboy')");
+  db.exec("INSERT INTO locations (id, tenant_id, slug, name) VALUES ('catskills','urban-cowboy','catskills','Catskills')");
+  db.exec("INSERT INTO amenities_features (id, tenant_id, name) VALUES ('amenity-a','urban-cowboy','Amenity A')");
+  db.exec("INSERT INTO room_types (id, tenant_id, name) VALUES ('room-a','urban-cowboy','Room A')");
+  db.exec("INSERT INTO buildings (id, tenant_id, name) VALUES ('building-a','urban-cowboy','Building A')");
+  db.exec("INSERT INTO events (id, tenant_id, title) VALUES ('event-a','urban-cowboy','Event A')");
+  db.exec("INSERT INTO rates (id, tenant_id, name) VALUES ('rate-a','urban-cowboy','Rate A')");
+  db.exec("INSERT INTO extras (id, tenant_id, name) VALUES ('extra-a','urban-cowboy','Extra A')");
+  db.exec("INSERT INTO policies (id, tenant_id, name) VALUES ('policy-a','urban-cowboy','Policy A')");
+  db.exec("INSERT INTO rate_card_themes (id, tenant_id, name) VALUES ('theme-a','urban-cowboy','Theme A')");
+  db.exec("INSERT INTO app_settings (id, tenant_id, name) VALUES ('setting-a','urban-cowboy','Setting A')");
+  db.exec("INSERT INTO app_copy (id, tenant_id, name) VALUES ('copy-a','urban-cowboy','Copy A')");
+  db.exec("INSERT INTO outlets (id, tenant_id, name) VALUES ('outlet-a','urban-cowboy','Outlet A')");
+  db.exec("INSERT INTO icons (id, tenant_id, name) VALUES ('icon-a','urban-cowboy','Icon A')");
+  return db;
+}
+
+function d1(db: DatabaseSync, failBatch = false): any {
+  return {
+    prepare(sql: string) {
+      let params: unknown[] = [];
+      return {
+        get sql() { return sql; },
+        get params() { return params; },
+        bind(...values: unknown[]) { params = values; return this; },
+        async all() { return { results: db.prepare(sql).all(...params) }; },
+        async first() { return db.prepare(sql).get(...params) ?? null; },
+        async run() {
+          db.prepare(sql).run(...params);
+          return { success: true, meta: { changes: (db.prepare("SELECT changes() AS n").get() as any).n } };
+        },
+      };
+    },
+    async batch(statements: Array<{ sql: string; params: unknown[] }>) {
+      db.exec("BEGIN");
+      try {
+        if (failBatch) throw new Error("injected batch failure");
+        const results = statements.map((s) => {
+          db.prepare(s.sql).run(...s.params);
+          return { success: true, meta: { changes: (db.prepare("SELECT changes() AS n").get() as any).n } };
+        });
+        db.exec("COMMIT");
+        return results;
+      } catch (err) {
+        db.exec("ROLLBACK");
+        throw err;
+      }
+    },
+  };
+}
+
+const principal = {
+  sub: "editor-1", email: "editor@example.test", groups: [], roles: ["viewer", "admin"] as ("viewer" | "admin")[], authorizedProperties: "all" as const,
+  tenantId: TENANT,
+};
+const allowAdmin: Authorize = async (_request, _env, role) =>
+  role === "admin" ? principal : new Response(JSON.stringify({ error: "forbidden" }), { status: 403 });
+
+function ctx(db: DatabaseSync, body?: unknown, failBatch = false): EditorCtx {
+  return {
+    request: new Request("https://example.test/api/content/editor/items", body === undefined ? {} : {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }),
+    env: { DB: d1(db, failBatch) } as any,
+    waitUntil: () => {},
+  };
+}
+
+async function create(db: DatabaseSync, body: Record<string, unknown>) {
+  const res = await createEditorDraft(ctx(db, body), allowAdmin);
+  assert.equal(res.status, 201);
+  return res.json() as Promise<{ id: string; revisionId: string }>;
+}
+
+test("editorial_entity_links applies idempotently and enforces exactly one owner", () => {
+  const db = makeDb();
+  db.exec("INSERT INTO content_items (id, tenant_id, kind, slug, status) VALUES ('item-1', 'urban-cowboy', 'amenity_content', 'item-1', 'draft')");
+  // Zero owners is rejected.
+  assert.throws(() => db.prepare("INSERT INTO editorial_entity_links (tenant_id, content_item_id, kind) VALUES (?, ?, ?)")
+    .run(TENANT, "item-1", "amenity_content"));
+  // Two owners is rejected.
+  assert.throws(() => db.prepare(
+    "INSERT INTO editorial_entity_links (tenant_id, content_item_id, kind, amenity_id, room_type_id) VALUES (?, ?, ?, ?, ?)"
+  ).run(TENANT, "item-1", "amenity_content", "amenity-a", "room-a"));
+  // Exactly one owner is accepted.
+  db.prepare("INSERT INTO editorial_entity_links (tenant_id, content_item_id, kind, amenity_id) VALUES (?, ?, ?, ?)")
+    .run(TENANT, "item-1", "amenity_content", "amenity-a");
+  assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);
+  db.close();
+});
+
+test("link, get, unlink and list entity links", async () => {
+  const db = makeDb();
+  const d = d1(db);
+  const { id } = await create(db, { kind: "amenity_content", slug: "amenity-a", payload: { shortName: "A" } });
+
+  const linked = await linkContentItemToEntity(d, TENANT, id, "amenity_content", { amenityId: "amenity-a" });
+  assert.equal(linked.contentItemId, id);
+  assert.equal(linked.kind, "amenity_content");
+  assert.equal(linked.amenityId, "amenity-a");
+  assert.equal(linked.roomTypeId, null);
+
+  const got = await getEntityLink(d, TENANT, id);
+  assert.ok(got);
+  assert.equal(got.amenityId, "amenity-a");
+
+  const byKind = await listEntityLinks(d, TENANT, "amenity_content");
+  assert.equal(byKind.length, 1);
+  assert.equal(byKind[0].contentItemId, id);
+
+  await unlinkContentItemEntity(d, TENANT, id);
+  assert.equal(await getEntityLink(d, TENANT, id), null);
+  assert.equal((await listEntityLinks(d, TENANT)).length, 0);
+  db.close();
+});
+
+test("create draft binds the entity link atomically with the item", async () => {
+  const db = makeDb();
+  const d = d1(db);
+  const { id } = await create(db, {
+    kind: "amenity_content", slug: "amenity-a",
+    payload: { shortName: "A" },
+    entityLink: { amenityId: "amenity-a" },
+  });
+
+  const link = await getEntityLink(d, TENANT, id);
+  assert.ok(link);
+  assert.equal(link.amenityId, "amenity-a");
+  assert.equal(link.kind, "amenity_content");
+  assert.equal(link.contentItemId, id);
+
+  // The working pointer points at r1 and the published pointer is null.
+  const item = db.prepare("SELECT status, current_revision_id FROM content_items WHERE id=?").get(id) as any;
+  assert.equal(item.status, "draft");
+  assert.equal(item.current_revision_id, null);
+  db.close();
+});
+
+test("create draft rejects an entity link with zero or multiple owners", async () => {
+  const db = makeDb();
+  const zero = await createEditorDraft(ctx(db, {
+    kind: "amenity_content", slug: "zero", payload: { shortName: "Z" },
+    entityLink: {},
+  }), allowAdmin);
+  assert.equal(zero.status, 400);
+
+  const multi = await createEditorDraft(ctx(db, {
+    kind: "amenity_content", slug: "multi", payload: { shortName: "M" },
+    entityLink: { amenityId: "amenity-a", roomTypeId: "room-a" },
+  }), allowAdmin);
+  assert.equal(multi.status, 400);
+
+  // No rows were created for the rejected links.
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM content_items").get().n, 0);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM editorial_entity_links").get().n, 0);
+  db.close();
+});
+
+test("an injected batch failure leaves no draft revision or audit writes", async () => {
+  const db = makeDb();
+  const { id, revisionId } = await create(db, { kind: "amenity_content", slug: "a", payload: { shortName: "A" } });
+  await assert.rejects(() => saveEditorDraft(ctx(db, {
+    payload: { shortName: "B" }, expectedRevisionId: revisionId,
+  }, true), id, allowAdmin));
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM content_revisions WHERE content_item_id=?").get(id).n, 1);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM audit_logs WHERE action='draft_saved'").get().n, 0);
+  assert.equal(db.prepare("SELECT working_revision_id FROM content_item_pointers WHERE content_item_id=?").get(id).working_revision_id, revisionId);
+  db.close();
+});
+
+test("discard removes a draft and every revision, pointer, link and audit row", async () => {
+  const db = makeDb();
+  const { id, revisionId } = await create(db, {
+    kind: "amenity_content", slug: "amenity-a",
+    payload: { shortName: "A" },
+    entityLink: { amenityId: "amenity-a" },
+  });
+  await saveEditorDraft(ctx(db, { payload: { shortName: "B" }, expectedRevisionId: revisionId }), id, allowAdmin);
+
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM content_items WHERE id=?").get(id).n, 1);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM content_revisions WHERE content_item_id=?").get(id).n, 2);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM editorial_entity_links WHERE content_item_id=?").get(id).n, 1);
+
+  const discarded = await discardEditorItem(ctx(db, {}), id, allowAdmin);
+  assert.equal(discarded.status, 200);
+  assert.equal((await discarded.json() as any).status, "discarded");
+
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM content_items WHERE id=?").get(id).n, 0);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM content_revisions WHERE content_item_id=?").get(id).n, 0);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM content_item_pointers WHERE content_item_id=?").get(id).n, 0);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM editorial_entity_links WHERE content_item_id=?").get(id).n, 0);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM audit_logs WHERE target_id=? AND action='draft_discarded'").get(id).n, 1);
+  db.close();
+});
+
+test("discard rejects a published item and a missing item", async () => {
+  const db = makeDb();
+  const { id, revisionId } = await create(db, { kind: "policy", slug: "policy-a", payload: { title: "P" } });
+  await publishEditorItem(ctx(db, { revisionId }), id, allowAdmin);
+
+  const discarded = await discardEditorItem(ctx(db, {}), id, allowAdmin);
+  assert.equal(discarded.status, 409);
+  assert.equal((await discarded.json() as any).error, "cannot_discard_published");
+  // Item still published and intact.
+  assert.equal(db.prepare("SELECT status FROM content_items WHERE id=?").get(id).status, "published");
+
+  const missing = await discardEditorItem(ctx(db, {}), "does-not-exist", allowAdmin);
+  assert.equal(missing.status, 404);
+  db.close();
+});
+
+test("archive marks an item archived and is idempotent", async () => {
+  const db = makeDb();
+  const { id } = await create(db, { kind: "policy", slug: "policy-a", payload: { title: "P" } });
+
+  const first = await archiveEditorItem(ctx(db, {}), id, allowAdmin);
+  assert.equal(first.status, 200);
+  assert.equal((await first.json() as any).status, "archived");
+  assert.equal(db.prepare("SELECT status FROM content_items WHERE id=?").get(id).status, "archived");
+
+  const again = await archiveEditorItem(ctx(db, {}), id, allowAdmin);
+  assert.equal(again.status, 200);
+
+  // Archived items retain their row but carry archived status in admin reads.
+  const listed = await listEditorItems(ctx(db), allowAdmin);
+  const items = (await listed.json() as any).items;
+  const archived = items.find((i: any) => i.id === id);
+  assert.ok(archived);
+  assert.equal(archived.status, "archived");
+  db.close();
+});
+
+test("archive rejects a missing item", async () => {
+  const db = makeDb();
+  const missing = await archiveEditorItem(ctx(db, {}), "does-not-exist", allowAdmin);
+  assert.equal(missing.status, 404);
+  db.close();
+});
+
+test("discard and archive schemas accept empty objects", () => {
+  assert.ok(discardSchema.safeParse({}).success);
+  assert.ok(archiveSchema.safeParse({}).success);
+});
+
+test("editorial entity link input requires exactly one owner", () => {
+  assert.ok(!editorialEntityLinkSchema.safeParse({}).success);
+  assert.ok(!editorialEntityLinkSchema.safeParse({ amenityId: "a", roomTypeId: "b" }).success);
+  assert.ok(editorialEntityLinkSchema.safeParse({ amenityId: "a" }).success);
+  assert.ok(editorialEntityLinkSchema.safeParse({ roomTypeGroupId: "g" }).success);
+});

@@ -45,12 +45,14 @@ import { createIcon, iconDuplicatePreview, listIcons, serveIcon,
 import { dashboardPageRequest, isAdminPageRoute } from "./admin-pages.ts";
 import {
   createEditorDraft,
+  discardEditorItem,
   getEditorItem,
   updateEditorItemMetadata,
   listEditorItems,
   publishEditorItem,
   rollbackEditorItem,
   saveEditorDraft,
+  archiveEditorItem,
 } from "./content-editor.ts";
 import { eventsList, addOnsList, offersList, upgradesList } from "./d1-modules";
 import { recoveryList } from "./d1-recovery";
@@ -212,6 +214,18 @@ async function handleRequest(request: Request, env: Env, ctx: ExecutionContext):
       return editorAction[2] === "publish"
         ? publishEditorItem(editorCtx, editorAction[1])
         : rollbackEditorItem(editorCtx, editorAction[1]);
+    }
+    const editorDiscard = url.pathname.match(/^\/api\/content\/editor\/items\/([^/]+)\/discard\/?$/);
+    if (editorDiscard) {
+      if (request.method !== "DELETE") return json({ error: "not_found" }, 404);
+      const editorCtx = { request, env, waitUntil: (p: Promise<unknown>) => ctx.waitUntil(p) };
+      return discardEditorItem(editorCtx, editorDiscard[1]);
+    }
+    const editorArchive = url.pathname.match(/^\/api\/content\/editor\/items\/([^/]+)\/archive\/?$/);
+    if (editorArchive) {
+      if (request.method !== "PATCH") return json({ error: "not_found" }, 404);
+      const editorCtx = { request, env, waitUntil: (p: Promise<unknown>) => ctx.waitUntil(p) };
+      return archiveEditorItem(editorCtx, editorArchive[1]);
     }
     const editorMetadata = url.pathname.match(/^\/api\/content\/editor\/items\/([^/]+)\/metadata\/?$/);
     if (editorMetadata) {

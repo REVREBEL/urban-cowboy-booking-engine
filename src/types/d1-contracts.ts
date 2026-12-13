@@ -298,6 +298,54 @@ export const contentRevisionRowSchema = z.object({
 }));
 export type ContentRevisionContract = z.output<typeof contentRevisionRowSchema>;
 
+/** One concrete owner per editor item; exactly one owner column is populated. */
+export const editorialEntityLinkRowSchema = z.object({
+  tenant_id: id,
+  content_item_id: id,
+  kind: id,
+  group_location_id: nullableText,
+  location_id: nullableText,
+  building_id: nullableText,
+  room_type_id: nullableText,
+  room_type_group_id: nullableText,
+  amenity_id: nullableText,
+  policy_definition_id: nullableText,
+  activity_id: nullableText,
+  rate_id: nullableText,
+  extra_id: nullableText,
+  outlet_id: nullableText,
+  event_id: nullableText,
+  upgrade_id: nullableText,
+  icon_id: nullableText,
+  rate_theme_id: nullableText,
+  setting_id: nullableText,
+  copy_id: nullableText,
+  updated_at: timestamp,
+}).transform((row) => ({
+  tenantId: row.tenant_id,
+  contentItemId: row.content_item_id,
+  kind: row.kind,
+  groupLocationId: row.group_location_id,
+  locationId: row.location_id,
+  buildingId: row.building_id,
+  roomTypeId: row.room_type_id,
+  roomTypeGroupId: row.room_type_group_id,
+  amenityId: row.amenity_id,
+  policyDefinitionId: row.policy_definition_id,
+  activityId: row.activity_id,
+  rateId: row.rate_id,
+  extraId: row.extra_id,
+  outletId: row.outlet_id,
+  eventId: row.event_id,
+  upgradeId: row.upgrade_id,
+  iconId: row.icon_id,
+  rateThemeId: row.rate_theme_id,
+  settingId: row.setting_id,
+  copyId: row.copy_id,
+  updatedAt: row.updated_at,
+}));
+export type EditorialEntityLinkRow = z.output<typeof editorialEntityLinkRowSchema>;
+
 export const eventRowSchema = z.object({
   id,
   tenant_id: id,
