@@ -221,6 +221,67 @@ function extractTenant(authorization: Principal | Response): string | Response {
   return tenant;
 }
 
+function requirePortfolioAdmin(authorization: Principal | Response): Principal | Response {
+  if (authorization instanceof Response) return authorization;
+  if (authorization.authorizedProperties !== "all") {
+    return json(
+      {
+        error: "portfolio_scope_required",
+        message: "Only portfolio administrators may mutate tenant-wide themes, colors, and typography",
+      },
+      403,
+      "no-store",
+    );
+  }
+  return authorization;
+}
+
+async function syncThemeToRateCardThemes(
+  db: D1Database,
+  tenantId: string,
+  code: string,
+  name: string,
+  buttonColorCode: string | null,
+  textColorCode: string | null,
+  accentColorCode: string | null,
+  cardFillColorCode: string | null,
+  buttonStyleCode: string,
+  borderStyleCode: string,
+) {
+  try {
+    const buttonHex = buttonColorCode
+      ? (await db.prepare("SELECT hex_value FROM ref_colors WHERE tenant_id = ? AND code = ?").bind(tenantId, buttonColorCode).first<{ hex_value: string }>())?.hex_value || null
+      : null;
+    const textHex = textColorCode
+      ? (await db.prepare("SELECT hex_value FROM ref_colors WHERE tenant_id = ? AND code = ?").bind(tenantId, textColorCode).first<{ hex_value: string }>())?.hex_value || null
+      : null;
+    const accentHex = accentColorCode
+      ? (await db.prepare("SELECT hex_value FROM ref_colors WHERE tenant_id = ? AND code = ?").bind(tenantId, accentColorCode).first<{ hex_value: string }>())?.hex_value || null
+      : null;
+    const cardFillHex = cardFillColorCode
+      ? (await db.prepare("SELECT hex_value FROM ref_colors WHERE tenant_id = ? AND code = ?").bind(tenantId, cardFillColorCode).first<{ hex_value: string }>())?.hex_value || null
+      : null;
+
+    const buttonStyle = (buttonStyleCode === "outline" || buttonStyleCode === "outlined") ? "Outline" : "Filled";
+    const borderOptions = borderStyleCode === "double" ? "Double Solid Line" : borderStyleCode === "single" ? "Single Solid Line" : "None";
+
+    await db.prepare(`
+      INSERT INTO rate_card_themes (id, tenant_id, name, button_color, text_color, card_fill, accent_color, button_style, border_options)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET
+        name = excluded.name,
+        button_color = excluded.button_color,
+        text_color = excluded.text_color,
+        card_fill = excluded.card_fill,
+        accent_color = excluded.accent_color,
+        button_style = excluded.button_style,
+        border_options = excluded.border_options
+    `).bind(code, tenantId, name, buttonHex, textHex, cardFillHex, accentHex, buttonStyle, borderOptions).run();
+  } catch {
+    // Gracefully continue if rate_card_themes table does not exist in environment
+  }
+}
+
 // ============================================================================
 // Lookups Endpoint
 // ============================================================================
@@ -263,9 +324,9 @@ export async function getThemesLookups(
 
   return json({
     tenantId,
-    buttonStyles: buttonStyles.results ?? [],
-    borderStyles: borderStyles.results ?? [],
-    websafeFonts: websafeFonts.results ?? [],
+    buttonStyles: (buttonStyles.results ?? []).map((b) => ({ ...b, label: b.name })),
+    borderStyles: (borderStyles.results ?? []).map((b) => ({ ...b, label: b.name })),
+    websafeFonts: (websafeFonts.results ?? []).map((w) => ({ ...w, label: w.name, family: w.css_family })),
     colors: colors.results ?? [],
     fonts: fonts.results ?? [],
     fontPairs: fontPairs.results ?? [],
@@ -320,6 +381,8 @@ export async function createTheme(
   authorize: ThemesAdminAuthorize = authorizeScopedRequest,
 ): Promise<Response> {
   const auth = await authorize(ctx.request, ctx.env, "admin");
+  const authCheck = requirePortfolioAdmin(auth);
+  if (authCheck instanceof Response) return authCheck;
   const tenantId = extractTenant(auth);
   if (tenantId instanceof Response) return tenantId;
 
@@ -386,6 +449,12 @@ export async function createTheme(
       cardFillColorCode, fontPairCode, buttonStyleCode, borderStyleCode
     ).run();
 
+    await syncThemeToRateCardThemes(
+      db, tenantId, code, name,
+      buttonColorCode, textColorCode, accentColorCode, cardFillColorCode,
+      buttonStyleCode, borderStyleCode
+    );
+
     return json({
       success: true,
       theme: {
@@ -416,6 +485,8 @@ export async function updateTheme(
   authorize: ThemesAdminAuthorize = authorizeScopedRequest,
 ): Promise<Response> {
   const auth = await authorize(ctx.request, ctx.env, "admin");
+  const authCheck = requirePortfolioAdmin(auth);
+  if (authCheck instanceof Response) return authCheck;
   const tenantId = extractTenant(auth);
   if (tenantId instanceof Response) return tenantId;
 
@@ -424,6 +495,10 @@ export async function updateTheme(
     body = (await ctx.request.json()) as Record<string, unknown>;
   } catch {
     return json({ error: "invalid_json_body" }, 400);
+  }
+
+  if (body.name !== undefined && (typeof body.name !== "string" || !body.name.trim())) {
+    return json({ error: "name_cannot_be_empty" }, 400);
   }
 
   const name = typeof body.name === "string" ? body.name.trim() : undefined;
@@ -498,6 +573,12 @@ export async function updateTheme(
     newFontPair, newButtonStyle, newBorderStyle, tenantId, code
   ).run();
 
+  await syncThemeToRateCardThemes(
+    db, tenantId, code, newName,
+    newButtonColor, newTextColor, newAccentColor, newCardFillColor,
+    newButtonStyle, newBorderStyle
+  );
+
   return json({
     success: true,
     theme: {
@@ -521,6 +602,8 @@ export async function deleteTheme(
   authorize: ThemesAdminAuthorize = authorizeScopedRequest,
 ): Promise<Response> {
   const auth = await authorize(ctx.request, ctx.env, "admin");
+  const authCheck = requirePortfolioAdmin(auth);
+  if (authCheck instanceof Response) return authCheck;
   const tenantId = extractTenant(auth);
   if (tenantId instanceof Response) return tenantId;
 
@@ -542,6 +625,11 @@ export async function deleteTheme(
   }
 
   await db.prepare("DELETE FROM ref_themes WHERE tenant_id = ? AND code = ?").bind(tenantId, code).run();
+  try {
+    await db.prepare("DELETE FROM rate_card_themes WHERE tenant_id = ? AND id = ?").bind(tenantId, code).run();
+  } catch {
+    // Ignore if table does not exist
+  }
   return json({ success: true, code });
 }
 
@@ -574,6 +662,8 @@ export async function createColor(
   authorize: ThemesAdminAuthorize = authorizeScopedRequest,
 ): Promise<Response> {
   const auth = await authorize(ctx.request, ctx.env, "admin");
+  const authCheck = requirePortfolioAdmin(auth);
+  if (authCheck instanceof Response) return authCheck;
   const tenantId = extractTenant(auth);
   if (tenantId instanceof Response) return tenantId;
 
@@ -629,6 +719,8 @@ export async function updateColor(
   authorize: ThemesAdminAuthorize = authorizeScopedRequest,
 ): Promise<Response> {
   const auth = await authorize(ctx.request, ctx.env, "admin");
+  const authCheck = requirePortfolioAdmin(auth);
+  if (authCheck instanceof Response) return authCheck;
   const tenantId = extractTenant(auth);
   if (tenantId instanceof Response) return tenantId;
 
@@ -637,6 +729,10 @@ export async function updateColor(
     body = (await ctx.request.json()) as Record<string, unknown>;
   } catch {
     return json({ error: "invalid_json_body" }, 400);
+  }
+
+  if (body.name !== undefined && (typeof body.name !== "string" || !body.name.trim())) {
+    return json({ error: "name_cannot_be_empty" }, 400);
   }
 
   const db = getDb(ctx.env);
@@ -706,6 +802,8 @@ export async function createFont(
   authorize: ThemesAdminAuthorize = authorizeScopedRequest,
 ): Promise<Response> {
   const auth = await authorize(ctx.request, ctx.env, "admin");
+  const authCheck = requirePortfolioAdmin(auth);
+  if (authCheck instanceof Response) return authCheck;
   const tenantId = extractTenant(auth);
   if (tenantId instanceof Response) return tenantId;
 
@@ -813,6 +911,8 @@ export async function createFontPair(
   authorize: ThemesAdminAuthorize = authorizeScopedRequest,
 ): Promise<Response> {
   const auth = await authorize(ctx.request, ctx.env, "admin");
+  const authCheck = requirePortfolioAdmin(auth);
+  if (authCheck instanceof Response) return authCheck;
   const tenantId = extractTenant(auth);
   if (tenantId instanceof Response) return tenantId;
 
@@ -877,6 +977,8 @@ export async function uploadFont(
   authorize: ThemesAdminAuthorize = authorizeScopedRequest,
 ): Promise<Response> {
   const auth = await authorize(ctx.request, ctx.env, "admin");
+  const authCheck = requirePortfolioAdmin(auth);
+  if (authCheck instanceof Response) return authCheck;
   const tenantId = extractTenant(auth);
   if (tenantId instanceof Response) return tenantId;
 
@@ -931,8 +1033,8 @@ export async function uploadFont(
   }
 
   const fileSize = fileBytes.byteLength;
-  if (fileSize > 15 * 1024 * 1024) {
-    return json({ error: "file_size_exceeds_15mb_limit" }, 400);
+  if (fileSize > 5 * 1024 * 1024) {
+    return json({ error: "file_size_exceeds_limit", message: "Font file size exceeds 5MB limit." }, 400);
   }
 
   // Sanitize filename to prevent directory traversal

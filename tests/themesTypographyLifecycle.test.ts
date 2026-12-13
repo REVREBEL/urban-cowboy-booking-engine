@@ -156,6 +156,15 @@ const otherTenantAdmin: Principal = {
   tenantId: OTHER_TENANT,
 };
 
+const singlePropertyAdmin: Principal = {
+  sub: "prop-admin-789",
+  email: "propadmin@urbancowboy.com",
+  groups: ["admin"],
+  roles: ["viewer", "admin"],
+  authorizedProperties: ["property-1"],
+  tenantId: TENANT,
+};
+
 test("Uppercase HEX server helper correctly normalizes and validates", () => {
   // Valid 6-digit hex
   assert.equal(normalizeUppercaseHex("#abcdef"), "#ABCDEF");
@@ -703,6 +712,301 @@ test("Response contract alignment: worker list handlers return both items array 
   assert.ok(Array.isArray(pairsData.items));
   assert.ok(Array.isArray(pairsData.fontPairs));
   assert.equal(pairsData.items.length, pairsData.fontPairs.length);
+});
+
+test("Portfolio scope authorization: single-property scoped sessions are denied portfolio mutations (403 portfolio_scope_required)", async () => {
+  const rawDb = makeDb();
+  seedTestTenantData(rawDb);
+  const db = d1(rawDb);
+  const storageMock = {
+    put: async () => {},
+    get: async () => null,
+  };
+
+  // 1. createTheme
+  const createThemeReq = new Request("http://localhost/api/admin/themes", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      code: "prop_theme",
+      name: "Property Theme",
+      button_style_code: "filled",
+      border_style_code: "single",
+    }),
+  });
+  const res1 = await createTheme(makeCtx(db, createThemeReq), makeAuth(singlePropertyAdmin));
+  assert.equal(res1.status, 403);
+  const err1 = await res1.json() as any;
+  assert.equal(err1.error, "portfolio_scope_required");
+
+  // 2. updateTheme
+  const updateThemeReq = new Request("http://localhost/api/admin/themes/theme_default", {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name: "Hacked Theme" }),
+  });
+  const res2 = await updateTheme(makeCtx(db, updateThemeReq), "theme_default", makeAuth(singlePropertyAdmin));
+  assert.equal(res2.status, 403);
+  const err2 = await res2.json() as any;
+  assert.equal(err2.error, "portfolio_scope_required");
+
+  // 3. deleteTheme
+  const deleteThemeReq = new Request("http://localhost/api/admin/themes/theme_default", {
+    method: "DELETE",
+  });
+  const res3 = await deleteTheme(makeCtx(db, deleteThemeReq), "theme_default", makeAuth(singlePropertyAdmin));
+  assert.equal(res3.status, 403);
+  const err3 = await res3.json() as any;
+  assert.equal(err3.error, "portfolio_scope_required");
+
+  // 4. createColor
+  const createColorReq = new Request("http://localhost/api/admin/themes/colors", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ code: "prop_color", name: "Prop Color", hex_value: "#123456" }),
+  });
+  const res4 = await createColor(makeCtx(db, createColorReq), makeAuth(singlePropertyAdmin));
+  assert.equal(res4.status, 403);
+  const err4 = await res4.json() as any;
+  assert.equal(err4.error, "portfolio_scope_required");
+
+  // 5. updateColor
+  const updateColorReq = new Request("http://localhost/api/admin/themes/colors/midnight", {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name: "Updated Midnight" }),
+  });
+  const res5 = await updateColor(makeCtx(db, updateColorReq), "midnight", makeAuth(singlePropertyAdmin));
+  assert.equal(res5.status, 403);
+  const err5 = await res5.json() as any;
+  assert.equal(err5.error, "portfolio_scope_required");
+
+  // 6. createFont
+  const createFontReq = new Request("http://localhost/api/admin/themes/fonts", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      code: "prop_font",
+      name: "Prop Font",
+      css_family: "PropFont, sans-serif",
+      fallback_font_code: "sans_serif",
+    }),
+  });
+  const res6 = await createFont(makeCtx(db, createFontReq), makeAuth(singlePropertyAdmin));
+  assert.equal(res6.status, 403);
+  const err6 = await res6.json() as any;
+  assert.equal(err6.error, "portfolio_scope_required");
+
+  // 7. createFontPair
+  const createFontPairReq = new Request("http://localhost/api/admin/themes/font-pairs", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      code: "prop_pair",
+      name: "Prop Pair",
+      primary_font_code: "sf_mono",
+      secondary_font_code: "system_sans",
+    }),
+  });
+  const res7 = await createFontPair(makeCtx(db, createFontPairReq), makeAuth(singlePropertyAdmin));
+  assert.equal(res7.status, 403);
+  const err7 = await res7.json() as any;
+  assert.equal(err7.error, "portfolio_scope_required");
+
+  // 8. uploadFont
+  const uploadFontReq = new Request("http://localhost/api/admin/themes/fonts/upload", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      filename: "custom.woff2",
+      data: Buffer.from("wOF2fakefontpayload").toString("base64"),
+    }),
+  });
+  const res8 = await uploadFont(makeCtx(db, uploadFontReq, storageMock), makeAuth(singlePropertyAdmin));
+  assert.equal(res8.status, 403);
+  const err8 = await res8.json() as any;
+  assert.equal(err8.error, "portfolio_scope_required");
+});
+
+test("Empty or whitespace-only name validation on updateTheme and updateColor", async () => {
+  const rawDb = makeDb();
+  seedTestTenantData(rawDb);
+  const db = d1(rawDb);
+
+  // updateTheme with whitespace name
+  const req1 = new Request("http://localhost/api/admin/themes/theme_default", {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name: "   " }),
+  });
+  const res1 = await updateTheme(makeCtx(db, req1), "theme_default", makeAuth(adminPrincipal));
+  assert.equal(res1.status, 400);
+  const err1 = await res1.json() as any;
+  assert.equal(err1.error, "name_cannot_be_empty");
+
+  // updateColor with empty name
+  const req2 = new Request("http://localhost/api/admin/themes/colors/midnight", {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name: "" }),
+  });
+  const res2 = await updateColor(makeCtx(db, req2), "midnight", makeAuth(adminPrincipal));
+  assert.equal(res2.status, 400);
+  const err2 = await res2.json() as any;
+  assert.equal(err2.error, "name_cannot_be_empty");
+});
+
+test("Font file size limit: font uploads > 5MB are rejected with 400 file_size_exceeds_limit", async () => {
+  const rawDb = makeDb();
+  const db = d1(rawDb);
+  const storageMock = {
+    put: async () => {},
+    get: async () => null,
+  };
+
+  // Create > 5MB payload (5 * 1024 * 1024 + 10 bytes)
+  const oversizedBytes = new Uint8Array(5 * 1024 * 1024 + 10);
+  oversizedBytes.set([0x77, 0x4F, 0x46, 0x32]); // wOF2 magic bytes
+  const base64Data = Buffer.from(oversizedBytes).toString("base64");
+
+  const req = new Request("http://localhost/api/admin/themes/fonts/upload", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      filename: "oversized.woff2",
+      data: base64Data,
+    }),
+  });
+
+  const res = await uploadFont(makeCtx(db, req, storageMock), makeAuth(adminPrincipal));
+  assert.equal(res.status, 400);
+  const data = await res.json() as any;
+  assert.equal(data.error, "file_size_exceeds_limit");
+});
+
+test("Rate card themes synchronization: ref_themes creates, updates, and deletes maintain rate_card_themes parity", async () => {
+  const rawDb = makeDb();
+  seedTestTenantData(rawDb);
+  const db = d1(rawDb);
+
+  // 1. Create a theme
+  const createReq = new Request("http://localhost/api/admin/themes", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      code: "theme_synced",
+      name: "Synced Theme",
+      button_color_code: "cowboy_gold",
+      text_color_code: "midnight",
+      accent_color_code: "cowboy_gold",
+      card_fill_color_code: "canvas",
+      font_pair_code: "cowboy_modern",
+      button_style_code: "filled",
+      border_style_code: "double",
+    }),
+  });
+  const createRes = await createTheme(makeCtx(db, createReq), makeAuth(adminPrincipal));
+  assert.equal(createRes.status, 201);
+
+  // Verify rate_card_themes has the synced record
+  const syncedRateCardTheme = rawDb.prepare("SELECT * FROM rate_card_themes WHERE tenant_id = ? AND id = ?").get(TENANT, "theme_synced") as any;
+  assert.ok(syncedRateCardTheme);
+  assert.equal(syncedRateCardTheme.name, "Synced Theme");
+  assert.equal(syncedRateCardTheme.button_color, "#FFB200");
+  assert.equal(syncedRateCardTheme.text_color, "#111111");
+  assert.equal(syncedRateCardTheme.accent_color, "#FFB200");
+  assert.equal(syncedRateCardTheme.card_fill, "#E2E4DD");
+  assert.equal(syncedRateCardTheme.button_style, "Filled");
+  assert.equal(syncedRateCardTheme.border_options, "Double Solid Line");
+
+  // 2. Update the theme
+  const updateReq = new Request("http://localhost/api/admin/themes/theme_synced", {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      name: "Updated Synced Theme",
+      button_color_code: "midnight",
+      button_style_code: "outline",
+    }),
+  });
+  const updateRes = await updateTheme(makeCtx(db, updateReq), "theme_synced", makeAuth(adminPrincipal));
+  assert.equal(updateRes.status, 200);
+
+  const updatedRateCardTheme = rawDb.prepare("SELECT * FROM rate_card_themes WHERE tenant_id = ? AND id = ?").get(TENANT, "theme_synced") as any;
+  assert.ok(updatedRateCardTheme);
+  assert.equal(updatedRateCardTheme.name, "Updated Synced Theme");
+  assert.equal(updatedRateCardTheme.button_color, "#111111");
+  assert.equal(updatedRateCardTheme.button_style, "Outline");
+
+  // 3. Delete the theme
+  const deleteReq = new Request("http://localhost/api/admin/themes/theme_synced", {
+    method: "DELETE",
+  });
+  const deleteRes = await deleteTheme(makeCtx(db, deleteReq), "theme_synced", makeAuth(adminPrincipal));
+  assert.equal(deleteRes.status, 200);
+
+  const deletedRateCardTheme = rawDb.prepare("SELECT * FROM rate_card_themes WHERE tenant_id = ? AND id = ?").get(TENANT, "theme_synced");
+  assert.equal(deletedRateCardTheme, undefined);
+});
+
+test("Uploaded font delivery: byte-for-byte fidelity and content-type header", async () => {
+  const rawDb = makeDb();
+  const db = d1(rawDb);
+
+  let storedPath = "";
+  let storedBytes: Uint8Array | null = null;
+  const storageMock = {
+    put: async (key: string, data: Uint8Array) => {
+      storedPath = key;
+      storedBytes = new Uint8Array(data);
+    },
+    get: async (key: string) => {
+      if (key === storedPath && storedBytes) {
+        return {
+          arrayBuffer: async () => storedBytes!.buffer,
+          body: storedBytes,
+        };
+      }
+      return null;
+    },
+  };
+
+  // Construct valid WOFF2 font with magic bytes 'wOF2' and mock table data
+  const fontPayload = new Uint8Array([
+    0x77, 0x4f, 0x46, 0x32, // wOF2
+    0x00, 0x01, 0x00, 0x00, // flavor
+    0x00, 0x00, 0x00, 0x20, // length
+    0x00, 0x01, 0x00, 0x00,
+    0x12, 0x34, 0x56, 0x78, 0x9a, 0xbc, 0xde, 0xf0,
+  ]);
+  const base64Font = Buffer.from(fontPayload).toString("base64");
+
+  const uploadReq = new Request("http://localhost/api/admin/themes/fonts/upload", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      filename: "EditorialGaramond.woff2",
+      data: base64Font,
+    }),
+  });
+
+  const uploadRes = await uploadFont(makeCtx(db, uploadReq, storageMock), makeAuth(adminPrincipal));
+  assert.equal(uploadRes.status, 201);
+  const uploadData = await uploadRes.json() as any;
+  assert.ok(uploadData.file_path);
+  assert.match(uploadData.file_path, /^fonts\/urban-cowboy\/[a-f0-9\-]+\.woff2$/);
+
+  // Now retrieve via getFontFile
+  const deliveryReq = new Request(`http://localhost/api/admin/themes/fonts/file?path=${encodeURIComponent(uploadData.file_path)}`);
+  const deliveryRes = await getFontFile(makeCtx(db, deliveryReq, storageMock), makeAuth(adminPrincipal));
+  assert.equal(deliveryRes.status, 200);
+  assert.equal(deliveryRes.headers.get("Content-Type"), "font/woff2");
+
+  const deliveredBuffer = new Uint8Array(await deliveryRes.arrayBuffer());
+  assert.equal(deliveredBuffer.byteLength, fontPayload.byteLength);
+  for (let i = 0; i < fontPayload.byteLength; i++) {
+    assert.equal(deliveredBuffer[i], fontPayload[i], `Byte mismatch at index ${i}`);
+  }
 });
 
 test("Integration test: ThemesAndTypographyPanel renders themes, colors, and fonts against real worker handlers", async () => {
