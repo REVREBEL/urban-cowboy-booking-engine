@@ -22,7 +22,7 @@ The sibling page Outlets (COW-161) owns dining spaces, cocktail lounges and oper
 
 | Surface | Menu tables | Evidence |
 | --- | ---: | --- |
-| Production D1 (captured 2026-12-08) | 0 of 95 | [schema-reference](./reports/schema-reference/current/schema-reference.md) |
+| Production D1 (captured 2026-12-08) | 0 of 95 | [schema-reference](./reports/schema-reference/2026-12-08T20-29-17-558Z-76175/schema-reference.md) (dated capture; the `current` symlink points here) |
 | v10 candidate (M4 baseline) | 0 of 103 | [v10 DDL](../../generated/schema-coverage-20261202/m4-owner-feedback-v10/target-schema.sql) — no menu tables; `outlets` and `ref_outlet_types` present |
 | v12 candidate (successor) | 0 of 106 | [v12 DDL](../../generated/schema-coverage-20261202/m4-owner-feedback-v12/target-schema.sql) — zero `menu` matches |
 | Live migrations 0001–0008 | 0 | `migrations/*.sql` — zero `menu` matches |
