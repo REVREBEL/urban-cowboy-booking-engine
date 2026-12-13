@@ -168,7 +168,7 @@ async function findDuplicateMedia(
            COALESCE(v.squarespace_url, a.squarespace_url) AS source_url,
            COALESCE(v.width, a.width) AS width,
            COALESCE(v.height, a.height) AS height,
-           md.caption, md.description,
+           md.caption, md.description, md.tags, md.current_version_id,
            COALESCE(md.status, 'active') AS status,
            COALESCE(v.version, 1) AS version,
            COALESCE(vf.sha256, (
@@ -221,8 +221,16 @@ function duplicateAssetPayload(row: any) {
     altText: row.alt_text ?? null,
     description: row.description ?? null,
     caption: row.caption ?? null,
+    tags: (() => {
+      try {
+        const parsed = JSON.parse(row.tags ?? "[]");
+        return Array.isArray(parsed) ? parsed : [];
+      } catch {
+        return [];
+      }
+    })(),
     status: row.status ?? "active",
-    currentVersionId: null,
+    currentVersionId: row.current_version_id ?? null,
     version: Number(row.version ?? 1),
     locationId: row.location_id ?? null,
     kind: row.kind,
@@ -245,6 +253,12 @@ async function duplicateResponse(
         message: "A matching media asset already exists in this tenant.",
       }, 409, "no-store");
     }
+  }
+  if (duplicate?.status === "retired") {
+    return json({
+      error: "duplicate_detected",
+      message: "A matching source URL belongs to a retired asset; register a deliberate duplicate only if a separate logical asset is required.",
+    }, 409, "no-store");
   }
   return json({
     error: "duplicate_detected",
