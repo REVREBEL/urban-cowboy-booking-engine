@@ -84,12 +84,12 @@ test("IconRegistryPanel filters the registry and retires an icon through the sta
     assert.equal(patches.length, 1);
     assert.equal(patches[0].url, "/api/admin/icons/icon-1/status");
     assert.deepEqual(patches[0].body, { status: "inactive" });
-    assert.ok(screen.getByText("Published guest data was not refreshed."), "stale snapshot warning should show");
+    assert.ok(screen.getByText("Saved, but guest snapshot refresh failed. Guest values may be stale."), "stale snapshot warning should show");
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Retry guest snapshot refresh" }));
     });
-    assert.deepEqual(posts, [{ url: "/api/admin/amenity-snapshots/publish", body: {} }]);
-    assert.equal(screen.queryByText("Published guest data was not refreshed."), null);
+    assert.deepEqual(posts, [{ url: "/api/content/snapshots", body: { collection: "amenities" } }]);
+    assert.equal(screen.queryByText("Saved, but guest snapshot refresh failed. Guest values may be stale."), null);
     cleanup();
   } finally {
     rmSync(tmpDir, { recursive: true, force: true });
