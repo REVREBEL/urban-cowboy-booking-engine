@@ -282,7 +282,7 @@ test("version replacement advances to v2, preserves logical media identity and e
 
   // 2. Attach placement to room
   const placeReq = new Request("https://example.test/api/admin/media/stable-asset-42/placements", {
-    method: "PUT",
+    method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       id: "place-101",
@@ -539,7 +539,7 @@ test("placement target validation enforces existence, property authorization, an
 
   // 1. Non-existent target -> 404
   const notFoundReq = new Request("https://example.test/api/admin/media/catskills-asset/placements", {
-    method: "PUT",
+    method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       targetTable: "room_types",
@@ -552,7 +552,7 @@ test("placement target validation enforces existence, property authorization, an
 
   // 2. Restricted admin (Catskills only) attempting placement on Nashville asset -> 403
   const deniedAssetReq = new Request("https://example.test/api/admin/media/nashville-asset/placements", {
-    method: "PUT",
+    method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       targetTable: "room_types",
@@ -565,7 +565,7 @@ test("placement target validation enforces existence, property authorization, an
 
   // 3. Cross-property mismatch: Catskills asset placed onto Nashville room -> 400
   const mismatchReq = new Request("https://example.test/api/admin/media/catskills-asset/placements", {
-    method: "PUT",
+    method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       targetTable: "room_types",
@@ -580,7 +580,7 @@ test("placement target validation enforces existence, property authorization, an
 
   // 4. Valid placement on matching Catskills room -> 200
   const validReq = new Request("https://example.test/api/admin/media/catskills-asset/placements", {
-    method: "PUT",
+    method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       targetTable: "room_types",
@@ -1007,7 +1007,7 @@ test("property-scoped administrators can use shared assets but cannot mutate the
 
   const placement = await setAdminMediaPlacement(
     makeCtx(db, new Request("https://example.test/api/admin/media/shared-global-asset/placements", {
-      method: "PUT",
+      method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         targetTable: "room_types",
@@ -1050,7 +1050,7 @@ test("retired assets cannot be placed and arbitrary placement table names are re
 
   const retiredPlacement = await setAdminMediaPlacement(
     makeCtx(db, new Request("https://example.test/api/admin/media/retired-placement-asset/placements", {
-      method: "PUT",
+      method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         targetTable: "room_types",
@@ -1081,7 +1081,7 @@ test("retired assets cannot be placed and arbitrary placement table names are re
 
   const injectedTarget = await setAdminMediaPlacement(
     makeCtx(db, new Request("https://example.test/api/admin/media/active-target-asset/placements", {
-      method: "PUT",
+      method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         targetTable: "room_types; DROP TABLE locations",
@@ -1258,7 +1258,7 @@ test("concurrent placement allocation assigns distinct display orders", async ()
 
   const place = (id: string) => setAdminMediaPlacement(
     makeCtx(db, new Request(`https://example.test/api/admin/media/${id}/placements`, {
-      method: "PUT",
+      method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         targetTable: "room_types",
