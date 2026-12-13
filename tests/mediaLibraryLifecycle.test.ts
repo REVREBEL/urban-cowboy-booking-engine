@@ -49,8 +49,9 @@ function makeDb() {
     INSERT INTO locations (id, tenant_id, slug, name) VALUES
       ('catskills', '${TENANT}', 'catskills', 'The Catskills'),
       ('nashville', '${TENANT}', 'nashville', 'Urban Cowboy Nashville');
-    INSERT INTO room_types (id, tenant_id, mews_room_category_id, name, slug, sort_order) VALUES
-      ('room-lodge-suite', '${TENANT}', 'mews-lodge-1', 'Lodge Suite', 'lodge-suite', 1);
+    INSERT INTO room_types (id, tenant_id, location_id, mews_room_category_id, name, slug, sort_order) VALUES
+      ('room-lodge-suite', '${TENANT}', 'catskills', 'mews-lodge-1', 'Lodge Suite', 'lodge-suite', 1),
+      ('room-nashville-suite', '${TENANT}', 'nashville', 'mews-nash-1', 'Nashville Suite', 'nashville-suite', 2);
   `);
   return db;
 }
@@ -492,6 +493,374 @@ test("property authorization and listing filters strictly enforce location acces
   const videoItems = (await listKindRes.json() as any).items;
   assert.equal(videoItems.length, 1);
   assert.equal(videoItems[0].id, "nashville-pic");
+});
+
+test("placement target validation enforces existence, property authorization, and prevents cross-property mismatch", async () => {
+  const db = d1(makeDb());
+
+  // Create catskills asset and nashville asset
+  await createAdminMedia(
+    makeCtx(
+      db,
+      new Request("https://example.test/api/admin/media", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mediaId: "catskills-asset",
+          locationId: "catskills",
+          kind: "image",
+          originalFilename: "catskills.jpg",
+          file: { sha256: "sha-catskills-place" },
+        }),
+      }),
+    ),
+    makeAuth(adminPrincipal),
+  );
+
+  await createAdminMedia(
+    makeCtx(
+      db,
+      new Request("https://example.test/api/admin/media", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mediaId: "nashville-asset",
+          locationId: "nashville",
+          kind: "image",
+          originalFilename: "nashville.jpg",
+          file: { sha256: "sha-nashville-place" },
+        }),
+      }),
+    ),
+    makeAuth(adminPrincipal),
+  );
+
+  // 1. Non-existent target -> 404
+  const notFoundReq = new Request("https://example.test/api/admin/media/catskills-asset/placements", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      targetTable: "room_types",
+      targetId: "non-existent-room-id",
+      placementType: "gallery",
+    }),
+  });
+  const notFoundRes = await setAdminMediaPlacement(makeCtx(db, notFoundReq), "catskills-asset", makeAuth(adminPrincipal));
+  assert.equal(notFoundRes.status, 404);
+
+  // 2. Restricted admin (Catskills only) attempting placement on Nashville asset -> 403
+  const deniedAssetReq = new Request("https://example.test/api/admin/media/nashville-asset/placements", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      targetTable: "room_types",
+      targetId: "room-nashville-suite",
+      placementType: "gallery",
+    }),
+  });
+  const deniedAssetRes = await setAdminMediaPlacement(makeCtx(db, deniedAssetReq), "nashville-asset", makeAuth(catskillsOnlyPrincipal));
+  assert.equal(deniedAssetRes.status, 403);
+
+  // 3. Cross-property mismatch: Catskills asset placed onto Nashville room -> 400
+  const mismatchReq = new Request("https://example.test/api/admin/media/catskills-asset/placements", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      targetTable: "room_types",
+      targetId: "room-nashville-suite",
+      placementType: "gallery",
+    }),
+  });
+  const mismatchRes = await setAdminMediaPlacement(makeCtx(db, mismatchReq), "catskills-asset", makeAuth(adminPrincipal));
+  assert.equal(mismatchRes.status, 400);
+  const mismatchData = await mismatchRes.json() as any;
+  assert.equal(mismatchData.error, "property_mismatch");
+
+  // 4. Valid placement on matching Catskills room -> 200
+  const validReq = new Request("https://example.test/api/admin/media/catskills-asset/placements", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      targetTable: "room_types",
+      targetId: "room-lodge-suite",
+      placementType: "gallery",
+    }),
+  });
+  const validRes = await setAdminMediaPlacement(makeCtx(db, validReq), "catskills-asset", makeAuth(catskillsOnlyPrincipal));
+  assert.equal(validRes.status, 200);
+});
+
+test("retirement and alias creation strictly enforce property authorization", async () => {
+  const db = d1(makeDb());
+
+  await createAdminMedia(
+    makeCtx(
+      db,
+      new Request("https://example.test/api/admin/media", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mediaId: "nashville-asset-scoped",
+          locationId: "nashville",
+          kind: "image",
+          originalFilename: "nash.jpg",
+          file: { sha256: "sha-nash-scoped" },
+        }),
+      }),
+    ),
+    makeAuth(adminPrincipal),
+  );
+
+  // Catskills-only editor cannot retire Nashville asset -> 403
+  const retireReq = new Request("https://example.test/api/admin/media/nashville-asset-scoped/retire", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ reason: "Unauthorized retire attempt" }),
+  });
+  const retireRes = await retireAdminMedia(makeCtx(db, retireReq), "nashville-asset-scoped", makeAuth(catskillsOnlyPrincipal));
+  assert.equal(retireRes.status, 403);
+
+  // Catskills-only editor cannot link alias to Nashville asset -> 403
+  const aliasReq = new Request("https://example.test/api/admin/media/nashville-asset-scoped/aliases", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ aliasType: "squarespace_asset_id", aliasValue: "sq-123" }),
+  });
+  const aliasRes = await linkAdminMediaAlias(makeCtx(db, aliasReq), "nashville-asset-scoped", makeAuth(catskillsOnlyPrincipal));
+  assert.equal(aliasRes.status, 403);
+});
+
+test("audit actor is derived from authenticated principal and rejects client spoofing", async () => {
+  const db = d1(makeDb());
+
+  await createAdminMedia(
+    makeCtx(
+      db,
+      new Request("https://example.test/api/admin/media", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mediaId: "actor-test-asset",
+          locationId: "catskills",
+          kind: "image",
+          originalFilename: "actor.jpg",
+          actor: "spoofed@evil.com",
+          file: { sha256: "sha-actor-test" },
+        }),
+      }),
+    ),
+    makeAuth(catskillsOnlyPrincipal),
+  );
+
+  // Check initial revision actor
+  const initialGet = await getAdminMediaItem(
+    makeCtx(db, new Request("https://example.test/api/admin/media/actor-test-asset")),
+    "actor-test-asset",
+    makeAuth(catskillsOnlyPrincipal),
+  );
+  const initialData = await initialGet.json() as any;
+  assert.equal(initialData.revisions[0].actor, catskillsOnlyPrincipal.email);
+
+  // Replace version with spoofed actor
+  const replaceReq = new Request("https://example.test/api/admin/media/actor-test-asset/replace", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      actor: "spoofed-second@evil.com",
+      file: { sha256: "sha-actor-test-v2" },
+      note: "Version 2 update",
+    }),
+  });
+  await replaceAdminMediaVersion(makeCtx(db, replaceReq), "actor-test-asset", makeAuth(catskillsOnlyPrincipal));
+
+  const afterReplaceGet = await getAdminMediaItem(
+    makeCtx(db, new Request("https://example.test/api/admin/media/actor-test-asset")),
+    "actor-test-asset",
+    makeAuth(catskillsOnlyPrincipal),
+  );
+  const afterReplaceData = await afterReplaceGet.json() as any;
+  assert.equal(afterReplaceData.revisions[0].actor, catskillsOnlyPrincipal.email);
+});
+
+test("legacy pre-migration asset without metadata row advances versions and records retirement", async () => {
+  const rawDb = makeDb();
+  // Insert legacy asset directly into media_assets and media_asset_versions without media_asset_metadata
+  rawDb.exec(`
+    INSERT INTO media_assets (id, tenant_id, location_id, kind, original_filename, created_at, updated_at)
+    VALUES ('legacy-pre-asset', '${TENANT}', 'catskills', 'image', 'legacy.jpg', datetime('now'), datetime('now'));
+
+    INSERT INTO media_versions (id, media_asset_id, version, squarespace_asset_id, squarespace_url, created_at)
+    VALUES ('legacy-pre-asset:v1', 'legacy-pre-asset', 1, 'sq-legacy-1', 'https://static1.squarespace.com/legacy-1.jpg', datetime('now'));
+
+    INSERT INTO media_version_files (version_id, tenant_id, media_asset_id, cloudinary_public_id, sha256, created_at)
+    VALUES ('legacy-pre-asset:v1', '${TENANT}', 'legacy-pre-asset', 'urban-cowboy/legacy-v1', 'sha-legacy-v1', datetime('now'));
+  `);
+
+  const db = d1(rawDb);
+
+  // 1. Replace version
+  const replaceReq = new Request("https://example.test/api/admin/media/legacy-pre-asset/replace", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      file: {
+        cloudinaryPublicId: "urban-cowboy/legacy-v2",
+        sha256: "sha-legacy-v2",
+      },
+      note: "Legacy asset upgrade",
+    }),
+  });
+  const replaceRes = await replaceAdminMediaVersion(makeCtx(db, replaceReq), "legacy-pre-asset", makeAuth(adminPrincipal));
+  assert.equal(replaceRes.status, 200);
+  const replaceData = await replaceRes.json() as any;
+  assert.equal(replaceData.version, 2);
+
+  // Verify metadata row now exists and currentVersionId is v2
+  const itemGet = await getAdminMediaItem(
+    makeCtx(db, new Request("https://example.test/api/admin/media/legacy-pre-asset")),
+    "legacy-pre-asset",
+    makeAuth(adminPrincipal),
+  );
+  assert.equal(itemGet.status, 200);
+  const itemData = await itemGet.json() as any;
+  assert.equal(itemData.item.version, 2);
+  assert.equal(itemData.item.currentVersionId, "legacy-pre-asset:v2");
+  assert.equal(itemData.item.status, "active");
+
+  // 2. Retire asset
+  const retireReq = new Request("https://example.test/api/admin/media/legacy-pre-asset/retire", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ reason: "Archived legacy item" }),
+  });
+  const retireRes = await retireAdminMedia(makeCtx(db, retireReq), "legacy-pre-asset", makeAuth(adminPrincipal));
+  assert.equal(retireRes.status, 200);
+
+  const retiredGet = await getAdminMediaItem(
+    makeCtx(db, new Request("https://example.test/api/admin/media/legacy-pre-asset")),
+    "legacy-pre-asset",
+    makeAuth(adminPrincipal),
+  );
+  const retiredData = await retiredGet.json() as any;
+  assert.equal(retiredData.item.status, "retired");
+});
+
+test("browser-deliverable HTTPS sourceUrl is resolved for Cloudinary assets", async () => {
+  const db = d1(makeDb());
+
+  await createAdminMedia(
+    makeCtx(
+      db,
+      new Request("https://example.test/api/admin/media", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mediaId: "cloudinary-delivery-test",
+          locationId: "catskills",
+          kind: "image",
+          originalFilename: "delivery.jpg",
+          file: {
+            cloudinaryPublicId: "urban-cowboy/cloudinary-test-id",
+            sha256: "sha-delivery-test",
+          },
+        }),
+      }),
+    ),
+    makeAuth(adminPrincipal),
+  );
+
+  const itemGet = await getAdminMediaItem(
+    makeCtx(db, new Request("https://example.test/api/admin/media/cloudinary-delivery-test")),
+    "cloudinary-delivery-test",
+    makeAuth(adminPrincipal),
+  );
+  assert.equal(itemGet.status, 200);
+  const itemData = await itemGet.json() as any;
+  assert.equal(
+    itemData.item.sourceUrl,
+    "https://res.cloudinary.com/urban-cowboy/image/upload/urban-cowboy/cloudinary-test-id",
+  );
+});
+
+test("duplicate detection across unauthorized properties returns 409 without leaking existingAsset metadata", async () => {
+  const db = d1(makeDb());
+
+  // Seed asset in Nashville with secret hash
+  await createAdminMedia(
+    makeCtx(
+      db,
+      new Request("https://example.test/api/admin/media", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mediaId: "nashville-secret-asset",
+          locationId: "nashville",
+          kind: "image",
+          originalFilename: "nashville-secret.jpg",
+          file: { sha256: "sha-nashville-secret-999" },
+        }),
+      }),
+    ),
+    makeAuth(adminPrincipal),
+  );
+
+  // Catskills-only editor attempts to upload with matching hash
+  const dupReq = new Request("https://example.test/api/admin/media", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      mediaId: "catskills-attempt",
+      locationId: "catskills",
+      kind: "image",
+      originalFilename: "my-catskills.jpg",
+      file: { sha256: "sha-nashville-secret-999" },
+    }),
+  });
+  const dupRes = await createAdminMedia(makeCtx(db, dupReq), makeAuth(catskillsOnlyPrincipal));
+  assert.equal(dupRes.status, 409);
+  const dupData = await dupRes.json() as any;
+  assert.equal(dupData.error, "duplicate_detected");
+  // existingAsset must NOT be leaked
+  assert.equal(dupData.existingAsset, undefined);
+});
+
+test("restricted admin cannot create tenant-wide assets and derives effective property", async () => {
+  const db = d1(makeDb());
+
+  // 1. Explicit locationId: null -> 403
+  const globalReq = new Request("https://example.test/api/admin/media", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      mediaId: "global-attempt",
+      locationId: null,
+      kind: "image",
+      originalFilename: "global.jpg",
+      file: { sha256: "sha-global-test" },
+    }),
+  });
+  const globalRes = await createAdminMedia(makeCtx(db, globalReq), makeAuth(catskillsOnlyPrincipal));
+  assert.equal(globalRes.status, 403);
+
+  // 2. Omitted locationId -> derived as "catskills"
+  const derivedReq = new Request("https://example.test/api/admin/media", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      mediaId: "derived-catskills-asset",
+      kind: "image",
+      originalFilename: "derived.jpg",
+      file: { sha256: "sha-derived-test" },
+    }),
+  });
+  const derivedRes = await createAdminMedia(makeCtx(db, derivedReq), makeAuth(catskillsOnlyPrincipal));
+  assert.equal(derivedRes.status, 201);
+
+  const getReq = new Request("https://example.test/api/admin/media/derived-catskills-asset");
+  const getRes = await getAdminMediaItem(makeCtx(db, getReq), "derived-catskills-asset", makeAuth(catskillsOnlyPrincipal));
+  assert.equal(getRes.status, 200);
+  const getData = await getRes.json() as any;
+  assert.equal(getData.item.locationId, "catskills");
 });
 
 test("reusable media asset picker and admin media library panel contracts", () => {

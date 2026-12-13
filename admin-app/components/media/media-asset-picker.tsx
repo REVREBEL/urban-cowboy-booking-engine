@@ -109,7 +109,9 @@ export function MediaAssetPicker({
   const [uploadSha256, setUploadSha256] = useState("");
   const [uploadWidth, setUploadWidth] = useState<number | "">("");
   const [uploadHeight, setUploadHeight] = useState<number | "">("");
-  const [uploadKind, setUploadKind] = useState<"image" | "video" | "document">("image");
+  const [uploadKind, setUploadKind] = useState<"image" | "video" | "document">(
+    kind !== "all" ? kind : "image"
+  );
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
 
@@ -234,7 +236,14 @@ export function MediaAssetPicker({
       setSelectedAsset(newAsset);
       setActiveTab("browse");
     } catch (err: any) {
-      setUploadError(err?.message || "Failed to create media asset");
+      if (err?.data?.error === "duplicate_detected" && err?.data?.existingAsset) {
+        setDuplicateMatch(err.data.existingAsset);
+        setUploadError(
+          `Duplicate asset detected (${err.data.existingAsset.originalFilename || err.data.existingAsset.id}). You can select the existing asset or upload anyway.`
+        );
+      } else {
+        setUploadError(err?.message || "Failed to create media asset");
+      }
     } finally {
       setUploading(false);
     }
@@ -489,6 +498,19 @@ export function MediaAssetPicker({
             )}
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <label className="flex flex-col gap-1">
+                <span className="font-medium text-foreground">Media Kind</span>
+                <select
+                  value={uploadKind}
+                  onChange={(e) => setUploadKind(e.target.value as "image" | "video" | "document")}
+                  className="rounded border border-border bg-background px-2.5 py-1.5 text-xs"
+                >
+                  <option value="image">Image</option>
+                  <option value="video">Video</option>
+                  <option value="document">Document</option>
+                </select>
+              </label>
+
               <label className="flex flex-col gap-1">
                 <span className="font-medium text-foreground">Original Filename</span>
                 <input

@@ -63,6 +63,67 @@ async function resolveMetadataTable(db: D1Database): Promise<string> {
   return row ? "media_assets_metadata" : "media_asset_metadata";
 }
 
+export function resolveDeliveryUrl(url: string | null, publicId: string | null): string | null {
+  if (url) {
+    if (url.startsWith("http://") || url.startsWith("https://")) return url;
+    if (url.startsWith("cloudinary:")) {
+      const clean = url.slice("cloudinary:".length).replace(/^\/+/, "");
+      return `https://res.cloudinary.com/urban-cowboy/image/upload/${clean}`;
+    }
+    if (url.startsWith("urn:media:")) {
+      const clean = url.slice("urn:media:".length).replace(/^\/+/, "");
+      return `https://res.cloudinary.com/urban-cowboy/image/upload/${clean}`;
+    }
+  }
+  if (publicId) {
+    if (publicId.startsWith("http://") || publicId.startsWith("https://")) return publicId;
+    const clean = publicId.replace(/^cloudinary:/, "").replace(/^\/+/, "");
+    return `https://res.cloudinary.com/urban-cowboy/image/upload/${clean}`;
+  }
+  return url;
+}
+
+async function resolveTargetLocation(
+  db: D1Database,
+  tenantId: string,
+  targetTable: string,
+  targetId: string,
+): Promise<{ exists: boolean; locationId: string | null }> {
+  if (targetTable === "locations") {
+    const row = await db.prepare(
+      "SELECT id FROM locations WHERE id = ?1 AND tenant_id = ?2",
+    ).bind(targetId, tenantId).first();
+    return { exists: !!row, locationId: row ? targetId : null };
+  }
+  if (targetTable === "room_types") {
+    const row = await db.prepare(
+      "SELECT location_id FROM room_types WHERE id = ?1 AND tenant_id = ?2",
+    ).bind(targetId, tenantId).first() as { location_id: string | null } | null;
+    return { exists: !!row, locationId: row ? row.location_id : null };
+  }
+  if (targetTable === "buildings") {
+    const row = await db.prepare(
+      "SELECT location_id FROM buildings WHERE id = ?1 AND tenant_id = ?2",
+    ).bind(targetId, tenantId).first() as { location_id: string | null } | null;
+    return { exists: !!row, locationId: row ? row.location_id : null };
+  }
+  if (targetTable === "location_content_sections") {
+    const row = await db.prepare(
+      "SELECT location_id FROM location_content_sections WHERE id = ?1 AND tenant_id = ?2",
+    ).bind(targetId, tenantId).first() as { location_id: string | null } | null;
+    return { exists: !!row, locationId: row ? row.location_id : null };
+  }
+  try {
+    const row = await db.prepare(
+      `SELECT * FROM ${targetTable} WHERE id = ?1 AND tenant_id = ?2`,
+    ).bind(targetId, tenantId).first() as Record<string, any> | null;
+    if (!row) return { exists: false, locationId: null };
+    return { exists: true, locationId: row.location_id ?? null };
+  } catch {
+    return { exists: false, locationId: null };
+  }
+}
+
 const fileInputSchema = z.object({
   cloudinaryPublicId: z.string().nullable().optional(),
   cloudinaryVersion: z.string().nullable().optional(),
@@ -215,7 +276,7 @@ export async function listAdminMedia(
       filename: row.original_filename ?? null,
       originalFilename: row.original_filename ?? null,
       sourceAssetId: row.squarespace_asset_id ?? null,
-      sourceUrl: row.squarespace_url ?? null,
+      sourceUrl: resolveDeliveryUrl(row.squarespace_url ?? null, row.cloudinary_public_id ?? null),
       width: row.width ?? null,
       height: row.height ?? null,
       altText: row.alt_text ?? null,
@@ -340,7 +401,10 @@ export async function getAdminMediaItem(
     filename: assetRow.original_filename ?? null,
     originalFilename: assetRow.original_filename ?? null,
     sourceAssetId: assetRow.squarespace_asset_id ?? null,
-    sourceUrl: assetRow.squarespace_url ?? null,
+    sourceUrl: resolveDeliveryUrl(
+      (assetRow.squarespace_url as string | null) ?? null,
+      (assetRow.cloudinary_public_id as string | null) ?? null,
+    ),
     width: assetRow.width ?? null,
     height: assetRow.height ?? null,
     altText: assetRow.alt_text ?? null,
@@ -366,7 +430,7 @@ export async function getAdminMediaItem(
     id: row.id as string,
     version: Number(row.version),
     sourceAssetId: row.squarespace_asset_id ?? null,
-    sourceUrl: row.squarespace_url ?? null,
+    sourceUrl: resolveDeliveryUrl(row.squarespace_url ?? null, row.cloudinary_public_id ?? null),
     width: row.width ?? null,
     height: row.height ?? null,
     cloudinaryPublicId: row.cloudinary_public_id ?? null,
@@ -439,11 +503,36 @@ export async function createAdminMedia(
 
   const input = parsed.data;
 
-  // Verify property authorization if locationId provided
-  if (input.locationId && !(authorization instanceof Response)) {
-    const propertyDenial = await verifyLocationAuthorized(authorization, input.locationId, db);
-    if (propertyDenial) return propertyDenial;
+  // Determine effective property and verify authorization
+  let effectiveLocationId = input.locationId !== undefined ? input.locationId?.trim() || null : undefined;
+  if (!(authorization instanceof Response)) {
+    if (authorization.authorizedProperties !== "all") {
+      // Restricted administrators cannot create global / tenant-wide assets
+      if (input.locationId === null) {
+        return json(
+          { error: "property_scope_required", message: "Restricted administrators cannot create tenant-wide assets" },
+          403,
+        );
+      }
+      if (!effectiveLocationId) {
+        if (Array.isArray(authorization.authorizedProperties) && authorization.authorizedProperties.length === 1) {
+          effectiveLocationId = authorization.authorizedProperties[0];
+        } else {
+          return json(
+            { error: "property_scope_required", message: "Restricted administrators must specify property locationId" },
+            400,
+          );
+        }
+      }
+      const propertyDenial = await verifyLocationAuthorized(authorization, effectiveLocationId, db);
+      if (propertyDenial) return propertyDenial;
+    } else if (effectiveLocationId) {
+      const propertyDenial = await verifyLocationAuthorized(authorization, effectiveLocationId, db);
+      if (propertyDenial) return propertyDenial;
+    }
   }
+
+  const finalLocationId = effectiveLocationId ?? null;
 
   // Duplicate detection by sha256 or exact filename
   if (input.checkDuplicate && !input.allowDuplicate) {
@@ -452,9 +541,9 @@ export async function createAdminMedia(
 
     if (fileSha256 || filename) {
       const duplicateRow = await db.prepare(`
-        SELECT a.id, a.original_filename, vf.sha256, vf.byte_size, v.version
+        SELECT a.id, a.original_filename, a.location_id, vf.sha256, vf.byte_size, v.version
           FROM media_assets a
-          LEFT JOIN media_asset_metadata md ON md.media_asset_id = a.id AND md.tenant_id = a.tenant_id
+          LEFT JOIN ${await resolveMetadataTable(db)} md ON md.media_asset_id = a.id AND md.tenant_id = a.tenant_id
           LEFT JOIN media_versions v ON v.id = md.current_version_id AND v.media_asset_id = a.id
           LEFT JOIN media_version_files vf ON vf.version_id = v.id AND vf.tenant_id = a.tenant_id
          WHERE a.tenant_id = ?1
@@ -463,24 +552,45 @@ export async function createAdminMedia(
              OR (?3 IS NOT NULL AND a.original_filename = ?3 AND (?4 IS NULL OR a.location_id = ?4))
            )
          LIMIT 1
-      `).bind(scope, fileSha256 || null, filename || null, input.locationId || null).first();
+      `).bind(scope, fileSha256 || null, filename || null, finalLocationId).first();
 
       if (duplicateRow) {
-        return json(
-          {
-            error: "duplicate_detected",
-            message: "A matching media asset already exists in this tenant.",
-            existingAsset: {
-              id: duplicateRow.id,
-              mediaId: duplicateRow.id,
-              originalFilename: duplicateRow.original_filename,
-              sha256: duplicateRow.sha256,
-              byteSize: duplicateRow.byte_size,
-              version: duplicateRow.version,
+        let isAuthorizedForDuplicate = true;
+        if (duplicateRow.location_id && !(authorization instanceof Response)) {
+          const denial = await verifyLocationAuthorized(
+            authorization,
+            duplicateRow.location_id as string,
+            db,
+          );
+          if (denial) isAuthorizedForDuplicate = false;
+        }
+
+        if (isAuthorizedForDuplicate) {
+          return json(
+            {
+              error: "duplicate_detected",
+              message: "A matching media asset already exists in this tenant.",
+              existingAsset: {
+                id: duplicateRow.id,
+                mediaId: duplicateRow.id,
+                originalFilename: duplicateRow.original_filename,
+                sha256: duplicateRow.sha256,
+                byteSize: duplicateRow.byte_size,
+                version: duplicateRow.version,
+                locationId: duplicateRow.location_id,
+              },
             },
-          },
-          409,
-        );
+            409,
+          );
+        } else {
+          return json(
+            {
+              error: "duplicate_detected",
+              message: "A matching media asset already exists in this tenant.",
+            },
+            409,
+          );
+        }
       }
     }
   }
@@ -488,12 +598,12 @@ export async function createAdminMedia(
   const mediaId = input.mediaId?.trim() || `media-${crypto.randomUUID()}`;
   const version = 1;
   const versionId = `${mediaId}:v${version}`;
-  const actor = input.actor || (!(authorization instanceof Response) ? authorization.email : null);
+  const actor = !(authorization instanceof Response) ? authorization.email : null;
 
   try {
     const result = await createMediaAsset(db, {
       tenantId: scope,
-      locationId: input.locationId,
+      locationId: finalLocationId,
       kind: input.kind,
       mediaId,
       versionId,
@@ -582,7 +692,7 @@ export async function replaceAdminMediaVersion(
   }
 
   const versionId = `${mediaId}:v${nextVersion}`;
-  const actor = input.actor || (!(authorization instanceof Response) ? authorization.email : null);
+  const actor = !(authorization instanceof Response) ? authorization.email : null;
 
   try {
     const result = await replaceMediaVersion(db, {
@@ -638,7 +748,7 @@ export async function setAdminMediaPlacement(
 
   const input = parsed.data;
 
-  // Verify asset ownership
+  // Verify asset ownership and property authorization
   const asset = await db.prepare(
     "SELECT id, location_id FROM media_assets WHERE id = ?1 AND tenant_id = ?2",
   ).bind(mediaId, scope).first();
@@ -651,6 +761,41 @@ export async function setAdminMediaPlacement(
       db,
     );
     if (propertyDenial) return propertyDenial;
+  }
+
+  // Resolve target entity and verify target location authorization
+  const target = await resolveTargetLocation(db, scope, input.targetTable, input.targetId);
+  if (!target.exists) {
+    return json({ error: "target_not_found", message: "Target entity does not exist in this tenant" }, 404);
+  }
+
+  if (!(authorization instanceof Response)) {
+    if (target.locationId) {
+      const targetDenial = await verifyLocationAuthorized(authorization, target.locationId, db);
+      if (targetDenial) return targetDenial;
+    } else if (authorization.authorizedProperties !== "all") {
+      return json({ error: "target_forbidden", message: "Restricted administrators cannot modify tenant-wide targets" }, 403);
+    }
+  }
+
+  // Validate cross-property placement constraints
+  if (asset.location_id && target.locationId && asset.location_id !== target.locationId) {
+    return json(
+      {
+        error: "property_mismatch",
+        message: `Cannot place asset scoped to '${asset.location_id}' onto target belonging to '${target.locationId}'`,
+      },
+      400,
+    );
+  }
+  if (asset.location_id && !target.locationId) {
+    return json(
+      {
+        error: "property_mismatch",
+        message: `Cannot place property-scoped asset '${asset.location_id}' onto tenant-wide target`,
+      },
+      400,
+    );
   }
 
   // Look up existing placement or generate id
@@ -676,7 +821,7 @@ export async function setAdminMediaPlacement(
     displayOrder = (maxRow?.max_order ?? -1) + 1;
   }
 
-  const actor = input.actor || (!(authorization instanceof Response) ? authorization.email : null);
+  const actor = !(authorization instanceof Response) ? authorization.email : null;
 
   try {
     await setMediaPlacement(db, {
@@ -713,6 +858,21 @@ export async function retireAdminMedia(
   const db = getDb(ctx.env);
   if (!db) return json({ error: "D1 not configured" }, 503, "no-store");
 
+  // Verify asset ownership and property authorization
+  const asset = await db.prepare(
+    "SELECT id, location_id FROM media_assets WHERE id = ?1 AND tenant_id = ?2",
+  ).bind(mediaId, scope).first();
+  if (!asset) return json({ error: "media_asset_not_found" }, 404);
+
+  if (asset.location_id && !(authorization instanceof Response)) {
+    const propertyDenial = await verifyLocationAuthorized(
+      authorization,
+      asset.location_id as string,
+      db,
+    );
+    if (propertyDenial) return propertyDenial;
+  }
+
   const actor = !(authorization instanceof Response) ? authorization.email : null;
   let body: { note?: string; revisionId?: string } = {};
   try {
@@ -745,6 +905,21 @@ export async function linkAdminMediaAlias(
   const db = getDb(ctx.env);
   if (!db) return json({ error: "D1 not configured" }, 503, "no-store");
 
+  // Verify asset ownership and property authorization
+  const asset = await db.prepare(
+    "SELECT id, location_id FROM media_assets WHERE id = ?1 AND tenant_id = ?2",
+  ).bind(mediaId, scope).first();
+  if (!asset) return json({ error: "media_asset_not_found" }, 404);
+
+  if (asset.location_id && !(authorization instanceof Response)) {
+    const propertyDenial = await verifyLocationAuthorized(
+      authorization,
+      asset.location_id as string,
+      db,
+    );
+    if (propertyDenial) return propertyDenial;
+  }
+
   let body: unknown;
   try {
     body = await ctx.request.json();
@@ -759,7 +934,7 @@ export async function linkAdminMediaAlias(
 
   const input = parsed.data;
   const aliasId = input.id || `${mediaId}:${input.aliasType}`;
-  const actor = input.actor || (!(authorization instanceof Response) ? authorization.email : null);
+  const actor = !(authorization instanceof Response) ? authorization.email : null;
 
   try {
     await linkExistingMedia(db, {

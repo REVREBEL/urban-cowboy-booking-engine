@@ -76,7 +76,7 @@ test("panel is wired into the rooms dashboard route behind the session gate", ()
 test("admin client declares tenant-independent gallery helpers", () => {
   assert.match(api, /getAdminRooms<T>\(\): Promise<T\[\]>/);
   assert.match(api, /getRoomGallery<T>\(roomId: string\): Promise<T>/);
-  assert.match(api, /getAdminMedia<T>\(\): Promise<T\[\]>/);
+  assert.match(api, /getAdminMedia<T>\([\s\S]*?\): Promise<T\[\]>/);
   assert.match(api, /encodeURIComponent\(roomId\)/);
   assert.match(api, /\/api\/admin\/media/);
 });

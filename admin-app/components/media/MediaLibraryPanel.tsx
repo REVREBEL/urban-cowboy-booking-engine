@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import type { DashboardApi } from "../../../src/dashboard/api.ts";
 import { useDashboardResource } from "../../../src/dashboard/useDashboardResource.ts";
 import { EmptyPanel, ErrorPanel, LoadingPanel } from "../../../src/dashboard/states.tsx";
+import { useAdminProperty } from "../../lib/property-context.tsx";
 import { TableDefinitionHeader } from "../ui/schema-help.tsx";
 import { Button } from "../ui/button.tsx";
 import {
@@ -111,17 +112,19 @@ interface MediaAssetDetailResponse {
 }
 
 export function MediaLibraryPanel({ api }: { api: DashboardApi }) {
+  const { currentPropertyId } = useAdminProperty();
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedKind, setSelectedKind] = useState("all");
   const [selectedStatus, setSelectedStatus] = useState("all");
 
   const loadMedia = useCallback(async () => {
     const params: Record<string, string | number | undefined> = {};
+    if (currentPropertyId && currentPropertyId !== "all") params.location = currentPropertyId;
     if (selectedKind !== "all") params.kind = selectedKind;
     if (selectedStatus !== "all") params.status = selectedStatus;
     if (searchQuery.trim()) params.q = searchQuery.trim();
     return api.getAdminMedia<MediaAssetSummary>(params);
-  }, [api, selectedKind, selectedStatus, searchQuery]);
+  }, [api, currentPropertyId, selectedKind, selectedStatus, searchQuery]);
 
   const { data, loading, error, reload } = useDashboardResource(loadMedia);
 
@@ -219,6 +222,7 @@ export function MediaLibraryPanel({ api }: { api: DashboardApi }) {
     setCreateError(null);
     try {
       await api.createAdminMedia({
+        locationId: currentPropertyId && currentPropertyId !== "all" ? currentPropertyId : null,
         kind: createKind,
         originalFilename: createFilename.trim() || null,
         width: typeof createWidth === "number" ? createWidth : null,
@@ -738,6 +742,19 @@ export function MediaLibraryPanel({ api }: { api: DashboardApi }) {
           )}
 
           <div className="space-y-3 text-xs">
+            <label className="flex flex-col gap-1">
+              <span className="font-medium text-foreground">Media Kind</span>
+              <select
+                value={createKind}
+                onChange={(e) => setCreateKind(e.target.value as "image" | "video" | "document")}
+                className="rounded border border-border bg-background px-2.5 py-1.5 text-xs"
+              >
+                <option value="image">Image</option>
+                <option value="video">Video</option>
+                <option value="document">Document</option>
+              </select>
+            </label>
+
             <label className="flex flex-col gap-1">
               <span className="font-medium text-foreground">Original Filename</span>
               <input

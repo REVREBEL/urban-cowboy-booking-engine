@@ -1,0 +1,80 @@
+name: PR Comment Check
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+  pull-requests: read
+  issues: read
+
+jobs:
+  monitor-comments:
+    name: Check Comments (3m & 5m)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Wait 3 minutes after PR submission
+        run: |
+          echo "Waiting 3 minutes (180s) for automated reviewers and bots..."
+          sleep 180
+
+      - name: Inspect PR reviews and comments at 3 minutes
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          echo "=== Fetching Reviews and Comments at 3m ==="
+          REVIEWS=$(gh api "repos/${REPO}/pulls/${PR_NUMBER}/reviews" --jq '[.[] | {author: .user.login, state: .state, body: .body}]')
+          COMMENTS=$(gh api "repos/${REPO}/issues/${PR_NUMBER}/comments" --jq '[.[] | {author: .user.login, body: .body}]')
+          INLINE=$(gh api "repos/${REPO}/pulls/${PR_NUMBER}/comments" --jq '[.[] | {author: .user.login, path: .path, body: .body}]')
+
+          echo "### 3-Minute Post-Submission Check" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Reviews found: $(echo "$REVIEWS" | jq 'length')" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Issue comments found: $(echo "$COMMENTS" | jq 'length')" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Inline comments found: $(echo "$INLINE" | jq 'length')" >> "$GITHUB_STEP_SUMMARY"
+
+          echo "$REVIEWS" | jq -r '.[] | "Review by \(.author): \(.state)"' || true
+          echo "$COMMENTS" | jq -r '.[] | "Comment by \(.author): \(.body | split("\n")[0])"' || true
+
+      - name: Wait additional 2 minutes (5 minute mark)
+        run: |
+          echo "Waiting 2 additional minutes (120s) for final 5m review scan..."
+          sleep 120
+
+      - name: Inspect PR reviews and comments at 5 minutes
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          echo "=== Fetching Reviews and Comments at 5m ==="
+          REVIEWS=$(gh api "repos/${REPO}/pulls/${PR_NUMBER}/reviews" --jq '[.[] | {author: .user.login, state: .state, body: .body}]')
+          COMMENTS=$(gh api "repos/${REPO}/issues/${PR_NUMBER}/comments" --jq '[.[] | {author: .user.login, body: .body}]')
+          INLINE=$(gh api "repos/${REPO}/pulls/${PR_NUMBER}/comments" --jq '[.[] | {author: .user.login, path: .path, body: .body}]')
+
+          echo "### 5-Minute Post-Submission Summary" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Reviews: $(echo "$REVIEWS" | jq 'length')" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Comments: $(echo "$COMMENTS" | jq 'length')" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Inline review comments: $(echo "$INLINE" | jq 'length')" >> "$GITHUB_STEP_SUMMARY"
+
+          if [ "$(echo "$REVIEWS" | jq 'length')" -gt 0 ]; then
+            echo "" >> "$GITHUB_STEP_SUMMARY"
+            echo "#### Reviews" >> "$GITHUB_STEP_SUMMARY"
+            echo "$REVIEWS" | jq -r '.[] | "- **\(.author)** (\(.state)): \(.body | split("\n")[0])"' >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+          if [ "$(echo "$COMMENTS" | jq 'length')" -gt 0 ]; then
+            echo "" >> "$GITHUB_STEP_SUMMARY"
+            echo "#### Comments" >> "$GITHUB_STEP_SUMMARY"
+            echo "$COMMENTS" | jq -r '.[] | "- **\(.author)**: \(.body | split("\n")[0])"' >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+          if [ "$(echo "$INLINE" | jq 'length')" -gt 0 ]; then
+            echo "" >> "$GITHUB_STEP_SUMMARY"
+            echo "#### Inline Code Comments" >> "$GITHUB_STEP_SUMMARY"
+            echo "$INLINE" | jq -r '.[] | "- **\(.author)** on `\(.path)`: \(.body | split("\n")[0])"' >> "$GITHUB_STEP_SUMMARY"
+          fi

@@ -113,11 +113,32 @@ function legacyAssetIdentity(file: MediaFileInput | undefined, fallback: string)
   squarespaceAssetId: string;
   squarespaceUrl: string;
 } {
-  const publicId = file?.cloudinaryPublicId?.trim();
+  const rawId = file?.cloudinaryPublicId?.trim();
+  let squarespaceUrl: string;
+  if (rawId) {
+    if (rawId.startsWith("http://") || rawId.startsWith("https://")) {
+      squarespaceUrl = rawId;
+    } else {
+      const clean = rawId.replace(/^cloudinary:/, "").replace(/^\/+/, "");
+      squarespaceUrl = `https://res.cloudinary.com/urban-cowboy/image/upload/${clean}`;
+    }
+  } else if (fallback.startsWith("http://") || fallback.startsWith("https://")) {
+    squarespaceUrl = fallback;
+  } else {
+    const clean = fallback.replace(/^urn:media:/, "").replace(/^\/+/, "");
+    squarespaceUrl = `https://res.cloudinary.com/urban-cowboy/image/upload/${clean}`;
+  }
   return {
-    squarespaceAssetId: publicId || fallback,
-    squarespaceUrl: publicId ? `cloudinary:${publicId}` : `urn:media:${fallback}`,
+    squarespaceAssetId: rawId || fallback,
+    squarespaceUrl,
   };
+}
+
+async function resolveMetadataTable(db: D1Database): Promise<string> {
+  const row = await db.prepare(
+    "SELECT name FROM sqlite_master WHERE type IN ('table', 'view') AND name = 'media_assets_metadata'",
+  ).first();
+  return row ? "media_assets_metadata" : "media_asset_metadata";
 }
 
 async function assertOwned(db: D1Database, tenantId: string, mediaId: string): Promise<void> {
@@ -281,6 +302,7 @@ export async function createMediaAsset(
   const mediaId = required(input.mediaId, "mediaId");
   const versionId = versionIdentity(mediaId, input.version, input.versionId);
   const legacy = legacyAssetIdentity(input.file, versionId);
+  const mdTable = await resolveMetadataTable(db);
   const statements: D1PreparedStatement[] = [
     db.prepare(
       `INSERT INTO media_assets
@@ -298,9 +320,17 @@ export async function createMediaAsset(
       input.width ?? null, input.height ?? null, input.file,
     ),
     db.prepare(
-      `INSERT INTO media_asset_metadata
-         (media_asset_id, tenant_id, description, caption, tags, attribution, current_version_id)
-       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)`,
+      `INSERT INTO ${mdTable}
+         (media_asset_id, tenant_id, description, caption, tags, attribution, current_version_id, status)
+       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 'active')
+       ON CONFLICT (media_asset_id) DO UPDATE SET
+         description = excluded.description,
+         caption = excluded.caption,
+         tags = excluded.tags,
+         attribution = excluded.attribution,
+         current_version_id = excluded.current_version_id,
+         status = 'active',
+         updated_at = datetime('now')`,
     ).bind(
       mediaId, tenantId,
       input.metadata?.description ?? null,
@@ -360,11 +390,12 @@ export async function replaceMediaVersion(
   const versionId = versionIdentity(mediaId, input.version, input.versionId);
   await assertOwned(db, tenantId, mediaId);
 
+  const mdTable = await resolveMetadataTable(db);
   const current = await db.prepare(
     `SELECT MAX(v.version) AS latest, mmd.current_version_id AS current_version_id
        FROM media_versions v
        JOIN media_assets m ON m.id = v.media_asset_id
-       LEFT JOIN media_asset_metadata mmd
+       LEFT JOIN ${mdTable} mmd
          ON mmd.media_asset_id = v.media_asset_id AND mmd.tenant_id = m.tenant_id
       WHERE v.media_asset_id = ?1 AND m.tenant_id = ?2`,
   ).bind(mediaId, tenantId).first() as { latest: number; current_version_id: string | null } | null;
@@ -378,10 +409,13 @@ export async function replaceMediaVersion(
       input.width ?? null, input.height ?? null, input.file,
     ),
     db.prepare(
-      `UPDATE media_asset_metadata
-          SET current_version_id = ?1, updated_at = datetime('now')
-        WHERE media_asset_id = ?2 AND tenant_id = ?3`,
-    ).bind(versionId, mediaId, tenantId),
+      `INSERT INTO ${mdTable} (media_asset_id, tenant_id, current_version_id, status, created_at, updated_at)
+       VALUES (?1, ?2, ?3, 'active', datetime('now'), datetime('now'))
+       ON CONFLICT (media_asset_id) DO UPDATE SET
+         current_version_id = excluded.current_version_id,
+         status = 'active',
+         updated_at = datetime('now')`,
+    ).bind(mediaId, tenantId, versionId),
     auditStatement(
       db, input, "replace", tenantId, mediaId, current.current_version_id, versionId,
     ),
@@ -409,11 +443,14 @@ export async function retireMediaAsset(
   const tenantId = required(input.tenantId, "tenantId");
   const mediaId = required(input.mediaId, "mediaId");
   await assertOwned(db, tenantId, mediaId);
+  const mdTable = await resolveMetadataTable(db);
   await db.batch([
     db.prepare(
-      `UPDATE media_asset_metadata
-          SET status = 'retired', updated_at = datetime('now')
-        WHERE media_asset_id = ?1 AND tenant_id = ?2`,
+      `INSERT INTO ${mdTable} (media_asset_id, tenant_id, status, created_at, updated_at)
+       VALUES (?1, ?2, 'retired', datetime('now'), datetime('now'))
+       ON CONFLICT (media_asset_id) DO UPDATE SET
+         status = 'retired',
+         updated_at = datetime('now')`,
     ).bind(mediaId, tenantId),
     auditStatement(db, input, "retire", tenantId, mediaId, null, null),
   ]);
@@ -425,13 +462,14 @@ export async function getMediaAsset(
   tenantId: string,
   mediaId: string,
 ): Promise<MediaAssetView | null> {
+  const mdTable = await resolveMetadataTable(db);
   const row = await db.prepare(
     `SELECT m.id AS media_id, m.tenant_id, m.location_id, m.kind, m.original_filename,
             md.description, md.caption, md.tags, md.attribution, md.status,
             md.current_version_id, v.version, vf.cloudinary_public_id,
             vf.cloudinary_version, vf.sha256, vf.byte_size, vf.mime_type
        FROM media_assets m
-       LEFT JOIN media_asset_metadata md ON md.media_asset_id = m.id AND md.tenant_id = m.tenant_id
+       LEFT JOIN ${mdTable} md ON md.media_asset_id = m.id AND md.tenant_id = m.tenant_id
        LEFT JOIN media_versions v ON v.id = md.current_version_id
        LEFT JOIN media_version_files vf ON vf.version_id = v.id AND vf.tenant_id = m.tenant_id
       WHERE m.id = ?1 AND m.tenant_id = ?2`,

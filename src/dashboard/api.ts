@@ -13,12 +13,14 @@ export type DashboardModule = "events" | "add-ons" | "offers" | "upgrades";
 export class DashboardApiError extends Error {
   readonly status: number;
   readonly code: string | null;
+  readonly data: any;
 
-  constructor(message: string, status: number, code: string | null = null) {
+  constructor(message: string, status: number, code: string | null = null, data: any = null) {
     super(message);
     this.name = "DashboardApiError";
     this.status = status;
     this.code = code;
+    this.data = data;
   }
 }
 
@@ -118,9 +120,11 @@ export interface DashboardApi {
 function errorFrom(status: number, text: string): DashboardApiError {
   let code: string | null = null;
   let message = `Request failed with ${status}`;
+  let data: any = null;
   try {
     const body: unknown = JSON.parse(text);
     if (body && typeof body === "object") {
+      data = body;
       const record = body as { error?: unknown; message?: unknown };
       if (typeof record.error === "string") code = record.error;
       if (typeof record.message === "string") message = record.message;
@@ -129,7 +133,7 @@ function errorFrom(status: number, text: string): DashboardApiError {
   } catch {
     if (text.trim()) message = text.trim().slice(0, 300);
   }
-  return new DashboardApiError(message, status, code);
+  return new DashboardApiError(message, status, code, data);
 }
 
 export function createDashboardApi(options: DashboardApiOptions = {}): DashboardApi {
