@@ -580,6 +580,35 @@ test("concurrent archive requests produce exactly one content_archived audit eve
   db.close();
 });
 
+test("archive audit records each distinct publish/archive lifecycle", async () => {
+  const db = makeMigrationDb();
+  const { id, revisionId } = await create(db, {
+    kind: "amenity_content", slug: "amenity-a", payload: { shortName: "A" },
+  });
+
+  const firstPublish = await publishEditorItem(ctx(db, { revisionId }), id, allowAdmin);
+  assert.equal(firstPublish.status, 200);
+  const firstArchive = await archiveEditorItem(ctx(db, {}), id, allowAdmin);
+  assert.equal(firstArchive.status, 200);
+
+  // Re-publishing an archived item is supported; the next archive is a new
+  // lifecycle transition and must produce its own audit event.
+  const secondPublish = await publishEditorItem(ctx(db, { revisionId }), id, allowAdmin);
+  assert.equal(secondPublish.status, 200);
+  const secondArchive = await archiveEditorItem(ctx(db, {}), id, allowAdmin);
+  assert.equal(secondArchive.status, 200);
+
+  const events = db.prepare(
+    "SELECT metadata_json FROM audit_logs WHERE target_id=? AND action='content_archived' ORDER BY created_at, id",
+  ).all(id) as Array<{ metadata_json: string }>;
+  assert.equal(events.length, 2);
+  assert.deepEqual(events.map((event) => JSON.parse(event.metadata_json).fromStatus), [
+    "published", "published",
+  ]);
+  assert.equal(db.prepare("SELECT status FROM content_items WHERE id=?").get(id).status, "archived");
+  db.close();
+});
+
 test("archiving an unpublished draft leaves canonical amenity and guest snapshot unchanged", async () => {
   const db = makeMigrationDb();
   // Guest amenities snapshot currently serves the seeded active amenity-a.
