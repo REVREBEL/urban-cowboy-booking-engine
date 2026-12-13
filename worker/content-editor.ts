@@ -22,6 +22,7 @@ import {
   discardSchema,
   editorialEntityLinkSchema,
   publishSchema,
+  EDITOR_KIND_OWNER_COLUMN,
   rollbackSchema,
   roomAmenitiesPayloadSchema,
   roomGalleryPayloadSchema,
@@ -125,10 +126,26 @@ function typedPayloadError(kind: string, payload: unknown): string | null {
 }
 
 /** Routes a typed document to its canonical write-through and snapshot sets. */
-function writeThroughFor(db: D1Database, tenantId: string, kind: string, slug: string, payloadJson: string) {
+function writeThroughFor(
+  db: D1Database, tenantId: string, kind: string, targetId: string, payloadJson: string,
+) {
   return kind === ROOM_GALLERY_KIND
-    ? galleryWriteThrough(db, tenantId, slug, payloadJson)
-    : amenityWriteThrough(db, tenantId, kind, slug, payloadJson);
+    ? galleryWriteThrough(db, tenantId, targetId, payloadJson)
+    : amenityWriteThrough(db, tenantId, kind, targetId, payloadJson);
+}
+
+/** Resolve the canonical write-through target id from the entity link, falling
+ * back to the item slug when no link-based owner applies (e.g. kinds with no
+ * canonical write-through). The entity-link owner column is the canonical id
+ * used by the write-through helpers (amenity id, room type id). */
+function writeThroughTargetId(kind: string, slug: string, link: EditorialEntityLinkInput | null): string {
+  if (link) {
+    const col = EDITOR_KIND_OWNER_COLUMN[kind];
+    if (col && link[col as keyof EditorialEntityLinkInput]) {
+      return link[col as keyof EditorialEntityLinkInput] as string;
+    }
+  }
+  return slug;
 }
 
 function snapshotsFor(kind: string): ContentCollection[] {
@@ -333,6 +350,14 @@ export async function createEditorDraft(
   if (input.entityLink) {
     const ownerError = await assertOwnerInTenant(db, principal.tenantId, input.entityLink);
     if (ownerError) return json({ error: ownerError }, 400);
+    // The populated owner column must match the content kind's canonical owner.
+    const expected = EDITOR_KIND_OWNER_COLUMN[input.kind];
+    if (expected) {
+      const populated = Object.entries(input.entityLink).find(([, v]) => v != null && v !== "");
+      if (!populated || populated[0] !== expected) {
+        return json({ error: "kind_owner_mismatch" }, 400);
+      }
+    }
   }
   const duplicate = await db.prepare(
     "SELECT id FROM content_items WHERE tenant_id = ?1 AND kind = ?2 AND slug = ?3 AND location_id IS ?4",
@@ -500,8 +525,12 @@ export async function publishEditorItem(
   }
   const amenityError = typedPayloadError(item.kind, payload);
   if (amenityError) return json({ error: amenityError }, 400);
+  // Publish the canonical owner recorded in the entity link, not the slug, so a
+  // draft linked to a different amenity/room than its slug writes to the right entity.
+  const link = await getEntityLink(db, principal.tenantId, id);
+  const targetId = writeThroughTargetId(item.kind, item.slug, link ?? null);
   const writeThrough = await writeThroughFor(
-    db, principal.tenantId, item.kind, item.slug, revision.payload_json,
+    db, principal.tenantId, item.kind, targetId, revision.payload_json,
   );
   if ("error" in writeThrough) return json({ error: writeThrough.error }, writeThrough.status);
 
@@ -553,8 +582,10 @@ export async function rollbackEditorItem(
     "SELECT id, payload_json FROM content_revisions WHERE id = ?1 AND content_item_id = ?2",
   ).bind(input.revisionId, id).first() as { id: string; payload_json: string } | null;
   if (!revision) return json({ error: "revision_not_found" }, 404);
+  const link = await getEntityLink(db, principal.tenantId, id);
+  const targetId = writeThroughTargetId(item.kind, item.slug, link ?? null);
   const writeThrough = await writeThroughFor(
-    db, principal.tenantId, item.kind, item.slug, revision.payload_json,
+    db, principal.tenantId, item.kind, targetId, revision.payload_json,
   );
   if ("error" in writeThrough) return json({ error: writeThrough.error }, writeThrough.status);
 
@@ -652,14 +683,27 @@ export async function archiveEditorItem(
     return json({ id, status: "archived", snapshotRefreshed: refreshed, amenitySnapshotsRefreshed: amenityRefreshed }, 200);
   }
   const actor = principal.email || principal.sub || "unknown";
-  await db.batch([
-    db.prepare(
-      "UPDATE content_items SET status = 'archived', updated_at = datetime('now') WHERE id = ?1 AND tenant_id = ?2",
-    ).bind(id, principal.tenantId),
-    db.prepare(
-      "INSERT INTO audit_logs (id, tenant_id, actor, action, target_type, target_id, metadata_json) VALUES (?1, ?2, ?3, 'content_archived', 'content_item', ?4, ?5)",
-    ).bind(crypto.randomUUID(), principal.tenantId, actor, id, JSON.stringify({ kind: item.kind, slug: item.slug, fromStatus: item.status })),
-  ]);
+  // Only the request that actually flips the status records the audit event, so
+  // concurrent or repeated archives never append duplicate content_archived rows.
+  const update = db.prepare(
+    "UPDATE content_items SET status = 'archived', updated_at = datetime('now') WHERE id = ?1 AND tenant_id = ?2 AND status != 'archived'",
+  ).bind(id, principal.tenantId);
+  const [updateResult] = await db.batch([update]);
+  if ((updateResult as BatchChange).meta.changes !== 1) {
+    // Another request already archived it: recover idempotently by refreshing
+    // snapshots so a stale public snapshot cannot keep serving archived content.
+    const refreshed = await refreshPublishedSnapshot(db, ctx.env, principal.tenantId, item.location_id);
+    const amenityRefreshed = await refreshAmenitySnapshots(
+      db, principal.tenantId, snapshotsFor(item.kind),
+    );
+    return json({
+      id, status: "archived",
+      snapshotRefreshed: refreshed, amenitySnapshotsRefreshed: amenityRefreshed,
+    }, 200);
+  }
+  await db.prepare(
+    "INSERT INTO audit_logs (id, tenant_id, actor, action, target_type, target_id, metadata_json) VALUES (?1, ?2, ?3, 'content_archived', 'content_item', ?4, ?5)",
+  ).bind(crypto.randomUUID(), principal.tenantId, actor, id, JSON.stringify({ kind: item.kind, slug: item.slug, fromStatus: item.status }));
   // A previously-published item must drop out of public snapshots when archived.
   const refreshed = await refreshPublishedSnapshot(db, ctx.env, principal.tenantId, item.location_id);
   const amenityRefreshed = await refreshAmenitySnapshots(

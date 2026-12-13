@@ -164,14 +164,30 @@ function ctx(db: DatabaseSync, body?: unknown, failBatch = false): EditorCtx {
   };
 }
 
+function defaultEntityLink(kind: string): Record<string, unknown> {
+  switch (kind) {
+    case "policy": return { policyDefinitionId: "policy-a" };
+    case "amenity_content": return { amenityId: "amenity-a" };
+    case "room_amenities":
+    case "room_gallery": return { roomTypeId: "room-a" };
+    default: return { settingId: "setting-a" };
+  }
+}
+
 async function create(db: DatabaseSync, body: Record<string, unknown>) {
-  const res = await createEditorDraft(ctx(db, body), allowAdmin);
+  const payload = { entityLink: defaultEntityLink(body.kind as string), ...body };
+  const res = await createEditorDraft(ctx(db, payload), allowAdmin);
   assert.equal(res.status, 201);
   return res.json() as Promise<{ id: string; revisionId: string }>;
 }
 
 test("editorial_entity_links applies idempotently and enforces exactly one owner", () => {
   const db = makeDb();
+  // Apply the real migration file twice: it must be idempotent (IF NOT EXISTS).
+  db.exec(read("migrations/0009_editorial_entity_links.sql"));
+  db.exec(read("migrations/0009_editorial_entity_links.sql"));
+  assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);
+  assert.equal(db.prepare("PRAGMA integrity_check").get().integrity_check, "ok");
   db.exec("INSERT INTO content_items (id, tenant_id, kind, slug, status) VALUES ('item-1', 'urban-cowboy', 'amenity_content', 'item-1', 'draft')");
   // Zero owners is rejected.
   assert.throws(() => db.prepare("INSERT INTO editorial_entity_links (tenant_id, content_item_id, kind) VALUES (?, ?, ?)")
@@ -422,7 +438,7 @@ test("discard is atomic against concurrent publish and preserves audit trail", a
 
 test("archive retries snapshot refresh when already archived (idempotent recovery)", async () => {
   const db = makeMigrationDb();
-  const { id, revisionId } = await create(db, { kind: "policy", slug: "policy-archive", payload: { title: "v1" } });
+  const { id, revisionId } = await create(db, { kind: "amenity_content", slug: "amenity-a", payload: { shortName: "A" } });
   const pub = await publishEditorItem(ctx(db, { revisionId }), id, allowAdmin);
   assert.equal(pub.status, 200);
   const { getSnapshot } = await import("../worker/published-snapshots.ts");

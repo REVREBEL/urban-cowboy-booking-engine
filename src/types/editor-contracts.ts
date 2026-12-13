@@ -77,7 +77,24 @@ export const draftPayloadSchema = z.record(z.string(), z.unknown())
     catch { return false; }
   }, "payload too large or not JSON-serializable");
 
-/** Exactly one concrete entity owner per editor item (mirrors the D1 CHECK). */
+/** Owner column expected for each content kind, per the editorial_entity_links contract. */
+export const EDITOR_KIND_OWNER_COLUMN: Record<string, string> = {
+  amenity_content: "amenityId",
+  room_amenities: "roomTypeId",
+  room_gallery: "roomTypeId",
+  policy: "policyDefinitionId",
+  rate_card: "rateId",
+  add_on: "extraId",
+  event: "eventId",
+  upgrade: "upgradeId",
+  outlet: "outletId",
+  site_settings: "settingId",
+  instagram: "settingId",
+  offer: "settingId",
+};
+
+/** Exactly one concrete entity owner per editor item (mirrors the D1 CHECK).
+ * Empty strings are normalized to null so they never reach the database CHECK. */
 export const editorialEntityLinkSchema = z.object({
   groupLocationId: z.string().nullable().optional(),
   locationId: z.string().nullable().optional(),
@@ -96,10 +113,18 @@ export const editorialEntityLinkSchema = z.object({
   rateThemeId: z.string().nullable().optional(),
   settingId: z.string().nullable().optional(),
   copyId: z.string().nullable().optional(),
-}).refine(
-  (link) => Object.values(link).filter((value) => value != null && value !== "").length === 1,
-  "exactly one entity owner must be provided",
-);
+})
+  .transform((link): Record<string, string | null> => {
+    const out: Record<string, string | null> = {};
+    for (const [key, value] of Object.entries(link)) {
+      out[key] = value === "" || value == null ? null : (value as string);
+    }
+    return out;
+  })
+  .refine(
+    (link) => Object.values(link).filter((value) => value != null).length === 1,
+    "exactly one entity owner must be provided",
+  );
 export type EditorialEntityLinkInput = z.infer<typeof editorialEntityLinkSchema>;
 
 export const createDraftSchema = z.object({
@@ -109,7 +134,8 @@ export const createDraftSchema = z.object({
   groupName: z.string().trim().min(1).max(120).nullable().optional(),
   portalName: z.string().trim().min(1).max(200).nullable().optional(),
   payload: draftPayloadSchema,
-  entityLink: editorialEntityLinkSchema.nullable().optional(),
+  // Every draft must declare its concrete owning entity; no ownerless drafts.
+  entityLink: editorialEntityLinkSchema,
 });
 export type CreateDraftInput = z.infer<typeof createDraftSchema>;
 

@@ -150,6 +150,10 @@ function createFixtureDb() {
   db.prepare("INSERT INTO upgrades (id, tenant_id, location_id, name, status) VALUES (?1, ?2, ?3, ?4, 'published')")
     .run("up-other", OTHER_TENANT, "foreign-loc", "Other Upgrade");
 
+  // Seed a policy owned by the test tenant for entity-link ownership checks
+  db.prepare("INSERT INTO policies (id, tenant_id, type_id, name) VALUES (?1, ?2, ?3, ?4)")
+    .run("audit-test-policy", TENANT, "property", "Audit Verification Policy");
+
   // Seed content items
   db.prepare("INSERT INTO content_items (id, tenant_id, location_id, kind, slug, status) VALUES (?1, ?2, ?3, ?4, ?5, 'published')")
     .run("ci-uc-cat", TENANT, "catskills", "hero", "catskills-hero");
@@ -217,6 +221,9 @@ function createFixtureDb() {
     PORTFOLIO_ADMIN_EMAILS: "admin@example.com,viewer@example.com",
     DB: d1,
   };
+
+  // Editorial entity links (migration 0009) used by the content editor.
+  db.exec("CREATE TABLE IF NOT EXISTS editorial_entity_links (tenant_id TEXT NOT NULL, content_item_id TEXT NOT NULL, kind TEXT NOT NULL, group_location_id TEXT, location_id TEXT, building_id TEXT, room_type_id TEXT, room_type_group_id TEXT, amenity_id TEXT, policy_definition_id TEXT, activity_id TEXT, rate_id TEXT, extra_id TEXT, outlet_id TEXT, event_id TEXT, upgrade_id TEXT, icon_id TEXT, rate_theme_id TEXT, setting_id TEXT, copy_id TEXT, updated_at TEXT DEFAULT (datetime('now')), PRIMARY KEY (tenant_id, content_item_id), FOREIGN KEY (tenant_id) REFERENCES tenants(id), FOREIGN KEY (content_item_id) REFERENCES content_items(id) ON DELETE CASCADE)");
 
   return { db, env, queries, bindings };
 }
@@ -527,6 +534,7 @@ test("real production mutation writes audit actor and excludes all credentials a
         kind: "policy",
         slug: "audit-test-policy",
         locationId: "catskills",
+        entityLink: { policyDefinitionId: "audit-test-policy" },
         payload: { title: "Audit Verification Policy", testMarker: sentinelApiKey },
       }),
     });

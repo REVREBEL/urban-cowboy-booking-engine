@@ -79,6 +79,7 @@ function makeDb() {
   db.exec("ALTER TABLE amenities_features ADD COLUMN category_id TEXT");
   db.exec("CREATE TABLE amenity_feature_locations(tenant_id TEXT,amenities_features_id TEXT,location_id TEXT,enabled INTEGER DEFAULT 1)");
   db.exec("CREATE TABLE amenity_registry_assertions(valid INTEGER NOT NULL CHECK(valid=1)); CREATE TABLE amenity_registry_revision(id INTEGER PRIMARY KEY, revision INTEGER NOT NULL); INSERT INTO amenity_registry_revision VALUES(1,0)");
+  db.exec("CREATE TABLE IF NOT EXISTS editorial_entity_links (tenant_id TEXT NOT NULL, content_item_id TEXT NOT NULL, kind TEXT NOT NULL, group_location_id TEXT, location_id TEXT, building_id TEXT, room_type_id TEXT, room_type_group_id TEXT, amenity_id TEXT, policy_definition_id TEXT, activity_id TEXT, rate_id TEXT, extra_id TEXT, outlet_id TEXT, event_id TEXT, upgrade_id TEXT, icon_id TEXT, rate_theme_id TEXT, setting_id TEXT, copy_id TEXT, updated_at TEXT DEFAULT (datetime('now')), PRIMARY KEY (tenant_id, content_item_id), FOREIGN KEY (tenant_id) REFERENCES tenants(id), FOREIGN KEY (content_item_id) REFERENCES content_items(id) ON DELETE CASCADE)");
   db.exec(`
     UPDATE amenities_features SET category_id = 'rooms' WHERE id IN ('tub', 'speaker', 'other-amenity');
     INSERT INTO amenities_features (id, tenant_id, name, image_name, image_path, sort_order, short_name, short_description, long_description, active, is_global, category_id) VALUES
@@ -197,6 +198,7 @@ test("room assignment drafts do not change published rows until publish, and rol
   const body = {
     kind: "room_amenities", slug: "room-a",
     payload: { items: [{ amenityId: "speaker", displayOrder: 0, excluded: false }] },
+    entityLink: { roomTypeId: "room-a" },
   };
   const created = await jsonBody(await createEditorDraft(writeCtx(db, body), allowAdmin));
   assert.equal(created.status, "draft");
@@ -241,6 +243,7 @@ test("amenity content publish updates canonical editorial, icon and snapshot", a
       shortName: "Bath", shortDescription: "New short", longDescription: "New long",
       imagePath: "assets/icons/icons-simple/marshall_speaker.svg", imageName: null, active: false,
     },
+    entityLink: { amenityId: "tub" },
   }), allowAdmin));
   const pub = await jsonBody(await publishEditorItem(writeCtx(db, {}), created.id, allowAdmin));
   assert.equal(pub.status, "published");
@@ -268,6 +271,7 @@ test("invalid amenity documents and cross-tenant ids are rejected", async () => 
   const badIcon = await createEditorDraft(writeCtx(db, {
     kind: "amenity_content", slug: "tub",
     payload: { shortName: "Tub", shortDescription: null, longDescription: null, imagePath: "https://evil.test/x.svg", imageName: null, active: true },
+    entityLink: { amenityId: "tub" },
   }), allowAdmin);
   assert.equal(badIcon.status, 400);
 
@@ -277,12 +281,14 @@ test("invalid amenity documents and cross-tenant ids are rejected", async () => 
       { amenityId: "tub", displayOrder: 0, excluded: false },
       { amenityId: "tub", displayOrder: 1, excluded: false },
     ] },
+    entityLink: { roomTypeId: "room-a" },
   }), allowAdmin);
   assert.equal(duplicate.status, 400);
 
   const foreign = await createEditorDraft(writeCtx(db, {
     kind: "room_amenities", slug: "room-a",
     payload: { items: [{ amenityId: "other-amenity", displayOrder: 0, excluded: false }] },
+    entityLink: { roomTypeId: "room-a" },
   }), allowAdmin);
   assert.equal(foreign.status, 201);
   const published = await publishEditorItem(writeCtx(db, {}), (await jsonBody(foreign)).id, allowAdmin);
