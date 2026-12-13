@@ -325,7 +325,9 @@ function RoomAssignments({
     if (!target) return;
     const next = items.map((item) =>
       item.amenityId === target.amenityId ? { ...item, excluded: !item.excluded } : item);
-    change(next, target.excluded
+    // The feedback must describe the state just applied, not the previous one.
+    const nowExcluded = !target.excluded;
+    change(next, nowExcluded
       ? `Restricted ${nameFor(target.amenityId)} to photo tags.`
       : `${nameFor(target.amenityId)} is visible in the general list again.`);
   };
@@ -563,7 +565,14 @@ function RoomAssignments({
             Publish
           </Button>
         </div>
-        {room.data.revisions.length > 0 && (
+        {room.data.revisions.length > 0 && preserving && (
+          <p className="text-xs text-muted-foreground">
+            Rollback is unavailable while this room has preserved assignments from
+            other collections: it restores a complete historical revision and could
+            change those assignments.
+          </p>
+        )}
+        {room.data.revisions.length > 0 && !preserving && (
           <div className="flex flex-wrap items-end gap-3">
             <label className="flex flex-col gap-1 text-sm">
               Revision

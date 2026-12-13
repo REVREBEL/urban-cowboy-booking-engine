@@ -209,6 +209,16 @@ test("COW-143 admin browser: direct routes, responsive shell, focus trap and sco
         { amenityId: "feature-1", displayOrder: 1, excluded: false },
       ],
     );
+    // Regression (PR review): scoped rollback restores a complete historical
+    // revision, so it must stay unavailable while preserved assignments exist.
+    assert.equal(await page.getByRole("button", { name: "Roll back" }).count(), 0);
+    await page.getByText(/Rollback is unavailable while this room has preserved assignments/).waitFor();
+    // Regression (PR review): restrict/unrestrict feedback names the state
+    // just applied, not the previous one.
+    await page.getByRole("button", { name: "Restrict Fixture rooms" }).click();
+    await page.getByText(/Restricted Fixture rooms to photo tags\./).waitFor();
+    await page.getByRole("button", { name: "Unrestrict Fixture rooms" }).click();
+    await page.getByText(/Fixture rooms is visible in the general list again\./).waitFor();
     await page.getByRole("tab", { name: "Amenity content" }).click();
     await page.getByRole("button", { name: "Fixture rooms", exact: false }).waitFor();
     for (const name of ["property", "outlet", "location", "other", "unknown", "unclassified"]) assert.equal(await page.getByRole("button", { name: "Fixture " + name, exact: false }).count(), 0);

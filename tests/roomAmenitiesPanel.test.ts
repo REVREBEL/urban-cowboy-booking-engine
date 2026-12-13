@@ -101,9 +101,11 @@ test("COW-151 scoped collections reconcile mixed revisions instead of blocking t
   // The old blocking behavior is gone.
   assert.doesNotMatch(panel, /hasOutOfScopeAssignments/);
   assert.doesNotMatch(panel, /until COW-151/);
-  // Rollback is available in scoped collections: revisions are complete docs.
-  assert.doesNotMatch(panel, /rollback is unavailable in scoped collections/);
-  assert.match(panel, /\{room\.data\.revisions\.length > 0 && \(/);
+  // Rollback restores a complete historical revision, so it stays unavailable
+  // while preserved (out-of-scope) assignments exist; it is offered otherwise.
+  assert.match(panel, /room\.data\.revisions\.length > 0 && preserving/);
+  assert.match(panel, /room\.data\.revisions\.length > 0 && !preserving/);
+  assert.match(panel, /Rollback is unavailable while this room has preserved assignments/);
   // Save/publish still replace the complete revision.
   assert.match(panel, /const payload = \{ items \};/);
 });
