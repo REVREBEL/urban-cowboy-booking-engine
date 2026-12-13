@@ -10,6 +10,7 @@ import {
 import {
   engineOptionEnabled,
   engineOptionFlagsResponse,
+  engineOptionState,
   engineOptionValue,
   listEngineOptions,
   rateCardsRouteDecision,
@@ -377,6 +378,23 @@ test("disabling the flag preserves stored rate-card records", async () => {
   await saveEngineOption(ctx(db, { settingKey: CONFIGURABLE_RATE_CARDS_KEY, value: true }), allow);
   await saveEngineOption(ctx(db, { settingKey: CONFIGURABLE_RATE_CARDS_KEY, value: false }), allow);
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM rate_card_configuration").get()?.n, before);
+  db.close();
+});
+
+test("existing disabled configurable-rate-cards row selects disabled runtime", async () => {
+  const db = deployedDb();
+  // Migration 0003 seeds this row; disable it while retaining its true value.
+  db.prepare("UPDATE app_settings SET value='true', enabled=0 WHERE tenant_id=?1 AND setting_key='booking.configurable_rate_cards'")
+    .run(TENANT);
+  const state = await engineOptionState(d1(db), TENANT, CONFIGURABLE_RATE_CARDS_KEY);
+  assert.equal(state.rowPresent, true, "an existing row is not the same as no row");
+  assert.equal(state.enabled, false);
+  assert.equal(await rateCardsRuntimeState(d1(db), TENANT), "disabled");
+  assert.deepEqual(rateCardsRouteDecision("disabled"), { serveCards: false });
+  const flags = await engineOptionFlagsResponse({ TENANT_ID: TENANT, DB: d1(db) } as any);
+  assert.deepEqual(await flags.json(), {
+    rateCardsEnabled: false, rateCardsConfigured: true, rateCardsState: "disabled",
+  });
   db.close();
 });
 

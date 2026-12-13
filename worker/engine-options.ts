@@ -31,6 +31,8 @@ export interface EngineOptionResolved {
   source: ValueSource;
   configured: boolean;
   enabled: boolean;
+  /** Distinguishes an absent override row from an existing disabled one. */
+  rowPresent: boolean;
 }
 export interface EngineOptionView extends EngineOptionDefinition {
   tenant: EngineOptionResolved;
@@ -110,16 +112,16 @@ function resolve(
 ): EngineOptionResolved {
   // A disabled tenant setting gates the capability for every property.
   if (tenantRow && tenantRow.enabled !== 1) {
-    return { value: definition.defaultValue, source: "system", configured: false, enabled: false };
+    return { value: definition.defaultValue, source: "system", configured: false, enabled: false, rowPresent: true };
   }
   // Assignment-only rows on deployed D1 have no value; prefer a derived value row.
   if (propertyRow && propertyRow.value !== null && propertyRow.value !== undefined && propertyRow.enabled !== 0) {
-    return { value: parseValue(propertyRow.value, definition.defaultValue), source: "property", configured: true, enabled: true };
+    return { value: parseValue(propertyRow.value, definition.defaultValue), source: "property", configured: true, enabled: true, rowPresent: Boolean(tenantRow) };
   }
   if (tenantRow && tenantRow.value !== null && tenantRow.value !== undefined) {
-    return { value: parseValue(tenantRow.value, definition.defaultValue), source: "tenant", configured: true, enabled: true };
+    return { value: parseValue(tenantRow.value, definition.defaultValue), source: "tenant", configured: true, enabled: true, rowPresent: true };
   }
-  return { value: definition.defaultValue, source: "system", configured: false, enabled: true };
+  return { value: definition.defaultValue, source: "system", configured: false, enabled: true, rowPresent: Boolean(tenantRow) };
 }
 
 async function principalFor(ctx: EngineOptionsCtx, authorize: EngineOptionsAuthorize) {
@@ -306,7 +308,7 @@ export async function engineOptionState(
   locationId: string | null = null,
 ): Promise<EngineOptionResolved> {
   const definition = getEngineOptionDefinition(settingKey);
-  if (!definition) return { value: false, source: "system", configured: false, enabled: false };
+  if (!definition) return { value: false, source: "system", configured: false, enabled: false, rowPresent: false };
   const info = await schemaInfo(db);
   const tenantRow = await db.prepare("SELECT value,enabled FROM app_settings WHERE tenant_id=?1 AND setting_key=?2")
     .bind(tenantId, settingKey).first() as any | null;
@@ -374,8 +376,10 @@ export async function rateCardsRuntimeState(
   if (!db) return "unconfigured";
   try {
     const state = await engineOptionState(db, tenantId, CONFIGURABLE_RATE_CARDS_KEY);
+    // An existing disabled row is explicit Off, not an unset control.
+    if (!state.enabled) return "disabled";
     if (!state.configured) return "unconfigured";
-    return state.enabled && state.value === true ? "enabled" : "disabled";
+    return state.value === true ? "enabled" : "disabled";
   } catch (error) {
     console.warn("[engine-options] rate-cards runtime state failed", error);
     return "unconfigured";

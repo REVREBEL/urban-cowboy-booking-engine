@@ -118,18 +118,25 @@ export function EngineOptionsPanel({ api }: { api: DashboardApi }) {
         body,
       );
       const previous = resolvedState(entry, locationId);
-      setOverrides((current) => ({
-        ...current,
-        [key]: {
-          value: result.value,
-          source: result.source,
-          configured: true,
-          enabled: previous.enabled,
-        },
-      }));
+      const savedState: EngineOptionValueState = {
+        value: result.value,
+        source: result.source,
+        configured: true,
+        enabled: previous.enabled,
+      };
+      const nextStates: Record<string, EngineOptionValueState> = { [key]: savedState };
+      if (!locationId) {
+        // A tenant save changes every inheriting property. Keep explicit
+        // property overrides intact, but update the rest from the new tenant
+        // value so switching scope does not show the pre-save snapshot.
+        for (const [propertyId, propertyState] of Object.entries(entry.properties)) {
+          if (propertyState.source === "property") continue;
+          nextStates[stateKey(entry.settingKey, propertyId)] = savedState;
+        }
+      }
+      setOverrides((current) => ({ ...current, ...nextStates }));
       // COW-146 review: sidebar, landing count and direct-route guards reload
-      // on ENGINE_OPTIONS_CHANGE_EVENT, so a save here never leaves their
-      // flags stale (this panel keeps its local overlay and needs no reload).
+      // on ENGINE_OPTIONS_CHANGE_EVENT; this panel updates its own overlay.
       notifyEngineOptionsChanged();
     } catch (cause) {
       setActionError(cause instanceof Error ? cause.message : String(cause));
