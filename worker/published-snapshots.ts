@@ -79,7 +79,7 @@ export async function saveSnapshot(
   // (which could restore pre-archive content). A first insert has ?6 = NULL and
   // is always allowed; the conflict branch's WHERE then rejects any writer whose
   // observed pointer is no longer current.
-  await db.prepare(
+  const result = await db.prepare(
     "INSERT INTO snapshot_pointers (tenant_id, location_id, collection, current_version, previous_version) " +
     "VALUES (?1, ?2, ?3, ?4, ?5) " +
     "ON CONFLICT (tenant_id, location_id, collection) DO UPDATE SET " +
@@ -90,6 +90,13 @@ export async function saveSnapshot(
     pointer.currentVersion, pointer.previousVersion,
     before?.currentVersion ?? null,
   ).run();
+  // A zero-row result means the CAS lost: the pointer moved after this build
+  // observed it, so our version was NOT installed. Callers must rebuild against
+  // the latest source and retry rather than treat this as a successful refresh.
+  // (Test shims may omit meta.changes; production D1 always returns it.)
+  if ((result as { meta?: { changes?: number } } | undefined)?.meta?.changes === 0) {
+    throw new Error("snapshot_pointer_conflict");
+  }
   return pointer;
 }
 
@@ -107,6 +114,13 @@ export async function saveAmenitySnapshotBatch(
   entries: Array<{ collection: ContentCollection; built: BuiltSnapshot }>,
 ): Promise<void> {
   const statements = [db.prepare("INSERT INTO amenity_registry_assertions(valid) SELECT EXISTS(SELECT 1 FROM amenity_registry_revision WHERE id=1 AND revision=?1)").bind(revision)];
+  // Observe each pointer before the batch so the upsert below can CAS: a
+  // concurrent refresh that commits first must win, and this batch must report
+  // the conflict instead of silently leaving the other snapshot current.
+  const expected = new Map<ContentCollection, string | null>();
+  for (const { collection } of entries) {
+    expected.set(collection, (await getSnapshotPointer(db, scope, collection))?.currentVersion ?? null);
+  }
   for (const { collection, built } of entries) {
     const key = [scope.tenantId, loc(scope), collection, built.version] as const;
     statements.push(
@@ -117,11 +131,18 @@ export async function saveAmenitySnapshotBatch(
       db.prepare(`INSERT INTO snapshot_pointers(tenant_id,location_id,collection,current_version,previous_version) VALUES (?1,?2,?3,?4,NULL)
         ON CONFLICT(tenant_id,location_id,collection) DO UPDATE SET
           previous_version=CASE WHEN snapshot_pointers.current_version<>excluded.current_version THEN snapshot_pointers.current_version ELSE snapshot_pointers.previous_version END,
-          current_version=excluded.current_version,updated_at=datetime('now')`).bind(...key),
+          current_version=excluded.current_version,updated_at=datetime('now')
+        WHERE snapshot_pointers.current_version = ?5`).bind(...key, expected.get(collection) ?? null),
     );
   }
   statements.push(db.prepare("DELETE FROM amenity_registry_assertions"));
   await db.batch(statements);
+  // A WHERE-guarded upsert that lost the CAS changes zero rows without error;
+  // verify every pointer actually installed this batch's version.
+  for (const { collection, built } of entries) {
+    const pointer = await getSnapshotPointer(db, scope, collection);
+    if (pointer?.currentVersion !== built.version) throw new Error("snapshot_pointer_conflict");
+  }
 }
 
 export async function getSnapshot(

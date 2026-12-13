@@ -25,6 +25,8 @@ import {
   archiveSchema,
   editorialEntityLinkSchema,
 } from "../src/types/editor-contracts.ts";
+import { buildSnapshot, loadPublishedCollection } from "../worker/content-provider.ts";
+import { getSnapshot, getSnapshotPointer, saveSnapshot } from "../worker/published-snapshots.ts";
 
 const root = new URL("../", import.meta.url);
 const read = (path: string) => readFileSync(new URL(path, root), "utf8");
@@ -556,6 +558,168 @@ test("archive retries snapshot refresh when already archived (idempotent recover
   db.close();
 });
 
+
+
+test("concurrent archive requests produce exactly one content_archived audit event", async () => {
+  const db = makeMigrationDb();
+  const { id, revisionId } = await create(db, { kind: "amenity_content", slug: "amenity-a", payload: { shortName: "A" } });
+  const pub = await publishEditorItem(ctx(db, { revisionId }), id, allowAdmin);
+  assert.equal(pub.status, 200);
+
+  const [r1, r2] = await Promise.all([
+    archiveEditorItem(ctx(db, {}), id, allowAdmin),
+    archiveEditorItem(ctx(db, {}), id, allowAdmin),
+  ]);
+  assert.equal(r1.status, 200);
+  assert.equal(r2.status, 200);
+  assert.equal(
+    (db.prepare("SELECT COUNT(*) AS n FROM audit_logs WHERE target_id=? AND action='content_archived'").get(id) as any).n,
+    1,
+  );
+  assert.equal(db.prepare("SELECT status FROM content_items WHERE id=?").get(id).status, "archived");
+  db.close();
+});
+
+test("archiving an unpublished draft leaves canonical amenity and guest snapshot unchanged", async () => {
+  const db = makeMigrationDb();
+  // Guest amenities snapshot currently serves the seeded active amenity-a.
+  const preBuilt = await buildSnapshot("amenities", await loadPublishedCollection(d1(db), { tenantId: TENANT }, "amenities"));
+  await saveSnapshot(d1(db), { tenantId: TENANT }, "amenities", preBuilt);
+  assert.ok((JSON.parse(preBuilt.payloadJson).items as any[]).some((i: any) => i.id === "amenity-a"));
+
+  // A never-published draft linked to the live amenity-a.
+  const { id } = await create(db, { kind: "amenity_content", slug: "draft-a", payload: { shortName: "Draft A" } });
+  const res = await archiveEditorItem(ctx(db, {}), id, allowAdmin);
+  assert.equal(res.status, 200);
+  const body = await res.json() as any;
+  assert.equal(body.status, "archived");
+  assert.equal(body.snapshotRefreshed, true);
+  assert.equal(body.amenitySnapshotsRefreshed, true);
+
+  // Canonical record untouched: the draft never published, so nothing to deactivate.
+  assert.equal(db.prepare("SELECT active FROM amenities_features WHERE id='amenity-a'").get().active, 1);
+
+  // Guest snapshot is byte-identical: same content-addressed version still serves amenity-a.
+  const snap = await getSnapshot(d1(db), { tenantId: TENANT }, "amenities");
+  assert.ok(snap);
+  assert.equal(snap!.version, preBuilt.version);
+  assert.ok((JSON.parse(snap!.payloadJson).items as any[]).some((i: any) => i.id === "amenity-a"));
+  db.close();
+});
+
+test("archiving a published room_gallery removes its placements from the guest snapshot", async () => {
+  const db = makeMigrationDb();
+  db.exec(`
+    INSERT INTO room_types (id, tenant_id, location_id, mews_room_category_id, name, slug, sort_order) VALUES
+      ('room-a','${TENANT}','catskills','mews-a','Suite A','suite-a',1);
+    INSERT INTO media_assets
+      (id, tenant_id, location_id, kind, original_filename, squarespace_asset_id, squarespace_url, width, height) VALUES
+      ('media-1','${TENANT}','catskills','image','one.jpg','sq-1','https://cdn.example/one.jpg',1200,800);
+    INSERT INTO media_versions (id, media_asset_id, version, squarespace_asset_id, squarespace_url, width, height) VALUES
+      ('v-1','media-1',1,'sq-1','https://cdn.example/one.jpg',1200,800);
+    INSERT INTO media_asset_metadata (media_asset_id, tenant_id, current_version_id) VALUES
+      ('media-1','${TENANT}','v-1');
+    INSERT INTO media_placements
+      (id, tenant_id, media_asset_id, target_table, target_id, placement_type, display_order) VALUES
+      ('place-a','${TENANT}','media-1','room_types','room-a','room_gallery',1);
+  `);
+  const { id, revisionId } = await create(db, {
+    kind: "room_gallery", slug: "gallery-a",
+    payload: { items: [{ mediaAssetId: "media-1", displayOrder: 1 }] },
+  });
+  const pub = await publishEditorItem(ctx(db, { revisionId }), id, allowAdmin);
+  assert.equal(pub.status, 200);
+
+  const roomItems = (payloadJson: string, roomId: string) => {
+    const items = JSON.parse(payloadJson).items as any[];
+    return items.find((i: any) => i.id === roomId)?.payload?.items ?? [];
+  };
+  let snap = await getSnapshot(d1(db), { tenantId: TENANT }, "roomGallery");
+  assert.ok(snap);
+  assert.ok(roomItems(snap!.payloadJson, "room-a").some((i: any) => i.mediaAssetId === "media-1"));
+
+  const res = await archiveEditorItem(ctx(db, {}), id, allowAdmin);
+  assert.equal(res.status, 200);
+  const body = await res.json() as any;
+  assert.equal(body.status, "archived");
+  assert.equal(body.snapshotRefreshed, true);
+  assert.equal(body.amenitySnapshotsRefreshed, true);
+
+  // Canonical placements are excluded and the guest snapshot no longer serves them.
+  assert.equal(db.prepare("SELECT excluded FROM media_placement_flags WHERE placement_id='place-a'").get().excluded, 1);
+  snap = await getSnapshot(d1(db), { tenantId: TENANT }, "roomGallery");
+  assert.ok(snap);
+  assert.equal(roomItems(snap!.payloadJson, "room-a").some((i: any) => i.mediaAssetId === "media-1"), false);
+  db.close();
+});
+
+test("stale refresh winning the pointer CAS does not block the archive refresh (rebuild retry)", async () => {
+  const db = makeMigrationDb();
+  const { id, revisionId } = await create(db, { kind: "amenity_content", slug: "amenity-a", payload: { shortName: "A" } });
+  const pub = await publishEditorItem(ctx(db, { revisionId }), id, allowAdmin);
+  assert.equal(pub.status, 200);
+  const publishedPointer = await getSnapshotPointer(d1(db), { tenantId: TENANT }, "contentItems");
+  assert.ok(publishedPointer);
+
+  // A stale in-flight refresh built from pre-archive source.
+  const staleBuilt = await buildSnapshot("contentItems", [
+    { id, collection: "contentItems", payload: { slug: "amenity-a", name: "stale" } },
+  ]);
+
+  // Interpose on the archive refresh's first pointer read: capture the pointer
+  // the archive observed, then let the stale refresh win the CAS, then return
+  // the captured (now stale) pointer so the archive's CAS must fail and retry.
+  const base = d1(db);
+  let armed = false;
+  let fired = false;
+  const api: any = {
+    prepare(sql: string) {
+      const stmt = base.prepare(sql);
+      if (sql.includes("FROM snapshot_pointers")) {
+        const origFirst = stmt.first.bind(stmt);
+        stmt.first = async () => {
+          const result = await origFirst();
+          if (armed && !fired) {
+            fired = true;
+            await saveSnapshot(base, { tenantId: TENANT }, "contentItems", staleBuilt);
+          }
+          return result;
+        };
+      }
+      return stmt;
+    },
+    batch: (statements: unknown) => base.batch(statements),
+  };
+  const archiveCtx: EditorCtx = {
+    request: new Request("https://example.test/api/content/editor/items", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({}),
+    }),
+    env: { DB: api } as any,
+    waitUntil: () => {},
+  };
+
+  armed = true;
+  const res = await archiveEditorItem(archiveCtx, id, allowAdmin);
+  assert.equal(res.status, 200);
+  const body = await res.json() as any;
+  assert.equal(body.status, "archived");
+  assert.equal(body.snapshotRefreshed, true);
+  assert.equal(fired, true, "interleaving must have fired");
+
+  // The retry rebuilt against post-archive source and installed its snapshot:
+  // the pointer is neither the stale version nor the pre-archive version, and
+  // the guest contentItems snapshot no longer contains the archived item.
+  const pointer = await getSnapshotPointer(d1(db), { tenantId: TENANT }, "contentItems");
+  assert.ok(pointer);
+  assert.notEqual(pointer!.currentVersion, staleBuilt.version);
+  assert.notEqual(pointer!.currentVersion, publishedPointer!.currentVersion);
+  const snap = await getSnapshot(d1(db), { tenantId: TENANT }, "contentItems");
+  assert.ok(snap);
+  assert.equal((JSON.parse(snap!.payloadJson).items as any[]).some((i: any) => i.id === id), false);
+  db.close();
+});
 
 test("entityLink is required: omitted entityLink is rejected", async () => {
   const db = makeDb();

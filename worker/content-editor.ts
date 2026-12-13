@@ -205,8 +205,21 @@ async function refreshPublishedSnapshot(
       ? [{ tenantId }, { tenantId, locationId }]
       : [{ tenantId }];
     for (const scope of scopes) {
-      const records = await loadPublishedCollection(db, scope, "contentItems");
-      await saveSnapshot(db, scope, "contentItems", await buildSnapshot("contentItems", records));
+      // A snapshot_pointer_conflict means a concurrent refresh won the CAS
+      // after this build loaded its source. Rebuild against the latest source
+      // and retry so the refresh ultimately installs current data (e.g. the
+      // archived item stays out) instead of reporting success on a stale build.
+      let installed = false;
+      for (let attempt = 0; attempt < 3 && !installed; attempt += 1) {
+        try {
+          const records = await loadPublishedCollection(db, scope, "contentItems");
+          await saveSnapshot(db, scope, "contentItems", await buildSnapshot("contentItems", records));
+          installed = true;
+        } catch (err) {
+          if (!(err instanceof Error) || err.message !== "snapshot_pointer_conflict") throw err;
+        }
+      }
+      if (!installed) return false;
     }
     return true;
   } catch (err) {
@@ -676,7 +689,15 @@ export async function archiveEditorItem(
   }
   const link = await getEntityLink(db, principal.tenantId, id);
   const canonicalId = writeThroughTargetId(item.kind, item.slug, link ?? null);
-  const deactivation = archiveWriteThroughStatements(db, item.kind, principal.tenantId, canonicalId);
+  // Only an item that had actually been published can have canonical
+  // write-through data that is guest-visible. Archiving a never-published
+  // draft must not deactivate live canonical records owned by other content.
+  // current_revision_id is set only by publish/rollback, and survives archive,
+  // so the already-archived recovery path keeps the same distinction.
+  const wasPublished = item.current_revision_id != null;
+  const deactivation = wasPublished
+    ? archiveWriteThroughStatements(db, item.kind, principal.tenantId, canonicalId)
+    : [];
 
   if (item.status === "archived") {
     // Idempotent recovery: a previous archive may have committed but failed to
@@ -698,8 +719,12 @@ export async function archiveEditorItem(
       "UPDATE content_items SET status = 'archived', updated_at = datetime('now') WHERE id = ?1 AND tenant_id = ?2 AND status != 'archived'",
     ).bind(id, principal.tenantId),
     ...deactivation,
+    // Guarded so a concurrent archive that loses the status transition does
+    // not append a duplicate audit event in the same atomic batch.
     db.prepare(
-      "INSERT INTO audit_logs (id, tenant_id, actor, action, target_type, target_id, metadata_json) VALUES (?1, ?2, ?3, 'content_archived', 'content_item', ?4, ?5)",
+      "INSERT INTO audit_logs (id, tenant_id, actor, action, target_type, target_id, metadata_json) " +
+      "SELECT ?1, ?2, ?3, 'content_archived', 'content_item', ?4, ?5 " +
+      "WHERE NOT EXISTS (SELECT 1 FROM audit_logs WHERE tenant_id = ?2 AND target_id = ?4 AND action = 'content_archived')",
     ).bind(crypto.randomUUID(), principal.tenantId, actor, id, JSON.stringify({ kind: item.kind, slug: item.slug, fromStatus: item.status })),
   ];
   const results = await db.batch(statements);
