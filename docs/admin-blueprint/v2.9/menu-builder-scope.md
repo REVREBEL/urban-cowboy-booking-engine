@@ -27,11 +27,11 @@ The sibling page Outlets (COW-161) owns dining spaces, cocktail lounges and oper
 | v12 candidate (successor) | 0 of 106 | [v12 DDL](../../generated/schema-coverage-20261202/m4-owner-feedback-v12/target-schema.sql) — zero `menu` matches |
 | Live migrations 0001–0008 | 0 | `migrations/*.sql` — zero `menu` matches |
 | Legacy Webflow CMS | collection exists, 0 rows | `Menu Items` (`6abc8145eb90b8f4d6d650f4`) is configured in the portal; the 2026-11-15 export is empty; the [source audit](../../source-system-audit.md) records "Empty collection" and explicitly excludes it from migration (§6.4) |
-| Booking Worker / admin API | none | No menu routes, queries or persistence anywhere in `worker/` or `admin-app/` beyond the read-only nav entry |
+| Booking Worker / admin API | none | No menu-specific data routes, queries or persistence in `worker/` or `admin-app/`. The generic admin `[section]` route serves `/menu-builder` as a read-only blueprint spec view only (no delivered panel, no tables) |
 
 The observed source field surface for `menuItems` is `id`, `name`, `slug` plus Webflow publication metadata (`isDraft`, `isArchived`, `lastPublished`, …) — no pricing, modifier, dietary or availability field was ever exported ([CMS field mapping](../../generated/cms-field-mapping.json), `sourceCollection: "menuItems"`).
 
-Admin runtime state is consistent with deferral: route capability `read` ([routes.ts](../../../admin-app/lib/routes.ts)), a read-only blueprint spec view with no delivered route, and [adminBlueprint.test.ts](../../../tests/adminBlueprint.test.ts) enforces that Menu Builder is the one classified page with zero tables.
+Admin runtime state is read-only: route capability `read` ([routes.ts](../../../admin-app/lib/routes.ts)), the generic `[section]` route renders the shared blueprint spec view (`BlueprintSectionView`) with generated specification records, and [adminBlueprint.test.ts](../../../tests/adminBlueprint.test.ts) enforces that Menu Builder is the one classified page with zero tables. Presentation gap: the spec view's inspection dialog shows a generic "Schema Reconciled / UI Delivery Pending" status ([blueprint-section-view.tsx](../../../admin-app/components/admin-shell/blueprint-section-view.tsx)) even though Menu Builder has no schema and its persistence is deferred, so the placeholder does not yet state the deferral explicitly. Changing that shared view affects every blueprint page and is out of scope for this documentation-only issue; it is recorded as follow-up Q6.
 
 ## 4. Decision — explicit deferral (D09)
 
@@ -45,7 +45,7 @@ Consequences, all in force:
 
 1. No menu persistence, DDL, API or guest behavior ships from this issue.
 2. Generic `content_items` / `content_sections` must not be used to fabricate menu pricing, modifiers, availability or ordering.
-3. The Menu Builder placeholder stays read-only/disabled with clear status (current read-only state verified in §3).
+3. The Menu Builder placeholder stays read-only/disabled with clear status; the current read-only state is verified in §3, including the presentation gap recorded there (the generic spec view does not yet state the deferral — follow-up Q6).
 4. Any future menu work requires a separately approved menu model and rollout scope.
 
 ## 5. Acceptance mapping
@@ -67,11 +67,11 @@ If the owner commissions a menu model later, the blueprint intent implies these 
 
 Alternatives considered:
 
-1. **Dedicated menu tables** (menus, menu items, and their lookups) — the only option compatible with D09's fabrication ban; it would need the full D01 path (forward migration numbering after approval, rehearsal, cutover gates).
-2. **Reuse `content_items` / `content_sections`** — rejected by D09.
+1. **Dedicated menu tables** (menus, menu items, and their lookups) — the most complete option and fully compatible with D09; it would need the full D01 path (forward migration numbering after approval, rehearsal, cutover gates).
+2. **Reuse `content_items` / `content_sections` for display-only editorial menus** — D09 prohibits using generic content sections to fabricate menu pricing, modifiers, availability or ordering; it does not decide whether display-only editorial menus may otherwise use generic content storage. That narrower option remains an unresolved design question for the future menu-model approval (Q1), not a rejected one.
 3. **Import from the legacy Webflow `menuItems` collection** — blocked: the source collection is empty (0 rows) and its observed field surface (name/slug only) cannot express the intended functionality.
 
-Confidence: high that no menu schema exists anywhere (verified across all five surfaces above); high that deferral is the approved decision (owner-approved register). The candidate areas are inference from blueprint intent, not owner commitments.
+Confidence: high that no menu schema exists anywhere (verified across all six surfaces above); high that deferral is the approved decision (owner-approved register). The candidate areas are inference from blueprint intent, not owner commitments.
 
 ## 7. Gates to un-defer
 
@@ -88,6 +88,7 @@ Confidence: high that no menu schema exists anywhere (verified across all five s
 - Q3. Are dietary tags, allergens and seasonal windows in the first scope?
 - Q4. Retire the empty legacy Webflow `Menu Items` collection, or keep it for a future import?
 - Q5. COW-163–166 are linked as blocked by COW-162; confirm they are gated on this decision record only, not on a menu model.
+- Q6. Should the shared blueprint spec view's placeholder presentation be corrected so deferred pages (Menu Builder first) state their deferral instead of the generic "Schema Reconciled / UI Delivery Pending" status? This changes a component shared by all blueprint pages and needs its own scope and approval.
 
 ## 9. What this decision does not do
 
