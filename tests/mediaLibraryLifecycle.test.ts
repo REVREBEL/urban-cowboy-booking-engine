@@ -1284,9 +1284,10 @@ test("concurrent placement allocation assigns distinct display orders", async ()
     1,
   );
 
-  const orders = db.prepare(
+  const orderRows = await db.prepare(
     "SELECT display_order FROM media_placements WHERE target_id = 'room-lodge-suite' ORDER BY display_order",
-  ).all().map((row: any) => row.display_order);
+  ).all();
+  const orders = orderRows.results.map((row: any) => row.display_order);
   assert.deepEqual(orders, [0, 1, 2]);
 });
 
