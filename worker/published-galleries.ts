@@ -119,7 +119,16 @@ export async function refreshPublishedGalleryUrls(
   if (!changed) return { refreshed: false, version: snapshot.version };
 
   const built = await buildSnapshot("roomGallery", records);
-  await saveSnapshot(db, { tenantId }, "roomGallery", built);
+  try {
+    // The snapshot read above is the observed pointer: if a newer snapshot
+    // was installed since, the CAS fails and the newer one stays current.
+    await saveSnapshot(db, { tenantId }, "roomGallery", built, snapshot.version);
+  } catch (err) {
+    if (err instanceof Error && err.message === "snapshot_pointer_conflict") {
+      return { refreshed: false, version: snapshot.version };
+    }
+    throw err;
+  }
   return { refreshed: true, version: built.version };
 }
 

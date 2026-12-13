@@ -49,6 +49,12 @@ export async function saveSnapshot(
   scope: TenantScope,
   collection: ContentCollection,
   built: BuiltSnapshot,
+  // Version observed BEFORE the caller loaded its source. When provided, the
+  // pointer CAS binds this expectation instead of a fresh read: a writer whose
+  // source predates a concurrent archive/publish then fails the CAS (zero-row
+  // update -> snapshot_pointer_conflict) instead of repainting newer content
+  // with its stale payload. Omit only when the payload was not source-derived.
+  expectedCurrentVersion?: string | null,
 ): Promise<SnapshotPointer> {
   const before = await getSnapshotPointer(db, scope, collection);
   // Content-addressed versions are immutable: insert once, then verify that a
@@ -73,12 +79,16 @@ export async function saveSnapshot(
       ? before.currentVersion
       : before?.previousVersion ?? null,
   };
-  // Compare-and-swap: only repoint if the current version is still the one this
-  // build observed. A concurrent refresh that committed after our source load
-  // must win; a stale build finishing last must not move the pointer backwards
-  // (which could restore pre-archive content). A first insert has ?6 = NULL and
-  // is always allowed; the conflict branch's WHERE then rejects any writer whose
-  // observed pointer is no longer current.
+  // Compare-and-swap: only repoint if the current version is still the expected
+  // one (observed before source load when the caller provides it). A concurrent
+  // refresh that committed after our source load must win; a stale build
+  // finishing last must not move the pointer backwards (which could restore
+  // pre-archive content). A first insert has ?6 = NULL and is always allowed;
+  // the conflict branch's WHERE then rejects any writer whose expectation is
+  // no longer current.
+  const expected = expectedCurrentVersion === undefined
+    ? (before?.currentVersion ?? null)
+    : expectedCurrentVersion;
   const result = await db.prepare(
     "INSERT INTO snapshot_pointers (tenant_id, location_id, collection, current_version, previous_version) " +
     "VALUES (?1, ?2, ?3, ?4, ?5) " +
@@ -88,7 +98,7 @@ export async function saveSnapshot(
   ).bind(
     scope.tenantId, loc(scope), collection,
     pointer.currentVersion, pointer.previousVersion,
-    before?.currentVersion ?? null,
+    expected,
   ).run();
   // A zero-row result means the CAS lost: the pointer moved after this build
   // observed it, so our version was NOT installed. Callers must rebuild against
@@ -112,14 +122,20 @@ export async function amenitySnapshotRevision(db: D1Database): Promise<number> {
 export async function saveAmenitySnapshotBatch(
   db: D1Database, scope: TenantScope, revision: number,
   entries: Array<{ collection: ContentCollection; built: BuiltSnapshot }>,
+  // Pointer versions observed BEFORE the caller loaded source data; when
+  // provided they are the CAS expectations (see saveSnapshot). Omit only for
+  // non-source-derived payloads.
+  expectedVersions?: ReadonlyMap<ContentCollection, string | null>,
 ): Promise<void> {
   const statements = [db.prepare("INSERT INTO amenity_registry_assertions(valid) SELECT EXISTS(SELECT 1 FROM amenity_registry_revision WHERE id=1 AND revision=?1)").bind(revision)];
   // Observe each pointer before the batch so the upsert below can CAS: a
   // concurrent refresh that commits first must win, and this batch must report
   // the conflict instead of silently leaving the other snapshot current.
-  const expected = new Map<ContentCollection, string | null>();
+  const expected = new Map<ContentCollection, string | null>(expectedVersions ?? []);
   for (const { collection } of entries) {
-    expected.set(collection, (await getSnapshotPointer(db, scope, collection))?.currentVersion ?? null);
+    if (!expected.has(collection)) {
+      expected.set(collection, (await getSnapshotPointer(db, scope, collection))?.currentVersion ?? null);
+    }
   }
   for (const { collection, built } of entries) {
     const key = [scope.tenantId, loc(scope), collection, built.version] as const;

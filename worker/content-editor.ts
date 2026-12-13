@@ -9,7 +9,7 @@
 import type { Env } from "./mews/_lib.ts";
 import { authorizePortfolioRequest, authorizePortfolioFilteredRequest, requestedProperty, isPropertyAuthorized, verifyLocationAuthorized, type Principal } from "./auth.ts";
 import { buildSnapshot, loadPublishedCollection, type ContentCollection } from "./content-provider.ts";
-import { saveSnapshot } from "./published-snapshots.ts";
+import { getSnapshotPointer, saveSnapshot } from "./published-snapshots.ts";
 import { parseSiteSettings, SITE_SETTINGS_KIND } from "../src/types/site-settings.ts";
 import {
   AMENITY_CONTENT_KIND,
@@ -212,8 +212,12 @@ async function refreshPublishedSnapshot(
       let installed = false;
       for (let attempt = 0; attempt < 3 && !installed; attempt += 1) {
         try {
+          // Observe the pointer BEFORE loading source: if a concurrent
+          // archive/publish commits first, the CAS fails and we rebuild
+          // against the newest source instead of overwriting it.
+          const expected = (await getSnapshotPointer(db, scope, "contentItems"))?.currentVersion ?? null;
           const records = await loadPublishedCollection(db, scope, "contentItems");
-          await saveSnapshot(db, scope, "contentItems", await buildSnapshot("contentItems", records));
+          await saveSnapshot(db, scope, "contentItems", await buildSnapshot("contentItems", records), expected);
           installed = true;
         } catch (err) {
           if (!(err instanceof Error) || err.message !== "snapshot_pointer_conflict") throw err;

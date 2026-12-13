@@ -721,6 +721,40 @@ test("stale refresh winning the pointer CAS does not block the archive refresh (
   db.close();
 });
 
+test("a refresh that loaded before an archive commits cannot overwrite the archive snapshot", async () => {
+  const db = makeMigrationDb();
+  const { id, revisionId } = await create(db, { kind: "amenity_content", slug: "amenity-a", payload: { shortName: "A" } });
+  const pub = await publishEditorItem(ctx(db, { revisionId }), id, allowAdmin);
+  assert.equal(pub.status, 200);
+
+  // Stale refresher: observes the pointer and loads/builds pre-archive source.
+  const expectedBeforeArchive = (await getSnapshotPointer(d1(db), { tenantId: TENANT }, "contentItems"))?.currentVersion ?? null;
+  assert.ok(expectedBeforeArchive);
+  const staleBuilt = await buildSnapshot("contentItems", [
+    { id, collection: "contentItems", payload: { slug: "amenity-a", name: "stale pre-archive" } },
+  ]);
+
+  // Archive commits first and installs the post-archive snapshot.
+  const arch = await archiveEditorItem(ctx(db, {}), id, allowAdmin);
+  assert.equal(arch.status, 200);
+  const archivePointer = await getSnapshotPointer(d1(db), { tenantId: TENANT }, "contentItems");
+  assert.ok(archivePointer);
+  assert.notEqual(archivePointer!.currentVersion, expectedBeforeArchive);
+
+  // The stale refresh now tries to commit with its pre-load expectation: the
+  // CAS must reject it instead of restoring the archived item.
+  await assert.rejects(
+    () => saveSnapshot(d1(db), { tenantId: TENANT }, "contentItems", staleBuilt, expectedBeforeArchive),
+    /snapshot_pointer_conflict/,
+  );
+  const after = await getSnapshotPointer(d1(db), { tenantId: TENANT }, "contentItems");
+  assert.equal(after!.currentVersion, archivePointer!.currentVersion);
+  const snap = await getSnapshot(d1(db), { tenantId: TENANT }, "contentItems");
+  assert.ok(snap);
+  assert.equal((JSON.parse(snap!.payloadJson).items as any[]).some((i: any) => i.id === id), false);
+  db.close();
+});
+
 test("entityLink is required: omitted entityLink is rejected", async () => {
   const db = makeDb();
   const noLink = await createEditorDraft(ctx(db, {

@@ -20,7 +20,7 @@ import {
   loadPublishedCollection,
   type ContentCollection,
 } from "./content-provider.ts";
-import { amenitySnapshotRevision, saveAmenitySnapshotBatch, saveSnapshot } from "./published-snapshots.ts";
+import { amenitySnapshotRevision, getSnapshotPointer, saveAmenitySnapshotBatch, saveSnapshot } from "./published-snapshots.ts";
 
 export type WriteThroughResult =
   | { statements: D1PreparedStatement[] }
@@ -137,17 +137,29 @@ export async function refreshAmenitySnapshots(
   for (let attempt = 0; attempt < 3; attempt += 1) {
     try {
       const scope = { tenantId };
+      // Observe pointers BEFORE loading any source, so a concurrent
+      // archive/publish committing first fails our CAS and triggers a
+      // rebuild retry rather than being overwritten by stale data.
+      const expected = new Map<ContentCollection, string | null>();
+      for (const collection of collections) {
+        expected.set(collection, (await getSnapshotPointer(db, scope, collection))?.currentVersion ?? null);
+      }
       if (collections.some(collection => collection === "amenities" || collection === "roomAmenities")) {
+        for (const collection of ["amenities", "roomAmenities"] as const) {
+          if (!expected.has(collection)) {
+            expected.set(collection, (await getSnapshotPointer(db, scope, collection))?.currentVersion ?? null);
+          }
+        }
         const revision = await amenitySnapshotRevision(db);
         const entries = await Promise.all((["amenities", "roomAmenities"] as const).map(async collection => ({
           collection, built: await buildSnapshot(collection, await loadPublishedCollection(db, scope, collection)),
         })));
-        await saveAmenitySnapshotBatch(db, scope, revision, entries);
+        await saveAmenitySnapshotBatch(db, scope, revision, entries, expected);
       }
       for (const collection of collections) {
         if (collection === "amenities" || collection === "roomAmenities") continue;
         const records = await loadPublishedCollection(db, scope, collection);
-        await saveSnapshot(db, scope, collection, await buildSnapshot(collection, records));
+        await saveSnapshot(db, scope, collection, await buildSnapshot(collection, records), expected.get(collection) ?? null);
       }
       return true;
     } catch (err) {
