@@ -12,6 +12,7 @@ import { RoomHotspotsPanel } from "../../src/dashboard/RoomHotspotsPanel.tsx";
 import { RoomPhotosPanel } from "../../src/dashboard/RoomPhotosPanel.tsx";
 import { SiteSettingsPanel } from "../../src/dashboard/SiteSettingsPanel.tsx";
 import { AppSettingsRegistryPanel } from "../../src/dashboard/AppSettingsRegistryPanel.tsx";
+import { EngineOptionsPanel } from "../../src/dashboard/EngineOptionsPanel.tsx";
 import { IconRegistryPanel } from "../../src/dashboard/IconRegistryPanel.tsx";
 import { AdminResourcePanel } from "./AdminResourcePanel.tsx";
 import { RESOURCE_SECTIONS } from "../lib/resource-fields.ts";
@@ -37,6 +38,7 @@ const REUSED_PANELS: Partial<Record<DashboardRouteId, PanelComponent>> = {
   events: EventsCalendarPanel,
   settings: ({ api }) => (
     <div className="space-y-6">
+      <EngineOptionsPanel api={api} />
       <AppSettingsRegistryPanel api={api} />
       <SiteSettingsPanel api={api} />
     </div>

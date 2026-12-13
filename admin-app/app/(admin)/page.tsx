@@ -4,7 +4,8 @@ import {
   ArrowRight,
   ExternalLink,
 } from "lucide-react";
-import { BLUEPRINT_GROUPS, BLUEPRINT_PAGES } from "../../lib/blueprint-nav.ts";
+import { BlueprintGroupsGrid } from "../../components/admin-shell/blueprint-groups-grid.tsx";
+import { DeliveredActiveCount } from "../../lib/use-engine-options.ts";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "../../components/ui/card.tsx";
 import { Button } from "../../components/ui/button.tsx";
 import { getAdminRuntimeConfig } from "../../lib/env.ts";
@@ -13,7 +14,6 @@ export const dynamic = "force-dynamic";
 
 export default function AdminHome() {
   const config = getAdminRuntimeConfig();
-  const deliveredPages = BLUEPRINT_PAGES.filter((p) => p.isDelivered);
 
   return (
     <section className="flex flex-col gap-8">
@@ -73,7 +73,7 @@ export default function AdminHome() {
           <CardHeader className="pb-2">
             <CardDescription className="text-xs">Delivered Live Panels</CardDescription>
             <CardTitle className="text-2xl font-bold text-emerald-600 dark:text-emerald-400">
-              {deliveredPages.length} Active
+              <DeliveredActiveCount /> Active
             </CardTitle>
           </CardHeader>
           <CardContent className="text-xs text-muted-foreground">
@@ -102,69 +102,8 @@ export default function AdminHome() {
         </Card>
       </div>
 
-      {/* Blueprint Navigation Groups Grid */}
-      <div className="flex flex-col gap-4">
-        <div>
-          <h2 className="text-xl font-semibold tracking-tight text-foreground">
-            Blueprint Groups
-          </h2>
-          <p className="text-xs text-muted-foreground">
-            Explore domain sections structured by the Master Blueprint specification
-          </p>
-        </div>
-
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {BLUEPRINT_GROUPS.map((group) => {
-            const pageCount =
-              group.pages.length +
-              (group.subgroups?.reduce((sum, s) => sum + s.pages.length, 0) ?? 0);
-            return (
-              <Card
-                key={group.id}
-                className="flex flex-col justify-between transition-colors hover:border-primary/50"
-              >
-                <CardHeader>
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                      {pageCount} {pageCount === 1 ? "Page" : "Pages"}
-                    </span>
-                  </div>
-                  <CardTitle className="text-base font-semibold text-foreground mt-1">
-                    {group.title}
-                  </CardTitle>
-                  <CardDescription className="text-xs line-clamp-2">
-                    {group.description}
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className="pt-0">
-                  <ul className="space-y-1 text-xs">
-                    {group.pages.slice(0, 3).map((page) => (
-                      <li key={page.slug}>
-                        <Link
-                          href={page.path}
-                          className="flex items-center justify-between text-muted-foreground hover:text-foreground hover:underline"
-                        >
-                          <span className="truncate">{page.label}</span>
-                          {page.isDelivered && (
-                            <span className="rounded bg-emerald-500/10 px-1 py-0.2 text-[9px] font-semibold text-emerald-600">
-                              Live
-                            </span>
-                          )}
-                        </Link>
-                      </li>
-                    ))}
-                    {group.subgroups?.map((sub) => (
-                      <li key={sub.title} className="text-muted-foreground/75 font-medium">
-                        ↳ {sub.title} ({sub.pages.length})
-                      </li>
-                    ))}
-                  </ul>
-                </CardContent>
-              </Card>
-            );
-          })}
-        </div>
-      </div>
+      {/* Blueprint Navigation Groups Grid — flag-aware landing cards and counts */}
+      <BlueprintGroupsGrid />
 
       {/* System Environment Footer Card */}
       <Card className="bg-muted/20">

@@ -11,6 +11,7 @@ import {
   type BlueprintPage,
 } from "../../lib/blueprint-nav.ts";
 import { getNavIcon } from "./icons.tsx";
+import { useRateCardsFlag } from "../../lib/use-engine-options.ts";
 import { Button } from "../ui/button.tsx";
 import { cn } from "../../lib/utils.ts";
 
@@ -29,6 +30,16 @@ export function AdminSidebar({
 }: AdminSidebarProps) {
   const pathname = usePathname();
   const currentSlug = pathname ? pathname.replace(/^\//, "").split("/")[0] : "";
+
+  // COW-146: pages behind the configurable-rate-cards flag stay hidden until
+  // the engine option is enabled (the default). UI hiding only; the routes
+  // themselves remain guarded server-side.
+  // COW-146 review: the sidebar only needs the public flag, so it reads the
+  // viewer-safe /api/engine-options/flags endpoint instead of the admin
+  // resolver (no admin permission required, same flag-off fallback).
+  const { rateCardsEnabled } = useRateCardsFlag();
+  const isFlagHiddenPage = (page: BlueprintPage) =>
+    !rateCardsEnabled && page.featureFlag === "configurable-rate-cards";
 
   // Expanded groups tracking - default all expanded
   const [expandedGroups, setExpandedGroups] = React.useState<Record<string, boolean>>(() => {
@@ -134,10 +145,14 @@ export function AdminSidebar({
 
         {isExpanded && (
           <ul id={contentId} className="mt-1 space-y-0.5">
-            {group.pages.map((page) => renderPageItem(page))}
+            {group.pages
+              .filter((page) => !isFlagHiddenPage(page))
+              .map((page) => renderPageItem(page))}
 
             {/* Render nested subgroups (e.g. Design + Layout) */}
             {group.subgroups?.map((subgroup) => {
+              const visibleSubgroupPages = subgroup.pages.filter((p) => !isFlagHiddenPage(p));
+              if (visibleSubgroupPages.length === 0) return null;
               const subId = `${idPrefix}-design-layout-subgroup`;
               const isSubExpanded = !!expandedGroups["design-layout-subgroup"];
               const SubIcon = getNavIcon(subgroup.iconName);
@@ -163,7 +178,7 @@ export function AdminSidebar({
                   </button>
                   {isSubExpanded && (
                     <ul id={subId} className="mt-0.5 space-y-0.5">
-                      {subgroup.pages.map((p) => renderPageItem(p, true))}
+                      {visibleSubgroupPages.map((p) => renderPageItem(p, true))}
                     </ul>
                   )}
                 </li>

@@ -39,6 +39,7 @@ import {
 import { eventOccurrences, eventPreview, eventVenues } from "./events.ts";
 import { adminSiteSettingsRead, siteSettingsRead } from "./property-settings.ts";
 import { listAppSettings, saveAppSetting } from "./app-settings.ts";
+import { engineOptionFlagsResponse, listEngineOptions, rateCardsRouteDecision, rateCardsRuntimeState, saveEngineOption } from "./engine-options.ts";
 import { createIcon, iconDuplicatePreview, listIcons, serveIcon,
   createAmenityFeature, setFeatureIcon, updateFeatureScope, updateIconScope } from "./icon-registry.ts";
 import { dashboardPageRequest, isAdminPageRoute } from "./admin-pages.ts";
@@ -114,7 +115,14 @@ async function handleRequest(request: Request, env: Env, ctx: ExecutionContext):
     }
     if (url.pathname.match(/^\/api\/content\/rate-cards\/?$/)) {
       if (request.method !== "GET") return json({ error: "not_found" }, 404);
-      return rateCards({ env });
+      // COW-146: unconfigured keeps today's Webflow presentation authoritative;
+      // an explicit tenant Off disables configurable cards (no data deletion),
+      // and an explicit On keeps them cacheable only while the flag is stable.
+      const tenantId = env.TENANT_ID?.trim() || "urban-cowboy";
+      const runtime = await rateCardsRuntimeState(env.DB, tenantId);
+      const decision = rateCardsRouteDecision(runtime);
+      if (!decision.serveCards) return json({ cards: [] }, 200);
+      return rateCards({ env, cacheControl: decision.cacheControl });
     }
     if (url.pathname.match(/^\/api\/content\/add-ons\/?$/)) {
       if (request.method !== "GET") return json({ error: "not_found" }, 404);
@@ -165,6 +173,17 @@ async function handleRequest(request: Request, env: Env, ctx: ExecutionContext):
       if (request.method === "GET") return listIcons({request,env});
       if (request.method === "POST") return createIcon({request,env});
       return json({error:"not_found"},404);
+    }
+    // COW-146 — read-only flag view for viewers and guest consumers (least privilege).
+    if (url.pathname.match(/^\/api\/engine-options\/flags\/?$/)) {
+      if (request.method !== "GET") return json({ error: "not_found" }, 404);
+      return engineOptionFlagsResponse(env);
+    }
+    // COW-146 — Engine Options: definition-driven typed overrides.
+    if (url.pathname.match(/^\/api\/admin\/engine-options\/?$/)) {
+      if (request.method === "GET") return listEngineOptions({ request, env });
+      if (request.method === "PATCH") return saveEngineOption({ request, env });
+      return json({ error: "not_found" }, 404);
     }
     // New Admin Portal registry; existing site-settings JSON stays live until cutover.
     const registryItem = url.pathname.match(/^\/api\/admin\/app-settings\/([^/]+)\/?$/);

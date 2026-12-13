@@ -2,6 +2,7 @@
 import { z } from "zod";
 import type { Env } from "./mews/_lib.ts";
 import { authorizePortfolioRequest } from "./auth.ts";
+import { ENGINE_OPTION_KEYS, parseLocationOverrideKey } from "../src/shared/engine-options.ts";
 
 export type SettingsRegistryCtx = { request: Request; env: Env };
 export type SettingsRegistryAuthorize = typeof authorizePortfolioRequest;
@@ -141,6 +142,12 @@ export async function saveAppSetting(
   if (principal instanceof Response) return principal;
   const input = await validatedInput(ctx);
   if (input instanceof Response) return input;
+  // COW-146: typed Engine Options must be written through the definition-driven
+  // endpoint. The generic registry editor may rename keys/value types and would
+  // otherwise break resolution or create wrongly typed rows.
+  if (ENGINE_OPTION_KEYS.has(input.settingKey) || parseLocationOverrideKey(input.settingKey)) {
+    return respond({ error: "typed_engine_option_write_via_registry_forbidden" }, 400);
+  }
   const db = ctx.env.DB;
   if (!db) return respond({ error: "D1 not configured" }, 503);
   if (!await locationsOwned(db, principal.tenantId, input.locationIds)) {

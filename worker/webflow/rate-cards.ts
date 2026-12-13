@@ -247,9 +247,10 @@ async function webflowGet<T>(env: Env, path: string): Promise<T> {
   }
 }
 
-export async function onRequestGet({ env }: { env: Env }): Promise<Response> {
+export async function onRequestGet({ env, cacheControl }: { env: Env; cacheControl?: string }): Promise<Response> {
+  const cache = cacheControl ?? CACHE_CONTROL;
   if (!env.WEBFLOW_CMS_API_TOKEN || !env.WEBFLOW_RATE_CARD_COLLECTION_ID) {
-    return json({ cards: [] }, 200, "no-store");
+    return json({ cards: [] }, 200, cache);
   }
 
   try {
@@ -261,7 +262,7 @@ export async function onRequestGet({ env }: { env: Env }): Promise<Response> {
       webflowGet<WebflowItemsResponse>(env, `/collections/${collectionId}/items/live?limit=100`),
     ]);
     const cards = normalizeWebflowRateCards(items.items ?? [], webflowOptionNames(collection));
-    return json({ cards }, 200, CACHE_CONTROL);
+    return json({ cards }, 200, cache);
   } catch (error) {
     const reason = error instanceof Error ? error.message : "webflow_unknown";
     console.warn("[webflow rate-cards] content fetch failed", reason);
