@@ -114,6 +114,22 @@ function makeDb() {
   db.exec("INSERT INTO app_copy (id, tenant_id, name) VALUES ('copy-a','urban-cowboy','Copy A')");
   db.exec("INSERT INTO outlets (id, tenant_id, name) VALUES ('outlet-a','urban-cowboy','Outlet A')");
   db.exec("INSERT INTO icons (id, tenant_id, name) VALUES ('icon-a','urban-cowboy','Icon A')");
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS published_snapshots (
+      tenant_id TEXT NOT NULL, location_id TEXT NOT NULL DEFAULT '', collection TEXT NOT NULL,
+      version TEXT NOT NULL, payload_json TEXT NOT NULL, item_count INTEGER NOT NULL,
+      checksum TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      PRIMARY KEY (tenant_id, location_id, collection, version),
+      FOREIGN KEY (tenant_id) REFERENCES tenants (id)
+    );
+    CREATE TABLE IF NOT EXISTS snapshot_pointers (
+      tenant_id TEXT NOT NULL, location_id TEXT NOT NULL DEFAULT '', collection TEXT NOT NULL,
+      current_version TEXT NOT NULL, previous_version TEXT,
+      updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+      PRIMARY KEY (tenant_id, location_id, collection),
+      FOREIGN KEY (tenant_id) REFERENCES tenants (id)
+    );
+  `);
   return db;
 }
 

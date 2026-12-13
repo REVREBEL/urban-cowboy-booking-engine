@@ -35,78 +35,7 @@ import {
   refreshAmenitySnapshots,
 } from "./amenity-publication.ts";
 import { gallerySnapshotCollections, galleryWriteThrough } from "./gallery-publication.ts";
-import { getEntityLink, linkContentItemToEntity, unlinkContentItemEntity } from "./d1.ts";
-
-type OwnerRef = {
-  table: string;
-  idColumn: string;
-  tenantColumn: string;
-  value: string;
-  // Composite room-type-group owner: room_type_groups is keyed by
-  // (tenant_id, location_id, id), so the group owner also carries location_id.
-  locationColumn?: string;
-  locationValue?: string;
-};
-/** Resolve the single concrete owner unit from a validated link input. */
-function ownerRef(link: EditorialEntityLinkInput): OwnerRef | null {
-  // Composite room-type-group owner: room_type_groups is keyed by
-  // (tenant_id, location_id, id). Both group_location_id and room_type_group_id
-  // must be present together.
-  if (link.roomTypeGroupId) {
-    if (!link.groupLocationId) return null;
-    return {
-      table: "room_type_groups",
-      idColumn: "id",
-      tenantColumn: "tenant_id",
-      value: link.roomTypeGroupId,
-      locationColumn: "location_id",
-      locationValue: link.groupLocationId,
-    };
-  }
-  // group_location_id without room_type_group_id is not a valid owner.
-  if (link.groupLocationId) return null;
-
-  const entries: Array<[keyof EditorialEntityLinkInput, string, string]> = [
-    ["locationId", "locations", "id"],
-    ["buildingId", "buildings", "id"],
-    ["roomTypeId", "room_types", "id"],
-    ["amenityId", "amenities_features", "id"],
-    ["policyDefinitionId", "policies", "id"],
-    ["rateId", "rates", "id"],
-    ["extraId", "extras", "id"],
-    ["outletId", "outlets", "id"],
-    ["eventId", "events", "id"],
-    ["upgradeId", "upgrades", "id"],
-    ["iconId", "icons", "id"],
-    ["rateThemeId", "rate_card_themes", "id"],
-    ["settingId", "app_settings", "id"],
-    ["copyId", "app_copy", "id"],
-  ];
-  for (const [key, table, idColumn] of entries) {
-    const value = link[key];
-    if (value) return { table, idColumn, tenantColumn: "tenant_id", value: value as string };
-  }
-  return null;
-}
-
-/** Ensure the referenced owner exists and belongs to the same tenant. */
-async function assertOwnerInTenant(
-  db: D1Database, tenantId: string, link: EditorialEntityLinkInput,
-): Promise<string | null> {
-  const ref = ownerRef(link);
-  if (!ref) return "invalid_entity_owner";
-  if (ref.locationColumn) {
-    const row = await db.prepare(
-      `SELECT 1 AS ok FROM ${ref.table} WHERE ${ref.idColumn} = ?1 AND ${ref.locationColumn} = ?2 AND ${ref.tenantColumn} = ?3`,
-    ).bind(ref.value, ref.locationValue, tenantId).first();
-    return row ? null : "entity_owner_not_found";
-  }
-  const row = await db.prepare(
-    `SELECT 1 AS ok FROM ${ref.table} WHERE ${ref.idColumn} = ?1 AND ${ref.tenantColumn} = ?2`,
-  ).bind(ref.value, tenantId).first();
-  return row ? null : "entity_owner_not_found";
-}
-
+import { assertOwnerInTenant, getEntityLink, linkContentItemToEntity, unlinkContentItemEntity } from "./d1.ts";
 export type EditorCtx = { request: Request; env: Env; waitUntil: (promise: Promise<unknown>) => void };
 
 /** Cloudflare D1 returns affected-row counts in `meta.changes`, not at top level. */

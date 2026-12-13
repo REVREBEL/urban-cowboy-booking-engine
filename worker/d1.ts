@@ -43,10 +43,74 @@ import {
   type RoomGalleryRow,
   type RoomAmenityAssignmentRow,
 } from "../src/types/d1-contracts.ts";
+import type { EditorialEntityLinkInput } from "../src/types/editor-contracts.ts";
 
 export interface TenantScope {
   tenantId: string;
   locationId?: string | null;
+}
+
+type OwnerRef = {
+  table: string;
+  idColumn: string;
+  tenantColumn: string;
+  value: string;
+  locationColumn?: string;
+  locationValue?: string;
+};
+
+function ownerRef(link: EditorialEntityLinkInput): OwnerRef | null {
+  if (link.roomTypeGroupId) {
+    if (!link.groupLocationId) return null;
+    return {
+      table: "room_type_groups",
+      idColumn: "id",
+      tenantColumn: "tenant_id",
+      value: link.roomTypeGroupId,
+      locationColumn: "location_id",
+      locationValue: link.groupLocationId,
+    };
+  }
+  if (link.groupLocationId) return null;
+
+  const entries: Array<[keyof EditorialEntityLinkInput, string, string]> = [
+    ["locationId", "locations", "id"],
+    ["buildingId", "buildings", "id"],
+    ["roomTypeId", "room_types", "id"],
+    ["amenityId", "amenities_features", "id"],
+    ["policyDefinitionId", "policies", "id"],
+    ["rateId", "rates", "id"],
+    ["extraId", "extras", "id"],
+    ["outletId", "outlets", "id"],
+    ["eventId", "events", "id"],
+    ["upgradeId", "upgrades", "id"],
+    ["iconId", "icons", "id"],
+    ["rateThemeId", "rate_card_themes", "id"],
+    ["settingId", "app_settings", "id"],
+    ["copyId", "app_copy", "id"],
+  ];
+  for (const [key, table, idColumn] of entries) {
+    const value = link[key];
+    if (value) return { table, idColumn, tenantColumn: "tenant_id", value: value as string };
+  }
+  return null;
+}
+
+export async function assertOwnerInTenant(
+  db: D1Database, tenantId: string, link: EditorialEntityLinkInput,
+): Promise<string | null> {
+  const ref = ownerRef(link);
+  if (!ref) return "invalid_entity_owner";
+  if (ref.locationColumn) {
+    const row = await db.prepare(
+      `SELECT 1 AS ok FROM ${ref.table} WHERE ${ref.idColumn} = ?1 AND ${ref.locationColumn} = ?2 AND ${ref.tenantColumn} = ?3`,
+    ).bind(ref.value, ref.locationValue, tenantId).first();
+    return row ? null : "entity_owner_not_found";
+  }
+  const row = await db.prepare(
+    `SELECT 1 AS ok FROM ${ref.table} WHERE ${ref.idColumn} = ?1 AND ${ref.tenantColumn} = ?2`,
+  ).bind(ref.value, tenantId).first();
+  return row ? null : "entity_owner_not_found";
 }
 
 /** Parses D1 rows through a Zod contract so callers never see raw snake_case rows. */
@@ -700,6 +764,10 @@ export async function linkContentItemToEntity(
     amenityId, policyDefinitionId, rateId, extraId, outletId,
     eventId, upgradeId, iconId, rateThemeId, settingId, copyId,
   } = link;
+  // Same-tenant ownership: reject any owner row that does not belong to the
+  // item's tenant, mirroring createEditorDraft's assertion.
+  const ownerErr = await assertOwnerInTenant(db, tenantId, link);
+  if (ownerErr) throw new Error(ownerErr);
   await db.prepare(
     `INSERT INTO editorial_entity_links
        (tenant_id, content_item_id, kind, group_location_id, location_id,
