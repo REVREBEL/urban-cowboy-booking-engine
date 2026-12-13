@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import type { DashboardApi } from "../../../src/dashboard/api.ts";
 import {
   Dialog,
@@ -18,11 +18,18 @@ import {
   Image as ImageIcon,
   Check,
   AlertCircle,
-  Upload,
   Layers,
-  Sparkles,
   ExternalLink,
 } from "lucide-react";
+
+function isHttpSourceUrl(value: string): boolean {
+  try {
+    const protocol = new URL(value).protocol;
+    return protocol === "https:" || protocol === "http:";
+  } catch {
+    return false;
+  }
+}
 
 export interface MediaPickerAsset {
   id: string;
@@ -74,7 +81,7 @@ export function MediaAssetPicker({
   locationId,
   kind = "image",
   title = "Select Media Asset",
-  description = "Choose an asset from the media registry or upload a new file. Logical identity remains stable.",
+  description = "Choose a registered source URL or register an existing Webflow URL. Permanent storage is decided separately.",
   showPlacementOverrides = true,
   initialOverrides,
   trigger,
@@ -86,6 +93,10 @@ export function MediaAssetPicker({
   // Catalog state
   const [catalog, setCatalog] = useState<MediaPickerAsset[]>([]);
   const [loading, setLoading] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [hasMore, setHasMore] = useState(false);
+  const catalogRequestId = useRef(0);
   const [error, setError] = useState<string | null>(null);
 
   // Filter state
@@ -94,6 +105,7 @@ export function MediaAssetPicker({
 
   // Selected item state
   const [selectedAsset, setSelectedAsset] = useState<MediaPickerAsset | null>(null);
+  const catalogRef = useRef<MediaPickerAsset[]>(catalog);
 
   // Overrides state
   const [altTextOverride, setAltTextOverride] = useState(initialOverrides?.altTextOverride ?? "");
@@ -118,29 +130,40 @@ export function MediaAssetPicker({
   // Duplicate warning state
   const [duplicateMatch, setDuplicateMatch] = useState<MediaPickerAsset | null>(null);
 
-  const fetchCatalog = useCallback(async () => {
-    setLoading(true);
+  const fetchCatalog = useCallback(async (cursor?: string | null, append = false) => {
+    const requestId = ++catalogRequestId.current;
+    if (append) setLoadingMore(true);
+    else setLoading(true);
     setError(null);
     try {
-      const params: Record<string, string | number | undefined> = {};
+      const params: Record<string, string | number | undefined> = {
+        status: "active",
+        limit: 50,
+      };
       if (locationId && locationId !== "all") params.location = locationId;
       if (selectedKind !== "all") params.kind = selectedKind;
       if (searchQuery.trim()) params.q = searchQuery.trim();
+      if (cursor) params.cursor = cursor;
 
-      const items = await api.getAdminMedia<MediaPickerAsset>(params);
-      setCatalog(items);
+      const page = await api.getAdminMediaPage<MediaPickerAsset>(params);
+      if (requestId !== catalogRequestId.current) return;
+      setCatalog((current) => append
+        ? [...current, ...page.items.filter((item) => !current.some((existing) => existing.id === item.id))]
+        : page.items);
+      setNextCursor(page.nextCursor);
+      setHasMore(page.hasMore);
 
-      // Pre-select if value provided
-      if (value && !selectedAsset) {
-        const found = items.find((item) => item.id === value || item.mediaId === value);
-        if (found) setSelectedAsset(found);
-      }
     } catch (err: any) {
-      setError(err?.message || "Failed to load media catalog");
+      if (requestId === catalogRequestId.current) {
+        setError(err?.message || "Failed to load media catalog");
+      }
     } finally {
-      setLoading(false);
+      if (requestId === catalogRequestId.current) {
+        setLoading(false);
+        setLoadingMore(false);
+      }
     }
-  }, [api, locationId, selectedKind, searchQuery, value, selectedAsset]);
+  }, [api, locationId, selectedKind, searchQuery]);
 
   useEffect(() => {
     if (open) {
@@ -148,31 +171,60 @@ export function MediaAssetPicker({
     }
   }, [open, fetchCatalog]);
 
-  // Sync selectedAsset when value prop changes
   useEffect(() => {
-    if (value && catalog.length > 0) {
-      const found = catalog.find((item) => item.id === value || item.mediaId === value);
-      if (found) setSelectedAsset(found);
+    catalogRef.current = catalog;
+  }, [catalog]);
+
+  // Keep controlled selections stable even when they are outside the current page or filter.
+  useEffect(() => {
+    if (value === null) {
+      setSelectedAsset(null);
+      return;
     }
+    if (value === undefined) return;
+    const found = catalogRef.current.find((item) => item.id === value || item.mediaId === value);
+    if (found) {
+      setSelectedAsset(found);
+      return;
+    }
+    let cancelled = false;
+    api.getAdminMediaItem<{ item: MediaPickerAsset }>(value)
+      .then((result) => {
+        if (!cancelled) setSelectedAsset(result.item);
+      })
+      .catch(() => {
+        if (!cancelled) setSelectedAsset(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [api, value]);
+
+  useEffect(() => {
+    if (value === undefined || value === null) return;
+    const found = catalog.find((item) => item.id === value || item.mediaId === value);
+    if (found) setSelectedAsset(found);
   }, [value, catalog]);
 
   // Duplicate detection on input
   useEffect(() => {
-    if (!uploadSha256.trim() && !uploadFilename.trim()) {
+    if (!uploadSha256.trim() && !uploadFilename.trim() && !uploadUrl.trim()) {
       setDuplicateMatch(null);
       return;
     }
     const hash = uploadSha256.trim().toLowerCase();
     const name = uploadFilename.trim().toLowerCase();
+    const url = uploadUrl.trim();
 
     const match = catalog.find((item) => {
       if (hash && item.sha256?.toLowerCase() === hash) return true;
       if (name && item.filename?.toLowerCase() === name) return true;
+      if (url && item.sourceUrl === url) return true;
       return false;
     });
 
     setDuplicateMatch(match ?? null);
-  }, [uploadSha256, uploadFilename, catalog]);
+  }, [uploadSha256, uploadFilename, uploadUrl, catalog]);
 
   const handleConfirmSelection = () => {
     if (!selectedAsset) return;
@@ -198,7 +250,7 @@ export function MediaAssetPicker({
         height: typeof uploadHeight === "number" ? uploadHeight : null,
         altText: uploadAltText.trim() || null,
         file: {
-          cloudinaryPublicId: uploadUrl.trim() || null,
+          sourceUrl: uploadUrl.trim(),
           sha256: uploadSha256.trim() || null,
         },
         metadata: {
@@ -208,7 +260,9 @@ export function MediaAssetPicker({
       };
 
       const result = await api.createAdminMedia<{ success: boolean; mediaAssetId: string }>(body);
-      await fetchCatalog();
+
+      // Select the registered asset immediately; catalog refresh failure is independent.
+      void fetchCatalog();
 
       // Select newly created asset
       const newAsset: MediaPickerAsset = {
@@ -239,7 +293,7 @@ export function MediaAssetPicker({
       if (err?.data?.error === "duplicate_detected" && err?.data?.existingAsset) {
         setDuplicateMatch(err.data.existingAsset);
         setUploadError(
-          `Duplicate asset detected (${err.data.existingAsset.originalFilename || err.data.existingAsset.id}). You can select the existing asset or upload anyway.`
+          `Duplicate asset detected (${err.data.existingAsset.originalFilename || err.data.existingAsset.id}). You can select the existing asset or register a duplicate.`
         );
       } else {
         setUploadError(err?.message || "Failed to create media asset");
@@ -284,7 +338,7 @@ export function MediaAssetPicker({
         >
           <TabsList className="grid w-full grid-cols-2">
             <TabsTrigger value="browse">Browse Library ({catalog.length})</TabsTrigger>
-            <TabsTrigger value="upload">Upload / Register New</TabsTrigger>
+            <TabsTrigger value="upload">Register Webflow URL</TabsTrigger>
           </TabsList>
 
           {/* BROWSE TAB */}
@@ -355,7 +409,7 @@ export function MediaAssetPicker({
                       >
                         {/* Thumbnail */}
                         <div className="relative aspect-square w-full overflow-hidden rounded bg-muted">
-                          {asset.sourceUrl ? (
+                          {asset.kind === "image" && asset.sourceUrl ? (
                             <img
                               src={asset.sourceUrl}
                               alt={asset.altText ?? asset.filename ?? "Media thumbnail"}
@@ -364,6 +418,24 @@ export function MediaAssetPicker({
                                 (e.target as HTMLElement).style.display = "none";
                               }}
                             />
+                          ) : asset.kind === "video" && asset.sourceUrl ? (
+                            <video
+                              src={asset.sourceUrl}
+                              aria-label={asset.filename ?? "Media video preview"}
+                              className="h-full w-full object-cover"
+                              muted
+                              preload="metadata"
+                            />
+                          ) : asset.kind === "document" && asset.sourceUrl ? (
+                            <a
+                              href={asset.sourceUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="flex h-full w-full items-center justify-center gap-1 text-xs text-primary"
+                            >
+                              <ExternalLink className="h-4 w-4" />
+                              Open document
+                            </a>
                           ) : (
                             <div className="flex h-full w-full items-center justify-center text-muted-foreground">
                               <ImageIcon className="h-8 w-8 opacity-40" />
@@ -393,6 +465,19 @@ export function MediaAssetPicker({
                       </button>
                     );
                   })}
+                </div>
+              )}
+              {hasMore && !loading && (
+                <div className="flex justify-center py-3">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={loadingMore || !nextCursor}
+                    onClick={() => fetchCatalog(nextCursor, true)}
+                  >
+                    {loadingMore ? "Loading..." : "Load more"}
+                  </Button>
                 </div>
               )}
             </div>
@@ -451,7 +536,7 @@ export function MediaAssetPicker({
             )}
           </TabsContent>
 
-          {/* UPLOAD / NEW TAB */}
+          {/* REGISTER EXISTING SOURCE URL TAB */}
           <TabsContent value="upload" className="flex-1 overflow-y-auto space-y-3 pt-2 text-xs">
             {duplicateMatch && (
               <div
@@ -484,7 +569,7 @@ export function MediaAssetPicker({
                       size="sm"
                       onClick={() => handleCreateAsset(true)}
                     >
-                      Upload Anyway as Duplicate
+                      Register as Duplicate
                     </Button>
                   </div>
                 </div>
@@ -523,10 +608,10 @@ export function MediaAssetPicker({
               </label>
 
               <label className="flex flex-col gap-1">
-                <span className="font-medium text-foreground">Source URL / Cloudinary ID</span>
+                <span className="font-medium text-foreground">Existing Webflow Source URL</span>
                 <input
-                  type="text"
-                  placeholder="https://... or urban-cowboy/photo-1"
+                  type="url"
+                  placeholder="https://cdn.prod.website-files.com/..."
                   value={uploadUrl}
                   onChange={(e) => setUploadUrl(e.target.value)}
                   className="rounded border border-border bg-background px-2.5 py-1.5 text-xs"
@@ -597,12 +682,12 @@ export function MediaAssetPicker({
             <div className="pt-2 flex justify-end">
               <Button
                 type="button"
-                disabled={uploading || (!uploadFilename.trim() && !uploadUrl.trim())}
+                disabled={uploading || !isHttpSourceUrl(uploadUrl)}
                 onClick={() => handleCreateAsset(false)}
                 className="gap-1.5"
               >
-                <Upload className="h-4 w-4" />
-                {uploading ? "Registering..." : "Create Asset (v1)"}
+                <ExternalLink className="h-4 w-4" />
+                {uploading ? "Registering..." : "Register URL (v1)"}
               </Button>
             </div>
           </TabsContent>
