@@ -722,14 +722,15 @@ export async function archiveEditorItem(
     db.prepare(
       "UPDATE content_items SET status = 'archived', updated_at = datetime('now') WHERE id = ?1 AND tenant_id = ?2 AND status != 'archived'",
     ).bind(id, principal.tenantId),
-    ...deactivation,
-    // Guarded so a concurrent archive that loses the status transition does
-    // not append a duplicate audit event in the same atomic batch.
+    // This must immediately follow the status UPDATE: D1 batches execute
+    // sequentially, so changes() identifies whether this request won the
+    // transition. It permits a later archive after republishing while keeping
+    // concurrent retries idempotent.
     db.prepare(
       "INSERT INTO audit_logs (id, tenant_id, actor, action, target_type, target_id, metadata_json) " +
-      "SELECT ?1, ?2, ?3, 'content_archived', 'content_item', ?4, ?5 " +
-      "WHERE NOT EXISTS (SELECT 1 FROM audit_logs WHERE tenant_id = ?2 AND target_id = ?4 AND action = 'content_archived')",
+      "SELECT ?1, ?2, ?3, 'content_archived', 'content_item', ?4, ?5 WHERE changes() = 1",
     ).bind(crypto.randomUUID(), principal.tenantId, actor, id, JSON.stringify({ kind: item.kind, slug: item.slug, fromStatus: item.status })),
+    ...deactivation,
   ];
   const results = await db.batch(statements);
   // The status update is the commit point: 0 means a concurrent request already
