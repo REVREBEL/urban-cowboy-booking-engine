@@ -1,4 +1,4 @@
-import { listAuthorizedProperties } from "./property-access.ts";
+import { listAuthorizedProperties, listAdminReferences } from "./property-access.ts";
 // Worker entrypoint (modèle Workers + Static Assets).
 //
 //  • Les requêtes /api/mews/*  → routées vers les handlers Mews (proxy serveur :
@@ -98,6 +98,7 @@ const json = (data: unknown, status: number) =>
 
 async function handleRequest(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
+    if (url.pathname === "/api/admin/references" && request.method === "GET") return listAdminReferences(request, env);
     if (url.pathname === "/api/admin/property-scope" && request.method === "GET") return listAuthorizedProperties(request, env);
     // COW-68: the React admin is a separate Vite entry (dashboard.html). Serve
     // it at both readable admin routes; guest routes keep the SPA fallback.

@@ -73,3 +73,7 @@ tests cover tenant ownership, role checks and the existing portfolio workflows;
 auth and tenant-scope tests cover authentication and private data boundaries.
 Separate tenant/location foreign keys are not claimed to be composite keys;
 the service checks actual location ownership. No applied migration is modified.
+
+## COW-145 reference lookup contract
+
+`GET /api/admin/references` requires a verified viewer and the same canonical tenant/property checks as scoped module reads. It returns only named location and room-type records within the selected scope, and existing amenity category/type records for explicitly authorized portfolio requests. No guest-session inventory, synthetic reference data, or new tenant seeds are exposed. Creation of amenities/features requires existing active category and type rows for the authenticated tenant, in addition to the existing portfolio admin gate. Color persistence remains deferred to COW-156.

@@ -634,6 +634,32 @@ test("real Worker and admin proxy enforce canonical property grants and deny uns
       "/api/admin/rooms/unknown/photos", "/api/admin/rooms/unknown/hotspots",
       "/api/content/events/venues",
     ]) assert.equal((await direct(path, restricted)).status, 403, path);
+    for (const tenant of [TENANT,OTHER_TENANT]) {
+      f.db.prepare("UPDATE amenity_feature_categories SET name=?2 WHERE tenant_id=?1 AND id='rooms'").run(tenant,tenant+" rooms");
+      f.db.prepare("UPDATE amenity_feature_types SET name=?2 WHERE tenant_id=?1 AND id='feature'").run(tenant,tenant+" feature");
+    }
+    f.db.prepare("UPDATE amenity_feature_categories SET name='Inactive outlet',active=0 WHERE tenant_id=?1 AND id='outlet'").run(TENANT);
+    const refs = await direct("/api/admin/references",adminJwt);
+    assert.equal(refs.status,200);
+    const refsData = await refs.json() as any;
+    assert.equal(refsData.tenantId,TENANT);
+    assert.ok(refsData.domains.locations.every((row:any)=>row.tenant_id===TENANT));
+    assert.equal(refsData.domains.amenity_feature_categories.find((r:any)=>r.id==="rooms").name,TENANT+" rooms");
+    assert.ok(refsData.domains.amenity_feature_categories.every((r:any)=>r.tenant_id===TENANT));
+    assert.equal(refsData.domains.amenity_feature_categories.find((r:any)=>r.id==="outlet").active,0);
+    f.db.prepare("UPDATE amenity_feature_types SET active=0 WHERE tenant_id=? AND id='amenity'").run(TENANT);
+    const narrowed = await direct("/api/admin/references?location=catskills",restricted);
+    assert.equal(narrowed.status,200);
+    const narrowData = await narrowed.json() as any;
+    assert.deepEqual(narrowData.domains.locations.map((r:any)=>r.id),["catskills"]);
+    assert.equal(narrowData.domains.amenity_feature_categories,undefined);
+    for(const path of ["/api/admin/references","/api/admin/references?location=nashville","/api/admin/references?location=foreign-loc"]) assert.equal((await direct(path,restricted)).status,403);
+    assert.equal((await worker.fetch(req("/api/admin/references"),f.env as any,ctx)).status,401);
+    const createFeature = (categoryId:string,typeId:string,slug:string)=>direct("/api/admin/amenities-features",adminJwt,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({name:slug,slug,typeId,categoryId,isGlobal:true,locationIds:[]})});
+    assert.equal((await createFeature("rooms","feature","verified-feature")).status,201);
+    assert.equal((await createFeature("outlet","feature","inactive-feature")).status,400);
+    assert.equal((await createFeature("rooms","amenity","missing-feature")).status,400);
+    assert.equal(f.db.prepare("SELECT COUNT(*) n FROM amenities_features WHERE tenant_id=? AND slug IN ('inactive-feature','missing-feature')").get(TENANT)?.n,0);
     const allowed = await direct("/api/content/events?location=catskills", restricted);
     assert.equal(allowed.status, 200);
     assert.deepEqual((await allowed.json() as any).items.map((row: any) => row.id).sort(), ["ev-uc-cat","ev-uc-global"]);

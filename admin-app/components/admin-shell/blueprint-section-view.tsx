@@ -34,6 +34,8 @@ import {
 } from "../ui/dialog.tsx";
 import { ResponsiveCollection } from "../ui/responsive-collection.tsx";
 import { BottomActionBar } from "../ui/bottom-action-bar.tsx";
+import { getSectionTable } from "../../lib/schema-registry.ts";
+import { TableDefinitionHeader } from "../ui/schema-help.tsx";
 
 interface SpecRecord {
   id: string;
@@ -408,6 +410,9 @@ export function BlueprintSectionView({ page }: { page: BlueprintPage }) {
 
         {/* Tab 3: Schema Architecture */}
         <TabsContent value="schema" className="mt-4 space-y-4">
+          {getSectionTable(page.slug) && (
+            <TableDefinitionHeader tableName={getSectionTable(page.slug)!} />
+          )}
           <Card>
             <CardHeader>
               <CardTitle className="text-sm font-semibold flex items-center gap-2">

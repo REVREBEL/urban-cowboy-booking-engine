@@ -9,6 +9,8 @@ export interface AdminPropertyContextValue {
   /** Currently selected portfolio property scope */
   readonly currentProperty: PropertyScope;
   readonly properties: readonly PropertyScope[];
+  readonly tenantId: string | null;
+  readonly canEdit: boolean;
   /** Property ID string e.g. 'all', 'catskills', 'nashville' */
   readonly currentPropertyId: string;
   /** Update the active property scope */
@@ -28,6 +30,8 @@ const AdminPropertyContext = React.createContext<AdminPropertyContextValue | nul
 export interface AdminPropertyProviderProps {
   readonly children: React.ReactNode;
   readonly properties?: readonly PropertyScope[];
+  readonly tenantId?: string;
+  readonly canEdit?: boolean;
   readonly initialPropertyId?: string;
   readonly authorizedPropertyId?: string | null;
   readonly isSwitchingDelivered?: boolean;
@@ -41,6 +45,8 @@ export function AdminPropertyProvider({
   initialPropertyId = "",
   authorizedPropertyId = null,
   properties = [],
+  tenantId,
+  canEdit = false,
   isSwitchingDelivered = false,
   onPropertyChange,
 }: AdminPropertyProviderProps) {
@@ -59,7 +65,7 @@ export function AdminPropertyProvider({
     onPropertyChange?.(target);
   }, [allowed, switching, onPropertyChange]);
   const value: AdminPropertyContextValue = {
-    currentProperty, currentPropertyId, properties: allowed,
+    currentProperty, currentPropertyId, properties: allowed, tenantId: tenantId ?? null, canEdit,
     setPropertyId, authorizedPropertyId, isSwitchingDelivered: switching,
   };
   return <AdminPropertyContext.Provider value={value}>{children}</AdminPropertyContext.Provider>;
@@ -67,7 +73,7 @@ export function AdminPropertyProvider({
 
 export function useAdminProperty(): AdminPropertyContextValue {
   return React.useContext(AdminPropertyContext) ?? {
-    currentProperty: UNAVAILABLE, currentPropertyId: "", properties: [],
+    currentProperty: UNAVAILABLE, currentPropertyId: "", properties: [], tenantId: null, canEdit:false,
     setPropertyId: () => {}, authorizedPropertyId: null, isSwitchingDelivered: false,
   };
 }

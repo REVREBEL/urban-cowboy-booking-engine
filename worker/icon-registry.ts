@@ -372,6 +372,9 @@ export async function createAmenityFeature(ctx:IconCtx, auth:IconAuth=authorizeP
   const result=createFeatureSchema.safeParse(body);
   if (!result.success) return json({error:"invalid_feature_input",issues:result.error.issues},400);
   const input=result.data;
+  const category = await db.prepare("SELECT id FROM amenity_feature_categories WHERE tenant_id=?1 AND id=?2 AND active=1").bind(principal.tenantId,input.categoryId).first();
+  const type = await db.prepare("SELECT id FROM amenity_feature_types WHERE tenant_id=?1 AND id=?2 AND active=1").bind(principal.tenantId,input.typeId).first();
+  if (!category || !type) return json({error:"invalid_feature_reference"},400);
   if ((input.isGlobal&&input.locationIds.length)||(!input.isGlobal&&!input.locationIds.length)) return json({error:"invalid_feature_scope"},400);
   if (!await ownedLocations(db,principal.tenantId,input.locationIds)) return json({error:"invalid_location"},400);
   const existing=await db.prepare("SELECT id FROM amenities_features WHERE tenant_id=?1 AND slug=?2")

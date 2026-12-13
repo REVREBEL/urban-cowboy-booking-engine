@@ -14,13 +14,19 @@ export interface ResourceSectionConfig {
   /** Some endpoints wrap their payload (e.g. policy language). */
   unwrap?: string;
   fields: readonly ResourceField[];
+  /** Explicit candidates for human-readable primary title in preference order. */
+  primaryTitleCandidates?: readonly string[];
+  referenceFields?: readonly {fieldName:string;domain:string}[];
 }
 
 export const RESOURCE_SECTIONS: Readonly<Record<string, ResourceSectionConfig>> = {
   media: {
     path: "/api/admin/media",
     label: "media assets",
+    primaryTitleCandidates: ["filename", "altText", "title"],
+    referenceFields: [{fieldName:"location_id",domain:"locations"}],
     fields: [
+      { key: "location_id", label: "Property" },
       { key: "filename", label: "File" },
       { key: "sourceUrl", label: "Source URL" },
       { key: "altText", label: "Alt text" },
@@ -32,7 +38,10 @@ export const RESOURCE_SECTIONS: Readonly<Record<string, ResourceSectionConfig>> 
   rates: {
     path: "/api/content/offers",
     label: "rate offers",
+    primaryTitleCandidates: ["name", "headline", "title"],
+    referenceFields: [{fieldName:"location_id",domain:"locations"}],
     fields: [
+      { key: "location_id", label: "Property" },
       { key: "name", label: "Name" },
       { key: "headline", label: "Headline" },
       { key: "status", label: "Status" },
@@ -44,6 +53,7 @@ export const RESOURCE_SECTIONS: Readonly<Record<string, ResourceSectionConfig>> 
     path: "/api/content/policy-language",
     label: "policy language",
     unwrap: "language",
+    primaryTitleCandidates: ["refundableLanguage", "name", "title"],
     fields: [
       { key: "refundableLanguage", label: "Refundable" },
       { key: "refundableLanguageSubTitle", label: "Refundable detail" },
@@ -60,6 +70,8 @@ export const RESOURCE_SECTIONS: Readonly<Record<string, ResourceSectionConfig>> 
   "add-ons": {
     path: "/api/d1/add-ons",
     label: "add-ons",
+    primaryTitleCandidates: ["name", "itemName", "title"],
+    referenceFields: [{fieldName:"location_id",domain:"locations"}],
     fields: [
       { key: "name", label: "Name" },
       { key: "description", label: "Description" },
@@ -71,7 +83,10 @@ export const RESOURCE_SECTIONS: Readonly<Record<string, ResourceSectionConfig>> 
   upgrades: {
     path: "/api/content/upgrades",
     label: "upgrades",
+    primaryTitleCandidates: ["name", "title"],
+    referenceFields: [{fieldName:"location_id",domain:"locations"}],
     fields: [
+      { key: "location_id", label: "Property" },
       { key: "name", label: "Name" },
       { key: "description", label: "Description" },
       { key: "status", label: "Status" },
@@ -81,6 +96,7 @@ export const RESOURCE_SECTIONS: Readonly<Record<string, ResourceSectionConfig>> 
   recovery: {
     path: "/api/recovery",
     label: "recovery records",
+    primaryTitleCandidates: ["guest_name", "guest_email", "email", "guestName", "name", "title"],
     fields: [
       // One canonical key per semantic field: displayFields falls back between
       // snake_case and camelCase, so listing both would duplicate the label.
@@ -93,11 +109,49 @@ export const RESOURCE_SECTIONS: Readonly<Record<string, ResourceSectionConfig>> 
   analytics: {
     path: "/api/analytics/summary",
     label: "analytics",
+    primaryTitleCandidates: ["metric", "title"],
+    referenceFields: [{fieldName:"location_id",domain:"locations"}],
     fields: [
+      { key: "location_id", label: "Property" },
       { key: "day", label: "Day" },
       { key: "metric", label: "Metric" },
       { key: "value", label: "Value" },
       { key: "tenant_id", label: "Tenant" },
+    ],
+  },
+  locations: {
+    path: "/api/d1/locations",
+    label: "locations",
+    primaryTitleCandidates: ["name", "code", "slug"],
+    fields: [
+      { key: "name", label: "Name" },
+      { key: "code", label: "Code" },
+      { key: "slug", label: "Slug" },
+      { key: "id", label: "ID" },
+    ],
+  },
+  rooms: {
+    path: "/api/d1/rooms",
+    label: "rooms",
+    primaryTitleCandidates: ["name"],
+    referenceFields: [{fieldName:"location_id",domain:"locations"},{fieldName:"room_type_id",domain:"room_types"}],
+    fields: [
+      { key: "location_id", label: "Property" },
+      { key: "name", label: "Name" },
+      { key: "room_type_id", label: "Room Type" },
+      { key: "id", label: "ID" },
+    ],
+  },
+  outlets: {
+    path: "/api/d1/outlets",
+    label: "outlets",
+    primaryTitleCandidates: ["name", "slug"],
+    referenceFields: [{fieldName:"location_id",domain:"locations"}],
+    fields: [
+      { key: "location_id", label: "Property" },
+      { key: "name", label: "Name" },
+      { key: "slug", label: "Slug" },
+      { key: "id", label: "ID" },
     ],
   },
 };
@@ -128,6 +182,7 @@ export function recordsFromResponse(value: unknown, config: ResourceSectionConfi
 }
 
 export interface DisplayField {
+  key: string;
   label: string;
   value: string;
 }
@@ -146,14 +201,57 @@ export function displayFields(record: RecordValue, config: ResourceSectionConfig
     if (seen.has(field.label)) continue;
     seen.add(field.label);
     const text = typeof raw === "object" ? JSON.stringify(raw) : String(raw);
-    result.push({ label: field.label, value: text.length > 240 ? `${text.slice(0, 240)}…` : text });
+    result.push({ key: field.key, label: field.label, value: text.length > 240 ? `${text.slice(0, 240)}…` : text });
   }
   return result;
 }
 
 export function recordLabel(record: RecordValue, config: ResourceSectionConfig): string {
-  const first = displayFields(record, config)[0]?.value;
-  if (first) return first;
-  if (typeof record.id === "string") return record.id;
-  return config.label;
+  // Check explicit descriptive candidates first if defined
+  if (config.primaryTitleCandidates && config.primaryTitleCandidates.length > 0) {
+    for (const key of config.primaryTitleCandidates) {
+      const raw =
+        record[key] ??
+        record[camelToSnake(key)] ??
+        record[snakeToCamel(key)];
+      if (typeof raw === "string" && raw.trim()) {
+        return raw.trim();
+      }
+      if (typeof raw === "number") {
+        return String(raw);
+      }
+    }
+    // Explicit candidates exist but none had a valid descriptive title.
+    // Strictly return "Name unavailable" rather than promoting foreign keys or IDs.
+    return "Name unavailable";
+  }
+
+  // Fallback for sections without explicit candidates: find first non-id/uuid/foreign-key field
+  const fields = displayFields(record, config);
+  const descriptive = fields.find((f) => {
+    const l = f.label.toLowerCase();
+    const isIdOrKey =
+      l === "id" ||
+      l === "uuid" ||
+      l === "raw id" ||
+      l.endsWith(" id") ||
+      l.endsWith("_id") ||
+      l === "cart" ||
+      l === "mews rate" ||
+      l === "mews product" ||
+      l === "tenant";
+    return !isIdOrKey && f.value && f.value.trim();
+  });
+
+  if (descriptive && descriptive.value && descriptive.value.trim()) {
+    return descriptive.value;
+  }
+  return "Name unavailable";
+}
+
+export function recordTitleKey(record: RecordValue, config: ResourceSectionConfig): string | undefined {
+  return config.primaryTitleCandidates?.find(key => {
+    const raw = record[key] ?? record[camelToSnake(key)] ?? record[snakeToCamel(key)];
+    return typeof raw === "string" && Boolean(raw.trim()) || typeof raw === "number";
+  });
 }

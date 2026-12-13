@@ -88,6 +88,12 @@ test("COW-143 admin browser: direct routes, responsive shell, focus trap and sco
       }
       return;
     }
+    if (path === "/api/admin/references") {
+      const tenantId = "urban-cowboy";
+      const loc = new URL(request.url()).searchParams.get("location");
+      const rows = (pairs: string[][]) => pairs.map(([id,name])=>({id,name,tenant_id:tenantId,active:1}));
+      return route.fulfill({json:{tenantId,domains:{locations:rows([["catskills","Urban Cowboy Catskills"],["nashville","Urban Cowboy Nashville"]].filter(r=>!loc || r[0]===loc)),room_types:[],...(loc?{}:{amenity_feature_categories:rows([["rooms","Rooms"],["property","Property"],["outlet","Outlet"],["location","Location"],["other","Other"]]),amenity_feature_types:rows([["feature","Feature"],["amenity","Amenity"]])})}}});
+    }
     if (path === "/api/content/offers") {
       const scope = new URL(request.url()).searchParams.get("location") ?? "all";
       observedRateScopes.push(scope);
@@ -149,15 +155,25 @@ test("COW-143 admin browser: direct routes, responsive shell, focus trap and sco
     assert.equal(await page.getByRole("tab", { name: "Room assignments" }).count(), 0);
     assert.equal(assignmentReads, 0);
     await page.getByRole("button", { name: "Add", exact: true }).click();
-    const category = page.locator("label").filter({ hasText: /^Category/ }).locator("select");
+    const category = page.getByLabel("Category", {exact:true});
     await category.waitFor();
     assert.deepEqual(await category.locator("option").evaluateAll(options => options.map(option => (option as HTMLOptionElement).value)), ["property", "outlet", "location", "other"]);
-    await page.getByLabel("Feature name").fill("New outlet feature");
+    await page.getByRole("textbox",{name:"Feature name",exact:true}).fill("New outlet feature");
     await category.selectOption("outlet");
+    const group = page.getByRole("radiogroup",{name:"Type"});
+    await group.getByRole("radio",{name:"Feature"}).focus();
+    await page.keyboard.press("ArrowRight");
+    assert.equal(await group.getByRole("radio",{name:"Amenity"}).getAttribute("aria-checked"),"true");
+    const help = page.getByRole("button",{name:/Schema help for Feature name/i});
+    await help.focus();
+    await page.getByRole("tooltip").waitFor();
+    await page.keyboard.press("Escape");
+    await assertWidth();
     await page.getByRole("button", { name: "Create feature" }).click();
     await page.getByRole("button", { name: "Create feature" }).waitFor({ state: "hidden" });
     assert.equal(mutations.length, 1);
     assert.equal(mutations[0].body.categoryId, "outlet");
+    assert.equal(mutations[0].body.typeId,"amenity");
 
     await navigate("/amenities", "The Benefits");
     await page.getByText(/Room assignment editing is unavailable for mixed or unclassified assignments/).waitFor();
@@ -170,11 +186,11 @@ test("COW-143 admin browser: direct routes, responsive shell, focus trap and sco
     await page.getByRole("button", { name: "Fixture rooms", exact: false }).waitFor();
     for (const name of ["property", "outlet", "location", "other", "unknown", "unclassified"]) assert.equal(await page.getByRole("button", { name: "Fixture " + name, exact: false }).count(), 0);
     await page.getByRole("button", { name: "Add", exact: true }).click();
-    const roomCategory = page.locator("label").filter({ hasText: /^Category/ }).locator("input");
+    const roomCategory = page.getByLabel("Category", {exact:true});
     await roomCategory.waitFor();
     assert.equal(await roomCategory.inputValue(), "Rooms");
     assert.equal(await roomCategory.getAttribute("readonly"), "");
-    await page.getByLabel("Feature name").fill("New room feature");
+    await page.getByRole("textbox",{name:"Feature name",exact:true}).fill("New room feature");
     await page.getByRole("button", { name: "Create feature" }).click();
     await page.getByRole("button", { name: "Create feature" }).waitFor({ state: "hidden" });
     assert.equal(mutations.length, 2);
