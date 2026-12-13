@@ -3,7 +3,7 @@
 // Tenant scope comes from the verified Access principal (bound TENANT_ID),
 // and property scope is verified against the principal's authorized properties.
 // Logical media identity (media_assets.id) is stable for its whole life;
-// reuploads/replacements add media_versions rows with a new version_id.
+// source URL changes add media_versions rows with a new version_id.
 // Placements, aliases, and global metadata remain attached to media_assets.id.
 
 import { json, type Env } from "./mews/_lib.ts";
@@ -16,19 +16,13 @@ import {
 import { getDb } from "./d1.ts";
 import {
   createMediaAsset,
-  getMediaAsset,
   linkExistingMedia,
   replaceMediaVersion,
   retireMediaAsset,
+  MediaConflictError,
   setMediaPlacement,
-  type CreateMediaInput,
-  type MediaFileInput,
-  type MediaMetadataInput,
-  type PlacementInput,
-  type ReplaceVersionInput,
 } from "./media-registry.ts";
 import {
-  mediaActionSchema,
   mediaAliasTypeSchema,
   mediaPlacementTypeSchema,
   type MediaAction,
@@ -63,25 +57,30 @@ async function resolveMetadataTable(db: D1Database): Promise<string> {
   return row ? "media_assets_metadata" : "media_asset_metadata";
 }
 
-export function resolveDeliveryUrl(url: string | null, publicId: string | null): string | null {
-  if (url) {
-    if (url.startsWith("http://") || url.startsWith("https://")) return url;
-    if (url.startsWith("cloudinary:")) {
-      const clean = url.slice("cloudinary:".length).replace(/^\/+/, "");
-      return `https://res.cloudinary.com/urban-cowboy/image/upload/${clean}`;
-    }
-    if (url.startsWith("urn:media:")) {
-      const clean = url.slice("urn:media:".length).replace(/^\/+/, "");
-      return `https://res.cloudinary.com/urban-cowboy/image/upload/${clean}`;
-    }
+export function resolveDeliveryUrl(url: string | null): string | null {
+  if (!url) return null;
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === "https:" || parsed.protocol === "http:" ? url : null;
+  } catch {
+    return null;
   }
-  if (publicId) {
-    if (publicId.startsWith("http://") || publicId.startsWith("https://")) return publicId;
-    const clean = publicId.replace(/^cloudinary:/, "").replace(/^\/+/, "");
-    return `https://res.cloudinary.com/urban-cowboy/image/upload/${clean}`;
-  }
-  return url;
 }
+
+const TARGET_LOCATION_QUERIES: Record<string, string> = {
+  locations: "SELECT id, id AS location_id FROM locations WHERE id = ?1 AND tenant_id = ?2",
+  room_types: "SELECT location_id FROM room_types WHERE id = ?1 AND tenant_id = ?2",
+  buildings: "SELECT location_id FROM buildings WHERE id = ?1 AND tenant_id = ?2",
+  location_content_sections: "SELECT location_id FROM location_content_sections WHERE id = ?1 AND tenant_id = ?2",
+  events: "SELECT location_id FROM events WHERE id = ?1 AND tenant_id = ?2",
+  add_ons: "SELECT location_id FROM add_ons WHERE id = ?1 AND tenant_id = ?2",
+  extras: "SELECT location_id FROM add_ons WHERE id = ?1 AND tenant_id = ?2",
+  offers: "SELECT location_id FROM offers WHERE id = ?1 AND tenant_id = ?2",
+  upgrades: "SELECT location_id FROM upgrades WHERE id = ?1 AND tenant_id = ?2",
+  content_items: "SELECT location_id FROM content_items WHERE id = ?1 AND tenant_id = ?2",
+  rate_merchandising: "SELECT location_id FROM rate_merchandising WHERE id = ?1 AND tenant_id = ?2",
+  amenities: "SELECT NULL AS location_id FROM amenities WHERE id = ?1 AND tenant_id = ?2",
+};
 
 async function resolveTargetLocation(
   db: D1Database,
@@ -89,48 +88,185 @@ async function resolveTargetLocation(
   targetTable: string,
   targetId: string,
 ): Promise<{ exists: boolean; locationId: string | null }> {
-  if (targetTable === "locations") {
-    const row = await db.prepare(
-      "SELECT id FROM locations WHERE id = ?1 AND tenant_id = ?2",
-    ).bind(targetId, tenantId).first();
-    return { exists: !!row, locationId: row ? targetId : null };
-  }
-  if (targetTable === "room_types") {
-    const row = await db.prepare(
-      "SELECT location_id FROM room_types WHERE id = ?1 AND tenant_id = ?2",
-    ).bind(targetId, tenantId).first() as { location_id: string | null } | null;
-    return { exists: !!row, locationId: row ? row.location_id : null };
-  }
-  if (targetTable === "buildings") {
-    const row = await db.prepare(
-      "SELECT location_id FROM buildings WHERE id = ?1 AND tenant_id = ?2",
-    ).bind(targetId, tenantId).first() as { location_id: string | null } | null;
-    return { exists: !!row, locationId: row ? row.location_id : null };
-  }
-  if (targetTable === "location_content_sections") {
-    const row = await db.prepare(
-      "SELECT location_id FROM location_content_sections WHERE id = ?1 AND tenant_id = ?2",
-    ).bind(targetId, tenantId).first() as { location_id: string | null } | null;
-    return { exists: !!row, locationId: row ? row.location_id : null };
-  }
+  const query = TARGET_LOCATION_QUERIES[targetTable];
+  if (!query) return { exists: false, locationId: null };
   try {
-    const row = await db.prepare(
-      `SELECT * FROM ${targetTable} WHERE id = ?1 AND tenant_id = ?2`,
-    ).bind(targetId, tenantId).first() as Record<string, any> | null;
-    if (!row) return { exists: false, locationId: null };
-    return { exists: true, locationId: row.location_id ?? null };
+    const row = await db.prepare(query).bind(targetId, tenantId).first() as
+      | { location_id?: string | null }
+      | null;
+    return { exists: !!row, locationId: row?.location_id ?? null };
   } catch {
     return { exists: false, locationId: null };
   }
 }
 
+async function verifyAssetAccess(
+  authorization: Principal,
+  locationId: string | null,
+  db: D1Database,
+  allowSharedAsset: boolean,
+): Promise<Response | null> {
+  if (!locationId) {
+    if (allowSharedAsset || authorization.authorizedProperties === "all") return null;
+    return json(
+      { error: "global_asset_forbidden", message: "Only portfolio administrators may mutate tenant-wide assets" },
+      403,
+      "no-store",
+    );
+  }
+  return verifyLocationAuthorized(authorization, locationId, db);
+}
+
+async function stableAliasId(
+  tenantId: string,
+  mediaId: string,
+  aliasType: string,
+  aliasValue: string,
+): Promise<string> {
+  const source = new TextEncoder().encode(`${tenantId}\0${mediaId}\0${aliasType}\0${aliasValue}`);
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", source));
+  const suffix = Array.from(digest.slice(0, 12), (byte) => byte.toString(16).padStart(2, "0")).join("");
+  return `${mediaId}:${aliasType}:${suffix}`;
+}
+
+async function stablePlacementId(
+  tenantId: string,
+  mediaId: string,
+  targetTable: string,
+  targetId: string,
+  placementType: string,
+): Promise<string> {
+  const source = new TextEncoder().encode(
+    `${tenantId}\0${mediaId}\0${targetTable}\0${targetId}\0${placementType}`,
+  );
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", source));
+  const suffix = Array.from(digest.slice(0, 12), (byte) => byte.toString(16).padStart(2, "0")).join("");
+  return `placement-${suffix}`;
+}
+
+function mutationFailure(operation: string, error: unknown): Response {
+  const message = error instanceof Error ? error.message : String(error);
+  const status = error instanceof MediaConflictError || /unique constraint|constraint failed/i.test(message)
+    ? 409
+    : /required|must be|invalid|not found|versionId/i.test(message)
+      ? 400
+      : 500;
+  return json({ error: `${operation}_failed`, message }, status, "no-store");
+}
+
+async function findDuplicateMedia(
+  db: D1Database,
+  tenantId: string,
+  metadataTable: string,
+  sha256: string | null,
+  sourceUrl: string | null,
+  filename: string | null,
+  locationId: string | null,
+): Promise<any | null> {
+  return db.prepare(`
+    SELECT a.id, a.original_filename, a.location_id, a.kind, a.alt_text,
+           COALESCE(v.squarespace_url, a.squarespace_url) AS source_url,
+           COALESCE(v.width, a.width) AS width,
+           COALESCE(v.height, a.height) AS height,
+           md.caption, md.description,
+           COALESCE(md.status, 'active') AS status,
+           COALESCE(v.version, 1) AS version,
+           COALESCE(vf.sha256, (
+             SELECT old_file.sha256
+               FROM media_versions old_version
+               JOIN media_version_files old_file ON old_file.version_id = old_version.id
+              WHERE old_version.media_asset_id = a.id AND old_file.tenant_id = a.tenant_id
+              ORDER BY old_version.version DESC LIMIT 1
+           )) AS sha256,
+           vf.byte_size, vf.mime_type
+      FROM media_assets a
+      LEFT JOIN ${metadataTable} md ON md.media_asset_id = a.id AND md.tenant_id = a.tenant_id
+      LEFT JOIN media_versions v ON v.id = md.current_version_id AND v.media_asset_id = a.id
+      LEFT JOIN media_version_files vf ON vf.version_id = v.id AND vf.tenant_id = a.tenant_id
+     WHERE a.tenant_id = ?1
+       AND (
+         (?2 IS NOT NULL AND EXISTS (
+           SELECT 1
+             FROM media_versions duplicate_version
+             JOIN media_version_files duplicate_file ON duplicate_file.version_id = duplicate_version.id
+            WHERE duplicate_version.media_asset_id = a.id
+              AND duplicate_file.tenant_id = a.tenant_id
+              AND duplicate_file.sha256 = ?2
+         ))
+         OR (?3 IS NOT NULL AND (
+           a.squarespace_url = ?3
+           OR EXISTS (
+             SELECT 1 FROM media_versions duplicate_version
+              WHERE duplicate_version.media_asset_id = a.id
+                AND duplicate_version.squarespace_url = ?3
+           )
+         ))
+         OR (?4 IS NOT NULL AND a.original_filename = ?4
+             AND (?5 IS NULL OR a.location_id = ?5))
+       )
+     ORDER BY a.id
+     LIMIT 1
+  `).bind(tenantId, sha256, sourceUrl, filename, locationId).first();
+}
+
+function duplicateAssetPayload(row: any) {
+  return {
+    id: row.id,
+    mediaId: row.id,
+    filename: row.original_filename ?? null,
+    originalFilename: row.original_filename ?? null,
+    sourceUrl: resolveDeliveryUrl(row.source_url ?? null),
+    width: row.width ?? null,
+    height: row.height ?? null,
+    altText: row.alt_text ?? null,
+    description: row.description ?? null,
+    caption: row.caption ?? null,
+    status: row.status ?? "active",
+    currentVersionId: null,
+    version: Number(row.version ?? 1),
+    locationId: row.location_id ?? null,
+    kind: row.kind,
+    sha256: row.sha256 ?? null,
+    byteSize: row.byte_size != null ? Number(row.byte_size) : null,
+    mimeType: row.mime_type ?? null,
+  };
+}
+
+async function duplicateResponse(
+  db: D1Database,
+  authorization: Principal,
+  duplicate: any,
+): Promise<Response> {
+  if (duplicate?.location_id) {
+    const denial = await verifyLocationAuthorized(authorization, duplicate.location_id, db);
+    if (denial) {
+      return json({
+        error: "duplicate_detected",
+        message: "A matching media asset already exists in this tenant.",
+      }, 409, "no-store");
+    }
+  }
+  return json({
+    error: "duplicate_detected",
+    message: "A matching media asset already exists in this tenant.",
+    existingAsset: duplicateAssetPayload(duplicate),
+  }, 409, "no-store");
+}
+
 const fileInputSchema = z.object({
-  cloudinaryPublicId: z.string().nullable().optional(),
-  cloudinaryVersion: z.string().nullable().optional(),
+  sourceUrl: z.string().url().refine((value) => {
+    try {
+      const protocol = new URL(value).protocol;
+      return protocol === "https:" || protocol === "http:";
+    } catch {
+      return false;
+    }
+  }, "sourceUrl must be a valid HTTP(S) URL"),
+  sourceAssetId: z.string().nullable().optional(),
   sha256: z.string().nullable().optional(),
   byteSize: z.number().int().nonnegative().nullable().optional(),
   mimeType: z.string().nullable().optional(),
-}).strict().optional();
+}).strict();
 
 const metadataInputSchema = z.object({
   description: z.string().nullable().optional(),
@@ -168,7 +304,7 @@ const replaceVersionSchema = z.object({
 
 const placementSchema = z.object({
   id: z.string().optional(),
-  targetTable: z.string().min(1),
+  targetTable: z.string().min(1).refine((value) => Object.hasOwn(TARGET_LOCATION_QUERIES, value), "Unsupported placement target"),
   targetId: z.string().min(1),
   placementType: mediaPlacementTypeSchema,
   displayOrder: z.number().int().optional(),
@@ -189,7 +325,7 @@ const aliasSchema = z.object({
   note: z.string().nullable().optional(),
 }).strict();
 
-/** List media catalog with version details and property scope. */
+/** List a bounded media catalog page with stable cursor pagination. */
 export async function listAdminMedia(
   ctx: MediaAdminCtx,
   authorize: MediaAdminAuthorize = authorizeScopedRequest,
@@ -197,6 +333,7 @@ export async function listAdminMedia(
   const authorization = await authorize(ctx.request, ctx.env, "viewer");
   const scope = failClosedTenant(authorization);
   if (scope instanceof Response) return scope;
+  if (authorization instanceof Response) return authorization;
   const db = getDb(ctx.env);
   if (!db) return json({ error: "D1 not configured" }, 503, "no-store");
 
@@ -205,18 +342,28 @@ export async function listAdminMedia(
   const reqProp = requestedProperty(ctx.request);
   if (reqProp instanceof Response) return reqProp;
   const locationId = reqProp ?? (propParam === "all" ? null : propParam);
-  if (!(authorization instanceof Response)) {
-    const propertyDenial = await verifyLocationAuthorized(authorization, locationId, db);
-    if (propertyDenial) return propertyDenial;
-  }
+  const propertyDenial = await verifyLocationAuthorized(authorization, locationId, db);
+  if (propertyDenial) return propertyDenial;
 
-  const kind = url.searchParams.get("kind")?.trim() || null;
-  const status = url.searchParams.get("status")?.trim() || null;
+  const rawKind = url.searchParams.get("kind")?.trim() || null;
+  const kind = rawKind && rawKind !== "all" ? rawKind : null;
+  if (kind && !["image", "video", "document"].includes(kind)) {
+    return json({ error: "invalid_kind" }, 400, "no-store");
+  }
+  const rawStatus = url.searchParams.get("status")?.trim() || "active";
+  if (!["active", "retired", "all"].includes(rawStatus)) {
+    return json({ error: "invalid_status" }, 400, "no-store");
+  }
   const sha256 = url.searchParams.get("sha256")?.trim() || null;
   const q = url.searchParams.get("q")?.trim() || url.searchParams.get("search")?.trim() || null;
+  const cursor = url.searchParams.get("cursor")?.trim() || null;
+  const requestedLimit = url.searchParams.get("limit");
+  const limit = requestedLimit == null ? 50 : Number(requestedLimit);
+  if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
+    return json({ error: "invalid_limit", message: "limit must be an integer between 1 and 100" }, 400, "no-store");
+  }
 
   const mdTable = await resolveMetadataTable(db);
-
   let sql = `
     SELECT a.id, a.tenant_id, a.location_id, a.kind, a.original_filename,
            COALESCE(v.squarespace_url, a.squarespace_url) AS squarespace_url,
@@ -236,33 +383,51 @@ export async function listAdminMedia(
       LEFT JOIN media_versions v ON v.id = md.current_version_id AND v.media_asset_id = a.id
       LEFT JOIN media_version_files vf ON vf.version_id = v.id AND vf.tenant_id = a.tenant_id
      WHERE a.tenant_id = ?1
-       AND (a.location_id IS NULL OR EXISTS (SELECT 1 FROM locations l WHERE l.id = a.location_id AND l.tenant_id = a.tenant_id))
-       AND (?2 IS NULL OR a.location_id = ?2)
+       AND (a.location_id IS NULL OR EXISTS (
+         SELECT 1 FROM locations l WHERE l.id = a.location_id AND l.tenant_id = a.tenant_id
+       ))
+       AND (?2 IS NULL OR a.location_id IS NULL OR a.location_id = ?2)
   `;
   const binds: (string | number | null)[] = [scope, locationId];
-
-  if (kind && kind !== "all") {
+  if (kind) {
     binds.push(kind);
     sql += ` AND a.kind = ?${binds.length}`;
   }
-  if (status && status !== "all") {
-    binds.push(status);
+  if (rawStatus !== "all") {
+    binds.push(rawStatus);
     sql += ` AND COALESCE(md.status, 'active') = ?${binds.length}`;
   }
   if (sha256) {
     binds.push(sha256);
-    sql += ` AND vf.sha256 = ?${binds.length}`;
+    sql += ` AND EXISTS (
+      SELECT 1 FROM media_versions sv
+      JOIN media_version_files sf ON sf.version_id = sv.id
+      WHERE sv.media_asset_id = a.id AND sf.tenant_id = a.tenant_id AND sf.sha256 = ?${binds.length}
+    )`;
   }
   if (q) {
     binds.push(`%${q}%`);
     const pIndex = binds.length;
-    sql += ` AND (a.original_filename LIKE ?${pIndex} OR a.alt_text LIKE ?${pIndex} OR md.caption LIKE ?${pIndex} OR md.description LIKE ?${pIndex})`;
+    sql += ` AND (
+      a.original_filename LIKE ?${pIndex}
+      OR a.alt_text LIKE ?${pIndex}
+      OR md.caption LIKE ?${pIndex}
+      OR md.description LIKE ?${pIndex}
+      OR COALESCE(v.squarespace_url, a.squarespace_url) LIKE ?${pIndex}
+    )`;
   }
-
-  sql += ` ORDER BY a.id`;
+  if (cursor) {
+    binds.push(cursor);
+    sql += ` AND a.id > ?${binds.length}`;
+  }
+  sql += ` ORDER BY a.id LIMIT ?${binds.length + 1}`;
+  binds.push(limit + 1);
 
   const result = await db.prepare(sql).bind(...binds).all();
-  const items = (result.results ?? []).map((row: any) => {
+  const rows = result.results ?? [];
+  const hasMore = rows.length > limit;
+  const pageRows = hasMore ? rows.slice(0, limit) : rows;
+  const items = pageRows.map((row: any) => {
     let parsedTags: string[] = [];
     if (row.tags) {
       try {
@@ -276,7 +441,7 @@ export async function listAdminMedia(
       filename: row.original_filename ?? null,
       originalFilename: row.original_filename ?? null,
       sourceAssetId: row.squarespace_asset_id ?? null,
-      sourceUrl: resolveDeliveryUrl(row.squarespace_url ?? null, row.cloudinary_public_id ?? null),
+      sourceUrl: resolveDeliveryUrl(row.squarespace_url ?? null),
       width: row.width ?? null,
       height: row.height ?? null,
       altText: row.alt_text ?? null,
@@ -300,7 +465,11 @@ export async function listAdminMedia(
     };
   });
 
-  return json({ items }, 200, "no-store");
+  return json({
+    items,
+    nextCursor: hasMore ? String(pageRows[pageRows.length - 1]?.id ?? "") : null,
+    hasMore,
+  }, 200, "no-store");
 }
 
 /** Get a single media asset with complete version history, aliases, placements and revision audit. */
@@ -312,6 +481,7 @@ export async function getAdminMediaItem(
   const authorization = await authorize(ctx.request, ctx.env, "viewer");
   const scope = failClosedTenant(authorization);
   if (scope instanceof Response) return scope;
+  if (authorization instanceof Response) return authorization;
   const db = getDb(ctx.env);
   if (!db) return json({ error: "D1 not configured" }, 503, "no-store");
 
@@ -401,10 +571,7 @@ export async function getAdminMediaItem(
     filename: assetRow.original_filename ?? null,
     originalFilename: assetRow.original_filename ?? null,
     sourceAssetId: assetRow.squarespace_asset_id ?? null,
-    sourceUrl: resolveDeliveryUrl(
-      (assetRow.squarespace_url as string | null) ?? null,
-      (assetRow.cloudinary_public_id as string | null) ?? null,
-    ),
+    sourceUrl: resolveDeliveryUrl((assetRow.squarespace_url as string | null) ?? null),
     width: assetRow.width ?? null,
     height: assetRow.height ?? null,
     altText: assetRow.alt_text ?? null,
@@ -430,7 +597,7 @@ export async function getAdminMediaItem(
     id: row.id as string,
     version: Number(row.version),
     sourceAssetId: row.squarespace_asset_id ?? null,
-    sourceUrl: resolveDeliveryUrl(row.squarespace_url ?? null, row.cloudinary_public_id ?? null),
+    sourceUrl: resolveDeliveryUrl(row.squarespace_url ?? null),
     width: row.width ?? null,
     height: row.height ?? null,
     cloudinaryPublicId: row.cloudinary_public_id ?? null,
@@ -478,7 +645,7 @@ export async function getAdminMediaItem(
   return json({ item, versions, aliases, placements, revisions }, 200, "no-store");
 }
 
-/** Create a new media asset and initial version v1. Enforces duplicate check. */
+/** Register a new logical media asset against its existing source URL. */
 export async function createAdminMedia(
   ctx: MediaAdminCtx,
   authorize: MediaAdminAuthorize = authorizeScopedRequest,
@@ -486,6 +653,7 @@ export async function createAdminMedia(
   const authorization = await authorize(ctx.request, ctx.env, "admin");
   const scope = failClosedTenant(authorization);
   if (scope instanceof Response) return scope;
+  if (authorization instanceof Response) return authorization;
   const db = getDb(ctx.env);
   if (!db) return json({ error: "D1 not configured" }, 503, "no-store");
 
@@ -493,113 +661,56 @@ export async function createAdminMedia(
   try {
     body = await ctx.request.json();
   } catch {
-    return json({ error: "invalid_json_body" }, 400);
+    return json({ error: "invalid_json_body" }, 400, "no-store");
   }
-
   const parsed = createMediaSchema.safeParse(body);
   if (!parsed.success) {
-    return json({ error: "invalid_input", details: parsed.error.issues }, 400);
+    return json({ error: "invalid_input", details: parsed.error.issues }, 400, "no-store");
   }
-
   const input = parsed.data;
 
-  // Determine effective property and verify authorization
-  let effectiveLocationId = input.locationId !== undefined ? input.locationId?.trim() || null : undefined;
-  if (!(authorization instanceof Response)) {
-    if (authorization.authorizedProperties !== "all") {
-      // Restricted administrators cannot create global / tenant-wide assets
-      if (input.locationId === null) {
-        return json(
-          { error: "property_scope_required", message: "Restricted administrators cannot create tenant-wide assets" },
-          403,
-        );
+  let effectiveLocationId = input.locationId !== undefined
+    ? input.locationId?.trim() || null
+    : undefined;
+  if (authorization.authorizedProperties !== "all") {
+    if (input.locationId === null) {
+      return json({
+        error: "property_scope_required",
+        message: "Restricted administrators cannot create tenant-wide assets",
+      }, 403, "no-store");
+    }
+    if (!effectiveLocationId) {
+      if (Array.isArray(authorization.authorizedProperties) && authorization.authorizedProperties.length === 1) {
+        effectiveLocationId = authorization.authorizedProperties[0];
+      } else {
+        return json({
+          error: "property_scope_required",
+          message: "Restricted administrators must specify property locationId",
+        }, 400, "no-store");
       }
-      if (!effectiveLocationId) {
-        if (Array.isArray(authorization.authorizedProperties) && authorization.authorizedProperties.length === 1) {
-          effectiveLocationId = authorization.authorizedProperties[0];
-        } else {
-          return json(
-            { error: "property_scope_required", message: "Restricted administrators must specify property locationId" },
-            400,
-          );
-        }
-      }
-      const propertyDenial = await verifyLocationAuthorized(authorization, effectiveLocationId, db);
-      if (propertyDenial) return propertyDenial;
-    } else if (effectiveLocationId) {
-      const propertyDenial = await verifyLocationAuthorized(authorization, effectiveLocationId, db);
-      if (propertyDenial) return propertyDenial;
     }
   }
-
   const finalLocationId = effectiveLocationId ?? null;
+  if (finalLocationId) {
+    const propertyDenial = await verifyLocationAuthorized(authorization, finalLocationId, db);
+    if (propertyDenial) return propertyDenial;
+  }
 
-  // Duplicate detection by sha256 or exact filename
-  if (input.checkDuplicate && !input.allowDuplicate) {
-    const fileSha256 = input.file?.sha256?.trim();
-    const filename = input.originalFilename?.trim();
-
-    if (fileSha256 || filename) {
-      const duplicateRow = await db.prepare(`
-        SELECT a.id, a.original_filename, a.location_id, vf.sha256, vf.byte_size, v.version
-          FROM media_assets a
-          LEFT JOIN ${await resolveMetadataTable(db)} md ON md.media_asset_id = a.id AND md.tenant_id = a.tenant_id
-          LEFT JOIN media_versions v ON v.id = md.current_version_id AND v.media_asset_id = a.id
-          LEFT JOIN media_version_files vf ON vf.version_id = v.id AND vf.tenant_id = a.tenant_id
-         WHERE a.tenant_id = ?1
-           AND (
-             (?2 IS NOT NULL AND vf.sha256 = ?2)
-             OR (?3 IS NOT NULL AND a.original_filename = ?3 AND (?4 IS NULL OR a.location_id = ?4))
-           )
-         LIMIT 1
-      `).bind(scope, fileSha256 || null, filename || null, finalLocationId).first();
-
-      if (duplicateRow) {
-        let isAuthorizedForDuplicate = true;
-        if (duplicateRow.location_id && !(authorization instanceof Response)) {
-          const denial = await verifyLocationAuthorized(
-            authorization,
-            duplicateRow.location_id as string,
-            db,
-          );
-          if (denial) isAuthorizedForDuplicate = false;
-        }
-
-        if (isAuthorizedForDuplicate) {
-          return json(
-            {
-              error: "duplicate_detected",
-              message: "A matching media asset already exists in this tenant.",
-              existingAsset: {
-                id: duplicateRow.id,
-                mediaId: duplicateRow.id,
-                originalFilename: duplicateRow.original_filename,
-                sha256: duplicateRow.sha256,
-                byteSize: duplicateRow.byte_size,
-                version: duplicateRow.version,
-                locationId: duplicateRow.location_id,
-              },
-            },
-            409,
-          );
-        } else {
-          return json(
-            {
-              error: "duplicate_detected",
-              message: "A matching media asset already exists in this tenant.",
-            },
-            409,
-          );
-        }
-      }
-    }
+  const mdTable = await resolveMetadataTable(db);
+  const checkDuplicate = input.checkDuplicate && !input.allowDuplicate;
+  if (checkDuplicate) {
+    const duplicate = await findDuplicateMedia(
+      db, scope, mdTable,
+      input.file.sha256?.trim() || null,
+      input.file.sourceUrl.trim(),
+      input.originalFilename?.trim() || null,
+      finalLocationId,
+    );
+    if (duplicate) return duplicateResponse(db, authorization, duplicate);
   }
 
   const mediaId = input.mediaId?.trim() || `media-${crypto.randomUUID()}`;
-  const version = 1;
-  const versionId = `${mediaId}:v${version}`;
-  const actor = !(authorization instanceof Response) ? authorization.email : null;
-
+  const versionId = `${mediaId}:v1`;
   try {
     const result = await createMediaAsset(db, {
       tenantId: scope,
@@ -607,33 +718,40 @@ export async function createAdminMedia(
       kind: input.kind,
       mediaId,
       versionId,
-      version,
+      version: 1,
       originalFilename: input.originalFilename,
       width: input.width,
       height: input.height,
       altText: input.altText,
       file: input.file,
+      checkDuplicate,
       metadata: input.metadata,
       revisionId: input.revisionId,
-      actor,
-      note: input.note || "Created initial media asset upload",
+      actor: authorization.email,
+      note: input.note || "Registered initial Webflow source URL",
     });
-
-    return json(
-      {
-        success: true,
-        mediaAssetId: result.mediaAssetId,
-        versionId: result.versionId,
-        version: 1,
-      },
-      201,
-    );
-  } catch (err: any) {
-    return json({ error: "create_failed", message: err?.message || String(err) }, 400);
+    return json({
+      success: true,
+      mediaAssetId: result.mediaAssetId,
+      versionId: result.versionId,
+      version: 1,
+    }, 201, "no-store");
+  } catch (error) {
+    if (error instanceof MediaConflictError && checkDuplicate) {
+      const duplicate = await findDuplicateMedia(
+        db, scope, mdTable,
+        input.file.sha256?.trim() || null,
+        input.file.sourceUrl.trim(),
+        input.originalFilename?.trim() || null,
+        finalLocationId,
+      );
+      if (duplicate) return duplicateResponse(db, authorization, duplicate);
+    }
+    return mutationFailure("create", error);
   }
 }
 
-/** Replace media version while keeping logical mediaId and placements stable. */
+/** Register a replacement source URL while preserving mediaId and placements. */
 export async function replaceAdminMediaVersion(
   ctx: MediaAdminCtx,
   mediaId: string,
@@ -642,6 +760,7 @@ export async function replaceAdminMediaVersion(
   const authorization = await authorize(ctx.request, ctx.env, "admin");
   const scope = failClosedTenant(authorization);
   if (scope instanceof Response) return scope;
+  if (authorization instanceof Response) return authorization;
   const db = getDb(ctx.env);
   if (!db) return json({ error: "D1 not configured" }, 503, "no-store");
 
@@ -649,51 +768,34 @@ export async function replaceAdminMediaVersion(
   try {
     body = await ctx.request.json();
   } catch {
-    return json({ error: "invalid_json_body" }, 400);
+    return json({ error: "invalid_json_body" }, 400, "no-store");
   }
-
   const parsed = replaceVersionSchema.safeParse(body);
   if (!parsed.success) {
-    return json({ error: "invalid_input", details: parsed.error.issues }, 400);
+    return json({ error: "invalid_input", details: parsed.error.issues }, 400, "no-store");
   }
-
   const input = parsed.data;
 
-  // Verify asset ownership and property authorization
   const asset = await db.prepare(
     "SELECT id, location_id FROM media_assets WHERE id = ?1 AND tenant_id = ?2",
-  ).bind(mediaId, scope).first();
-  if (!asset) return json({ error: "media_asset_not_found" }, 404);
+  ).bind(mediaId, scope).first() as { id: string; location_id: string | null } | null;
+  if (!asset) return json({ error: "media_asset_not_found" }, 404, "no-store");
+  const assetDenial = await verifyAssetAccess(authorization, asset.location_id, db, false);
+  if (assetDenial) return assetDenial;
 
-  if (asset.location_id && !(authorization instanceof Response)) {
-    const propertyDenial = await verifyLocationAuthorized(
-      authorization,
-      asset.location_id as string,
-      db,
-    );
-    if (propertyDenial) return propertyDenial;
-  }
-
-  // Determine latest version
   const latestRow = await db.prepare(
     "SELECT MAX(version) AS latest FROM media_versions WHERE media_asset_id = ?1",
   ).bind(mediaId).first() as { latest: number | null } | null;
   const currentLatest = latestRow?.latest ?? 0;
-
   const nextVersion = input.version != null ? input.version : currentLatest + 1;
   if (nextVersion <= currentLatest) {
-    return json(
-      {
-        error: "version_conflict",
-        message: `replacement version (${nextVersion}) must be greater than latest version (${currentLatest})`,
-      },
-      400,
-    );
+    return json({
+      error: "version_conflict",
+      message: `replacement version (${nextVersion}) must be greater than latest version (${currentLatest})`,
+    }, 409, "no-store");
   }
 
   const versionId = `${mediaId}:v${nextVersion}`;
-  const actor = !(authorization instanceof Response) ? authorization.email : null;
-
   try {
     const result = await replaceMediaVersion(db, {
       tenantId: scope,
@@ -704,21 +806,17 @@ export async function replaceAdminMediaVersion(
       height: input.height,
       file: input.file,
       revisionId: input.revisionId,
-      actor,
-      note: input.note || `Replaced with version ${nextVersion}`,
+      actor: authorization.email,
+      note: input.note || `Registered source URL version ${nextVersion}`,
     });
-
-    return json(
-      {
-        success: true,
-        mediaAssetId: result.mediaAssetId,
-        versionId: result.versionId,
-        version: nextVersion,
-      },
-      200,
-    );
-  } catch (err: any) {
-    return json({ error: "replace_failed", message: err?.message || String(err) }, 400);
+    return json({
+      success: true,
+      mediaAssetId: result.mediaAssetId,
+      versionId: result.versionId,
+      version: nextVersion,
+    }, 200, "no-store");
+  } catch (error) {
+    return mutationFailure("replace", error);
   }
 }
 
@@ -731,6 +829,7 @@ export async function setAdminMediaPlacement(
   const authorization = await authorize(ctx.request, ctx.env, "admin");
   const scope = failClosedTenant(authorization);
   if (scope instanceof Response) return scope;
+  if (authorization instanceof Response) return authorization;
   const db = getDb(ctx.env);
   if (!db) return json({ error: "D1 not configured" }, 503, "no-store");
 
@@ -738,90 +837,67 @@ export async function setAdminMediaPlacement(
   try {
     body = await ctx.request.json();
   } catch {
-    return json({ error: "invalid_json_body" }, 400);
+    return json({ error: "invalid_json_body" }, 400, "no-store");
   }
-
   const parsed = placementSchema.safeParse(body);
   if (!parsed.success) {
-    return json({ error: "invalid_input", details: parsed.error.issues }, 400);
+    return json({ error: "invalid_input", details: parsed.error.issues }, 400, "no-store");
   }
-
   const input = parsed.data;
-
-  // Verify asset ownership and property authorization
-  const asset = await db.prepare(
-    "SELECT id, location_id FROM media_assets WHERE id = ?1 AND tenant_id = ?2",
-  ).bind(mediaId, scope).first();
-  if (!asset) return json({ error: "media_asset_not_found" }, 404);
-
-  if (asset.location_id && !(authorization instanceof Response)) {
-    const propertyDenial = await verifyLocationAuthorized(
-      authorization,
-      asset.location_id as string,
-      db,
-    );
-    if (propertyDenial) return propertyDenial;
+  const mdTable = await resolveMetadataTable(db);
+  const asset = await db.prepare(`
+    SELECT a.id, a.location_id, COALESCE(md.status, 'active') AS status
+      FROM media_assets a
+      LEFT JOIN ${mdTable} md ON md.media_asset_id = a.id AND md.tenant_id = a.tenant_id
+     WHERE a.id = ?1 AND a.tenant_id = ?2
+  `).bind(mediaId, scope).first() as
+    | { id: string; location_id: string | null; status: string }
+    | null;
+  if (!asset) return json({ error: "media_asset_not_found" }, 404, "no-store");
+  if (asset.status === "retired") {
+    return json({ error: "media_asset_retired", message: "Retired assets cannot be placed on new or updated targets" }, 409, "no-store");
   }
 
-  // Resolve target entity and verify target location authorization
+  const assetDenial = await verifyAssetAccess(authorization, asset.location_id, db, true);
+  if (assetDenial) return assetDenial;
+
   const target = await resolveTargetLocation(db, scope, input.targetTable, input.targetId);
   if (!target.exists) {
-    return json({ error: "target_not_found", message: "Target entity does not exist in this tenant" }, 404);
+    return json({ error: "target_not_found", message: "Target entity does not exist in this tenant" }, 404, "no-store");
+  }
+  if (target.locationId) {
+    const targetDenial = await verifyLocationAuthorized(authorization, target.locationId, db);
+    if (targetDenial) return targetDenial;
+  } else if (authorization.authorizedProperties !== "all") {
+    return json({ error: "target_forbidden", message: "Restricted administrators cannot modify tenant-wide targets" }, 403, "no-store");
   }
 
-  if (!(authorization instanceof Response)) {
-    if (target.locationId) {
-      const targetDenial = await verifyLocationAuthorized(authorization, target.locationId, db);
-      if (targetDenial) return targetDenial;
-    } else if (authorization.authorizedProperties !== "all") {
-      return json({ error: "target_forbidden", message: "Restricted administrators cannot modify tenant-wide targets" }, 403);
-    }
-  }
-
-  // Validate cross-property placement constraints
   if (asset.location_id && target.locationId && asset.location_id !== target.locationId) {
-    return json(
-      {
-        error: "property_mismatch",
-        message: `Cannot place asset scoped to '${asset.location_id}' onto target belonging to '${target.locationId}'`,
-      },
-      400,
-    );
+    return json({
+      error: "property_mismatch",
+      message: `Cannot place asset scoped to '${asset.location_id}' onto target belonging to '${target.locationId}'`,
+    }, 400, "no-store");
   }
   if (asset.location_id && !target.locationId) {
-    return json(
-      {
-        error: "property_mismatch",
-        message: `Cannot place property-scoped asset '${asset.location_id}' onto tenant-wide target`,
-      },
-      400,
-    );
+    return json({
+      error: "property_mismatch",
+      message: `Cannot place property-scoped asset '${asset.location_id}' onto tenant-wide target`,
+    }, 400, "no-store");
   }
 
-  // Look up existing placement or generate id
   let placementId = input.id?.trim();
   if (!placementId) {
     const existing = await db.prepare(`
       SELECT id FROM media_placements
        WHERE tenant_id = ?1 AND target_table = ?2 AND target_id = ?3
          AND placement_type = ?4 AND media_asset_id = ?5
-    `).bind(scope, input.targetTable, input.targetId, input.placementType, mediaId).first() as { id: string } | null;
-    placementId = existing ? existing.id : `placement-${crypto.randomUUID()}`;
+    `).bind(scope, input.targetTable, input.targetId, input.placementType, mediaId).first() as
+      | { id: string }
+      | null;
+    placementId = existing?.id || await stablePlacementId(
+      scope, mediaId, input.targetTable, input.targetId, input.placementType,
+    );
   }
-
-  // Determine display order if not given
-  let displayOrder = input.displayOrder;
-  if (displayOrder == null) {
-    const maxRow = await db.prepare(`
-      SELECT COALESCE(MAX(display_order), -1) AS max_order
-        FROM media_placements
-       WHERE tenant_id = ?1 AND target_table = ?2 AND target_id = ?3
-         AND placement_type = ?4 AND id != ?5
-    `).bind(scope, input.targetTable, input.targetId, input.placementType, placementId).first() as { max_order: number } | null;
-    displayOrder = (maxRow?.max_order ?? -1) + 1;
-  }
-
-  const actor = !(authorization instanceof Response) ? authorization.email : null;
 
   try {
     await setMediaPlacement(db, {
@@ -831,18 +907,28 @@ export async function setAdminMediaPlacement(
       targetTable: input.targetTable,
       targetId: input.targetId,
       placementType: input.placementType,
-      displayOrder,
+      displayOrder: input.displayOrder,
       altTextOverride: input.altTextOverride,
       captionOverride: input.captionOverride,
       descriptionOverride: input.descriptionOverride,
       revisionId: input.revisionId,
-      actor,
+      actor: authorization.email,
       note: input.note,
     });
-
-    return json({ success: true, placementId, displayOrder }, 200);
-  } catch (err: any) {
-    return json({ error: "placement_failed", message: err?.message || String(err) }, 400);
+    const saved = await db.prepare(
+      `SELECT id, display_order FROM media_placements
+        WHERE tenant_id = ?1 AND target_table = ?2 AND target_id = ?3
+          AND placement_type = ?4 AND media_asset_id = ?5`,
+    ).bind(scope, input.targetTable, input.targetId, input.placementType, mediaId).first() as
+      | { id: string; display_order: number }
+      | null;
+    return json({
+      success: true,
+      placementId: saved?.id ?? placementId,
+      displayOrder: Number(saved?.display_order ?? 0),
+    }, 200, "no-store");
+  } catch (error) {
+    return mutationFailure("placement", error);
   }
 }
 
@@ -855,6 +941,7 @@ export async function retireAdminMedia(
   const authorization = await authorize(ctx.request, ctx.env, "admin");
   const scope = failClosedTenant(authorization);
   if (scope instanceof Response) return scope;
+  if (authorization instanceof Response) return authorization;
   const db = getDb(ctx.env);
   if (!db) return json({ error: "D1 not configured" }, 503, "no-store");
 
@@ -864,16 +951,10 @@ export async function retireAdminMedia(
   ).bind(mediaId, scope).first();
   if (!asset) return json({ error: "media_asset_not_found" }, 404);
 
-  if (asset.location_id && !(authorization instanceof Response)) {
-    const propertyDenial = await verifyLocationAuthorized(
-      authorization,
-      asset.location_id as string,
-      db,
-    );
-    if (propertyDenial) return propertyDenial;
-  }
+  const assetDenial = await verifyAssetAccess(authorization, asset.location_id as string | null, db, false);
+  if (assetDenial) return assetDenial;
 
-  const actor = !(authorization instanceof Response) ? authorization.email : null;
+  const actor = authorization.email;
   let body: { note?: string; revisionId?: string } = {};
   try {
     body = await ctx.request.json();
@@ -888,8 +969,8 @@ export async function retireAdminMedia(
       revisionId: body.revisionId,
     });
     return json({ success: true, mediaAssetId: mediaId, status: "retired" }, 200);
-  } catch (err: any) {
-    return json({ error: "retire_failed", message: err?.message || String(err) }, 400);
+  } catch (error) {
+    return mutationFailure("retire", error);
   }
 }
 
@@ -902,6 +983,7 @@ export async function linkAdminMediaAlias(
   const authorization = await authorize(ctx.request, ctx.env, "admin");
   const scope = failClosedTenant(authorization);
   if (scope instanceof Response) return scope;
+  if (authorization instanceof Response) return authorization;
   const db = getDb(ctx.env);
   if (!db) return json({ error: "D1 not configured" }, 503, "no-store");
 
@@ -911,14 +993,8 @@ export async function linkAdminMediaAlias(
   ).bind(mediaId, scope).first();
   if (!asset) return json({ error: "media_asset_not_found" }, 404);
 
-  if (asset.location_id && !(authorization instanceof Response)) {
-    const propertyDenial = await verifyLocationAuthorized(
-      authorization,
-      asset.location_id as string,
-      db,
-    );
-    if (propertyDenial) return propertyDenial;
-  }
+  const assetDenial = await verifyAssetAccess(authorization, asset.location_id as string | null, db, false);
+  if (assetDenial) return assetDenial;
 
   let body: unknown;
   try {
@@ -933,8 +1009,8 @@ export async function linkAdminMediaAlias(
   }
 
   const input = parsed.data;
-  const aliasId = input.id || `${mediaId}:${input.aliasType}`;
-  const actor = !(authorization instanceof Response) ? authorization.email : null;
+  const aliasId = input.id?.trim() || await stableAliasId(scope, mediaId, input.aliasType, input.aliasValue);
+  const actor = authorization.email;
 
   try {
     await linkExistingMedia(db, {
@@ -949,7 +1025,7 @@ export async function linkAdminMediaAlias(
     });
 
     return json({ success: true, mediaAssetId: mediaId, aliasId }, 200);
-  } catch (err: any) {
-    return json({ error: "alias_failed", message: err?.message || String(err) }, 400);
+  } catch (error) {
+    return mutationFailure("alias", error);
   }
 }
