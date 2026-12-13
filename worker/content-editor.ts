@@ -105,6 +105,36 @@ function writeThroughTargetId(kind: string, slug: string, link: EditorialEntityL
   return slug;
 }
 
+/** Deactivation statements for canonical write-through data when an editor
+ * item is archived, keyed by content kind. The canonical owner id comes from
+ * the stored entity link (falling back to the slug). */
+function archiveWriteThroughStatements(db: D1Database, kind: string, tenantId: string, canonicalId: string): D1PreparedStatement[] {
+  const statements: D1PreparedStatement[] = [];
+  if (kind === AMENITY_CONTENT_KIND) {
+    // Deactivate the amenity so guest loaders (which filter active=1) exclude it.
+    statements.push(
+      db.prepare(
+        "UPDATE amenities_features SET active = 0, updated_at = datetime('now') WHERE id = ?1 AND tenant_id = ?2",
+      ).bind(canonicalId, tenantId),
+    );
+  } else if (kind === ROOM_AMENITIES_KIND) {
+    // Exclude all amenity assignments for the archived room type.
+    statements.push(
+      db.prepare(
+        "UPDATE room_type_amenities SET excluded = 1 WHERE room_type_id = ?1 AND tenant_id = ?2",
+      ).bind(canonicalId, tenantId),
+    );
+  } else if (kind === ROOM_GALLERY_KIND) {
+    // Exclude all gallery placements for the archived room type.
+    statements.push(
+      db.prepare(
+        "UPDATE media_placements SET excluded = 1 WHERE target_table = 'room_types' AND target_id = ?1 AND tenant_id = ?2",
+      ).bind(canonicalId, tenantId),
+    );
+  }
+  return statements;
+}
+
 function snapshotsFor(kind: string): ContentCollection[] {
   return [...amenitySnapshotCollections(kind), ...gallerySnapshotCollections(kind)];
 }
@@ -194,7 +224,7 @@ export async function listEditorItems(
   if (propertyDenial) return propertyDenial;
 
   let query = "SELECT ci.id, ci.kind, ci.slug, ci.group_name, ci.portal_name, ci.status, ci.current_revision_id, ci.updated_at, p.working_revision_id FROM content_items ci LEFT JOIN content_item_pointers p ON p.tenant_id = ci.tenant_id AND p.content_item_id = ci.id WHERE ci.tenant_id = ?1 AND (ci.location_id IS NULL OR EXISTS (SELECT 1 FROM locations l WHERE l.id=ci.location_id AND l.tenant_id=ci.tenant_id))";
-  const params: unknown[] = [principal.tenantId];
+  const params: unknown[] = [(principal as Principal).tenantId];
   if (locationParam && locationParam !== "all") {
     query += " AND ci.location_id = ?2";
     params.push(locationParam);
@@ -216,17 +246,17 @@ export async function updateEditorItemMetadata(
   if (input instanceof Response) return input;
   const db = ctx.env.DB;
   if (!db) return json({ error: "D1 not configured" }, 503);
-  const previous = await ownedItem(db, id, principal.tenantId);
+  const previous = await ownedItem(db, id, (principal as Principal).tenantId);
   if (!previous) return json({ error: "not_found" }, 404);
   if (await verifyLocationAuthorized(principal, previous.location_id, db)) {
     return json({ error: "forbidden" }, 403);
   }
   await db.prepare(
     "UPDATE content_items SET group_name = ?1, portal_name = ?2, updated_at = datetime('now') WHERE id = ?3 AND tenant_id = ?4",
-  ).bind(input.groupName, input.portalName, id, principal.tenantId).run();
-  const updated = await ownedItem(db, id, principal.tenantId);
+  ).bind(input.groupName, input.portalName, id, (principal as Principal).tenantId).run();
+  const updated = await ownedItem(db, id, (principal as Principal).tenantId);
   if (!updated) return json({ error: "not_found" }, 404);
-  const workingId = await workingRevisionId(db, principal.tenantId, updated);
+  const workingId = await workingRevisionId(db, (principal as Principal).tenantId, updated);
   return json({ item: toEditorItemSummary(updated, workingId) });
 }
 
@@ -239,7 +269,7 @@ export async function getEditorItem(
   if (principal instanceof Response) return principal;
   const db = ctx.env.DB;
   if (!db) return json({ error: "D1 not configured" }, 503);
-  const item = await ownedItem(db, id, principal.tenantId);
+  const item = await ownedItem(db, id, (principal as Principal).tenantId);
   if (!item) return json({ error: "not_found" }, 404);
   if (await verifyLocationAuthorized(principal, item.location_id, db)) {
     return json({ error: "forbidden" }, 403);
@@ -248,7 +278,7 @@ export async function getEditorItem(
   const revisions = await db.prepare(
     "SELECT id, revision, payload_json, published_at, created_by, created_at FROM content_revisions WHERE content_item_id = ?1 ORDER BY revision",
   ).bind(id).all();
-  const working = await workingRevisionId(db, principal.tenantId, item);
+  const working = await workingRevisionId(db, (principal as Principal).tenantId, item);
   const revisionsList = (revisions.results ?? []) as any[];
   const requested = new URL(ctx.request.url).searchParams.get("revisionId");
   let revision: any;
@@ -288,7 +318,7 @@ export async function createEditorDraft(
     }
     const location = await db.prepare(
       "SELECT id FROM locations WHERE id = ?1 AND tenant_id = ?2",
-    ).bind(input.locationId, principal.tenantId).first();
+    ).bind(input.locationId, (principal as Principal).tenantId).first();
     if (!location) return json({ error: "invalid_location" }, 400);
   } else if (
     principal.authorizedProperties !== "all"
@@ -305,7 +335,7 @@ export async function createEditorDraft(
   const amenityError = typedPayloadError(input.kind, input.payload);
   if (amenityError) return json({ error: amenityError }, 400);
   if (input.entityLink) {
-    const ownerError = await assertOwnerInTenant(db, principal.tenantId, input.entityLink);
+    const ownerError = await assertOwnerInTenant(db, (principal as Principal).tenantId, input.entityLink);
     if (ownerError) return json({ error: ownerError }, 400);
     // The populated owner column must match the content kind's canonical owner.
     const expected = EDITOR_KIND_OWNER_COLUMN[input.kind];
@@ -318,25 +348,25 @@ export async function createEditorDraft(
   }
   const duplicate = await db.prepare(
     "SELECT id FROM content_items WHERE tenant_id = ?1 AND kind = ?2 AND slug = ?3 AND location_id IS ?4",
-  ).bind(principal.tenantId, input.kind, input.slug, input.locationId ?? null).first();
+  ).bind((principal as Principal).tenantId, input.kind, input.slug, input.locationId ?? null).first();
   if (duplicate) return json({ error: "slug_conflict" }, 409);
 
   const id = crypto.randomUUID();
   const revisionId = `${id}-r1`;
-  const actor = principal.email || principal.sub || "unknown";
+  const actor = (principal as Principal).email || (principal as Principal).sub || "unknown";
   const statements: D1PreparedStatement[] = [
     db.prepare(
       "INSERT INTO content_items (id, tenant_id, location_id, kind, slug, group_name, portal_name, status, current_revision_id) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 'draft', NULL)",
-    ).bind(id, principal.tenantId, input.locationId ?? null, input.kind, input.slug, input.groupName ?? null, input.portalName ?? null),
+    ).bind(id, (principal as Principal).tenantId, input.locationId ?? null, input.kind, input.slug, input.groupName ?? null, input.portalName ?? null),
     db.prepare(
       "INSERT INTO content_revisions (id, content_item_id, revision, payload_json, created_by) VALUES (?1, ?2, 1, ?3, ?4)",
     ).bind(revisionId, id, JSON.stringify(input.payload), actor),
     db.prepare(
       "INSERT INTO content_item_pointers (tenant_id, content_item_id, working_revision_id) VALUES (?1, ?2, ?3)",
-    ).bind(principal.tenantId, id, revisionId),
+    ).bind((principal as Principal).tenantId, id, revisionId),
     db.prepare(
       "INSERT INTO audit_logs (id, tenant_id, actor, action, target_type, target_id, metadata_json) VALUES (?1, ?2, ?3, 'draft_created', 'content_item', ?4, ?5)",
-    ).bind(crypto.randomUUID(), principal.tenantId, actor, id, JSON.stringify({ kind: input.kind, slug: input.slug, revisionId })),
+    ).bind(crypto.randomUUID(), (principal as Principal).tenantId, actor, id, JSON.stringify({ kind: input.kind, slug: input.slug, revisionId })),
   ];
   // COW-149: bind the draft to its concrete owning entity in the same batch so
   // an item never exists without its structured owner (or with a partial one).
@@ -351,7 +381,7 @@ export async function createEditorDraft(
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14,
                  ?15, ?16, ?17, ?18, ?19)`,
       ).bind(
-        principal.tenantId, id, input.kind,
+        (principal as Principal).tenantId, id, input.kind,
         input.entityLink.groupLocationId ?? null,
         input.entityLink.locationId ?? null,
         input.entityLink.buildingId ?? null,
@@ -391,7 +421,7 @@ export async function saveEditorDraft(
   if (input instanceof Response) return input;
   const db = ctx.env.DB;
   if (!db) return json({ error: "D1 not configured" }, 503);
-  const item = await ownedItem(db, id, principal.tenantId);
+  const item = await ownedItem(db, id, (principal as Principal).tenantId);
   if (!item) return json({ error: "not_found" }, 404);
   if (await verifyLocationAuthorized(principal, item.location_id, db)) {
     return json({ error: "forbidden" }, 403);
@@ -401,12 +431,12 @@ export async function saveEditorDraft(
   }
   const amenityError = typedPayloadError(item.kind, input.payload);
   if (amenityError) return json({ error: amenityError }, 400);
-  const working = await workingRevisionId(db, principal.tenantId, item);
+  const working = await workingRevisionId(db, (principal as Principal).tenantId, item);
   // Seeded items were created before migration 0006, so their pointer row may
   // be missing. Seed it from the published pointer before the guarded batch.
   await db.prepare(
     "INSERT OR IGNORE INTO content_item_pointers (tenant_id, content_item_id, working_revision_id) SELECT tenant_id, id, current_revision_id FROM content_items WHERE id = ?1 AND tenant_id = ?2 AND current_revision_id IS NOT NULL",
-  ).bind(id, principal.tenantId).run();
+  ).bind(id, (principal as Principal).tenantId).run();
   if (working !== input.expectedRevisionId) {
     return json({ error: "edit_conflict", workingRevisionId: working }, 409);
   }
@@ -416,7 +446,7 @@ export async function saveEditorDraft(
   ).bind(id).first() as { n: number | null } | null;
   const next = (last?.n ?? 0) + 1;
   const revisionId = `${id}-r${next}`;
-  const actor = principal.email || principal.sub || "unknown";
+  const actor = (principal as Principal).email || (principal as Principal).sub || "unknown";
 
   // One atomic batch: every write is guarded by the same working-pointer
   // predicate. Two stale saves cannot both win; the loser's writes are no-ops
@@ -426,14 +456,14 @@ export async function saveEditorDraft(
   const results = await db.batch([
     db.prepare(
       `INSERT INTO content_revisions (id, content_item_id, revision, payload_json, created_by) SELECT ?1, ?2, ?3, ?4, ?5 WHERE EXISTS (${guard})`,
-    ).bind(revisionId, id, next, JSON.stringify(input.payload), actor, principal.tenantId, input.expectedRevisionId),
+    ).bind(revisionId, id, next, JSON.stringify(input.payload), actor, (principal as Principal).tenantId, input.expectedRevisionId),
     // Audit must run before the pointer moves: its guard checks the old pointer.
     db.prepare(
       "INSERT INTO audit_logs (id, tenant_id, actor, action, target_type, target_id, metadata_json) SELECT ?1, ?2, ?3, 'draft_saved', 'content_item', ?4, ?5 WHERE EXISTS (SELECT 1 FROM content_item_pointers WHERE tenant_id = ?6 AND content_item_id = ?4 AND working_revision_id = ?7)",
-    ).bind(crypto.randomUUID(), principal.tenantId, actor, id, JSON.stringify({ revisionId, basedOn: input.expectedRevisionId }), principal.tenantId, input.expectedRevisionId),
+    ).bind(crypto.randomUUID(), (principal as Principal).tenantId, actor, id, JSON.stringify({ revisionId, basedOn: input.expectedRevisionId }), (principal as Principal).tenantId, input.expectedRevisionId),
     db.prepare(
       "UPDATE content_item_pointers SET working_revision_id = ?1, updated_at = datetime('now') WHERE tenant_id = ?2 AND content_item_id = ?3 AND working_revision_id = ?4",
-    ).bind(revisionId, principal.tenantId, id, input.expectedRevisionId),
+    ).bind(revisionId, (principal as Principal).tenantId, id, input.expectedRevisionId),
   ]);
   if ((results[2] as BatchChange).meta.changes !== 1) {
     return json({ error: "edit_conflict", workingRevisionId: working }, 409);
@@ -454,7 +484,7 @@ export async function publishEditorItem(
   if (input instanceof Response) return input;
   const db = ctx.env.DB;
   if (!db) return json({ error: "D1 not configured" }, 503);
-  const item = await ownedItem(db, id, principal.tenantId);
+  const item = await ownedItem(db, id, (principal as Principal).tenantId);
   if (!item) return json({ error: "not_found" }, 404);
   if (await verifyLocationAuthorized(principal, item.location_id, db)) {
     return json({ error: "forbidden" }, 403);
@@ -465,7 +495,7 @@ export async function publishEditorItem(
   if (input.revisionId) {
     revisionId = input.revisionId;
   } else {
-    const working = await workingRevisionId(db, principal.tenantId, item);
+    const working = await workingRevisionId(db, (principal as Principal).tenantId, item);
     if (!working) return json({ error: "no_revision_to_publish" }, 409);
     revisionId = working;
   }
@@ -483,34 +513,34 @@ export async function publishEditorItem(
   if (amenityError) return json({ error: amenityError }, 400);
   // Publish the canonical owner recorded in the entity link, not the slug, so a
   // draft linked to a different amenity/room than its slug writes to the right entity.
-  const link = await getEntityLink(db, principal.tenantId, id);
+  const link = await getEntityLink(db, (principal as Principal).tenantId, id);
   const targetId = writeThroughTargetId(item.kind, item.slug, link ?? null);
   const writeThrough = await writeThroughFor(
-    db, principal.tenantId, item.kind, targetId, revision.payload_json,
+    db, (principal as Principal).tenantId, item.kind, targetId, revision.payload_json,
   );
   if ("error" in writeThrough) return json({ error: writeThrough.error }, writeThrough.status);
 
-  const actor = principal.email || principal.sub || "unknown";
+  const actor = (principal as Principal).email || (principal as Principal).sub || "unknown";
   try { await db.batch([
     db.prepare("UPDATE content_revisions SET published_at = datetime('now') WHERE id = ?1").bind(revisionId),
     db.prepare(
       "UPDATE content_items SET status = 'published', current_revision_id = ?1, updated_at = datetime('now') WHERE id = ?2 AND tenant_id = ?3",
-    ).bind(revisionId, id, principal.tenantId),
+    ).bind(revisionId, id, (principal as Principal).tenantId),
     db.prepare(
       "INSERT INTO content_item_pointers (tenant_id, content_item_id, working_revision_id) VALUES (?1, ?2, ?3) ON CONFLICT (tenant_id, content_item_id) DO UPDATE SET working_revision_id = excluded.working_revision_id, updated_at = datetime('now')",
-    ).bind(principal.tenantId, id, revisionId),
+    ).bind((principal as Principal).tenantId, id, revisionId),
     db.prepare(
       "INSERT INTO audit_logs (id, tenant_id, actor, action, target_type, target_id, metadata_json) VALUES (?1, ?2, ?3, 'content_published', 'content_item', ?4, ?5)",
-    ).bind(crypto.randomUUID(), principal.tenantId, actor, id, JSON.stringify({ revisionId })),
+    ).bind(crypto.randomUUID(), (principal as Principal).tenantId, actor, id, JSON.stringify({ revisionId })),
     ...writeThrough.statements,
   ]); }
   catch (cause) {
     if (/amenity_not_available_for_room/.test(String(cause))) return json({error:"amenity_not_available_for_room"},409);
     throw cause;
   }
-  const refreshed = await refreshPublishedSnapshot(db, ctx.env, principal.tenantId, item.location_id);
+  const refreshed = await refreshPublishedSnapshot(db!, ctx.env, (principal as Principal).tenantId, item.location_id);
   const amenityRefreshed = await refreshAmenitySnapshots(
-    db, principal.tenantId, snapshotsFor(item.kind),
+    db, (principal as Principal).tenantId, snapshotsFor(item.kind),
   );
   return json({
     id, revisionId, status: "published",
@@ -529,7 +559,7 @@ export async function rollbackEditorItem(
   if (input instanceof Response) return input;
   const db = ctx.env.DB;
   if (!db) return json({ error: "D1 not configured" }, 503);
-  const item = await ownedItem(db, id, principal.tenantId);
+  const item = await ownedItem(db, id, (principal as Principal).tenantId);
   if (!item) return json({ error: "not_found" }, 404);
   if (await verifyLocationAuthorized(principal, item.location_id, db)) {
     return json({ error: "forbidden" }, 403);
@@ -538,25 +568,25 @@ export async function rollbackEditorItem(
     "SELECT id, payload_json FROM content_revisions WHERE id = ?1 AND content_item_id = ?2",
   ).bind(input.revisionId, id).first() as { id: string; payload_json: string } | null;
   if (!revision) return json({ error: "revision_not_found" }, 404);
-  const link = await getEntityLink(db, principal.tenantId, id);
+  const link = await getEntityLink(db, (principal as Principal).tenantId, id);
   const targetId = writeThroughTargetId(item.kind, item.slug, link ?? null);
   const writeThrough = await writeThroughFor(
-    db, principal.tenantId, item.kind, targetId, revision.payload_json,
+    db, (principal as Principal).tenantId, item.kind, targetId, revision.payload_json,
   );
   if ("error" in writeThrough) return json({ error: writeThrough.error }, writeThrough.status);
 
-  const actor = principal.email || principal.sub || "unknown";
+  const actor = (principal as Principal).email || (principal as Principal).sub || "unknown";
   try { await db.batch([
     db.prepare("UPDATE content_revisions SET published_at = datetime('now') WHERE id = ?1").bind(input.revisionId),
     db.prepare(
       "UPDATE content_items SET status = 'published', current_revision_id = ?1, updated_at = datetime('now') WHERE id = ?2 AND tenant_id = ?3",
-    ).bind(input.revisionId, id, principal.tenantId),
+    ).bind(input.revisionId, id, (principal as Principal).tenantId),
     db.prepare(
       "INSERT INTO content_item_pointers (tenant_id, content_item_id, working_revision_id) VALUES (?1, ?2, ?3) ON CONFLICT (tenant_id, content_item_id) DO UPDATE SET working_revision_id = excluded.working_revision_id, updated_at = datetime('now')",
-    ).bind(principal.tenantId, id, input.revisionId),
+    ).bind((principal as Principal).tenantId, id, input.revisionId),
     db.prepare(
       "INSERT INTO audit_logs (id, tenant_id, actor, action, target_type, target_id, metadata_json) VALUES (?1, ?2, ?3, 'content_rolled_back', 'content_item', ?4, ?5)",
-    ).bind(crypto.randomUUID(), principal.tenantId, actor, id, JSON.stringify({
+    ).bind(crypto.randomUUID(), (principal as Principal).tenantId, actor, id, JSON.stringify({
       fromRevisionId: item.current_revision_id, toRevisionId: input.revisionId,
     })),
     ...writeThrough.statements,
@@ -565,9 +595,9 @@ export async function rollbackEditorItem(
     if (/amenity_not_available_for_room/.test(String(cause))) return json({error:"amenity_not_available_for_room"},409);
     throw cause;
   }
-  const refreshed = await refreshPublishedSnapshot(db, ctx.env, principal.tenantId, item.location_id);
+  const refreshed = await refreshPublishedSnapshot(db!, ctx.env, (principal as Principal).tenantId, item.location_id);
   const amenityRefreshed = await refreshAmenitySnapshots(
-    db, principal.tenantId, snapshotsFor(item.kind),
+    db, (principal as Principal).tenantId, snapshotsFor(item.kind),
   );
   return json({
     id, revisionId: input.revisionId, status: "published",
@@ -587,28 +617,28 @@ export async function discardEditorItem(
   if (principal instanceof Response) return principal;
   const db = ctx.env.DB;
   if (!db) return json({ error: "D1 not configured" }, 503);
-  const item = await ownedItem(db, id, principal.tenantId);
+  const item = await ownedItem(db, id, (principal as Principal).tenantId);
   if (!item) return json({ error: "not_found" }, 404);
   if (await verifyLocationAuthorized(principal, item.location_id, db)) {
     return json({ error: "forbidden" }, 403);
   }
-  const actor = principal.email || principal.sub || "unknown";
+  const actor = (principal as Principal).email || (principal as Principal).sub || "unknown";
   const guard = "SELECT 1 FROM content_items WHERE id = ?1 AND tenant_id = ?2 AND status = 'draft'";
   const results = await db.batch([
-    db.prepare(`DELETE FROM content_revisions WHERE content_item_id = ?1 AND EXISTS (${guard})`).bind(id, principal.tenantId),
-    db.prepare(`DELETE FROM content_item_pointers WHERE content_item_id = ?1 AND tenant_id = ?2 AND EXISTS (${guard})`).bind(id, principal.tenantId),
-    db.prepare(`DELETE FROM editorial_entity_links WHERE content_item_id = ?1 AND tenant_id = ?2 AND EXISTS (${guard})`).bind(id, principal.tenantId),
+    db.prepare(`DELETE FROM content_revisions WHERE content_item_id = ?1 AND EXISTS (${guard})`).bind(id, (principal as Principal).tenantId),
+    db.prepare(`DELETE FROM content_item_pointers WHERE content_item_id = ?1 AND tenant_id = ?2 AND EXISTS (${guard})`).bind(id, (principal as Principal).tenantId),
+    db.prepare(`DELETE FROM editorial_entity_links WHERE content_item_id = ?1 AND tenant_id = ?2 AND EXISTS (${guard})`).bind(id, (principal as Principal).tenantId),
     // Audit before item delete: the guard must still see the draft row.
     db.prepare(
       `INSERT INTO audit_logs (id, tenant_id, actor, action, target_type, target_id, metadata_json)
        SELECT ?1, ?2, ?3, 'draft_discarded', 'content_item', ?4, ?5
        WHERE EXISTS (SELECT 1 FROM content_items WHERE id = ?4 AND tenant_id = ?2 AND status = 'draft')`,
-    ).bind(crypto.randomUUID(), principal.tenantId, actor, id, JSON.stringify({ kind: item.kind, slug: item.slug })),
-    db.prepare(`DELETE FROM content_items WHERE id = ?1 AND tenant_id = ?2 AND status = 'draft'`).bind(id, principal.tenantId),
+    ).bind(crypto.randomUUID(), (principal as Principal).tenantId, actor, id, JSON.stringify({ kind: item.kind, slug: item.slug })),
+    db.prepare(`DELETE FROM content_items WHERE id = ?1 AND tenant_id = ?2 AND status = 'draft'`).bind(id, (principal as Principal).tenantId),
   ]);
   // The item delete is the commit point: 0 means a concurrent publish/archive won.
   if ((results[4] as BatchChange).meta.changes !== 1) {
-    const current = await ownedItem(db, id, principal.tenantId);
+    const current = await ownedItem(db, id, (principal as Principal).tenantId);
     if (!current) return json({ error: "not_found" }, 404);
     return json({ error: "discard_conflict", status: current.status }, 409);
   }
@@ -616,7 +646,37 @@ export async function discardEditorItem(
 }
 
 /** Archive a content item so it is no longer guest-visible. Idempotent when
- * already archived; the entity link is retained so the item can be restored. */
+ * already archived; the entity link is retained so the item can be restored.
+ *
+ * Archiving deactivates the canonical write-through data so the archived item
+ * drops out of guest-facing snapshots. The status transition and audit insert
+ * commit in the same atomic D1 batch so they are never partially applied. If
+ * the required snapshot refresh fails, the request fails with a non-2xx
+ * response so a stale snapshot cannot keep serving archived content. */
+/** Archive a content item so it is no longer guest-visible. Idempotent when
+ * already archived; the entity link is retained so the item can be restored.
+ *
+ * Archiving deactivates the canonical write-through data so the archived item
+ * drops out of guest-facing snapshots. The status transition and audit insert
+ * commit in the same atomic D1 batch so they are never partially applied. If
+ * the required snapshot refresh fails, the request fails with a non-2xx
+ * response so a stale snapshot cannot keep serving archived content. */
+/** Archive a content item so it is no longer guest-visible. Idempotent when
+ * already archived; the entity link is retained so the item can be restored.
+ *
+ * Archiving deactivates the canonical write-through data so the archived item
+ * drops out of guest-facing snapshots. The status transition and audit insert
+ * commit in the same atomic D1 batch so they are never partially applied. If
+ * the required snapshot refresh fails, the request fails with a non-2xx
+ * response so a stale snapshot cannot keep serving archived content. */
+/** Archive a content item so it is no longer guest-visible. Idempotent when
+ * already archived; the entity link is retained so the item can be restored.
+ *
+ * Archiving deactivates the canonical write-through data so the archived item
+ * drops out of guest-facing snapshots. The status transition and audit insert
+ * commit in the same atomic D1 batch so they are never partially applied. If
+ * the required snapshot refresh fails, the request fails with a non-2xx
+ * response so a stale snapshot cannot keep serving archived content. */
 export async function archiveEditorItem(
   ctx: EditorCtx,
   id: string,
@@ -631,38 +691,58 @@ export async function archiveEditorItem(
   if (await verifyLocationAuthorized(principal, item.location_id, db)) {
     return json({ error: "forbidden" }, 403);
   }
+  const link = await getEntityLink(db, principal.tenantId, id);
+  const canonicalId = writeThroughTargetId(item.kind, item.slug, link ?? null);
+  const deactivation = archiveWriteThroughStatements(db, item.kind, principal.tenantId, canonicalId);
+
   if (item.status === "archived") {
     // Idempotent recovery: a previous archive may have committed but failed to
-    // refresh snapshots; retry so the archived item cannot remain public.
-    const refreshed = await refreshPublishedSnapshot(db, ctx.env, principal.tenantId, item.location_id);
-    const amenityRefreshed = await refreshAmenitySnapshots(db, principal.tenantId, snapshotsFor(item.kind));
+    // deactivate canonical data or refresh snapshots; retry both so the
+    // archived item cannot remain public.
+    await db.batch(deactivation);
+    const refreshed = await refreshPublishedSnapshot(db!, ctx.env, principal.tenantId, item.location_id);
+    const amenityRefreshed = await refreshAmenitySnapshots(db!, principal.tenantId, snapshotsFor(item.kind));
+    if (!refreshed || !amenityRefreshed) {
+      return json({ id, status: "archived", error: "snapshot_refresh_failed" }, 500);
+    }
     return json({ id, status: "archived", snapshotRefreshed: refreshed, amenitySnapshotsRefreshed: amenityRefreshed }, 200);
   }
   const actor = principal.email || principal.sub || "unknown";
-  // Only the request that actually flips the status records the audit event, so
-  // concurrent or repeated archives never append duplicate content_archived rows.
-  const update = db.prepare(
-    "UPDATE content_items SET status = 'archived', updated_at = datetime('now') WHERE id = ?1 AND tenant_id = ?2 AND status != 'archived'",
-  ).bind(id, principal.tenantId);
-  const [updateResult] = await db.batch([update]);
-  if ((updateResult as BatchChange).meta.changes !== 1) {
-    // Another request already archived it: recover idempotently by refreshing
-    // snapshots so a stale public snapshot cannot keep serving archived content.
-    const refreshed = await refreshPublishedSnapshot(db, ctx.env, principal.tenantId, item.location_id);
-    const amenityRefreshed = await refreshAmenitySnapshots(db, principal.tenantId, snapshotsFor(item.kind));
+  // The status transition, canonical deactivation, and audit insert commit in
+  // one atomic D1 batch so they are never partially applied.
+  const statements: D1PreparedStatement[] = [
+    db.prepare(
+      "UPDATE content_items SET status = 'archived', updated_at = datetime('now') WHERE id = ?1 AND tenant_id = ?2 AND status != 'archived'",
+    ).bind(id, principal.tenantId),
+    ...deactivation,
+    db.prepare(
+      "INSERT INTO audit_logs (id, tenant_id, actor, action, target_type, target_id, metadata_json) VALUES (?1, ?2, ?3, 'content_archived', 'content_item', ?4, ?5)",
+    ).bind(crypto.randomUUID(), principal.tenantId, actor, id, JSON.stringify({ kind: item.kind, slug: item.slug, fromStatus: item.status })),
+  ];
+  const results = await db.batch(statements);
+  // The status update is the commit point: 0 means a concurrent request already
+  // archived it; recover idempotently by deactivating + refreshing snapshots.
+  if ((results[0] as BatchChange).meta.changes !== 1) {
+    await db.batch(deactivation);
+    const refreshed = await refreshPublishedSnapshot(db!, ctx.env, principal.tenantId, item.location_id);
+    const amenityRefreshed = await refreshAmenitySnapshots(db!, principal.tenantId, snapshotsFor(item.kind));
+    if (!refreshed || !amenityRefreshed) {
+      return json({ id, status: "archived", error: "snapshot_refresh_failed" }, 500);
+    }
     return json({
       id, status: "archived",
       snapshotRefreshed: refreshed, amenitySnapshotsRefreshed: amenityRefreshed,
     }, 200);
   }
-  await db.prepare(
-    "INSERT INTO audit_logs (id, tenant_id, actor, action, target_type, target_id, metadata_json) VALUES (?1, ?2, ?3, 'content_archived', 'content_item', ?4, ?5)",
-  ).bind(crypto.randomUUID(), principal.tenantId, actor, id, JSON.stringify({ kind: item.kind, slug: item.slug, fromStatus: item.status }));
   // A previously-published item must drop out of public snapshots when archived.
-  const refreshed = await refreshPublishedSnapshot(db, ctx.env, principal.tenantId, item.location_id);
-  const amenityRefreshed = await refreshAmenitySnapshots(db, principal.tenantId, snapshotsFor(item.kind));
+  const refreshed = await refreshPublishedSnapshot(db!, ctx.env, principal.tenantId, item.location_id);
+  const amenityRefreshed = await refreshAmenitySnapshots(db!, principal.tenantId, snapshotsFor(item.kind));
+  if (!refreshed || !amenityRefreshed) {
+    return json({ id, status: "archived", error: "snapshot_refresh_failed" }, 500);
+  }
   return json({
     id, status: "archived",
     snapshotRefreshed: refreshed, amenitySnapshotsRefreshed: amenityRefreshed,
   });
 }
+

@@ -43,6 +43,7 @@ import {
   type RoomGalleryRow,
   type RoomAmenityAssignmentRow,
 } from "../src/types/d1-contracts.ts";
+import { EDITOR_KIND_OWNER_COLUMN } from "../src/types/editor-contracts.ts";
 import type { EditorialEntityLinkInput } from "../src/types/editor-contracts.ts";
 
 export interface TenantScope {
@@ -374,11 +375,11 @@ export function listScopedAmenities(db: D1Database, scope: TenantScope, editoria
   return allScoped(
     db,
     scope.locationId != null
-      ? `${AMENITIES_SELECT(scope, editorial)} WHERE tenant_id = ?1 AND (is_global = 1 OR EXISTS
+      ? `${AMENITIES_SELECT(scope, editorial)} WHERE tenant_id = ?1 AND active = 1 AND (is_global = 1 OR EXISTS
           (SELECT 1 FROM amenity_feature_locations afl WHERE afl.tenant_id = ?1
            AND afl.amenities_features_id = amenities_features.id AND afl.location_id = ?2 AND afl.enabled=1))
          ORDER BY sort_order, id`
-      : `${AMENITIES_SELECT(scope, editorial)} WHERE tenant_id = ?1${editorial ? "" : " AND is_global = 1"} ORDER BY sort_order, id`,
+      : `${AMENITIES_SELECT(scope, editorial)} WHERE tenant_id = ?1 AND active = 1${editorial ? "" : " AND is_global = 1"} ORDER BY sort_order, id`,
     scope.locationId != null ? [scope.tenantId,scope.locationId] : [scope.tenantId],
     amenityRowSchema,
   );
@@ -764,6 +765,19 @@ export async function linkContentItemToEntity(
     amenityId, policyDefinitionId, rateId, extraId, outletId,
     eventId, upgradeId, iconId, rateThemeId, settingId, copyId,
   } = link;
+  // The content item must exist and belong to the same tenant as the link.
+  const contentItem = await db.prepare(
+    "SELECT 1 AS ok FROM content_items WHERE id = ?1 AND tenant_id = ?2",
+  ).bind(contentItemId, tenantId).first();
+  if (!contentItem) throw new Error("content item does not belong to tenant");
+  // The populated owner column must match the content kind's canonical owner.
+  const ownerCol = EDITOR_KIND_OWNER_COLUMN[kind];
+  if (ownerCol) {
+    const populated = Object.entries(link).filter(([, v]) => v != null && v !== "");
+    if (populated.length !== 1 || populated[0][0] !== ownerCol) {
+      throw new Error("kind/owner mismatch");
+    }
+  }
   // Same-tenant ownership: reject any owner row that does not belong to the
   // item's tenant, mirroring createEditorDraft's assertion.
   const ownerErr = await assertOwnerInTenant(db, tenantId, link);

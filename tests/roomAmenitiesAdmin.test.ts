@@ -252,10 +252,9 @@ test("amenity content publish updates canonical editorial, icon and snapshot", a
   assert.equal(amenity.image_path, "assets/icons/icons-simple/marshall_speaker.svg");
   assert.equal(amenity.image_name, null);
 
+  // Archived amenity drops out of guest-facing amenities snapshot
   const published = await loadPublishedCollection(d1(db), { tenantId: TENANT }, "amenities");
-  const tub = published.find((record) => record.id === "tub")!;
-  assert.equal((tub.payload as any).shortName, "Bath");
-  assert.equal((tub.payload as any).active, false);
+  assert.equal(published.find((record) => record.id === "tub"), undefined);
   const roomDocs = await loadPublishedCollection(d1(db), { tenantId: TENANT }, "roomAmenities");
   const suiteA = roomDocs.find((record) => record.id === "room-a")!;
   assert.equal(((suiteA.payload.amenities as any[]).some((a) => a.amenityId === "tub")), false); // inactive hidden

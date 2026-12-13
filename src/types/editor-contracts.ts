@@ -121,8 +121,20 @@ export const editorialEntityLinkSchema = z.object({
     return out;
   })
   .refine(
-    (link) => Object.values(link).filter((value) => value != null).length === 1,
-    "exactly one entity owner must be provided",
+    (link) => {
+      const singleOwners = [
+        link.locationId, link.buildingId, link.roomTypeId, link.amenityId,
+        link.policyDefinitionId, link.rateId, link.extraId, link.outletId,
+        link.eventId, link.upgradeId, link.iconId, link.rateThemeId,
+        link.settingId, link.copyId,
+      ].filter((value) => value != null);
+      const groupOwner = link.groupLocationId != null && link.roomTypeGroupId != null;
+      // Exactly one owner unit: either one single owner, or the composite
+      // room-type-group pair (both fields required together).
+      return singleOwners.length === 1 && !groupOwner
+        || singleOwners.length === 0 && groupOwner;
+    },
+    "exactly one entity owner must be provided (room-type-group needs both location and group)",
   );
 export type EditorialEntityLinkInput = z.infer<typeof editorialEntityLinkSchema>;
 

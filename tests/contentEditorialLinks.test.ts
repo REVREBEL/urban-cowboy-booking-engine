@@ -382,7 +382,12 @@ test("editorial entity link input requires exactly one owner", () => {
   assert.ok(!editorialEntityLinkSchema.safeParse({}).success);
   assert.ok(!editorialEntityLinkSchema.safeParse({ amenityId: "a", roomTypeId: "b" }).success);
   assert.ok(editorialEntityLinkSchema.safeParse({ amenityId: "a" }).success);
-  assert.ok(editorialEntityLinkSchema.safeParse({ roomTypeGroupId: "g" }).success);
+  assert.ok(editorialEntityLinkSchema.safeParse({ groupLocationId: "loc-1", roomTypeGroupId: "g-1" }).success);
+  // Composite owner requires both halves together.
+  assert.ok(!editorialEntityLinkSchema.safeParse({ groupLocationId: "loc-1" }).success);
+  assert.ok(!editorialEntityLinkSchema.safeParse({ roomTypeGroupId: "g-1" }).success);
+  // Composite owner plus a single owner is rejected.
+  assert.ok(!editorialEntityLinkSchema.safeParse({ groupLocationId: "loc-1", roomTypeGroupId: "g-1", amenityId: "a" }).success);
 });
 
 function makeMigrationDb() {
@@ -431,6 +436,44 @@ function makeMigrationDb() {
   db.exec("INSERT INTO amenities_features (id, tenant_id, name, slug, active, sort_order) VALUES ('amenity-b','other-tenant','Amenity B','amenity-b',1,0)");
   return db;
 }
+
+test("linkContentItemToEntity rejects content item owned by another tenant", async () => {
+  const db = makeMigrationDb();
+  // content item belongs to other-tenant.
+  db.exec("INSERT INTO content_items (id, tenant_id, kind, slug, status) VALUES ('item-other','other-tenant','policy','item-other','draft')");
+  let err: any = null;
+  try {
+    await linkContentItemToEntity(d1(db), TENANT, "item-other", "policy", { policyDefinitionId: "policy-a" });
+  } catch (e: any) {
+    err = e.message;
+  }
+  assert.equal(err, "content item does not belong to tenant");
+  db.close();
+});
+
+test("linkContentItemToEntity rejects kind/owner mismatch", async () => {
+  const db = makeMigrationDb();
+  // content item exists under urban-cowboy with kind=policy; owner is amenityId (wrong column).
+  db.exec("INSERT INTO content_items (id, tenant_id, kind, slug, status) VALUES ('item-policy','urban-cowboy','policy','item-policy','draft')");
+  let err: any = null;
+  try {
+    await linkContentItemToEntity(d1(db), TENANT, "item-policy", "policy", { amenityId: "amenity-a" });
+  } catch (e: any) {
+    err = e.message;
+  }
+  assert.equal(err, "kind/owner mismatch");
+  db.close();
+});
+
+test("linkContentItemToEntity accepts valid kind/owner and same-tenant", async () => {
+  const db = makeMigrationDb();
+  db.exec("INSERT INTO content_items (id, tenant_id, kind, slug, status) VALUES ('item-policy','urban-cowboy','policy','item-policy','draft')");
+  db.exec("INSERT INTO policies (id, tenant_id, type_id, name) VALUES ('policy-a','urban-cowboy','property','Policy A')");
+  const row = await linkContentItemToEntity(d1(db), TENANT, "item-policy", "policy", { policyDefinitionId: "policy-a" });
+  assert.equal(row.contentItemId, "item-policy");
+  assert.equal(row.kind, "policy");
+  db.close();
+});
 
 test("cross-tenant owner id is rejected (actual migration chain)", async () => {
   const db = makeMigrationDb();
@@ -498,9 +541,18 @@ test("archive retries snapshot refresh when already archived (idempotent recover
   assert.equal(body.status, "archived");
   assert.equal(body.snapshotRefreshed, true);
 
-  // Archive does not deactivate canonical write-through data in this design;
-  // the amenity remains addressable. The archive is recorded in content_items.status.
-  assert.equal(db.prepare("SELECT active FROM amenities_features WHERE id=?").get(AMENITY_ID).active, 1);
+  // Archive deactivates the canonical amenity, so it drops out of guest-facing snapshots.
+  assert.equal(db.prepare("SELECT active FROM amenities_features WHERE id=?").get(AMENITY_ID).active, 0);
+
+  // The archived amenity is no longer in the guest-facing amenities snapshot.
+  snap = await getSnapshot(d1(db) as any, { tenantId: TENANT }, "amenities");
+  assert.ok(snap);
+  const snapItems = JSON.parse(snap!.payloadJson).items as any[];
+  console.error('DEBUG: amenities in snapshot after archive:', snapItems.map((i:any) => ({id: i.id, active: (i as any).active})));
+  assert.equal(snapItems.some((i: any) => i.id === AMENITY_ID), false);
+  // Also check the database directly
+  const active = db.prepare("SELECT active FROM amenities_features WHERE id=?").get(AMENITY_ID);
+  console.error('DEBUG: amenity-a active in DB:', active);
   db.close();
 });
 
