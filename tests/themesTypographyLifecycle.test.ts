@@ -6,7 +6,7 @@
 // - Font storage upload: fail-closed on missing binding (503), failed write (500), empty file (400), invalid content (400).
 // - Server-owned unique tenant-scoped keys (fonts/{tenant_id}/{file_id}.{ext}) preventing same-name collisions.
 // - Delivery endpoint tenant isolation.
-// - D07 gate: Migration 0009 succeeds on an empty tenant with no invented tenant reference seeds.
+// - D07 gate: Migration 0010 succeeds on an empty tenant with no invented tenant reference seeds.
 // - Approved card-fill schema (nullable card_fill_color_code, never defaulting to button color, composite FK enforcement).
 // - Existing font and font pair reuse.
 // - Independent fallback fonts per font entry via sys_websafe_fonts.
@@ -68,7 +68,7 @@ function makeDb() {
       ('${TENANT}', '${TENANT}', 'Urban Cowboy'),
       ('${OTHER_TENANT}', '${OTHER_TENANT}', 'Other Tenant');
   `);
-  db.exec(read("migrations/0009_themes_and_typography.sql"));
+  db.exec(read("migrations/0010_themes_and_typography.sql"));
   return db;
 }
 
@@ -260,7 +260,7 @@ test("Font content validation strictly verifies magic byte signatures and reject
   assert.equal(validateFontContent(garbage, "otf").isValid, false);
 });
 
-test("Migration 0009 succeeds on empty tenant with no tenant reference seeds created (D07 compliance)", () => {
+test("Migration 0010 succeeds on empty tenant with no tenant reference seeds created (D07 compliance)", () => {
   const rawDb = makeDb();
   // Verify global seeds exist
   const borderStyles = rawDb.prepare("SELECT count(*) as c FROM sys_border_styles").get() as any;
