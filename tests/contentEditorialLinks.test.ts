@@ -540,6 +540,7 @@ test("archive retries snapshot refresh when already archived (idempotent recover
   const body = await res.json() as any;
   assert.equal(body.status, "archived");
   assert.equal(body.snapshotRefreshed, true);
+  assert.equal(body.amenitySnapshotsRefreshed, true);
 
   // Archive deactivates the canonical amenity, so it drops out of guest-facing snapshots.
   assert.equal(db.prepare("SELECT active FROM amenities_features WHERE id=?").get(AMENITY_ID).active, 0);
@@ -548,11 +549,10 @@ test("archive retries snapshot refresh when already archived (idempotent recover
   snap = await getSnapshot(d1(db) as any, { tenantId: TENANT }, "amenities");
   assert.ok(snap);
   const snapItems = JSON.parse(snap!.payloadJson).items as any[];
-  console.error('DEBUG: amenities in snapshot after archive:', snapItems.map((i:any) => ({id: i.id, active: (i as any).active})));
   assert.equal(snapItems.some((i: any) => i.id === AMENITY_ID), false);
-  // Also check the database directly
-  const active = db.prepare("SELECT active FROM amenities_features WHERE id=?").get(AMENITY_ID);
-  console.error('DEBUG: amenity-a active in DB:', active);
+
+  // Refresh succeeded for both affected collections.
+  // The amenity has been deactivated so it drops from the guest snapshot.
   db.close();
 });
 

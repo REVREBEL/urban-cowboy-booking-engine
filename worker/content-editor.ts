@@ -125,10 +125,17 @@ function archiveWriteThroughStatements(db: D1Database, kind: string, tenantId: s
       ).bind(canonicalId, tenantId),
     );
   } else if (kind === ROOM_GALLERY_KIND) {
-    // Exclude all gallery placements for the archived room type.
+    // Per-photo exclusion lives in media_placement_flags.excluded; media_placements
+    // has no `excluded` column. The guest gallery query reads COALESCE(mf.excluded, 0),
+    // so we upsert a flag row for every placement of the archived room type —
+    // including placements that never had an explicit flag — to hide them all.
     statements.push(
       db.prepare(
-        "UPDATE media_placements SET excluded = 1 WHERE target_table = 'room_types' AND target_id = ?1 AND tenant_id = ?2",
+        "INSERT INTO media_placement_flags (placement_id, tenant_id, excluded, updated_at) " +
+        "SELECT p.id, p.tenant_id, 1, datetime('now') FROM media_placements p " +
+        "WHERE p.tenant_id = ?2 AND p.target_table = 'room_types' AND p.target_id = ?1 " +
+        "AND p.placement_type IN ('room_gallery','gallery') " +
+        "ON CONFLICT (placement_id) DO UPDATE SET excluded = 1, updated_at = datetime('now')",
       ).bind(canonicalId, tenantId),
     );
   }
@@ -645,30 +652,6 @@ export async function discardEditorItem(
   return json({ id, status: "discarded" }, 200);
 }
 
-/** Archive a content item so it is no longer guest-visible. Idempotent when
- * already archived; the entity link is retained so the item can be restored.
- *
- * Archiving deactivates the canonical write-through data so the archived item
- * drops out of guest-facing snapshots. The status transition and audit insert
- * commit in the same atomic D1 batch so they are never partially applied. If
- * the required snapshot refresh fails, the request fails with a non-2xx
- * response so a stale snapshot cannot keep serving archived content. */
-/** Archive a content item so it is no longer guest-visible. Idempotent when
- * already archived; the entity link is retained so the item can be restored.
- *
- * Archiving deactivates the canonical write-through data so the archived item
- * drops out of guest-facing snapshots. The status transition and audit insert
- * commit in the same atomic D1 batch so they are never partially applied. If
- * the required snapshot refresh fails, the request fails with a non-2xx
- * response so a stale snapshot cannot keep serving archived content. */
-/** Archive a content item so it is no longer guest-visible. Idempotent when
- * already archived; the entity link is retained so the item can be restored.
- *
- * Archiving deactivates the canonical write-through data so the archived item
- * drops out of guest-facing snapshots. The status transition and audit insert
- * commit in the same atomic D1 batch so they are never partially applied. If
- * the required snapshot refresh fails, the request fails with a non-2xx
- * response so a stale snapshot cannot keep serving archived content. */
 /** Archive a content item so it is no longer guest-visible. Idempotent when
  * already archived; the entity link is retained so the item can be restored.
  *

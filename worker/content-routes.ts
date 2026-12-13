@@ -76,6 +76,16 @@ export async function snapshotGet(
   const scope = { ...scopeFor(ctx.request, ctx.env), locationId: location ?? undefined };
   const pinned = new URL(ctx.request.url).searchParams.get("version");
 
+  // Historical pins are an admin/audit capability. In d1 mode the endpoint is
+  // public, so a guest must never pin an older version: archived content stays
+  // in the immutable historical snapshots, and a previously shared pin URL
+  // would otherwise keep serving pre-archive content. Unpinned guest reads are
+  // unaffected and always use the current pointer. Outside d1 mode the reader
+  // is already authenticated above, so pins remain available there.
+  if (source === "d1" && pinned && (await requireAdmin(ctx.request, ctx.env)) !== null) {
+    return error(403, "pinned_read_forbidden");
+  }
+
   // Authenticated reads (anything outside d1 mode) must never be publicly
   // cacheable: a shared edge cache could serve them without rechecking Access.
   const headersFor = (version: string): Record<string, string> => ({

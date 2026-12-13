@@ -21,6 +21,7 @@ import {
 import { diffParity } from "../worker/shadow-read.ts";
 import { contentSource, NO_STORE_HEADERS, snapshotHeaders } from "../worker/content-source.ts";
 import { snapshotGet } from "../worker/content-routes.ts";
+import { LOCAL_PREVIEW_HEADER } from "../worker/auth.ts";
 
 const root = new URL("../", import.meta.url);
 const read = (path: string) => readFileSync(new URL(path, root), "utf8");
@@ -211,10 +212,30 @@ test("snapshot reads are admin-only outside d1 mode and carry pinned cache heade
   assert.match(publicRead.headers.get("cache-control") ?? "", /s-maxage/);
   assert.equal((await publicRead.json()).version, v1.version);
 
-  const pinned = await snapshotGet({ ...ctx, request: new Request("https://example.test/api/content/snapshots/locations?version=" + v1.version + "&location=fixture-location") }, "locations");
+  // A guest must not be able to pin a historical version: archived content
+  // remains in older immutable snapshots and a shared pin URL would keep
+  // serving it after archive. Pins are an admin/audit capability.
+  const guestPin = await snapshotGet({ ...ctx, request: new Request("https://example.test/api/content/snapshots/locations?version=" + v1.version + "&location=fixture-location") }, "locations");
+  assert.equal(guestPin.status, 403);
+
+  const adminEnv = { ...env, LOCAL_DEV_PREVIEW: "1" };
+  const adminCtx = {
+    ...ctx,
+    env: adminEnv,
+    request: new Request("http://localhost:8787/api/content/snapshots/locations?version=" + v1.version + "&location=fixture-location", {
+      headers: { [LOCAL_PREVIEW_HEADER]: "1" },
+    }),
+  };
+  const pinned = await snapshotGet(adminCtx, "locations");
+  assert.equal(pinned.status, 200);
   assert.equal(pinned.headers.get("x-snapshot-pinned"), "true");
 
-  const missing = await snapshotGet({ ...ctx, request: new Request("https://example.test/api/content/snapshots/locations?version=nope&location=fixture-location") }, "locations");
+  const missing = await snapshotGet({
+    ...adminCtx,
+    request: new Request("http://localhost:8787/api/content/snapshots/locations?version=nope&location=fixture-location", {
+      headers: { [LOCAL_PREVIEW_HEADER]: "1" },
+    }),
+  }, "locations");
   assert.equal(missing.status, 404);
   db.close();
 });
@@ -258,7 +279,19 @@ test("a missing current snapshot falls back, but a missing pin stays a 404", asy
   assert.equal(fallback.status, 200);
   assert.equal(fallback.headers.get("x-content-fallback"), "webflow");
 
-  const missingPin = await snapshotGet({ ...ctx, request: new Request("https://example.test/api/content/snapshots/locations?version=nope") }, "locations", loader);
+  // Guest pins are denied before any snapshot lookup.
+  const guestPin = await snapshotGet({ ...ctx, request: new Request("https://example.test/api/content/snapshots/locations?version=nope") }, "locations", loader);
+  assert.equal(guestPin.status, 403);
+
+  // An admin pin still 404s when the requested version does not exist.
+  const adminEnv = { ...env, LOCAL_DEV_PREVIEW: "1" };
+  const missingPin = await snapshotGet({
+    ...ctx,
+    env: adminEnv,
+    request: new Request("http://localhost:8787/api/content/snapshots/locations?version=nope", {
+      headers: { [LOCAL_PREVIEW_HEADER]: "1" },
+    }),
+  }, "locations", loader);
   assert.equal(missingPin.status, 404);
 
   const broken = await snapshotGet(ctx, "locations", async () => { throw new Error("webflow down"); });

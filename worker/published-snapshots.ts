@@ -73,13 +73,26 @@ export async function saveSnapshot(
       ? before.currentVersion
       : before?.previousVersion ?? null,
   };
+  // Compare-and-swap: only repoint if the current version is still the one this
+  // build observed. A concurrent refresh that committed after our source load
+  // must win; a stale build finishing last must not move the pointer backwards
+  // (which could restore pre-archive content). A first insert has ?6 = NULL and
+  // is always allowed; the conflict branch's WHERE then rejects any writer whose
+  // observed pointer is no longer current.
   await db.prepare(
-    "INSERT INTO snapshot_pointers (tenant_id, location_id, collection, current_version, previous_version) VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT (tenant_id, location_id, collection) DO UPDATE SET current_version = excluded.current_version, previous_version = excluded.previous_version, updated_at = datetime('now')",
-  ).bind(scope.tenantId, loc(scope), collection, pointer.currentVersion, pointer.previousVersion).run();
+    "INSERT INTO snapshot_pointers (tenant_id, location_id, collection, current_version, previous_version) " +
+    "VALUES (?1, ?2, ?3, ?4, ?5) " +
+    "ON CONFLICT (tenant_id, location_id, collection) DO UPDATE SET " +
+    "current_version = excluded.current_version, previous_version = excluded.previous_version, updated_at = datetime('now') " +
+    "WHERE snapshot_pointers.current_version = ?6",
+  ).bind(
+    scope.tenantId, loc(scope), collection,
+    pointer.currentVersion, pointer.previousVersion,
+    before?.currentVersion ?? null,
+  ).run();
   return pointer;
 }
 
-/** Source generation for the related amenities/roomAmenities snapshots. */
 export async function amenitySnapshotRevision(db: D1Database): Promise<number> {
   const row = await db.prepare("SELECT revision FROM amenity_registry_revision WHERE id=1").first() as { revision: number } | null;
   if (!row) throw new Error("amenity_registry_revision_missing");
