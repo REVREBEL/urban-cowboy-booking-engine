@@ -353,7 +353,7 @@ test("version replacement advances to v2, preserves logical media identity and e
   assert.ok(actions.includes("set_placement"));
   assert.ok(actions.includes("replace"));
 
-  // 5. Version conflict rejection: passing version <= 2 should return 400
+  // 5. Version conflict rejection: passing version <= 2 should return 409
   const conflictReq = new Request("https://example.test/api/admin/media/stable-asset-42/replace", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -363,7 +363,7 @@ test("version replacement advances to v2, preserves logical media identity and e
     }),
   });
   const conflictRes = await replaceAdminMediaVersion(makeCtx(db, conflictReq), "stable-asset-42", makeAuth(adminPrincipal));
-  assert.equal(conflictRes.status, 400);
+  assert.equal(conflictRes.status, 409);
 });
 
 test("aliases and asset retirement update metadata without deleting rows", async () => {
@@ -1093,7 +1093,7 @@ test("retired assets cannot be placed and arbitrary placement table names are re
     makeAuth(adminPrincipal),
   );
   assert.equal(injectedTarget.status, 400);
-  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM locations WHERE id = 'catskills'").get().n, 1);
+  assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM locations WHERE id = 'catskills'").first() as any)?.n, 1);
 });
 
 test("aliases are stable per value and multiple aliases of one type coexist", async () => {
@@ -1129,7 +1129,7 @@ test("aliases are stable per value and multiple aliases of one type coexist", as
   assert.notEqual(first.aliasId, second.aliasId);
   assert.equal(first.aliasId, retry.aliasId);
   assert.equal(
-    db.prepare("SELECT COUNT(*) AS n FROM media_aliases WHERE media_asset_id = 'multi-alias-asset'").get().n,
+    (await db.prepare("SELECT COUNT(*) AS n FROM media_aliases WHERE media_asset_id = 'multi-alias-asset'").first() as any)?.n,
     2,
   );
 });
@@ -1186,8 +1186,8 @@ test("duplicate checks cover historical versions and concurrent requests cannot 
   ]);
   assert.deepEqual(concurrentCreates.map((response) => response.status).sort(), [201, 409]);
   assert.equal(
-    db.prepare("SELECT COUNT(*) AS n FROM media_assets WHERE squarespace_url = ?1")
-      .get(concurrentUrl).n,
+    (await db.prepare("SELECT COUNT(*) AS n FROM media_assets WHERE squarespace_url = ?1")
+      .bind(concurrentUrl).first() as any)?.n,
     1,
   );
 });
@@ -1280,7 +1280,7 @@ test("concurrent placement allocation assigns distinct display orders", async ()
   ]);
   assert.deepEqual(duplicatePlacementResults.map((response) => response.status), [200, 200]);
   assert.equal(
-    db.prepare("SELECT COUNT(*) AS n FROM media_placements WHERE media_asset_id = 'concurrent-place-c'").get().n,
+    (await db.prepare("SELECT COUNT(*) AS n FROM media_placements WHERE media_asset_id = 'concurrent-place-c'").first() as any)?.n,
     1,
   );
 
