@@ -55,7 +55,16 @@ import {
 import { eventsList, addOnsList, offersList, upgradesList } from "./d1-modules";
 import { recoveryList } from "./d1-recovery";
 import { analyticsSummary } from "./d1-analytics";
-import { listAdminMedia, listRoomGallery, listRooms } from "./room-media.ts";
+import { listRoomGallery, listRooms } from "./room-media.ts";
+import {
+  createAdminMedia,
+  getAdminMediaItem,
+  linkAdminMediaAlias,
+  listAdminMedia,
+  replaceAdminMediaVersion,
+  retireAdminMedia,
+  setAdminMediaPlacement,
+} from "./media-admin.ts";
 import { getRoomAmenities, listAdminAmenities } from "./room-amenities.ts";
 import {
   applyHotspotReplacement,
@@ -232,10 +241,32 @@ async function handleRequest(request: Request, env: Env, ctx: ExecutionContext):
       return json({ error: "not_found" }, 404);
     }
     const adminCtx = { request, env, waitUntil: (p: Promise<unknown>) => ctx.waitUntil(p) };
-    // COW-84 image catalog for linking room gallery photos.
+    // COW-84 & COW-147 media catalog and lifecycle management.
+    const mediaItemAction = url.pathname.match(/^\/api\/admin\/media\/([^/]+)\/(replace|placements|retire|aliases)\/?$/);
+    if (mediaItemAction) {
+      let mediaId: string;
+      try { mediaId = decodeURIComponent(mediaItemAction[1]); }
+      catch { return json({ error: "invalid_media_id" }, 400); }
+      const action = mediaItemAction[2];
+      if (request.method !== "POST") return json({ error: "not_found" }, 404);
+      if (action === "replace") return replaceAdminMediaVersion(adminCtx, mediaId);
+      if (action === "placements") return setAdminMediaPlacement(adminCtx, mediaId);
+      if (action === "retire") return retireAdminMedia(adminCtx, mediaId);
+      if (action === "aliases") return linkAdminMediaAlias(adminCtx, mediaId);
+      return json({ error: "not_found" }, 404);
+    }
+    const mediaItem = url.pathname.match(/^\/api\/admin\/media\/([^/]+)\/?$/);
+    if (mediaItem) {
+      let mediaId: string;
+      try { mediaId = decodeURIComponent(mediaItem[1]); }
+      catch { return json({ error: "invalid_media_id" }, 400); }
+      if (request.method === "GET") return getAdminMediaItem(adminCtx, mediaId);
+      return json({ error: "not_found" }, 404);
+    }
     if (url.pathname.match(/^\/api\/admin\/media\/?$/)) {
-      if (request.method !== "GET") return json({ error: "not_found" }, 404);
-      return listAdminMedia(adminCtx);
+      if (request.method === "GET") return listAdminMedia(adminCtx);
+      if (request.method === "POST") return createAdminMedia(adminCtx);
+      return json({ error: "not_found" }, 404);
     }
     // COW-73 amenity admin reads (writes use the admin-only content editor above).
     if (url.pathname.match(/^\/api\/admin\/amenities\/?$/)) {

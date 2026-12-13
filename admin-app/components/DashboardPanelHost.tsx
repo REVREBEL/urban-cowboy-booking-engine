@@ -14,6 +14,7 @@ import { SiteSettingsPanel } from "../../src/dashboard/SiteSettingsPanel.tsx";
 import { AppSettingsRegistryPanel } from "../../src/dashboard/AppSettingsRegistryPanel.tsx";
 import { EngineOptionsPanel } from "../../src/dashboard/EngineOptionsPanel.tsx";
 import { IconRegistryPanel } from "../../src/dashboard/IconRegistryPanel.tsx";
+import { MediaLibraryPanel } from "./media/MediaLibraryPanel.tsx";
 import { AdminResourcePanel } from "./AdminResourcePanel.tsx";
 import { RESOURCE_SECTIONS } from "../lib/resource-fields.ts";
 import { createAdminDashboardApi } from "../lib/dashboard-api.ts";
@@ -35,6 +36,7 @@ const REUSED_PANELS: Partial<Record<DashboardRouteId, PanelComponent>> = {
   hotspots: RoomHotspotsPanel,
   amenities: props => <RoomAmenitiesPanel {...props} CreateForm={AdminAmenityCreateForm} />,
   icons: IconRegistryPanel,
+  media: MediaLibraryPanel,
   events: EventsCalendarPanel,
   settings: ({ api }) => (
     <div className="space-y-6">

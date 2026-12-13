@@ -26,46 +26,7 @@ function failClosedTenant(authorization: Principal | Response): string | Respons
   return tenant;
 }
 
-/** Tenant image catalog for linking photos from the React admin. */
-export async function listAdminMedia(
-  ctx: RoomMediaCtx,
-  authorize: RoomMediaAuthorize = authorizeScopedRequest,
-): Promise<Response> {
-  const authorization = await authorize(ctx.request, ctx.env, "viewer");
-  const scope = failClosedTenant(authorization);
-  if (scope instanceof Response) return scope;
-  const db = getDb(ctx.env);
-  if (!db) return json({ error: "D1 not configured" }, 503, "no-store");
-
-  const locationId = requestedProperty(ctx.request);
-  if (locationId instanceof Response) return locationId;
-  if (!(authorization instanceof Response)) {
-    const propertyDenial = await verifyLocationAuthorized(authorization, locationId, db);
-    if (propertyDenial) return propertyDenial;
-  }
-  const result = await db.prepare(
-    `SELECT a.id, a.original_filename, a.squarespace_asset_id, a.squarespace_url, a.alt_text,
-            COALESCE(v.width, a.width) AS width, COALESCE(v.height, a.height) AS height
-       FROM media_assets a
-       LEFT JOIN media_assets_metadata md
-         ON md.media_asset_id = a.id AND md.tenant_id = a.tenant_id
-       LEFT JOIN media_versions v ON v.id = md.current_version_id AND v.media_asset_id=a.id
-      WHERE a.tenant_id = ?1 AND a.kind = 'image'
-        AND (a.location_id IS NULL OR EXISTS (SELECT 1 FROM locations l WHERE l.id=a.location_id AND l.tenant_id=a.tenant_id))
-        AND (?2 IS NULL OR a.location_id = ?2)
-      ORDER BY a.id`,
-  ).bind(scope, locationId).all();
-  const items = (result.results ?? []).map((row: any) => ({
-    id: row.id as string,
-    filename: row.original_filename ?? null,
-    sourceAssetId: row.squarespace_asset_id ?? null,
-    sourceUrl: row.squarespace_url ?? null,
-    width: row.width ?? null,
-    height: row.height ?? null,
-    altText: row.alt_text ?? null,
-  }));
-  return json({ items }, 200, "no-store");
-}
+export { listAdminMedia } from "./media-admin.ts";
 
 export async function listRooms(
   ctx: RoomMediaCtx,

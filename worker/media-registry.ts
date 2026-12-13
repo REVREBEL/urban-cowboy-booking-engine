@@ -47,6 +47,7 @@ export interface CreateMediaInput extends ActionInput {
   version: number;
   width?: number | null;
   height?: number | null;
+  altText?: string | null;
   file?: MediaFileInput;
   metadata?: MediaMetadataInput;
 }
@@ -60,7 +61,7 @@ export interface LinkExistingInput extends ActionInput {
   placement?: PlacementInput;
 }
 
-export interface PlacementInput {
+export interface PlacementInput extends ActionInput {
   id: string;
   revisionId?: string;
   tenantId: string;
@@ -255,7 +256,7 @@ function placementStatements(
     auditStatement(
       db,
       {
-        revisionId: input.revisionId,
+        ...input,
         metadataJson: JSON.stringify({
           placementType: input.placementType,
           displayOrder: input.displayOrder,
@@ -279,14 +280,18 @@ export async function createMediaAsset(
   const tenantId = required(input.tenantId, "tenantId");
   const mediaId = required(input.mediaId, "mediaId");
   const versionId = versionIdentity(mediaId, input.version, input.versionId);
+  const legacy = legacyAssetIdentity(input.file, versionId);
   const statements: D1PreparedStatement[] = [
     db.prepare(
       `INSERT INTO media_assets
-         (id, tenant_id, location_id, kind, original_filename)
-       VALUES (?1, ?2, ?3, ?4, ?5)`,
+         (id, tenant_id, location_id, kind, original_filename, squarespace_asset_id, squarespace_url, width, height, alt_text)
+       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)`,
     ).bind(
       mediaId, tenantId, input.locationId ?? null,
       input.kind, input.originalFilename ?? null,
+      legacy.squarespaceAssetId, legacy.squarespaceUrl,
+      input.width ?? null, input.height ?? null,
+      input.altText ?? input.metadata?.caption ?? null,
     ),
     ...versionStatements(
       db, tenantId, mediaId, input.version, versionId,
