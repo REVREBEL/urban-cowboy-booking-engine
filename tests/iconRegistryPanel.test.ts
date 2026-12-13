@@ -40,16 +40,21 @@ test("IconRegistryPanel filters the registry and retires an icon through the sta
   };
   const gets: Array<{ path: string; params: Record<string, unknown> }> = [];
   const patches: Array<{ url: string; body: any }> = [];
+  const posts: Array<{ url: string; body: any }> = [];
+  let snapshotRefreshed = false;
   const api = {
     get: async (url: string, params: Record<string, unknown> = {}) => {
       gets.push({ path: url, params });
       if (url === "/api/admin/app-settings") return { items: [], locations: [] };
       return { items: [icon], categories: ["amenities"] };
     },
-    post: async () => ({}),
+    post: async (url: string, body: any) => {
+      posts.push({ url, body });
+      return { ok: true };
+    },
     patch: async (url: string, body: any) => {
       patches.push({ url, body });
-      return { id: icon.id, status: body.status, snapshotRefreshed: true };
+      return { id: icon.id, status: body.status, snapshotRefreshed };
     },
   };
 
@@ -62,11 +67,16 @@ test("IconRegistryPanel filters the registry and retires an icon through the sta
     render(React.createElement(IconRegistryPanel, { api }));
     const category = (await screen.findByLabelText("Category")) as HTMLSelectElement;
     assert.ok(Array.from(category.options).some(option => option.value === "amenities"));
+    await act(async () => {
+      fireEvent.change(category, { target: { value: "amenities" } });
+    });
+    assert.ok(gets.some(call => call.path === "/api/admin/icons" && call.params.category === "amenities"));
+
     const status = screen.getByLabelText("Status") as HTMLSelectElement;
     await act(async () => {
       fireEvent.change(status, { target: { value: "inactive" } });
     });
-    assert.ok(gets.some(call => call.path === "/api/admin/icons" && call.params.status === "inactive"));
+    assert.ok(gets.some(call => call.path === "/api/admin/icons" && call.params.status === "inactive" && call.params.category === "amenities"));
 
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Retire" }));
@@ -74,6 +84,12 @@ test("IconRegistryPanel filters the registry and retires an icon through the sta
     assert.equal(patches.length, 1);
     assert.equal(patches[0].url, "/api/admin/icons/icon-1/status");
     assert.deepEqual(patches[0].body, { status: "inactive" });
+    assert.ok(screen.getByText("Published guest data was not refreshed."), "stale snapshot warning should show");
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Retry guest snapshot refresh" }));
+    });
+    assert.deepEqual(posts, [{ url: "/api/admin/amenity-snapshots/publish", body: {} }]);
+    assert.equal(screen.queryByText("Published guest data was not refreshed."), null);
     cleanup();
   } finally {
     rmSync(tmpDir, { recursive: true, force: true });

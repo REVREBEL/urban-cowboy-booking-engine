@@ -1,5 +1,5 @@
 /** Shared SVG upload / reuse UI with explicit duplicate confirmation. */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { DashboardApi } from "./api";
 import { ErrorPanel, LoadingPanel } from "./states";
 import { useDashboardResource } from "./useDashboardResource";
@@ -169,6 +169,8 @@ export function IconRegistryPanel({api}: {api:DashboardApi}) {
     api.get<Defaults>("/api/admin/app-settings"),
   ]).then(([registry,defaults])=>({registry,defaults})),[api,category,statusFilter]);
   const {data,error,loading,reload}=useDashboardResource(load);
+  const reloadRef = useRef(reload);
+  useEffect(()=>{reloadRef.current = reload;},[reload]);
   const [selected,setSelected]=useState<Icon|null>(null);
   const [global,setGlobal]=useState(true);
   const [assigned,setAssigned]=useState<string[]>([]);
@@ -180,7 +182,10 @@ export function IconRegistryPanel({api}: {api:DashboardApi}) {
     setBusy(true);setStatus("");setSnapshotFailed(false);
     try {
       const result=await api.patch<{status:string}&SnapshotResult>(`/api/admin/icons/${encodeURIComponent(icon.id)}/status`,{status:next});
-      setStatus(`${icon.name} is now ${result.status}.`);setSelected(null);reload();
+      setStatus(`${icon.name} is now ${result.status}.`);
+      setSnapshotFailed(result.snapshotRefreshed === false);
+      setSelected(null);
+      reloadRef.current();
     } catch(e) {setStatus(e instanceof Error?e.message:String(e));}
     finally {setBusy(false);}
   }
@@ -231,8 +236,8 @@ export function IconRegistryPanel({api}: {api:DashboardApi}) {
         </label>)}</div>}
         <div className="flex gap-3">
           <button type="button" className="oc-input" disabled={busy||(!global&&!assigned.length)} onClick={()=>{
-            setBusy(true);void api.patch<SnapshotResult>(`/api/admin/icons/${selected.id}/scope`,{isGlobal:global,locationIds:global?[]:assigned})
-              .then(result=>{setSnapshotFailed(result.snapshotRefreshed===false);setStatus("Icon visibility updated.");setSelected(null);reload();}).catch(e=>setStatus(String(e))).finally(()=>setBusy(false));
+            setBusy(true);setStatus("");setSnapshotFailed(false);void api.patch<SnapshotResult>(`/api/admin/icons/${selected.id}/scope`,{isGlobal:global,locationIds:global?[]:assigned})
+              .then(result=>{setSnapshotFailed(result.snapshotRefreshed===false);setStatus("Icon visibility updated.");setSelected(null);reloadRef.current();}).catch(e=>setStatus(String(e))).finally(()=>setBusy(false));
           }}>Save visibility</button>
           <button type="button" className="oc-input" onClick={()=>setSelected(null)}>Cancel</button>
         </div>

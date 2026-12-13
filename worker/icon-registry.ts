@@ -126,6 +126,7 @@ export async function listIcons(ctx: IconCtx, auth: IconAuth = authorizePortfoli
   if (location instanceof Response) return location;
   if (location && !await ownedLocations(db, principal.tenantId, [location])) return json({ error: "invalid_location" }, 400);
 
+  const isAdmin = (principal as any).roles?.includes?.("admin") ?? false;
   const url = new URL(ctx.request.url);
   const catParam = url.searchParams.get("category");
   const statusParam = url.searchParams.get("status");
@@ -138,21 +139,25 @@ export async function listIcons(ctx: IconCtx, auth: IconAuth = authorizePortfoli
   }
 
   // Omitted status keeps the guest-safe active-only behavior; admins can opt
-  // into inactive/archived or all explicitly.
+  // into inactive/archived or all explicitly. Viewers may not request non-active status.
   let statusFilter = "active";
   if (statusParam !== null) {
     const validated = validateStatus(statusParam);
     if (!validated) return json({ error: "invalid_status" }, 400);
+    if (!isAdmin && validated !== "active") return json({ error: "forbidden" }, 403);
     statusFilter = validated;
   }
 
-  // Fetch distinct categories for the facet: across ALL icons for the tenant within the same location scope,
-  // ignoring category/status filters (facet list for the picker).
+  // Fetch distinct categories for the facet within the same location scope.
+  // Viewers only see categories from active icons they can access.
   let catsSql = `SELECT DISTINCT i.category FROM icons i WHERE i.tenant_id=?1`;
   const catsBinds: any[] = [principal.tenantId];
+  let catsIdx = 2;
+  if (!isAdmin) catsSql += ` AND i.status='active'`;
   if (location) {
-    catsSql += ` AND (i.is_global=1 OR EXISTS(SELECT 1 FROM icon_locations il WHERE il.tenant_id=i.tenant_id AND il.icon_id=i.id AND il.location_id=?2))`;
+    catsSql += ` AND (i.is_global=1 OR EXISTS(SELECT 1 FROM icon_locations il WHERE il.tenant_id=i.tenant_id AND il.icon_id=i.id AND il.location_id=?${catsIdx}))`;
     catsBinds.push(location);
+    catsIdx++;
   }
   const catsRows = await db.prepare(catsSql).bind(...catsBinds).all();
   const categories: string[] = ((catsRows.results ?? [])
@@ -453,24 +458,33 @@ export async function setIconStatus(ctx: IconCtx, iconId: string, auth: IconAuth
   const { status } = result.data;
 
   // Check icon exists in tenant
-  const icon = await db.prepare("SELECT id, status, linked_ids FROM icons WHERE tenant_id=?1 AND id=?2")
+  const icon = await db.prepare("SELECT id FROM icons WHERE tenant_id=?1 AND id=?2")
     .bind(principal.tenantId, iconId).first() as any;
   if (!icon) return json({error:"not_found"},404);
 
-  // If status !== "active" and icon has links, reject with 409
   if (status !== "active") {
-    const linkRows = await db.prepare("SELECT COUNT(*) AS cnt FROM icon_links WHERE tenant_id=?1 AND icon_id=?2")
-      .bind(principal.tenantId, iconId).first() as any;
-    const cnt = linkRows?.cnt ?? 0;
-    const linkedIds = JSON.parse(icon.linked_ids ?? "{}");
-    const hasLinksFromCache = linkedIds && Object.keys(linkedIds).length > 0;
-    const hasLinks = cnt > 0 || hasLinksFromCache;
-    if (hasLinks) return json({error:"icon_linked_to_features"},409);
+    // Atomically assert no links (icon_links + canonical feature.icon_id) and retire.
+    const noLinks = db.prepare(`INSERT INTO amenity_registry_assertions(valid) SELECT NOT EXISTS (
+      SELECT 1 FROM icons i WHERE i.tenant_id=?1 AND i.id=?2 AND (
+        EXISTS (SELECT 1 FROM icon_links il WHERE il.tenant_id=i.tenant_id AND il.icon_id=i.id)
+        OR EXISTS (SELECT 1 FROM amenities_features a WHERE a.tenant_id=i.tenant_id AND a.icon_id=i.id)
+      )
+    )`).bind(principal.tenantId, iconId);
+    try {
+      await db.batch([
+        noLinks,
+        db.prepare("DELETE FROM amenity_registry_assertions"),
+        db.prepare("UPDATE icons SET status=?1,updated_at=datetime('now') WHERE tenant_id=?2 AND id=?3")
+          .bind(status, principal.tenantId, iconId),
+      ]);
+    } catch (error) {
+      if (isScopeConflict(error)) return json({ error: "icon_linked_to_features" }, 409);
+      throw error;
+    }
+  } else {
+    await db.prepare("UPDATE icons SET status=?1,updated_at=datetime('now') WHERE tenant_id=?2 AND id=?3")
+      .bind(status, principal.tenantId, iconId).run();
   }
-
-  // Update status + updated_at in one D1 statement
-  await db.prepare("UPDATE icons SET status=?1,updated_at=datetime('now') WHERE tenant_id=?2 AND id=?3")
-    .bind(status,principal.tenantId,iconId).run();
 
   // Refresh amenity snapshots
   const snapshotRefreshed = await refreshAmenitySnapshots(db,principal.tenantId,["amenities","roomAmenities"]);
