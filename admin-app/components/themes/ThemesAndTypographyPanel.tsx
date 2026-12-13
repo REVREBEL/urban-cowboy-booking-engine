@@ -1,0 +1,1149 @@
+"use client";
+
+import React, { useCallback, useEffect, useState, useMemo } from "react";
+import type { DashboardApi } from "../../../src/dashboard/api.ts";
+import { useAdminProperty } from "../../lib/property-context.tsx";
+import { useRateCardsFlag } from "../../lib/use-engine-options.ts";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "../ui/tabs.tsx";
+import { Button } from "../ui/button.tsx";
+import { HexColorField } from "../ui/hex-color-field.tsx";
+import { HumanSelect } from "../ui/human-select.tsx";
+import {
+  Palette,
+  Type,
+  Plus,
+  RefreshCw,
+  Upload,
+  CheckCircle2,
+  AlertCircle,
+  Eye,
+  Sliders,
+  Paintbrush,
+  Sparkles,
+} from "lucide-react";
+import { normalizeUppercaseHex, isValidHex } from "../../lib/color-hex.ts";
+
+export interface ThemeLookups {
+  borderStyles: Array<{ code: string; label: string; description: string }>;
+  buttonStyles: Array<{ code: string; label: string; description: string }>;
+  websafeFonts: Array<{ code: string; label: string; family: string }>;
+}
+
+export interface RefColor {
+  id: string;
+  code: string;
+  name: string;
+  hex_value: string;
+  is_active: number;
+}
+
+export interface RefFont {
+  id: string;
+  code: string;
+  name: string;
+  css_family: string;
+  source_uri?: string | null;
+  file_path?: string | null;
+  fallback_websafe_code: string;
+  fallback_family?: string | null;
+  is_active: number;
+}
+
+export interface RefFontPair {
+  id: string;
+  code: string;
+  name: string;
+  primary_font_code: string;
+  secondary_font_code: string;
+  is_active: number;
+}
+
+export interface RefTheme {
+  id: string;
+  code: string;
+  name: string;
+  button_style_code: string;
+  border_style_code: string;
+  button_color_code: string;
+  text_color_code: string;
+  accent_color_code: string;
+  card_fill_color_code: string | null;
+  font_pair_code: string;
+  is_active: number;
+}
+
+interface ThemesPanelProps {
+  api: DashboardApi;
+}
+
+export function ThemesAndTypographyPanel({ api }: ThemesPanelProps) {
+  const { currentProperty, tenantId } = useAdminProperty();
+  const { rateCardsEnabled } = useRateCardsFlag();
+
+  const [activeTab, setActiveTab] = useState<"appearance" | "fonts">("appearance");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [successMsg, setSuccessMsg] = useState<string | null>(null);
+
+  // Lookups and Lists
+  const [lookups, setLookups] = useState<ThemeLookups>({
+    borderStyles: [],
+    buttonStyles: [],
+    websafeFonts: [],
+  });
+  const [themes, setThemes] = useState<RefTheme[]>([]);
+  const [colors, setColors] = useState<RefColor[]>([]);
+  const [fonts, setFonts] = useState<RefFont[]>([]);
+  const [fontPairs, setFontPairs] = useState<RefFontPair[]>([]);
+
+  // Selected Theme for editing / live preview
+  const [selectedThemeCode, setSelectedThemeCode] = useState<string>("");
+  const [activeThemeForm, setActiveThemeForm] = useState<Partial<RefTheme>>({});
+
+  // Sub-forms: Add Color
+  const [isAddingColor, setIsAddingColor] = useState(false);
+  const [newColorName, setNewColorName] = useState("");
+  const [newColorCode, setNewColorCode] = useState("");
+  const [newColorHex, setNewColorHex] = useState("#000000");
+  const [colorHexError, setColorHexError] = useState<string | null>(null);
+
+  // Sub-forms: Add Font & Upload
+  const [isAddingFont, setIsAddingFont] = useState(false);
+  const [newFontName, setNewFontName] = useState("");
+  const [newFontCode, setNewFontCode] = useState("");
+  const [newFontCssFamily, setNewFontCssFamily] = useState("");
+  const [newFontFallback, setNewFontFallback] = useState("sans-serif");
+  const [fontUploadFile, setFontUploadFile] = useState<File | null>(null);
+  const [isUploadingFont, setIsUploadingFont] = useState(false);
+  const [uploadedFilePath, setUploadedFilePath] = useState<string | null>(null);
+
+  // Sub-forms: Add Font Pair
+  const [isAddingPair, setIsAddingPair] = useState(false);
+  const [newPairName, setNewPairName] = useState("");
+  const [newPairCode, setNewPairCode] = useState("");
+  const [newPairPrimary, setNewPairPrimary] = useState("");
+  const [newPairSecondary, setNewPairSecondary] = useState("");
+
+  const showSuccess = (msg: string) => {
+    setSuccessMsg(msg);
+    setTimeout(() => setSuccessMsg(null), 4000);
+  };
+
+  const loadData = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const [lookupsRes, themesRes, colorsRes, fontsRes, pairsRes] = await Promise.all([
+        api.get<ThemeLookups>("/api/admin/themes/lookups"),
+        api.get<{ items: RefTheme[] }>("/api/admin/themes"),
+        api.get<{ items: RefColor[] }>("/api/admin/themes/colors"),
+        api.get<{ items: RefFont[] }>("/api/admin/themes/fonts"),
+        api.get<{ items: RefFontPair[] }>("/api/admin/themes/font-pairs"),
+      ]);
+
+      setLookups(lookupsRes);
+      setThemes(themesRes.items ?? []);
+      setColors(colorsRes.items ?? []);
+      setFonts(fontsRes.items ?? []);
+      setFontPairs(pairsRes.items ?? []);
+
+      if (themesRes.items && themesRes.items.length > 0) {
+        const initial = themesRes.items[0];
+        setSelectedThemeCode(initial.code);
+        setActiveThemeForm(initial);
+      }
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Failed to load themes data";
+      setError(msg);
+    } finally {
+      setLoading(false);
+    }
+  }, [api]);
+
+  useEffect(() => {
+    void loadData();
+  }, [loadData]);
+
+  // Color lookup map
+  const colorMap = useMemo(() => {
+    const map = new Map<string, RefColor>();
+    colors.forEach((c) => map.set(c.code, c));
+    return map;
+  }, [colors]);
+
+  // Font map
+  const fontMap = useMemo(() => {
+    const map = new Map<string, RefFont>();
+    fonts.forEach((f) => map.set(f.code, f));
+    return map;
+  }, [fonts]);
+
+  // Font Pair map
+  const fontPairMap = useMemo(() => {
+    const map = new Map<string, RefFontPair>();
+    fontPairs.forEach((p) => map.set(p.code, p));
+    return map;
+  }, [fontPairs]);
+
+  // Handle selecting a theme
+  const handleSelectTheme = (code: string) => {
+    setSelectedThemeCode(code);
+    const found = themes.find((t) => t.code === code);
+    if (found) {
+      setActiveThemeForm({ ...found });
+    }
+  };
+
+  // Save current theme changes
+  const handleSaveTheme = async () => {
+    if (!activeThemeForm.code || !activeThemeForm.name) {
+      setError("Theme code and name are required.");
+      return;
+    }
+    setError(null);
+    try {
+      const payload = {
+        name: activeThemeForm.name,
+        button_style_code: activeThemeForm.button_style_code,
+        border_style_code: activeThemeForm.border_style_code,
+        button_color_code: activeThemeForm.button_color_code,
+        text_color_code: activeThemeForm.text_color_code,
+        accent_color_code: activeThemeForm.accent_color_code,
+        card_fill_color_code: activeThemeForm.card_fill_color_code || null,
+        font_pair_code: activeThemeForm.font_pair_code,
+      };
+
+      await api.patch(`/api/admin/themes/${encodeURIComponent(activeThemeForm.code)}`, payload);
+      showSuccess(`Theme "${activeThemeForm.name}" updated successfully.`);
+      await loadData();
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Failed to update theme");
+    }
+  };
+
+  // Create new color
+  const handleCreateColor = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newColorName.trim() || !newColorCode.trim()) {
+      setError("Color name and code are required.");
+      return;
+    }
+    if (!isValidHex(newColorHex)) {
+      setError("A valid hexadecimal color (#RRGGBB) is required.");
+      return;
+    }
+    setError(null);
+    try {
+      await api.post("/api/admin/themes/colors", {
+        code: newColorCode.trim().toLowerCase(),
+        name: newColorName.trim(),
+        hex_value: normalizeUppercaseHex(newColorHex),
+      });
+      showSuccess(`Color "${newColorName}" created.`);
+      setNewColorName("");
+      setNewColorCode("");
+      setNewColorHex("#000000");
+      setIsAddingColor(false);
+      await loadData();
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Failed to create color");
+    }
+  };
+
+  // Handle font upload
+  const handleUploadFontFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setFontUploadFile(file);
+    setIsUploadingFont(true);
+    setError(null);
+
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+
+      // Perform fetch via window.fetch directly or helper to preserve multipart boundary
+      const res = await fetch("/api/admin/themes/fonts/upload", {
+        method: "POST",
+        body: formData,
+      });
+
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => ({}));
+        throw new Error(errJson.error || `Upload failed with status ${res.status}`);
+      }
+
+      const data = await res.json();
+      setUploadedFilePath(data.file_path);
+      showSuccess(`Font file uploaded: ${data.file_path}`);
+      if (!newFontCssFamily) {
+        // Derive family from filename
+        const baseName = file.name.replace(/\.[^/.]+$/, "");
+        setNewFontCssFamily(baseName);
+      }
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Font upload failed");
+    } finally {
+      setIsUploadingFont(false);
+    }
+  };
+
+  // Create new font
+  const handleCreateFont = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newFontName.trim() || !newFontCode.trim() || !newFontCssFamily.trim()) {
+      setError("Font name, code, and CSS family are required.");
+      return;
+    }
+    setError(null);
+    try {
+      await api.post("/api/admin/themes/fonts", {
+        code: newFontCode.trim().toLowerCase(),
+        name: newFontName.trim(),
+        css_family: newFontCssFamily.trim(),
+        file_path: uploadedFilePath || undefined,
+        fallback_websafe_code: newFontFallback,
+      });
+      showSuccess(`Font "${newFontName}" registered.`);
+      setNewFontName("");
+      setNewFontCode("");
+      setNewFontCssFamily("");
+      setUploadedFilePath(null);
+      setFontUploadFile(null);
+      setIsAddingFont(false);
+      await loadData();
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Failed to register font");
+    }
+  };
+
+  // Create new font pair
+  const handleCreateFontPair = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newPairName.trim() || !newPairCode.trim() || !newPairPrimary || !newPairSecondary) {
+      setError("Font pair name, code, and primary/secondary fonts are required.");
+      return;
+    }
+    setError(null);
+    try {
+      await api.post("/api/admin/themes/font-pairs", {
+        code: newPairCode.trim().toLowerCase(),
+        name: newPairName.trim(),
+        primary_font_code: newPairPrimary,
+        secondary_font_code: newPairSecondary,
+      });
+      showSuccess(`Font Pair "${newPairName}" created.`);
+      setNewPairName("");
+      setNewPairCode("");
+      setIsAddingPair(false);
+      await loadData();
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Failed to create font pair");
+    }
+  };
+
+  // Resolve active theme styles for Live Rate Card Preview
+  const previewTheme = useMemo(() => {
+    const btnColor = colorMap.get(activeThemeForm.button_color_code || "")?.hex_value || "#111111";
+    const txtColor = colorMap.get(activeThemeForm.text_color_code || "")?.hex_value || "#111111";
+    const accColor = colorMap.get(activeThemeForm.accent_color_code || "")?.hex_value || "#8B5A2B";
+    const cardFill = activeThemeForm.card_fill_color_code
+      ? colorMap.get(activeThemeForm.card_fill_color_code)?.hex_value || null
+      : null;
+
+    const pair = fontPairMap.get(activeThemeForm.font_pair_code || "");
+    const primaryFont = pair ? fontMap.get(pair.primary_font_code) : null;
+    const secondaryFont = pair ? fontMap.get(pair.secondary_font_code) : null;
+
+    const primaryFamily = primaryFont
+      ? `"${primaryFont.css_family}", ${primaryFont.fallback_family || "serif"}`
+      : "serif";
+    const secondaryFamily = secondaryFont
+      ? `"${secondaryFont.css_family}", ${secondaryFont.fallback_family || "sans-serif"}`
+      : "sans-serif";
+
+    return {
+      btnStyle: activeThemeForm.button_style_code || "filled",
+      borderStyle: activeThemeForm.border_style_code || "single",
+      btnColor,
+      txtColor,
+      accColor,
+      cardFill,
+      primaryFamily,
+      secondaryFamily,
+    };
+  }, [activeThemeForm, colorMap, fontPairMap, fontMap]);
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center p-12 text-sm text-muted-foreground">
+        <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
+        Loading themes, colors, and typography settings...
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      {/* Top Banner / Notifications */}
+      {error && (
+        <div role="alert" className="flex items-center gap-2 rounded-lg border border-destructive/50 bg-destructive/10 p-3 text-sm text-destructive">
+          <AlertCircle className="h-4 w-4 shrink-0" />
+          <span>{error}</span>
+        </div>
+      )}
+      {successMsg && (
+        <div role="status" className="flex items-center gap-2 rounded-lg border border-primary/50 bg-primary/10 p-3 text-sm text-primary">
+          <CheckCircle2 className="h-4 w-4 shrink-0" />
+          <span>{successMsg}</span>
+        </div>
+      )}
+
+      {/* Main Tabs: Appearance & Fonts */}
+      <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as "appearance" | "fonts")}>
+        <div className="flex items-center justify-between border-b border-border pb-3">
+          <TabsList className="bg-muted/40">
+            <TabsTrigger value="appearance" className="flex items-center gap-2">
+              <Palette className="h-4 w-4" />
+              <span>Appearance</span>
+            </TabsTrigger>
+            <TabsTrigger value="fonts" className="flex items-center gap-2">
+              <Type className="h-4 w-4" />
+              <span>Fonts & Typography</span>
+            </TabsTrigger>
+          </TabsList>
+
+          <div className="flex items-center gap-2">
+            <Button variant="outline" size="sm" onClick={() => void loadData()}>
+              <RefreshCw className="mr-1 h-3.5 w-3.5" />
+              Refresh
+            </Button>
+          </div>
+        </div>
+
+        {/* ============================================================== */}
+        {/* APPEARANCE TAB                                                 */}
+        {/* ============================================================== */}
+        <TabsContent value="appearance" className="space-y-8 pt-4">
+          {/* Top Section: Theme Selector and Live Rate Card Preview */}
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+            {/* Left Column: Theme Editor */}
+            <div className="space-y-6 lg:col-span-7">
+              <div className="rounded-xl border border-border bg-card p-5 shadow-xs">
+                <div className="flex items-center justify-between border-b border-border pb-3">
+                  <div>
+                    <h2 className="text-base font-semibold text-foreground">Theme Configuration</h2>
+                    <p className="text-xs text-muted-foreground">
+                      Configure active colors, border styling, button treatment, and typography pair.
+                    </p>
+                  </div>
+                  {/* Theme Selector */}
+                  <div className="w-48">
+                    <select
+                      className="w-full rounded-md border border-input bg-background px-3 py-1.5 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+                      value={selectedThemeCode}
+                      onChange={(e) => handleSelectTheme(e.target.value)}
+                    >
+                      {themes.map((t) => (
+                        <option key={t.code} value={t.code}>
+                          {t.name} ({t.code})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                {/* Theme Edit Form Fields */}
+                <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div>
+                    <label className="text-xs font-medium text-foreground">Theme Name</label>
+                    <input
+                      type="text"
+                      className="mt-1 w-full rounded-md border border-input bg-background px-3 py-1.5 text-xs text-foreground"
+                      value={activeThemeForm.name || ""}
+                      onChange={(e) =>
+                        setActiveThemeForm({ ...activeThemeForm, name: e.target.value })
+                      }
+                    />
+                  </div>
+                  <div>
+                    <label className="text-xs font-medium text-foreground">Theme Code</label>
+                    <input
+                      type="text"
+                      disabled
+                      className="mt-1 w-full rounded-md border border-input bg-muted px-3 py-1.5 text-xs text-muted-foreground"
+                      value={activeThemeForm.code || ""}
+                    />
+                  </div>
+
+                  {/* Button Style */}
+                  <div>
+                    <label className="text-xs font-medium text-foreground">Button Style</label>
+                    <select
+                      className="mt-1 w-full rounded-md border border-input bg-background px-3 py-1.5 text-xs text-foreground"
+                      value={activeThemeForm.button_style_code || "filled"}
+                      onChange={(e) =>
+                        setActiveThemeForm({
+                          ...activeThemeForm,
+                          button_style_code: e.target.value,
+                        })
+                      }
+                    >
+                      {lookups.buttonStyles.map((bs) => (
+                        <option key={bs.code} value={bs.code}>
+                          {bs.label} ({bs.code})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {/* Border Style */}
+                  <div>
+                    <label className="text-xs font-medium text-foreground">Border Style</label>
+                    <select
+                      className="mt-1 w-full rounded-md border border-input bg-background px-3 py-1.5 text-xs text-foreground"
+                      value={activeThemeForm.border_style_code || "single"}
+                      onChange={(e) =>
+                        setActiveThemeForm({
+                          ...activeThemeForm,
+                          border_style_code: e.target.value,
+                        })
+                      }
+                    >
+                      {lookups.borderStyles.map((bs) => (
+                        <option key={bs.code} value={bs.code}>
+                          {bs.label} ({bs.code})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {/* Button Color */}
+                  <div>
+                    <label className="text-xs font-medium text-foreground">Button Color</label>
+                    <select
+                      className="mt-1 w-full rounded-md border border-input bg-background px-3 py-1.5 text-xs text-foreground"
+                      value={activeThemeForm.button_color_code || ""}
+                      onChange={(e) =>
+                        setActiveThemeForm({
+                          ...activeThemeForm,
+                          button_color_code: e.target.value,
+                        })
+                      }
+                    >
+                      {colors.map((c) => (
+                        <option key={c.code} value={c.code}>
+                          {c.name} ({c.hex_value})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {/* Text Color */}
+                  <div>
+                    <label className="text-xs font-medium text-foreground">Text Color</label>
+                    <select
+                      className="mt-1 w-full rounded-md border border-input bg-background px-3 py-1.5 text-xs text-foreground"
+                      value={activeThemeForm.text_color_code || ""}
+                      onChange={(e) =>
+                        setActiveThemeForm({
+                          ...activeThemeForm,
+                          text_color_code: e.target.value,
+                        })
+                      }
+                    >
+                      {colors.map((c) => (
+                        <option key={c.code} value={c.code}>
+                          {c.name} ({c.hex_value})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {/* Accent Color */}
+                  <div>
+                    <label className="text-xs font-medium text-foreground">Accent Color</label>
+                    <select
+                      className="mt-1 w-full rounded-md border border-input bg-background px-3 py-1.5 text-xs text-foreground"
+                      value={activeThemeForm.accent_color_code || ""}
+                      onChange={(e) =>
+                        setActiveThemeForm({
+                          ...activeThemeForm,
+                          accent_color_code: e.target.value,
+                        })
+                      }
+                    >
+                      {colors.map((c) => (
+                        <option key={c.code} value={c.code}>
+                          {c.name} ({c.hex_value})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {/* Card Fill Color (Approved Schema: NULLABLE, never defaulted to button color) */}
+                  <div>
+                    <label className="text-xs font-medium text-foreground">
+                      Card Fill Color (Optional)
+                    </label>
+                    <select
+                      className="mt-1 w-full rounded-md border border-input bg-background px-3 py-1.5 text-xs text-foreground"
+                      value={activeThemeForm.card_fill_color_code || ""}
+                      onChange={(e) =>
+                        setActiveThemeForm({
+                          ...activeThemeForm,
+                          card_fill_color_code: e.target.value ? e.target.value : null,
+                        })
+                      }
+                    >
+                      <option value="">None (Card Surface Default)</option>
+                      {colors.map((c) => (
+                        <option key={c.code} value={c.code}>
+                          {c.name} ({c.hex_value})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {/* Font Pair Selection */}
+                  <div className="sm:col-span-2">
+                    <label className="text-xs font-medium text-foreground">Font Pair</label>
+                    <select
+                      className="mt-1 w-full rounded-md border border-input bg-background px-3 py-1.5 text-xs text-foreground"
+                      value={activeThemeForm.font_pair_code || ""}
+                      onChange={(e) =>
+                        setActiveThemeForm({
+                          ...activeThemeForm,
+                          font_pair_code: e.target.value,
+                        })
+                      }
+                    >
+                      {fontPairs.map((p) => (
+                        <option key={p.code} value={p.code}>
+                          {p.name} ({p.primary_font_code} / {p.secondary_font_code})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div className="mt-5 flex justify-end">
+                  <Button size="sm" onClick={() => void handleSaveTheme()}>
+                    Save Theme Changes
+                  </Button>
+                </div>
+              </div>
+            </div>
+
+            {/* Right Column: Live Rate Card Preview (Without redundant summary text) */}
+            <div className="lg:col-span-5">
+              <div className="sticky top-6 rounded-xl border border-border bg-card p-5 shadow-xs">
+                <div className="flex items-center justify-between border-b border-border pb-3">
+                  <div className="flex items-center gap-2">
+                    <Eye className="h-4 w-4 text-primary" />
+                    <h2 className="text-sm font-semibold text-foreground">Live Rate Card Preview</h2>
+                  </div>
+                  <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary">
+                    WYSIWYG Parity
+                  </span>
+                </div>
+
+                {/* The Rate Card Container */}
+                <div className="mt-4 flex justify-center p-3">
+                  <div
+                    className="relative w-full max-w-sm rounded-xl transition-all duration-200"
+                    style={{
+                      backgroundColor: previewTheme.cardFill || "var(--card, #ffffff)",
+                      color: previewTheme.txtColor,
+                      border:
+                        previewTheme.borderStyle === "none"
+                          ? "none"
+                          : previewTheme.borderStyle === "double"
+                            ? `4px double ${previewTheme.accColor}`
+                            : `1px solid ${previewTheme.accColor}`,
+                      padding: "1.5rem",
+                    }}
+                  >
+                    {/* Header with Cowboy Typographic Pair */}
+                    <div className="space-y-1">
+                      <div
+                        className="text-[11px] font-bold tracking-widest uppercase"
+                        style={{
+                          color: previewTheme.accColor,
+                          fontFamily: previewTheme.secondaryFamily,
+                        }}
+                      >
+                        Signature Experience
+                      </div>
+                      <h3
+                        className="text-xl font-bold"
+                        style={{
+                          fontFamily: previewTheme.primaryFamily,
+                          color: previewTheme.txtColor,
+                        }}
+                      >
+                        The Master Suite
+                      </h3>
+                      <p
+                        className="text-xs opacity-80"
+                        style={{
+                          fontFamily: previewTheme.secondaryFamily,
+                        }}
+                      >
+                        Clawfoot soaking tub, cedar-paneled walls, and private veranda overlooking the estate grounds.
+                      </p>
+                    </div>
+
+                    {/* Price Block */}
+                    <div className="my-5 border-y border-border/40 py-3">
+                      <div className="flex items-baseline gap-1.5">
+                        <span
+                          className="text-2xl font-black"
+                          style={{
+                            fontFamily: previewTheme.primaryFamily,
+                            color: previewTheme.txtColor,
+                          }}
+                        >
+                          $495
+                        </span>
+                        <span
+                          className="text-xs opacity-70"
+                          style={{
+                            fontFamily: previewTheme.secondaryFamily,
+                          }}
+                        >
+                          / night
+                        </span>
+                      </div>
+                      <div
+                        className="mt-1 text-[10px] font-medium"
+                        style={{
+                          color: previewTheme.accColor,
+                          fontFamily: previewTheme.secondaryFamily,
+                        }}
+                      >
+                        Flexible cancellation • Breakfast included
+                      </div>
+                    </div>
+
+                    {/* CTA Button styled directly by Theme settings */}
+                    <div>
+                      {previewTheme.btnStyle === "filled" ? (
+                        <button
+                          type="button"
+                          className="w-full rounded-md py-2.5 text-xs font-semibold tracking-wider uppercase transition-opacity hover:opacity-90 active:scale-95"
+                          style={{
+                            backgroundColor: previewTheme.btnColor,
+                            color: "#ffffff",
+                            fontFamily: previewTheme.secondaryFamily,
+                          }}
+                        >
+                          Reserve Suite
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          className="w-full rounded-md border-2 py-2.5 text-xs font-semibold tracking-wider uppercase transition-all hover:bg-black/5 active:scale-95"
+                          style={{
+                            borderColor: previewTheme.btnColor,
+                            color: previewTheme.btnColor,
+                            fontFamily: previewTheme.secondaryFamily,
+                          }}
+                        >
+                          Reserve Suite
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Bottom Section: Color Palette Management (`ref_colors`) */}
+          <div className="rounded-xl border border-border bg-card p-5 shadow-xs">
+            <div className="flex items-center justify-between border-b border-border pb-3">
+              <div>
+                <h2 className="text-base font-semibold text-foreground">Color Palette</h2>
+                <p className="text-xs text-muted-foreground">
+                  Reference colors enforcing uppercase hexadecimal (#RRGGBB) format.
+                </p>
+              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setIsAddingColor(!isAddingColor)}
+              >
+                <Plus className="mr-1.5 h-3.5 w-3.5" />
+                {isAddingColor ? "Cancel" : "Add Color"}
+              </Button>
+            </div>
+
+            {/* Add Color Form */}
+            {isAddingColor && (
+              <form onSubmit={handleCreateColor} className="mt-4 rounded-lg border border-border/80 bg-muted/20 p-4">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-foreground">
+                  New Reference Color
+                </h3>
+                <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-3">
+                  <div>
+                    <label className="text-xs font-medium text-foreground">Color Name</label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="e.g. Saddle Tan"
+                      className="mt-1 w-full rounded-md border border-input bg-background px-3 py-1.5 text-xs text-foreground"
+                      value={newColorName}
+                      onChange={(e) => setNewColorName(e.target.value)}
+                    />
+                  </div>
+                  <div>
+                    <label className="text-xs font-medium text-foreground">Color Code</label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="e.g. saddle-tan"
+                      className="mt-1 w-full rounded-md border border-input bg-background px-3 py-1.5 text-xs text-foreground"
+                      value={newColorCode}
+                      onChange={(e) => setNewColorCode(e.target.value)}
+                    />
+                  </div>
+                  <div>
+                    <HexColorField
+                      label="HEX Value"
+                      required
+                      value={newColorHex}
+                      onChange={(val) => setNewColorHex(val)}
+                      onValidationChange={(isValid, err) => setColorHexError(isValid ? null : err)}
+                      error={colorHexError}
+                      helperText="Strict uppercase #RRGGBB"
+                    />
+                  </div>
+                </div>
+                <div className="mt-4 flex justify-end gap-2">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setIsAddingColor(false)}
+                  >
+                    Cancel
+                  </Button>
+                  <Button type="submit" size="sm" disabled={Boolean(colorHexError)}>
+                    Save Color
+                  </Button>
+                </div>
+              </form>
+            )}
+
+            {/* Colors Grid */}
+            <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+              {colors.map((c) => (
+                <div
+                  key={c.code}
+                  className="flex flex-col items-center rounded-lg border border-border/70 p-2.5 text-center shadow-2xs transition-shadow hover:shadow-xs"
+                >
+                  <div
+                    className="h-10 w-full rounded-md border border-black/10 shadow-2xs"
+                    style={{ backgroundColor: c.hex_value }}
+                  />
+                  <span className="mt-2 text-xs font-medium text-foreground">{c.name}</span>
+                  <span className="font-mono text-[10px] text-muted-foreground">{c.hex_value}</span>
+                  <span className="text-[9px] text-muted-foreground/80">{c.code}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </TabsContent>
+
+        {/* ============================================================== */}
+        {/* FONTS TAB                                                      */}
+        {/* ============================================================== */}
+        <TabsContent value="fonts" className="space-y-8 pt-4">
+          {/* Section 1: Font Pairs (`ref_font_pairs`) */}
+          <div className="rounded-xl border border-border bg-card p-5 shadow-xs">
+            <div className="flex items-center justify-between border-b border-border pb-3">
+              <div>
+                <h2 className="text-base font-semibold text-foreground">Font Pairs</h2>
+                <p className="text-xs text-muted-foreground">
+                  Pre-configured headline and body pairings for themes and rate cards.
+                </p>
+              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setIsAddingPair(!isAddingPair)}
+              >
+                <Plus className="mr-1.5 h-3.5 w-3.5" />
+                {isAddingPair ? "Cancel" : "Add Font Pair"}
+              </Button>
+            </div>
+
+            {/* Add Font Pair Form */}
+            {isAddingPair && (
+              <form onSubmit={handleCreateFontPair} className="mt-4 rounded-lg border border-border/80 bg-muted/20 p-4">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-foreground">
+                  New Font Pair
+                </h3>
+                <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-4">
+                  <div>
+                    <label className="text-xs font-medium text-foreground">Pair Name</label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="e.g. Modern Ranch"
+                      className="mt-1 w-full rounded-md border border-input bg-background px-3 py-1.5 text-xs text-foreground"
+                      value={newPairName}
+                      onChange={(e) => setNewPairName(e.target.value)}
+                    />
+                  </div>
+                  <div>
+                    <label className="text-xs font-medium text-foreground">Pair Code</label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="e.g. modern-ranch"
+                      className="mt-1 w-full rounded-md border border-input bg-background px-3 py-1.5 text-xs text-foreground"
+                      value={newPairCode}
+                      onChange={(e) => setNewPairCode(e.target.value)}
+                    />
+                  </div>
+                  <div>
+                    <label className="text-xs font-medium text-foreground">Primary (Headline) Font</label>
+                    <select
+                      className="mt-1 w-full rounded-md border border-input bg-background px-3 py-1.5 text-xs text-foreground"
+                      value={newPairPrimary}
+                      onChange={(e) => setNewPairPrimary(e.target.value)}
+                      required
+                    >
+                      <option value="">Select font...</option>
+                      {fonts.map((f) => (
+                        <option key={f.code} value={f.code}>
+                          {f.name} ({f.css_family})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="text-xs font-medium text-foreground">Secondary (Body) Font</label>
+                    <select
+                      className="mt-1 w-full rounded-md border border-input bg-background px-3 py-1.5 text-xs text-foreground"
+                      value={newPairSecondary}
+                      onChange={(e) => setNewPairSecondary(e.target.value)}
+                      required
+                    >
+                      <option value="">Select font...</option>
+                      {fonts.map((f) => (
+                        <option key={f.code} value={f.code}>
+                          {f.name} ({f.css_family})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+                <div className="mt-4 flex justify-end gap-2">
+                  <Button type="button" variant="ghost" size="sm" onClick={() => setIsAddingPair(false)}>
+                    Cancel
+                  </Button>
+                  <Button type="submit" size="sm">
+                    Save Font Pair
+                  </Button>
+                </div>
+              </form>
+            )}
+
+            {/* Font Pairs List */}
+            <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {fontPairs.map((pair) => {
+                const primary = fontMap.get(pair.primary_font_code);
+                const secondary = fontMap.get(pair.secondary_font_code);
+                return (
+                  <div key={pair.code} className="rounded-lg border border-border p-4 shadow-2xs">
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm font-semibold text-foreground">{pair.name}</span>
+                      <span className="font-mono text-[10px] text-muted-foreground">{pair.code}</span>
+                    </div>
+                    <div className="mt-3 space-y-2 border-t border-border/50 pt-2 text-xs">
+                      <div>
+                        <span className="text-muted-foreground">Headline: </span>
+                        <span className="font-medium text-foreground">
+                          {primary?.name || pair.primary_font_code}
+                        </span>
+                        <span className="ml-1 text-[10px] text-muted-foreground">
+                          ({primary?.css_family || "inherit"})
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-muted-foreground">Body: </span>
+                        <span className="font-medium text-foreground">
+                          {secondary?.name || pair.secondary_font_code}
+                        </span>
+                        <span className="ml-1 text-[10px] text-muted-foreground">
+                          ({secondary?.css_family || "inherit"})
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Section 2: Fonts Registry & Upload (`ref_fonts`) */}
+          <div className="rounded-xl border border-border bg-card p-5 shadow-xs">
+            <div className="flex items-center justify-between border-b border-border pb-3">
+              <div>
+                <h2 className="text-base font-semibold text-foreground">Typography Registry</h2>
+                <p className="text-xs text-muted-foreground">
+                  Individual fonts, independent web-safe fallbacks, and font file upload (`fonts/&lt;filename&gt;`).
+                </p>
+              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setIsAddingFont(!isAddingFont)}
+              >
+                <Plus className="mr-1.5 h-3.5 w-3.5" />
+                {isAddingFont ? "Cancel" : "Register Font"}
+              </Button>
+            </div>
+
+            {/* Add Font & Upload Form */}
+            {isAddingFont && (
+              <form onSubmit={handleCreateFont} className="mt-4 rounded-lg border border-border/80 bg-muted/20 p-4">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-foreground">
+                  Register Font & Upload
+                </h3>
+                <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3">
+                  <div>
+                    <label className="text-xs font-medium text-foreground">Font Display Name</label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="e.g. Playfair Display"
+                      className="mt-1 w-full rounded-md border border-input bg-background px-3 py-1.5 text-xs text-foreground"
+                      value={newFontName}
+                      onChange={(e) => setNewFontName(e.target.value)}
+                    />
+                  </div>
+                  <div>
+                    <label className="text-xs font-medium text-foreground">Font Code</label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="e.g. playfair-display"
+                      className="mt-1 w-full rounded-md border border-input bg-background px-3 py-1.5 text-xs text-foreground"
+                      value={newFontCode}
+                      onChange={(e) => setNewFontCode(e.target.value)}
+                    />
+                  </div>
+                  <div>
+                    <label className="text-xs font-medium text-foreground">CSS Font Family</label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="e.g. Playfair Display"
+                      className="mt-1 w-full rounded-md border border-input bg-background px-3 py-1.5 text-xs text-foreground"
+                      value={newFontCssFamily}
+                      onChange={(e) => setNewFontCssFamily(e.target.value)}
+                    />
+                  </div>
+
+                  {/* Independent Fallback Selection via sys_websafe_fonts */}
+                  <div>
+                    <label className="text-xs font-medium text-foreground">
+                      Independent Fallback Font
+                    </label>
+                    <select
+                      className="mt-1 w-full rounded-md border border-input bg-background px-3 py-1.5 text-xs text-foreground"
+                      value={newFontFallback}
+                      onChange={(e) => setNewFontFallback(e.target.value)}
+                    >
+                      {lookups.websafeFonts.map((ws) => (
+                        <option key={ws.code} value={ws.code}>
+                          {ws.label} ({ws.family})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {/* Upload Font File (fonts/<filename>) */}
+                  <div className="sm:col-span-2">
+                    <label className="text-xs font-medium text-foreground">
+                      Font File Upload (.woff2, .woff, .ttf, .otf)
+                    </label>
+                    <div className="mt-1 flex items-center gap-3">
+                      <input
+                        type="file"
+                        accept=".woff2,.woff,.ttf,.otf"
+                        className="text-xs text-muted-foreground file:mr-2 file:rounded-md file:border-0 file:bg-primary/10 file:px-2.5 file:py-1 file:text-xs file:font-semibold file:text-primary hover:file:bg-primary/20"
+                        onChange={(e) => void handleUploadFontFile(e)}
+                        disabled={isUploadingFont}
+                      />
+                      {isUploadingFont && (
+                        <span className="flex items-center text-xs text-muted-foreground">
+                          <RefreshCw className="mr-1 h-3 w-3 animate-spin" />
+                          Uploading to storage...
+                        </span>
+                      )}
+                    </div>
+                    {uploadedFilePath && (
+                      <p className="mt-1 text-[11px] font-mono text-primary">
+                        Persisted relative path: {uploadedFilePath}
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                <div className="mt-4 flex justify-end gap-2">
+                  <Button type="button" variant="ghost" size="sm" onClick={() => setIsAddingFont(false)}>
+                    Cancel
+                  </Button>
+                  <Button type="submit" size="sm">
+                    Register Font
+                  </Button>
+                </div>
+              </form>
+            )}
+
+            {/* Fonts List */}
+            <div className="mt-4 divide-y divide-border/60">
+              {fonts.map((f) => (
+                <div key={f.code} className="flex flex-col justify-between gap-2 py-3 sm:flex-row sm:items-center">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm font-semibold text-foreground">{f.name}</span>
+                      <span className="rounded bg-muted px-1.5 py-0.2 text-[10px] font-mono text-muted-foreground">
+                        {f.code}
+                      </span>
+                    </div>
+                    <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                      <span>CSS Family: <strong className="text-foreground">{f.css_family}</strong></span>
+                      <span>Fallback: <strong className="text-foreground">{f.fallback_websafe_code}</strong></span>
+                      {f.file_path && (
+                        <span className="font-mono text-[11px] text-primary">
+                          Path: {f.file_path}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  {/* Visual Render Preview */}
+                  <div className="rounded-md border border-border/70 bg-muted/10 px-3 py-1.5">
+                    <p
+                      className="text-base text-foreground"
+                      style={{
+                        fontFamily: `"${f.css_family}", ${f.fallback_family || "sans-serif"}`,
+                      }}
+                    >
+                      Urban Cowboy Nashville
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </TabsContent>
+      </Tabs>
+    </div>
+  );
+}
