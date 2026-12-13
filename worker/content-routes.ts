@@ -76,6 +76,16 @@ export async function snapshotGet(
   const scope = { ...scopeFor(ctx.request, ctx.env), locationId: location ?? undefined };
   const pinned = new URL(ctx.request.url).searchParams.get("version");
 
+  // Historical pins are an admin/audit capability. In d1 mode the endpoint is
+  // public, so a guest must never pin an older version: archived content stays
+  // in the immutable historical snapshots, and a previously shared pin URL
+  // would otherwise keep serving pre-archive content. Unpinned guest reads are
+  // unaffected and always use the current pointer. Outside d1 mode the reader
+  // is already authenticated above, so pins remain available there.
+  if (source === "d1" && pinned && (await requireAdmin(ctx.request, ctx.env)) !== null) {
+    return error(403, "pinned_read_forbidden");
+  }
+
   // Authenticated reads (anything outside d1 mode) must never be publicly
   // cacheable: a shared edge cache could serve them without rechecking Access.
   const headersFor = (version: string): Record<string, string> => ({
@@ -149,18 +159,29 @@ export async function snapshotsRefresh(ctx: ContentCtx): Promise<Response> {
   const hasAmenities = collections.some(collection => amenityCollections.some(name => name === collection));
   const refreshCollections = hasAmenities ? [...new Set([...collections, ...amenityCollections])] : collections;
   const revision = hasAmenities ? await amenitySnapshotRevision(db) : null;
+  // Observe pointers BEFORE loading source so a concurrent archive/publish
+  // cannot be overwritten by this refresh's stale payload (CAS conflict -> 409).
+  const expected = new Map<ContentCollection, string | null>();
+  for (const collection of refreshCollections) {
+    expected.set(collection, (await getSnapshotPointer(db, scope, collection))?.currentVersion ?? null);
+  }
   const records = await loadAll(db, ctx.env, scope, refreshCollections);
   const versions: Record<string, string> = {};
   if (revision !== null) {
     const entries = await Promise.all(amenityCollections.map(async collection => ({collection, built: await buildSnapshot(collection, records[collection])})));
-    try { await saveAmenitySnapshotBatch(db, scope, revision, entries); }
+    try { await saveAmenitySnapshotBatch(db, scope, revision, entries, expected); }
     catch (cause) { console.error("[snapshotsRefresh] amenity batch rejected", cause); return error(409, "amenity_snapshot_refresh_conflict"); }
     for (const {collection, built} of entries) versions[collection] = built.version;
   }
   for (const collection of refreshCollections) {
     if (amenityCollections.some(name => name === collection)) continue;
     const built = await buildSnapshot(collection, records[collection]);
-    await saveSnapshot(db, scope, collection, built);
+    try {
+      await saveSnapshot(db, scope, collection, built, expected.get(collection) ?? null);
+    } catch (cause) {
+      console.error("[snapshotsRefresh] snapshot save rejected", cause);
+      return error(409, "snapshot_refresh_conflict");
+    }
     versions[collection] = built.version;
   }
   if (contentSource(ctx.env) === "shadow") {

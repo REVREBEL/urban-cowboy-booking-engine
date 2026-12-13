@@ -77,6 +77,67 @@ export const draftPayloadSchema = z.record(z.string(), z.unknown())
     catch { return false; }
   }, "payload too large or not JSON-serializable");
 
+/** Owner column expected for each content kind, per the editorial_entity_links contract. */
+export const EDITOR_KIND_OWNER_COLUMN: Record<string, string> = {
+  amenity_content: "amenityId",
+  room_amenities: "roomTypeId",
+  room_gallery: "roomTypeId",
+  policy: "policyDefinitionId",
+  rate_card: "rateId",
+  add_on: "extraId",
+  event: "eventId",
+  upgrade: "upgradeId",
+  outlet: "outletId",
+  site_settings: "settingId",
+  instagram: "settingId",
+  offer: "settingId",
+};
+
+/** Exactly one concrete entity owner per editor item (mirrors the D1 CHECK).
+ * Empty strings are normalized to null so they never reach the database CHECK. */
+export const editorialEntityLinkSchema = z.object({
+  groupLocationId: z.string().nullable().optional(),
+  locationId: z.string().nullable().optional(),
+  buildingId: z.string().nullable().optional(),
+  roomTypeId: z.string().nullable().optional(),
+  roomTypeGroupId: z.string().nullable().optional(),
+  amenityId: z.string().nullable().optional(),
+  policyDefinitionId: z.string().nullable().optional(),
+  rateId: z.string().nullable().optional(),
+  extraId: z.string().nullable().optional(),
+  outletId: z.string().nullable().optional(),
+  eventId: z.string().nullable().optional(),
+  upgradeId: z.string().nullable().optional(),
+  iconId: z.string().nullable().optional(),
+  rateThemeId: z.string().nullable().optional(),
+  settingId: z.string().nullable().optional(),
+  copyId: z.string().nullable().optional(),
+})
+  .transform((link): Record<string, string | null> => {
+    const out: Record<string, string | null> = {};
+    for (const [key, value] of Object.entries(link)) {
+      out[key] = value === "" || value == null ? null : (value as string);
+    }
+    return out;
+  })
+  .refine(
+    (link) => {
+      const singleOwners = [
+        link.locationId, link.buildingId, link.roomTypeId, link.amenityId,
+        link.policyDefinitionId, link.rateId, link.extraId, link.outletId,
+        link.eventId, link.upgradeId, link.iconId, link.rateThemeId,
+        link.settingId, link.copyId,
+      ].filter((value) => value != null);
+      const groupOwner = link.groupLocationId != null && link.roomTypeGroupId != null;
+      // Exactly one owner unit: either one single owner, or the composite
+      // room-type-group pair (both fields required together).
+      return singleOwners.length === 1 && !groupOwner
+        || singleOwners.length === 0 && groupOwner;
+    },
+    "exactly one entity owner must be provided (room-type-group needs both location and group)",
+  );
+export type EditorialEntityLinkInput = z.infer<typeof editorialEntityLinkSchema>;
+
 export const createDraftSchema = z.object({
   kind: z.enum(EDITOR_KINDS),
   slug: z.string().min(1).max(200),
@@ -84,6 +145,8 @@ export const createDraftSchema = z.object({
   groupName: z.string().trim().min(1).max(120).nullable().optional(),
   portalName: z.string().trim().min(1).max(200).nullable().optional(),
   payload: draftPayloadSchema,
+  // Every draft must declare its concrete owning entity; no ownerless drafts.
+  entityLink: editorialEntityLinkSchema,
 });
 export type CreateDraftInput = z.infer<typeof createDraftSchema>;
 
@@ -110,3 +173,9 @@ export const rollbackSchema = z.object({
 });
 
 export const contentStatusSchema = z.enum(["draft", "published", "archived"]);
+
+/** Discard an unpublished draft (deletes the item and all its revisions). */
+export const discardSchema = z.object({}).strict();
+
+/** Archive a content item so it is no longer guest-visible. */
+export const archiveSchema = z.object({}).strict();

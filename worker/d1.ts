@@ -11,6 +11,7 @@ import {
   buildingRowSchema,
   contentItemRowSchema,
   contentProvenanceRowSchema,
+  editorialEntityLinkRowSchema,
   eventRowSchema,
   locationPublicationRowSchema,
   locationRowSchema,
@@ -27,6 +28,7 @@ import {
   type BuildingContract,
   type ContentItemContract,
   type ContentProvenanceContract,
+  type EditorialEntityLinkRow,
   type EditorialStatus,
   type EventContract,
   type LocationContract,
@@ -41,10 +43,75 @@ import {
   type RoomGalleryRow,
   type RoomAmenityAssignmentRow,
 } from "../src/types/d1-contracts.ts";
+import { EDITOR_KIND_OWNER_COLUMN } from "../src/types/editor-contracts.ts";
+import type { EditorialEntityLinkInput } from "../src/types/editor-contracts.ts";
 
 export interface TenantScope {
   tenantId: string;
   locationId?: string | null;
+}
+
+type OwnerRef = {
+  table: string;
+  idColumn: string;
+  tenantColumn: string;
+  value: string;
+  locationColumn?: string;
+  locationValue?: string;
+};
+
+function ownerRef(link: EditorialEntityLinkInput): OwnerRef | null {
+  if (link.roomTypeGroupId) {
+    if (!link.groupLocationId) return null;
+    return {
+      table: "room_type_groups",
+      idColumn: "id",
+      tenantColumn: "tenant_id",
+      value: link.roomTypeGroupId,
+      locationColumn: "location_id",
+      locationValue: link.groupLocationId,
+    };
+  }
+  if (link.groupLocationId) return null;
+
+  const entries: Array<[keyof EditorialEntityLinkInput, string, string]> = [
+    ["locationId", "locations", "id"],
+    ["buildingId", "buildings", "id"],
+    ["roomTypeId", "room_types", "id"],
+    ["amenityId", "amenities_features", "id"],
+    ["policyDefinitionId", "policies", "id"],
+    ["rateId", "rates", "id"],
+    ["extraId", "extras", "id"],
+    ["outletId", "outlets", "id"],
+    ["eventId", "events", "id"],
+    ["upgradeId", "upgrades", "id"],
+    ["iconId", "icons", "id"],
+    ["rateThemeId", "rate_card_themes", "id"],
+    ["settingId", "app_settings", "id"],
+    ["copyId", "app_copy", "id"],
+  ];
+  for (const [key, table, idColumn] of entries) {
+    const value = link[key];
+    if (value) return { table, idColumn, tenantColumn: "tenant_id", value: value as string };
+  }
+  return null;
+}
+
+export async function assertOwnerInTenant(
+  db: D1Database, tenantId: string, link: EditorialEntityLinkInput,
+): Promise<string | null> {
+  const ref = ownerRef(link);
+  if (!ref) return "invalid_entity_owner";
+  if (ref.locationColumn) {
+    const row = await db.prepare(
+      `SELECT 1 AS ok FROM ${ref.table} WHERE ${ref.idColumn} = ?1 AND ${ref.locationColumn} = ?2 AND ${ref.tenantColumn} = ?3`,
+    ).bind(ref.value, ref.locationValue, tenantId).first();
+    return row ? null : "entity_owner_not_found";
+  }
+  const row = await db.prepare(
+    `SELECT 1 AS ok FROM ${ref.table} WHERE ${ref.idColumn} = ?1 AND ${ref.tenantColumn} = ?2`,
+  ).bind(ref.value, tenantId).first();
+  return row ? null : "entity_owner_not_found";
 }
 
 /** Parses D1 rows through a Zod contract so callers never see raw snake_case rows. */
@@ -308,11 +375,11 @@ export function listScopedAmenities(db: D1Database, scope: TenantScope, editoria
   return allScoped(
     db,
     scope.locationId != null
-      ? `${AMENITIES_SELECT(scope, editorial)} WHERE tenant_id = ?1 AND (is_global = 1 OR EXISTS
+      ? `${AMENITIES_SELECT(scope, editorial)} WHERE tenant_id = ?1 AND active = 1 AND (is_global = 1 OR EXISTS
           (SELECT 1 FROM amenity_feature_locations afl WHERE afl.tenant_id = ?1
            AND afl.amenities_features_id = amenities_features.id AND afl.location_id = ?2 AND afl.enabled=1))
          ORDER BY sort_order, id`
-      : `${AMENITIES_SELECT(scope, editorial)} WHERE tenant_id = ?1${editorial ? "" : " AND is_global = 1"} ORDER BY sort_order, id`,
+      : `${AMENITIES_SELECT(scope, editorial)} WHERE tenant_id = ?1 AND active = 1${editorial ? "" : " AND is_global = 1"} ORDER BY sort_order, id`,
     scope.locationId != null ? [scope.tenantId,scope.locationId] : [scope.tenantId],
     amenityRowSchema,
   );
@@ -662,6 +729,147 @@ export async function setLocationPublication(
   const updated = rows.find((row) => row.locationId === locationId);
   if (!updated) throw new Error(`location ${locationId} is outside the requested scope`);
   return updated;
+}
+
+// ---------------------------------------------------------------------------
+// COW-149 shared editorial entity links
+// ---------------------------------------------------------------------------
+
+/** Bind one editor item to its concrete owning entity (exactly one owner col). */
+export async function linkContentItemToEntity(
+  db: D1Database,
+  tenantId: string,
+  contentItemId: string,
+  kind: string,
+  link: {
+    groupLocationId?: string | null;
+    locationId?: string | null;
+    buildingId?: string | null;
+    roomTypeId?: string | null;
+    roomTypeGroupId?: string | null;
+    amenityId?: string | null;
+    policyDefinitionId?: string | null;
+    rateId?: string | null;
+    extraId?: string | null;
+    outletId?: string | null;
+    eventId?: string | null;
+    upgradeId?: string | null;
+    iconId?: string | null;
+    rateThemeId?: string | null;
+    settingId?: string | null;
+    copyId?: string | null;
+  },
+): Promise<EditorialEntityLinkRow> {
+  const {
+    groupLocationId, locationId, buildingId, roomTypeId, roomTypeGroupId,
+    amenityId, policyDefinitionId, rateId, extraId, outletId,
+    eventId, upgradeId, iconId, rateThemeId, settingId, copyId,
+  } = link;
+  // The content item must exist and belong to the same tenant as the link.
+  const contentItem = await db.prepare(
+    "SELECT 1 AS ok FROM content_items WHERE id = ?1 AND tenant_id = ?2",
+  ).bind(contentItemId, tenantId).first();
+  if (!contentItem) throw new Error("content item does not belong to tenant");
+  // The populated owner column must match the content kind's canonical owner.
+  const ownerCol = EDITOR_KIND_OWNER_COLUMN[kind];
+  if (ownerCol) {
+    const populated = Object.entries(link).filter(([, v]) => v != null && v !== "");
+    if (populated.length !== 1 || populated[0][0] !== ownerCol) {
+      throw new Error("kind/owner mismatch");
+    }
+  }
+  // Same-tenant ownership: reject any owner row that does not belong to the
+  // item's tenant, mirroring createEditorDraft's assertion.
+  const ownerErr = await assertOwnerInTenant(db, tenantId, link);
+  if (ownerErr) throw new Error(ownerErr);
+  await db.prepare(
+    `INSERT INTO editorial_entity_links
+       (tenant_id, content_item_id, kind, group_location_id, location_id,
+        building_id, room_type_id, room_type_group_id, amenity_id,
+        policy_definition_id, rate_id, extra_id, outlet_id,
+        event_id, upgrade_id, icon_id, rate_theme_id, setting_id, copy_id)
+     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14,
+             ?15, ?16, ?17, ?18, ?19)
+     ON CONFLICT (tenant_id, content_item_id) DO UPDATE SET
+        kind = excluded.kind,
+        group_location_id = excluded.group_location_id,
+        location_id = excluded.location_id,
+        building_id = excluded.building_id,
+        room_type_id = excluded.room_type_id,
+        room_type_group_id = excluded.room_type_group_id,
+        amenity_id = excluded.amenity_id,
+        policy_definition_id = excluded.policy_definition_id,
+        rate_id = excluded.rate_id,
+        extra_id = excluded.extra_id,
+        outlet_id = excluded.outlet_id,
+        event_id = excluded.event_id,
+        upgrade_id = excluded.upgrade_id,
+        icon_id = excluded.icon_id,
+        rate_theme_id = excluded.rate_theme_id,
+        setting_id = excluded.setting_id,
+        copy_id = excluded.copy_id,
+        updated_at = datetime('now')`,
+  ).bind(
+    tenantId, contentItemId, kind,
+    groupLocationId ?? null, locationId ?? null, buildingId ?? null,
+    roomTypeId ?? null, roomTypeGroupId ?? null, amenityId ?? null,
+    policyDefinitionId ?? null, rateId ?? null,
+    extraId ?? null, outletId ?? null, eventId ?? null, upgradeId ?? null,
+    iconId ?? null, rateThemeId ?? null, settingId ?? null, copyId ?? null,
+  ).run();
+  const linkRow = await getEntityLink(db, tenantId, contentItemId);
+  if (!linkRow) throw new Error("editorial_entity_link_insert_failed");
+  return linkRow;
+}
+
+/** Remove the entity link for one editor item. */
+export async function unlinkContentItemEntity(
+  db: D1Database,
+  tenantId: string,
+  contentItemId: string,
+): Promise<void> {
+  await db.prepare(
+    "DELETE FROM editorial_entity_links WHERE tenant_id = ?1 AND content_item_id = ?2",
+  ).bind(tenantId, contentItemId).run();
+}
+
+/** The concrete owner of one editor item, tenant scoped. */
+export async function getEntityLink(
+  db: D1Database,
+  tenantId: string,
+  contentItemId: string,
+): Promise<EditorialEntityLinkRow | null> {
+  const row = await db.prepare(
+    `SELECT tenant_id, content_item_id, kind, group_location_id, location_id,
+            building_id, room_type_id, room_type_group_id, amenity_id,
+            policy_definition_id, rate_id, extra_id, outlet_id,
+            event_id, upgrade_id, icon_id, rate_theme_id, setting_id, copy_id,
+            updated_at
+       FROM editorial_entity_links
+      WHERE tenant_id = ?1 AND content_item_id = ?2`,
+  ).bind(tenantId, contentItemId).first();
+  if (!row) return null;
+  return editorialEntityLinkRowSchema.parse(row);
+}
+
+/** All entity links for a tenant, optionally filtered by kind. */
+export function listEntityLinks(
+  db: D1Database,
+  tenantId: string,
+  kind?: string,
+): Promise<EditorialEntityLinkRow[]> {
+  const columns =
+    "tenant_id, content_item_id, kind, group_location_id, location_id, " +
+    "building_id, room_type_id, room_type_group_id, amenity_id, " +
+    "policy_definition_id, rate_id, extra_id, outlet_id, " +
+    "event_id, upgrade_id, icon_id, rate_theme_id, setting_id, copy_id, " +
+    "updated_at";
+  const sql = kind
+    ? `SELECT ${columns} FROM editorial_entity_links WHERE tenant_id = ?1 AND kind = ?2 ORDER BY updated_at DESC, content_item_id`
+    : `SELECT ${columns} FROM editorial_entity_links WHERE tenant_id = ?1 ORDER BY updated_at DESC, content_item_id`;
+  return allScoped(
+    db, sql, kind ? [tenantId, kind] : [tenantId], editorialEntityLinkRowSchema,
+  );
 }
 
 export function listScopedEvents(

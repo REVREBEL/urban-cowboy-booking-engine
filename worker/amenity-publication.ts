@@ -20,7 +20,7 @@ import {
   loadPublishedCollection,
   type ContentCollection,
 } from "./content-provider.ts";
-import { amenitySnapshotRevision, saveAmenitySnapshotBatch, saveSnapshot } from "./published-snapshots.ts";
+import { amenitySnapshotRevision, getSnapshotPointer, saveAmenitySnapshotBatch, saveSnapshot } from "./published-snapshots.ts";
 
 export type WriteThroughResult =
   | { statements: D1PreparedStatement[] }
@@ -124,30 +124,49 @@ export function amenitySnapshotCollections(kind: string): ContentCollection[] {
   return [];
 }
 
-/** Best-effort refresh; a failed refresh never rolls back a committed publish. */
+/** Best-effort refresh; a failed refresh never rolls back a committed publish.
+ * A snapshot_pointer_conflict (a concurrent refresh won the pointer CAS) is
+ * retried against freshly loaded source so the refresh still installs current
+ * data; other failures return false immediately. */
 export async function refreshAmenitySnapshots(
   db: D1Database,
   tenantId: string,
   collections: ContentCollection[],
 ): Promise<boolean> {
   if (!collections.length) return true;
-  try {
-    const scope = { tenantId };
-    if (collections.some(collection => collection === "amenities" || collection === "roomAmenities")) {
-      const revision = await amenitySnapshotRevision(db);
-      const entries = await Promise.all((["amenities", "roomAmenities"] as const).map(async collection => ({
-        collection, built: await buildSnapshot(collection, await loadPublishedCollection(db, scope, collection)),
-      })));
-      await saveAmenitySnapshotBatch(db, scope, revision, entries);
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      const scope = { tenantId };
+      // Observe pointers BEFORE loading any source, so a concurrent
+      // archive/publish committing first fails our CAS and triggers a
+      // rebuild retry rather than being overwritten by stale data.
+      const expected = new Map<ContentCollection, string | null>();
+      for (const collection of collections) {
+        expected.set(collection, (await getSnapshotPointer(db, scope, collection))?.currentVersion ?? null);
+      }
+      if (collections.some(collection => collection === "amenities" || collection === "roomAmenities")) {
+        for (const collection of ["amenities", "roomAmenities"] as const) {
+          if (!expected.has(collection)) {
+            expected.set(collection, (await getSnapshotPointer(db, scope, collection))?.currentVersion ?? null);
+          }
+        }
+        const revision = await amenitySnapshotRevision(db);
+        const entries = await Promise.all((["amenities", "roomAmenities"] as const).map(async collection => ({
+          collection, built: await buildSnapshot(collection, await loadPublishedCollection(db, scope, collection)),
+        })));
+        await saveAmenitySnapshotBatch(db, scope, revision, entries, expected);
+      }
+      for (const collection of collections) {
+        if (collection === "amenities" || collection === "roomAmenities") continue;
+        const records = await loadPublishedCollection(db, scope, collection);
+        await saveSnapshot(db, scope, collection, await buildSnapshot(collection, records), expected.get(collection) ?? null);
+      }
+      return true;
+    } catch (err) {
+      if (err instanceof Error && err.message === "snapshot_pointer_conflict" && attempt < 2) continue;
+      console.error("[amenityPublication] published snapshot refresh failed", err);
+      return false;
     }
-    for (const collection of collections) {
-      if (collection === "amenities" || collection === "roomAmenities") continue;
-      const records = await loadPublishedCollection(db, scope, collection);
-      await saveSnapshot(db, scope, collection, await buildSnapshot(collection, records));
-    }
-    return true;
-  } catch (err) {
-    console.error("[amenityPublication] published snapshot refresh failed", err);
-    return false;
   }
+  return false;
 }
