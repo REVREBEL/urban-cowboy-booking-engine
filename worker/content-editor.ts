@@ -36,6 +36,48 @@ import {
 import { gallerySnapshotCollections, galleryWriteThrough } from "./gallery-publication.ts";
 import { getEntityLink, linkContentItemToEntity, unlinkContentItemEntity } from "./d1.ts";
 
+type OwnerRef = { table: string; idColumn: string; tenantColumn: string; value: string };
+/** Resolve the single concrete owner from a validated link input. */
+function ownerRef(link: EditorialEntityLinkInput): OwnerRef | null {
+  const entries: Array<[keyof EditorialEntityLinkInput, string, string]> = [
+    ["locationId", "locations", "id"],
+    ["buildingId", "buildings", "id"],
+    ["roomTypeId", "room_types", "id"],
+    ["roomTypeGroupId", "room_type_groups", "id"],
+    ["amenityId", "amenities_features", "id"],
+    ["policyDefinitionId", "policies", "id"],
+    ["rateId", "rates", "id"],
+    ["extraId", "extras", "id"],
+    ["outletId", "outlets", "id"],
+    ["eventId", "events", "id"],
+    ["upgradeId", "upgrades", "id"],
+    ["iconId", "icons", "id"],
+    ["rateThemeId", "rate_card_themes", "id"],
+    ["settingId", "app_settings", "id"],
+    ["copyId", "app_copy", "id"],
+  ];
+  for (const [key, table, idColumn] of entries) {
+    const value = link[key];
+    if (value) return { table, idColumn, tenantColumn: "tenant_id", value: value as string };
+  }
+  // group_location_id and activity_id have no tenant-scoped owner table in the
+  // active schema (no FK in 0009), so they cannot be validated and are rejected.
+  if (link.groupLocationId || link.activityId) return null;
+  return null;
+}
+
+/** Ensure the referenced owner exists and belongs to the same tenant. */
+async function assertOwnerInTenant(
+  db: D1Database, tenantId: string, link: EditorialEntityLinkInput,
+): Promise<string | null> {
+  const ref = ownerRef(link);
+  if (!ref) return "invalid_entity_owner";
+  const row = await db.prepare(
+    `SELECT 1 AS ok FROM ${ref.table} WHERE ${ref.idColumn} = ?1 AND ${ref.tenantColumn} = ?2`,
+  ).bind(ref.value, tenantId).first();
+  return row ? null : "entity_owner_not_found";
+}
+
 export type EditorCtx = { request: Request; env: Env; waitUntil: (promise: Promise<unknown>) => void };
 
 /** Cloudflare D1 returns affected-row counts in `meta.changes`, not at top level. */
@@ -288,6 +330,10 @@ export async function createEditorDraft(
   }
   const amenityError = typedPayloadError(input.kind, input.payload);
   if (amenityError) return json({ error: amenityError }, 400);
+  if (input.entityLink) {
+    const ownerError = await assertOwnerInTenant(db, principal.tenantId, input.entityLink);
+    if (ownerError) return json({ error: ownerError }, 400);
+  }
   const duplicate = await db.prepare(
     "SELECT id FROM content_items WHERE tenant_id = ?1 AND kind = ?2 AND slug = ?3 AND location_id IS ?4",
   ).bind(principal.tenantId, input.kind, input.slug, input.locationId ?? null).first();
@@ -542,9 +588,9 @@ export async function rollbackEditorItem(
   });
 }
 
-/** Discard an unpublished draft: the item and every revision/pointer/link/audit
- * row for it are removed in one atomic batch. Published items cannot be
- * discarded (use rollback) and archived items have nothing to discard. */
+/** Discard an unpublished draft: revisions/pointer/link/item are removed in one
+ * atomic, draft-guarded batch. If a concurrent publish wins, the guard makes the
+ * deletes no-ops and we return a conflict. Audit history is preserved. */
 export async function discardEditorItem(
   ctx: EditorCtx,
   id: string,
@@ -559,26 +605,26 @@ export async function discardEditorItem(
   if (await verifyLocationAuthorized(principal, item.location_id, db)) {
     return json({ error: "forbidden" }, 403);
   }
-  if (item.status !== "draft") {
-    return json({ error: "cannot_discard_published" }, 409);
-  }
   const actor = principal.email || principal.sub || "unknown";
-  try { await db.batch([
+  const guard = "SELECT 1 FROM content_items WHERE id = ?1 AND tenant_id = ?2 AND status = 'draft'";
+  const results = await db.batch([
+    db.prepare(`DELETE FROM content_revisions WHERE content_item_id = ?1 AND EXISTS (${guard})`).bind(id, principal.tenantId),
+    db.prepare(`DELETE FROM content_item_pointers WHERE content_item_id = ?1 AND tenant_id = ?2 AND EXISTS (${guard})`).bind(id, principal.tenantId),
+    db.prepare(`DELETE FROM editorial_entity_links WHERE content_item_id = ?1 AND tenant_id = ?2 AND EXISTS (${guard})`).bind(id, principal.tenantId),
+    // Audit before item delete: the guard must still see the draft row.
     db.prepare(
-      "DELETE FROM audit_logs WHERE target_type = 'content_item' AND target_id = ?1 AND tenant_id = ?2",
-    ).bind(id, principal.tenantId),
-    db.prepare("DELETE FROM content_revisions WHERE content_item_id = ?1").bind(id),
-    db.prepare(
-      "DELETE FROM content_item_pointers WHERE content_item_id = ?1 AND tenant_id = ?2",
-    ).bind(id, principal.tenantId),
-    db.prepare(
-      "DELETE FROM editorial_entity_links WHERE content_item_id = ?1 AND tenant_id = ?2",
-    ).bind(id, principal.tenantId),
-    db.prepare("DELETE FROM content_items WHERE id = ?1 AND tenant_id = ?2").bind(id, principal.tenantId),
-    db.prepare(
-      "INSERT INTO audit_logs (id, tenant_id, actor, action, target_type, target_id, metadata_json) VALUES (?1, ?2, ?3, 'draft_discarded', 'content_item', ?4, ?5)",
+      `INSERT INTO audit_logs (id, tenant_id, actor, action, target_type, target_id, metadata_json)
+       SELECT ?1, ?2, ?3, 'draft_discarded', 'content_item', ?4, ?5
+       WHERE EXISTS (SELECT 1 FROM content_items WHERE id = ?4 AND tenant_id = ?2 AND status = 'draft')`,
     ).bind(crypto.randomUUID(), principal.tenantId, actor, id, JSON.stringify({ kind: item.kind, slug: item.slug })),
-  ]); } catch (err) { throw err; }
+    db.prepare(`DELETE FROM content_items WHERE id = ?1 AND tenant_id = ?2 AND status = 'draft'`).bind(id, principal.tenantId),
+  ]);
+  // The item delete is the commit point: 0 means a concurrent publish/archive won.
+  if ((results[4] as BatchChange).meta.changes !== 1) {
+    const current = await ownedItem(db, id, principal.tenantId);
+    if (!current) return json({ error: "not_found" }, 404);
+    return json({ error: "discard_conflict", status: current.status }, 409);
+  }
   return json({ id, status: "discarded" }, 200);
 }
 
@@ -599,17 +645,21 @@ export async function archiveEditorItem(
     return json({ error: "forbidden" }, 403);
   }
   if (item.status === "archived") {
-    return json({ id, status: "archived" }, 200);
+    // Idempotent recovery: a previous archive may have committed but failed to
+    // refresh snapshots; retry so the archived item cannot remain public.
+    const refreshed = await refreshPublishedSnapshot(db, ctx.env, principal.tenantId, item.location_id);
+    const amenityRefreshed = await refreshAmenitySnapshots(db, principal.tenantId, snapshotsFor(item.kind));
+    return json({ id, status: "archived", snapshotRefreshed: refreshed, amenitySnapshotsRefreshed: amenityRefreshed }, 200);
   }
   const actor = principal.email || principal.sub || "unknown";
-  try { await db.batch([
+  await db.batch([
     db.prepare(
       "UPDATE content_items SET status = 'archived', updated_at = datetime('now') WHERE id = ?1 AND tenant_id = ?2",
     ).bind(id, principal.tenantId),
     db.prepare(
       "INSERT INTO audit_logs (id, tenant_id, actor, action, target_type, target_id, metadata_json) VALUES (?1, ?2, ?3, 'content_archived', 'content_item', ?4, ?5)",
     ).bind(crypto.randomUUID(), principal.tenantId, actor, id, JSON.stringify({ kind: item.kind, slug: item.slug, fromStatus: item.status })),
-  ]); } catch (err) { throw err; }
+  ]);
   // A previously-published item must drop out of public snapshots when archived.
   const refreshed = await refreshPublishedSnapshot(db, ctx.env, principal.tenantId, item.location_id);
   const amenityRefreshed = await refreshAmenitySnapshots(

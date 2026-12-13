@@ -298,8 +298,8 @@ test("discard rejects a published item and a missing item", async () => {
 
   const discarded = await discardEditorItem(ctx(db, {}), id, allowAdmin);
   assert.equal(discarded.status, 409);
-  assert.equal((await discarded.json() as any).error, "cannot_discard_published");
-  // Item still published and intact.
+  assert.equal((await discarded.json() as any).error, "discard_conflict");
+  // Item still published and intact: the guarded batch made no changes.
   assert.equal(db.prepare("SELECT status FROM content_items WHERE id=?").get(id).status, "published");
 
   const missing = await discardEditorItem(ctx(db, {}), "does-not-exist", allowAdmin);
@@ -345,4 +345,109 @@ test("editorial entity link input requires exactly one owner", () => {
   assert.ok(!editorialEntityLinkSchema.safeParse({ amenityId: "a", roomTypeId: "b" }).success);
   assert.ok(editorialEntityLinkSchema.safeParse({ amenityId: "a" }).success);
   assert.ok(editorialEntityLinkSchema.safeParse({ roomTypeGroupId: "g" }).success);
+});
+
+function makeMigrationDb() {
+  const db = new DatabaseSync(":memory:");
+  db.exec("PRAGMA foreign_keys = ON");
+  // Apply the full, real migration chain 0001-0031 in order (not a cherry-picked
+  // subset) so cross-tenant ownership is validated against the actual schema.
+  const files = read("migration-history/0001-0031/manifest.json");
+  // manifest.json is JSON; fall back to sorted directory listing.
+  try {
+    const m = JSON.parse(files);
+    for (const entry of m.migrations) db.exec(read(`migration-history/0001-0031/${entry.file}`));
+  } catch {
+    for (const file of [
+      "0001_init.sql","0002_module_list_indexes.sql","0003_property_scoped_contracts.sql",
+      "0004_published_snapshots.sql","0005_media_registry.sql","0006_working_revision_pointer.sql",
+      "0007_amenity_editorial.sql","0008_durable_hotspots.sql","0009_media_placement_flags.sql",
+      "0010_photo_hotspot_drafts.sql","0011_photo_hotspot_deletions.sql","0012_editorial_publication_state.sql",
+      "0013_amenity_foundation.sql","0014_policy_foundation.sql","0015_outlet_foundation.sql",
+      "0016_rate_card_foundation.sql","0017_extras_foundation.sql","0018_editorial_fields.sql",
+      "0019_location_content_sections.sql","0020_extra_media.sql","0021_room_source_provenance.sql",
+      "0022_mews_mappings.sql","0023_room_bed_types.sql","0024_schema_metadata.sql",
+      "0025_canonical_rates_extras.sql","0026_canonical_amenities.sql","0027_review_index_parity.sql",
+      "0028_content_item_wordsmith_metadata.sql","0029_app_settings_registry.sql",
+      "0030_icon_amenities_registry.sql","0031_users.sql",
+    ]) db.exec(read(`migration-history/0001-0031/${file}`));
+  }
+  db.exec("ALTER TABLE audit_log RENAME TO audit_logs");
+  db.exec(read("migrations/0009_editorial_entity_links.sql"));
+  db.exec("INSERT INTO tenants (id, slug, name) VALUES ('urban-cowboy','urban-cowboy','Urban Cowboy')");
+  db.exec("INSERT INTO tenants (id, slug, name) VALUES ('other-tenant','other-tenant','Other Tenant')");
+  db.exec("INSERT INTO locations (id, tenant_id, slug, name) VALUES ('catskills','urban-cowboy','catskills','Catskills')");
+  db.exec("INSERT INTO locations (id, tenant_id, slug, name) VALUES ('other-loc','other-tenant','other','Other')");
+  db.exec("INSERT INTO amenities_features (id, tenant_id, name, slug, active, sort_order) VALUES ('amenity-a','urban-cowboy','Amenity A','amenity-a',1,0)");
+  db.exec("INSERT INTO amenities_features (id, tenant_id, name, slug, active, sort_order) VALUES ('amenity-b','other-tenant','Amenity B','amenity-b',1,0)");
+  return db;
+}
+
+test("cross-tenant owner id is rejected (actual migration chain)", async () => {
+  const db = makeMigrationDb();
+  const res = await createEditorDraft(ctx(db, {
+    kind: "amenity_content", slug: "steal", payload: { shortName: "X" },
+    entityLink: { amenityId: "amenity-b" }, // belongs to other-tenant
+  }), allowAdmin);
+  assert.equal(res.status, 400);
+  const body = await res.json() as any;
+  assert.equal(body.error, "entity_owner_not_found");
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM content_items").get().n, 0);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM editorial_entity_links").get().n, 0);
+  db.close();
+});
+
+test("discard is atomic against concurrent publish and preserves audit trail", async () => {
+  const db = makeDb();
+  const { id, revisionId } = await create(db, { kind: "policy", slug: "race", payload: { title: "v1" } });
+  // Simulate a concurrent publish committing between read and discard batch:
+  // force status to published directly (as another request would).
+  db.prepare("UPDATE content_items SET status='published', current_revision_id=? WHERE id=? AND tenant_id=?").run(revisionId, id, TENANT);
+
+  const discarded = await discardEditorItem(ctx(db, {}), id, allowAdmin);
+  assert.equal(discarded.status, 409);
+  const body = await discarded.json() as any;
+  assert.equal(body.error, "discard_conflict");
+
+  // Item and its history remain intact.
+  assert.equal(db.prepare("SELECT status FROM content_items WHERE id=?").get(id).status, "published");
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM content_revisions WHERE content_item_id=?").get(id).n, 1);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM content_item_pointers WHERE content_item_id=?").get(id).n, 1);
+  // Audit trail preserved (no wipe); discard audit not recorded on conflict.
+  const auditCount = (db.prepare("SELECT COUNT(*) AS n FROM audit_logs WHERE target_id=?").get(id) as any).n;
+  assert.ok(auditCount >= 1);
+  assert.equal((db.prepare("SELECT COUNT(*) AS n FROM audit_logs WHERE target_id=? AND action='draft_discarded'").get(id) as any).n, 0);
+  db.close();
+});
+
+test("archive retries snapshot refresh when already archived (idempotent recovery)", async () => {
+  const db = makeMigrationDb();
+  const { id, revisionId } = await create(db, { kind: "policy", slug: "policy-archive", payload: { title: "v1" } });
+  const pub = await publishEditorItem(ctx(db, { revisionId }), id, allowAdmin);
+  assert.equal(pub.status, 200);
+  const { getSnapshot } = await import("../worker/published-snapshots.ts");
+
+  // Snapshot was built while published, so it contains the item.
+  let snap = await getSnapshot(d1(db) as any, { tenantId: TENANT }, "contentItems");
+  assert.ok(snap);
+  assert.ok((JSON.parse(snap!.payloadJson).items as any[]).some((i: any) => i.id === id));
+
+  // Simulate the bad state: item archived directly but the snapshot never refreshed,
+  // so the stale public snapshot still serves the archived content.
+  db.prepare("UPDATE content_items SET status='archived' WHERE id=?").run(id);
+  snap = await getSnapshot(d1(db) as any, { tenantId: TENANT }, "contentItems");
+  assert.ok((JSON.parse(snap!.payloadJson).items as any[]).some((i: any) => i.id === id));
+
+  // Archive again (already archived): the idempotent recovery path must retry the
+  // refresh so the archived item drops out of the public snapshot.
+  const res = await archiveEditorItem(ctx(db, {}), id, allowAdmin);
+  assert.equal(res.status, 200);
+  const body = await res.json() as any;
+  assert.equal(body.status, "archived");
+  assert.equal(body.snapshotRefreshed, true);
+
+  snap = await getSnapshot(d1(db) as any, { tenantId: TENANT }, "contentItems");
+  assert.ok(snap);
+  assert.equal((JSON.parse(snap!.payloadJson).items as any[]).some((i: any) => i.id === id), false);
+  db.close();
 });

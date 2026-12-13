@@ -7,6 +7,14 @@
 --
 -- All DDL is IF NOT EXISTS and the migration is idempotent: the migration runner
 -- replays non-apply-once migrations, so this must be safe to apply twice.
+--
+-- Same-tenant ownership: the foreign keys below reference owner tables by their
+-- global id (the composite (tenant_id, id) indexes on those tables are created
+-- later in the migration chain, so composite FKs cannot be declared here).
+-- Same-tenant ownership is therefore enforced transactionally by the server in
+-- createEditorDraft (assertOwnerInTenant), which rejects any owner row that does
+-- not belong to the item's tenant_id. group_location_id and activity_id have no
+-- tenant-scoped owner table in the active schema and are rejected outright.
 -- Rollback: scripts/d1-rollback/0009_editorial_entity_links_down.sql
 
 CREATE TABLE IF NOT EXISTS editorial_entity_links (
