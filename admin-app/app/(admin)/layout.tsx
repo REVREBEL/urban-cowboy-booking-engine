@@ -28,6 +28,7 @@ export default async function AdminLayout({
       isSwitchingDelivered={isSwitchingDelivered}
       authorizedPropertyId={authorizedPropertyId}
       properties={properties}
+      tenantId={session.tenantId}
       initialPropertyId={properties[0].id}
     >
       {children}

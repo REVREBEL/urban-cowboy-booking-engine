@@ -6,6 +6,7 @@ import {
   type DashboardRouteId,
 } from "../../src/dashboard/navigation.ts";
 import { EventsCalendarPanel } from "../../src/dashboard/EventsCalendarPanel.tsx";
+import { AdminAmenityCreateForm } from "./AdminAmenityCreateForm.tsx";
 import { RoomAmenitiesPanel } from "../../src/dashboard/RoomAmenitiesPanel.tsx";
 import { RoomHotspotsPanel } from "../../src/dashboard/RoomHotspotsPanel.tsx";
 import { RoomPhotosPanel } from "../../src/dashboard/RoomPhotosPanel.tsx";
@@ -31,7 +32,7 @@ export type { CollectionScope } from "../lib/amenity-collection.ts";
 const REUSED_PANELS: Partial<Record<DashboardRouteId, PanelComponent>> = {
   rooms: RoomPhotosPanel,
   hotspots: RoomHotspotsPanel,
-  amenities: RoomAmenitiesPanel,
+  amenities: props => <RoomAmenitiesPanel {...props} CreateForm={AdminAmenityCreateForm} />,
   icons: IconRegistryPanel,
   events: EventsCalendarPanel,
   settings: ({ api }) => (
@@ -49,7 +50,7 @@ export function DashboardPanelHost({
   route: DashboardRouteId;
   collectionScope?: CollectionScope;
 }) {
-  const { currentProperty } = useAdminProperty();
+  const { currentProperty, tenantId } = useAdminProperty();
   const rawApi = useMemo(
     () =>
       createAdminDashboardApi({
@@ -100,9 +101,9 @@ export function DashboardPanelHost({
       )}
 
       {Panel ? (
-        <Panel key={currentProperty.id} api={api} collectionScope={collectionScope} />
+        <Panel key={tenantId + ":" + currentProperty.id} api={api} collectionScope={collectionScope} />
       ) : RESOURCE_SECTIONS[route] ? (
-        <AdminResourcePanel key={currentProperty.id} api={api} section={route} />
+        <AdminResourcePanel key={tenantId + ":" + currentProperty.id} api={api} section={route} />
       ) : (
         <section className="flex flex-col gap-2 rounded-md border border-border p-4">
           <h2 className="text-lg font-semibold">

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback } from "react";
+import { useCallback, useMemo, useState } from "react";
 import type { DashboardApi } from "../../src/dashboard/api.ts";
 import { EmptyPanel, ErrorPanel, LoadingPanel } from "../../src/dashboard/states.tsx";
 import { useDashboardResource } from "../../src/dashboard/useDashboardResource.ts";
@@ -8,9 +8,28 @@ import {
   RESOURCE_SECTIONS,
   displayFields,
   recordLabel,
+  recordTitleKey,
   recordsFromResponse,
   type ResourceSectionConfig,
 } from "../lib/resource-fields.ts";
+import { TableDefinitionHeader, SchemaHelpTooltip } from "./ui/schema-help.tsx";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "./ui/dialog.tsx";
+import { Button } from "./ui/button.tsx";
+import {
+  auditUnresolvedReferences,
+  formatAuditInventorySummary,
+} from "../lib/display-resolver.ts";
+import { loadAdminReferences } from "../lib/reference-data.ts";
+import { getSectionTable } from "../lib/schema-registry.ts";
+import { resolveDisplayLabel } from "../lib/display-resolver.ts";
+import { useAdminProperty } from "../lib/property-context.tsx";
 
 const FALLBACK: ResourceSectionConfig = {
   path: "",
@@ -37,28 +56,198 @@ export function AdminResourcePanel({
   }, [api, config]);
   const { data, loading, error, reload } = useDashboardResource(load);
 
-  if (loading) return <LoadingPanel label={`Loading ${config.label}`} />;
-  if (error) return <ErrorPanel message={error} onRetry={reload} />;
-  if (!data?.length) return <EmptyPanel message={`No ${config.label} records found.`} />;
+  const [inspectingRecord, setInspectingRecord] = useState<Record<string, unknown> | null>(null);
+
+  const tableName = getSectionTable(section);
+  const { tenantId } = useAdminProperty();
+  const loadReferences = useCallback(() => loadAdminReferences(api, tenantId), [api,tenantId]);
+  const references = useDashboardResource(loadReferences);
+  const store = references.loading || references.error ? undefined : references.data ?? undefined;
+  const referenceFields = config.referenceFields ?? [];
+  const audit = useMemo(() => {
+    if (!data?.length || loading || error) return null;
+    const summary = auditUnresolvedReferences(data,referenceFields,{tenantId:tenantId ?? undefined,store});
+    return summary.totalReferences ? summary : null;
+  }, [data,loading,error,referenceFields,tenantId,store]);
+  const describe = (key: string, raw: unknown) => {
+    const field = referenceFields.find(f => f.fieldName === key || f.fieldName.replace(/_([a-z])/g,(_,l)=>l.toUpperCase()) === key);
+    if (!field || raw == null || raw === "") return raw == null || raw === "" ? "—" : String(raw);
+    const resolved = resolveDisplayLabel(raw,field.domain,{tenantId:tenantId ?? undefined,store});
+    return resolved.label + (resolved.isUnavailable ? " (raw key: "+String(raw)+")" : "");
+  };
 
   return (
-    <ul className="space-y-2">
-      {data.map((record, index) => {
-        const fields = displayFields(record, config);
-        return (
-          <li key={String(record.id ?? index)} className="card space-y-1 p-3">
-            <p className="font-medium text-foreground">{recordLabel(record, config)}</p>
-            <dl className="grid gap-1 text-xs text-muted-foreground sm:grid-cols-2">
-              {fields.slice(1).map((field, index) => (
-                <div key={`${field.label}-${index}`} className="flex min-w-0 gap-2">
-                  <dt className="shrink-0 font-medium">{field.label}:</dt>
-                  <dd className="min-w-0 break-all">{field.value}</dd>
+    <div className="space-y-4">
+      {/* Table definition header renders persistently across all states */}
+      {tableName ? <TableDefinitionHeader tableName={tableName} /> : null}
+
+      {/* Reference health audit summary banner if foreign references exist */}
+      {audit ? (
+        <div className="rounded-md border border-border/80 bg-muted/30 p-3 text-xs text-muted-foreground space-y-1.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-medium text-foreground">Reference Integrity Audit ({tenantId ?? "unavailable"}):</span>
+            <span className="font-mono text-[11px]">{formatAuditInventorySummary(audit)}</span>
+          </div>
+          {audit.unresolvedItems.length > 0 || audit.lookupUnavailableDomains.length > 0 ? (
+            <details className="mt-2 text-[11px]">
+              <summary className="cursor-pointer font-medium text-primary hover:underline">
+                View audit details ({audit.unresolvedCount} unresolvable, {audit.lookupUnavailableCount} unverified)
+              </summary>
+              <div className="mt-2 space-y-1.5 pl-2 border-l border-border">
+                {audit.lookupUnavailableDomains.length > 0 ? (
+                  <p className="text-muted-foreground italic">
+                    Reference lookup data not loaded in this view for: {audit.lookupUnavailableDomains.join(", ")}.
+                  </p>
+                ) : null}
+                {audit.unresolvedItems.length > 0 ? (
+                  <ul className="list-disc pl-4 space-y-0.5 font-mono text-[10px]">
+                    {audit.unresolvedItems.map((item, idx) => (
+                      <li key={`${item.recordId}-${item.fieldName}-${idx}`}>
+                        Record [{item.recordId}] {item.fieldName}: missing reference {item.foreignKey} in {item.domain}
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+              </div>
+            </details>
+          ) : null}
+        </div>
+      ) : null}
+
+      {loading ? (
+        <LoadingPanel label={`Loading ${config.label}`} />
+      ) : error ? (
+        <ErrorPanel message={error} onRetry={reload} />
+      ) : !data?.length ? (
+        <EmptyPanel message={`No ${config.label} records found.`} />
+      ) : (
+        <ul className="space-y-2">
+          {data.map((record, index) => {
+            const fields = displayFields(record, config).filter(field => field.key !== recordTitleKey(record, config));
+            const label = recordLabel(record, config);
+            return (
+              <li
+                key={String(record.id ?? index)}
+                className="card flex flex-col justify-between gap-3 p-3 sm:flex-row sm:items-start"
+              >
+                <div className="min-w-0 flex-1 space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="font-medium text-foreground">{label}</p>
+                    {label === "Name unavailable" && typeof record.id === "string" ? (
+                      <span className="rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
+                        ID: {record.id}
+                      </span>
+                    ) : null}
+                  </div>
+                  <dl className="grid gap-1 text-xs text-muted-foreground sm:grid-cols-2">
+                    {fields.map((field, fIdx) => (
+                      <div key={`${field.label}-${fIdx}`} className="flex min-w-0 gap-2">
+                        <dt className="shrink-0 font-medium">{field.label}:</dt>
+                        <dd className="min-w-0 break-all">{describe(field.key,field.value)}</dd>
+                      </div>
+                    ))}
+                  </dl>
                 </div>
-              ))}
-            </dl>
-          </li>
-        );
-      })}
-    </ul>
+                <div className="flex shrink-0 items-center gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setInspectingRecord(record)}
+                    className="h-7 text-xs"
+                  >
+                    Inspect
+                  </Button>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      {/* Record Inspection Dialog */}
+      <Dialog open={inspectingRecord !== null} onOpenChange={(open) => !open && setInspectingRecord(null)}>
+        <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Inspect Resource</DialogTitle>
+            <DialogDescription>
+              {inspectingRecord
+                ? `Read-only details for ${recordLabel(inspectingRecord, config)}`
+                : "Resource details"}
+            </DialogDescription>
+          </DialogHeader>
+
+          {inspectingRecord && (
+            <div className="space-y-4 py-2 text-xs">
+              <div className="rounded-md border border-border bg-muted/20 p-2.5 font-mono text-[11px] space-y-1">
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Table:</span>
+                  <span className="font-semibold text-foreground">{tableName ?? "Dynamic Resource"}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Record ID:</span>
+                  <span className="text-foreground">{String(inspectingRecord.id ?? "N/A")}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Primary Label:</span>
+                  <span className="text-foreground">{recordLabel(inspectingRecord, config)}</span>
+                </div>
+              </div>
+
+              <div className="space-y-3">
+                <h4 className="font-semibold text-foreground text-xs">Schema Fields & Values</h4>
+                <div className="divide-y divide-border/60 rounded-md border border-border">
+                  {config.fields.map((field) => {
+                    const rawValue = inspectingRecord[field.key] ?? inspectingRecord[field.key.replace(/_([a-z])/g, (_, l) => l.toUpperCase())] ?? inspectingRecord[field.key.replace(/[A-Z]/g,l=>"_"+l.toLowerCase())];
+                    const displayValue = describe(field.key,rawValue);
+                    const isHex = typeof rawValue === "string" && /^#[0-9A-Fa-f]{6}$/.test(rawValue.trim());
+
+                    return (
+                      <div key={field.key} className="flex flex-col gap-1 p-2.5 sm:flex-row sm:items-center sm:justify-between">
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-medium text-foreground">{field.label}</span>
+                          <SchemaHelpTooltip
+                            tableName={tableName}
+                            column={field.key.replace(/[A-Z]/g, l => "_"+l.toLowerCase())}
+                            label={field.label}
+                          />
+                        </div>
+                        <div className="flex items-center gap-2">
+                          {isHex ? (
+                            <div
+                              className="h-4 w-4 rounded border border-border shrink-0 shadow-2xs"
+                              style={{ backgroundColor: rawValue as string }}
+                              title={rawValue as string}
+                            />
+                          ) : null}
+                          <span className="font-mono text-[11px] text-muted-foreground break-all">
+                            {displayValue}
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {Object.keys(inspectingRecord).some((k) => k.includes("color")) ? (
+                <p className="text-[11px] text-muted-foreground italic">
+                  Note: Color theme persistence is deferred to COW-156 (Themes and typography).
+                </p>
+              ) : null}
+            </div>
+          )}
+
+          <DialogFooter>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setInspectingRecord(null)}
+            >
+              Close
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
   );
 }
