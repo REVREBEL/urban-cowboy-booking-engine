@@ -359,11 +359,17 @@ test("schema registry contains tables and marks live D1 tables versus blueprint 
   assert.ok(recovery);
   assert.equal(recovery?.isLiveTable, true);
 
-  // Blueprint proposals
+  // D1 live tables
   const refColors = getTableSchema("ref_colors");
   assert.ok(refColors);
-  assert.equal(refColors?.isLiveTable, false);
-  assert.equal(refColors?.storageTier, "blueprint");
+  assert.equal(refColors?.isLiveTable, true);
+  assert.equal(refColors?.storageTier, "d1");
+
+  // Blueprint proposals
+  const refBedTypes = getTableSchema("ref_bed_types");
+  assert.ok(refBedTypes);
+  assert.equal(refBedTypes?.isLiveTable, false);
+  assert.equal(refBedTypes?.storageTier, "blueprint");
 
   // Field schema test
   const nameField = getFieldSchema("room_types", "name");
