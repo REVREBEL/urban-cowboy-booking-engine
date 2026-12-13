@@ -430,6 +430,13 @@ function makeMigrationDb() {
     );
   `);
   db.exec(read("migrations/0009_editorial_entity_links.sql"));
+  // COW-151: align the archived 0001-0031 lineage with the production
+  // (migrations/) names the Worker targets; the snapshot refresh path reads
+  // these tables. RENAME keeps foreign keys, triggers and indexes consistent.
+  db.exec("ALTER TABLE room_type_publication RENAME TO room_type_publications");
+  db.exec("ALTER TABLE location_publication RENAME TO location_publications");
+  db.exec("ALTER TABLE amenity_feature_locations RENAME COLUMN amenities_features_id TO amenity_feature_id");
+  db.exec("ALTER TABLE amenity_registry_revision RENAME TO amenity_registry_revisions");
   db.exec("INSERT INTO tenants (id, slug, name) VALUES ('urban-cowboy','urban-cowboy','Urban Cowboy')");
   db.exec("INSERT INTO tenants (id, slug, name) VALUES ('other-tenant','other-tenant','Other Tenant')");
   db.exec("INSERT INTO locations (id, tenant_id, slug, name) VALUES ('catskills','urban-cowboy','catskills','Catskills')");

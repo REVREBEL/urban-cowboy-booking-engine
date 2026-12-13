@@ -111,8 +111,8 @@ export async function saveSnapshot(
 }
 
 export async function amenitySnapshotRevision(db: D1Database): Promise<number> {
-  const row = await db.prepare("SELECT revision FROM amenity_registry_revision WHERE id=1").first() as { revision: number } | null;
-  if (!row) throw new Error("amenity_registry_revision_missing");
+  const row = await db.prepare("SELECT revision FROM amenity_registry_revisions WHERE id=1").first() as { revision: number } | null;
+  if (!row) throw new Error("amenity_registry_revisions_missing");
   return row.revision;
 }
 
@@ -127,7 +127,7 @@ export async function saveAmenitySnapshotBatch(
   // non-source-derived payloads.
   expectedVersions?: ReadonlyMap<ContentCollection, string | null>,
 ): Promise<void> {
-  const statements = [db.prepare("INSERT INTO amenity_registry_assertions(valid) SELECT EXISTS(SELECT 1 FROM amenity_registry_revision WHERE id=1 AND revision=?1)").bind(revision)];
+  const statements = [db.prepare("INSERT INTO amenity_registry_assertions(valid) SELECT EXISTS(SELECT 1 FROM amenity_registry_revisions WHERE id=1 AND revision=?1)").bind(revision)];
   // Observe each pointer before the batch so the upsert below can CAS: a
   // concurrent refresh that commits first must win, and this batch must report
   // the conflict instead of silently leaving the other snapshot current.

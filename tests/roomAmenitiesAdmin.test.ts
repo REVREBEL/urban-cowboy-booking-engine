@@ -28,41 +28,14 @@ const OTHER = "other-tenant";
 function makeDb() {
   const db = new DatabaseSync(":memory:");
   db.exec("PRAGMA foreign_keys = ON");
-  // Apply the full, real migration chain 0001-0031 in order so the canonical
-  // schema (amenities_features, editorial_entity_links, snapshot tables, ...)
-  // matches production.
-  const files = read("migration-history/0001-0031/manifest.json");
-  try {
-    const m = JSON.parse(files);
-    for (const entry of m.migrations) db.exec(read(`migration-history/0001-0031/${entry.file}`));
-  } catch {
-    for (const file of [
-      "0001_init.sql","0002_module_list_indexes.sql","0003_property_scoped_contracts.sql",
-      "0004_published_snapshots.sql","0005_media_registry.sql","0006_working_revision_pointer.sql",
-      "0007_amenity_editorial.sql","0008_durable_hotspots.sql","0009_media_placement_flags.sql",
-      "0010_photo_hotspot_drafts.sql","0011_photo_hotspot_deletions.sql","0012_editorial_publication_state.sql",
-      "0013_amenity_foundation.sql","0014_policy_foundation.sql","0015_outlet_foundation.sql",
-      "0016_rate_card_foundation.sql","0017_extras_foundation.sql","0018_editorial_fields.sql",
-      "0019_location_content_sections.sql","0020_extra_media.sql","0021_room_source_provenance.sql",
-      "0022_mews_mappings.sql","0023_room_bed_types.sql","0024_schema_metadata.sql",
-      "0025_canonical_rates_extras.sql","0026_canonical_amenities.sql","0027_review_index_parity.sql",
-      "0028_content_item_wordsmith_metadata.sql","0029_app_settings_registry.sql",
-      "0030_icon_amenities_registry.sql","0031_users.sql",
-    ]) db.exec(read(`migration-history/0001-0031/${file}`));
+  // COW-151: apply the canonical production chain (migrations/0001-0009 per
+  // migrations/manifest.json) so the schema matches the deployed D1 exactly —
+  // including amenity_feature_locations.amenity_feature_id. The archived
+  // 0001-0031 lineage used amenities_features_id and no longer matches prod.
+  const manifest = JSON.parse(read("migrations/manifest.json"));
+  for (const entry of manifest.migrations as { file: string }[]) {
+    db.exec(read(`migrations/${entry.file}`));
   }
-  db.exec("ALTER TABLE audit_log RENAME TO audit_logs");
-  db.exec(read("migrations/0009_editorial_entity_links.sql"));
-  // room_type_groups is created by migration 0007_accommodation_domain.sql, which is not
-  // in the migration-history manifest (it jumps 0006 -> 0008). 0009's composite FK references
-  // room_type_groups(tenant_id, location_id, id), so create it here.
-  db.exec(`
-    CREATE TABLE IF NOT EXISTS room_type_groups (
-      tenant_id TEXT NOT NULL, location_id TEXT NOT NULL, id TEXT NOT NULL, name TEXT NOT NULL,
-      sort_order INTEGER NOT NULL DEFAULT 0,
-      PRIMARY KEY(tenant_id,location_id,id),
-      FOREIGN KEY(tenant_id,location_id) REFERENCES locations(tenant_id,id)
-    );
-  `);
   db.exec(`
     INSERT INTO tenants (id, slug, name) VALUES
       ('urban-cowboy','urban-cowboy','Urban Cowboy'), ('other-property','other-property','Other');

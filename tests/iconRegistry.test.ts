@@ -31,6 +31,11 @@ function makeDb() {
       catch(e) {db.exec("ROLLBACK");throw e;}
     } else db.exec(sql);
   }
+  // COW-151: align the archived 0001-0031 lineage with the production
+  // (migrations/) names the Worker targets. RENAME COLUMN/TABLE keeps foreign
+  // keys, triggers and indexes consistent (SQLite >= 3.25).
+  db.exec("ALTER TABLE amenity_feature_locations RENAME COLUMN amenities_features_id TO amenity_feature_id");
+  db.exec("ALTER TABLE amenity_registry_revision RENAME TO amenity_registry_revisions");
   return db;
 }
 function d1(db: DatabaseSync): any {
@@ -186,13 +191,13 @@ test("saving feature scope preserves retained location overrides and enabled sta
   const db = makeDb();
   const feature = (db.prepare("SELECT id FROM amenities_features a WHERE tenant_id=? AND icon_id IS NULL AND NOT EXISTS(SELECT 1 FROM room_type_amenities ra WHERE ra.amenity_id=a.id) LIMIT 1").get(TENANT) as any).id;
   await updateFeatureScope(ctx(db, {isGlobal:false, locationIds:[CATS]}, "PATCH"), feature, admin);
-  db.prepare("UPDATE amenity_feature_locations SET enabled=0, overrides_json=? WHERE tenant_id=? AND amenities_features_id=? AND location_id=?").run(JSON.stringify({short_name:"Local"}), TENANT, feature, CATS);
+  db.prepare("UPDATE amenity_feature_locations SET enabled=0, overrides_json=? WHERE tenant_id=? AND amenity_feature_id=? AND location_id=?").run(JSON.stringify({short_name:"Local"}), TENANT, feature, CATS);
   const response = await updateFeatureScope(ctx(db, {isGlobal:false, locationIds:[CATS,DENVER]}, "PATCH"), feature, admin);
   assert.equal(response.status, 200);
-  const row = db.prepare("SELECT enabled,overrides_json FROM amenity_feature_locations WHERE tenant_id=? AND amenities_features_id=? AND location_id=?").get(TENANT,feature,CATS) as any;
+  const row = db.prepare("SELECT enabled,overrides_json FROM amenity_feature_locations WHERE tenant_id=? AND amenity_feature_id=? AND location_id=?").get(TENANT,feature,CATS) as any;
   assert.equal(row.enabled, 0);
   assert.deepEqual(JSON.parse(row.overrides_json), {short_name:"Local"});
-  assert.equal(db.prepare("SELECT count(*) AS n FROM amenity_feature_locations WHERE tenant_id=? AND amenities_features_id=?").get(TENANT,feature)?.n, 2);
+  assert.equal(db.prepare("SELECT count(*) AS n FROM amenity_feature_locations WHERE tenant_id=? AND amenity_feature_id=?").get(TENANT,feature)?.n, 2);
   db.close();
 });
 

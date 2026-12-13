@@ -8,6 +8,12 @@ import type { DashboardApi } from "./api";
 import { EmptyPanel, ErrorPanel, LoadingPanel } from "./states";
 import { useDashboardResource } from "./useDashboardResource";
 import { FeatureAssetsPanel } from "./IconRegistryPanel";
+import {
+  appendAssignment,
+  splitScopedAssignments,
+  swapInScopeAssignments,
+  type AssignmentItem,
+} from "./amenity-assignments";
 
 interface Room {
   id: string;
@@ -42,6 +48,13 @@ interface CatalogAmenity {
   iconId: string | null;
   isGlobal: boolean;
   locationIds: string[];
+  // COW-151 shared-catalog metadata. Optional because older responses may
+  // omit them; the editor degrades to the raw codes.
+  categoryId?: string | null;
+  categoryName?: string | null;
+  typeId?: string | null;
+  typeName?: string | null;
+  autoIncludeInRooms?: boolean | null;
   shortName: string;
   shortDescription: string | null;
   longDescription: string | null;
@@ -54,10 +67,11 @@ interface CatalogAmenity {
   draft: AmenityContentPayload | null;
 }
 
-interface Assignment {
-  amenityId: string;
-  displayOrder: number;
-  excluded: boolean;
+interface Assignment extends AssignmentItem {
+  // Published assignment rows carry the amenity names from the server join;
+  // draft payload items do not, so these stay optional.
+  name?: string;
+  shortName?: string | null;
 }
 
 interface RoomAmenitiesResponse {
@@ -266,7 +280,23 @@ function RoomAssignments({
     setDirty(false);
   }, [room.data]);
 
-  const nameFor = (id: string) => amenities.find((amenity) => amenity.id === id)?.name ?? id;
+  const allowedIds = useMemo(() => new Set(amenities.map((amenity) => amenity.id)), [amenities]);
+  const { editable, preserved } = useMemo(
+    () => splitScopedAssignments(items, allowedIds),
+    [items, allowedIds],
+  );
+  // COW-151: scoped collections reconcile mixed revisions instead of blocking
+  // them. Assignments whose amenity belongs to another collection (or is no
+  // longer in the catalog) are preserved unchanged through drafts and
+  // publishes; everything this collection owns stays fully editable.
+  const preserving = collectionScoped && preserved.length > 0;
+  const managed = preserving ? editable : items;
+
+  const nameFor = (id: string) =>
+    amenities.find((amenity) => amenity.id === id)?.name ??
+    room.data?.items.find((item) => item.amenityId === id)?.shortName ??
+    room.data?.items.find((item) => item.amenityId === id)?.name ??
+    id;
   const assigned = useMemo(() => new Set(items.map((item) => item.amenityId)), [items]);
   const available = amenities.filter((amenity) =>
     !assigned.has(amenity.id) &&
@@ -281,34 +311,36 @@ function RoomAssignments({
 
   const move = (index: number, direction: -1 | 1) => {
     const destination = index + direction;
-    if (destination < 0 || destination >= items.length) return;
-    const next = [...items];
-    const moved = next[index];
-    const displaced = next[destination];
-    // Swap the array entries so the rendered list changes immediately, and
-    // swap their stored order values so intentional gaps are preserved.
-    next[index] = { ...displaced, displayOrder: moved.displayOrder };
-    next[destination] = { ...moved, displayOrder: displaced.displayOrder };
-    change(next, `Moved ${nameFor(moved.amenityId)}.`);
+    if (destination < 0 || destination >= managed.length) return;
+    const moved = managed[index];
+    const displaced = managed[destination];
+    // Swap the entries and their stored order values so intentional gaps and
+    // preserved assignments survive an in-scope reorder.
+    change(swapInScopeAssignments(items, moved.amenityId, displaced.amenityId),
+      `Moved ${nameFor(moved.amenityId)}.`);
   };
 
   const toggleRestricted = (index: number) => {
-    const next = items.map((item, position) =>
-      position === index ? { ...item, excluded: !item.excluded } : item);
-    change(next, next[index].excluded
-      ? `Restricted ${nameFor(next[index].amenityId)} to photo tags.`
-      : `${nameFor(next[index].amenityId)} is visible in the general list again.`);
+    const target = managed[index];
+    if (!target) return;
+    const next = items.map((item) =>
+      item.amenityId === target.amenityId ? { ...item, excluded: !item.excluded } : item);
+    change(next, target.excluded
+      ? `Restricted ${nameFor(target.amenityId)} to photo tags.`
+      : `${nameFor(target.amenityId)} is visible in the general list again.`);
   };
 
   const add = (amenityId: string) => {
     if (assigned.has(amenityId)) return;
     // Append after the highest existing order so intentional gaps survive.
-    const nextOrder = items.reduce((max, item) => Math.max(max, item.displayOrder), -1) + 1;
-    change([...items, { amenityId, displayOrder: nextOrder, excluded: false }],
-      `Added ${nameFor(amenityId)}.`);
+    change(appendAssignment(items, amenityId), `Added ${nameFor(amenityId)}.`);
   };
 
   const remove = (amenityId: string) => {
+    // COW-151 defense in depth: a scoped collection can never drop an
+    // assignment that belongs to another collection, even if called
+    // programmatically. Preserved items are read-only by design.
+    if (preserving && !allowedIds.has(amenityId)) return;
     change(items.filter((item) => item.amenityId !== amenityId), `Removed ${nameFor(amenityId)}.`);
   };
 
@@ -386,26 +418,6 @@ function RoomAssignments({
   if (room.error) return <ErrorPanel message={room.error} onRetry={room.reload} />;
   if (!room.data) return <EmptyPanel message="No assignment data for this room." />;
 
-  // A complete assignment revision is replaced at publish time. A filtered
-  // catalog cannot safely edit a mixed or unclassified revision. Keep both
-  // published and working revisions intact until COW-151 reconciles them.
-  const allowedIds = new Set(amenities.map((amenity) => amenity.id));
-  const hasOutOfScopeAssignments = collectionScoped && [
-    ...room.data.items, ...(room.data.draft?.items ?? []), ...items,
-  ].some((item) => !allowedIds.has(item.amenityId));
-  if (hasOutOfScopeAssignments) {
-    return (
-      <section className="space-y-3" aria-label="Room assignments unavailable">
-        <p role="status">Room assignment editing is unavailable for mixed or unclassified assignments until COW-151. Existing published and draft assignments are preserved.</p>
-        <ul aria-label="In-scope assignments">
-          {items.filter((item) => allowedIds.has(item.amenityId)).map((item) => (
-            <li key={item.amenityId}>{nameFor(item.amenityId)}</li>
-          ))}
-        </ul>
-      </section>
-    );
-  }
-
   return (
     <div className="space-y-6">
       <p className="text-sm text-muted-foreground">
@@ -419,13 +431,13 @@ function RoomAssignments({
 
       <section aria-labelledby="assigned-heading" className="space-y-3">
         <h3 id="assigned-heading" className="font-heading text-lg">
-          Assigned amenities <Pill size="xsmall">{items.length}</Pill>
+          Assigned amenities <Pill size="xsmall">{managed.length}</Pill>
         </h3>
-        {items.length === 0 ? (
+        {managed.length === 0 ? (
           <EmptyPanel message="No amenities are assigned to this room yet." />
         ) : (
           <ol className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {items.map((item, index) => (
+            {managed.map((item, index) => (
               <li key={item.amenityId} className="flex flex-col gap-2 rounded-lg border border-border p-3">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-sm font-medium">{nameFor(item.amenityId)}</span>
@@ -451,7 +463,7 @@ function RoomAssignments({
                     colorScheme="light"
                     size="xsmall"
                     textCase="title"
-                    disabled={index === items.length - 1}
+                    disabled={index === managed.length - 1}
                     onClick={() => move(index, 1)}
                   />
                   <Button
@@ -487,10 +499,36 @@ function RoomAssignments({
         )}
       </section>
 
+      {preserving && (
+        <section aria-labelledby="preserved-heading" className="space-y-3">
+          <h3 id="preserved-heading" className="font-heading text-lg">
+            Preserved from other collections <Pill size="xsmall" variant="outline">{preserved.length}</Pill>
+          </h3>
+          <p className="text-sm text-muted-foreground" role="status">
+            These assignments belong to categories outside this collection. They are kept
+            unchanged in every draft and publish; manage them from the collection that owns them.
+          </p>
+          <ul aria-label="Preserved assignments" className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {preserved.map((item) => (
+              <li key={item.amenityId} className="rounded-lg border border-border p-3 text-sm">
+                <span className="font-medium">{nameFor(item.amenityId)}</span>
+                {item.excluded && (
+                  <p className="text-xs text-muted-foreground">
+                    Restricted to photo tags.
+                  </p>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       <section aria-labelledby="available-heading" className="space-y-3">
         <h3 id="available-heading" className="font-heading text-lg">Available amenities</h3>
         {available.length === 0 ? (
-          <EmptyPanel message="Every amenity in this tenant is assigned to this room." />
+          <EmptyPanel message={collectionScoped
+            ? "Every amenity in this collection is assigned to this room."
+            : "Every amenity in this tenant is assigned to this room."} />
         ) : (
           <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {available.map((amenity) => (
@@ -525,10 +563,7 @@ function RoomAssignments({
             Publish
           </Button>
         </div>
-        {collectionScoped && room.data.revisions.length > 0 && (
-          <p className="text-xs text-muted-foreground">Historical assignment rollback is unavailable in scoped collections until COW-151.</p>
-        )}
-        {!collectionScoped && room.data.revisions.length > 0 && (
+        {room.data.revisions.length > 0 && (
           <div className="flex flex-wrap items-end gap-3">
             <label className="flex flex-col gap-1 text-sm">
               Revision
@@ -864,6 +899,29 @@ function AmenityContentEditor({
           </h3>
           {selected?.hasUnpublishedDraft && <Pill size="xsmall" colorScheme="copper">Unpublished draft</Pill>}
         </div>
+        {selected && (
+          // COW-151: the shared catalog's lookup metadata. Category decides
+          // which collection (Highlights vs The Benefits) owns the record;
+          // auto-include is imported Webflow source metadata and never
+          // overrides the explicit per-room assignments edited in Room
+          // assignments. Availability scope is edited below.
+          <dl className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted-foreground">
+            <div className="flex gap-1">
+              <dt className="font-medium text-foreground">Category</dt>
+              <dd>{selected.categoryName ?? selected.categoryId ?? "Unclassified"}</dd>
+            </div>
+            <div className="flex gap-1">
+              <dt className="font-medium text-foreground">Type</dt>
+              <dd>{selected.typeName ?? selected.typeId ?? "—"}</dd>
+            </div>
+            <div className="flex gap-1" title="Imported Webflow source flag. Room membership is managed explicitly per room in Room assignments.">
+              <dt className="font-medium text-foreground">Auto-include in rooms (source)</dt>
+              <dd>{selected.autoIncludeInRooms == null
+                ? "Unknown"
+                : selected.autoIncludeInRooms ? "On" : "Off"}</dd>
+            </div>
+          </dl>
+        )}
         <FormFeedback feedback={feedback} />
         {!selected || !form ? (
           <EmptyPanel message="Choose an amenity on the left to edit its published content." />

@@ -88,7 +88,7 @@ export async function amenityWriteThrough(
       const found = await db.prepare(
         `SELECT a.id FROM amenities_features a WHERE a.tenant_id = ?1 AND a.id IN (${placeholders})
           AND (a.is_global=1 OR EXISTS(SELECT 1 FROM amenity_feature_locations f
-            WHERE f.tenant_id=a.tenant_id AND f.amenities_features_id=a.id
+            WHERE f.tenant_id=a.tenant_id AND f.amenity_feature_id=a.id
             AND f.location_id=?${ids.length+2} AND f.enabled=1))`,
       ).bind(tenantId, ...ids, roomLocation).all();
       const foundIds = new Set((found.results ?? []).map((row: any) => row.id as string));

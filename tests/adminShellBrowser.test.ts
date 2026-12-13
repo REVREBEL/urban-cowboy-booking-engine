@@ -71,7 +71,10 @@ test("COW-143 admin browser: direct routes, responsive shell, focus trap and sco
     longDescription: null, itemId: null, status: null, hasUnpublishedDraft: false,
     workingRevisionId: null, revisions: [], draft: null,
   }));
-  const originalAssignments = [{ amenityId: "feature-0", displayOrder: 0, excluded: false }, { amenityId: "feature-1", displayOrder: 1, excluded: false }];
+  const originalAssignments = [
+    { amenityId: "feature-0", name: "Fixture rooms", shortName: "Fixture rooms", displayOrder: 0, excluded: false },
+    { amenityId: "feature-1", name: "Fixture property", shortName: "Fixture property", displayOrder: 1, excluded: false },
+  ];
   const assignments = structuredClone(originalAssignments);
   const mutations: { path: string; body: any }[] = [];
   let assignmentReads = 0;
@@ -83,6 +86,8 @@ test("COW-143 admin browser: direct routes, responsive shell, focus trap and sco
       mutations.push({ path, body: request.postDataJSON() });
       if (path === "/api/admin/amenities-features") {
         await route.fulfill({ status: 201, json: { id: "created" } });
+      } else if (request.method() === "PATCH" && path === "/api/content/editor/items/fixture-item") {
+        await route.fulfill({ json: { id: "fixture-item", revisionId: "fixture-revision-2" } });
       } else {
         await route.fulfill({ status: 400, json: { error: "unexpected fixture mutation" } });
       }
@@ -176,12 +181,34 @@ test("COW-143 admin browser: direct routes, responsive shell, focus trap and sco
     assert.equal(mutations[0].body.typeId,"amenity");
 
     await navigate("/amenities", "The Benefits");
-    await page.getByText(/Room assignment editing is unavailable for mixed or unclassified assignments/).waitFor();
-    assert.equal(await page.getByRole("button", { name: /remove .* from this room/i }).count(), 0);
-    assert.equal(await page.getByRole("button", { name: "Save draft", exact: true }).count(), 0);
-    assert.equal(await page.getByRole("button", { name: "Publish", exact: true }).count(), 0);
-    assert.equal(await page.getByRole("list", { name: "In-scope assignments" }).innerText(), "Fixture rooms");
+    // COW-151: mixed revisions are reconciled, not blocked. The rooms-category
+    // assignment stays fully editable; the property-category assignment is
+    // preserved read-only and round-trips through draft saves.
+    await page.getByRole("heading", { name: "Assigned amenities" }).waitFor();
+    assert.equal(await page.getByRole("button", { name: "Remove Fixture rooms from this room" }).count(), 1);
+    assert.equal(await page.getByRole("button", { name: "Save draft", exact: true }).count(), 1);
+    assert.equal(await page.getByRole("button", { name: "Publish", exact: true }).count(), 1);
+    const preserved = page.getByRole("list", { name: "Preserved assignments" });
+    await preserved.waitFor();
+    assert.equal(await preserved.innerText(), "Fixture property");
+    // Non-room categories never enter the room-only picker.
+    assert.equal(await page.getByRole("button", { name: /remove .* from this room/i }).count(), 1);
+    assert.equal(await page.getByRole("button", { name: /Add Fixture/ }).count(), 0);
     assert.deepEqual(assignments, originalAssignments);
+    // Restrict the in-scope amenity, then save: the draft payload keeps the
+    // preserved assignment untouched and complete.
+    await page.getByRole("button", { name: "Restrict Fixture rooms" }).click();
+    await page.getByRole("button", { name: "Save draft", exact: true }).click();
+    await page.getByText(/Draft saved/).waitFor();
+    const savedDraft = mutations[mutations.length - 1];
+    assert.equal(savedDraft.path, "/api/content/editor/items/fixture-item");
+    assert.deepEqual(
+      savedDraft.body.payload.items.map(({ amenityId, displayOrder, excluded }: any) => ({ amenityId, displayOrder, excluded })),
+      [
+        { amenityId: "feature-0", displayOrder: 0, excluded: true },
+        { amenityId: "feature-1", displayOrder: 1, excluded: false },
+      ],
+    );
     await page.getByRole("tab", { name: "Amenity content" }).click();
     await page.getByRole("button", { name: "Fixture rooms", exact: false }).waitFor();
     for (const name of ["property", "outlet", "location", "other", "unknown", "unclassified"]) assert.equal(await page.getByRole("button", { name: "Fixture " + name, exact: false }).count(), 0);
@@ -193,8 +220,9 @@ test("COW-143 admin browser: direct routes, responsive shell, focus trap and sco
     await page.getByRole("textbox",{name:"Feature name",exact:true}).fill("New room feature");
     await page.getByRole("button", { name: "Create feature" }).click();
     await page.getByRole("button", { name: "Create feature" }).waitFor({ state: "hidden" });
-    assert.equal(mutations.length, 2);
-    assert.equal(mutations[1].body.categoryId, "rooms");
+    // mutations: [0] Highlights create, [1] scoped draft save, [2] Benefits create.
+    assert.equal(mutations.length, 3);
+    assert.equal(mutations[2].body.categoryId, "rooms");
     assert.deepEqual(assignments, originalAssignments);
     await navigate("/rates", "Rates");
     await page.getByText("Catskills fixture rate", { exact: true }).waitFor();

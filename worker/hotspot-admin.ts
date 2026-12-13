@@ -318,7 +318,7 @@ export async function listRoomHotspots(
         JOIN room_type_amenities rta ON rta.amenity_id = a.id
         JOIN room_types rt ON rt.id = rta.room_type_id AND rt.tenant_id = ?2
        WHERE rta.room_type_id = ?1 AND a.tenant_id = ?2 AND rta.excluded = 0
-        AND (a.is_global=1 OR EXISTS (SELECT 1 FROM amenity_feature_locations afl WHERE afl.tenant_id=a.tenant_id AND afl.amenities_features_id=a.id AND afl.location_id=rt.location_id AND afl.enabled=1))
+        AND (a.is_global=1 OR EXISTS (SELECT 1 FROM amenity_feature_locations afl WHERE afl.tenant_id=a.tenant_id AND afl.amenity_feature_id=a.id AND afl.location_id=rt.location_id AND afl.enabled=1))
        ORDER BY rta.display_order, a.name`,
     ).bind(roomId, tenant).all(),
   ]);
@@ -372,7 +372,7 @@ export async function createRoomHotspot(
        JOIN amenities_features a ON a.id = rta.amenity_id AND a.tenant_id = ?3
        JOIN room_types rt ON rt.id = rta.room_type_id AND rt.tenant_id = ?3
       WHERE rta.room_type_id = ?1 AND rta.amenity_id = ?2 AND rta.excluded = 0
-        AND (a.is_global=1 OR EXISTS (SELECT 1 FROM amenity_feature_locations afl WHERE afl.tenant_id=a.tenant_id AND afl.amenities_features_id=a.id AND afl.location_id=rt.location_id AND afl.enabled=1))`,
+        AND (a.is_global=1 OR EXISTS (SELECT 1 FROM amenity_feature_locations afl WHERE afl.tenant_id=a.tenant_id AND afl.amenity_feature_id=a.id AND afl.location_id=rt.location_id AND afl.enabled=1))`,
   ).bind(roomId, input.amenityId, tenant).first();
   if (!eligible) return json({ error: "amenity_not_eligible" }, 400, "no-store");
 
@@ -438,7 +438,7 @@ export async function updateRoomHotspot(
          JOIN amenities_features a ON a.id = rta.amenity_id AND a.tenant_id = ?3
          JOIN room_types rt ON rt.id = rta.room_type_id AND rt.tenant_id = ?3
         WHERE rta.room_type_id = ?1 AND rta.amenity_id = ?2 AND rta.excluded = 0
-        AND (a.is_global=1 OR EXISTS (SELECT 1 FROM amenity_feature_locations afl WHERE afl.tenant_id=a.tenant_id AND afl.amenities_features_id=a.id AND afl.location_id=rt.location_id AND afl.enabled=1))`,
+        AND (a.is_global=1 OR EXISTS (SELECT 1 FROM amenity_feature_locations afl WHERE afl.tenant_id=a.tenant_id AND afl.amenity_feature_id=a.id AND afl.location_id=rt.location_id AND afl.enabled=1))`,
     ).bind(roomId, input.amenityId, tenant).first();
     if (!eligible) return json({ error: "amenity_not_eligible" }, 400, "no-store");
   }

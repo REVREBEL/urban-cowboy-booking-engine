@@ -119,9 +119,13 @@ function archiveWriteThroughStatements(db: D1Database, kind: string, tenantId: s
     );
   } else if (kind === ROOM_AMENITIES_KIND) {
     // Exclude all amenity assignments for the archived room type.
+    // room_type_amenities has no tenant column; the tenant check goes through
+    // the owning room type (room_type_id is room_types' primary key).
     statements.push(
       db.prepare(
-        "UPDATE room_type_amenities SET excluded = 1 WHERE room_type_id = ?1 AND tenant_id = ?2",
+        "UPDATE room_type_amenities SET excluded = 1 " +
+        "WHERE room_type_id = ?1 AND EXISTS (SELECT 1 FROM room_types rt " +
+        "WHERE rt.id = room_type_id AND rt.tenant_id = ?2)",
       ).bind(canonicalId, tenantId),
     );
   } else if (kind === ROOM_GALLERY_KIND) {
