@@ -28,65 +28,60 @@ const OTHER = "other-tenant";
 function makeDb() {
   const db = new DatabaseSync(":memory:");
   db.exec("PRAGMA foreign_keys = ON");
-  for (const file of [
-    "migration-history/0001-0031/0001_init.sql",
-    "migration-history/0001-0031/0002_module_list_indexes.sql",
-    "migration-history/0001-0031/0003_property_scoped_contracts.sql",
-    "migration-history/0001-0031/0004_published_snapshots.sql",
-    "migration-history/0001-0031/0005_media_registry.sql",
-    "migration-history/0001-0031/0006_working_revision_pointer.sql",
-    "migration-history/0001-0031/0007_amenity_editorial.sql",
-    "migration-history/0001-0031/0012_editorial_publication_state.sql",
-  ]) db.exec(read(file));
-  db.exec(read("migration-history/0001-0031/0028_content_item_wordsmith_metadata.sql"));
+  // Apply the full, real migration chain 0001-0031 in order so the canonical
+  // schema (amenities_features, editorial_entity_links, snapshot tables, ...)
+  // matches production.
+  const files = read("migration-history/0001-0031/manifest.json");
+  try {
+    const m = JSON.parse(files);
+    for (const entry of m.migrations) db.exec(read(`migration-history/0001-0031/${entry.file}`));
+  } catch {
+    for (const file of [
+      "0001_init.sql","0002_module_list_indexes.sql","0003_property_scoped_contracts.sql",
+      "0004_published_snapshots.sql","0005_media_registry.sql","0006_working_revision_pointer.sql",
+      "0007_amenity_editorial.sql","0008_durable_hotspots.sql","0009_media_placement_flags.sql",
+      "0010_photo_hotspot_drafts.sql","0011_photo_hotspot_deletions.sql","0012_editorial_publication_state.sql",
+      "0013_amenity_foundation.sql","0014_policy_foundation.sql","0015_outlet_foundation.sql",
+      "0016_rate_card_foundation.sql","0017_extras_foundation.sql","0018_editorial_fields.sql",
+      "0019_location_content_sections.sql","0020_extra_media.sql","0021_room_source_provenance.sql",
+      "0022_mews_mappings.sql","0023_room_bed_types.sql","0024_schema_metadata.sql",
+      "0025_canonical_rates_extras.sql","0026_canonical_amenities.sql","0027_review_index_parity.sql",
+      "0028_content_item_wordsmith_metadata.sql","0029_app_settings_registry.sql",
+      "0030_icon_amenities_registry.sql","0031_users.sql",
+    ]) db.exec(read(`migration-history/0001-0031/${file}`));
+  }
   db.exec("ALTER TABLE audit_log RENAME TO audit_logs");
+  db.exec(read("migrations/0009_editorial_entity_links.sql"));
+  // room_type_groups is created by migration 0007_accommodation_domain.sql, which is not
+  // in the migration-history manifest (it jumps 0006 -> 0008). 0009's composite FK references
+  // room_type_groups(tenant_id, location_id, id), so create it here.
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS room_type_groups (
+      tenant_id TEXT NOT NULL, location_id TEXT NOT NULL, id TEXT NOT NULL, name TEXT NOT NULL,
+      sort_order INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY(tenant_id,location_id,id),
+      FOREIGN KEY(tenant_id,location_id) REFERENCES locations(tenant_id,id)
+    );
+  `);
   db.exec(`
     INSERT INTO tenants (id, slug, name) VALUES
-      ('${TENANT}','${TENANT}','Urban Cowboy'), ('${OTHER}','${OTHER}','Other');
+      ('urban-cowboy','urban-cowboy','Urban Cowboy'), ('other-property','other-property','Other');
     INSERT INTO locations (id, tenant_id, slug, name) VALUES
-      ('catskills','${TENANT}','catskills','Catskills');
+      ('catskills','urban-cowboy','catskills','Catskills');
     INSERT INTO room_types (id, tenant_id, location_id, mews_room_category_id, name, slug, sort_order) VALUES
-      ('room-a','${TENANT}','catskills','mews-a','Suite A','suite-a',1),
-      ('room-b','${TENANT}','catskills','mews-b','Suite B','suite-b',2),
-      ('room-other','${OTHER}',NULL,'mews-other','Other Suite','other-suite',1);
-    INSERT INTO amenities (id, tenant_id, name, image_name, image_path, sort_order) VALUES
-      ('tub','${TENANT}','Copper Tub',NULL,NULL,1),
-      ('speaker','${TENANT}','Marshall Speaker',NULL,NULL,2),
-      ('other-amenity','${OTHER}','Foreign Amenity',NULL,NULL,1);
-    INSERT INTO amenity_editorial (amenity_id, tenant_id, short_name, short_description, long_description, active) VALUES
-      ('tub','${TENANT}','Tub','Soak','Long soak',1),
-      ('speaker','${TENANT}','Speaker',NULL,NULL,1);
+      ('room-a','urban-cowboy','catskills','mews-a','Suite A','suite-a',1),
+      ('room-b','urban-cowboy','catskills','mews-b','Suite B','suite-b',2),
+      ('room-other','other-property',NULL,'mews-other','Other Suite','other-suite',1);
+    INSERT INTO amenities_features (id, tenant_id, name, image_name, image_path, sort_order, short_name, short_description, long_description, active, is_global, category_id) VALUES
+      ('tub','urban-cowboy','Copper Tub',NULL,NULL,1,'Tub','Soak','Long soak',1,1,'rooms'),
+      ('speaker','urban-cowboy','Marshall Speaker',NULL,NULL,2,'Speaker',NULL,NULL,1,1,'rooms'),
+      ('other-amenity','other-property','Foreign Amenity',NULL,NULL,1,NULL,NULL,NULL,1,1,'rooms'),
+      ('fire-pit','urban-cowboy','Fire Pit',NULL,NULL,3,'Fire Pit','Outdoor fire pit','Cozy outdoor fire pit',1,1,'property'),
+      ('saloon-bar','urban-cowboy','Saloon Bar',NULL,NULL,4,'Saloon Bar','Signature cocktails','Full service cocktail saloon',1,1,'outlet'),
+      ('swimming-hole','urban-cowboy','Swimming Hole',NULL,NULL,5,'Swimming Hole','Natural pond','Natural swimming pond',1,1,'location'),
+      ('custom-service','urban-cowboy','Custom Concierge',NULL,NULL,6,'Custom Concierge','Personal arrangements','Dedicated stay concierge',1,1,'other');
     INSERT INTO room_type_amenities (room_type_id, amenity_id, display_order, excluded) VALUES
       ('room-a','tub',0,0), ('room-a','speaker',1,1), ('room-b','tub',0,0);
-  `);
-  // Promote pre-redesign fixture values to the canonical amenities columns.
-  db.exec(`
-    ALTER TABLE amenities ADD COLUMN short_name TEXT;
-    ALTER TABLE amenities ADD COLUMN short_description TEXT;
-    ALTER TABLE amenities ADD COLUMN long_description TEXT;
-    ALTER TABLE amenities ADD COLUMN active INTEGER;
-    ALTER TABLE amenities ADD COLUMN updated_at TEXT;
-    UPDATE amenities SET
-      short_name=(SELECT e.short_name FROM amenity_editorial e WHERE e.amenity_id=amenities.id),
-      short_description=(SELECT e.short_description FROM amenity_editorial e WHERE e.amenity_id=amenities.id),
-      long_description=(SELECT e.long_description FROM amenity_editorial e WHERE e.amenity_id=amenities.id),
-      active=COALESCE((SELECT e.active FROM amenity_editorial e WHERE e.amenity_id=amenities.id),1);
-  `);
-  // This fixture selects legacy migrations; mirror the canonical post-0030 table name.
-  db.exec("ALTER TABLE amenities RENAME TO amenities_features");
-  db.exec("ALTER TABLE amenities_features ADD COLUMN is_global INTEGER NOT NULL DEFAULT 1");
-  db.exec("ALTER TABLE amenities_features ADD COLUMN icon_id TEXT");
-  db.exec("ALTER TABLE amenities_features ADD COLUMN category_id TEXT");
-  db.exec("CREATE TABLE amenity_feature_locations(tenant_id TEXT,amenities_features_id TEXT,location_id TEXT,enabled INTEGER DEFAULT 1)");
-  db.exec("CREATE TABLE amenity_registry_assertions(valid INTEGER NOT NULL CHECK(valid=1)); CREATE TABLE amenity_registry_revision(id INTEGER PRIMARY KEY, revision INTEGER NOT NULL); INSERT INTO amenity_registry_revision VALUES(1,0)");
-  db.exec("CREATE TABLE IF NOT EXISTS editorial_entity_links (tenant_id TEXT NOT NULL, content_item_id TEXT NOT NULL, kind TEXT NOT NULL, group_location_id TEXT, location_id TEXT, building_id TEXT, room_type_id TEXT, room_type_group_id TEXT, amenity_id TEXT, policy_definition_id TEXT, activity_id TEXT, rate_id TEXT, extra_id TEXT, outlet_id TEXT, event_id TEXT, upgrade_id TEXT, icon_id TEXT, rate_theme_id TEXT, setting_id TEXT, copy_id TEXT, updated_at TEXT DEFAULT (datetime('now')), PRIMARY KEY (tenant_id, content_item_id), FOREIGN KEY (tenant_id) REFERENCES tenants(id), FOREIGN KEY (content_item_id) REFERENCES content_items(id) ON DELETE CASCADE)");
-  db.exec(`
-    UPDATE amenities_features SET category_id = 'rooms' WHERE id IN ('tub', 'speaker', 'other-amenity');
-    INSERT INTO amenities_features (id, tenant_id, name, image_name, image_path, sort_order, short_name, short_description, long_description, active, is_global, category_id) VALUES
-      ('fire-pit','${TENANT}','Fire Pit',NULL,NULL,3,'Fire Pit','Outdoor fire pit','Cozy outdoor fire pit',1,1,'property'),
-      ('saloon-bar','${TENANT}','Saloon Bar',NULL,NULL,4,'Saloon Bar','Signature cocktails','Full service cocktail saloon',1,1,'outlet'),
-      ('swimming-hole','${TENANT}','Swimming Hole',NULL,NULL,5,'Swimming Hole','Natural pond','Natural swimming pond',1,1,'location'),
-      ('custom-service','${TENANT}','Custom Concierge',NULL,NULL,6,'Custom Concierge','Personal arrangements','Dedicated stay concierge',1,1,'other');
   `);
   return db;
 }

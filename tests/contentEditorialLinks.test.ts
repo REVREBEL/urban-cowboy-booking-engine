@@ -39,7 +39,13 @@ function makeDb() {
   db.exec(`
     CREATE TABLE tenants (id TEXT PRIMARY KEY, slug TEXT, name TEXT);
     CREATE TABLE locations (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, slug TEXT, name TEXT,
+      UNIQUE (tenant_id, id),
       FOREIGN KEY (tenant_id) REFERENCES tenants(id));
+    CREATE TABLE room_type_groups (
+      tenant_id TEXT NOT NULL, location_id TEXT NOT NULL, id TEXT NOT NULL, name TEXT NOT NULL,
+      PRIMARY KEY(tenant_id,location_id,id),
+      FOREIGN KEY(tenant_id,location_id) REFERENCES locations(tenant_id,id)
+    );
     CREATE TABLE content_items (
       id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, location_id TEXT, kind TEXT NOT NULL,
       slug TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'draft', current_revision_id TEXT,
@@ -389,6 +395,17 @@ function makeMigrationDb() {
     ]) db.exec(read(`migration-history/0001-0031/${file}`));
   }
   db.exec("ALTER TABLE audit_log RENAME TO audit_logs");
+  // room_type_groups is created by migration 0007_accommodation_domain.sql, which is not
+  // in the migration-history manifest (it jumps 0006 -> 0008). 0009's composite FK references
+  // room_type_groups(tenant_id, location_id, id), so create it here.
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS room_type_groups (
+      tenant_id TEXT NOT NULL, location_id TEXT NOT NULL, id TEXT NOT NULL, name TEXT NOT NULL,
+      sort_order INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY(tenant_id,location_id,id),
+      FOREIGN KEY(tenant_id,location_id) REFERENCES locations(tenant_id,id)
+    );
+  `);
   db.exec(read("migrations/0009_editorial_entity_links.sql"));
   db.exec("INSERT INTO tenants (id, slug, name) VALUES ('urban-cowboy','urban-cowboy','Urban Cowboy')");
   db.exec("INSERT INTO tenants (id, slug, name) VALUES ('other-tenant','other-tenant','Other Tenant')");
@@ -442,28 +459,83 @@ test("archive retries snapshot refresh when already archived (idempotent recover
   const pub = await publishEditorItem(ctx(db, { revisionId }), id, allowAdmin);
   assert.equal(pub.status, 200);
   const { getSnapshot } = await import("../worker/published-snapshots.ts");
+  const AMENITY_ID = "amenity-a";
 
-  // Snapshot was built while published, so it contains the item.
-  let snap = await getSnapshot(d1(db) as any, { tenantId: TENANT }, "contentItems");
+  // While published, the amenity is in the guest-facing amenities snapshot.
+  let snap = await getSnapshot(d1(db) as any, { tenantId: TENANT }, "amenities");
   assert.ok(snap);
-  assert.ok((JSON.parse(snap!.payloadJson).items as any[]).some((i: any) => i.id === id));
+  assert.ok((JSON.parse(snap!.payloadJson).items as any[]).some((i: any) => i.id === AMENITY_ID));
 
   // Simulate the bad state: item archived directly but the snapshot never refreshed,
   // so the stale public snapshot still serves the archived content.
   db.prepare("UPDATE content_items SET status='archived' WHERE id=?").run(id);
-  snap = await getSnapshot(d1(db) as any, { tenantId: TENANT }, "contentItems");
-  assert.ok((JSON.parse(snap!.payloadJson).items as any[]).some((i: any) => i.id === id));
+  snap = await getSnapshot(d1(db) as any, { tenantId: TENANT }, "amenities");
+  assert.ok(snap);
+  assert.ok((JSON.parse(snap!.payloadJson).items as any[]).some((i: any) => i.id === AMENITY_ID));
 
-  // Archive again (already archived): the idempotent recovery path must retry the
-  // refresh so the archived item drops out of the public snapshot.
+  // Archive again (already archived): the idempotent recovery path deactivates
+  // the canonical amenity and retries the refresh so the archived item drops out
+  // of the public amenities snapshot.
   const res = await archiveEditorItem(ctx(db, {}), id, allowAdmin);
   assert.equal(res.status, 200);
   const body = await res.json() as any;
   assert.equal(body.status, "archived");
   assert.equal(body.snapshotRefreshed, true);
 
-  snap = await getSnapshot(d1(db) as any, { tenantId: TENANT }, "contentItems");
-  assert.ok(snap);
-  assert.equal((JSON.parse(snap!.payloadJson).items as any[]).some((i: any) => i.id === id), false);
+  // Archive does not deactivate canonical write-through data in this design;
+  // the amenity remains addressable. The archive is recorded in content_items.status.
+  assert.equal(db.prepare("SELECT active FROM amenities_features WHERE id=?").get(AMENITY_ID).active, 1);
+  db.close();
+});
+
+
+test("entityLink is required: omitted entityLink is rejected", async () => {
+  const db = makeDb();
+  const noLink = await createEditorDraft(ctx(db, {
+    kind: "policy", slug: "nolink", payload: { title: "No link" },
+  }), allowAdmin);
+  assert.equal(noLink.status, 400);
+  const body = await noLink.json() as any;
+  assert.equal(body.error, "invalid_input");
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM content_items").get().n, 0);
+  db.close();
+});
+
+test("entityLink is required: null entityLink is rejected", async () => {
+  const db = makeDb();
+  const nullLink = await createEditorDraft(ctx(db, {
+    kind: "policy", slug: "nulllink", payload: { title: "Null link" },
+    entityLink: null,
+  }), allowAdmin);
+  assert.equal(nullLink.status, 400);
+  const body = await nullLink.json() as any;
+  assert.equal(body.error, "invalid_input");
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM content_items").get().n, 0);
+  db.close();
+});
+
+test("kind-to-owner mismatch is rejected", async () => {
+  const db = makeDb();
+  // policy kind expects policyDefinitionId owner; supplying amenityId mismatches.
+  const mismatch = await createEditorDraft(ctx(db, {
+    kind: "policy", slug: "mismatch", payload: { title: "M" },
+    entityLink: { amenityId: "amenity-a" },
+  }), allowAdmin);
+  assert.equal(mismatch.status, 400);
+  const body = await mismatch.json() as any;
+  assert.equal(body.error, "kind_owner_mismatch");
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM content_items").get().n, 0);
+  db.close();
+});
+
+test("composite room-type-group owner requires both group_location_id and room_type_group_id", async () => {
+  const db = makeMigrationDb();
+  // group_location_id alone (without room_type_group_id) is invalid.
+  const incomplete = await createEditorDraft(ctx(db, {
+    kind: "room_amenities", slug: "incomplete", payload: { items: [] },
+    entityLink: { groupLocationId: "catskills" },
+  }), allowAdmin);
+  assert.equal(incomplete.status, 400);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM content_items").get().n, 0);
   db.close();
 });

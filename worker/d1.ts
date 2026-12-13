@@ -684,7 +684,6 @@ export async function linkContentItemToEntity(
     roomTypeGroupId?: string | null;
     amenityId?: string | null;
     policyDefinitionId?: string | null;
-    activityId?: string | null;
     rateId?: string | null;
     extraId?: string | null;
     outletId?: string | null;
@@ -698,17 +697,17 @@ export async function linkContentItemToEntity(
 ): Promise<EditorialEntityLinkRow> {
   const {
     groupLocationId, locationId, buildingId, roomTypeId, roomTypeGroupId,
-    amenityId, policyDefinitionId, activityId, rateId, extraId, outletId,
+    amenityId, policyDefinitionId, rateId, extraId, outletId,
     eventId, upgradeId, iconId, rateThemeId, settingId, copyId,
   } = link;
   await db.prepare(
     `INSERT INTO editorial_entity_links
        (tenant_id, content_item_id, kind, group_location_id, location_id,
         building_id, room_type_id, room_type_group_id, amenity_id,
-        policy_definition_id, activity_id, rate_id, extra_id, outlet_id,
+        policy_definition_id, rate_id, extra_id, outlet_id,
         event_id, upgrade_id, icon_id, rate_theme_id, setting_id, copy_id)
      VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14,
-             ?15, ?16, ?17, ?18, ?19, ?20)
+             ?15, ?16, ?17, ?18, ?19)
      ON CONFLICT (tenant_id, content_item_id) DO UPDATE SET
         kind = excluded.kind,
         group_location_id = excluded.group_location_id,
@@ -718,7 +717,6 @@ export async function linkContentItemToEntity(
         room_type_group_id = excluded.room_type_group_id,
         amenity_id = excluded.amenity_id,
         policy_definition_id = excluded.policy_definition_id,
-        activity_id = excluded.activity_id,
         rate_id = excluded.rate_id,
         extra_id = excluded.extra_id,
         outlet_id = excluded.outlet_id,
@@ -733,7 +731,7 @@ export async function linkContentItemToEntity(
     tenantId, contentItemId, kind,
     groupLocationId ?? null, locationId ?? null, buildingId ?? null,
     roomTypeId ?? null, roomTypeGroupId ?? null, amenityId ?? null,
-    policyDefinitionId ?? null, activityId ?? null, rateId ?? null,
+    policyDefinitionId ?? null, rateId ?? null,
     extraId ?? null, outletId ?? null, eventId ?? null, upgradeId ?? null,
     iconId ?? null, rateThemeId ?? null, settingId ?? null, copyId ?? null,
   ).run();
@@ -762,7 +760,7 @@ export async function getEntityLink(
   const row = await db.prepare(
     `SELECT tenant_id, content_item_id, kind, group_location_id, location_id,
             building_id, room_type_id, room_type_group_id, amenity_id,
-            policy_definition_id, activity_id, rate_id, extra_id, outlet_id,
+            policy_definition_id, rate_id, extra_id, outlet_id,
             event_id, upgrade_id, icon_id, rate_theme_id, setting_id, copy_id,
             updated_at
        FROM editorial_entity_links
@@ -781,7 +779,7 @@ export function listEntityLinks(
   const columns =
     "tenant_id, content_item_id, kind, group_location_id, location_id, " +
     "building_id, room_type_id, room_type_group_id, amenity_id, " +
-    "policy_definition_id, activity_id, rate_id, extra_id, outlet_id, " +
+    "policy_definition_id, rate_id, extra_id, outlet_id, " +
     "event_id, upgrade_id, icon_id, rate_theme_id, setting_id, copy_id, " +
     "updated_at";
   const sql = kind

@@ -37,14 +37,39 @@ import {
 import { gallerySnapshotCollections, galleryWriteThrough } from "./gallery-publication.ts";
 import { getEntityLink, linkContentItemToEntity, unlinkContentItemEntity } from "./d1.ts";
 
-type OwnerRef = { table: string; idColumn: string; tenantColumn: string; value: string };
-/** Resolve the single concrete owner from a validated link input. */
+type OwnerRef = {
+  table: string;
+  idColumn: string;
+  tenantColumn: string;
+  value: string;
+  // Composite room-type-group owner: room_type_groups is keyed by
+  // (tenant_id, location_id, id), so the group owner also carries location_id.
+  locationColumn?: string;
+  locationValue?: string;
+};
+/** Resolve the single concrete owner unit from a validated link input. */
 function ownerRef(link: EditorialEntityLinkInput): OwnerRef | null {
+  // Composite room-type-group owner: room_type_groups is keyed by
+  // (tenant_id, location_id, id). Both group_location_id and room_type_group_id
+  // must be present together.
+  if (link.roomTypeGroupId) {
+    if (!link.groupLocationId) return null;
+    return {
+      table: "room_type_groups",
+      idColumn: "id",
+      tenantColumn: "tenant_id",
+      value: link.roomTypeGroupId,
+      locationColumn: "location_id",
+      locationValue: link.groupLocationId,
+    };
+  }
+  // group_location_id without room_type_group_id is not a valid owner.
+  if (link.groupLocationId) return null;
+
   const entries: Array<[keyof EditorialEntityLinkInput, string, string]> = [
     ["locationId", "locations", "id"],
     ["buildingId", "buildings", "id"],
     ["roomTypeId", "room_types", "id"],
-    ["roomTypeGroupId", "room_type_groups", "id"],
     ["amenityId", "amenities_features", "id"],
     ["policyDefinitionId", "policies", "id"],
     ["rateId", "rates", "id"],
@@ -61,9 +86,6 @@ function ownerRef(link: EditorialEntityLinkInput): OwnerRef | null {
     const value = link[key];
     if (value) return { table, idColumn, tenantColumn: "tenant_id", value: value as string };
   }
-  // group_location_id and activity_id have no tenant-scoped owner table in the
-  // active schema (no FK in 0009), so they cannot be validated and are rejected.
-  if (link.groupLocationId || link.activityId) return null;
   return null;
 }
 
@@ -73,6 +95,12 @@ async function assertOwnerInTenant(
 ): Promise<string | null> {
   const ref = ownerRef(link);
   if (!ref) return "invalid_entity_owner";
+  if (ref.locationColumn) {
+    const row = await db.prepare(
+      `SELECT 1 AS ok FROM ${ref.table} WHERE ${ref.idColumn} = ?1 AND ${ref.locationColumn} = ?2 AND ${ref.tenantColumn} = ?3`,
+    ).bind(ref.value, ref.locationValue, tenantId).first();
+    return row ? null : "entity_owner_not_found";
+  }
   const row = await db.prepare(
     `SELECT 1 AS ok FROM ${ref.table} WHERE ${ref.idColumn} = ?1 AND ${ref.tenantColumn} = ?2`,
   ).bind(ref.value, tenantId).first();
@@ -389,10 +417,10 @@ export async function createEditorDraft(
         `INSERT INTO editorial_entity_links
            (tenant_id, content_item_id, kind, group_location_id, location_id,
             building_id, room_type_id, room_type_group_id, amenity_id,
-            policy_definition_id, activity_id, rate_id, extra_id, outlet_id,
+            policy_definition_id, rate_id, extra_id, outlet_id,
             event_id, upgrade_id, icon_id, rate_theme_id, setting_id, copy_id)
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14,
-                 ?15, ?16, ?17, ?18, ?19, ?20)`,
+                 ?15, ?16, ?17, ?18, ?19)`,
       ).bind(
         principal.tenantId, id, input.kind,
         input.entityLink.groupLocationId ?? null,
@@ -402,7 +430,6 @@ export async function createEditorDraft(
         input.entityLink.roomTypeGroupId ?? null,
         input.entityLink.amenityId ?? null,
         input.entityLink.policyDefinitionId ?? null,
-        input.entityLink.activityId ?? null,
         input.entityLink.rateId ?? null,
         input.entityLink.extraId ?? null,
         input.entityLink.outletId ?? null,
@@ -693,9 +720,7 @@ export async function archiveEditorItem(
     // Another request already archived it: recover idempotently by refreshing
     // snapshots so a stale public snapshot cannot keep serving archived content.
     const refreshed = await refreshPublishedSnapshot(db, ctx.env, principal.tenantId, item.location_id);
-    const amenityRefreshed = await refreshAmenitySnapshots(
-      db, principal.tenantId, snapshotsFor(item.kind),
-    );
+    const amenityRefreshed = await refreshAmenitySnapshots(db, principal.tenantId, snapshotsFor(item.kind));
     return json({
       id, status: "archived",
       snapshotRefreshed: refreshed, amenitySnapshotsRefreshed: amenityRefreshed,
@@ -706,9 +731,7 @@ export async function archiveEditorItem(
   ).bind(crypto.randomUUID(), principal.tenantId, actor, id, JSON.stringify({ kind: item.kind, slug: item.slug, fromStatus: item.status }));
   // A previously-published item must drop out of public snapshots when archived.
   const refreshed = await refreshPublishedSnapshot(db, ctx.env, principal.tenantId, item.location_id);
-  const amenityRefreshed = await refreshAmenitySnapshots(
-    db, principal.tenantId, snapshotsFor(item.kind),
-  );
+  const amenityRefreshed = await refreshAmenitySnapshots(db, principal.tenantId, snapshotsFor(item.kind));
   return json({
     id, status: "archived",
     snapshotRefreshed: refreshed, amenitySnapshotsRefreshed: amenityRefreshed,

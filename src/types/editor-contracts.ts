@@ -103,7 +103,6 @@ export const editorialEntityLinkSchema = z.object({
   roomTypeGroupId: z.string().nullable().optional(),
   amenityId: z.string().nullable().optional(),
   policyDefinitionId: z.string().nullable().optional(),
-  activityId: z.string().nullable().optional(),
   rateId: z.string().nullable().optional(),
   extraId: z.string().nullable().optional(),
   outletId: z.string().nullable().optional(),
