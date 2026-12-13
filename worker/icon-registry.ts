@@ -103,6 +103,20 @@ export async function checkIconDuplicates(db: D1Database, tenant: string, name: 
   return { matches, hash, normalizedHash, viewBox: valid.viewBox };
 }
 
+const statusOptions = new Set(["active", "inactive", "archived", "all"]);
+
+function validateStatus(s: string): string | null {
+  const trimmed = s.trim().toLowerCase();
+  if (statusOptions.has(trimmed)) return trimmed;
+  return null;
+}
+
+function validateCategory(c: string): string | null {
+  const trimmed = c.trim();
+  if (trimmed.length >= 1 && trimmed.length <= 100) return trimmed;
+  return null;
+}
+
 export async function listIcons(ctx: IconCtx, auth: IconAuth = authorizePortfolioFilteredRequest): Promise<Response> {
   const principal = await authorized(ctx, auth, "viewer");
   if (principal instanceof Response) return principal;
@@ -111,18 +125,90 @@ export async function listIcons(ctx: IconCtx, auth: IconAuth = authorizePortfoli
   const location = requestedProperty(ctx.request);
   if (location instanceof Response) return location;
   if (location && !await ownedLocations(db, principal.tenantId, [location])) return json({ error: "invalid_location" }, 400);
-  const rows = await db.prepare(`SELECT id,name,slug,category,svg_hash,view_box,linked_ids,is_global,status,updated_at FROM icons i
-     WHERE i.tenant_id=?1 AND i.status='active' AND (?2 IS NULL OR i.is_global=1 OR
-       EXISTS(SELECT 1 FROM icon_locations il WHERE il.tenant_id=i.tenant_id AND il.icon_id=i.id AND il.location_id=?2))
-     ORDER BY i.category,i.name`).bind(principal.tenantId, location).all();
+
+  const url = new URL(ctx.request.url);
+  const catParam = url.searchParams.get("category");
+  const statusParam = url.searchParams.get("status");
+
+  let categoryFilter: string | null = null;
+  if (catParam !== null) {
+    const validated = validateCategory(catParam);
+    if (!validated) return json({ error: "invalid_category" }, 400);
+    categoryFilter = validated;
+  }
+
+  // Omitted status keeps the guest-safe active-only behavior; admins can opt
+  // into inactive/archived or all explicitly.
+  let statusFilter = "active";
+  if (statusParam !== null) {
+    const validated = validateStatus(statusParam);
+    if (!validated) return json({ error: "invalid_status" }, 400);
+    statusFilter = validated;
+  }
+
+  // Fetch distinct categories for the facet: across ALL icons for the tenant within the same location scope,
+  // ignoring category/status filters (facet list for the picker).
+  let catsSql = `SELECT DISTINCT i.category FROM icons i WHERE i.tenant_id=?1`;
+  const catsBinds: any[] = [principal.tenantId];
+  if (location) {
+    catsSql += ` AND (i.is_global=1 OR EXISTS(SELECT 1 FROM icon_locations il WHERE il.tenant_id=i.tenant_id AND il.icon_id=i.id AND il.location_id=?2))`;
+    catsBinds.push(location);
+  }
+  const catsRows = await db.prepare(catsSql).bind(...catsBinds).all();
+  const categories: string[] = ((catsRows.results ?? [])
+    .map((r: any) => r.category)
+    .filter(Boolean)
+    .sort()) as string[];
+
+  // Build the main icons query using parameterized ? placeholders
+  let sql = `SELECT id,name,slug,category,svg_hash,view_box,linked_ids,is_global,status,updated_at FROM icons i WHERE i.tenant_id=?1`;
+  const binds: any[] = [principal.tenantId];
+  let bindIdx = 2;
+
+  // Apply category filter (exact match, parameterized)
+  if (categoryFilter) {
+    sql += ` AND i.category=?${bindIdx}`;
+    binds.push(categoryFilter);
+    bindIdx++;
+  }
+
+  // Apply status filter (hardcoded values, no placeholder needed)
+  if (statusFilter === "all") {
+    // "all": no status filter, show all statuses
+  } else if (statusFilter === "active") {
+    sql += ` AND i.status='active'`;
+  } else if (statusFilter === "inactive") {
+    sql += ` AND i.status='inactive'`;
+  } else if (statusFilter === "archived") {
+    sql += ` AND i.status='archived'`;
+  }
+
+  // Apply location filter (preserving original logic with ? placeholders)
+  if (location) {
+    sql += ` AND (?${bindIdx} IS NULL OR i.is_global=1 OR EXISTS(SELECT 1 FROM icon_locations il WHERE il.tenant_id=i.tenant_id AND il.icon_id=i.id AND il.location_id=?${bindIdx}))`;
+    binds.push(location);
+    bindIdx++;
+  }
+
+  sql += ` ORDER BY i.category,i.name`;
+
+  const rows = await db.prepare(sql).bind(...binds).all();
+
   const assignments = await db.prepare("SELECT icon_id,location_id FROM icon_locations WHERE tenant_id=?1 ORDER BY location_id")
     .bind(principal.tenantId).all();
   const byIcon = new Map<string,string[]>();
-  for (const row of assignments.results??[]) {
-    const id=String(row.icon_id), list=byIcon.get(id)??[];
-    list.push(String(row.location_id));byIcon.set(id,list);
+  for (const row of assignments.results ?? []) {
+    const id = String(row.icon_id), list = byIcon.get(id) ?? [];
+    list.push(String(row.location_id));
+    byIcon.set(id, list);
   }
-  return json({ items: (rows.results ?? []).map((row: any) => ({...row, linked_ids: JSON.parse(row.linked_ids), locationIds:byIcon.get(String(row.id))??[] })) });
+  const iconItems = (rows.results ?? []).map((row: any) => ({
+    ...row,
+    linked_ids: JSON.parse(row.linked_ids),
+    locationIds: byIcon.get(String(row.id)) ?? [],
+  }));
+
+  return json({ items: iconItems, categories });
 }
 
 export async function iconDuplicatePreview(ctx: IconCtx, auth: IconAuth = authorizePortfolioRequest): Promise<Response> {
@@ -350,6 +436,46 @@ export async function updateIconScope(ctx: IconCtx, iconId: string, auth: IconAu
   catch(error) { if (isScopeConflict(error)) return json({error:"icon_used_by_other_locations"},409); throw error; }
   const snapshotRefreshed = await refreshAmenitySnapshots(db,principal.tenantId,["amenities","roomAmenities"]);
   return json({id:iconId,...input,snapshotRefreshed});
+}
+
+const statusUpdateSchema = z.object({ status: z.enum(["active", "inactive", "archived"]) }).strict();
+
+export async function setIconStatus(ctx: IconCtx, iconId: string, auth: IconAuth = authorizePortfolioRequest): Promise<Response> {
+  const principal = await authorized(ctx, auth, "admin");
+  if (principal instanceof Response) return principal;
+  const db = ctx.env.DB;
+  if (!db) return json({error:"D1 not configured"},503);
+
+  let raw: unknown;
+  try { raw = await ctx.request.json(); } catch { return json({error:"invalid_json"},400); }
+  const result = statusUpdateSchema.safeParse(raw);
+  if (!result.success) return json({error:"invalid_status"},400);
+  const { status } = result.data;
+
+  // Check icon exists in tenant
+  const icon = await db.prepare("SELECT id, status, linked_ids FROM icons WHERE tenant_id=?1 AND id=?2")
+    .bind(principal.tenantId, iconId).first() as any;
+  if (!icon) return json({error:"not_found"},404);
+
+  // If status !== "active" and icon has links, reject with 409
+  if (status !== "active") {
+    const linkRows = await db.prepare("SELECT COUNT(*) AS cnt FROM icon_links WHERE tenant_id=?1 AND icon_id=?2")
+      .bind(principal.tenantId, iconId).first() as any;
+    const cnt = linkRows?.cnt ?? 0;
+    const linkedIds = JSON.parse(icon.linked_ids ?? "{}");
+    const hasLinksFromCache = linkedIds && Object.keys(linkedIds).length > 0;
+    const hasLinks = cnt > 0 || hasLinksFromCache;
+    if (hasLinks) return json({error:"icon_linked_to_features"},409);
+  }
+
+  // Update status + updated_at in one D1 statement
+  await db.prepare("UPDATE icons SET status=?1,updated_at=datetime('now') WHERE tenant_id=?2 AND id=?3")
+    .bind(status,principal.tenantId,iconId).run();
+
+  // Refresh amenity snapshots
+  const snapshotRefreshed = await refreshAmenitySnapshots(db,principal.tenantId,["amenities","roomAmenities"]);
+
+  return json({id: iconId, status, snapshotRefreshed});
 }
 
 const createFeatureSchema = z.object({
