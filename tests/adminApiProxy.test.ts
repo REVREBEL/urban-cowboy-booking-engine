@@ -32,6 +32,8 @@ test("proxy allows dashboard API families and rejects local, guest and traversal
     "/api/d1/add-ons",
     "/api/analytics/summary",
     "/api/recovery",
+    "/api/engine-options/flags",
+    "/api/admin/engine-options",
   ]) {
     assert.equal(isAllowedDashboardApiPath(path), true, path);
   }
@@ -39,6 +41,9 @@ test("proxy allows dashboard API families and rejects local, guest and traversal
     "/api/auth/session",
     "/api/health",
     "/api/mews/configuration",
+    "/api/engine-options",
+    "/api/engine-options/unknown",
+    "/api/engine-options/flags/extra",
     "/api/admin/../auth/session",
     "/api/admin/%2e%2e/auth/session",
     "/api/admin/%2Fauth/session",
