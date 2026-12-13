@@ -78,7 +78,10 @@ const GALLERY_PARK_OFFSET = 1_000_000;
 
 export function RoomPhotosPanel({ api }: { api: DashboardApi }) {
   const loadRooms = useCallback(() => api.getAdminRooms<Room>(), [api]);
-  const loadMedia = useCallback(() => api.getAdminMedia<MediaItem>(), [api]);
+  const loadMedia = useCallback(
+    () => api.getAdminMedia<MediaItem>({ kind: "image", status: "active", limit: 100 }),
+    [api],
+  );
   const rooms = useDashboardResource(loadRooms);
   const media = useDashboardResource(loadMedia);
   const [roomId, setRoomId] = useState("");
@@ -108,7 +111,7 @@ export function RoomPhotosPanel({ api }: { api: DashboardApi }) {
           </select>
         </label>
         <Pill variant="outline" colorScheme="lake-forest" size="small" textCase="title">
-          Squarespace URL registry
+          Webflow source URL registry
         </Pill>
       </div>
 

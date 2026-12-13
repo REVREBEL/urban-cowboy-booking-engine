@@ -13,12 +13,14 @@ export type DashboardModule = "events" | "add-ons" | "offers" | "upgrades";
 export class DashboardApiError extends Error {
   readonly status: number;
   readonly code: string | null;
+  readonly data: any;
 
-  constructor(message: string, status: number, code: string | null = null) {
+  constructor(message: string, status: number, code: string | null = null, data: any = null) {
     super(message);
     this.name = "DashboardApiError";
     this.status = status;
     this.code = code;
+    this.data = data;
   }
 }
 
@@ -99,7 +101,18 @@ export interface DashboardApi {
   publishRoomHotspots<T>(roomId: string, input: unknown): Promise<T>;
   rollbackRoomHotspots<T>(roomId: string, input: unknown): Promise<T>;
   /** COW-84 image catalog for linking room gallery photos. */
-  getAdminMedia<T>(): Promise<T[]>;
+  getAdminMedia<T>(params?: Record<string, string | number | undefined>): Promise<T[]>;
+  getAdminMediaPage<T>(params?: Record<string, string | number | undefined>): Promise<{
+    items: T[];
+    nextCursor: string | null;
+    hasMore: boolean;
+  }>;
+  getAdminMediaItem<T>(mediaId: string): Promise<T>;
+  createAdminMedia<T>(input: unknown): Promise<T>;
+  replaceAdminMediaVersion<T>(mediaId: string, input: unknown): Promise<T>;
+  setAdminMediaPlacement<T>(mediaId: string, input: unknown): Promise<T>;
+  retireAdminMedia<T>(mediaId: string, input?: unknown): Promise<T>;
+  linkAdminMediaAlias<T>(mediaId: string, input: unknown): Promise<T>;
   /** COW-73 amenity admin reads and the shared COW-38 editor writes. */
   getAdminAmenities<T>(): Promise<T[]>;
   getRoomAmenities<T>(roomId: string): Promise<T>;
@@ -112,9 +125,11 @@ export interface DashboardApi {
 function errorFrom(status: number, text: string): DashboardApiError {
   let code: string | null = null;
   let message = `Request failed with ${status}`;
+  let data: any = null;
   try {
     const body: unknown = JSON.parse(text);
     if (body && typeof body === "object") {
+      data = body;
       const record = body as { error?: unknown; message?: unknown };
       if (typeof record.error === "string") code = record.error;
       if (typeof record.message === "string") message = record.message;
@@ -123,7 +138,7 @@ function errorFrom(status: number, text: string): DashboardApiError {
   } catch {
     if (text.trim()) message = text.trim().slice(0, 300);
   }
-  return new DashboardApiError(message, status, code);
+  return new DashboardApiError(message, status, code, data);
 }
 
 export function createDashboardApi(options: DashboardApiOptions = {}): DashboardApi {
@@ -291,9 +306,42 @@ export function createDashboardApi(options: DashboardApiOptions = {}): Dashboard
     async rollbackRoomHotspots<T>(roomId: string, input: unknown): Promise<T> {
       return post<T>(`/api/admin/rooms/${encodeURIComponent(roomId)}/hotspots/rollback`, input);
     },
-    async getAdminMedia<T>(): Promise<T[]> {
-      const data = await get<{ items?: T[] }>("/api/admin/media");
+    async getAdminMedia<T>(params?: Record<string, string | number | undefined>): Promise<T[]> {
+      const data = await get<{ items?: T[] }>("/api/admin/media", params);
       return data.items ?? [];
+    },
+    async getAdminMediaPage<T>(params?: Record<string, string | number | undefined>): Promise<{
+      items: T[];
+      nextCursor: string | null;
+      hasMore: boolean;
+    }> {
+      const data = await get<{ items?: T[]; nextCursor?: string | null; hasMore?: boolean }>(
+        "/api/admin/media",
+        params,
+      );
+      return {
+        items: data.items ?? [],
+        nextCursor: data.nextCursor ?? null,
+        hasMore: data.hasMore === true,
+      };
+    },
+    async getAdminMediaItem<T>(mediaId: string): Promise<T> {
+      return get<T>(`/api/admin/media/${encodeURIComponent(mediaId)}`);
+    },
+    async createAdminMedia<T>(input: unknown): Promise<T> {
+      return post<T>("/api/admin/media", input);
+    },
+    async replaceAdminMediaVersion<T>(mediaId: string, input: unknown): Promise<T> {
+      return post<T>(`/api/admin/media/${encodeURIComponent(mediaId)}/replace`, input);
+    },
+    async setAdminMediaPlacement<T>(mediaId: string, input: unknown): Promise<T> {
+      return post<T>(`/api/admin/media/${encodeURIComponent(mediaId)}/placements`, input);
+    },
+    async retireAdminMedia<T>(mediaId: string, input: unknown = {}): Promise<T> {
+      return post<T>(`/api/admin/media/${encodeURIComponent(mediaId)}/retire`, input);
+    },
+    async linkAdminMediaAlias<T>(mediaId: string, input: unknown): Promise<T> {
+      return post<T>(`/api/admin/media/${encodeURIComponent(mediaId)}/aliases`, input);
     },
     async getAdminAmenities<T>(): Promise<T[]> {
       const data = await get<{ items?: T[] }>("/api/admin/amenities");

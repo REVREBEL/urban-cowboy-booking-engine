@@ -12,7 +12,7 @@ const api = read("src/dashboard/api.ts");
 
 test("panel loads rooms, media catalog and gallery through the centralized client", () => {
   assert.match(panel, /api\.getAdminRooms<Room>\(\)/);
-  assert.match(panel, /api\.getAdminMedia<MediaItem>\(\)/);
+  assert.match(panel, /api\.getAdminMedia<MediaItem>\(\{ kind: "image", status: "active", limit: 100 \}\)/);
   assert.match(panel, /api\.getRoomGallery<GalleryResponse>\(roomId\)/);
   assert.match(panel, /useDashboardResource\(loadRooms\)/);
   assert.match(panel, /useDashboardResource\(loadMedia\)/);
@@ -43,7 +43,7 @@ test("previews fall back cleanly and source URLs come from the registry", () => 
   assert.match(panel, /onError=\{\(\) => setFailedImages/);
   assert.match(panel, /Image unavailable/);
   assert.match(panel, /No preview URL in the registry/);
-  assert.match(panel, /Squarespace URL registry/);
+  assert.match(panel, /Webflow source URL registry/);
 });
 
 test("reorder, exclusion, unlink, metadata and linking are accessible", () => {
@@ -76,7 +76,8 @@ test("panel is wired into the rooms dashboard route behind the session gate", ()
 test("admin client declares tenant-independent gallery helpers", () => {
   assert.match(api, /getAdminRooms<T>\(\): Promise<T\[\]>/);
   assert.match(api, /getRoomGallery<T>\(roomId: string\): Promise<T>/);
-  assert.match(api, /getAdminMedia<T>\(\): Promise<T\[\]>/);
+  assert.match(api, /getAdminMedia<T>\(params\?: Record<string, string \| number \| undefined>\): Promise<T\[\]>/);
+  assert.match(api, /getAdminMediaPage<T>\(/);
   assert.match(api, /encodeURIComponent\(roomId\)/);
   assert.match(api, /\/api\/admin\/media/);
 });

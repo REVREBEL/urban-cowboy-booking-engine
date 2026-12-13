@@ -57,6 +57,26 @@ test("post sends JSON with Access cookies and surfaces typed errors", async () =
   await assert.rejects(() => api.post("/etc/passwd", {}), /must start with \/api\//);
 });
 
+test("media catalog page helper preserves the cursor contract and query parameters", async () => {
+  const calls: Call[] = [];
+  const api = client(calls, () => new Response(
+    JSON.stringify({
+      items: [{ id: "asset-1" }],
+      nextCursor: "asset-1",
+      hasMore: true,
+    }),
+    { status: 200, headers: { "content-type": "application/json" } },
+  ));
+
+  const page = await api.getAdminMediaPage<{ id: string }>({ kind: "image", limit: 1 });
+  assert.deepEqual(page, {
+    items: [{ id: "asset-1" }],
+    nextCursor: "asset-1",
+    hasMore: true,
+  });
+  assert.equal(calls[0].url, "/api/admin/media?kind=image&limit=1");
+});
+
 test("get rejects non-API paths", async () => {
   const api = client([]);
   await assert.rejects(() => api.get("/etc/passwd"), /must start with \/api\//);

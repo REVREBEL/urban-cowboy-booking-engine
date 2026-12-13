@@ -69,8 +69,7 @@ const base = {
   version: 1,
   revisionId: "rev-create",
   file: {
-    cloudinaryPublicId: "urban-cowboy/room-1",
-    cloudinaryVersion: "v1",
+    sourceUrl: "https://cdn.prod.website-files.com/urban-cowboy/room-1-v1.jpg",
     sha256: "hash-1",
     byteSize: 1024,
     mimeType: "image/png",
@@ -128,9 +127,7 @@ test("create, link and replace preserve media_id, aliases, placements and metada
       actor: "editor@example.com",
       note: "Reuploaded crop",
       file: {
-        // Cloudinary keeps public_id stable across uploads and advances version.
-        cloudinaryPublicId: "urban-cowboy/room-1",
-        cloudinaryVersion: "v2",
+        sourceUrl: "https://cdn.prod.website-files.com/urban-cowboy/room-1-v2.jpg",
         sha256: "hash-2",
         byteSize: 2048,
         mimeType: "image/png",
@@ -146,8 +143,12 @@ test("create, link and replace preserve media_id, aliases, placements and metada
     assert.equal(after?.caption, "Catskills suite");
     assert.deepEqual(after?.tags, ["room", "suite"]);
     assert.equal(after?.attribution, "Photographer");
-    assert.equal(after?.cloudinaryPublicId, "urban-cowboy/room-1");
-    assert.equal(after?.cloudinaryVersion, "v2");
+    assert.equal(after?.cloudinaryPublicId, null);
+    assert.equal(after?.cloudinaryVersion, null);
+    assert.equal(
+      db.prepare("SELECT squarespace_url FROM media_versions WHERE id = 'photo-1:v2'").get().squarespace_url,
+      "https://cdn.prod.website-files.com/urban-cowboy/room-1-v2.jpg",
+    );
     assert.equal(after?.sha256, "hash-2");
 
     assert.equal(db.prepare("SELECT COUNT(*) AS n FROM media_aliases WHERE media_asset_id = 'photo-1'").get().n, 1);
@@ -250,6 +251,7 @@ test("validation runs before writes and a failed batch leaves no partial mutatio
       () => replaceMediaVersion(failing, {
         tenantId: TENANT, mediaId: "photo-1", versionId: "photo-1:v2",
         version: 2, revisionId: "rev-failed-replace",
+        file: { sourceUrl: "https://cdn.prod.website-files.com/urban-cowboy/failed-replace.jpg" },
       }),
       /simulated batch failure/,
     );
