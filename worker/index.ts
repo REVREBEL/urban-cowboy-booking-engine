@@ -41,7 +41,7 @@ import { adminSiteSettingsRead, siteSettingsRead } from "./property-settings.ts"
 import { listAppSettings, saveAppSetting } from "./app-settings.ts";
 import { engineOptionFlagsResponse, listEngineOptions, rateCardsRouteDecision, rateCardsRuntimeState, saveEngineOption } from "./engine-options.ts";
 import { createIcon, iconDuplicatePreview, listIcons, serveIcon,
-  createAmenityFeature, setFeatureIcon, updateFeatureScope, updateIconScope } from "./icon-registry.ts";
+  createAmenityFeature, setFeatureIcon, setIconStatus, updateFeatureScope, updateIconScope } from "./icon-registry.ts";
 import { dashboardPageRequest, isAdminPageRoute } from "./admin-pages.ts";
 import {
   createEditorDraft,
@@ -168,6 +168,11 @@ async function handleRequest(request: Request, env: Env, ctx: ExecutionContext):
     if (url.pathname.match(/^\/api\/admin\/icons\/check\/?$/)) {
       if (request.method !== "POST") return json({error:"not_found"},404);
       return iconDuplicatePreview({request,env});
+    }
+    const editIconStatus = url.pathname.match(/^\/api\/admin\/icons\/([0-9a-f-]+)\/status\/?$/i);
+    if (editIconStatus) {
+      if (request.method !== "PATCH") return json({error:"not_found"},404);
+      return setIconStatus({request,env},editIconStatus[1]);
     }
     if (url.pathname.match(/^\/api\/admin\/icons\/?$/)) {
       if (request.method === "GET") return listIcons({request,env});

@@ -1,5 +1,5 @@
 /** Shared SVG upload / reuse UI with explicit duplicate confirmation. */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { DashboardApi } from "./api";
 import { ErrorPanel, LoadingPanel } from "./states";
 import { useDashboardResource } from "./useDashboardResource";
@@ -7,10 +7,10 @@ import { useDashboardResource } from "./useDashboardResource";
 type Location = { id: string; name: string; slug: string };
 type Match = { id: string; name: string; slug: string; matchType: string };
 type Icon = {
-  id: string; name: string; slug: string; category: string;
+  id: string; name: string; slug: string; category: string; status?: string;
   is_global: number; locationIds: string[]; linked_ids: Record<string,string[]>;
 };
-type Registry = { items: Icon[] };
+type Registry = { items: Icon[]; categories: string[] };
 type SnapshotResult = { snapshotRefreshed?: boolean };
 function SnapshotRefreshWarning({api, onRecovered}: {api: DashboardApi; onRecovered: ()=>void}) {
   const [retrying,setRetrying]=useState(false);
@@ -162,16 +162,33 @@ export function IconUploadControl({api, feature, onSaved}: {
 }
 
 export function IconRegistryPanel({api}: {api:DashboardApi}) {
+  const [category,setCategory]=useState("");
+  const [statusFilter,setStatusFilter]=useState("active");
   const load=useCallback(()=>Promise.all([
-    api.get<Registry>("/api/admin/icons"),api.get<Defaults>("/api/admin/app-settings"),
-  ]).then(([registry,defaults])=>({registry,defaults})),[api]);
+    api.get<Registry>("/api/admin/icons",{category:category||undefined,status:statusFilter}),
+    api.get<Defaults>("/api/admin/app-settings"),
+  ]).then(([registry,defaults])=>({registry,defaults})),[api,category,statusFilter]);
   const {data,error,loading,reload}=useDashboardResource(load);
+  const reloadRef = useRef(reload);
+  useEffect(()=>{reloadRef.current = reload;},[reload]);
   const [selected,setSelected]=useState<Icon|null>(null);
   const [global,setGlobal]=useState(true);
   const [assigned,setAssigned]=useState<string[]>([]);
   const [status,setStatus]=useState("");
   const [snapshotFailed,setSnapshotFailed]=useState(false);
   const [busy,setBusy]=useState(false);
+  async function changeStatus(icon: Icon) {
+    const next = (icon.status ?? "active") === "active" ? "inactive" : "active";
+    setBusy(true);setStatus("");setSnapshotFailed(false);
+    try {
+      const result=await api.patch<{status:string}&SnapshotResult>(`/api/admin/icons/${encodeURIComponent(icon.id)}/status`,{status:next});
+      setStatus(`${icon.name} is now ${result.status}.`);
+      setSnapshotFailed(result.snapshotRefreshed === false);
+      setSelected(null);
+      reloadRef.current();
+    } catch(e) {setStatus(e instanceof Error?e.message:String(e));}
+    finally {setBusy(false);}
+  }
   if (loading && !data) return <LoadingPanel label="Loading SVG icons"/>;
   if (error) return <ErrorPanel message={error} onRetry={reload}/>;
   return <div className="space-y-5">
@@ -179,16 +196,37 @@ export function IconRegistryPanel({api}: {api:DashboardApi}) {
       <p className="text-sm text-muted-foreground">Shared SVG registry, associations, duplicate review, and location visibility.</p></div>
     <IconUploadControl api={api} onSaved={reload}/>
     <section className="card space-y-3 p-4">
-      <h3 className="font-heading text-lg">Saved icons ({data?.registry.items.length??0})</h3>
+      <div className="flex flex-wrap items-end gap-3">
+        <h3 className="font-heading text-lg">Saved icons ({data?.registry.items.length??0})</h3>
+        <label className="flex flex-col gap-1 text-sm">Category
+          <select className="oc-input" value={category} onChange={event=>{setCategory(event.target.value);setStatus("");}}>
+            <option value="">All categories</option>
+            {(data?.registry.categories??[]).map(value=><option key={value} value={value}>{value}</option>)}
+          </select>
+        </label>
+        <label className="flex flex-col gap-1 text-sm">Status
+          <select className="oc-input" value={statusFilter} onChange={event=>{setStatusFilter(event.target.value);setStatus("");}}>
+            <option value="active">Active</option>
+            <option value="inactive">Inactive</option>
+            <option value="archived">Archived</option>
+            <option value="all">All</option>
+          </select>
+        </label>
+      </div>
       {data?.registry.items.map(icon=><div key={icon.id} className="flex flex-wrap items-center justify-between gap-3 rounded border p-3">
         <div className="flex items-center gap-3">
           <img alt="" src={previewUrl(icon)} className="h-10 w-10 object-contain"/>
           <div><strong className="text-sm">{icon.name}</strong>
-            <p className="text-xs text-muted-foreground">{icon.category} · {icon.is_global?"Global":`${icon.locationIds.length} locations`}</p>
+            <p className="text-xs text-muted-foreground">{icon.category} · {icon.status ?? "active"} · {icon.is_global?"Global":`${icon.locationIds.length} locations`}</p>
             <p className="text-xs text-muted-foreground">{Object.values(icon.linked_ids).reduce((n,list)=>n+list.length,0)} linked records</p>
           </div>
         </div>
-        <button type="button" className="oc-input" onClick={()=>{setSelected(icon);setGlobal(icon.is_global===1);setAssigned([...icon.locationIds]);setStatus("");}}>Edit visibility</button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" className="oc-input" onClick={()=>{setSelected(icon);setGlobal(icon.is_global===1);setAssigned([...icon.locationIds]);setStatus("");}}>Edit visibility</button>
+          <button type="button" className="oc-input" disabled={busy} onClick={()=>void changeStatus(icon)}>
+            {(icon.status ?? "active") === "active" ? "Retire" : "Restore"}
+          </button>
+        </div>
       </div>)}
       {selected && <div className="space-y-3 rounded-md border p-3">
         <h4 className="text-sm font-medium">{selected.name} — visibility</h4>
@@ -198,8 +236,8 @@ export function IconRegistryPanel({api}: {api:DashboardApi}) {
         </label>)}</div>}
         <div className="flex gap-3">
           <button type="button" className="oc-input" disabled={busy||(!global&&!assigned.length)} onClick={()=>{
-            setBusy(true);void api.patch<SnapshotResult>(`/api/admin/icons/${selected.id}/scope`,{isGlobal:global,locationIds:global?[]:assigned})
-              .then(result=>{setSnapshotFailed(result.snapshotRefreshed===false);setStatus("Icon visibility updated.");setSelected(null);reload();}).catch(e=>setStatus(String(e))).finally(()=>setBusy(false));
+            setBusy(true);setStatus("");setSnapshotFailed(false);void api.patch<SnapshotResult>(`/api/admin/icons/${selected.id}/scope`,{isGlobal:global,locationIds:global?[]:assigned})
+              .then(result=>{setSnapshotFailed(result.snapshotRefreshed===false);setStatus("Icon visibility updated.");setSelected(null);reloadRef.current();}).catch(e=>setStatus(String(e))).finally(()=>setBusy(false));
           }}>Save visibility</button>
           <button type="button" className="oc-input" onClick={()=>setSelected(null)}>Cancel</button>
         </div>

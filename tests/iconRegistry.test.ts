@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
 import { DatabaseSync } from "node:sqlite";
 import {
   checkIconDuplicates, createIcon, createAmenityFeature, listIcons, serveIcon,
-  setFeatureIcon, updateFeatureScope, updateIconScope, validateSvg,
+  setFeatureIcon, updateFeatureScope, updateIconScope, setIconStatus, validateSvg,
 } from "../worker/icon-registry.ts";
 
 import { listScopedAmenities, listRoomAmenityAssignments } from "../worker/d1.ts";
@@ -268,5 +269,158 @@ test("snapshot pair publication is atomic and rejects stale source generations",
   await assert.rejects(()=>saveAmenitySnapshotBatch(api,scope,current,bad),/CHECK constraint/);
   for(const entry of newer) assert.equal((await getSnapshotPointer(api,scope,entry.collection))?.currentVersion,entry.built.version);
   assert.equal(db.prepare("SELECT count(*) AS n FROM published_snapshots WHERE version=?").get(bad[0].built.version)?.n,0);
+  db.close();
+});
+
+const seedIcon = (db: DatabaseSync, id: string, name: string, category: string, status: string) => {
+  const hash = createHash("sha256").update(id).digest("hex");
+  db.prepare(`INSERT INTO icons(id,tenant_id,name,slug,category,svg_content,svg_hash,normalized_svg_hash,status)
+     VALUES(?,?,?,?,?,?,?,?,?)`).run(id,TENANT,name,id,category,SVG,hash,hash,status);
+  return id;
+};
+const listCtx = (db: DatabaseSync, query = "") => ({
+  request: new Request(`https://example.test/api/admin/icons${query}`),
+  env: { DB: d1(db) } as any,
+});
+
+test("listIcons filters by category and exposes a full category facet", async () => {
+  const db = makeDb();
+  seedIcon(db, "icon-a", "Icon A", "cats", "active");
+  seedIcon(db, "icon-b", "Icon B", "rooms", "active");
+  seedIcon(db, "icon-inactive", "Inactive Icon", "general", "inactive");
+
+  const cats = await listIcons(listCtx(db, "?category=cats"), viewer);
+  assert.equal(cats.status, 200);
+  const catsJson = await cats.json() as any;
+  assert.deepEqual(catsJson.items.map((item: any) => item.id), ["icon-a"]);
+  // Viewers only see categories from active icons they can access.
+  assert.deepEqual(catsJson.categories, ["cats", "rooms"]);
+
+  const rooms = await listIcons(listCtx(db, "?category=rooms"), viewer);
+  assert.deepEqual((await rooms.json() as any).items.map((item: any) => item.id), ["icon-b"]);
+
+  // Omitted category/status keeps the guest-safe active-only default.
+  const defaults = await listIcons(listCtx(db), viewer);
+  assert.deepEqual((await defaults.json() as any).items.map((item: any) => item.id).sort(), ["icon-a", "icon-b"]);
+
+  // Admins can see categories across all statuses for the picker.
+  const adminView = await listIcons(listCtx(db, "?status=all"), admin);
+  assert.deepEqual((await adminView.json() as any).categories, ["cats", "general", "rooms"]);
+  db.close();
+});
+
+test("listIcons supports status filters including all and rejects invalid filters", async () => {
+  const db = makeDb();
+  seedIcon(db, "icon-active", "Active", "general", "active");
+  seedIcon(db, "icon-inactive", "Inactive", "general", "inactive");
+  seedIcon(db, "icon-archived", "Archived", "general", "archived");
+
+  for (const [query, expected] of [
+    ["", ["icon-active"]],
+    ["?status=active", ["icon-active"]],
+    ["?status=inactive", ["icon-inactive"]],
+    ["?status=archived", ["icon-archived"]],
+    ["?status=all", ["icon-active", "icon-archived", "icon-inactive"]],
+  ] as const) {
+    const response = await listIcons(listCtx(db, query), admin);
+    assert.equal(response.status, 200, query);
+    assert.deepEqual((await response.json() as any).items.map((item: any) => item.id).sort(), [...expected]);
+  }
+
+  // Viewers may not request non-active status filters.
+  for (const query of ["?status=inactive", "?status=archived", "?status=all"]) {
+    const response = await listIcons(listCtx(db, query), viewer);
+    assert.equal(response.status, 403, query);
+  }
+  // Viewer default/active remains allowed.
+  assert.equal((await listIcons(listCtx(db, "?status=active"), viewer)).status, 200);
+
+  const badCategory = await listIcons(listCtx(db, "?category="), viewer);
+  assert.equal(badCategory.status, 400);
+  assert.equal((await badCategory.json() as any).error, "invalid_category");
+  const longCategory = await listIcons(listCtx(db, `?category=${"x".repeat(101)}`), viewer);
+  assert.equal(longCategory.status, 400);
+  const badStatus = await listIcons(listCtx(db, "?status=unknown"), admin);
+  assert.equal(badStatus.status, 400);
+  assert.equal((await badStatus.json() as any).error, "invalid_status");
+  db.close();
+});
+
+test("category facet includes global icons when a property is selected", async () => {
+  const db = makeDb();
+  seedIcon(db, "global-icon", "Global", "general", "active");
+  seedIcon(db, "local-icon", "Local", "rooms", "active");
+  db.prepare("UPDATE icons SET is_global=0 WHERE id=?").run("local-icon");
+  db.prepare("INSERT INTO icon_locations(tenant_id,icon_id,location_id) VALUES(?,?,?)").run(TENANT, "local-icon", CATS);
+  const response = await listIcons(listCtx(db, `?location=${CATS}&status=all`), admin);
+  assert.equal(response.status, 200);
+  const json = await response.json() as any;
+  assert.deepEqual(json.categories, ["general", "rooms"]);
+  assert.deepEqual(json.items.map((item: any) => item.id).sort(), ["global-icon", "local-icon"]);
+  db.close();
+});
+
+test("setIconStatus retires an unlinked icon and rejects invalid or unauthorized writes", async () => {
+  const db = makeDb();
+  const id = seedIcon(db, "icon-retire", "Retire", "general", "active");
+
+  const forbiddenResponse = await setIconStatus(ctx(db, { status: "inactive" }, "PATCH"), id, forbidden);
+  assert.equal(forbiddenResponse.status, 403);
+  assert.equal((db.prepare("SELECT status FROM icons WHERE id=?").get(id) as any).status, "active");
+
+  const ok = await setIconStatus(ctx(db, { status: "inactive" }, "PATCH"), id, admin);
+  assert.equal(ok.status, 200, JSON.stringify(await ok.clone().json()));
+  const body = await ok.json() as any;
+  assert.equal(body.id, id);
+  assert.equal(body.status, "inactive");
+  assert.equal((db.prepare("SELECT status FROM icons WHERE id=?").get(id) as any).status, "inactive");
+
+  assert.equal((await setIconStatus(ctx(db, { status: "inactive" }, "PATCH"), "missing", admin)).status, 404);
+  assert.equal((await setIconStatus(ctx(db, { status: "archived", extra: true }, "PATCH"), id, admin)).status, 400);
+  db.close();
+});
+
+test("an icon linked to a feature cannot be retired or archived", async () => {
+  const db = makeDb();
+  const feature = (db.prepare("SELECT id FROM amenities_features WHERE tenant_id=? LIMIT 1").get(TENANT) as any).id;
+  const id = seedIcon(db, "icon-linked", "Linked", "general", "active");
+  db.prepare("UPDATE amenities_features SET icon_id=? WHERE tenant_id=? AND id=?").run(id, TENANT, feature);
+  const response = await setIconStatus(ctx(db, { status: "archived" }, "PATCH"), id, admin);
+  assert.equal(response.status, 409);
+  assert.equal((await response.json() as any).error, "icon_linked_to_features");
+  assert.equal((db.prepare("SELECT status FROM icons WHERE id=?").get(id) as any).status, "active");
+  db.close();
+});
+
+test("a concurrent feature link cannot commit while an icon is being retired", async () => {
+  const db = makeDb();
+  const feature = (db.prepare("SELECT id FROM amenities_features WHERE tenant_id=? LIMIT 1").get(TENANT) as any).id;
+  const id = seedIcon(db, "icon-race", "Race", "general", "active");
+  const request = ctx(db, { status: "inactive" }, "PATCH");
+  const batch = request.env.DB.batch.bind(request.env.DB);
+  let inject = true;
+  request.env.DB.batch = async (statements: any[]) => {
+    if (inject) {
+      inject = false;
+      // Simulate a concurrent link committed before the retirement batch executes.
+      db.prepare("UPDATE amenities_features SET icon_id=?1 WHERE tenant_id=?2 AND id=?3").run(id, TENANT, feature);
+    }
+    return batch(statements);
+  };
+  const response = await setIconStatus(request, id, admin);
+  assert.equal(response.status, 409);
+  assert.equal((await response.json() as any).error, "icon_linked_to_features");
+  assert.equal((db.prepare("SELECT status FROM icons WHERE id=?").get(id) as any).status, "active");
+  db.close();
+});
+
+test("non-active icons are not served on the public endpoint", async () => {
+  const db = makeDb();
+  const id = seedIcon(db, "icon-archived", "Archived", "general", "archived");
+  const served = await serveIcon({
+    request: new Request(`https://example.test/api/icons/${id}.svg`),
+    env: { DB: d1(db), TENANT_ID: TENANT } as any,
+  }, id);
+  assert.equal(served.status, 404);
   db.close();
 });
