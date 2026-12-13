@@ -101,6 +101,14 @@ test("COW-151 scoped collections reconcile mixed revisions instead of blocking t
   // The old blocking behavior is gone.
   assert.doesNotMatch(panel, /hasOutOfScopeAssignments/);
   assert.doesNotMatch(panel, /until COW-151/);
+  // COW-151: the collection scope is derived in the panel itself, so an
+  // unfiltered catalog can never leak other categories into room-only
+  // workflows; both the assignments and the content editor get the scoped list.
+  assert.match(panel, /const scopedAmenities = useMemo/);
+  assert.match(panel, /amenities=\{scopedAmenities\}/);
+  // A scoped draft never silently drops published assignments owned by
+  // another collection; the loader re-adds the omitted ones.
+  assert.match(panel, /!draftIds\.has\(item\.amenityId\) && !allowed\.has\(item\.amenityId\)/);
   // Rollback restores a complete historical revision, so it stays unavailable
   // while preserved (out-of-scope) assignments exist; it is offered otherwise.
   assert.match(panel, /room\.data\.revisions\.length > 0 && preserving/);

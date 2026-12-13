@@ -137,6 +137,22 @@ export function RoomAmenitiesPanel({
     isHighlights ? "content" : "assignments",
   );
 
+  // COW-151: the collection scope is authoritative even if the catalog ever
+  // arrives unfiltered — room-only workflows must never offer amenities from
+  // another collection's categories. Fail closed on missing category
+  // metadata, mirroring the scoped API wrapper.
+  const scopedAmenities = useMemo(() => {
+    const items = catalog.data ?? [];
+    if (!collectionScope) return items;
+    const allowed = new Set(
+      collectionScope.filterCategories.map((category) => category.trim().toLowerCase()),
+    );
+    return items.filter((amenity) => {
+      const category = amenity.categoryId;
+      return typeof category === "string" && allowed.has(category.trim().toLowerCase());
+    });
+  }, [catalog.data, collectionScope]);
+
   useEffect(() => {
     if (isHighlights && mode !== "content") {
       setMode("content");
@@ -222,7 +238,7 @@ export function RoomAmenitiesPanel({
         >
           <AmenityContentEditor
             api={api}
-            amenities={catalog.data ?? []}
+            amenities={scopedAmenities}
             onSaved={catalog.reload}
             collectionScope={collectionScope}
             CreateForm={CreateForm}
@@ -236,7 +252,7 @@ export function RoomAmenitiesPanel({
               api={api}
               roomId={roomId}
               locationId={rooms.data.find((room) => room.id === roomId)?.locationId ?? null}
-              amenities={catalog.data ?? []}
+              amenities={scopedAmenities}
               onPublished={catalog.reload}
               collectionScoped={!!collectionScope}
             />
@@ -272,7 +288,18 @@ function RoomAssignments({
 
   useEffect(() => {
     if (!room.data) return;
-    const next = room.data.draft?.items ?? room.data.items;
+    let next = room.data.draft?.items ?? room.data.items;
+    if (collectionScoped && room.data.draft) {
+      // COW-151: a scoped draft must not silently drop published assignments
+      // owned by another collection. Re-add published out-of-scope items the
+      // draft omits; an in-scope omission is still an intentional edit.
+      const draftIds = new Set(next.map((item) => item.amenityId));
+      const allowed = new Set(amenities.map((amenity) => amenity.id));
+      const restored = room.data.items.filter(
+        (item) => !draftIds.has(item.amenityId) && !allowed.has(item.amenityId),
+      );
+      if (restored.length) next = [...next, ...restored];
+    }
     // Preserve the server's displayOrder until an explicit reorder; change()
     // then normalizes the sequence for the draft payload.
     setItems([...next]);
@@ -622,20 +649,59 @@ function AmenityContentEditor({
   const [newName, setNewName] = useState("");
   const [newType, setNewType] = useState("feature");
 
+  // COW-151: the fallback creation form offers the tenant's active lookup
+  // records for category and type. The admin portal injects a dedicated
+  // lookup-driven CreateForm; this form keeps the seeded defaults only when
+  // references cannot be loaded, and the server validates every code against
+  // the tenant lookup tables regardless.
+  const [categoryLookups, setCategoryLookups] = useState<readonly (readonly [string, string])[]>([]);
+  const [typeLookups, setTypeLookups] = useState<readonly (readonly [string, string])[]>([]);
+  useEffect(() => {
+    let active = true;
+    api.get<{ domains?: Record<string, unknown> }>("/api/admin/references")
+      .then((data) => {
+        if (!active) return;
+        const pick = (domain: string): (readonly [string, string])[] => {
+          const rows = data.domains?.[domain];
+          if (!Array.isArray(rows)) return [];
+          return rows
+            .filter((row): row is Record<string, unknown> => !!row && typeof row === "object")
+            .filter((row) => row.active === 1 && typeof row.id === "string" && typeof row.name === "string")
+            .map((row) => [row.id as string, row.name as string] as const);
+        };
+        setCategoryLookups(pick("amenity_feature_categories"));
+        setTypeLookups(pick("amenity_feature_types"));
+      })
+      .catch(() => { /* keep the seeded defaults below */ });
+    return () => { active = false; };
+  }, [api]);
+
   const categoryOptions = useMemo(() => {
-    const all = [
+    const defaults: readonly (readonly [string, string])[] = [
       ["rooms", "Rooms"],
       ["property", "Property"],
       ["outlet", "Outlet"],
       ["location", "Location"],
       ["other", "Other"],
-    ] as const;
-    if (!collectionScope) return all;
+    ];
+    const source = categoryLookups.length ? categoryLookups : defaults;
+    if (!collectionScope) return source;
     const allowed = new Set(
       collectionScope.filterCategories.map((c) => c.trim().toLowerCase()),
     );
-    return all.filter(([id]) => allowed.has(id));
-  }, [collectionScope]);
+    return source.filter(([id]) => allowed.has(id.trim().toLowerCase()));
+  }, [collectionScope, categoryLookups]);
+
+  const typeOptions = useMemo(() => {
+    const defaults: readonly (readonly [string, string])[] = [
+      ["feature", "Feature"],
+      ["amenity", "Amenity"],
+      ["accessibility", "Accessibility"],
+      ["wellness", "Wellness"],
+      ["nature_environment", "Nature / Environment"],
+    ];
+    return typeLookups.length ? typeLookups : defaults;
+  }, [typeLookups]);
 
   const [newCategory, setNewCategory] = useState<string>(() => categoryOptions[0]?.[0] ?? "rooms");
 
@@ -646,6 +712,12 @@ function AmenityContentEditor({
       }
     }
   }, [categoryOptions, newCategory]);
+
+  useEffect(() => {
+    if (typeOptions.length > 0 && !typeOptions.some(([id]) => id === newType)) {
+      setNewType(typeOptions[0][0]);
+    }
+  }, [typeOptions, newType]);
 
   const [createBusy, setCreateBusy] = useState(false);
   const [createFeedback, setCreateFeedback] = useState("");
@@ -854,7 +926,7 @@ function AmenityContentEditor({
         {adding && !CreateForm && <form className="space-y-2 rounded-md border border-border p-3" onSubmit={e=>{e.preventDefault();void createFeature();}}>
           <label className="flex flex-col gap-1 text-sm">Feature name<input className="oc-input" required value={newName} onChange={e=>setNewName(e.target.value)}/></label>
           <label className="flex flex-col gap-1 text-sm">Type<select className="oc-input" value={newType} onChange={e=>setNewType(e.target.value)}>
-            {[["feature","Feature"],["amenity","Amenity"],["accessibility","Accessibility"],["wellness","Wellness"],["nature_environment","Nature / Environment"]].map(([id,name])=><option value={id} key={id}>{name}</option>)}
+            {typeOptions.map(([id,name])=><option value={id} key={id}>{name}</option>)}
           </select></label>
           <label className="flex flex-col gap-1 text-sm">
             Category

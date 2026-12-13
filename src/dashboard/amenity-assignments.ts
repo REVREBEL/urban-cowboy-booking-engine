@@ -48,12 +48,13 @@ export function swapInScopeAssignments<T extends AssignmentItem>(
 }
 
 /** Append a newly assigned amenity after the document's highest display order
- * (including preserved assignments) so intentional gaps survive. */
-export function appendAssignment<T extends AssignmentItem>(
-  items: readonly T[],
+ * (including preserved assignments) so intentional gaps survive. Returns
+ * plain AssignmentItem rows: callers whose document type carries extra fields
+ * must construct the added row themselves rather than rely on a cast. */
+export function appendAssignment(
+  items: readonly AssignmentItem[],
   amenityId: string,
-): T[] {
+): AssignmentItem[] {
   const nextOrder = items.reduce((max, item) => Math.max(max, item.displayOrder), -1) + 1;
-  const added = { amenityId, displayOrder: nextOrder, excluded: false } as T;
-  return [...items, added];
+  return [...items, { amenityId, displayOrder: nextOrder, excluded: false }];
 }

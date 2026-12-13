@@ -183,6 +183,19 @@ test("new amenities/features can be created and their icon upload linked automat
   assert.equal((await createAmenityFeature(ctx(db,{
     name:"Second",slug:"copper-tub-test",typeId:"amenity",categoryId:"rooms",isGlobal:true,locationIds:[],
   }),admin)).status,409);
+  // COW-151 review: unknown category/type codes must be rejected against the
+  // tenant lookup records — without inserting the feature.
+  const badCategory=await createAmenityFeature(ctx(db,{
+    name:"Bad Category",slug:"bad-category",typeId:"feature",categoryId:"nonexistent",isGlobal:true,locationIds:[],
+  }),admin);
+  assert.equal(badCategory.status,400);
+  assert.equal((await badCategory.json() as any).error,"invalid_feature_reference");
+  const badType=await createAmenityFeature(ctx(db,{
+    name:"Bad Type",slug:"bad-type",typeId:"nonexistent",categoryId:"rooms",isGlobal:true,locationIds:[],
+  }),admin);
+  assert.equal(badType.status,400);
+  assert.equal((await badType.json() as any).error,"invalid_feature_reference");
+  assert.equal((db.prepare("SELECT COUNT(*) AS n FROM amenities_features WHERE slug IN ('bad-category','bad-type')").get() as any).n,0);
   db.close();
 });
 
