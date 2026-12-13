@@ -102,12 +102,15 @@ export function enforceUppercaseHex(value: unknown, fieldName?: string): string 
 }
 
 // ============================================================================
-// Font Path Validation Helpers
+// Font Path and Content Validation Helpers
 // ============================================================================
 
 const ALLOWED_FONT_EXTENSIONS = [".woff2", ".woff", ".ttf", ".otf"] as const;
 
-export function validateFontFilePath(filePath: unknown): { isValid: boolean; normalized?: string; error?: string } {
+export function validateFontFilePath(
+  filePath: unknown,
+  expectedTenantId?: string,
+): { isValid: boolean; normalized?: string; error?: string } {
   if (typeof filePath !== "string" || !filePath.trim()) {
     return { isValid: false, error: "Font file path is required." };
   }
@@ -119,12 +122,31 @@ export function validateFontFilePath(filePath: unknown): { isValid: boolean; nor
     return { isValid: false, error: "Path traversal is strictly prohibited." };
   }
   if (!trimmed.startsWith("fonts/")) {
-    return { isValid: false, error: "Font files must reside under the fonts/ directory (fonts/<filename>)." };
+    return { isValid: false, error: "Font files must reside under the fonts/ directory (fonts/<filename> or fonts/<tenant_id>/<filename>)." };
   }
-  const fileName = trimmed.slice("fonts/".length);
-  if (!fileName || fileName.includes("/") || fileName.includes("\\")) {
+  const relativePart = trimmed.slice("fonts/".length);
+  if (!relativePart) {
+    return { isValid: false, error: "Font filename is required." };
+  }
+
+  const parts = relativePart.split("/").filter(Boolean);
+  if (parts.length > 2) {
     return { isValid: false, error: "Subdirectories under fonts/ are not permitted." };
   }
+
+  let pathTenant: string | null = null;
+  let fileName: string;
+
+  if (parts.length === 2) {
+    pathTenant = parts[0];
+    fileName = parts[1];
+    if (expectedTenantId && pathTenant !== expectedTenantId) {
+      return { isValid: false, error: "Cross-tenant font file path is forbidden." };
+    }
+  } else {
+    fileName = parts[0];
+  }
+
   if (!/^[a-zA-Z0-9_\-\.]+$/.test(fileName)) {
     return { isValid: false, error: "Font filename contains invalid characters. Use alphanumeric, hyphens, and underscores." };
   }
@@ -133,7 +155,59 @@ export function validateFontFilePath(filePath: unknown): { isValid: boolean; nor
   if (!hasValidExt) {
     return { isValid: false, error: `Invalid font extension. Allowed extensions are: ${ALLOWED_FONT_EXTENSIONS.join(", ")}` };
   }
-  return { isValid: true, normalized: `fonts/${fileName}` };
+
+  const normalized = pathTenant ? `fonts/${pathTenant}/${fileName}` : `fonts/${fileName}`;
+  return { isValid: true, normalized };
+}
+
+export function validateFontContent(
+  bytes: Uint8Array,
+  extension: string,
+): { isValid: boolean; error?: string } {
+  if (!bytes || bytes.byteLength === 0) {
+    return { isValid: false, error: "empty_file" };
+  }
+  if (bytes.byteLength < 4) {
+    return { isValid: false, error: "file_too_small_for_font_header" };
+  }
+
+  const ext = extension.toLowerCase().replace(/^\./, "");
+  // WOFF2 magic bytes: 'wOF2' (0x77, 0x4F, 0x46, 0x32)
+  if (ext === "woff2") {
+    if (bytes[0] === 0x77 && bytes[1] === 0x4f && bytes[2] === 0x46 && bytes[3] === 0x32) {
+      return { isValid: true };
+    }
+    return { isValid: false, error: "invalid_woff2_signature" };
+  }
+
+  // WOFF magic bytes: 'wOFF' (0x77, 0x4F, 0x46, 0x46)
+  if (ext === "woff") {
+    if (bytes[0] === 0x77 && bytes[1] === 0x4f && bytes[2] === 0x46 && bytes[3] === 0x46) {
+      return { isValid: true };
+    }
+    return { isValid: false, error: "invalid_woff_signature" };
+  }
+
+  // TTF magic bytes: 0x00, 0x01, 0x00, 0x00 or 'true' (0x74, 0x72, 0x75, 0x65)
+  if (ext === "ttf") {
+    if (
+      (bytes[0] === 0x00 && bytes[1] === 0x01 && bytes[2] === 0x00 && bytes[3] === 0x00) ||
+      (bytes[0] === 0x74 && bytes[1] === 0x72 && bytes[2] === 0x75 && bytes[3] === 0x65)
+    ) {
+      return { isValid: true };
+    }
+    return { isValid: false, error: "invalid_ttf_signature" };
+  }
+
+  // OTF magic bytes: 'OTTO' (0x4F, 0x54, 0x54, 0x4F)
+  if (ext === "otf") {
+    if (bytes[0] === 0x4f && bytes[1] === 0x54 && bytes[2] === 0x54 && bytes[3] === 0x4f) {
+      return { isValid: true };
+    }
+    return { isValid: false, error: "invalid_otf_signature" };
+  }
+
+  return { isValid: false, error: `unsupported_font_extension_${ext}` };
 }
 
 // ============================================================================
@@ -238,7 +312,7 @@ export async function listThemes(
     ORDER BY t.name ASC
   `).bind(tenantId).all();
 
-  return json({ tenantId, themes: rows.results ?? [] });
+  return json({ tenantId, items: rows.results ?? [], themes: rows.results ?? [] });
 }
 
 export async function createTheme(
@@ -492,7 +566,7 @@ export async function listColors(
     ORDER BY sort_order ASC, name ASC
   `).bind(tenantId).all();
 
-  return json({ tenantId, colors: rows.results ?? [] });
+  return json({ tenantId, items: rows.results ?? [], colors: rows.results ?? [] });
 }
 
 export async function createColor(
@@ -624,7 +698,7 @@ export async function listFonts(
     ORDER BY f.name ASC
   `).bind(tenantId).all();
 
-  return json({ tenantId, fonts: rows.results ?? [] });
+  return json({ tenantId, items: rows.results ?? [], fonts: rows.results ?? [] });
 }
 
 export async function createFont(
@@ -658,7 +732,7 @@ export async function createFont(
   const sourceUri = typeof body.source_uri === "string" && body.source_uri.trim() ? body.source_uri.trim() : null;
   let filePath: string | null = null;
   if (typeof body.file_path === "string" && body.file_path.trim()) {
-    const check = validateFontFilePath(body.file_path);
+    const check = validateFontFilePath(body.file_path, tenantId);
     if (!check.isValid) {
       return json({ error: check.error }, 400);
     }
@@ -731,7 +805,7 @@ export async function listFontPairs(
     ORDER BY p.name ASC
   `).bind(tenantId).all();
 
-  return json({ tenantId, fontPairs: rows.results ?? [] });
+  return json({ tenantId, items: rows.results ?? [], fontPairs: rows.results ?? [] });
 }
 
 export async function createFontPair(
@@ -806,6 +880,13 @@ export async function uploadFont(
   const tenantId = extractTenant(auth);
   if (tenantId instanceof Response) return tenantId;
 
+  // Fail closed if storage bucket is not configured
+  const rawEnv = ctx.env as unknown as Record<string, unknown>;
+  const storageBucket = rawEnv.BUCKET || rawEnv.MEDIA_BUCKET;
+  if (!storageBucket || typeof (storageBucket as { put: Function }).put !== "function") {
+    return json({ error: "storage_binding_unavailable", message: "Storage bucket binding is not configured" }, 503);
+  }
+
   // Handle either multipart form data or json base64
   const contentType = ctx.request.headers.get("content-type") || "";
 
@@ -845,47 +926,101 @@ export async function uploadFont(
     return json({ error: "filename_required" }, 400);
   }
 
-  // Sanitize filename to prevent directory traversal
-  const baseName = rawFileName.split(/[/\\]/).pop() || "";
-  const cleanedName = baseName.replace(/[^a-zA-Z0-9_\-\.]/g, "_").toLowerCase();
-
-  const proposedPath = `fonts/${cleanedName}`;
-  const validation = validateFontFilePath(proposedPath);
-  if (!validation.isValid) {
-    return json({ error: validation.error }, 400);
+  if (!fileBytes || fileBytes.byteLength === 0) {
+    return json({ error: "empty_file", message: "Uploaded font file cannot be empty." }, 400);
   }
 
-  const normalizedPath = validation.normalized!;
-  const fileSize = fileBytes ? fileBytes.byteLength : 0;
+  const fileSize = fileBytes.byteLength;
   if (fileSize > 15 * 1024 * 1024) {
     return json({ error: "file_size_exceeds_15mb_limit" }, 400);
   }
 
-  // If R2 or storage bucket is present in env, write to storage
-  const rawEnv = ctx.env as unknown as Record<string, unknown>;
-  const storageBucket = rawEnv.BUCKET || rawEnv.MEDIA_BUCKET;
-  if (storageBucket && typeof (storageBucket as { put: Function }).put === "function" && fileBytes) {
-    try {
-      await (storageBucket as { put: Function }).put(normalizedPath, fileBytes, {
-        httpMetadata: {
-          contentType: normalizedPath.endsWith(".woff2")
-            ? "font/woff2"
-            : normalizedPath.endsWith(".woff")
-            ? "font/woff"
-            : normalizedPath.endsWith(".ttf")
-            ? "font/ttf"
-            : "font/otf",
-        },
-      });
-    } catch (err: unknown) {
-      console.warn("R2 upload error (continuing with registered path):", err);
-    }
+  // Sanitize filename to prevent directory traversal
+  const baseName = rawFileName.split(/[/\\]/).pop() || "";
+  const cleanedName = baseName.replace(/[^a-zA-Z0-9_\-\.]/g, "_").toLowerCase();
+
+  const extMatch = cleanedName.match(/\.([a-zA-Z0-9]+)$/);
+  const ext = extMatch ? extMatch[1].toLowerCase() : "";
+  if (!ALLOWED_FONT_EXTENSIONS.includes(`.${ext}` as (typeof ALLOWED_FONT_EXTENSIONS)[number])) {
+    return json({ error: `Invalid font extension. Allowed extensions are: ${ALLOWED_FONT_EXTENSIONS.join(", ")}` }, 400);
+  }
+
+  // Verify magic bytes content signature
+  const contentCheck = validateFontContent(fileBytes, ext);
+  if (!contentCheck.isValid) {
+    return json({
+      error: "invalid_font_content",
+      message: `Font file content does not match expected .${ext} format (${contentCheck.error}).`,
+    }, 400);
+  }
+
+  // Generate server-owned unique tenant-scoped key: fonts/{tenant_id}/{file_id}.{ext}
+  const fileId = crypto.randomUUID();
+  const tenantScopedKey = `fonts/${tenantId}/${fileId}.${ext}`;
+
+  const mimeType = ext === "woff2"
+    ? "font/woff2"
+    : ext === "woff"
+    ? "font/woff"
+    : ext === "ttf"
+    ? "font/ttf"
+    : "font/otf";
+
+  try {
+    await (storageBucket as { put: Function }).put(tenantScopedKey, fileBytes, {
+      httpMetadata: {
+        contentType: mimeType,
+      },
+    });
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : "Failed to write font file to storage";
+    return json({ error: "storage_write_failed", message }, 500);
   }
 
   return json({
     success: true,
-    file_path: normalizedPath,
+    file_path: tenantScopedKey,
     filename: cleanedName,
     size: fileSize,
   }, 201);
+}
+
+export async function getFontFile(
+  ctx: ThemesAdminCtx,
+  authorize: ThemesAdminAuthorize = authorizeScopedRequest,
+): Promise<Response> {
+  const auth = await authorize(ctx.request, ctx.env, "viewer");
+  const tenantId = extractTenant(auth);
+  if (tenantId instanceof Response) return tenantId;
+
+  const url = new URL(ctx.request.url);
+  const filePath = url.searchParams.get("path") || "";
+  const validation = validateFontFilePath(filePath, tenantId);
+  if (!validation.isValid) {
+    return json({ error: validation.error }, 403);
+  }
+
+  const rawEnv = ctx.env as unknown as Record<string, unknown>;
+  const storageBucket = rawEnv.BUCKET || rawEnv.MEDIA_BUCKET;
+  if (!storageBucket || typeof (storageBucket as { get: Function }).get !== "function") {
+    return json({ error: "storage_binding_unavailable" }, 503);
+  }
+
+  const object = await (storageBucket as { get: Function }).get(validation.normalized!);
+  if (!object) {
+    return json({ error: "font_file_not_found" }, 404);
+  }
+
+  const headers = new Headers();
+  const contentType = validation.normalized!.endsWith(".woff2")
+    ? "font/woff2"
+    : validation.normalized!.endsWith(".woff")
+    ? "font/woff"
+    : validation.normalized!.endsWith(".ttf")
+    ? "font/ttf"
+    : "font/otf";
+  headers.set("Content-Type", contentType);
+  headers.set("Cache-Control", "public, max-age=31536000, immutable");
+
+  return new Response(object.body, { status: 200, headers });
 }

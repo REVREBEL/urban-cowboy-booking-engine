@@ -135,20 +135,25 @@ export function ThemesAndTypographyPanel({ api }: ThemesPanelProps) {
     try {
       const [lookupsRes, themesRes, colorsRes, fontsRes, pairsRes] = await Promise.all([
         api.get<ThemeLookups>("/api/admin/themes/lookups"),
-        api.get<{ items: RefTheme[] }>("/api/admin/themes"),
-        api.get<{ items: RefColor[] }>("/api/admin/themes/colors"),
-        api.get<{ items: RefFont[] }>("/api/admin/themes/fonts"),
-        api.get<{ items: RefFontPair[] }>("/api/admin/themes/font-pairs"),
+        api.get<{ items?: RefTheme[]; themes?: RefTheme[] }>("/api/admin/themes"),
+        api.get<{ items?: RefColor[]; colors?: RefColor[] }>("/api/admin/themes/colors"),
+        api.get<{ items?: RefFont[]; fonts?: RefFont[] }>("/api/admin/themes/fonts"),
+        api.get<{ items?: RefFontPair[]; fontPairs?: RefFontPair[] }>("/api/admin/themes/font-pairs"),
       ]);
 
-      setLookups(lookupsRes);
-      setThemes(themesRes.items ?? []);
-      setColors(colorsRes.items ?? []);
-      setFonts(fontsRes.items ?? []);
-      setFontPairs(pairsRes.items ?? []);
+      const loadedThemes = themesRes.items ?? themesRes.themes ?? [];
+      const loadedColors = colorsRes.items ?? colorsRes.colors ?? [];
+      const loadedFonts = fontsRes.items ?? fontsRes.fonts ?? [];
+      const loadedPairs = pairsRes.items ?? pairsRes.fontPairs ?? [];
 
-      if (themesRes.items && themesRes.items.length > 0) {
-        const initial = themesRes.items[0];
+      setLookups(lookupsRes);
+      setThemes(loadedThemes);
+      setColors(loadedColors);
+      setFonts(loadedFonts);
+      setFontPairs(loadedPairs);
+
+      if (loadedThemes.length > 0) {
+        const initial = loadedThemes[0];
         setSelectedThemeCode(initial.code);
         setActiveThemeForm(initial);
       }

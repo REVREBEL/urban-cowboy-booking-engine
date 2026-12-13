@@ -1,21 +1,29 @@
 // COW-156: Themes and typography lifecycle and contract tests.
 // Verifies:
 // - Uppercase HEX server helper (normalization, uppercase enforcement, rejection of invalid/alpha formats).
-// - Font relative file path validation (enforcing fonts/<filename>, path traversal blocking, extension whitelist).
+// - Font relative file path validation (enforcing fonts/<filename> or fonts/<tenant>/<filename>, path traversal blocking, extension whitelist).
+// - Font content validation (magic byte checking for WOFF2, WOFF, TTF, OTF).
+// - Font storage upload: fail-closed on missing binding (503), failed write (500), empty file (400), invalid content (400).
+// - Server-owned unique tenant-scoped keys (fonts/{tenant_id}/{file_id}.{ext}) preventing same-name collisions.
+// - Delivery endpoint tenant isolation.
+// - D07 gate: Migration 0009 succeeds on an empty tenant with no invented tenant reference seeds.
 // - Approved card-fill schema (nullable card_fill_color_code, never defaulting to button color, composite FK enforcement).
 // - Existing font and font pair reuse.
 // - Independent fallback fonts per font entry via sys_websafe_fonts.
-// - Live preview parity without redundant summary.
-// - Tenant isolation on themes, colors, fonts, and font-pairs.
+// - Response contract: list endpoints return both items array and named collections.
+// - Integration test: ThemesAndTypographyPanel renders real worker responses.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import test from "node:test";
 import { DatabaseSync } from "node:sqlite";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
 import {
   normalizeUppercaseHex,
   isValidHex,
   enforceUppercaseHex,
   validateFontFilePath,
+  validateFontContent,
   getThemesLookups,
   listThemes,
   createTheme,
@@ -29,6 +37,7 @@ import {
   listFontPairs,
   createFontPair,
   uploadFont,
+  getFontFile,
   type ThemesAdminCtx,
   type ThemesAdminAuthorize,
 } from "../worker/themes-admin.ts";
@@ -61,6 +70,27 @@ function makeDb() {
   `);
   db.exec(read("migrations/0009_themes_and_typography.sql"));
   return db;
+}
+
+function seedTestTenantData(db: DatabaseSync, tenantId: string = TENANT) {
+  db.exec(`
+    INSERT OR IGNORE INTO ref_colors(tenant_id, code, name, hex_value, active, sort_order, is_system_owned) VALUES
+      ('${tenantId}', 'midnight', 'Midnight Black', '#111111', 1, 10, 0),
+      ('${tenantId}', 'cowboy_gold', 'Cowboy Gold', '#FFB200', 1, 20, 0),
+      ('${tenantId}', 'canvas', 'Canvas Beige', '#E2E4DD', 1, 30, 0);
+
+    INSERT OR IGNORE INTO ref_fonts(tenant_id, code, name, css_family, fallback_font_code, active, is_system_owned) VALUES
+      ('${tenantId}', 'sf_mono', 'SFMono Display', 'SFMono, monospace', 'monospace', 1, 0),
+      ('${tenantId}', 'system_sans', 'System Sans Body', 'system-ui, sans-serif', 'sans_serif', 1, 0),
+      ('${tenantId}', 'georgia_serif', 'Georgia Editorial', 'Georgia, serif', 'serif', 1, 0);
+
+    INSERT OR IGNORE INTO ref_font_pairs(tenant_id, code, name, primary_font_code, secondary_font_code, is_system_owned) VALUES
+      ('${tenantId}', 'cowboy_modern', 'Cowboy Modern Display', 'sf_mono', 'system_sans', 0),
+      ('${tenantId}', 'cowboy_editorial', 'Cowboy Editorial Classic', 'georgia_serif', 'system_sans', 0);
+
+    INSERT OR IGNORE INTO ref_themes(tenant_id, code, name, button_color_code, text_color_code, accent_color_code, card_fill_color_code, font_pair_code, button_style_code, border_style_code, is_system_owned) VALUES
+      ('${tenantId}', 'theme_default', 'Default Cowboy Theme', 'cowboy_gold', 'midnight', 'cowboy_gold', 'canvas', 'cowboy_modern', 'filled', 'single', 0);
+  `);
 }
 
 function d1(db: DatabaseSync): any {
@@ -154,13 +184,25 @@ test("Uppercase HEX server helper correctly normalizes and validates", () => {
   assert.throws(() => enforceUppercaseHex("#12345678"), /Alpha hex colors/);
 });
 
-test("Font relative file path validation enforces fonts/<filename> and blocks traversal", () => {
-  // Valid relative paths
+test("Font relative file path validation enforces fonts/<filename> or fonts/<tenant>/<filename> and blocks traversal/cross-tenant paths", () => {
+  // Valid direct relative paths
   assert.equal(validateFontFilePath("fonts/custom-bold.woff2").normalized, "fonts/custom-bold.woff2");
   assert.equal(validateFontFilePath("fonts/RanchSerif-Regular.otf").normalized, "fonts/RanchSerif-Regular.otf");
   assert.equal(validateFontFilePath("fonts/vintage.ttf").normalized, "fonts/vintage.ttf");
 
-  // Null / undefined is rejected by validateFontFilePath (path is required)
+  // Valid tenant-scoped relative paths
+  assert.equal(
+    validateFontFilePath(`fonts/${TENANT}/abc-123.woff2`, TENANT).normalized,
+    `fonts/${TENANT}/abc-123.woff2`,
+  );
+
+  // Cross-tenant path is strictly rejected
+  assert.equal(
+    validateFontFilePath(`fonts/${OTHER_TENANT}/abc-123.woff2`, TENANT).isValid,
+    false,
+  );
+
+  // Null / undefined is rejected
   assert.equal(validateFontFilePath(null).isValid, false);
   assert.equal(validateFontFilePath(undefined).isValid, false);
 
@@ -171,14 +213,63 @@ test("Font relative file path validation enforces fonts/<filename> and blocks tr
   assert.match(validateFontFilePath("../fonts/font.woff2").error!, /Path traversal/);
   assert.equal(validateFontFilePath("/fonts/font.woff2").isValid, false);
 
-  // Subdirectories disallowed (must be direct child of fonts/)
-  assert.equal(validateFontFilePath("fonts/sub/font.woff2").isValid, false);
-  assert.match(validateFontFilePath("fonts/sub/font.woff2").error!, /Subdirectories under fonts\/ are not permitted/);
+  // Deeply nested subdirectories disallowed (max 1 level for tenant)
+  assert.equal(validateFontFilePath("fonts/sub/nested/font.woff2").isValid, false);
 
   // Invalid extensions rejected
   assert.equal(validateFontFilePath("fonts/font.svg").isValid, false);
   assert.equal(validateFontFilePath("fonts/script.exe").isValid, false);
   assert.equal(validateFontFilePath("fonts/style.css").isValid, false);
+});
+
+test("Font content validation strictly verifies magic byte signatures and rejects empty or corrupt files", () => {
+  // Empty or undersized bytes
+  assert.equal(validateFontContent(new Uint8Array([]), "woff2").isValid, false);
+  assert.equal(validateFontContent(new Uint8Array([0x01, 0x02]), "woff2").isValid, false);
+
+  // Valid WOFF2 (wOF2 = 0x77, 0x4f, 0x46, 0x32)
+  const validWoff2 = new Uint8Array([0x77, 0x4f, 0x46, 0x32, 0x00, 0x01]);
+  assert.equal(validateFontContent(validWoff2, "woff2").isValid, true);
+  assert.equal(validateFontContent(validWoff2, "woff").isValid, false);
+
+  // Valid WOFF (wOFF = 0x77, 0x4f, 0x46, 0x46)
+  const validWoff = new Uint8Array([0x77, 0x4f, 0x46, 0x46, 0x00, 0x01]);
+  assert.equal(validateFontContent(validWoff, "woff").isValid, true);
+  assert.equal(validateFontContent(validWoff, "woff2").isValid, false);
+
+  // Valid TTF (0x00, 0x01, 0x00, 0x00 or 'true')
+  const validTtf = new Uint8Array([0x00, 0x01, 0x00, 0x00, 0x11, 0x22]);
+  assert.equal(validateFontContent(validTtf, "ttf").isValid, true);
+
+  // Valid OTF ('OTTO' = 0x4f, 0x54, 0x54, 0x4f)
+  const validOtf = new Uint8Array([0x4f, 0x54, 0x54, 0x4f, 0x00, 0x01]);
+  assert.equal(validateFontContent(validOtf, "otf").isValid, true);
+
+  // Garbage bytes fail
+  const garbage = new Uint8Array([0x12, 0x34, 0x56, 0x78]);
+  assert.equal(validateFontContent(garbage, "woff2").isValid, false);
+  assert.equal(validateFontContent(garbage, "otf").isValid, false);
+});
+
+test("Migration 0009 succeeds on empty tenant with no tenant reference seeds created (D07 compliance)", () => {
+  const rawDb = makeDb();
+  // Verify global seeds exist
+  const borderStyles = rawDb.prepare("SELECT count(*) as c FROM sys_border_styles").get() as any;
+  const buttonStyles = rawDb.prepare("SELECT count(*) as c FROM sys_button_styles").get() as any;
+  const websafeFonts = rawDb.prepare("SELECT count(*) as c FROM sys_websafe_fonts").get() as any;
+  assert.equal(borderStyles.c, 3);
+  assert.equal(buttonStyles.c, 2);
+  assert.equal(websafeFonts.c, 11);
+
+  // Verify tenant reference tables are empty before any administrator seeds them
+  const colors = rawDb.prepare("SELECT count(*) as c FROM ref_colors WHERE tenant_id = ?").get(TENANT) as any;
+  const fonts = rawDb.prepare("SELECT count(*) as c FROM ref_fonts WHERE tenant_id = ?").get(TENANT) as any;
+  const pairs = rawDb.prepare("SELECT count(*) as c FROM ref_font_pairs WHERE tenant_id = ?").get(TENANT) as any;
+  const themes = rawDb.prepare("SELECT count(*) as c FROM ref_themes WHERE tenant_id = ?").get(TENANT) as any;
+  assert.equal(colors.c, 0, "No invented tenant colors should be seeded");
+  assert.equal(fonts.c, 0, "No invented tenant fonts should be seeded");
+  assert.equal(pairs.c, 0, "No invented tenant font pairs should be seeded");
+  assert.equal(themes.c, 0, "No invented tenant themes should be seeded");
 });
 
 test("GET /api/admin/themes/lookups returns border styles, button styles, and websafe fonts", async () => {
@@ -211,6 +302,7 @@ test("GET /api/admin/themes/lookups returns border styles, button styles, and we
 
 test("Approved card-fill schema: preserves NULL without defaulting to button color & enforces composite FK", async () => {
   const rawDb = makeDb();
+  seedTestTenantData(rawDb);
   const db = d1(rawDb);
 
   // 1. Create a theme with explicit NULL card_fill_color_code
@@ -334,6 +426,7 @@ test("Color management: creates and updates colors with strict uppercase HEX enf
 
 test("Font and font pair reuse with independent fallback fonts", async () => {
   const rawDb = makeDb();
+  seedTestTenantData(rawDb);
   const db = d1(rawDb);
 
   // 1. Register a new font with independent fallback websafe font
@@ -394,7 +487,53 @@ test("Font and font pair reuse with independent fallback fonts", async () => {
   assert.equal(themeRes.status, 201);
 });
 
-test("Font upload handles binary font file and persists to fonts/<filename>", async () => {
+test("Font upload security: absent binding (503), failed write (500), empty file (400), invalid content (400)", async () => {
+  const rawDb = makeDb();
+  const db = d1(rawDb);
+
+  const validWoff2 = new Uint8Array([0x77, 0x4f, 0x46, 0x32, 0x01, 0x02]);
+
+  // 1. Absent storage binding fails closed with 503
+  const formData1 = new FormData();
+  formData1.append("file", new Blob([validWoff2], { type: "font/woff2" }), "test.woff2");
+  const req1 = new Request("http://localhost/api/admin/themes/fonts/upload", { method: "POST", body: formData1 });
+  const res1 = await uploadFont(makeCtx(db, req1, null), makeAuth(adminPrincipal));
+  assert.equal(res1.status, 503);
+  assert.equal((await res1.json() as any).error, "storage_binding_unavailable");
+
+  // 2. Storage write failure fails closed with 500
+  const brokenStorage = {
+    async put() {
+      throw new Error("R2 network partition");
+    },
+  };
+  const formData2 = new FormData();
+  formData2.append("file", new Blob([validWoff2], { type: "font/woff2" }), "test.woff2");
+  const req2 = new Request("http://localhost/api/admin/themes/fonts/upload", { method: "POST", body: formData2 });
+  const res2 = await uploadFont(makeCtx(db, req2, brokenStorage), makeAuth(adminPrincipal));
+  assert.equal(res2.status, 500);
+  assert.equal((await res2.json() as any).error, "storage_write_failed");
+
+  // 3. Empty file fails closed with 400
+  const emptyStorage = { async put() {} };
+  const formData3 = new FormData();
+  formData3.append("file", new Blob([new Uint8Array([])], { type: "font/woff2" }), "empty.woff2");
+  const req3 = new Request("http://localhost/api/admin/themes/fonts/upload", { method: "POST", body: formData3 });
+  const res3 = await uploadFont(makeCtx(db, req3, emptyStorage), makeAuth(adminPrincipal));
+  assert.equal(res3.status, 400);
+  assert.equal((await res3.json() as any).error, "empty_file");
+
+  // 4. Invalid font content signature fails closed with 400
+  const corruptBytes = new Uint8Array([0x00, 0x00, 0x00, 0x00]);
+  const formData4 = new FormData();
+  formData4.append("file", new Blob([corruptBytes], { type: "font/woff2" }), "corrupt.woff2");
+  const req4 = new Request("http://localhost/api/admin/themes/fonts/upload", { method: "POST", body: formData4 });
+  const res4 = await uploadFont(makeCtx(db, req4, emptyStorage), makeAuth(adminPrincipal));
+  assert.equal(res4.status, 400);
+  assert.equal((await res4.json() as any).error, "invalid_font_content");
+});
+
+test("Font upload generates unique tenant-scoped keys (fonts/{tenant_id}/{file_id}.{ext}) and prevents same-name collisions", async () => {
   const rawDb = makeDb();
   const db = d1(rawDb);
 
@@ -404,30 +543,90 @@ test("Font upload handles binary font file and persists to fonts/<filename>", as
       storedObjects.set(key, body instanceof Uint8Array ? body : new Uint8Array(body));
       return { key };
     },
+    async get(key: string) {
+      const data = storedObjects.get(key);
+      if (!data) return null;
+      return { body: data };
+    },
   };
 
-  // Upload font via multipart/form-data
-  const formData = new FormData();
-  const fakeFontBuffer = new Uint8Array([0x77, 0x4f, 0x46, 0x32, 0x01, 0x02]); // wOF2 magic bytes
-  formData.append("file", new Blob([fakeFontBuffer], { type: "font/woff2" }), "WildWest-Bold.woff2");
+  const fakeFontBuffer1 = new Uint8Array([0x77, 0x4f, 0x46, 0x32, 0x01, 0xAA]);
+  const fakeFontBuffer2 = new Uint8Array([0x77, 0x4f, 0x46, 0x32, 0x02, 0xBB]);
 
-  const req = new Request("http://localhost/api/admin/themes/fonts/upload", {
+  // Tenant 1 uploads "custom.woff2"
+  const formData1 = new FormData();
+  formData1.append("file", new Blob([fakeFontBuffer1], { type: "font/woff2" }), "custom.woff2");
+  const req1 = new Request("http://localhost/api/admin/themes/fonts/upload", { method: "POST", body: formData1 });
+  const res1 = await uploadFont(makeCtx(db, req1, storageMock), makeAuth(adminPrincipal));
+  assert.equal(res1.status, 201);
+  const data1 = await res1.json() as any;
+
+  // Key must be scoped to TENANT
+  assert.match(data1.file_path, new RegExp(`^fonts/${TENANT}/[a-f0-9-]+\\.woff2$`));
+
+  // Tenant 2 uploads identical filename "custom.woff2"
+  const formData2 = new FormData();
+  formData2.append("file", new Blob([fakeFontBuffer2], { type: "font/woff2" }), "custom.woff2");
+  const req2 = new Request("http://localhost/api/admin/themes/fonts/upload", { method: "POST", body: formData2 });
+  const res2 = await uploadFont(makeCtx(db, req2, storageMock), makeAuth(otherTenantAdmin));
+  assert.equal(res2.status, 201);
+  const data2 = await res2.json() as any;
+
+  // Key must be scoped to OTHER_TENANT and distinct
+  assert.match(data2.file_path, new RegExp(`^fonts/${OTHER_TENANT}/[a-f0-9-]+\\.woff2$`));
+  assert.notEqual(data1.file_path, data2.file_path);
+
+  // Both files exist independently without overwriting
+  assert.equal(storedObjects.get(data1.file_path)?.[5], 0xAA);
+  assert.equal(storedObjects.get(data2.file_path)?.[5], 0xBB);
+
+  // Tenant cannot register font with another tenant's key
+  const crossRegisterReq = new Request("http://localhost/api/admin/themes/fonts", {
     method: "POST",
-    body: formData,
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      code: "stolen-font",
+      name: "Stolen Font",
+      css_family: "Stolen",
+      file_path: data2.file_path, // belongs to other-tenant
+    }),
   });
+  const crossRes = await createFont(makeCtx(db, crossRegisterReq), makeAuth(adminPrincipal));
+  assert.equal(crossRes.status, 400);
+});
 
-  const res = await uploadFont(makeCtx(db, req, storageMock), makeAuth(adminPrincipal));
-  assert.equal(res.status, 201);
-  const data = await res.json() as any;
-  assert.equal(data.file_path, "fonts/wildwest-bold.woff2");
+test("Font delivery endpoint enforces tenant authorization and serves font files", async () => {
+  const rawDb = makeDb();
+  const db = d1(rawDb);
 
-  // Check stored in mock bucket
-  assert.ok(storedObjects.has(data.file_path));
-  assert.equal(storedObjects.get(data.file_path)?.length, fakeFontBuffer.length);
+  const fontBytes = new Uint8Array([0x77, 0x4f, 0x46, 0x32, 0x01, 0x02]);
+  const validKey = `fonts/${TENANT}/my-font.woff2`;
+  const storageMock = {
+    async get(key: string) {
+      if (key === validKey) return { body: fontBytes };
+      return null;
+    },
+  };
+
+  // 1. Authorized delivery
+  const req1 = new Request(`http://localhost/api/admin/themes/fonts/file?path=${encodeURIComponent(validKey)}`);
+  const res1 = await getFontFile(makeCtx(db, req1, storageMock), makeAuth(adminPrincipal));
+  assert.equal(res1.status, 200);
+  assert.equal(res1.headers.get("Content-Type"), "font/woff2");
+
+  // 2. Cross-tenant delivery request rejected
+  const res2 = await getFontFile(makeCtx(db, req1, storageMock), makeAuth(otherTenantAdmin));
+  assert.equal(res2.status, 403);
+
+  // 3. Non-existent file returns 404
+  const req3 = new Request(`http://localhost/api/admin/themes/fonts/file?path=${encodeURIComponent(`fonts/${TENANT}/missing.woff2`)}`);
+  const res3 = await getFontFile(makeCtx(db, req3, storageMock), makeAuth(adminPrincipal));
+  assert.equal(res3.status, 404);
 });
 
 test("Tenant isolation: cross-tenant access to colors, fonts, and themes is strictly segregated", async () => {
   const rawDb = makeDb();
+  seedTestTenantData(rawDb);
   const db = d1(rawDb);
 
   // Urban Cowboy tenant lists themes
@@ -471,4 +670,142 @@ test("Tenant isolation: cross-tenant access to colors, fonts, and themes is stri
   assert.equal(createThemeOtherRes.status, 400);
   const otherErr = await createThemeOtherRes.json() as any;
   assert.match(otherErr.error, /button_color_code 'midnight' not found/);
+});
+
+test("Response contract alignment: worker list handlers return both items array and named keys", async () => {
+  const rawDb = makeDb();
+  seedTestTenantData(rawDb);
+  const db = d1(rawDb);
+
+  const [tRes, cRes, fRes, pRes] = await Promise.all([
+    listThemes(makeCtx(db, new Request("http://localhost/api/admin/themes")), makeAuth(adminPrincipal)),
+    listColors(makeCtx(db, new Request("http://localhost/api/admin/themes/colors")), makeAuth(adminPrincipal)),
+    listFonts(makeCtx(db, new Request("http://localhost/api/admin/themes/fonts")), makeAuth(adminPrincipal)),
+    listFontPairs(makeCtx(db, new Request("http://localhost/api/admin/themes/font-pairs")), makeAuth(adminPrincipal)),
+  ]);
+
+  const themesData = await tRes.json() as any;
+  assert.ok(Array.isArray(themesData.items));
+  assert.ok(Array.isArray(themesData.themes));
+  assert.equal(themesData.items.length, themesData.themes.length);
+
+  const colorsData = await cRes.json() as any;
+  assert.ok(Array.isArray(colorsData.items));
+  assert.ok(Array.isArray(colorsData.colors));
+  assert.equal(colorsData.items.length, colorsData.colors.length);
+
+  const fontsData = await fRes.json() as any;
+  assert.ok(Array.isArray(fontsData.items));
+  assert.ok(Array.isArray(fontsData.fonts));
+  assert.equal(fontsData.items.length, fontsData.fonts.length);
+
+  const pairsData = await pRes.json() as any;
+  assert.ok(Array.isArray(pairsData.items));
+  assert.ok(Array.isArray(pairsData.fontPairs));
+  assert.equal(pairsData.items.length, pairsData.fontPairs.length);
+});
+
+test("Integration test: ThemesAndTypographyPanel renders themes, colors, and fonts against real worker handlers", async () => {
+  const { JSDOM } = await import("jsdom");
+  const dom = new JSDOM("<!DOCTYPE html><html><body></body></html>", { url: "http://localhost" });
+  globalThis.window = dom.window as any;
+  globalThis.document = dom.window.document as any;
+  globalThis.Node = dom.window.Node as any;
+  globalThis.Element = dom.window.Element as any;
+  globalThis.HTMLElement = dom.window.HTMLElement as any;
+  globalThis.Event = dom.window.Event as any;
+  globalThis.MouseEvent = dom.window.MouseEvent as any;
+  globalThis.getComputedStyle = dom.window.getComputedStyle.bind(dom.window) as any;
+  globalThis.MutationObserver = dom.window.MutationObserver as any;
+  globalThis.requestAnimationFrame = (cb: FrameRequestCallback) => setTimeout(cb, 0) as any;
+  globalThis.cancelAnimationFrame = (id: number) => clearTimeout(id);
+
+  const esbuild = (await import("esbuild")).default;
+  const tmpDir = "./tests/.tmp_test_themes_panel";
+  rmSync(tmpDir, { recursive: true, force: true });
+  mkdirSync(tmpDir, { recursive: true });
+
+  writeFileSync(
+    `${tmpDir}/entry.ts`,
+    `export { ThemesAndTypographyPanel } from "../../admin-app/components/themes/ThemesAndTypographyPanel.tsx";\n` +
+    `export { AdminPropertyProvider } from "../../admin-app/lib/property-context.tsx";\n`,
+  );
+
+  esbuild.buildSync({
+    entryPoints: [`${tmpDir}/entry.ts`],
+    outfile: `${tmpDir}/bundle.js`,
+    bundle: true,
+    format: "esm",
+    packages: "external",
+    jsx: "automatic",
+  });
+
+  const rawDb = makeDb();
+  seedTestTenantData(rawDb);
+  const db = d1(rawDb);
+
+  // Real worker backed API adapter
+  const realApi = {
+    async get(urlStr: string) {
+      const url = new URL(urlStr, "http://localhost");
+      const req = new Request(url.toString(), { method: "GET" });
+      const ctx = makeCtx(db, req);
+      const auth = makeAuth(adminPrincipal);
+
+      if (url.pathname === "/api/admin/themes/lookups") {
+        const res = await getThemesLookups(ctx, auth);
+        return res.json();
+      }
+      if (url.pathname === "/api/admin/themes") {
+        const res = await listThemes(ctx, auth);
+        return res.json();
+      }
+      if (url.pathname === "/api/admin/themes/colors") {
+        const res = await listColors(ctx, auth);
+        return res.json();
+      }
+      if (url.pathname === "/api/admin/themes/fonts") {
+        const res = await listFonts(ctx, auth);
+        return res.json();
+      }
+      if (url.pathname === "/api/admin/themes/font-pairs") {
+        const res = await listFontPairs(ctx, auth);
+        return res.json();
+      }
+      throw new Error(`Unhandled URL in real worker API test adapter: ${url.pathname}`);
+    },
+    async post() { return {}; },
+    async patch() { return {}; },
+    async delete() { return {}; },
+  };
+
+  try {
+    const React = await import("react");
+    const { render, screen, act, cleanup, waitFor } = await import("@testing-library/react");
+    const { ThemesAndTypographyPanel, AdminPropertyProvider } = await import(
+      pathToFileURL(path.resolve(tmpDir, "bundle.js")).href
+    );
+
+    await act(async () => {
+      render(
+        React.createElement(
+          AdminPropertyProvider,
+          { tenantId: TENANT, canEdit: true },
+          React.createElement(ThemesAndTypographyPanel, { api: realApi as any }),
+        ),
+      );
+    });
+
+    // Verify Appearance tab elements render seeded themes and colors from real worker response
+    const themeOption = await screen.findByText(/Default Cowboy Theme/);
+    assert.ok(themeOption, "Seeded theme name should render in the theme dropdown");
+    const goldHex = await screen.findByText("#FFB200");
+    assert.ok(goldHex, "Cowboy Gold hex value should render in the palette");
+    const blackHex = await screen.findByText("#111111");
+    assert.ok(blackHex, "Midnight Black hex value should render in the palette");
+
+    cleanup();
+  } finally {
+    rmSync(tmpDir, { recursive: true, force: true });
+  }
 });

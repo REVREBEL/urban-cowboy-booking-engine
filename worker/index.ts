@@ -79,6 +79,7 @@ import {
   listFontPairs,
   createFontPair,
   uploadFont,
+  getFontFile,
 } from "./themes-admin.ts";
 import { getRoomAmenities, listAdminAmenities } from "./room-amenities.ts";
 import {
@@ -292,6 +293,10 @@ async function handleRequest(request: Request, env: Env, ctx: ExecutionContext):
     if (url.pathname.match(/^\/api\/admin\/themes\/lookups\/?$/)) {
       if (request.method !== "GET") return json({ error: "not_found" }, 404);
       return getThemesLookups(adminCtx);
+    }
+    if (url.pathname.match(/^\/api\/admin\/themes\/fonts\/file\/?$/)) {
+      if (request.method !== "GET") return json({ error: "not_found" }, 404);
+      return getFontFile(adminCtx);
     }
     if (url.pathname.match(/^\/api\/admin\/themes\/fonts\/upload\/?$/)) {
       if (request.method !== "POST") return json({ error: "not_found" }, 404);

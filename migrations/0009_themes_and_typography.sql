@@ -119,35 +119,3 @@ INSERT OR IGNORE INTO sys_websafe_fonts(code, name, css_family, sort_order) VALU
   ('serif', 'Serif', 'serif', 100),
   ('monospace', 'Monospace', 'monospace', 110);
 
--- Tenant default reference seed sets for urban-cowboy
-INSERT OR IGNORE INTO ref_colors(tenant_id, code, name, hex_value, active, sort_order, is_system_owned)
-SELECT 'urban-cowboy', 'midnight', 'Midnight Black', '#111111', 1, 10, 1 WHERE EXISTS(SELECT 1 FROM tenants WHERE id='urban-cowboy');
-INSERT OR IGNORE INTO ref_colors(tenant_id, code, name, hex_value, active, sort_order, is_system_owned)
-SELECT 'urban-cowboy', 'pure_white', 'Pure White', '#FFFFFF', 1, 20, 1 WHERE EXISTS(SELECT 1 FROM tenants WHERE id='urban-cowboy');
-INSERT OR IGNORE INTO ref_colors(tenant_id, code, name, hex_value, active, sort_order, is_system_owned)
-SELECT 'urban-cowboy', 'canvas', 'Canvas Beige', '#E2E4DD', 1, 30, 1 WHERE EXISTS(SELECT 1 FROM tenants WHERE id='urban-cowboy');
-INSERT OR IGNORE INTO ref_colors(tenant_id, code, name, hex_value, active, sort_order, is_system_owned)
-SELECT 'urban-cowboy', 'cowboy_gold', 'Cowboy Gold', '#FFB200', 1, 40, 1 WHERE EXISTS(SELECT 1 FROM tenants WHERE id='urban-cowboy');
-INSERT OR IGNORE INTO ref_colors(tenant_id, code, name, hex_value, active, sort_order, is_system_owned)
-SELECT 'urban-cowboy', 'terracotta', 'Terracotta Orange', '#FF6100', 1, 50, 1 WHERE EXISTS(SELECT 1 FROM tenants WHERE id='urban-cowboy');
-INSERT OR IGNORE INTO ref_colors(tenant_id, code, name, hex_value, active, sort_order, is_system_owned)
-SELECT 'urban-cowboy', 'slate_grey', 'Slate Grey', '#828C97', 1, 60, 1 WHERE EXISTS(SELECT 1 FROM tenants WHERE id='urban-cowboy');
-
-INSERT OR IGNORE INTO ref_fonts(tenant_id, code, name, css_family, fallback_font_code, active, is_system_owned)
-SELECT 'urban-cowboy', 'sf_mono', 'SFMono Display', 'SFMono, monospace', 'monospace', 1, 1 WHERE EXISTS(SELECT 1 FROM tenants WHERE id='urban-cowboy');
-INSERT OR IGNORE INTO ref_fonts(tenant_id, code, name, css_family, fallback_font_code, active, is_system_owned)
-SELECT 'urban-cowboy', 'system_sans', 'System Sans Body', 'system-ui, sans-serif', 'sans_serif', 1, 1 WHERE EXISTS(SELECT 1 FROM tenants WHERE id='urban-cowboy');
-INSERT OR IGNORE INTO ref_fonts(tenant_id, code, name, css_family, fallback_font_code, active, is_system_owned)
-SELECT 'urban-cowboy', 'georgia_serif', 'Georgia Editorial', 'Georgia, serif', 'serif', 1, 1 WHERE EXISTS(SELECT 1 FROM tenants WHERE id='urban-cowboy');
-
-INSERT OR IGNORE INTO ref_font_pairs(tenant_id, code, name, primary_font_code, secondary_font_code, is_system_owned)
-SELECT 'urban-cowboy', 'cowboy_modern', 'Cowboy Modern Display', 'sf_mono', 'system_sans', 1 WHERE EXISTS(SELECT 1 FROM tenants WHERE id='urban-cowboy');
-INSERT OR IGNORE INTO ref_font_pairs(tenant_id, code, name, primary_font_code, secondary_font_code, is_system_owned)
-SELECT 'urban-cowboy', 'cowboy_editorial', 'Cowboy Editorial Classic', 'georgia_serif', 'system_sans', 1 WHERE EXISTS(SELECT 1 FROM tenants WHERE id='urban-cowboy');
-
-INSERT OR IGNORE INTO ref_themes(tenant_id, code, name, button_color_code, text_color_code, accent_color_code, card_fill_color_code, font_pair_code, button_style_code, border_style_code, is_system_owned)
-SELECT 'urban-cowboy', 'theme_default', 'Default Cowboy Theme', 'cowboy_gold', 'midnight', 'cowboy_gold', 'canvas', 'cowboy_modern', 'filled', 'single', 1 WHERE EXISTS(SELECT 1 FROM tenants WHERE id='urban-cowboy');
-INSERT OR IGNORE INTO ref_themes(tenant_id, code, name, button_color_code, text_color_code, accent_color_code, card_fill_color_code, font_pair_code, button_style_code, border_style_code, is_system_owned)
-SELECT 'urban-cowboy', 'theme_dark', 'Midnight Noir', 'cowboy_gold', 'pure_white', 'terracotta', 'midnight', 'cowboy_modern', 'filled', 'none', 1 WHERE EXISTS(SELECT 1 FROM tenants WHERE id='urban-cowboy');
-INSERT OR IGNORE INTO ref_themes(tenant_id, code, name, button_color_code, text_color_code, accent_color_code, card_fill_color_code, font_pair_code, button_style_code, border_style_code, is_system_owned)
-SELECT 'urban-cowboy', 'theme_minimal', 'Clean Minimalist', 'midnight', 'midnight', 'cowboy_gold', NULL, 'cowboy_editorial', 'outline', 'single', 1 WHERE EXISTS(SELECT 1 FROM tenants WHERE id='urban-cowboy');
