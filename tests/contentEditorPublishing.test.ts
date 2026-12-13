@@ -37,6 +37,12 @@ function makeDb() {
   db.exec("ALTER TABLE audit_log RENAME TO audit_logs");
   db.exec("INSERT INTO tenants (id, slug, name) VALUES ('urban-cowboy','urban-cowboy','Urban Cowboy')");
   db.exec("INSERT INTO locations (id, tenant_id, slug, name) VALUES ('catskills','urban-cowboy','catskills','Catskills')");
+  db.exec("CREATE TABLE IF NOT EXISTS policies (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, name TEXT, FOREIGN KEY (tenant_id) REFERENCES tenants(id))");
+  db.exec("INSERT INTO policies (id, tenant_id, name) VALUES ('policy-a','urban-cowboy','Policy A')");
+  db.exec("CREATE TABLE IF NOT EXISTS editorial_entity_links (tenant_id TEXT NOT NULL, content_item_id TEXT NOT NULL, kind TEXT NOT NULL, group_location_id TEXT, location_id TEXT, building_id TEXT, room_type_id TEXT, room_type_group_id TEXT, amenity_id TEXT, policy_definition_id TEXT, activity_id TEXT, rate_id TEXT, extra_id TEXT, outlet_id TEXT, event_id TEXT, upgrade_id TEXT, icon_id TEXT, rate_theme_id TEXT, setting_id TEXT, copy_id TEXT, updated_at TEXT DEFAULT (datetime('now')), PRIMARY KEY (tenant_id, content_item_id), FOREIGN KEY (tenant_id) REFERENCES tenants(id), FOREIGN KEY (content_item_id) REFERENCES content_items(id) ON DELETE CASCADE)");
+  db.exec("CREATE TABLE IF NOT EXISTS amenities_features (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, name TEXT, slug TEXT, active INTEGER DEFAULT 1, sort_order INTEGER DEFAULT 0, FOREIGN KEY (tenant_id) REFERENCES tenants(id))");
+  db.exec("INSERT INTO amenities_features (id, tenant_id, name) VALUES ('amenity-a','urban-cowboy','Amenity A')");
+  db.exec("INSERT INTO room_types (id, tenant_id, mews_room_category_id, name) VALUES ('room-a','urban-cowboy','mews-a','Room A')");
   return db;
 }
 
@@ -94,7 +100,7 @@ function ctx(db: DatabaseSync, body?: unknown, failBatch = false): EditorCtx {
 }
 
 async function create(db: DatabaseSync, payload: Record<string, unknown>, slug = "policy-a") {
-  const body = { kind: "policy", slug, payload };
+  const body = { kind: "policy", slug, payload, entityLink: { policyDefinitionId: "policy-a" } };
   const res = await createEditorDraft(ctx(db, body), allowAdmin);
   assert.equal(res.status, 201);
   return res.json() as Promise<{ id: string; revisionId: string }>;
@@ -244,12 +250,14 @@ test("a caller-supplied location must belong to the authorized tenant", async ()
   const db = makeDb();
   const foreign = await createEditorDraft(ctx(db, {
     kind: "policy", slug: "x", locationId: "foreign-location", payload: {},
+    entityLink: { policyDefinitionId: "policy-a" },
   }), allowAdmin);
   assert.equal(foreign.status, 400);
   assert.equal((await foreign.json() as any).error, "invalid_location");
 
   const own = await createEditorDraft(ctx(db, {
     kind: "policy", slug: "x", locationId: "catskills", payload: {},
+    entityLink: { policyDefinitionId: "policy-a" },
   }), allowAdmin);
   assert.equal(own.status, 201);
   db.close();
@@ -272,6 +280,7 @@ test("duplicate slugs and revisions with nothing to publish are handled explicit
   await create(db, { title: "v1" });
   const duplicate = await createEditorDraft(ctx(db, {
     kind: "policy", slug: "policy-a", payload: {},
+    entityLink: { policyDefinitionId: "policy-a" },
   }), allowAdmin);
   assert.equal(duplicate.status, 409);
   assert.equal((await duplicate.json() as any).error, "slug_conflict");
@@ -307,6 +316,7 @@ test("Wordsmith group and portal name are editable without publishing a revision
   const res = await createEditorDraft(ctx(db, {
     kind: "policy", slug: "welcome-letter", groupName: "Guest Messaging",
     portalName: "Welcome Letter", payload: { title: "Hello" },
+    entityLink: { policyDefinitionId: "policy-a" },
   }), allowAdmin);
   assert.equal(res.status, 201);
   const { id } = await res.json() as any;

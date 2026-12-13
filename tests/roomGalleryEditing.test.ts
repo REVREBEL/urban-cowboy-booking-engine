@@ -32,6 +32,7 @@ function makeDb() {
   ]) db.exec(read(file));
   db.exec(read("migration-history/0001-0031/0028_content_item_wordsmith_metadata.sql"));
   db.exec("ALTER TABLE audit_log RENAME TO audit_logs");
+  db.exec("CREATE TABLE IF NOT EXISTS editorial_entity_links (tenant_id TEXT NOT NULL, content_item_id TEXT NOT NULL, kind TEXT NOT NULL, group_location_id TEXT, location_id TEXT, building_id TEXT, room_type_id TEXT, room_type_group_id TEXT, amenity_id TEXT, policy_definition_id TEXT, activity_id TEXT, rate_id TEXT, extra_id TEXT, outlet_id TEXT, event_id TEXT, upgrade_id TEXT, icon_id TEXT, rate_theme_id TEXT, setting_id TEXT, copy_id TEXT, updated_at TEXT DEFAULT (datetime('now')), PRIMARY KEY (tenant_id, content_item_id), FOREIGN KEY (tenant_id) REFERENCES tenants(id), FOREIGN KEY (content_item_id) REFERENCES content_items(id) ON DELETE CASCADE)");
   db.exec(`
     INSERT INTO tenants (id, slug, name) VALUES
       ('${TENANT}','${TENANT}','Urban Cowboy'), ('${OTHER}','${OTHER}','Other');
@@ -195,6 +196,7 @@ test("a draft stays out of canonical rows and the published snapshot until publi
   const created = await json(await createEditorDraft(ctx({
     kind: "room_gallery", slug: "room-a",
     payload: { items: [{ mediaAssetId: "m2", displayOrder: 1, excluded: false }] },
+    entityLink: { roomTypeId: "room-a" },
   }), allowAdmin));
   assert.equal(created.status, "draft");
   assert.equal(orderOf(db, "m2"), 2);

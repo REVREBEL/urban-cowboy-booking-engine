@@ -39,6 +39,7 @@ function makeDb() {
   db.exec(read("seed.sql"));
   db.exec(read("migration-history/0001-0031/0028_content_item_wordsmith_metadata.sql"));
   db.exec("ALTER TABLE audit_log RENAME TO audit_logs");
+  db.exec(read("migrations/0009_editorial_entity_links.sql"));
   return db;
 }
 

@@ -40,6 +40,11 @@
       "id": 8,
       "file": "0008_source_metadata_reconciliation.sql",
       "sha256": "7155cd0075e073f5c2c43822eaf94ba35a509f7e6c3061d8199cf4bdd9f6cfc5"
+    },
+    {
+      "id": 9,
+      "file": "0009_editorial_entity_links.sql",
+      "sha256": "c9f935aa6c4c23a74fa2cc5829ed663fbbee7ae3dd9e043e124e45c1ac6cfb1e"
     }
   ]
 }
