@@ -89,7 +89,7 @@ test("all 30 blueprint slugs declare exact capabilities without fallback", () =>
   }
 
   // Exact capability expectations per blueprint and Worker API security requirements
-  const expectedEditRoutes = ["rooms", "hotspots", "amenities", "icons", "highlights"];
+  const expectedEditRoutes = ["rooms", "hotspots", "amenities", "icons", "highlights", "themes"];
   for (const route of expectedEditRoutes) {
     assert.equal(ROUTE_CAPABILITY[route], "edit", `${route} must require edit capability`);
   }
@@ -120,7 +120,6 @@ test("all 30 blueprint slugs declare exact capabilities without fallback", () =>
     "messaging",
     "design-layout",
     "rate-cards",
-    "themes",
     "guest-behavior",
   ];
   for (const route of expectedReadRoutes) {
@@ -130,9 +129,9 @@ test("all 30 blueprint slugs declare exact capabilities without fallback", () =>
 
 test("delivered routes map to active panels with scoped category filters", () => {
   const deliveredPages = BLUEPRINT_PAGES.filter((p) => p.isDelivered);
-  assert.equal(deliveredPages.length, 14);
+  assert.equal(deliveredPages.length, 15);
 
-  // Exact route-to-panel mapping dictionary for all 14 delivered pages
+  // Exact route-to-panel mapping dictionary for all 15 delivered pages
   const EXPECTED_DELIVERED_MAPPINGS: Record<
     string,
     { name: string; deliveredRouteId: string; repoRoute: string; expectedCapability: string }
@@ -221,6 +220,12 @@ test("delivered routes map to active panels with scoped category filters", () =>
       repoRoute: "/settings",
       expectedCapability: "settings",
     },
+    themes: {
+      name: "Themes",
+      deliveredRouteId: "themes",
+      repoRoute: "/themes",
+      expectedCapability: "edit",
+    },
   };
 
   for (const page of deliveredPages) {
@@ -235,7 +240,7 @@ test("delivered routes map to active panels with scoped category filters", () =>
   assert.equal(
     Object.keys(EXPECTED_DELIVERED_MAPPINGS).length,
     deliveredPages.length,
-    "EXPECTED_DELIVERED_MAPPINGS must have exactly 14 pages",
+    "EXPECTED_DELIVERED_MAPPINGS must have exactly 15 pages",
   );
 
   // Highlights maps to amenities panel with distinct category scope

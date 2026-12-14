@@ -67,6 +67,22 @@ import {
   retireAdminMedia,
   setAdminMediaPlacement,
 } from "./media-admin.ts";
+import {
+  getThemesLookups,
+  listThemes,
+  createTheme,
+  updateTheme,
+  deleteTheme,
+  listColors,
+  createColor,
+  updateColor,
+  listFonts,
+  createFont,
+  listFontPairs,
+  createFontPair,
+  uploadFont,
+  getFontFile,
+} from "./themes-admin.ts";
 import { getRoomAmenities, listAdminAmenities } from "./room-amenities.ts";
 import {
   applyHotspotReplacement,
@@ -285,6 +301,52 @@ async function handleRequest(request: Request, env: Env, ctx: ExecutionContext):
     if (url.pathname.match(/^\/api\/admin\/media\/?$/)) {
       if (request.method === "GET") return listAdminMedia(adminCtx);
       if (request.method === "POST") return createAdminMedia(adminCtx);
+      return json({ error: "not_found" }, 404);
+    }
+    // COW-156 Themes and Typography admin API
+    if (url.pathname.match(/^\/api\/admin\/themes\/lookups\/?$/)) {
+      if (request.method !== "GET") return json({ error: "not_found" }, 404);
+      return getThemesLookups(adminCtx);
+    }
+    if (url.pathname.match(/^\/api\/admin\/themes\/fonts\/file\/?$/)) {
+      if (request.method !== "GET") return json({ error: "not_found" }, 404);
+      return getFontFile(adminCtx);
+    }
+    if (url.pathname.match(/^\/api\/admin\/themes\/fonts\/upload\/?$/)) {
+      if (request.method !== "POST") return json({ error: "not_found" }, 404);
+      return uploadFont(adminCtx);
+    }
+    if (url.pathname.match(/^\/api\/admin\/themes\/fonts\/?$/)) {
+      if (request.method === "GET") return listFonts(adminCtx);
+      if (request.method === "POST") return createFont(adminCtx);
+      return json({ error: "not_found" }, 404);
+    }
+    if (url.pathname.match(/^\/api\/admin\/themes\/font-pairs\/?$/)) {
+      if (request.method === "GET") return listFontPairs(adminCtx);
+      if (request.method === "POST") return createFontPair(adminCtx);
+      return json({ error: "not_found" }, 404);
+    }
+    const themeColorItem = url.pathname.match(/^\/api\/admin\/themes\/colors\/([^/]+)\/?$/);
+    if (themeColorItem) {
+      const code = decodeURIComponent(themeColorItem[1]);
+      if (request.method === "PATCH" || request.method === "PUT") return updateColor(adminCtx, code);
+      return json({ error: "not_found" }, 404);
+    }
+    if (url.pathname.match(/^\/api\/admin\/themes\/colors\/?$/)) {
+      if (request.method === "GET") return listColors(adminCtx);
+      if (request.method === "POST") return createColor(adminCtx);
+      return json({ error: "not_found" }, 404);
+    }
+    const themeItem = url.pathname.match(/^\/api\/admin\/themes\/([^/]+)\/?$/);
+    if (themeItem) {
+      const code = decodeURIComponent(themeItem[1]);
+      if (request.method === "PATCH" || request.method === "PUT") return updateTheme(adminCtx, code);
+      if (request.method === "DELETE") return deleteTheme(adminCtx, code);
+      return json({ error: "not_found" }, 404);
+    }
+    if (url.pathname.match(/^\/api\/admin\/themes\/?$/)) {
+      if (request.method === "GET") return listThemes(adminCtx);
+      if (request.method === "POST") return createTheme(adminCtx);
       return json({ error: "not_found" }, 404);
     }
     // COW-73 amenity admin reads (writes use the admin-only content editor above).

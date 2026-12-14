@@ -33,18 +33,37 @@ export const buttonVariants = cva(
   },
 );
 
+export interface ButtonThemePreview {
+  backgroundColor: string;
+  textColor: string;
+  borderColor: string;
+  fontFamily: string;
+}
+
 export interface ButtonProps
   extends React.ButtonHTMLAttributes<HTMLButtonElement>,
     VariantProps<typeof buttonVariants> {
   asChild?: boolean;
+  /** Dynamic appearance for non-interactive, theme-specific rate-card previews. */
+  themePreview?: ButtonThemePreview;
 }
 
 export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
-  ({ className, variant, size, asChild = false, ...props }, ref) => {
+  ({ className, variant, size, asChild = false, themePreview, style, ...props }, ref) => {
     const Comp = asChild ? Slot : "button";
+    const appearanceStyle = themePreview
+      ? {
+          ...style,
+          backgroundColor: themePreview.backgroundColor,
+          color: themePreview.textColor,
+          borderColor: themePreview.borderColor,
+          fontFamily: themePreview.fontFamily,
+        }
+      : style;
     return (
       <Comp
         className={cn(buttonVariants({ variant, size, className }))}
+        style={appearanceStyle}
         ref={ref}
         {...props}
       />
