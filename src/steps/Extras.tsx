@@ -81,9 +81,19 @@ export function Extras({ photoMode = false }: { photoMode?: boolean } = {}) {
     );
   }, [products, selectedRoom, checkIn, checkOut]);
 
+  // COW-158: Mapping from Mews property key to D1 location ID.
+  // Mews property keys (e.g., "hotel", "creole", "villas") -> D1 location IDs (e.g., "fixture-location", "second-location").
+  const MEWS_PROPERTY_TO_LOCATION_ID: Record<string, string> = {
+    hotel: "fixture-location",
+    creole: "second-location",
+    villas: "third-location",
+  };
+
   const visibleProducts = useMemo(() => {
     const isHotel = selectedRoom?.property === "hotel";
     const selectedProperty = selectedRoom?.property ?? null;
+    // Map Mews property key to D1 location ID for merchandising scope filtering.
+    const selectedLocationId = selectedProperty ? MEWS_PROPERTY_TO_LOCATION_ID[selectedProperty] : null;
     const filtered = merchandisedProducts.filter(
       (product) =>
         // Property scope: Mews property filter
@@ -94,7 +104,7 @@ export function Extras({ photoMode = false }: { photoMode?: boolean } = {}) {
         // If locationIds is populated, the extra is only available at those properties.
         // Empty or null locationIds means tenant-wide (available everywhere).
         (!product.locationIds || product.locationIds.length === 0 ||
-          (selectedProperty && product.locationIds.includes(selectedProperty))),
+          (selectedLocationId && product.locationIds.includes(selectedLocationId))),
     );
     // COW-158 merchandising order: sort_order → resolved name → id.
     // Rows without a canonical sort order sort after those with one.
