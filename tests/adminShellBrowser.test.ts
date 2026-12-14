@@ -121,6 +121,56 @@ test("COW-143 admin browser: direct routes, responsive shell, focus trap and sco
         { id: "rate-nash", name: "Nashville fixture rate", locationId: "nashville", status: "published" }];
       return route.fulfill({ json: { items: rates.filter(rate => scope === "all" || rate.locationId === scope) } });
     }
+    if (path === "/api/admin/room-lookups" || path === "/api/admin/rooms/lookups") {
+      return route.fulfill({
+        json: {
+          properties: [{ id: "catskills", name: "Urban Cowboy Catskills" }, { id: "nashville", name: "Urban Cowboy Nashville" }],
+          buildings: [{ id: "b-main", name: "Main Lodge" }],
+          roomClasses: [{ id: "rc-suite", name: "Suite" }],
+          bedTypes: [{ id: "bt-king", name: "King" }],
+          roomTypeGroups: [{ id: "grp-suites", name: "Suites" }],
+          reviewSources: [{ id: "rs-google", name: "Google" }],
+          matchInterests: [{ id: "mi-romantic", name: "Romantic" }],
+          amenities: [],
+          policies: [],
+          physicalRooms: [
+            { id: "unit-ph-301", name: "301", inventory_kind: "component-room", location_id: "catskills", room_type_id: "fixture-room", room_type_name: "Fixture Penthouse" },
+            { id: "unit-cab-101", name: "101", inventory_kind: "physical-room", location_id: "catskills", room_type_id: "fixture-cabin", room_type_name: "Cabin" },
+          ],
+        },
+      });
+    }
+    if (path === "/api/admin/rooms/fixture-room") {
+      return route.fulfill({
+        json: {
+          room: {
+            id: "fixture-room",
+            name: "Fixture Penthouse",
+            location_id: "catskills",
+            locationId: "catskills",
+            slug: "fixture-penthouse",
+            active: 1,
+            building_id: "b-main",
+            room_class_id: "rc-suite",
+            bed_type_id: "bt-king",
+          },
+          physicalRooms: [
+            { id: "unit-ph-301", name: "301", inventory_kind: "component-room", location_id: "catskills", room_type_id: "fixture-room" },
+          ],
+          propertyRooms: [
+            { id: "unit-ph-301", name: "301", inventory_kind: "component-room", location_id: "catskills", room_type_id: "fixture-room" },
+            { id: "unit-cab-101", name: "101", inventory_kind: "physical-room", location_id: "catskills", room_type_id: "fixture-cabin", room_type_name: "Cabin" },
+          ],
+          components: [],
+          photos: [],
+          amenities: [],
+          policies: [],
+          reviews: [],
+          matching: null,
+          status: "published",
+        },
+      });
+    }
     if (path === "/api/admin/rooms") return route.fulfill({ json: { items: [{ id: "fixture-room", name: "Fixture Room", locationId: "catskills", slug: "fixture-room" }] } });
     if (path === "/api/admin/amenities") return route.fulfill({ json: { items: records } });
     if (path === "/api/admin/rooms/fixture-room/amenities") {
@@ -284,6 +334,16 @@ test("COW-143 admin browser: direct routes, responsive shell, focus trap and sco
     assert.equal(await page.getByRole("button", { name: /save draft/i }).count(), 0);
     assert.equal(await page.getByRole("button", { name: /publish/i }).count(), 0);
     await page.getByRole("region", { name: "Workflow action bar" }).getByText(/Durable workflow/).waitFor();
+
+    // COW-152: browser regression: child unit selector in Space & components populates property-wide units across room types
+    await navigate("/rooms", "Rooms");
+    const childSelect = page.locator("select").filter({ hasText: "Select child unit (property-wide)..." });
+    await childSelect.waitFor();
+    const childOptions = await childSelect.locator("option").evaluateAll(opts => opts.map(o => (o as HTMLOptionElement).text));
+    assert.ok(
+      childOptions.some(text => text.includes("101 (unit-cab-101)") && text.includes("Cabin")),
+      "Child unit selector must include unit-cab-101 from Cabin room type across the property",
+    );
     const missing = await page.goto(base + "/not-a-blueprint-route");
     // The App Router can stream its shell with HTTP 200 before rendering the
     // notFound boundary. Require the visible not-found result in either case.

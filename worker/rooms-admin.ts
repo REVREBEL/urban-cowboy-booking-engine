@@ -1911,6 +1911,7 @@ export async function updateAdminRoomPhotos(
 
   // Validate incoming placement IDs:
   // If an ID is provided and is not a client-temporary ID, it must belong to this room's existing placements.
+  const seenPlacementIds = new Set<string>();
   for (const item of items) {
     if (!item.media_asset_id) continue;
     if (item.id) {
@@ -1926,10 +1927,32 @@ export async function updateAdminRoomPhotos(
           400,
         );
       }
+      if (item.id) {
+        if (seenPlacementIds.has(item.id)) {
+          return json(
+            {
+              error: "duplicate_placement_id",
+              message: `Duplicate placement ID ${item.id} in list.`,
+            },
+            400,
+          );
+        }
+        seenPlacementIds.add(item.id);
+      }
     } else {
       const match = existingPlacements.find((p) => p.media_asset_id === item.media_asset_id);
       if (match) {
         item.id = match.id;
+        if (seenPlacementIds.has(item.id)) {
+          return json(
+            {
+              error: "duplicate_placement_id",
+              message: `Duplicate placement ID ${item.id} in list.`,
+            },
+            400,
+          );
+        }
+        seenPlacementIds.add(item.id);
       }
     }
   }

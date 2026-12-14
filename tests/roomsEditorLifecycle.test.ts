@@ -1094,6 +1094,20 @@ test("COW-152: cross-room placement ID theft is rejected and does not overwrite 
   assert.equal(verifiedPlacement.caption_override, origPlacement.caption_override);
 });
 
+test("COW-152: duplicate placement ID in photo update is rejected", async () => {
+  const db = makeDb();
+  const ctx = makeCtx(db, { method: "PUT" });
+
+  await assert.rejects(async () => {
+    await updateAdminRoomPhotos(ctx, "room-penthouse", {
+      items: [
+        { id: "place-ph-1", mediaAssetId: "media-ph-1", displayOrder: 1 },
+        { id: "place-ph-1", mediaAssetId: "media-ph-2", displayOrder: 2 },
+      ],
+    });
+  }, (err: any) => err.status === 400 && err.data?.error === "duplicate_placement_id");
+});
+
 test("COW-152: publication state transitions align public reader and admin writer across published, draft, archived", async () => {
   const db = makeDb();
   const d1Client = d1(db);
@@ -1328,4 +1342,41 @@ test("COW-152: deterministic mid-batch failure triggers db.batch rollback across
 
   // Remove the policy trigger
   db.exec("DROP TRIGGER trg_test_fail_policies;");
+
+  // 3. Amenities mid-batch rollback
+  // Penthouse starts with 2 amenities (amen-tub and amen-fire)
+  const initialAmenities = await getAdminRoomDetail(ctx, "room-penthouse");
+  assert.equal(initialAmenities.amenities.length, 2);
+
+  // Injected trigger on room_type_amenities that fails when inserting amen-injected-fail
+  db.exec(`
+    INSERT INTO amenities_features (id, tenant_id, name, slug, image_name, is_global, active, sort_order)
+    VALUES ('amen-injected-fail', '${TENANT}', 'Injected Fail Amenity', 'injected-fail', 'tub', 1, 1, 99);
+
+    CREATE TRIGGER trg_test_fail_amenities
+    BEFORE INSERT ON room_type_amenities
+    WHEN NEW.amenity_id = 'amen-injected-fail'
+    BEGIN
+      SELECT RAISE(FAIL, 'injected_amenities_batch_failure');
+    END;
+  `);
+
+  // Update amenities: DELETE runs first, amen-tub inserted second, amen-injected-fail fails third
+  await assert.rejects(async () => {
+    await updateAdminRoomAmenities(ctx, "room-penthouse", {
+      items: [
+        { amenityId: "amen-tub", displayOrder: 1 },
+        { amenityId: "amen-injected-fail", displayOrder: 2 },
+      ],
+    });
+  }, (err: any) => err.message.includes("injected_amenities_batch_failure"));
+
+  // Verify full rollback: original amenities must survive and not be left empty
+  const rolledBackAmenities = await getAdminRoomDetail(ctx, "room-penthouse");
+  assert.equal(rolledBackAmenities.amenities.length, 2, "Original amenities must survive rolled-back batch");
+  assert.ok(rolledBackAmenities.amenities.some((a: any) => a.id === "amen-tub"));
+  assert.ok(rolledBackAmenities.amenities.some((a: any) => a.id === "amen-fire"));
+
+  // Remove the amenity trigger
+  db.exec("DROP TRIGGER trg_test_fail_amenities;");
 });
