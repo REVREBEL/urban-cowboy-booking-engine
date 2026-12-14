@@ -88,7 +88,7 @@ test("admin client declares the tenant-independent hotspot helpers", () => {
 });
 
 test("admin client declares replacement and deletion helpers", () => {
-  assert.match(api, /deleteRoomHotspot<T>\(roomId: string, mappingId: string\): Promise<T>/);
+  assert.match(api, /deleteRoomHotspot<T>\(roomId: string, mappingId: string, input: unknown\): Promise<T>/);
   assert.match(api, /planHotspotReplacement<T>\(roomId: string, input: unknown\): Promise<T>/);
   assert.match(api, /applyHotspotReplacement<T>\(roomId: string, input: unknown\): Promise<T>/);
   assert.match(api, /method: "DELETE"/);
@@ -96,7 +96,7 @@ test("admin client declares replacement and deletion helpers", () => {
 });
 
 test("panel exposes staged deletion and reviewed replacement planning", () => {
-  assert.match(panel, /api\.deleteRoomHotspot\(roomId, hotspot\.id\)/);
+  assert.match(panel, /api\.deleteRoomHotspot\(roomId, hotspot\.id, \{/);
   assert.match(panel, /Confirm delete/);
   assert.match(panel, /Pending deletion/);
   assert.match(panel, /api\.planHotspotReplacement</);
@@ -104,6 +104,13 @@ test("panel exposes staged deletion and reviewed replacement planning", () => {
   assert.match(panel, /review required/);
   assert.match(panel, /Source replacement and crop review/);
   assert.match(panel, /approveReview/);
+});
+
+test("every pin write sends the revision it read for optimistic concurrency", () => {
+  assert.match(panel, /latestRevisionId: string \| null/);
+  assert.match(panel, /expectedRevisionId: hotspot\.latestRevisionId/);
+  // Save, review and delete all carry the token.
+  assert.equal((panel.match(/expectedRevisionId: hotspot\.latestRevisionId/g) ?? []).length, 3);
 });
 
 test("replacement source version is independent of the rollback target", () => {

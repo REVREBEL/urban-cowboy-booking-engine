@@ -98,7 +98,7 @@ export interface DashboardApi {
   getRoomHotspots<T>(roomId: string): Promise<T>;
   createRoomHotspot<T>(roomId: string, input: unknown): Promise<T>;
   updateRoomHotspot<T>(roomId: string, mappingId: string, input: unknown): Promise<T>;
-  deleteRoomHotspot<T>(roomId: string, mappingId: string): Promise<T>;
+  deleteRoomHotspot<T>(roomId: string, mappingId: string, input: unknown): Promise<T>;
   planHotspotReplacement<T>(roomId: string, input: unknown): Promise<T>;
   applyHotspotReplacement<T>(roomId: string, input: unknown): Promise<T>;
   publishRoomHotspots<T>(roomId: string, input: unknown): Promise<T>;
@@ -260,7 +260,7 @@ export function createDashboardApi(options: DashboardApiOptions = {}): Dashboard
     }
   }
 
-  async function del<T>(path: string): Promise<T> {
+  async function del<T>(path: string, body?: unknown): Promise<T> {
     if (!path.startsWith("/api/")) throw new Error("Dashboard API paths must start with /api/");
     const timed = requestSignal();
     try {
@@ -268,6 +268,9 @@ export function createDashboardApi(options: DashboardApiOptions = {}): Dashboard
         method: "DELETE",
         credentials: "same-origin",
         signal: timed.signal,
+        ...(body === undefined
+          ? {}
+          : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
       });
       if (!response.ok) {
         const text = await response.text().catch(() => "");
@@ -316,9 +319,10 @@ export function createDashboardApi(options: DashboardApiOptions = {}): Dashboard
         input,
       );
     },
-    async deleteRoomHotspot<T>(roomId: string, mappingId: string): Promise<T> {
+    async deleteRoomHotspot<T>(roomId: string, mappingId: string, input: unknown): Promise<T> {
       return del<T>(
         `/api/admin/rooms/${encodeURIComponent(roomId)}/hotspots/${encodeURIComponent(mappingId)}`,
+        input,
       );
     },
     async planHotspotReplacement<T>(roomId: string, input: unknown): Promise<T> {
