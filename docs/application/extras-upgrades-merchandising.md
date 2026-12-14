@@ -66,7 +66,9 @@ stay**.
    reservation payload are unchanged by the requested quantity.
 4. Extra units are carried as a request: in the add-on preference, the
    reservation notes ("extra units billed by the front desk") and cart
-   tracking (`booking_cart_extras.quantity` in the v12 cart model).
+   tracking (the tracking webhook forwards the request; the v12 cart model
+   stores it as `booking_cart_extras.quantity` - D1 persistence is downstream
+   and is not verified here).
 5. The guest UI must label extra units as a front-desk request, never as a
    priced line. Per-person and per-night interpretations are not adopted.
 6. Several cards may alias one Mews product, but only one presentation per
