@@ -73,6 +73,129 @@ export type RoomAmenitiesPayload = z.infer<typeof roomAmenitiesPayloadSchema>;
 export const LOCATION_PROFILE_KIND = "location_profile" as const;
 export const BUILDING_CONTENT_KIND = "building_content" as const;
 export const LOCATION_FEATURE_KIND = "location_feature" as const;
+export const OUTLET_KIND = "outlet" as const;
+export const EVENT_KIND = "event" as const;
+
+/** Public business contact is not guest PII (source-system-audit §4); it is
+ * exposed only through the property's published state. Text fields are trimmed
+ * and bounded; URL/link fields must be http(s) when present (mirrors the
+ * Webflow `safeUrl` rule) — source values are preserved verbatim, never
+ * normalised beyond trimming. */
+const profileText = (max: number) => z.string().trim().max(max).nullable().optional();
+const profileUrl = z.string().trim().max(2000)
+  .refine((value) => value === "" || /^https?:\/\//i.test(value), "url must be http(s)")
+  .nullable().optional();
+const profileEmail = z.string().trim().max(254)
+  .refine((value) => value === "" || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value), "must be an email address")
+  .nullable().optional();
+
+/** Outlet editorial document (COW-161). Canonical write-through targets `outlets`. */
+export const outletContentPayloadSchema = z.object({
+  name: z.string().trim().min(1).max(300),
+  outletName: profileText(300),
+  shortName: profileText(300),
+  slug: z.string().trim().min(1).max(300),
+  status: z.enum(["draft", "published", "archived"]).default("draft"),
+  outletTypeId: z.string().trim().min(1).max(100).nullable().optional(),
+  shortDescription: profileText(4000),
+  longDescription: profileText(20000),
+  hoursOfOperation: profileText(1000),
+  addressLine1: profileText(300),
+  addressLine2: profileText(300),
+  city: profileText(200),
+  state: profileText(100),
+  postalCode: profileText(50),
+  latitude: z.number().min(-90).max(90).nullable().optional(),
+  longitude: z.number().min(-180).max(180).nullable().optional(),
+  phone: profileText(100),
+  email: profileEmail,
+  website: profileUrl,
+  instagram: profileUrl,
+  facebook: profileUrl,
+  yelp: profileUrl,
+  reservationsUrl: profileUrl,
+  googleMapsUrl: profileUrl,
+  imageMediaAssetId: z.string().trim().min(1).max(200).nullable().optional(),
+});
+export type OutletContentPayload = z.infer<typeof outletContentPayloadSchema>;
+
+/** Event editorial document (COW-161). Canonical write-through targets `events` and `event_recurrence_weekdays`. */
+export const eventContentPayloadSchema = z.object({
+  title: z.string().trim().min(1).max(300),
+  slug: z.string().trim().min(1).max(300).nullable().optional(),
+  shortDescription: profileText(4000),
+  longDescription: profileText(20000),
+  readMoreUrl: profileUrl,
+  adultsOnly21: z.boolean().default(false),
+  venueType: z.enum(["onsite", "offsite", "custom", "unknown"]).default("unknown"),
+  venueOutletId: z.string().trim().min(1).max(200).nullable().optional(),
+  venueBuildingId: z.string().trim().min(1).max(200).nullable().optional(),
+  venueName: profileText(300),
+  venueAddress: profileText(500),
+  timeZone: z.string().trim().min(1).max(100).default("America/New_York"),
+  startsAt: z.string().trim().refine((val) => !Number.isNaN(Date.parse(val)), "startsAt must be a valid ISO date-time"),
+  endsAt: z.string().trim().refine((val) => !val || !Number.isNaN(Date.parse(val)), "endsAt must be a valid ISO date-time").nullable().optional(),
+  recurrenceType: z.enum(["one_time", "daily", "weekly", "monthly"]).default("one_time"),
+  repeatEvery: z.number().int().min(1).max(365).default(1),
+  recurrenceEndAt: z.string().trim().refine((val) => !val || !Number.isNaN(Date.parse(val)), "recurrenceEndAt must be a valid ISO date-time").nullable().optional(),
+  weekdays: z.array(z.number().int().min(0).max(6)).max(7).optional().default([]),
+  capacity: z.number().int().min(0).nullable().optional(),
+  displayFlag: z.boolean().default(true),
+  status: z.enum(["draft", "published", "archived"]).default("draft"),
+  mediaAssetId: z.string().trim().min(1).max(200).nullable().optional(),
+}).superRefine((data, ctx) => {
+  if (data.endsAt && data.startsAt && Date.parse(data.endsAt) < Date.parse(data.startsAt)) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["endsAt"], message: "endsAt cannot be before startsAt" });
+  }
+  if (data.recurrenceEndAt && data.startsAt && Date.parse(data.recurrenceEndAt) < Date.parse(data.startsAt)) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["recurrenceEndAt"], message: "recurrenceEndAt cannot be before startsAt" });
+  }
+  if (data.venueType === "onsite") {
+    const hasOutlet = !!data.venueOutletId;
+    const hasBuilding = !!data.venueBuildingId;
+    if ((hasOutlet ? 1 : 0) + (hasBuilding ? 1 : 0) !== 1 || data.venueName) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["venueType"], message: "onsite venue requires exactly one of venueOutletId or venueBuildingId, and no venueName" });
+    }
+  } else if (data.venueType === "offsite") {
+    if (data.venueBuildingId || ((data.venueOutletId ? 1 : 0) + (data.venueName ? 1 : 0) !== 1)) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["venueType"], message: "offsite venue requires venueBuildingId to be null and exactly one of venueOutletId or venueName" });
+    }
+  } else if (data.venueType === "custom") {
+    if (!data.venueName || data.venueOutletId || data.venueBuildingId) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["venueType"], message: "custom venue requires venueName and no outlet or building ID" });
+    }
+  } else if (data.venueType === "unknown") {
+    if (data.venueName || data.venueOutletId || data.venueBuildingId) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["venueType"], message: "unknown venue must not specify venueName, outlet or building ID" });
+    }
+  }
+});
+export type EventContentPayload = z.infer<typeof eventContentPayloadSchema>;
+
+/** Local Insights / Activities payload (COW-161). */
+export const activityPayloadSchema = z.object({
+  name: z.string().trim().min(1).max(300),
+  slug: z.string().trim().min(1).max(300),
+  fullName: profileText(300),
+  shortName: profileText(300),
+  shortDescription: profileText(4000),
+  longDescription: profileText(20000),
+  benefitHeadline: profileText(300),
+  benefitBody: profileText(4000),
+  marketingHeadline: profileText(300),
+  marketingSubheadline: profileText(1000),
+  imageName: profileText(200),
+  imagePath: profileText(300),
+  active: z.boolean().default(true),
+  sortOrder: z.number().int().min(0).max(10_000).default(0),
+});
+export type ActivityPayload = z.infer<typeof activityPayloadSchema>;
+
+export const activityLocationAssignmentSchema = z.object({
+  enabled: z.boolean().default(true),
+  overrides: z.record(z.string(), z.unknown()).default({}),
+});
+export type ActivityLocationAssignment = z.infer<typeof activityLocationAssignmentSchema>;
 
 /** A property-specific feature story; membership in the enabled site-settings section is a separate link. */
 export const locationFeaturePayloadSchema = z.object({
@@ -101,19 +224,6 @@ const editorialMediaPlacements = z.array(editorialMediaPlacementSchema).max(100)
   (items) => new Set(items.map((item) => `${item.placementType}:${item.displayOrder}`)).size === items.length,
   "media display order must be unique within each role",
 );
-
-/** Public business contact is not guest PII (source-system-audit §4); it is
- * exposed only through the property's published state. Text fields are trimmed
- * and bounded; URL/link fields must be http(s) when present (mirrors the
- * Webflow `safeUrl` rule) — source values are preserved verbatim, never
- * normalised beyond trimming. */
-const profileText = (max: number) => z.string().trim().max(max).nullable().optional();
-const profileUrl = z.string().trim().max(2000)
-  .refine((value) => value === "" || /^https?:\/\//i.test(value), "url must be http(s)")
-  .nullable().optional();
-const profileEmail = z.string().trim().max(254)
-  .refine((value) => value === "" || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value), "must be an email address")
-  .nullable().optional();
 
 /** Property profile document (COW-150 §1.1); slug is the canonical location id
  * via the entity link. Direct `locations` columns (migration 0006). Legal links

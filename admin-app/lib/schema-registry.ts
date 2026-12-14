@@ -220,16 +220,8 @@ export const BLUEPRINT_TABLE_SCHEMAS: Record<string, TableSchemaInfo> = {
     evidence: "exact_candidate_ddl",
     isLiveTable: false,
     storageTier: "blueprint",
-    columns: ["updated_at", "tenant_id", "activity_id", "location_id", "enabled", "overrides_json"],
+    columns: ["tenant_id", "activity_id", "location_id", "enabled", "overrides_json", "updated_at"],
     fields: [
-      {
-        column: "updated_at",
-        uiLabel: "Updated At",
-        description: "Updated at for Property availability and override for experiences.",
-        sqlType: "TEXT",
-        required: true,
-        defaultValue: "datetime('now')",
-      },
       {
         column: "tenant_id",
         uiLabel: "Tenant Id",
@@ -237,7 +229,7 @@ export const BLUEPRINT_TABLE_SCHEMAS: Record<string, TableSchemaInfo> = {
         sqlType: "TEXT",
         required: true,
         primaryKeyPosition: 1,
-        relationshipTable: "locations",
+        relationshipTable: "tenants",
       },
       {
         column: "activity_id",
@@ -272,6 +264,14 @@ export const BLUEPRINT_TABLE_SCHEMAS: Record<string, TableSchemaInfo> = {
         sqlType: "TEXT",
         required: true,
         defaultValue: "'{}'",
+      },
+      {
+        column: "updated_at",
+        uiLabel: "Updated At",
+        description: "Updated at for Property availability and override for experiences.",
+        sqlType: "TEXT",
+        required: true,
+        defaultValue: "datetime('now')",
       },
     ],
   },
@@ -986,6 +986,20 @@ export const BLUEPRINT_TABLE_SCHEMAS: Record<string, TableSchemaInfo> = {
         uiLabel: "Postal Code",
         description: "Postal code for public address or geographic center, as table context specifies.",
         sqlType: "TEXT",
+        required: false,
+      },
+      {
+        column: "latitude",
+        uiLabel: "Latitude",
+        description: "Geographic latitude coordinate.",
+        sqlType: "REAL",
+        required: false,
+      },
+      {
+        column: "longitude",
+        uiLabel: "Longitude",
+        description: "Geographic longitude coordinate.",
+        sqlType: "REAL",
         required: false,
       },
       {
@@ -2163,6 +2177,20 @@ export const BLUEPRINT_TABLE_SCHEMAS: Record<string, TableSchemaInfo> = {
         uiLabel: "Postal Code",
         description: "Postal code for public address or geographic center, as table context specifies.",
         sqlType: "TEXT",
+        required: false,
+      },
+      {
+        column: "latitude",
+        uiLabel: "Latitude",
+        description: "Geographic latitude coordinate.",
+        sqlType: "REAL",
+        required: false,
+      },
+      {
+        column: "longitude",
+        uiLabel: "Longitude",
+        description: "Geographic longitude coordinate.",
+        sqlType: "REAL",
         required: false,
       },
       {
@@ -3871,7 +3899,7 @@ export const BLUEPRINT_TABLE_SCHEMAS: Record<string, TableSchemaInfo> = {
     evidence: "exact_candidate_ddl",
     isLiveTable: true,
     storageTier: "d1",
-    columns: ["id","tenant_id","location_id","name","outlet_name","short_name","slug","status","outlet_type_id","short_description","long_description","hours_of_operation","address_line_1","address_line_2","city","state","postal_code","phone","email","website","instagram","facebook","yelp","reservations_url","google_maps_url","image_media_asset_id","created_at","updated_at"],
+    columns: ["id","tenant_id","location_id","name","outlet_name","short_name","slug","status","outlet_type_id","short_description","long_description","hours_of_operation","address_line_1","address_line_2","city","state","postal_code","latitude","longitude","phone","email","website","instagram","facebook","yelp","reservations_url","google_maps_url","image_media_asset_id","created_at","updated_at"],
     fields: [
       {
         column: "id",
@@ -3995,6 +4023,20 @@ export const BLUEPRINT_TABLE_SCHEMAS: Record<string, TableSchemaInfo> = {
         uiLabel: "Postal Code",
         description: "Postal code for public address or geographic center, as table context specifies.",
         sqlType: "TEXT",
+        required: false,
+      },
+      {
+        column: "latitude",
+        uiLabel: "Latitude",
+        description: "Geographic latitude coordinate.",
+        sqlType: "REAL",
+        required: false,
+      },
+      {
+        column: "longitude",
+        uiLabel: "Longitude",
+        description: "Geographic longitude coordinate.",
+        sqlType: "REAL",
         required: false,
       },
       {
