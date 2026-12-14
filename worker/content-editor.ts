@@ -111,15 +111,34 @@ function writeThroughTargetId(kind: string, slug: string, link: EditorialEntityL
 
 /** Deactivation statements for canonical write-through data when an editor
  * item is archived, keyed by content kind. The canonical owner id comes from
- * the stored entity link (falling back to the slug). */
-function archiveWriteThroughStatements(db: D1Database, kind: string, tenantId: string, canonicalId: string): D1PreparedStatement[] {
+ * the stored entity link (falling back to the slug).
+ *
+ * COW-151: every statement is gated on the item's COMMIT-TIME state — the
+ * archived item exists, is already 'archived' (the batch's transition runs
+ * first) and has a published pointer (current_revision_id is set only by
+ * publish/rollback and survives archive). archiveEditorItem reads the item
+ * before the batch runs, so a publish committing between the read and the
+ * batch would otherwise activate canonical data that the read-time
+ * `wasPublished` flag declared nonexistent — leaving an archived amenity
+ * guest-visible. The gate is evaluated inside the batch, so that publish is
+ * always deactivated. A never-published draft still cannot deactivate
+ * canonical records owned by other content: its pointer stays NULL at gate
+ * time. */
+function archiveWriteThroughStatements(
+  db: D1Database, kind: string, tenantId: string, canonicalId: string, itemId: string,
+): D1PreparedStatement[] {
   const statements: D1PreparedStatement[] = [];
+  // ?1 canonical owner, ?2 tenant, ?3 the archived content item.
+  const gate =
+    "EXISTS (SELECT 1 FROM content_items ci WHERE ci.id = ?3 AND ci.tenant_id = ?2 " +
+    "AND ci.status = 'archived' AND ci.current_revision_id IS NOT NULL)";
   if (kind === AMENITY_CONTENT_KIND) {
     // Deactivate the amenity so guest loaders (which filter active=1) exclude it.
     statements.push(
       db.prepare(
-        "UPDATE amenities_features SET active = 0, updated_at = datetime('now') WHERE id = ?1 AND tenant_id = ?2",
-      ).bind(canonicalId, tenantId),
+        "UPDATE amenities_features SET active = 0, updated_at = datetime('now') " +
+        `WHERE id = ?1 AND tenant_id = ?2 AND ${gate}`,
+      ).bind(canonicalId, tenantId, itemId),
     );
   } else if (kind === ROOM_AMENITIES_KIND) {
     // Exclude all amenity assignments for the archived room type.
@@ -129,8 +148,8 @@ function archiveWriteThroughStatements(db: D1Database, kind: string, tenantId: s
       db.prepare(
         "UPDATE room_type_amenities SET excluded = 1 " +
         "WHERE room_type_id = ?1 AND EXISTS (SELECT 1 FROM room_types rt " +
-        "WHERE rt.id = room_type_id AND rt.tenant_id = ?2)",
-      ).bind(canonicalId, tenantId),
+        "WHERE rt.id = room_type_id AND rt.tenant_id = ?2) AND " + gate,
+      ).bind(canonicalId, tenantId, itemId),
     );
   } else if (kind === ROOM_GALLERY_KIND) {
     // Per-photo exclusion lives in media_placement_flags.excluded; media_placements
@@ -142,12 +161,43 @@ function archiveWriteThroughStatements(db: D1Database, kind: string, tenantId: s
         "INSERT INTO media_placement_flags (placement_id, tenant_id, excluded, updated_at) " +
         "SELECT p.id, p.tenant_id, 1, datetime('now') FROM media_placements p " +
         "WHERE p.tenant_id = ?2 AND p.target_table = 'room_types' AND p.target_id = ?1 " +
-        "AND p.placement_type IN ('room_gallery','gallery') " +
+        "AND p.placement_type IN ('room_gallery','gallery') AND " + gate + " " +
         "ON CONFLICT (placement_id) DO UPDATE SET excluded = 1, updated_at = datetime('now')",
-      ).bind(canonicalId, tenantId),
+      ).bind(canonicalId, tenantId, itemId),
     );
   }
   return statements;
+}
+
+/** The full archive batch: the status transition (commit point — its change
+ * count detects a concurrent archive), the audit insert, and the commit-time
+ * gated canonical deactivation. Exported so the deterministic archive-race
+ * regression can drive the exact production statements. */
+export function archiveBatchStatements(
+  db: D1Database,
+  opts: {
+    tenantId: string;
+    itemId: string;
+    kind: string;
+    canonicalId: string;
+    actor: string;
+    auditMetadata: Record<string, unknown>;
+  },
+): D1PreparedStatement[] {
+  return [
+    db.prepare(
+      "UPDATE content_items SET status = 'archived', updated_at = datetime('now') WHERE id = ?1 AND tenant_id = ?2 AND status != 'archived'",
+    ).bind(opts.itemId, opts.tenantId),
+    // This must immediately follow the status UPDATE: D1 batches execute
+    // sequentially, so changes() identifies whether this request won the
+    // transition. It permits a later archive after republishing while keeping
+    // concurrent retries idempotent.
+    db.prepare(
+      "INSERT INTO audit_logs (id, tenant_id, actor, action, target_type, target_id, metadata_json) " +
+      "SELECT ?1, ?2, ?3, 'content_archived', 'content_item', ?4, ?5 WHERE changes() = 1",
+    ).bind(crypto.randomUUID(), opts.tenantId, opts.actor, opts.itemId, JSON.stringify(opts.auditMetadata)),
+    ...archiveWriteThroughStatements(db, opts.kind, opts.tenantId, opts.canonicalId, opts.itemId),
+  ];
 }
 
 function snapshotsFor(kind: string): ContentCollection[] {
@@ -837,20 +887,21 @@ export async function archiveEditorItem(
   }
   const link = await getEntityLink(db, principal.tenantId, id);
   const canonicalId = writeThroughTargetId(item.kind, item.slug, link ?? null);
-  // Only an item that had actually been published can have canonical
-  // write-through data that is guest-visible. Archiving a never-published
-  // draft must not deactivate live canonical records owned by other content.
-  // current_revision_id is set only by publish/rollback, and survives archive,
-  // so the already-archived recovery path keeps the same distinction.
-  const wasPublished = item.current_revision_id != null;
-  const deactivation = wasPublished
-    ? archiveWriteThroughStatements(db, item.kind, principal.tenantId, canonicalId)
-    : [];
+  // COW-151: deactivation is no longer precomputed from a read-time pointer.
+  // Every canonical statement carries the commit-time gate (item archived +
+  // published pointer), so a publish committing between this read and the
+  // batch cannot slip past deactivation. Archiving a never-published draft
+  // still cannot deactivate canonical records owned by other content: their
+  // pointer stays NULL at gate time. current_revision_id is set only by
+  // publish/rollback and survives archive, so the already-archived recovery
+  // path keeps the same distinction.
+  const deactivation = archiveWriteThroughStatements(db, item.kind, principal.tenantId, canonicalId, id);
 
   if (item.status === "archived") {
     // Idempotent recovery: a previous archive may have committed but failed to
     // deactivate canonical data or refresh snapshots; retry both so the
-    // archived item cannot remain public.
+    // archived item cannot remain public. The gate skips deactivation when a
+    // restore-publish has since committed (status no longer 'archived').
     await db.batch(deactivation);
     const refreshed = await refreshPublishedSnapshot(db!, ctx.env, principal.tenantId, item.location_id);
     const amenityRefreshed = await refreshAmenitySnapshots(db!, principal.tenantId, snapshotsFor(item.kind));
@@ -862,21 +913,14 @@ export async function archiveEditorItem(
   const actor = principal.email || principal.sub || "unknown";
   // The status transition, canonical deactivation, and audit insert commit in
   // one atomic D1 batch so they are never partially applied.
-  const statements: D1PreparedStatement[] = [
-    db.prepare(
-      "UPDATE content_items SET status = 'archived', updated_at = datetime('now') WHERE id = ?1 AND tenant_id = ?2 AND status != 'archived'",
-    ).bind(id, principal.tenantId),
-    // This must immediately follow the status UPDATE: D1 batches execute
-    // sequentially, so changes() identifies whether this request won the
-    // transition. It permits a later archive after republishing while keeping
-    // concurrent retries idempotent.
-    db.prepare(
-      "INSERT INTO audit_logs (id, tenant_id, actor, action, target_type, target_id, metadata_json) " +
-      "SELECT ?1, ?2, ?3, 'content_archived', 'content_item', ?4, ?5 WHERE changes() = 1",
-    ).bind(crypto.randomUUID(), principal.tenantId, actor, id, JSON.stringify({ kind: item.kind, slug: item.slug, fromStatus: item.status })),
-    ...deactivation,
-  ];
-  const results = await db.batch(statements);
+  const results = await db.batch(archiveBatchStatements(db, {
+    tenantId: principal.tenantId,
+    itemId: id,
+    kind: item.kind,
+    canonicalId,
+    actor,
+    auditMetadata: { kind: item.kind, slug: item.slug, fromStatus: item.status },
+  }));
   // The status update is the commit point: 0 means a concurrent request already
   // archived it; recover idempotently by deactivating + refreshing snapshots.
   if ((results[0] as BatchChange).meta.changes !== 1) {

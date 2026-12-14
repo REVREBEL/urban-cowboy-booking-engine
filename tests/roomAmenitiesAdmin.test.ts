@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { DatabaseSync } from "node:sqlite";
 import {
+  archiveBatchStatements,
   archiveEditorItem,
   commitEditorRevision,
   createEditorDraft,
@@ -481,4 +482,67 @@ test("a stale publish/rollback cannot resurrect an item archived after observati
   const restoredItem = db.prepare("SELECT status, current_revision_id FROM content_items WHERE id = ?").get(created.id) as any;
   assert.equal(restoredItem.status, "published");
   assert.equal(restoredItem.current_revision_id, r2);
+});
+
+// COW-151 review (PR #565, revrebel-chatgpt): the INVERSE archive interleaving.
+// archiveEditorItem reads the item before its batch; a publish committing
+// between that read and the batch activates canonical data AFTER a stale
+// read-time `wasPublished` check would have declared it nonexistent. The
+// production archive batch is now gated on the commit-time state, so the
+// deactivation still applies. These tests drive the exact exported batch
+// statements on the post-publish state (the stale read is represented by the
+// audit metadata's fromStatus).
+test("archive race: a publish between archive read and batch is still deactivated", async () => {
+  const db = makeDb();
+  const created = await jsonBody(await createEditorDraft(writeCtx(db, {
+    kind: "amenity_content", slug: "tub",
+    payload: { shortName: "Tub", shortDescription: "Soak", longDescription: "Long soak", imagePath: null, imageName: null, active: true },
+    entityLink: { amenityId: "tub" },
+  }), allowAdmin));
+  // The publish commits: status published, pointer set, canonical row active.
+  const published = await jsonBody(await publishEditorItem(writeCtx(db, {}), created.id, allowAdmin));
+  assert.equal(published.status, "published");
+  assert.equal((db.prepare("SELECT active FROM amenities_features WHERE id = 'tub'").get() as any).active, 1);
+
+  // The archive batch runs on this post-publish state (its request had read
+  // the item as a draft before the publish committed).
+  const results = await d1(db).batch(archiveBatchStatements(d1(db), {
+    tenantId: TENANT, itemId: created.id, kind: "amenity_content", canonicalId: "tub",
+    actor: "archiver",
+    auditMetadata: { kind: "amenity_content", slug: "tub", fromStatus: "draft" },
+  }));
+  assert.equal((results[0] as any).meta.changes, 1, "archive transition wins");
+  const item = db.prepare("SELECT status FROM content_items WHERE id = ?").get(created.id) as any;
+  assert.equal(item.status, "archived");
+  assert.equal(
+    (db.prepare("SELECT active FROM amenities_features WHERE id = 'tub'").get() as any).active, 0,
+    "canonical deactivation is gated on commit-time state, not the stale read",
+  );
+  // The archived amenity is absent from the guest amenities snapshot.
+  const guest = await loadPublishedCollection(d1(db), { tenantId: TENANT }, "amenities");
+  assert.equal(guest.some((row) => row.id === "tub"), false);
+});
+
+test("archiving a never-published draft leaves canonical records untouched", async () => {
+  const db = makeDb();
+  const created = await jsonBody(await createEditorDraft(writeCtx(db, {
+    kind: "amenity_content", slug: "fire-pit",
+    payload: { shortName: "Fire Pit", shortDescription: null, longDescription: null, imagePath: null, imageName: null, active: true },
+    entityLink: { amenityId: "fire-pit" },
+  }), allowAdmin));
+  // No publish: the item's pointer stays NULL. fire-pit's canonical row is
+  // seeded data — from this item's perspective, owned by other content.
+  assert.equal((db.prepare("SELECT active FROM amenities_features WHERE id = 'fire-pit'").get() as any).active, 1);
+  const results = await d1(db).batch(archiveBatchStatements(d1(db), {
+    tenantId: TENANT, itemId: created.id, kind: "amenity_content", canonicalId: "fire-pit",
+    actor: "archiver",
+    auditMetadata: { kind: "amenity_content", slug: "fire-pit", fromStatus: "draft" },
+  }));
+  assert.equal((results[0] as any).meta.changes, 1);
+  const item = db.prepare("SELECT status FROM content_items WHERE id = ?").get(created.id) as any;
+  assert.equal(item.status, "archived");
+  assert.equal(
+    (db.prepare("SELECT active FROM amenities_features WHERE id = 'fire-pit'").get() as any).active, 1,
+    "a never-published draft must not deactivate canonical records",
+  );
 });
