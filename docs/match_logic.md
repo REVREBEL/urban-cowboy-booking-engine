@@ -307,6 +307,8 @@ The recommendation inputs have one owner each:
 | Feature vocabulary | Reference lookup | `match_feature_definitions` |
 | Amenity-backed signal source | Reference mapping | `match_feature_amenities` |
 
+The feature vocabulary is closed to the ten signals the guest matcher can evaluate. `match_feature_definitions` owns each signal's name and evaluation mode, and `match_feature_amenities` records its amenity sources, but adding a feature requires an application change as well as a schema change.
+
 Hard constraints are eligibility, not ranking: an actual dog request and children on the reservation filter inventory before any score is computed. Party type and interests only reorder what remains. `room_match_features` stores verified feature facts, and `match_feature_amenities` maps amenity-backed signals to canonical `amenities_features` IDs, so the matching features do not become a competing amenity catalog.
 
 `src/lib/roomMatchConfiguration.ts` validates the configuration and `tests/roomMatchConfiguration.test.ts` checks the D1 seeds against the guest registry. Missing profile, party and interest records are reported per Room Type; feature-definition and amenity-mapping gaps are reported per feature.

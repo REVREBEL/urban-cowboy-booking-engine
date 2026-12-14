@@ -5,10 +5,14 @@
 -- Eligibility (dog/age policy) stays on room_match_profiles; the scoring tables
 -- carry only party and interest preferences. The M4 catalog later renames these
 -- lookups to ref_match_features/ref_match_interests.
+--
+-- The feature vocabulary stays fixed to the ten signals the guest matcher can
+-- evaluate. The lookup owns each signal's name and evaluation mode; adding a
+-- feature is an application change, so the key CHECK is kept in the database.
 
 CREATE TABLE match_feature_definitions (
  tenant_id TEXT NOT NULL,
- feature_key TEXT NOT NULL,
+ feature_key TEXT NOT NULL CHECK(feature_key IN ('indoorTub','outdoorSoak','privateDeck','scenicView','ownPlace','simpleCozy','heatedFloors','fireplace','fullKitchen','separateLivingRoom')),
  name TEXT NOT NULL,
  evaluation_mode TEXT NOT NULL CHECK(evaluation_mode IN ('amenity','curated','derived')),
  PRIMARY KEY(tenant_id,feature_key),
@@ -156,11 +160,12 @@ SELECT a.tenant_id,'separateLivingRoom',a.id FROM amenities_features a
 WHERE (a.id='6acfadbc62dec1d97b6312d4' OR lower(trim(a.name))='slide mountain haus upstairs living room')
  AND EXISTS(SELECT 1 FROM match_feature_definitions d WHERE d.tenant_id=a.tenant_id AND d.feature_key='separateLivingRoom');
 
--- The lookup table, not a closed CHECK list, owns the feature vocabulary.
+-- The lookup names each signal, but the key vocabulary stays limited to what the
+-- application matcher can evaluate.
 CREATE TABLE room_match_features_next (
  tenant_id TEXT NOT NULL,
  room_type_id TEXT NOT NULL,
- feature_key TEXT NOT NULL,
+ feature_key TEXT NOT NULL CHECK(feature_key IN ('indoorTub','outdoorSoak','privateDeck','scenicView','ownPlace','simpleCozy','heatedFloors','fireplace','fullKitchen','separateLivingRoom')),
  verified INTEGER NOT NULL CHECK(verified IN (0,1)),
  PRIMARY KEY(tenant_id,room_type_id,feature_key),
  FOREIGN KEY(tenant_id,room_type_id) REFERENCES room_match_profiles(tenant_id,room_type_id) ON DELETE CASCADE,

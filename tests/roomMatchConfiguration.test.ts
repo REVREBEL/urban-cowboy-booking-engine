@@ -468,3 +468,24 @@ test("audit command separates database errors from configuration findings", () =
   assert.match(result.stderr, /Database not found/);
   assert.equal(existsSync(missing), false, "a typo'd path must not create an empty database");
 });
+
+test("the database and application feature vocabularies agree", () => {
+  const { db } = buildDatabase();
+  try {
+    const migration = manifest.migrations.find((entry) => entry.file.endsWith("room_match_configuration.sql"))!;
+    const sql = read(`migrations/${migration.file}`);
+    const check = sql.match(/CREATE TABLE match_feature_definitions \([\s\S]*?CHECK\(feature_key IN \(([^)]+)\)\)/)![1];
+    const databaseKeys = [...check.matchAll(/'([^']+)'/g)].map((match) => match[1]).sort();
+    assert.deepEqual(databaseKeys, MATCH_FEATURE_DEFINITIONS.map((definition) => definition.key).sort());
+
+    const [profile] = rows(db, "SELECT room_type_id FROM room_match_profiles LIMIT 1");
+    assert.throws(
+      () => db.prepare("INSERT INTO match_feature_definitions(tenant_id,feature_key,name,evaluation_mode) VALUES(?,?,?,?)").run(TENANT, "newFeature", "New feature", "curated"),
+    );
+    assert.throws(
+      () => db.prepare("INSERT INTO room_match_features(tenant_id,room_type_id,feature_key,verified) VALUES(?,?,?,1)").run(TENANT, profile.room_type_id, "newFeature"),
+    );
+  } finally {
+    db.close();
+  }
+});
