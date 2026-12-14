@@ -7,6 +7,7 @@ import test from "node:test";
 const root = new URL("../", import.meta.url);
 const read = (path: string) => readFileSync(new URL(path, root), "utf8");
 const panel = read("src/dashboard/RoomAmenitiesPanel.tsx");
+const helpers = read("src/dashboard/amenity-assignments.ts");
 const app = read("src/dashboard/DashboardApp.tsx");
 const api = read("src/dashboard/api.ts");
 const nav = read("src/dashboard/navigation.ts");
@@ -40,7 +41,7 @@ test("sortable tiles and restriction toggles are accessible", () => {
   assert.match(panel, /aria-pressed=\{item\.excluded\}/);
   assert.match(panel, /aria-label=\{`Remove \$\{nameFor\(item\.amenityId\)\} from this room`\}/);
   assert.match(panel, /disabled=\{index === 0\}/);
-  assert.match(panel, /disabled=\{index === items\.length - 1\}/);
+  assert.match(panel, /disabled=\{index === managed\.length - 1\}/);
   assert.match(panel, /aria-label=\{`Add \$\{amenity\.name\} to this room`\}/);
   assert.doesNotMatch(panel, /draggable/);
 });
@@ -77,12 +78,56 @@ test("panel is wired into a protected dashboard route", () => {
 
 test("reorder swaps entries and order values, preserving gaps and naming the moved amenity", () => {
   assert.match(panel, /setItems\(next\);/);
-  assert.match(panel, /next\[index\] = \{ \.\.\.displaced, displayOrder: moved\.displayOrder \};/);
-  assert.match(panel, /next\[destination\] = \{ \.\.\.moved, displayOrder: displaced\.displayOrder \};/);
+  assert.match(panel, /swapInScopeAssignments\(items, moved\.amenityId, displaced\.amenityId\)/);
+  assert.match(helpers, /next\[first\] = \{ \.\.\.items\[second\], displayOrder: items\[first\]\.displayOrder \};/);
+  assert.match(helpers, /next\[second\] = \{ \.\.\.items\[first\], displayOrder: items\[second\]\.displayOrder \};/);
   assert.match(panel, /Moved \$\{nameFor\(moved\.amenityId\)\}\./);
-  assert.match(panel, /Math\.max\(max, item\.displayOrder\)/);
+  assert.match(helpers, /Math\.max\(max, item\.displayOrder\)/);
   assert.match(panel, /const payload = \{ items \};/);
   assert.doesNotMatch(panel, /displayOrder: index \}\)\)\);/);
+});
+
+test("COW-151 scoped collections reconcile mixed revisions instead of blocking them", () => {
+  // The panel splits assignments through the pure helper and keeps the full
+  // document (edited in-scope items plus preserved out-of-scope items) as the
+  // single save payload.
+  assert.match(panel, /splitScopedAssignments\(items, allowedIds\)/);
+  assert.match(panel, /const preserving = collectionScoped && preserved\.length > 0;/);
+  assert.match(panel, /const managed = preserving \? editable : items;/);
+  assert.match(panel, /appendAssignment\(items, amenityId\)/);
+  // Out-of-scope assignments render as a preserved, read-only section.
+  assert.match(panel, /Preserved from other collections/);
+  assert.match(panel, /aria-label="Preserved assignments"/);
+  // The old blocking behavior is gone.
+  assert.doesNotMatch(panel, /hasOutOfScopeAssignments/);
+  assert.doesNotMatch(panel, /until COW-151/);
+  // COW-151: the collection scope is derived in the panel itself, so an
+  // unfiltered catalog can never leak other categories into room-only
+  // workflows; both the assignments and the content editor get the scoped list.
+  assert.match(panel, /const scopedAmenities = useMemo/);
+  assert.match(panel, /amenities=\{scopedAmenities\}/);
+  // A scoped draft never silently drops published assignments owned by
+  // another collection; the loader re-adds the omitted ones.
+  assert.match(panel, /!draftIds\.has\(item\.amenityId\) && !allowed\.has\(item\.amenityId\)/);
+  // The reconciled state stays dirty so Publish cannot commit the incomplete
+  // stored revision before the merged payload is saved (PR #565 review).
+  assert.match(panel, /setDirty\(reconciled\)/);
+  assert.match(panel, /Restored assignments from other collections/);
+  // Rollback restores a complete historical revision, so it stays unavailable
+  // while preserved (out-of-scope) assignments exist; it is offered otherwise.
+  assert.match(panel, /room\.data\.revisions\.length > 0 && preserving/);
+  assert.match(panel, /room\.data\.revisions\.length > 0 && !preserving/);
+  assert.match(panel, /Rollback is unavailable while this room has preserved assignments/);
+  // Save/publish still replace the complete revision.
+  assert.match(panel, /const payload = \{ items \};/);
+});
+
+test("shared catalog metadata distinguishes category, type and inclusion semantics", () => {
+  assert.match(panel, /Category/);
+  assert.match(panel, /Auto-include in rooms \(source\)/);
+  assert.match(adminApi, /auto_include_in_rooms/);
+  assert.match(adminApi, /category_name/);
+  assert.match(adminApi, /type_name/);
 });
 
 test("admin reads do not assume location-less amenity documents", () => {

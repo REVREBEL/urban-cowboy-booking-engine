@@ -251,7 +251,7 @@ export async function createIcon(ctx: IconCtx, auth: IconAuth = authorizePortfol
     if (!feature) return json({ error: "feature_not_found" }, 404);
     if (!global) {
       if (feature.is_global===1) return json({error:"global_feature_requires_global_icon"},400);
-      const assigned = await db.prepare("SELECT location_id FROM amenity_feature_locations WHERE tenant_id=?1 AND amenities_features_id=?2")
+      const assigned = await db.prepare("SELECT location_id FROM amenity_feature_locations WHERE tenant_id=?1 AND amenity_feature_id=?2")
         .bind(principal.tenantId,value.amenitiesFeaturesId).all();
       const allowed = new Set(value.locationIds);
       if ((assigned.results??[]).some(row=>!allowed.has(String(row.location_id)))) return json({error:"icon_missing_feature_location"},400);
@@ -315,12 +315,12 @@ function featureScopeAssertions(db: D1Database, tenant: string, id: string, byIc
   const target = byIcon ? "a.icon_id" : "a.id";
   const roomCondition = checkRooms ? `OR EXISTS (SELECT 1 FROM room_type_amenities ra JOIN room_types rt ON rt.id=ra.room_type_id
     WHERE ra.amenity_id=a.id AND (rt.tenant_id<>a.tenant_id OR (a.is_global=0 AND NOT EXISTS
-      (SELECT 1 FROM amenity_feature_locations f WHERE f.tenant_id=a.tenant_id AND f.amenities_features_id=a.id AND f.location_id=rt.location_id AND f.enabled=1))))` : "";
+      (SELECT 1 FROM amenity_feature_locations f WHERE f.tenant_id=a.tenant_id AND f.amenity_feature_id=a.id AND f.location_id=rt.location_id AND f.enabled=1))))` : "";
   return [db.prepare(`INSERT INTO amenity_registry_assertions(valid) SELECT NOT EXISTS (
     SELECT 1 FROM amenities_features a LEFT JOIN icons i ON i.id=a.icon_id AND i.tenant_id=a.tenant_id
     WHERE a.tenant_id=?1 AND ${target}=?2 AND (
       (a.icon_id IS NOT NULL AND (i.id IS NULL OR i.status<>'active' OR (i.is_global=0 AND
-        (a.is_global=1 OR EXISTS (SELECT 1 FROM amenity_feature_locations f WHERE f.tenant_id=a.tenant_id AND f.amenities_features_id=a.id AND NOT EXISTS
+        (a.is_global=1 OR EXISTS (SELECT 1 FROM amenity_feature_locations f WHERE f.tenant_id=a.tenant_id AND f.amenity_feature_id=a.id AND NOT EXISTS
           (SELECT 1 FROM icon_locations il WHERE il.tenant_id=i.tenant_id AND il.icon_id=i.id AND il.location_id=f.location_id)))))) ${roomCondition}))`)
     .bind(tenant,id), db.prepare("DELETE FROM amenity_registry_assertions")];
 }
@@ -350,11 +350,11 @@ export async function updateFeatureScope(ctx: IconCtx, featureId: string, auth: 
     db.prepare("UPDATE amenities_features SET is_global=?1,updated_at=datetime('now') WHERE tenant_id=?2 AND id=?3")
       .bind(data.isGlobal?1:0,principal.tenantId,featureId),
     data.locationIds.length
-      ? db.prepare(`DELETE FROM amenity_feature_locations WHERE tenant_id=?1 AND amenities_features_id=?2 AND location_id NOT IN (${data.locationIds.map((_, i) => `?${i + 3}`).join(",")})`)
+      ? db.prepare(`DELETE FROM amenity_feature_locations WHERE tenant_id=?1 AND amenity_feature_id=?2 AND location_id NOT IN (${data.locationIds.map((_, i) => `?${i + 3}`).join(",")})`)
           .bind(principal.tenantId, featureId, ...data.locationIds)
-      : db.prepare("DELETE FROM amenity_feature_locations WHERE tenant_id=?1 AND amenities_features_id=?2")
+      : db.prepare("DELETE FROM amenity_feature_locations WHERE tenant_id=?1 AND amenity_feature_id=?2")
           .bind(principal.tenantId, featureId),
-    ...data.locationIds.map(locationId=>db.prepare("INSERT OR IGNORE INTO amenity_feature_locations(tenant_id,amenities_features_id,location_id) VALUES (?1,?2,?3)")
+    ...data.locationIds.map(locationId=>db.prepare("INSERT OR IGNORE INTO amenity_feature_locations(tenant_id,amenity_feature_id,location_id) VALUES (?1,?2,?3)")
       .bind(principal.tenantId,featureId,locationId)),
   ];
   try { await db.batch([...operations, ...featureScopeAssertions(db,principal.tenantId,featureId,false,true)]); }
@@ -388,7 +388,7 @@ export async function setFeatureIcon(ctx: IconCtx, featureId: string, auth: Icon
     .bind(principal.tenantId,featureId).first() as {id:string;is_global:number}|null;
   if (!feature) return json({error:"not_found"},404);
   if (result.data.iconId) {
-    const rows = await db.prepare("SELECT location_id FROM amenity_feature_locations WHERE tenant_id=?1 AND amenities_features_id=?2")
+    const rows = await db.prepare("SELECT location_id FROM amenity_feature_locations WHERE tenant_id=?1 AND amenity_feature_id=?2")
       .bind(principal.tenantId,featureId).all();
     if (!await iconCompatible(db,principal.tenantId,result.data.iconId,feature.is_global===1,
       (rows.results??[]).map(row=>String(row.location_id)))) return json({error:"icon_not_available_at_feature_locations"},400);
@@ -422,7 +422,7 @@ export async function updateIconScope(ctx: IconCtx, iconId: string, auth: IconAu
     const allowed = new Set(input.locationIds);
     for (const feature of features.results??[]) {
       if (feature.is_global===1) return json({error:"icon_used_by_global_feature"},409);
-      const assigned = await db.prepare("SELECT location_id FROM amenity_feature_locations WHERE tenant_id=?1 AND amenities_features_id=?2")
+      const assigned = await db.prepare("SELECT location_id FROM amenity_feature_locations WHERE tenant_id=?1 AND amenity_feature_id=?2")
         .bind(principal.tenantId,feature.id).all();
       if ((assigned.results??[]).some(row=>!allowed.has(String(row.location_id)))) {
         return json({error:"icon_used_by_other_locations"},409);
@@ -495,8 +495,11 @@ export async function setIconStatus(ctx: IconCtx, iconId: string, auth: IconAuth
 const createFeatureSchema = z.object({
   name: z.string().trim().min(1).max(200),
   slug: z.string().trim().min(1).max(200).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
-  typeId: z.enum(["feature","amenity","accessibility","wellness","nature_environment"]),
-  categoryId: z.enum(["property","rooms","outlet","location","other"]),
+  // COW-151: category and type codes are validated against the tenant's
+  // amenity_feature_categories / amenity_feature_types lookup records below,
+  // so the lookup tables — not a hardcoded enum — are authoritative.
+  typeId: z.string().trim().min(1).max(100),
+  categoryId: z.string().trim().min(1).max(100),
   isGlobal: z.boolean(),
   locationIds: z.array(z.string().min(1).max(200)).max(100),
 }).strict();
@@ -525,7 +528,7 @@ export async function createAmenityFeature(ctx:IconCtx, auth:IconAuth=authorizeP
     db.prepare(`INSERT INTO amenities_features(id,tenant_id,name,slug,type_id,category_id,is_global,active)
       VALUES(?1,?2,?3,?4,?5,?6,?7,1)`)
       .bind(id,principal.tenantId,input.name,input.slug,input.typeId,input.categoryId,input.isGlobal?1:0),
-    ...input.locationIds.map(locationId=>db.prepare("INSERT INTO amenity_feature_locations(tenant_id,amenities_features_id,location_id) VALUES(?1,?2,?3)")
+    ...input.locationIds.map(locationId=>db.prepare("INSERT INTO amenity_feature_locations(tenant_id,amenity_feature_id,location_id) VALUES(?1,?2,?3)")
       .bind(principal.tenantId,id,locationId)),
   ]);
   } catch(error) { if (/UNIQUE constraint failed/.test(String(error))) return json({error:"feature_slug_conflict"},409); throw error; }

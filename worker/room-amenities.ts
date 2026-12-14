@@ -138,15 +138,23 @@ export async function listAdminAmenities(
       }
       return byId;
     })(),
-    db.prepare("SELECT id,is_global,icon_id,category_id FROM amenities_features WHERE tenant_id=?1")
-      .bind(scope).all(),
-    db.prepare("SELECT amenities_features_id,location_id FROM amenity_feature_locations WHERE tenant_id=?1 AND enabled=1")
+    db.prepare(
+      `SELECT af.id, af.is_global, af.icon_id, af.category_id, af.type_id, af.auto_include_in_rooms,
+              c.name AS category_name, t.name AS type_name
+         FROM amenities_features af
+         LEFT JOIN amenity_feature_categories c
+           ON c.tenant_id = af.tenant_id AND c.id = af.category_id
+         LEFT JOIN amenity_feature_types t
+           ON t.tenant_id = af.tenant_id AND t.id = af.type_id
+        WHERE af.tenant_id = ?1`,
+    ).bind(scope).all(),
+    db.prepare("SELECT amenity_feature_id,location_id FROM amenity_feature_locations WHERE tenant_id=?1 AND enabled=1")
       .bind(scope).all(),
   ]);
   const scopeById = new Map((scopes.results??[]).map(row=>[String(row.id), row]));
   const locationIdsById = new Map<string,string[]>();
   for (const row of locationAssignments.results??[]) {
-    const id=String(row.amenities_features_id), list=locationIdsById.get(id)??[];
+    const id=String(row.amenity_feature_id), list=locationIdsById.get(id)??[];
     list.push(String(row.location_id)); locationIdsById.set(id,list);
   }
   const editorialById = new Map(editorial.map((row) => [row.amenityId, row]));
@@ -196,6 +204,15 @@ export async function listAdminAmenities(
       categoryId: (scopeById.get(amenity.id)?.category_id as string | undefined) ?? null,
       category: (scopeById.get(amenity.id)?.category_id as string | undefined) ?? null,
       categoryCode: (scopeById.get(amenity.id)?.category_id as string | undefined) ?? null,
+      // COW-151: category/type lookup names and the source auto-inclusion flag
+      // travel with the catalog row. auto_include_in_rooms is Webflow source
+      // metadata (nullable = unknown); is_global stays the availability scope.
+      categoryName: (scopeById.get(amenity.id)?.category_name as string | undefined) ?? null,
+      typeId: (scopeById.get(amenity.id)?.type_id as string | undefined) ?? null,
+      typeName: (scopeById.get(amenity.id)?.type_name as string | undefined) ?? null,
+      autoIncludeInRooms: scopeById.get(amenity.id)?.auto_include_in_rooms == null
+        ? null
+        : scopeById.get(amenity.id)?.auto_include_in_rooms === 1,
       locationIds: locationIdsById.get(amenity.id) ?? [],
       shortName: content?.shortName ?? amenity.name,
       shortDescription: content?.shortDescription ?? null,

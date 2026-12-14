@@ -274,10 +274,17 @@ test("delivered routes map to active panels with scoped category filters", () =>
 
 test("Worker amenities API returns canonical category metadata and DashboardPanelHost strictly enforces distinct collection filtering and creation inheritance", () => {
   const workerAmenities = read("worker/room-amenities.ts");
+  // COW-151: the catalog read joins the real category/type lookup records and
+  // carries the source auto-inclusion flag alongside the availability scope.
   assert.match(
     workerAmenities,
-    /SELECT id,is_global,icon_id,category_id FROM amenities_features WHERE tenant_id=\?1/,
-    "Worker must query category_id from amenities_features",
+    /FROM amenities_features af\s+LEFT JOIN amenity_feature_categories c\s+ON c\.tenant_id = af\.tenant_id AND c\.id = af\.category_id\s+LEFT JOIN amenity_feature_types t\s+ON t\.tenant_id = af\.tenant_id AND t\.id = af\.type_id\s+WHERE af\.tenant_id = \?1/,
+    "Worker must join category and type lookup records for the tenant",
+  );
+  assert.match(
+    workerAmenities,
+    /af\.category_id, af\.type_id, af\.auto_include_in_rooms/,
+    "Worker must select category, type and auto-include columns",
   );
   assert.match(
     workerAmenities,
@@ -293,6 +300,21 @@ test("Worker amenities API returns canonical category metadata and DashboardPane
     workerAmenities,
     /categoryCode:\s*\(scopeById\.get\(amenity\.id\)\?\.category_id/,
     "Worker must return categoryCode",
+  );
+  assert.match(
+    workerAmenities,
+    /categoryName:\s*\(scopeById\.get\(amenity\.id\)\?\.category_name/,
+    "Worker must return the lookup category name",
+  );
+  assert.match(
+    workerAmenities,
+    /typeName:\s*\(scopeById\.get\(amenity\.id\)\?\.type_name/,
+    "Worker must return the lookup type name",
+  );
+  assert.match(
+    workerAmenities,
+    /autoIncludeInRooms:/,
+    "Worker must return the source auto-inclusion flag without conflating it with is_global",
   );
 
   const panelHost = read("admin-app/lib/amenity-collection.ts");
@@ -322,6 +344,25 @@ test("Worker amenities API returns canonical category metadata and DashboardPane
     panelHost,
     /throw new Error\(\s*`Invalid category/,
     "DashboardPanelHost must throw descriptive error on invalid category rather than silently converting",
+  );
+
+  // COW-151: category/type codes are validated against the tenant's lookup
+  // records — the lookup tables, not a hardcoded enum, are authoritative.
+  const iconRegistry = read("worker/icon-registry.ts");
+  assert.match(
+    iconRegistry,
+    /FROM amenity_feature_categories WHERE tenant_id=\?1 AND id=\?2 AND active=1/,
+    "Feature creation must verify the category against tenant lookup records",
+  );
+  assert.match(
+    iconRegistry,
+    /FROM amenity_feature_types WHERE tenant_id=\?1 AND id=\?2 AND active=1/,
+    "Feature creation must verify the type against tenant lookup records",
+  );
+  assert.doesNotMatch(
+    iconRegistry,
+    /categoryId: z\.enum\(/,
+    "Category must not be a hardcoded enum; the lookup table is authoritative",
   );
 });
 

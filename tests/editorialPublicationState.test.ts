@@ -42,6 +42,14 @@ function makeDb(applyMigration = true) {
   return db;
 }
 
+/** COW-151: the Worker targets the production (migrations/) plural publication
+ * table names. Tests exercising Worker reads align the legacy fixture lineage;
+ * tests of the 0012 migration itself keep the singular names. */
+function alignProductionNames(db: DatabaseSync) {
+  db.exec("ALTER TABLE room_type_publication RENAME TO room_type_publications");
+  db.exec("ALTER TABLE location_publication RENAME TO location_publications");
+}
+
 /** Minimal D1-shaped adapter: publication readers only need bind/all. */
 function d1(db: DatabaseSync): any {
   return {
@@ -137,6 +145,7 @@ test("typed contracts transform stored rows and reject non-ARI violations", () =
 
 test("published helpers exclude draft/archived and respect tenant and location scope", async () => {
   const db = makeDb();
+  alignProductionNames(db);
   const api = d1(db);
   assert.deepEqual([...(await publishedRoomTypeIds(api, scope))], ["pub-room-live"]);
   assert.deepEqual(
@@ -159,6 +168,7 @@ test("published helpers exclude draft/archived and respect tenant and location s
 
 test("admin reads return contract-shaped publication rows; guest reads use them", async () => {
   const db = makeDb();
+  alignProductionNames(db);
   const api = d1(db);
   const rooms = await listRoomTypePublications(api, { tenantId: "pub-fixture" });
   assert.equal(rooms.length, 3);
@@ -205,6 +215,8 @@ test("backfill placeholders on an already-seeded database are replaced by source
   assert.equal(imported.status, "draft");
   assert.equal(imported.state_source, "import");
 
+  // Worker guest reads target the production plural names (COW-151).
+  alignProductionNames(db);
   const ids = await publishedRoomTypeIds(d1(db), { tenantId: "urban-cowboy" });
   assert.equal(ids.has("6abd4a1debcab0ea7e461c9a"), false);
   const guest = await loadPublishedCollection(d1(db), { tenantId: "urban-cowboy" }, "roomTypes");
@@ -214,6 +226,8 @@ test("backfill placeholders on an already-seeded database are replaced by source
 
 test("editor-owned publication state survives a source reimport", async () => {
   const db = makeDb();
+  // COW-151: exercise the Worker's production plural table names end to end.
+  alignProductionNames(db);
   const api = d1(db);
   const written = await setRoomTypePublication(
     api, { tenantId: "pub-fixture" }, "pub-room-draft", "published", "2026-11-23",
@@ -223,15 +237,15 @@ test("editor-owned publication state survives a source reimport", async () => {
 
   // A later importer upsert must not replace the explicit editorial decision.
   db.prepare(`
-    INSERT INTO room_type_publication
+    INSERT INTO room_type_publications
       (tenant_id, room_type_id, status, state_source, source_snapshot_date, updated_at)
     VALUES ('pub-fixture', 'pub-room-draft', 'draft', 'import', '2026-11-15', '2026-11-15T00:00:00Z')
     ON CONFLICT (tenant_id, room_type_id) DO UPDATE SET
       status = excluded.status, state_source = excluded.state_source
-    WHERE room_type_publication.state_source IN ('backfill', 'import')
+    WHERE room_type_publications.state_source IN ('backfill', 'import')
   `).run();
   const after = db.prepare(
-    "SELECT status, state_source FROM room_type_publication WHERE room_type_id='pub-room-draft'",
+    "SELECT status, state_source FROM room_type_publications WHERE room_type_id='pub-room-draft'",
   ).get();
   assert.equal(after.status, "published");
   assert.equal(after.state_source, "editor");
