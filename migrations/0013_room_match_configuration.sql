@@ -65,23 +65,27 @@ WHERE feature_key IN ('indoorTub','outdoorSoak','privateDeck','scenicView','ownP
 
 -- Canonical Catskills vocabulary. The keys match room_match_features and
 -- src/data/roomMatchFeatures.ts.
-WITH canonical(feature_key,name,evaluation_mode) AS (
- VALUES
-  ('indoorTub','Indoor soaking tub','amenity'),
-  ('outdoorSoak','Outdoor soaking tub','amenity'),
-  ('privateDeck','Private deck or balcony','amenity'),
-  ('scenicView','Scenic mountain view','amenity'),
-  ('ownPlace','Independent own place','curated'),
-  ('simpleCozy','Simple cozy room','curated'),
-  ('heatedFloors','Heated floors','amenity'),
-  ('fireplace','Fireplace or wood stove','amenity'),
-  ('fullKitchen','Full kitchen','amenity'),
-  ('separateLivingRoom','Separate living room','amenity')
-)
 INSERT OR IGNORE INTO match_feature_definitions(tenant_id,feature_key,name,evaluation_mode)
-SELECT tenants.id,canonical.feature_key,canonical.name,canonical.evaluation_mode
-FROM tenants CROSS JOIN canonical
-WHERE tenants.id='urban-cowboy';
+SELECT 'urban-cowboy','indoorTub','Indoor soaking tub','amenity'
+WHERE EXISTS(SELECT 1 FROM tenants WHERE id='urban-cowboy')
+UNION ALL SELECT 'urban-cowboy','outdoorSoak','Outdoor soaking tub','amenity'
+WHERE EXISTS(SELECT 1 FROM tenants WHERE id='urban-cowboy')
+UNION ALL SELECT 'urban-cowboy','privateDeck','Private deck or balcony','amenity'
+WHERE EXISTS(SELECT 1 FROM tenants WHERE id='urban-cowboy')
+UNION ALL SELECT 'urban-cowboy','scenicView','Scenic mountain view','amenity'
+WHERE EXISTS(SELECT 1 FROM tenants WHERE id='urban-cowboy')
+UNION ALL SELECT 'urban-cowboy','ownPlace','Independent own place','curated'
+WHERE EXISTS(SELECT 1 FROM tenants WHERE id='urban-cowboy')
+UNION ALL SELECT 'urban-cowboy','simpleCozy','Simple cozy room','curated'
+WHERE EXISTS(SELECT 1 FROM tenants WHERE id='urban-cowboy')
+UNION ALL SELECT 'urban-cowboy','heatedFloors','Heated floors','amenity'
+WHERE EXISTS(SELECT 1 FROM tenants WHERE id='urban-cowboy')
+UNION ALL SELECT 'urban-cowboy','fireplace','Fireplace or wood stove','amenity'
+WHERE EXISTS(SELECT 1 FROM tenants WHERE id='urban-cowboy')
+UNION ALL SELECT 'urban-cowboy','fullKitchen','Full kitchen','amenity'
+WHERE EXISTS(SELECT 1 FROM tenants WHERE id='urban-cowboy')
+UNION ALL SELECT 'urban-cowboy','separateLivingRoom','Separate living room','amenity'
+WHERE EXISTS(SELECT 1 FROM tenants WHERE id='urban-cowboy');
 
 -- Amenity-backed signals resolve through the canonical amenity registry.
 -- Rows insert only when the registry already contains the source amenity and
