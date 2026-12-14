@@ -710,6 +710,7 @@ test("a pending pin introduced before the publish batch blocks it atomically", a
   };
   const blocked = await publishRoomHotspots(racingCtx, "room-a", allowAdmin);
   assert.equal(blocked.status, 409, "a concurrent pending pin must block the whole publish");
+  assert.equal((await jsonBody(blocked)).error, "review_pending");
   const firstRow = db.prepare("SELECT status, review_reason FROM photo_hotspot_mappings WHERE id = ?").get(first.mapping.id) as any;
   assert.equal(firstRow.status, "published", "deletion must not be applied on a blocked publish");
   assert.notEqual(firstRow.review_reason, "deleted");
@@ -859,9 +860,11 @@ test("update and delete require an explicit expected revision", async () => {
   const created = await jsonBody(await createRoomHotspot(ctx(db, createInput()), "room-a", allowAdmin));
   const id = created.mapping.id;
   const blindUpdate = await updateRoomHotspot(ctx(db, { sourceX: 0.6 }), "room-a", id, allowAdmin);
-  assert.equal(blindUpdate.status, 400);
+  assert.equal(blindUpdate.status, 428);
+  assert.equal((await jsonBody(blindUpdate)).error, "reload_required");
   const blindDelete = await deleteRoomHotspot(ctx(db), "room-a", id, allowAdmin);
-  assert.equal(blindDelete.status, 400);
+  assert.equal(blindDelete.status, 428);
+  assert.equal((await jsonBody(blindDelete)).error, "reload_required");
 });
 
 test("an edit cannot rebind the pin's placement or immutable source version", async () => {
@@ -1004,6 +1007,149 @@ test("a concurrent edit between preflight and the publish batch blocks it atomic
   };
   const blocked = await publishRoomHotspots(racingCtx, "room-a", allowAdmin);
   assert.equal(blocked.status, 409);
+  assert.equal((await jsonBody(blocked)).error, "stale_publish", "a concurrent edit is not a review block");
   const row = db.prepare("SELECT status FROM photo_hotspot_mappings WHERE id = ?").get(created.mapping.id) as any;
   assert.equal(row.status, "draft", "nothing may publish when an edit raced the batch");
+});
+
+/** Adapter that advances the asset's current version right before a batch runs. */
+function advancingAdapter(db: DatabaseSync, versionId = "v-2") {
+  const baseAdapter = d1(db);
+  let advanced = false;
+  return {
+    ...baseAdapter,
+    async batch(statements: any[]) {
+      if (!advanced) {
+        advanced = true;
+        db.prepare("UPDATE media_asset_metadata SET current_version_id = ? WHERE media_asset_id = 'media-1'")
+          .run(versionId);
+      }
+      return baseAdapter.batch(statements);
+    },
+  };
+}
+
+function racingCtx(adapter: any, path: string, body?: unknown): HotspotAdminCtx {
+  return {
+    request: new Request(`https://example.test${path}`, {
+      method: body === undefined ? "GET" : "POST",
+      headers: { "content-type": "application/json" },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    }),
+    env: { DB: adapter, TENANT_ID: TENANT } as any,
+    waitUntil: () => {},
+  };
+}
+
+test("a version advance between preflight and the create batch is rejected", async () => {
+  const db = makeDb();
+  const adapter = advancingAdapter(db);
+  const res = await createRoomHotspot(
+    racingCtx(adapter, "/api/admin/rooms/room-a/hotspots", createInput()), "room-a", allowAdmin,
+  );
+  assert.equal(res.status, 409);
+  assert.equal((await jsonBody(res)).error, "stale_source_version");
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM photo_hotspot_mappings").get()!.n, 0);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM photo_hotspot_mapping_revisions").get()!.n, 0);
+});
+
+test("a version advance between preflight and the edit batch is rejected", async () => {
+  const db = makeDb();
+  const created = await jsonBody(await createRoomHotspot(ctx(db, createInput()), "room-a", allowAdmin));
+  const id = created.mapping.id;
+  const token = latestRevision(db, id);
+  const adapter = advancingAdapter(db);
+  const res = await updateRoomHotspot(
+    racingCtx(adapter, `/api/admin/rooms/room-a/hotspots/${id}`, { sourceX: 0.6, expectedRevisionId: token }),
+    "room-a", id, allowAdmin,
+  );
+  assert.equal(res.status, 409);
+  assert.equal((await jsonBody(res)).error, "stale_source_version");
+  assert.equal(latestRevision(db, id), token, "a rejected edit writes no revision");
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM photo_hotspot_drafts").get()!.n, 0);
+});
+
+test("a version advance between preflight and the publish batch is rejected", async () => {
+  const db = makeDb();
+  const created = await jsonBody(await createRoomHotspot(ctx(db, createInput()), "room-a", allowAdmin));
+  const adapter = advancingAdapter(db);
+  const res = await publishRoomHotspots(
+    racingCtx(adapter, "/api/admin/rooms/room-a/hotspots/publish", { mediaAssetId: "media-1", placementId: "place-1" }),
+    "room-a", allowAdmin,
+  );
+  assert.equal(res.status, 409);
+  assert.equal((await jsonBody(res)).error, "stale_source_version");
+  const row = db.prepare("SELECT status FROM photo_hotspot_mappings WHERE id = ?").get(created.mapping.id) as any;
+  assert.equal(row.status, "draft", "nothing may publish after a version advance");
+});
+
+test("a published deletion invalidates its staging token and the pin stays deleted", async () => {
+  const db = makeDb();
+  const created = await jsonBody(await createRoomHotspot(ctx(db, createInput()), "room-a", allowAdmin));
+  const id = created.mapping.id;
+  await publishRoomHotspots(ctx(db, { mediaAssetId: "media-1", placementId: "place-1" }), "room-a", allowAdmin);
+  await removePin(db, id);
+  const stagingToken = latestRevision(db, id);
+  await publishRoomHotspots(ctx(db, { mediaAssetId: "media-1", placementId: "place-1" }), "room-a", allowAdmin);
+
+  assert.equal(
+    (db.prepare("SELECT review_reason FROM photo_hotspot_mappings WHERE id = ?").get(id) as any).review_reason,
+    "deleted",
+  );
+  assert.notEqual(latestRevision(db, id), stagingToken, "publishing a deletion appends a revision");
+
+  const revived = await updateRoomHotspot(
+    ctx(db, { reviewReason: null, reviewState: "approved", expectedRevisionId: stagingToken }),
+    "room-a", id, allowAdmin,
+  );
+  assert.equal(revived.status, 409);
+  assert.equal((await jsonBody(revived)).error, "mapping_deleted");
+  assert.equal(
+    (db.prepare("SELECT review_reason FROM photo_hotspot_mappings WHERE id = ?").get(id) as any).review_reason,
+    "deleted",
+  );
+});
+
+test("the revision token uses insertion order, matching the list endpoint", async () => {
+  const db = makeDb();
+  const created = await jsonBody(await createRoomHotspot(ctx(db, createInput()), "room-a", allowAdmin));
+  const id = created.mapping.id;
+  // A later revision whose wall-clock timestamp is earlier must still win.
+  db.exec(`INSERT INTO photo_hotspot_mapping_revisions
+    (id, tenant_id, mapping_id, media_asset_id, from_version_id, to_version_id,
+     action, snapshot_json, actor, note, created_at)
+    VALUES ('late-rev','${TENANT}','${id}','media-1','v-1','v-1',
+            'review','{}','racer','review','2000-01-01 00:00:00')`);
+  const listed = await jsonBody(await listRoomHotspots(ctx(db), "room-a", allowViewer));
+  assert.equal(listed.items[0].latestRevisionId, "late-rev");
+  const edited = await updateRoomHotspot(
+    ctx(db, { sourceX: 0.5, expectedRevisionId: "late-rev" }), "room-a", id, allowAdmin,
+  );
+  assert.equal(edited.status, 200, "the listed token must be accepted by the guard");
+});
+
+test("rollback commits the restore and overlay cleanup in one batch", async () => {
+  const db = makeDb();
+  const created = await jsonBody(await createRoomHotspot(ctx(db, createInput()), "room-a", allowAdmin));
+  await publishRoomHotspots(ctx(db, { mediaAssetId: "media-1", placementId: "place-1" }), "room-a", allowAdmin);
+  await removePin(db, created.mapping.id);
+
+  const baseAdapter = d1(db);
+  let batches = 0;
+  const countingAdapter = {
+    ...baseAdapter,
+    async batch(statements: any[]) {
+      batches += 1;
+      return baseAdapter.batch(statements);
+    },
+  };
+  const rolled = await rollbackRoomHotspots(
+    racingCtx(countingAdapter, "/api/admin/rooms/room-a/hotspots/rollback", {
+      mediaAssetId: "media-1", placementId: "place-1", toVersionId: "v-1",
+    }),
+    "room-a", allowAdmin,
+  );
+  assert.equal(rolled.status, 200);
+  assert.equal(batches, 1, "restore and cleanup must be one transaction");
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM photo_hotspot_deletions").get()!.n, 0);
 });

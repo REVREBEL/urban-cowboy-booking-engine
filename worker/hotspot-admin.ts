@@ -55,11 +55,14 @@ const updateSchema = z.object({
   displayOrder: z.number().int().min(0).optional(),
   reviewState: z.enum(["none", "pending", "approved"]).optional(),
   reviewReason: z.string().max(500).nullable().optional(),
-  expectedRevisionId: expectedRevision,
+  // Optional only so a pre-deployment dashboard tab gets a clear reload
+  // response instead of a generic validation error; every current client
+  // sends it.
+  expectedRevisionId: expectedRevision.optional(),
 }).strict();
 
 const deleteSchema = z.object({
-  expectedRevisionId: expectedRevision,
+  expectedRevisionId: expectedRevision.optional(),
 }).strict();
 
 const publishSchema = z.object({
@@ -112,6 +115,24 @@ async function readJson<T extends z.ZodTypeAny>(request: Request, schema: T): Pr
   let body: unknown;
   try { body = await request.json(); }
   catch { return json({ error: "invalid_json" }, 400); }
+  const parsed = schema.safeParse(body);
+  if (!parsed.success) return json({ error: "invalid_input" }, 400);
+  return parsed.data;
+}
+
+/**
+ * DELETE bodies are optional: a tab loaded before the concurrency contract
+ * deployed sends none. An empty body parses as `{}` so the handler can answer
+ * with an explicit reload response instead of a JSON syntax error.
+ */
+async function readOptionalJson<T extends z.ZodTypeAny>(request: Request, schema: T): Promise<z.output<T> | Response> {
+  let body: unknown = {};
+  try {
+    const text = await request.text();
+    if (text.trim()) body = JSON.parse(text);
+  } catch {
+    return json({ error: "invalid_json" }, 400);
+  }
   const parsed = schema.safeParse(body);
   if (!parsed.success) return json({ error: "invalid_input" }, 400);
   return parsed.data;
@@ -216,10 +237,15 @@ const MAPPING_COLUMNS = `id, tenant_id, media_asset_id, placement_id, target_tab
   exif_orientation, crop_left, crop_top, crop_width, crop_height, display_order,
   status, review_state, review_reason, derived_from, duplicate_of, created_at, updated_at`;
 
-function insertMapping(db: D1Database, mapping: PhotoHotspotMappingRow): D1PreparedStatement {
+function insertMapping(
+  db: D1Database, mapping: PhotoHotspotMappingRow, guard?: SqlGuard,
+): D1PreparedStatement {
+  const source = guard
+    ? `SELECT ?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19,?20,?21,?22,?23,?24,?25
+        WHERE ${guard.sql}`
+    : `VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19,?20,?21,?22,?23,?24,?25)`;
   return db.prepare(
-    `INSERT INTO photo_hotspot_mappings (${MAPPING_COLUMNS}) VALUES
-     (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19,?20,?21,?22,?23,?24,?25)
+    `INSERT INTO photo_hotspot_mappings (${MAPPING_COLUMNS}) ${source}
      ON CONFLICT(id) DO UPDATE SET
        source_x=excluded.source_x, source_y=excluded.source_y,
        amenity_id=excluded.amenity_id, source_version_id=excluded.source_version_id,
@@ -235,6 +261,7 @@ function insertMapping(db: D1Database, mapping: PhotoHotspotMappingRow): D1Prepa
     mapping.cropLeft, mapping.cropTop, mapping.cropWidth, mapping.cropHeight,
     mapping.displayOrder, mapping.status, mapping.reviewState, mapping.reviewReason,
     mapping.derivedFrom, mapping.duplicateOf, mapping.createdAt, mapping.updatedAt,
+    ...(guard?.params ?? []),
   );
 }
 
@@ -276,9 +303,12 @@ function revisionTokenGuard(tenant: string, mappingId: string, expected: string 
         params: [tenant, mappingId],
       }
     : {
+        // Same ordering as the list endpoint (newest rowid), so the token an
+        // editor received is exactly the token this guard compares.
         sql: `(SELECT r.id FROM photo_hotspot_mapping_revisions r
                 WHERE r.tenant_id = ? AND r.mapping_id = ?
-                ORDER BY r.created_at DESC, r.rowid DESC LIMIT 1) = ?`,
+                  AND r.rowid = (SELECT MAX(r2.rowid) FROM photo_hotspot_mapping_revisions r2
+                                  WHERE r2.tenant_id = r.tenant_id AND r2.mapping_id = r.mapping_id)) = ?`,
         params: [tenant, mappingId, expected],
       };
 }
@@ -292,36 +322,61 @@ function committedRevisionGuard(revisionId: string): SqlGuard {
 }
 
 /** Guard that re-asserts, at write time, the publish preconditions: no pin in
- * the placement has pending review, and no editor changed a pin after the
- * preflight read. Every statement in the publish batch carries it so a
- * concurrent create/edit cannot slip in between preflight and mutation
+ * the placement has pending review, no editor changed a pin after the
+ * preflight read, and the asset's current-version pointer did not advance.
+ * Every statement in the publish batch carries it so a concurrent create/edit
+ * or registry replacement cannot slip in between preflight and mutation
  * (TOCTOU). D1 batches are transactional; the test D1 adapter evaluates each
  * guarded statement against current state too. Revisions written by the
  * publish itself have action 'publish' and are excluded from the row check.
  */
-function publishGuard(
-  tenant: string, mediaAssetId: string, placementId: string, maxRevisionRowid: number,
-): SqlGuard {
-  return {
+async function publishGuard(
+  db: D1Database,
+  tenant: string,
+  mediaAssetId: string,
+  placementId: string,
+  maxRevisionRowid: number,
+  expectedCurrentVersion: string | null,
+): Promise<SqlGuard> {
+  const metadata = await metadataTableName(db);
+  return combineGuards({
     sql: `NOT EXISTS (SELECT 1 FROM photo_hotspot_mappings pg
             WHERE pg.tenant_id = ? AND pg.media_asset_id = ? AND pg.placement_id = ?
               AND (pg.review_reason IS NULL OR pg.review_reason != 'deleted')
-              AND pg.review_state = 'pending')
-          AND NOT EXISTS (SELECT 1 FROM photo_hotspot_drafts pd
+              AND pg.review_state = 'pending')`,
+    params: [tenant, mediaAssetId, placementId],
+  }, {
+    sql: `NOT EXISTS (SELECT 1 FROM photo_hotspot_drafts pd
             WHERE pd.tenant_id = ? AND pd.media_asset_id = ?
               AND json_extract(pd.snapshot_json, '$.placementId') = ?
-              AND json_extract(pd.snapshot_json, '$.reviewState') = 'pending')
-          AND NOT EXISTS (SELECT 1 FROM photo_hotspot_mapping_revisions cr
+              AND json_extract(pd.snapshot_json, '$.reviewState') = 'pending')`,
+    params: [tenant, mediaAssetId, placementId],
+  }, {
+    sql: `NOT EXISTS (SELECT 1 FROM photo_hotspot_mapping_revisions cr
             JOIN photo_hotspot_mappings cm
               ON cm.id = cr.mapping_id AND cm.tenant_id = cr.tenant_id
             WHERE cr.tenant_id = ? AND cm.media_asset_id = ? AND cm.placement_id = ?
               AND cr.rowid > ? AND cr.action != 'publish')`,
-    params: [
-      tenant, mediaAssetId, placementId,
-      tenant, mediaAssetId, placementId,
-      tenant, mediaAssetId, placementId, maxRevisionRowid,
-    ],
-  };
+    params: [tenant, mediaAssetId, placementId, maxRevisionRowid],
+  }, currentVersionGuard(metadata, tenant, mediaAssetId, expectedCurrentVersion));
+}
+
+/** Count of pending-review pins/drafts in one placement, read at diagnosis time. */
+async function pendingReviewCount(
+  db: D1Database, tenant: string, mediaAssetId: string, placementId: string,
+): Promise<number> {
+  const row = await db.prepare(
+    `SELECT
+       (SELECT COUNT(*) FROM photo_hotspot_mappings pg
+         WHERE pg.tenant_id = ?1 AND pg.media_asset_id = ?2 AND pg.placement_id = ?3
+           AND (pg.review_reason IS NULL OR pg.review_reason != 'deleted')
+           AND pg.review_state = 'pending')
+     + (SELECT COUNT(*) FROM photo_hotspot_drafts pd
+         WHERE pd.tenant_id = ?1 AND pd.media_asset_id = ?2
+           AND json_extract(pd.snapshot_json, '$.placementId') = ?3
+           AND json_extract(pd.snapshot_json, '$.reviewState') = 'pending') AS pending`,
+  ).bind(tenant, mediaAssetId, placementId).first() as { pending: number } | null;
+  return row?.pending ?? 0;
 }
 
 /** Newest revision rowid in a placement, the publish concurrency watermark. */
@@ -345,7 +400,7 @@ function guardedRevision(
   guard: SqlGuard,
   options: {
     revisionId?: string;
-    action?: "review" | "publish";
+    action?: "create" | "review" | "publish";
     before?: PhotoHotspotMappingRow | null;
   } = {},
 ): D1PreparedStatement {
@@ -460,7 +515,8 @@ export async function createRoomHotspot(
   // Geometry is authored in the immutable version's coordinate space. A pin
   // created against a superseded version would be drawn in another image's
   // space, so require the asset's current version.
-  if (!await sourceVersionIsCurrent(db, tenant, input.mediaAssetId, version.id)) {
+  const currentPointer = await currentVersionPointer(db, tenant, input.mediaAssetId);
+  if (!await sourceVersionIsCurrent(db, tenant, input.mediaAssetId, version.id, currentPointer)) {
     return json({
       error: "stale_source_version",
       message: "This photo has a newer source version. Run a replacement to carry the pins first.",
@@ -499,11 +555,30 @@ export async function createRoomHotspot(
     createdAt: now, updatedAt: now,
   };
   const actor = principal.email || principal.sub || "unknown";
-  await db.batch([
-    insertMapping(db, mapping),
-    revision(db, mapping, "create", actor, null),
+  // The insert and its revision are one batch. The insert carries the
+  // current-version guard (a registry advance after the check above cannot
+  // save geometry for the old version) and the revision only runs when the
+  // insert actually landed.
+  const pointerGuard = currentVersionGuard(
+    await metadataTableName(db), tenant, input.mediaAssetId, currentPointer,
+  );
+  const revisionId = crypto.randomUUID();
+  const committedMapping: SqlGuard = {
+    sql: `EXISTS (SELECT 1 FROM photo_hotspot_mappings
+                    WHERE id = ? AND tenant_id = ? AND updated_at = ?)`,
+    params: [mapping.id, tenant, mapping.updatedAt],
+  };
+  const results = await db.batch([
+    insertMapping(db, mapping, pointerGuard),
+    guardedRevision(db, mapping, actor, committedMapping, { revisionId, action: "create" }),
   ]);
-  return json({ ok: true, roomId, mapping }, 201, "no-store");
+  if ((results[0] as BatchChange).meta.changes !== 1) {
+    return json({
+      error: "stale_source_version",
+      message: "This photo has a newer source version. Run a replacement to carry the pins first.",
+    }, 409, "no-store");
+  }
+  return json({ ok: true, roomId, mapping, latestRevisionId: revisionId }, 201, "no-store");
 }
 
 export async function updateRoomHotspot(
@@ -517,6 +592,12 @@ export async function updateRoomHotspot(
   const tenant = principal.tenantId;
   const input = await readJson(ctx.request, updateSchema);
   if (input instanceof Response) return input;
+  if (input.expectedRevisionId === undefined) {
+    return json({
+      error: "reload_required",
+      message: "This dashboard is out of date. Reload the page, then retry.",
+    }, 428, "no-store");
+  }
   const db = getDb(ctx.env);
   if (!db) return json({ error: "D1 not configured" }, 503, "no-store");
 
@@ -530,6 +611,14 @@ export async function updateRoomHotspot(
   const beforeList = parseRows(row ? [row] : []);
   const before = beforeList[0];
   if (!before) return json({ error: "mapping_not_found" }, 404, "no-store");
+  // Soft-deleted pins are retained for audit only and must never be revived by
+  // a stale card that still holds their last token.
+  if (before.reviewReason === "deleted") {
+    return json({
+      error: "mapping_deleted",
+      message: "This pin was removed. Reload the room.",
+    }, 409, "no-store");
+  }
 
   // When a published pin has a pending edit, subsequent updates (for example
   // approving its review) must build on the draft, not reset it to the
@@ -543,7 +632,8 @@ export async function updateRoomHotspot(
   // coordinate space of the version they were authored on. Editing against a
   // superseded version would mix spaces, so the replacement workflow must
   // carry the pin first.
-  if (!await sourceVersionIsCurrent(db, tenant, base.mediaAssetId, base.sourceVersionId)) {
+  const currentPointer = await currentVersionPointer(db, tenant, base.mediaAssetId);
+  if (!await sourceVersionIsCurrent(db, tenant, base.mediaAssetId, base.sourceVersionId, currentPointer)) {
     return json({
       error: "stale_source_version",
       message: "This pin was authored on an older photo version. Run a replacement to carry it first.",
@@ -589,7 +679,12 @@ export async function updateRoomHotspot(
   // written first; every mutation below only runs once that revision exists,
   // so a stale card changes nothing (the batch is one D1 transaction).
   const revisionId = crypto.randomUUID();
-  const guard = revisionTokenGuard(tenant, mappingId, input.expectedRevisionId);
+  const guard = combineGuards(
+    revisionTokenGuard(tenant, mappingId, input.expectedRevisionId),
+    // The preflight check above is repeated transactionally: a registry
+    // advance between check and batch must not save old-version geometry.
+    currentVersionGuard(await metadataTableName(db), tenant, base.mediaAssetId, currentPointer),
+  );
   const committed = committedRevisionGuard(revisionId);
   if (before.status === "published") {
     // Guest reads use the published row. Park the edit in a draft snapshot so
@@ -604,10 +699,7 @@ export async function updateRoomHotspot(
       ).bind(mappingId, tenant, updated.mediaAssetId, JSON.stringify(updated), ...committed.params),
     ]);
     if ((results[0] as BatchChange).meta.changes !== 1) {
-      return json({
-        ok: false, error: "stale_mapping",
-        message: "This pin changed since it was loaded. Reload the room and retry.",
-      }, 409, "no-store");
+      return staleWriteResponse(db, tenant, updated.mediaAssetId, currentPointer);
     }
     return json({ ok: true, roomId, mapping: updated, draftOnly: true, latestRevisionId: revisionId }, 200, "no-store");
   }
@@ -632,10 +724,7 @@ export async function updateRoomHotspot(
     ),
   ]);
   if ((results[0] as BatchChange).meta.changes !== 1) {
-    return json({
-      ok: false, error: "stale_mapping",
-      message: "This pin changed since it was loaded. Reload the room and retry.",
-    }, 409, "no-store");
+    return staleWriteResponse(db, tenant, updated.mediaAssetId, currentPointer);
   }
   return json({ ok: true, roomId, mapping: updated, latestRevisionId: revisionId }, 200, "no-store");
 }
@@ -659,10 +748,6 @@ export async function publishRoomHotspots(
   }
   const actor = principal.email || principal.sub || "unknown";
   const { mediaAssetId, placementId } = input;
-  const guard = publishGuard(
-    tenant, mediaAssetId, placementId,
-    await placementRevisionWatermark(db, tenant, mediaAssetId, placementId),
-  );
 
   const [drafts, deletions, baseRows] = await Promise.all([
     loadDrafts(db, tenant, mediaAssetId),
@@ -682,6 +767,7 @@ export async function publishRoomHotspots(
   // was authored on. Check every row this call would mutate (staged drafts and
   // base rows not already published+approved); a stale pin must first be
   // carried by the replacement workflow.
+  const currentPointer = await currentVersionPointer(db, tenant, mediaAssetId);
   const rowsToMutate = [
     ...scoped.filter((draft) => !removedIds.has(draft.id)),
     ...baseRows.filter((row) =>
@@ -690,7 +776,7 @@ export async function publishRoomHotspots(
       && !(row.status === "published" && row.reviewState === "approved")),
   ];
   for (const row of rowsToMutate) {
-    if (!await sourceVersionIsCurrent(db, tenant, row.mediaAssetId, row.sourceVersionId)) {
+    if (!await sourceVersionIsCurrent(db, tenant, row.mediaAssetId, row.sourceVersionId, currentPointer)) {
       return json({
         ok: false, error: "stale_source_version", mappingId: row.id,
         message: "A pin in this photo was authored on an older source version. Run a replacement first.",
@@ -706,6 +792,15 @@ export async function publishRoomHotspots(
   if (pendingBase || pendingDraft) {
     return json({ ok: false, error: "review_pending", pending: pendingBase + pendingDraft }, 409, "no-store");
   }
+
+  // The guard re-checks the pending state, that no revision landed since the
+  // preflight read, and that the asset's current-version pointer is still the
+  // one the stale check above used.
+  const guard = await publishGuard(
+    db, tenant, mediaAssetId, placementId,
+    await placementRevisionWatermark(db, tenant, mediaAssetId, placementId),
+    currentPointer,
+  );
 
   const now = new Date().toISOString();
   const statements: D1PreparedStatement[] = [];
@@ -746,6 +841,11 @@ export async function publishRoomHotspots(
     statements.push(db.prepare(
       `DELETE FROM photo_hotspot_deletions WHERE mapping_id = ?1 AND tenant_id = ?2 AND ${guard.sql}`,
     ).bind(snapshot.id, tenant, ...guard.params));
+    // The removal is itself a revisioned change: the token held by the card
+    // that staged it must not stay valid after the deletion is published.
+    statements.push(guardedRevision(db, {
+      ...snapshot, status: "draft", reviewReason: "deleted", updatedAt: now,
+    }, actor, guard));
   }
 
   // Publish remaining active base rows (the shared publisher's behavior),
@@ -767,7 +867,22 @@ export async function publishRoomHotspots(
 
   const results = await db.batch(statements);
   if ((results[0] as BatchChange).meta.changes !== 1) {
-    return json({ ok: false, error: "review_pending" }, 409, "no-store");
+    // The sentinel can fail for different reasons; report the actual one so a
+    // concurrent edit is not mistaken for a review block.
+    if (await currentVersionPointer(db, tenant, mediaAssetId) !== currentPointer) {
+      return json({
+        ok: false, error: "stale_source_version",
+        message: "The photo's source version changed during publish. Reload and retry.",
+      }, 409, "no-store");
+    }
+    const pending = await pendingReviewCount(db, tenant, mediaAssetId, placementId);
+    if (pending) {
+      return json({ ok: false, error: "review_pending", pending }, 409, "no-store");
+    }
+    return json({
+      ok: false, error: "stale_publish",
+      message: "Another editor changed this photo. Reload and retry.",
+    }, 409, "no-store");
   }
   const published = baseRows.filter((row) =>
     !removedIds.has(row.id) && row.reviewReason !== "deleted").length + scoped.filter(
@@ -797,27 +912,27 @@ export async function rollbackRoomHotspots(
     return json({ error: "placement_asset_mismatch" }, 400, "no-store");
   }
   const actor = principal.email || principal.sub || "unknown";
+  // Cleanup is committed in the same transaction as the restore: an
+  // interrupted rollback must never leave a staged deletion that a later
+  // publish would apply to the pins this rollback just restored.
+  const drafts = await loadDrafts(db, tenant, input.mediaAssetId);
+  const deletions = await loadDeletions(db, tenant, input.mediaAssetId);
+  const cleanup: D1PreparedStatement[] = [
+    ...[...drafts.values()]
+      .filter((draft) => draft.placementId === input.placementId)
+      .map((draft) => db.prepare(
+        "DELETE FROM photo_hotspot_drafts WHERE mapping_id = ?1 AND tenant_id = ?2",
+      ).bind(draft.id, tenant)),
+    // A rollback cancels pending removals on this placement.
+    ...[...deletions.values()]
+      .filter((snapshot) => snapshot.placementId === input.placementId)
+      .map((snapshot) => db.prepare(
+        "DELETE FROM photo_hotspot_deletions WHERE mapping_id = ?1 AND tenant_id = ?2",
+      ).bind(snapshot.id, tenant)),
+  ];
   const result = await rollbackMappings(
-    db, tenant, input.mediaAssetId, input.toVersionId, actor, input.placementId,
+    db, tenant, input.mediaAssetId, input.toVersionId, actor, input.placementId, cleanup,
   );
-  if (result.ok) {
-    const drafts = await loadDrafts(db, tenant, input.mediaAssetId);
-    const deletions = await loadDeletions(db, tenant, input.mediaAssetId);
-    const statements: D1PreparedStatement[] = [
-      ...[...drafts.values()]
-        .filter((draft) => draft.placementId === input.placementId)
-        .map((draft) => db.prepare(
-          "DELETE FROM photo_hotspot_drafts WHERE mapping_id = ?1 AND tenant_id = ?2",
-        ).bind(draft.id, tenant)),
-      // A rollback cancels pending removals on this placement.
-      ...[...deletions.values()]
-        .filter((snapshot) => snapshot.placementId === input.placementId)
-        .map((snapshot) => db.prepare(
-          "DELETE FROM photo_hotspot_deletions WHERE mapping_id = ?1 AND tenant_id = ?2",
-        ).bind(snapshot.id, tenant)),
-    ];
-    if (statements.length) await db.batch(statements);
-  }
   return json(result, result.ok ? 200 : 409, "no-store");
 }
 
@@ -897,19 +1012,75 @@ async function sourceVersionMatches(
  * A version that no longer belongs to the asset, or is no longer the asset's
  * current version, makes those coordinates stale: the pin must be carried by
  * the replacement workflow instead of edited in place.
+ *
+ * `currentPointer` lets a caller reuse one read for both the preflight check
+ * and the transactional guard, so the two can never disagree.
  */
 async function sourceVersionIsCurrent(
-  db: D1Database, tenant: string, mediaAssetId: string, sourceVersionId: string,
+  db: D1Database,
+  tenant: string,
+  mediaAssetId: string,
+  sourceVersionId: string,
+  currentPointer?: string | null,
 ): Promise<boolean> {
   if (!await versionBelongsToAsset(db, tenant, mediaAssetId, sourceVersionId)) return false;
+  const current = currentPointer === undefined
+    ? await currentVersionPointer(db, tenant, mediaAssetId)
+    : currentPointer;
+  // No registry pointer means there is nothing to prove stale against.
+  return current === null || current === sourceVersionId;
+}
+
+/** The asset's current version, or null when the registry has no pointer. */
+async function currentVersionPointer(
+  db: D1Database, tenant: string, mediaAssetId: string,
+): Promise<string | null> {
   const metadata = await metadataTableName(db);
   const row = await db.prepare(
     `SELECT current_version_id FROM ${metadata}
       WHERE tenant_id = ?1 AND media_asset_id = ?2`,
   ).bind(tenant, mediaAssetId).first() as { current_version_id: string | null } | null;
-  const current = row?.current_version_id ?? null;
-  // No registry pointer means there is nothing to prove stale against.
-  return current === null || current === sourceVersionId;
+  return row?.current_version_id ?? null;
+}
+
+/**
+ * Transactional half of the current-version check: the pointer must still be
+ * the value the preflight validated against. A registry advance between
+ * preflight and the write batch makes this guard fail, so old-version geometry
+ * can never be saved or published in that window.
+ */
+function currentVersionGuard(
+  metadataTable: string, tenant: string, mediaAssetId: string, expected: string | null,
+): SqlGuard {
+  return {
+    sql: `(SELECT md.current_version_id FROM ${metadataTable} md
+             WHERE md.tenant_id = ? AND md.media_asset_id = ?) IS ?`,
+    params: [tenant, mediaAssetId, expected],
+  };
+}
+
+/** AND several guards, keeping their `?` placeholders in bind order. */
+function combineGuards(...guards: SqlGuard[]): SqlGuard {
+  return {
+    sql: guards.map((guard) => `(${guard.sql})`).join(" AND "),
+    params: guards.flatMap((guard) => guard.params),
+  };
+}
+
+/** Report why a CAS batch applied nothing: a moved version pointer or a newer pin. */
+async function staleWriteResponse(
+  db: D1Database, tenant: string, mediaAssetId: string, preflightPointer: string | null,
+): Promise<Response> {
+  if (await currentVersionPointer(db, tenant, mediaAssetId) !== preflightPointer) {
+    return json({
+      ok: false, error: "stale_source_version",
+      message: "The photo's source version changed. Reload and retry.",
+    }, 409, "no-store");
+  }
+  return json({
+    ok: false, error: "stale_mapping",
+    message: "This pin changed since it was loaded. Reload the room and retry.",
+  }, 409, "no-store");
 }
 
 /** Canonical and legacy registries name the asset metadata table differently. */
@@ -1107,8 +1278,14 @@ export async function deleteRoomHotspot(
   const principal = await principalFor(ctx, authorize, "admin");
   if (principal instanceof Response) return principal;
   const tenant = principal.tenantId;
-  const input = await readJson(ctx.request, deleteSchema);
+  const input = await readOptionalJson(ctx.request, deleteSchema);
   if (input instanceof Response) return input;
+  if (input.expectedRevisionId === undefined) {
+    return json({
+      error: "reload_required",
+      message: "This dashboard is out of date. Reload the page, then retry.",
+    }, 428, "no-store");
+  }
   const db = getDb(ctx.env);
   if (!db) return json({ error: "D1 not configured" }, 503, "no-store");
   const roomCheck = await ownedRoom(db, principal, roomId);

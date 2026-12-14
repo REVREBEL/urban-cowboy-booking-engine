@@ -318,6 +318,8 @@ export async function rollbackMappings(
   toVersionId: string,
   actor?: string | null,
   placementId?: string | null,
+  /** Overlay cleanup committed in the same transaction as the restore. */
+  extraStatements: D1PreparedStatement[] = [],
 ): Promise<RollbackResult> {
   const [result, deletedRows] = await Promise.all([
     db.prepare(
@@ -364,6 +366,6 @@ export async function rollbackMappings(
       db, restored, before?.sourceVersionId ?? null, "rollback", actor ?? null, toVersionId, before,
     ));
   }
-  await db.batch(statements);
+  await db.batch([...statements, ...extraStatements]);
   return { ok: true, restored: rows.length };
 }
