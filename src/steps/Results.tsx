@@ -3,6 +3,7 @@ import { useBooking } from "../state/booking";
 import { api, errorMessage } from "../lib/api";
 import { fmtDate } from "../lib/format";
 import { buildRooms } from "../lib/shaping";
+import { GeoTargetingRules } from "../lib/shaping";
 import type { AvailabilityResponse, ShapedRoom } from "../types/mews";
 import { InlineUpsell } from "@/components/booking/extras/upsell-card";
 import { IconCalendar, IconUsers, IconChevron } from "@/components/icons/cowboy-icons";
@@ -100,6 +101,7 @@ export function Results({ roomLayout = "card" }: { roomLayout?: RoomResultsLayou
   const [showMatcherModal, setShowMatcherModal] = useState(false);
   const [matchBackView, setMatchBackView] = useState<"matcher" | "rooms">("matcher");
   const [roomTypeReviews, setRoomTypeReviews] = useState<RoomTypeCmsReviewMap>({});
+  const [geoRules, setGeoRules] = useState<GeoTargetingRules>({});
   const [roomTypeGalleries, setRoomTypeGalleries] = useState<RoomTypeCmsGalleryMap>({});
   const [roomCmsAmenities, setRoomCmsAmenities] = useState<RoomTypeCmsAmenityMap>({});
   const [photoHotspots, setPhotoHotspots] = useState<CmsPhotoHotspotMap>({});
@@ -144,9 +146,29 @@ export function Results({ roomLayout = "card" }: { roomLayout?: RoomResultsLayou
         voucherCode,
         currencyCode: hotel?.DefaultCurrencyCode,
       })
-      .then((res) => alive && setData(res))
+      .then((res) => {
+        if (!alive) return;
+        setData(res);
+      })
       .catch((e) => alive && setError(errorMessage(e)))
       .finally(() => alive && setLoading(false));
+    // Fetch geo targeting rules for rate filtering
+    fetch("/api/admin/rates/geo-targeting", { credentials: "include" })
+      .then((res: Response) => {
+        if (!alive) return;
+        return res.json();
+      })
+      .then((data: { rates?: Array<{ rateId: string; enabled: boolean; mode: string; regionIds: string[] }> } | null) => {
+        if (!alive || !data?.rates) return;
+        const rules: GeoTargetingRules = {};
+        for (const rate of data.rates) {
+          if (rate.enabled) {
+            rules[rate.rateId] = { rateId: rate.rateId, mode: rate.mode, regionIds: rate.regionIds };
+          }
+        }
+        setGeoRules(rules);
+      })
+      .catch(() => {}); // Silently fail, geo targeting is optional
     return () => {
       alive = false;
     };
@@ -185,7 +207,7 @@ export function Results({ roomLayout = "card" }: { roomLayout?: RoomResultsLayou
   const allRooms = useMemo(() => {
     if (!studioPhoto && !data) return [];
 
-    return (studioPhoto ? studioPhotoRoomCatalog() : buildRooms(data!, hotel)).map((room) => {
+    return (studioPhoto ? studioPhotoRoomCatalog() : buildRooms(data!, hotel, "fr-FR", geoRules, "united_states")).map((room) => {
       const cms = roomTypeDescriptions[room.roomTypeId];
       if (!cms) return room;
 

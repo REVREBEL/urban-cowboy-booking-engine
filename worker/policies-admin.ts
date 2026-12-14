@@ -448,6 +448,17 @@ export async function updateAdminPolicy(
   }
   const referenceError = await validateDefinitionReferences(db, merged);
   if (referenceError) return referenceError;
+  // If the definition is tenant-wide (availability_scope='tenant'), require portfolio access to modify it
+  const currentScope = String(existing.availability_scope);
+  if (currentScope === "tenant" && auth.principal.authorizedProperties !== "all") {
+    return respond({ error: "portfolio_scope_required", reason: "Modifying tenant-wide definitions requires portfolio access" }, 403);
+  }
+  // If changing availability_scope to/from tenant, require portfolio access
+  if (merged.availabilityScope && merged.availabilityScope !== currentScope && (currentScope === "tenant" || merged.availabilityScope === "tenant")) {
+    if (auth.principal.authorizedProperties !== "all") {
+      return respond({ error: "portfolio_scope_required", reason: "Changing tenant-wide availability requires portfolio access" }, 403);
+    }
+  }
   const slug = await uniqueSlug(db, tenant, merged.slug || merged.name, policyId);
   const statements: D1PreparedStatement[] = [
     db.prepare(
@@ -552,6 +563,13 @@ export async function setPolicyAvailability(
     if (!owned) return respond({ error: "invalid_location", locationId }, 400);
     if (!isPropertyAuthorized(auth.principal, locationId)) return respond({ error: "forbidden", locationId }, 403);
   }
+  // Check if changing scope to/from tenant requires portfolio access
+  const currentScope = String(policy.availability_scope);
+  if ((currentScope === "tenant" || scope === "tenant") && currentScope !== scope) {
+    if (auth.principal.authorizedProperties !== "all") {
+      return respond({ error: "portfolio_scope_required", reason: "Changing tenant-wide availability requires portfolio access" }, 403);
+    }
+  }
   // Removing availability that active assignments depend on is refused only
   // when the new scope is location: tenant/unknown scope needs no availability.
   const stranded = scope === "location"
@@ -575,7 +593,8 @@ export async function setPolicyAvailability(
     .all()) as { results?: Array<{ location_id: string }> };
   const current = new Set((currentRows.results ?? []).map((row) => row.location_id));
   const desired = new Set(locationIds);
-  const toDelete = [...current].filter((id) => !desired.has(id));
+  // Only delete locations the admin has access to
+  const toDelete = [...current].filter((id) => !desired.has(id) && isPropertyAuthorized(auth.principal, id));
   const toInsert = [...desired].filter((id) => !current.has(id));
   const statements: D1PreparedStatement[] = [
     // Scope first: the insert guard requires a location-scoped definition,
@@ -787,9 +806,14 @@ export async function updatePolicyAssignment(
   if (!policy) return respond({ error: "policy_not_found" }, 404);
   const existing = await assignmentRow(auth.db, auth.tenant, policyId, assignmentId);
   if (!existing) return respond({ error: "assignment_not_found" }, 404);
+  // Authorize the existing assignment's target before allowing update.
+  const previousTarget = targetFromRow(existing);
+  const oldTarget = await targetProperty(auth.db, auth.tenant, previousTarget.targetType, previousTarget.targetId);
+  if (oldTarget instanceof Response) return oldTarget;
+  const denied = authorizeTarget(auth.principal, previousTarget.targetType, oldTarget.locationId);
+  if (denied) return denied;
   const body = await readBody(ctx.request);
   if (body instanceof Response) return body;
-  const previousTarget = targetFromRow(existing);
   const merged = assignmentInput({
     ...camel(existing),
     targetType: body.targetType ?? body.target_type ?? previousTarget.targetType,
@@ -842,6 +866,12 @@ export async function deletePolicyAssignment(
   if (auth instanceof Response) return auth;
   const existing = await assignmentRow(auth.db, auth.tenant, policyId, assignmentId);
   if (!existing) return respond({ error: "assignment_not_found" }, 404);
+  // Authorize the existing assignment's target before allowing deletion.
+  const oldTarget = targetFromRow(existing);
+  const target = await targetProperty(auth.db, auth.tenant, oldTarget.targetType, oldTarget.targetId);
+  if (target instanceof Response) return target;
+  const denied = authorizeTarget(auth.principal, oldTarget.targetType, target.locationId);
+  if (denied) return denied;
   await auth.db
     .prepare("DELETE FROM policy_assignments WHERE tenant_id=?1 AND policy_id=?2 AND id=?3")
     .bind(auth.tenant, policyId, assignmentId)
@@ -1131,4 +1161,57 @@ export async function updateRateGeoTargeting(
     throw error;
   }
   return getRateGeoTargeting(ctx, rateId, authorizeFn);
+}
+
+export async function getAllRateGeoTargeting(
+  ctx: PoliciesAdminCtx,
+  authorizeFn: PoliciesAdminAuthorize = authorizeScopedRequest,
+): Promise<Response> {
+  const auth = await authorize(ctx, "viewer", authorizeFn);
+  if (auth instanceof Response) return auth;
+  const { db, tenant } = auth;
+  const locationId = new URL(ctx.request.url).searchParams.get("locationId");
+  // If locationId is provided, filter to rates in that property; otherwise return all rates for portfolio access.
+  let rateQuery = "SELECT r.id, r.name, r.location_id FROM rates r WHERE r.tenant_id = ?1";
+  const params = [tenant];
+  if (locationId) {
+    const owned = await db.prepare("SELECT id FROM locations WHERE tenant_id=?1 AND id=?2").bind(tenant, locationId).first();
+    if (!owned) return respond({ error: "invalid_location" }, 400);
+    if (!isPropertyAuthorized(auth.principal, locationId)) return respond({ error: "forbidden" }, 403);
+    rateQuery += " AND r.location_id = ?2";
+    params.push(locationId);
+  }
+  const ratesResult = await db.prepare(rateQuery).bind(...params).all();
+  const rates = (ratesResult.results ?? []) as Array<{ id: string; name: string; location_id: string | null }>;
+  // Fetch geo rules and regions for all rates
+  const rateIds = rates.map((r) => r.id);
+  if (rateIds.length === 0) return respond({ rates: [] });
+  const placeholders = rateIds.map(() => "?").join(",");
+  const [rulesResult, regionsResult, enabledResult] = await Promise.all([
+    db.prepare(`SELECT rate_id, mode FROM ref_geo_rules WHERE tenant_id = ?1 AND rate_id IN (${placeholders})`).bind(tenant, ...rateIds).all(),
+    db.prepare(
+      `SELECT rr.rate_id, rr.region_id, g.name FROM ref_geo_rule_regions rr
+       JOIN sys_geo_regions g ON g.code = rr.region_id
+       WHERE rr.tenant_id = ?1 AND rr.rate_id IN (${placeholders}) ORDER BY g.sort_order, rr.region_id`
+    ).bind(tenant, ...rateIds).all(),
+    engineOptionState(db, tenant, "booking.rate_geo_targeting", null), // tenant-level flag
+  ]);
+  const rulesByRate = new Map((rulesResult.results ?? []).map((row: any) => [String(row.rate_id), String(row.mode)]));
+  const regionsByRate = new Map<string, Array<{ region_id: string; name: string }>>();
+  for (const row of (regionsResult.results ?? []) as Array<{ rate_id: string; region_id: string; name: string }>) {
+    const list = regionsByRate.get(row.rate_id) ?? [];
+    list.push({ region_id: row.region_id, name: row.name });
+    regionsByRate.set(row.rate_id, list);
+  }
+  const enabled = enabledResult.value === true;
+  const rateGeoTargeting = rates.map((rate) => ({
+    rateId: rate.id,
+    rateName: rate.name,
+    locationId: rate.location_id,
+    enabled: enabled,
+    mode: rulesByRate.get(rate.id) ?? "none",
+    regionIds: (regionsByRate.get(rate.id) ?? []).map((r) => r.region_id),
+    regions: regionsByRate.get(rate.id) ?? [],
+  }));
+  return respond({ rates: rateGeoTargeting });
 }

@@ -112,6 +112,7 @@ import {
   getAdminPolicy,
   getPolicyLookups,
   getRateGeoTargeting,
+  getAllRateGeoTargeting,
   getTargetPolicyAssignments,
   listAdminPolicies,
   listPolicyAssignments,
@@ -664,6 +665,11 @@ async function handleRequest(request: Request, env: Env, ctx: ExecutionContext):
       if (request.method === "GET") return getRateGeoTargeting(adminCtx, rateId);
       if (request.method === "PUT") return updateRateGeoTargeting(adminCtx, rateId);
       return json({ error: "not_found" }, 404);
+    }
+    // COW-157: fetch all rate geo targeting rules for guest-facing eligibility
+    if (url.pathname.match(/^\/api\/admin\/rates\/geo-targeting\/?$/)) {
+      if (request.method !== "GET") return json({ error: "not_found" }, 404);
+      return getAllRateGeoTargeting(adminCtx);
     }
     // Specific paths first: /snapshots/rollback must not be read as a collection.
     if (url.pathname.match(/^\/api\/content\/snapshots\/rollback\/?$/)) {
