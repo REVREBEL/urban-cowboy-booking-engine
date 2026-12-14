@@ -84,7 +84,8 @@ test("admin runtime config fails closed on malformed environment", () => {
 
 test("Cloudflare worker config stays cache-free and keeps proxy ahead of assets", () => {
   const config = read("admin-app/cloudflare.config.ts");
-  assert.match(config, /name: "urban-cowboy-admin"/);
+  assert.match(config, /name: "be-admin-urbancowboy"/);
+  assert.match(config, /domains: \["be-admin\.urbancowboy\.revrebel\.io"\]/);
   assert.match(config, /compatibilityFlags: \["nodejs_compat", "global_fetch_strictly_public"\]/);
   assert.match(config, /runWorkerFirst: \["\/\*", "!\/_next\/static\/\*", "!\/\*\/_next\/static\/\*"\]/);
   for (const name of [
@@ -102,6 +103,15 @@ test("Cloudflare worker config stays cache-free and keeps proxy ahead of assets"
   const deploy = read("scripts/deploy-admin.mjs");
   assert.ok(deploy.includes(`trustedBookingApiOrigin = "${BOOKING_API_ORIGIN}"`));
   assert.match(deploy, /expectedAdminAud = "[a-f0-9]{64}"/);
+});
+
+
+test("booking Worker exposes the production aliases on one Wrangler deployment", () => {
+  const config = read("wrangler.toml");
+  assert.match(config, /^name = "book-urbancowboy"$/m);
+  assert.match(config, /pattern = "book\.urbancowboy\.revrebel\.io"\s+custom_domain = true/);
+  assert.match(config, /pattern = "book-catskills\.urbancowboy\.revrebel\.io"\s+custom_domain = true/);
+  assert.equal((config.match(/custom_domain = true/g) ?? []).length, 2);
 });
 
 test("admin route group owns error, loading and not-found boundaries", () => {
