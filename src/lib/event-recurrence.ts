@@ -246,13 +246,14 @@ export function parseScheduleJson(
 export function toEventSchedule(row: any, timeZone = EVENT_TIME_ZONE, weekdays?: number[]): EventSchedule {
   const tz = row.time_zone || timeZone;
   let recurrenceRule: RecurrenceRule | null = null;
-  let venueType: VenueType = "unknown";
-  let adultsOnly = false;
+  let venueType: VenueType = (row.venue_type as VenueType) || "unknown";
+  let adultsOnly = row.adults_only_21 === 1 || row.adults_only_21 === true;
 
   if (row.recurrence_type) {
     const type = row.recurrence_type as RecurrenceType;
     let every = Math.max(1, Math.min(365, Math.floor(Number(row.repeat_every) || 1)));
-    const localStartDate = localDateOf(row.starts_at, tz);
+    let localStartDate = localDateOf(row.starts_at, tz);
+    let localTime = localTimeOf(row.starts_at, tz);
     let resolvedWeekdays: number[] = [];
     if (type === "weekly") {
       if (weekdays && weekdays.length > 0) {
@@ -260,8 +261,6 @@ export function toEventSchedule(row: any, timeZone = EVENT_TIME_ZONE, weekdays?:
       } else if (Array.isArray(row.weekdays) && row.weekdays.length > 0) {
         const nums: number[] = row.weekdays.map((d: unknown) => Number(d)).filter((d: number) => !Number.isNaN(d));
         resolvedWeekdays = Array.from(new Set<number>(nums)).sort((a, b) => a - b);
-      } else {
-        resolvedWeekdays = [weekdayOfLocalDate(localStartDate)];
       }
     }
     let untilLocalDate: string | null = null;
@@ -273,22 +272,35 @@ export function toEventSchedule(row: any, timeZone = EVENT_TIME_ZONE, weekdays?:
     if (row.recurrence_rule) {
       try {
         const legacy = JSON.parse(row.recurrence_rule);
-        if (!untilLocalDate && legacy?.recurrenceRule?.untilLocalDate) {
-          untilLocalDate = legacy.recurrenceRule.untilLocalDate;
+        const legacyRule = legacy?.recurrenceRule ?? legacy;
+        if (legacyRule?.localStartDate && /^\d{4}-\d{2}-\d{2}$/.test(String(legacyRule.localStartDate))) {
+          localStartDate = String(legacyRule.localStartDate);
+        }
+        if (legacyRule?.localTime && /^\d{2}:\d{2}$/.test(String(legacyRule.localTime))) {
+          localTime = String(legacyRule.localTime);
+        }
+        if (!untilLocalDate && legacyRule?.untilLocalDate) {
+          untilLocalDate = /^\d{4}-\d{2}-\d{2}$/.test(String(legacyRule.untilLocalDate))
+            ? String(legacyRule.untilLocalDate)
+            : localDateOf(legacyRule.untilLocalDate, tz);
         }
         if (venueType === "unknown" && legacy?.venueType) {
-          venueType = legacy.venueType;
+          venueType = legacy.venueType as VenueType;
         }
-        if (row.adults_only_21 == null && legacy?.adultsOnly !== undefined) {
+        if (!adultsOnly && !row.adults_only_21 && legacy?.adultsOnly !== undefined) {
           adultsOnly = Boolean(legacy.adultsOnly);
         }
-        if (type === "weekly" && resolvedWeekdays.length === 0 && Array.isArray(legacy?.recurrenceRule?.weekdays)) {
-          resolvedWeekdays = legacy.recurrenceRule.weekdays;
+        if (type === "weekly" && resolvedWeekdays.length === 0 && Array.isArray(legacyRule?.weekdays) && legacyRule.weekdays.length > 0) {
+          const nums: number[] = legacyRule.weekdays.map((d: unknown) => Number(d)).filter((d: number) => !Number.isNaN(d));
+          resolvedWeekdays = Array.from(new Set<number>(nums)).sort((a, b) => a - b);
         }
-        if (every === 1 && legacy?.recurrenceRule?.every) {
-          every = legacy.recurrenceRule.every;
+        if (every === 1 && Number(legacyRule?.every) > 1) {
+          every = Math.max(1, Math.min(365, Math.floor(Number(legacyRule.every))));
         }
       } catch {}
+    }
+    if (type === "weekly" && resolvedWeekdays.length === 0) {
+      resolvedWeekdays = [weekdayOfLocalDate(localStartDate)];
     }
     recurrenceRule = {
       type,
@@ -296,16 +308,14 @@ export function toEventSchedule(row: any, timeZone = EVENT_TIME_ZONE, weekdays?:
       weekdays: resolvedWeekdays,
       timeZone: tz,
       localStartDate,
-      localTime: localTimeOf(row.starts_at, tz),
+      localTime,
       untilLocalDate,
     };
-    venueType = (row.venue_type as VenueType) || "unknown";
-    adultsOnly = row.adults_only_21 === 1 || row.adults_only_21 === true;
   } else {
     const meta = parseScheduleJson(row.recurrence_rule, row.starts_at, tz);
     recurrenceRule = meta.recurrenceRule;
-    venueType = row.venue_type ? (row.venue_type as VenueType) : meta.venueType;
-    adultsOnly = row.adults_only_21 != null ? (row.adults_only_21 === 1 || row.adults_only_21 === true) : meta.adultsOnly;
+    venueType = row.venue_type && row.venue_type !== "unknown" ? (row.venue_type as VenueType) : meta.venueType;
+    adultsOnly = row.adults_only_21 != null && row.adults_only_21 !== 0 ? (row.adults_only_21 === 1 || row.adults_only_21 === true) : meta.adultsOnly;
   }
 
   return {

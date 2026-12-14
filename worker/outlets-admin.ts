@@ -294,7 +294,7 @@ export async function saveAdminOutlet(
     return json({ error: "forbidden" }, 403);
   }
 
-  await db.prepare(
+  const updateRes = (await db.prepare(
     `UPDATE outlets SET
        location_id = ?3,
        name = ?4,
@@ -323,7 +323,7 @@ export async function saveAdminOutlet(
        google_maps_url = ?27,
        image_media_asset_id = ?28,
        updated_at = datetime('now')
-     WHERE tenant_id = ?1 AND id = ?2`,
+     WHERE tenant_id = ?1 AND id = ?2 AND location_id IS ?29`,
   ).bind(
     principal.tenantId,
     outletId,
@@ -353,7 +353,25 @@ export async function saveAdminOutlet(
     value.reservationsUrl ?? null,
     value.googleMapsUrl ?? null,
     value.imageMediaAssetId ?? null,
-  ).run();
+    existing.location_id ?? null,
+  ).run()) as { meta?: { changes?: number } };
+
+  if ((updateRes.meta?.changes ?? 0) === 0) {
+    const current = (await db.prepare(
+      "SELECT location_id FROM outlets WHERE tenant_id = ?1 AND id = ?2",
+    ).bind(principal.tenantId, outletId).first()) as { location_id: string | null } | null;
+    if (!current) {
+      return json({ error: "outlet_not_found" }, 404);
+    }
+    if (current.location_id) {
+      if (!isPropertyAuthorized(principal, current.location_id)) {
+        return json({ error: "forbidden" }, 403);
+      }
+    } else if (principal.authorizedProperties !== "all") {
+      return json({ error: "forbidden" }, 403);
+    }
+    return json({ error: "conflict", message: "Outlet scope changed concurrently" }, 409);
+  }
 
   const saved = await db.prepare(
     "SELECT * FROM outlets WHERE tenant_id = ?1 AND id = ?2",
@@ -386,9 +404,26 @@ export async function deleteAdminOutlet(
     return json({ error: "forbidden" }, 403);
   }
 
-  await db.prepare(
-    "DELETE FROM outlets WHERE tenant_id = ?1 AND id = ?2",
-  ).bind(principal.tenantId, outletId).run();
+  const deleteRes = (await db.prepare(
+    "DELETE FROM outlets WHERE tenant_id = ?1 AND id = ?2 AND location_id IS ?3",
+  ).bind(principal.tenantId, outletId, existing.location_id ?? null).run()) as { meta?: { changes?: number } };
+
+  if ((deleteRes.meta?.changes ?? 0) === 0) {
+    const current = (await db.prepare(
+      "SELECT location_id FROM outlets WHERE tenant_id = ?1 AND id = ?2",
+    ).bind(principal.tenantId, outletId).first()) as { location_id: string | null } | null;
+    if (!current) {
+      return json({ error: "outlet_not_found" }, 404);
+    }
+    if (current.location_id) {
+      if (!isPropertyAuthorized(principal, current.location_id)) {
+        return json({ error: "forbidden" }, 403);
+      }
+    } else if (principal.authorizedProperties !== "all") {
+      return json({ error: "forbidden" }, 403);
+    }
+    return json({ error: "conflict", message: "Outlet scope changed concurrently" }, 409);
+  }
 
   return json({ success: true, id: outletId });
 }
@@ -440,10 +475,18 @@ export async function listAdminActivities(
     locsByActivity.set(loc.activity_id, list);
   }
 
-  const result = activities.map((act: any) => ({
-    ...act,
-    locations: locsByActivity.get(act.id) || [],
-  }));
+  const result = activities.map((act: any) => {
+    const actLocs = locsByActivity.get(act.id) || [];
+    const enabledLocIds = actLocs
+      .filter((l: any) => l.enabled === 1 || l.enabled === true)
+      .map((l: any) => String(l.location_id));
+    return {
+      ...act,
+      locations: actLocs,
+      locationIds: enabledLocIds,
+      location_ids: enabledLocIds,
+    };
+  });
 
   return json({ activities: result });
 }
@@ -478,8 +521,18 @@ export async function getAdminActivity(
   }
 
   const locations = (await db.prepare(locSql).bind(...locParams).all()).results ?? [];
+  const enabledLocIds = (locations as any[])
+    .filter((l: any) => l.enabled === 1 || l.enabled === true)
+    .map((l: any) => String(l.location_id));
 
-  return json({ activity: { ...activity, locations } });
+  return json({
+    activity: {
+      ...activity,
+      locations,
+      locationIds: enabledLocIds,
+      location_ids: enabledLocIds,
+    },
+  });
 }
 
 export async function saveAdminActivity(

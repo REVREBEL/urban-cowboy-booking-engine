@@ -4332,7 +4332,7 @@ const PAGE_TABLES: Readonly<Record<string,string>> = {
   locations:"locations", "room-types":"room_types", rooms:"room_types",
   amenities:"amenities_features", highlights:"amenities_features", benefits:"amenities_features",
   colors:"ref_colors", fonts:"ref_fonts", "font-pairs":"ref_font_pairs", themes:"ref_themes",
-  outlets:"outlets", rates:"rates", "rate-cards":"rate_cards",
+  outlets:"outlets", events:"events", "local-insights":"activities", activities:"activities", rates:"rates", "rate-cards":"rate_cards",
   media:"media_assets", "media-library":"media_assets", "icon-library":"icons",
   "bed-types":"ref_bed_types", "room-classes":"ref_room_classes", "review-sources":"ref_review_sources",
   recovery:"cart_abandonments", "guest-recovery":"cart_abandonments", "booking-recovery":"cart_abandonments",

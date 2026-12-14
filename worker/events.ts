@@ -135,67 +135,78 @@ export async function eventOccurrences(
     return json({ error: "invalid_location" }, 400);
   }
 
-  let result: { results?: any[] };
-  try {
-    result = await db.prepare(
-      `SELECT
+  const eventColsRes = await db.prepare("PRAGMA table_info(events)").all();
+  const eventCols = new Set((eventColsRes.results ?? []).map((c: any) => String(c.name)));
+  const hasStatusColumn = eventCols.has("status");
+  const hasVenueColumns =
+    eventCols.has("venue_name") &&
+    eventCols.has("venue_building_id") &&
+    eventCols.has("venue_outlet_id");
+
+  const tablesRes = await db.prepare(
+    "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('outlets', 'event_recurrence_weekdays')",
+  ).all();
+  const existingTables = new Set((tablesRes.results ?? []).map((t: any) => String(t.name)));
+  const hasOutletsTable = existingTables.has("outlets");
+  const hasWeekdaysTable = existingTables.has("event_recurrence_weekdays");
+
+  const statusFilter = hasStatusColumn
+    ? "\n         AND (e.status IS NULL OR e.status = 'published')"
+    : "";
+
+  let eventsQuery: string;
+  if (hasVenueColumns && hasOutletsTable) {
+    eventsQuery = `SELECT
          e.*,
          COALESCE(e.venue_name, b.name, o.name, e.venue) AS resolved_venue_name
        FROM events e
        LEFT JOIN buildings b ON b.tenant_id = e.tenant_id AND b.id = e.venue_building_id
        LEFT JOIN outlets o ON o.tenant_id = e.tenant_id AND o.id = e.venue_outlet_id
        WHERE e.tenant_id = ?1
-         AND e.display_flag = 1
-         AND (e.status IS NULL OR e.status = 'published')
+         AND e.display_flag = 1${statusFilter}
          AND (?2 IS NULL OR e.location_id = ?2)
-       ORDER BY e.starts_at, e.id`,
-    ).bind(principal.tenantId, locationId ?? null).all();
-  } catch {
-    try {
-      result = await db.prepare(
-        `SELECT
-           e.*,
-           COALESCE(e.venue_name, b.name, e.venue) AS resolved_venue_name
-         FROM events e
-         LEFT JOIN buildings b ON b.tenant_id = e.tenant_id AND b.id = e.venue_building_id
-         WHERE e.tenant_id = ?1
-           AND e.display_flag = 1
-           AND (e.status IS NULL OR e.status = 'published')
-           AND (?2 IS NULL OR e.location_id = ?2)
-         ORDER BY e.starts_at, e.id`,
-      ).bind(principal.tenantId, locationId ?? null).all();
-    } catch {
-      result = await db.prepare(
-        `SELECT e.*, e.venue AS resolved_venue_name
-         FROM events e
-         WHERE e.tenant_id = ?1
-           AND e.display_flag = 1
-           AND (?2 IS NULL OR e.location_id = ?2)
-         ORDER BY e.starts_at, e.id`,
-      ).bind(principal.tenantId, locationId ?? null).all();
-    }
+       ORDER BY e.starts_at, e.id`;
+  } else if (hasVenueColumns) {
+    eventsQuery = `SELECT
+         e.*,
+         COALESCE(e.venue_name, b.name, e.venue) AS resolved_venue_name
+       FROM events e
+       LEFT JOIN buildings b ON b.tenant_id = e.tenant_id AND b.id = e.venue_building_id
+       WHERE e.tenant_id = ?1
+         AND e.display_flag = 1${statusFilter}
+         AND (?2 IS NULL OR e.location_id = ?2)
+       ORDER BY e.starts_at, e.id`;
+  } else {
+    eventsQuery = `SELECT e.*, e.venue AS resolved_venue_name
+       FROM events e
+       WHERE e.tenant_id = ?1
+         AND e.display_flag = 1${statusFilter}
+         AND (?2 IS NULL OR e.location_id = ?2)
+       ORDER BY e.starts_at, e.id`;
   }
 
+  const result = await db.prepare(eventsQuery).bind(principal.tenantId, locationId ?? null).all();
   const events = (result.results ?? []) as any[];
   const occurrences: EventOccurrence[] = [];
 
   if (events.length > 0) {
-    const weekdaysResult = await db.prepare(
-      `SELECT w.event_id, w.weekday
-       FROM event_recurrence_weekdays w
-       JOIN events e ON e.tenant_id = w.tenant_id AND e.id = w.event_id
-       WHERE w.tenant_id = ?1
-         AND e.display_flag = 1
-         AND (e.status IS NULL OR e.status = 'published')
-         AND (?2 IS NULL OR e.location_id = ?2)
-       ORDER BY w.event_id, w.weekday`,
-    ).bind(principal.tenantId, locationId ?? null).all().catch(() => ({ results: [] }));
-
     const weekdaysByEvent = new Map<string, number[]>();
-    for (const row of (weekdaysResult.results ?? []) as any[]) {
-      const list = weekdaysByEvent.get(row.event_id) || [];
-      list.push(Number(row.weekday));
-      weekdaysByEvent.set(row.event_id, list);
+    if (hasWeekdaysTable) {
+      const weekdaysResult = await db.prepare(
+        `SELECT w.event_id, w.weekday
+         FROM event_recurrence_weekdays w
+         JOIN events e ON e.tenant_id = w.tenant_id AND e.id = w.event_id
+         WHERE w.tenant_id = ?1
+           AND e.display_flag = 1${statusFilter}
+           AND (?2 IS NULL OR e.location_id = ?2)
+         ORDER BY w.event_id, w.weekday`,
+      ).bind(principal.tenantId, locationId ?? null).all();
+
+      for (const row of (weekdaysResult.results ?? []) as any[]) {
+        const list = weekdaysByEvent.get(row.event_id) || [];
+        list.push(Number(row.weekday));
+        weekdaysByEvent.set(row.event_id, list);
+      }
     }
 
     for (const row of events) {
@@ -270,35 +281,38 @@ export async function listAdminEvents(
     return json({ error: "forbidden" }, 403);
   }
 
-  let query = "SELECT * FROM events WHERE tenant_id = ?1";
+  let scopeClause = "";
   const params: unknown[] = [principal.tenantId];
 
   if (locationId) {
-    query += " AND location_id = ?2";
+    scopeClause = " AND e.location_id = ?2";
     params.push(locationId);
   } else if (principal.authorizedProperties !== "all") {
     if (principal.authorizedProperties.length === 0) {
       return json({ events: [] });
     }
     const placeholders = principal.authorizedProperties.map((_, i) => `?${i + 2}`).join(", ");
-    query += ` AND location_id IS NOT NULL AND location_id IN (${placeholders})`;
+    scopeClause = ` AND e.location_id IS NOT NULL AND e.location_id IN (${placeholders})`;
     params.push(...principal.authorizedProperties);
   }
 
-  query += " ORDER BY starts_at, id";
-  const result = await db.prepare(query).bind(...params).all();
+  const result = await db.prepare(
+    `SELECT e.* FROM events e WHERE e.tenant_id = ?1${scopeClause} ORDER BY e.starts_at, e.id`,
+  ).bind(...params).all();
   const events = (result.results ?? []) as any[];
 
   if (events.length === 0) {
     return json({ events: [] });
   }
 
-  // Load weekdays for all returned events
-  const eventIds = events.map((e) => e.id);
-  const idPlaceholders = eventIds.map((_, i) => `?${i + 2}`).join(", ");
+  // Load weekdays via scoped join to avoid unbounded IN parameter lists
   const weekdaysResult = await db.prepare(
-    `SELECT event_id, weekday FROM event_recurrence_weekdays WHERE tenant_id = ?1 AND event_id IN (${idPlaceholders}) ORDER BY weekday`,
-  ).bind(principal.tenantId, ...eventIds).all();
+    `SELECT w.event_id, w.weekday
+     FROM event_recurrence_weekdays w
+     JOIN events e ON e.tenant_id = w.tenant_id AND e.id = w.event_id
+     WHERE w.tenant_id = ?1${scopeClause}
+     ORDER BY w.event_id, w.weekday`,
+  ).bind(...params).all();
 
   const weekdaysByEvent = new Map<string, number[]>();
   for (const row of (weekdaysResult.results ?? []) as any[]) {
@@ -503,10 +517,10 @@ export async function saveAdminEvent(
     return json({ event: { ...saved, weekdays: value.weekdays ?? [] } }, 201);
   }
 
-  // PUT / PATCH (update): scoped update
+  // PUT / PATCH (update): scoped update enforcing old scope atomically
   const existing = (await db.prepare(
-    "SELECT location_id FROM events WHERE tenant_id = ?1 AND id = ?2",
-  ).bind(principal.tenantId, eventId).first()) as { location_id: string | null } | null;
+    "SELECT location_id, updated_at FROM events WHERE tenant_id = ?1 AND id = ?2",
+  ).bind(principal.tenantId, eventId).first()) as { location_id: string | null; updated_at: string | null } | null;
 
   if (!existing) {
     return json({ error: "event_not_found" }, 404);
@@ -561,6 +575,11 @@ export async function saveAdminEvent(
     }
   }
 
+  let nextUpdatedAt = new Date().toISOString();
+  if (nextUpdatedAt === existing.updated_at) {
+    nextUpdatedAt = new Date(Date.now() + 1).toISOString();
+  }
+
   const eventUpdateStmt = db.prepare(
     `UPDATE events SET
        location_id = ?3,
@@ -588,8 +607,8 @@ export async function saveAdminEvent(
        display_flag = ?25,
        status = ?26,
        media_asset_id = ?27,
-       updated_at = datetime('now')
-     WHERE tenant_id = ?1 AND id = ?2`,
+       updated_at = ?28
+     WHERE tenant_id = ?1 AND id = ?2 AND location_id IS ?29 AND updated_at IS ?30`,
   ).bind(
     principal.tenantId,
     eventId,
@@ -618,25 +637,63 @@ export async function saveAdminEvent(
     value.displayFlag ? 1 : 0,
     value.status,
     value.mediaAssetId ?? null,
+    nextUpdatedAt,
+    existing.location_id ?? null,
+    existing.updated_at ?? null,
   );
 
   const deleteWeekdaysStmt = db.prepare(
-    "DELETE FROM event_recurrence_weekdays WHERE tenant_id = ?1 AND event_id = ?2",
-  ).bind(principal.tenantId, eventId);
+    `DELETE FROM event_recurrence_weekdays
+     WHERE tenant_id = ?1 AND event_id = ?2
+       AND EXISTS (
+         SELECT 1 FROM events e
+         WHERE e.tenant_id = ?1 AND e.id = ?2
+           AND e.location_id IS ?3
+           AND e.updated_at = ?4
+       )`,
+  ).bind(principal.tenantId, eventId, finalLocationId, nextUpdatedAt);
 
   const insertWeekdayStmts: any[] = [];
   if (value.recurrenceType === "weekly" && value.weekdays && value.weekdays.length > 0) {
     for (const day of value.weekdays) {
       insertWeekdayStmts.push(
         db.prepare(
-          "INSERT OR IGNORE INTO event_recurrence_weekdays (tenant_id, event_id, weekday) VALUES (?1, ?2, ?3)",
-        ).bind(principal.tenantId, eventId, day),
+          `INSERT OR IGNORE INTO event_recurrence_weekdays (tenant_id, event_id, weekday)
+           SELECT ?1, ?2, ?3
+           WHERE EXISTS (
+             SELECT 1 FROM events e
+             WHERE e.tenant_id = ?1 AND e.id = ?2
+               AND e.location_id IS ?4
+               AND e.updated_at = ?5
+           )`,
+        ).bind(principal.tenantId, eventId, day, finalLocationId, nextUpdatedAt),
       );
     }
   }
 
-  // Atomic batch execution for event and weekday updates
-  await db.batch([eventUpdateStmt, deleteWeekdaysStmt, ...insertWeekdayStmts]);
+  // Atomic batch execution for event and weekday updates, gated on parent CAS commit
+  const batchResults = (await db.batch([
+    eventUpdateStmt,
+    deleteWeekdaysStmt,
+    ...insertWeekdayStmts,
+  ])) as Array<{ meta?: { changes?: number } }>;
+
+  if ((batchResults[0]?.meta?.changes ?? 0) === 0) {
+    const current = (await db.prepare(
+      "SELECT location_id FROM events WHERE tenant_id = ?1 AND id = ?2",
+    ).bind(principal.tenantId, eventId).first()) as { location_id: string | null } | null;
+    if (!current) {
+      return json({ error: "event_not_found" }, 404);
+    }
+    if (current.location_id) {
+      if (!isPropertyAuthorized(principal, current.location_id)) {
+        return json({ error: "forbidden" }, 403);
+      }
+    } else if (principal.authorizedProperties !== "all") {
+      return json({ error: "forbidden" }, 403);
+    }
+    return json({ error: "conflict", message: "Event scope changed concurrently" }, 409);
+  }
 
   const saved = (await db.prepare(
     "SELECT * FROM events WHERE tenant_id = ?1 AND id = ?2",
@@ -658,7 +715,7 @@ export async function deleteAdminEvent(
 
   const existing = (await db.prepare(
     "SELECT location_id FROM events WHERE tenant_id = ?1 AND id = ?2",
-  ).bind(principal.tenantId, eventId).first()) as { location_id: string } | null;
+  ).bind(principal.tenantId, eventId).first()) as { location_id: string | null } | null;
 
   if (!existing) return json({ error: "event_not_found" }, 404);
   if (existing.location_id) {
@@ -671,19 +728,46 @@ export async function deleteAdminEvent(
 
   const url = new URL(request.url);
   if (url.searchParams.get("archive") === "true") {
-    await db.prepare(
-      "UPDATE events SET status = 'archived', display_flag = 0, updated_at = datetime('now') WHERE tenant_id = ?1 AND id = ?2",
-    ).bind(principal.tenantId, eventId).run();
+    const archiveRes = await db.prepare(
+      "UPDATE events SET status = 'archived', display_flag = 0, updated_at = datetime('now') WHERE tenant_id = ?1 AND id = ?2 AND location_id IS ?3",
+    ).bind(principal.tenantId, eventId, existing.location_id ?? null).run();
+    if ((archiveRes.meta?.changes ?? 0) === 0) {
+      const current = (await db.prepare(
+        "SELECT location_id FROM events WHERE tenant_id = ?1 AND id = ?2",
+      ).bind(principal.tenantId, eventId).first()) as { location_id: string | null } | null;
+      if (!current) return json({ error: "event_not_found" }, 404);
+      if (current.location_id ? !isPropertyAuthorized(principal, current.location_id) : principal.authorizedProperties !== "all") {
+        return json({ error: "forbidden" }, 403);
+      }
+      return json({ error: "conflict", message: "Event scope changed concurrently" }, 409);
+    }
     return json({ success: true, id: eventId, status: "archived" });
   }
 
-  await db.prepare(
-    "DELETE FROM event_recurrence_weekdays WHERE tenant_id = ?1 AND event_id = ?2",
-  ).bind(principal.tenantId, eventId).run();
+  const deleteWeekdaysStmt = db.prepare(
+    `DELETE FROM event_recurrence_weekdays
+     WHERE tenant_id = ?1 AND event_id = ?2
+       AND EXISTS (
+         SELECT 1 FROM events e
+         WHERE e.tenant_id = ?1 AND e.id = ?2 AND e.location_id IS ?3
+       )`,
+  ).bind(principal.tenantId, eventId, existing.location_id ?? null);
 
-  await db.prepare(
-    "DELETE FROM events WHERE tenant_id = ?1 AND id = ?2",
-  ).bind(principal.tenantId, eventId).run();
+  const deleteEventStmt = db.prepare(
+    "DELETE FROM events WHERE tenant_id = ?1 AND id = ?2 AND location_id IS ?3",
+  ).bind(principal.tenantId, eventId, existing.location_id ?? null);
+
+  const batchResults = (await db.batch([deleteWeekdaysStmt, deleteEventStmt])) as Array<{ meta?: { changes?: number } }>;
+  if ((batchResults[1]?.meta?.changes ?? 0) === 0) {
+    const current = (await db.prepare(
+      "SELECT location_id FROM events WHERE tenant_id = ?1 AND id = ?2",
+    ).bind(principal.tenantId, eventId).first()) as { location_id: string | null } | null;
+    if (!current) return json({ error: "event_not_found" }, 404);
+    if (current.location_id ? !isPropertyAuthorized(principal, current.location_id) : principal.authorizedProperties !== "all") {
+      return json({ error: "forbidden" }, 403);
+    }
+    return json({ error: "conflict", message: "Event scope changed concurrently" }, 409);
+  }
 
   return json({ success: true, id: eventId });
 }

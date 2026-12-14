@@ -33,9 +33,16 @@ import {
 } from "../worker/events.ts";
 import {
   createEditorDraft,
+  saveEditorDraft,
+  getEditorItem,
   publishEditorItem,
   archiveEditorItem,
 } from "../worker/content-editor.ts";
+import {
+  RESOURCE_SECTIONS,
+  displayFields,
+  recordsFromResponse,
+} from "../admin-app/lib/resource-fields.ts";
 import { expandEventOccurrences, toEventSchedule } from "../src/lib/event-recurrence.ts";
 import type { Principal } from "../worker/auth.ts";
 
@@ -589,7 +596,7 @@ test("6. Editorial Publication Write-Through for Outlets and Events", async () =
     VALUES ('evt-whiskey', '${TENANT_A}', 'loc-catskills', 'Whiskey Wednesdays (Draft)', '2026-08-05T19:00:00', 'weekly', 1, 1, 'draft');
   `);
 
-  // 6a. Draft and Publish an Outlet
+  // 6a. Draft, Revise, Inspect, and Publish an Outlet with coordinates and address
   const outletDraftReq = new Request("https://admin.test/api/content/drafts", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -605,6 +612,12 @@ test("6. Editorial Publication Write-Through for Outlets and Events", async () =
         status: "published",
         shortDescription: "Late night tacos and mezcal cocktails.",
         hoursOfOperation: "Fri-Sun 6pm-2am",
+        addressLine1: "682 Big Indian Rd",
+        city: "Big Indian",
+        state: "NY",
+        postalCode: "12410",
+        latitude: 42.1487,
+        longitude: -74.5182,
       },
     }),
   });
@@ -615,6 +628,46 @@ test("6. Editorial Publication Write-Through for Outlets and Events", async () =
   assert.equal(draftRes.status, 201);
   const draftBody = await draftRes.json() as any;
   const itemId = draftBody.id;
+
+  // Revise the outlet draft coordinates before publishing
+  const reviseOutletReq = new Request(`https://admin.test/api/content/items/${itemId}/draft`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      expectedRevisionId: draftBody.revisionId,
+      payload: {
+        name: "Moonlight Cantina",
+        outletName: "Moonlight Cantina & Bar",
+        slug: "moonlight-cantina",
+        status: "published",
+        shortDescription: "Late night tacos and mezcal cocktails.",
+        hoursOfOperation: "Fri-Sun 6pm-2am",
+        addressLine1: "682 Big Indian Rd",
+        city: "Big Indian",
+        state: "NY",
+        postalCode: "12410",
+        latitude: 42.1495,
+        longitude: -74.5191,
+      },
+    }),
+  });
+  const reviseOutletRes = await saveEditorDraft(
+    { request: reviseOutletReq, env, waitUntil: () => {} },
+    itemId,
+    auth(portfolioAdmin),
+  );
+  assert.equal(reviseOutletRes.status, 200);
+
+  // Inspect editor item preview before publish
+  const getOutletItemRes = await getEditorItem(
+    { request: new Request(`https://admin.test/api/content/items/${itemId}`), env, waitUntil: () => {} },
+    itemId,
+    auth(portfolioAdmin),
+  );
+  assert.equal(getOutletItemRes.status, 200);
+  const getOutletItemBody = await getOutletItemRes.json() as any;
+  assert.equal(getOutletItemBody.preview.latitude, 42.1495);
+  assert.equal(getOutletItemBody.preview.longitude, -74.5191);
 
   // Publish the outlet draft
   const publishReq = new Request(`https://admin.test/api/content/items/${itemId}/publish`, {
@@ -629,13 +682,29 @@ test("6. Editorial Publication Write-Through for Outlets and Events", async () =
   );
   assert.equal(pubRes.status, 200);
 
-  // Verify write-through landed in canonical outlets table
+  // Verify write-through landed in canonical outlets table & Admin resource fields render coordinates
   const publishedOutlet = db.prepare(
     "SELECT * FROM outlets WHERE tenant_id = ? AND slug = ?",
   ).get(TENANT_A, "moonlight-cantina") as any;
   assert.ok(publishedOutlet);
   assert.equal(publishedOutlet.name, "Moonlight Cantina");
   assert.equal(publishedOutlet.status, "published");
+  assert.equal(publishedOutlet.latitude, 42.1495);
+  assert.equal(publishedOutlet.longitude, -74.5191);
+
+  const adminOutletsRes = await listAdminOutlets(
+    new Request("https://admin.test/api/admin/outlets?locationId=loc-catskills"),
+    env,
+    auth(portfolioAdmin),
+  );
+  const adminOutletsPayload = await adminOutletsRes.json();
+  const outletRows = recordsFromResponse(adminOutletsPayload, RESOURCE_SECTIONS.outlets);
+  const outletDisplay = Object.fromEntries(
+    displayFields(outletRows[0], RESOURCE_SECTIONS.outlets).map((f) => [f.label, f.value]),
+  );
+  assert.equal(outletDisplay.Latitude, "42.1495");
+  assert.equal(outletDisplay.Longitude, "-74.5191");
+  assert.equal(outletDisplay.Address, "682 Big Indian Rd");
 
   // Archive the outlet item
   const archiveReq = new Request(`https://admin.test/api/content/items/${itemId}/archive`, {
@@ -655,7 +724,7 @@ test("6. Editorial Publication Write-Through for Outlets and Events", async () =
   ).get(TENANT_A, "moonlight-cantina") as any;
   assert.equal(archivedOutlet.status, "archived");
 
-  // 6b. Draft and Publish an Event with Recurrence Weekdays
+  // 6b. Draft, Revise, Inspect, and Publish an Event with Venue Address & Recurrence Weekdays
   const eventDraftReq = new Request("https://admin.test/api/content/drafts", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -670,6 +739,7 @@ test("6. Editorial Publication Write-Through for Outlets and Events", async () =
         shortDescription: "Curated bourbon flights in the parlor.",
         venueType: "custom",
         venueName: "The Parlor Room",
+        venueAddress: "682 Big Indian Rd, Big Indian, NY 12410",
         timeZone: "America/New_York",
         startsAt: "2026-08-05T19:00:00",
         endsAt: "2026-08-05T21:00:00",
@@ -688,6 +758,37 @@ test("6. Editorial Publication Write-Through for Outlets and Events", async () =
   assert.equal(evtDraftRes.status, 201);
   const evtDraftBody = await evtDraftRes.json() as any;
   const evtItemId = evtDraftBody.id;
+
+  // Revise the event draft venueAddress before publishing
+  const reviseEvtReq = new Request(`https://admin.test/api/content/items/${evtItemId}/draft`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      expectedRevisionId: evtDraftBody.revisionId,
+      payload: {
+        title: "Whiskey Wednesdays",
+        slug: "whiskey-wednesdays",
+        shortDescription: "Curated bourbon flights in the parlor.",
+        venueType: "custom",
+        venueName: "The Parlor Room",
+        venueAddress: "700 Big Indian Rd, Suite B, Big Indian, NY 12410",
+        timeZone: "America/New_York",
+        startsAt: "2026-08-05T19:00:00",
+        endsAt: "2026-08-05T21:00:00",
+        recurrenceType: "weekly",
+        repeatEvery: 1,
+        recurrenceEndAt: "2026-10-28T23:59:59",
+        weekdays: [3, 5],
+        status: "published",
+      },
+    }),
+  });
+  const reviseEvtRes = await saveEditorDraft(
+    { request: reviseEvtReq, env, waitUntil: () => {} },
+    evtItemId,
+    auth(portfolioAdmin),
+  );
+  assert.equal(reviseEvtRes.status, 200);
 
   // Publish event draft
   const evtPubReq = new Request(`https://admin.test/api/content/items/${evtItemId}/publish`, {
@@ -709,11 +810,25 @@ test("6. Editorial Publication Write-Through for Outlets and Events", async () =
   assert.ok(publishedEvent);
   assert.equal(publishedEvent.title, "Whiskey Wednesdays");
   assert.equal(publishedEvent.status, "published");
+  assert.equal(publishedEvent.venue_address, "700 Big Indian Rd, Suite B, Big Indian, NY 12410");
 
   const weekdaysRows = db.prepare(
-    "SELECT weekday FROM event_recurrence_weekdays WHERE tenant_id = ? AND event_id = ?",
+    "SELECT weekday FROM event_recurrence_weekdays WHERE tenant_id = ? AND event_id = ? ORDER BY weekday",
   ).all(TENANT_A, publishedEvent.id) as any[];
-  assert.deepEqual(weekdaysRows.map((r) => r.weekday), [3]);
+  assert.deepEqual(weekdaysRows.map((r) => r.weekday), [3, 5]);
+
+  const adminEventsRes = await listAdminEvents(
+    new Request("https://admin.test/api/admin/events?locationId=loc-catskills"),
+    env,
+    auth(portfolioAdmin),
+  );
+  const adminEventsPayload = await adminEventsRes.json();
+  const eventRows = recordsFromResponse(adminEventsPayload, RESOURCE_SECTIONS.events);
+  const eventDisplay = Object.fromEntries(
+    displayFields(eventRows[0], RESOURCE_SECTIONS.events).map((f) => [f.label, f.value]),
+  );
+  assert.equal(eventDisplay["Venue address"], "700 Big Indian Rd, Suite B, Big Indian, NY 12410");
+  assert.equal(eventDisplay.Weekdays, "[3,5]");
 });
 
 test("7. Direct-ID overwrite rejection across properties & NULL-location authorization", async () => {
@@ -784,6 +899,171 @@ test("7. Direct-ID overwrite rejection across properties & NULL-location authori
   // Portfolio admin creates NULL-location outlet -> 201
   const nullOutletAllowed = await saveAdminOutlet(nullOutletReq.clone(), env, undefined, auth(portfolioAdmin));
   assert.equal(nullOutletAllowed.status, 201);
+
+  // ---------------------------------------------------------------------------
+  // Concurrent scope move between pre-read SELECT and UPDATE/DELETE
+  // ---------------------------------------------------------------------------
+  db.exec(`
+    INSERT INTO outlets (id, tenant_id, location_id, outlet_type_id, name, slug, status)
+    VALUES ('outlet-race', '${TENANT_A}', 'loc-catskills', '4f8dbe9c0a99353279b971327c3790c3', 'Catskills Saloon', 'catskills-saloon', 'published');
+
+    INSERT INTO events (id, tenant_id, location_id, title, slug, venue_type, venue_name, starts_at, recurrence_type, repeat_every, status, updated_at)
+    VALUES ('evt-race', '${TENANT_A}', 'loc-catskills', 'Catskills Jam', 'catskills-jam', 'custom', 'Barn', '2026-07-01T20:00:00', 'weekly', 1, 'published', '2026-01-01T00:00:00.000Z');
+
+    INSERT INTO event_recurrence_weekdays (tenant_id, event_id, weekday)
+    VALUES ('${TENANT_A}', 'evt-race', 2), ('${TENANT_A}', 'evt-race', 4);
+  `);
+
+  function makeRaceD1(onAfterFirstSelect: () => void) {
+    let triggered = false;
+    return {
+      ...d1,
+      prepare(sql: string) {
+        const stmt = d1.prepare(sql);
+        return {
+          ...stmt,
+          bind(...args: unknown[]) {
+            stmt.bind(...args);
+            return this;
+          },
+          async first(col?: string) {
+            const res = await stmt.first(col);
+            if (!triggered && /SELECT location_id/i.test(sql)) {
+              triggered = true;
+              onAfterFirstSelect();
+            }
+            return res;
+          },
+        };
+      },
+    };
+  }
+
+  // 7a. Outlet PUT: concurrent move from loc-catskills to loc-nashville before UPDATE
+  const raceOutletPutEnv: any = {
+    DB: makeRaceD1(() => {
+      db.exec(`UPDATE outlets SET location_id = 'loc-nashville' WHERE id = 'outlet-race'`);
+    }),
+    TENANT_ID: TENANT_A,
+  };
+  const raceOutletPutRes = await saveAdminOutlet(
+    new Request("https://admin.test/api/admin/outlets/outlet-race", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        locationId: "loc-catskills",
+        name: "Hijacked Saloon",
+        slug: "catskills-saloon",
+        status: "published",
+      }),
+    }),
+    raceOutletPutEnv,
+    "outlet-race",
+    auth(catskillsAdmin),
+  );
+  assert.equal(raceOutletPutRes.status, 403);
+  const outletAfterPutRace = db.prepare("SELECT name, location_id FROM outlets WHERE id = 'outlet-race'").get() as any;
+  assert.equal(outletAfterPutRace.name, "Catskills Saloon");
+  assert.equal(outletAfterPutRace.location_id, "loc-nashville");
+
+  // Reset outlet-race to loc-catskills and test concurrent move before DELETE
+  db.exec(`UPDATE outlets SET location_id = 'loc-catskills' WHERE id = 'outlet-race'`);
+  const raceOutletDelEnv: any = {
+    DB: makeRaceD1(() => {
+      db.exec(`UPDATE outlets SET location_id = 'loc-nashville' WHERE id = 'outlet-race'`);
+    }),
+    TENANT_ID: TENANT_A,
+  };
+  const raceOutletDelRes = await deleteAdminOutlet(
+    new Request("https://admin.test/api/admin/outlets/outlet-race", { method: "DELETE" }),
+    raceOutletDelEnv,
+    "outlet-race",
+    auth(catskillsAdmin),
+  );
+  assert.equal(raceOutletDelRes.status, 403);
+  const outletAfterDelRace = db.prepare("SELECT id, location_id FROM outlets WHERE id = 'outlet-race'").get() as any;
+  assert.ok(outletAfterDelRace, "Outlet must not be deleted after concurrent scope change");
+  assert.equal(outletAfterDelRace.location_id, "loc-nashville");
+
+  // 7b. Event PUT: concurrent move from loc-catskills to loc-nashville before batch UPDATE + weekdays
+  const raceEventPutEnv: any = {
+    DB: makeRaceD1(() => {
+      db.exec(`UPDATE events SET location_id = 'loc-nashville' WHERE id = 'evt-race'`);
+    }),
+    TENANT_ID: TENANT_A,
+  };
+  const raceEventPutRes = await saveAdminEvent(
+    new Request("https://admin.test/api/admin/events/evt-race", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        locationId: "loc-catskills",
+        title: "Hijacked Jam",
+        slug: "catskills-jam",
+        venueType: "custom",
+        venueName: "Barn",
+        startsAt: "2026-07-01T20:00:00",
+        recurrenceType: "weekly",
+        repeatEvery: 1,
+        weekdays: [6], // Attempt to overwrite weekdays to Saturday
+        status: "published",
+      }),
+    }),
+    raceEventPutEnv,
+    "evt-race",
+    auth(catskillsAdmin),
+  );
+  assert.equal(raceEventPutRes.status, 403);
+  const eventAfterPutRace = db.prepare("SELECT title, location_id FROM events WHERE id = 'evt-race'").get() as any;
+  assert.equal(eventAfterPutRace.title, "Catskills Jam");
+  assert.equal(eventAfterPutRace.location_id, "loc-nashville");
+  const weekdaysAfterPutRace = db.prepare(
+    "SELECT weekday FROM event_recurrence_weekdays WHERE event_id = 'evt-race' ORDER BY weekday",
+  ).all() as any[];
+  assert.deepEqual(
+    weekdaysAfterPutRace.map((r) => r.weekday),
+    [2, 4],
+    "Weekday batch must not execute when parent event update is rejected due to scope move",
+  );
+
+  // 7c. Event DELETE (and archive=true): concurrent move from loc-catskills to loc-nashville
+  db.exec(`UPDATE events SET location_id = 'loc-catskills' WHERE id = 'evt-race'`);
+  const raceEventArchEnv: any = {
+    DB: makeRaceD1(() => {
+      db.exec(`UPDATE events SET location_id = 'loc-nashville' WHERE id = 'evt-race'`);
+    }),
+    TENANT_ID: TENANT_A,
+  };
+  const raceEventArchRes = await deleteAdminEvent(
+    new Request("https://admin.test/api/admin/events/evt-race?archive=true", { method: "DELETE" }),
+    raceEventArchEnv,
+    "evt-race",
+    auth(catskillsAdmin),
+  );
+  assert.equal(raceEventArchRes.status, 403);
+  const eventAfterArchRace = db.prepare("SELECT status FROM events WHERE id = 'evt-race'").get() as any;
+  assert.equal(eventAfterArchRace.status, "published");
+
+  db.exec(`UPDATE events SET location_id = 'loc-catskills' WHERE id = 'evt-race'`);
+  const raceEventDelEnv: any = {
+    DB: makeRaceD1(() => {
+      db.exec(`UPDATE events SET location_id = 'loc-nashville' WHERE id = 'evt-race'`);
+    }),
+    TENANT_ID: TENANT_A,
+  };
+  const raceEventDelRes = await deleteAdminEvent(
+    new Request("https://admin.test/api/admin/events/evt-race", { method: "DELETE" }),
+    raceEventDelEnv,
+    "evt-race",
+    auth(catskillsAdmin),
+  );
+  assert.equal(raceEventDelRes.status, 403);
+  const eventAfterDelRace = db.prepare("SELECT id FROM events WHERE id = 'evt-race'").get() as any;
+  assert.ok(eventAfterDelRace, "Event must not be deleted after concurrent scope move");
+  const weekdaysAfterDelRace = db.prepare(
+    "SELECT weekday FROM event_recurrence_weekdays WHERE event_id = 'evt-race' ORDER BY weekday",
+  ).all() as any[];
+  assert.deepEqual(weekdaysAfterDelRace.map((r) => r.weekday), [2, 4]);
 });
 
 test("8. Activity catalog portfolio-only authorization & property-scoped assignment filtering", async () => {
@@ -848,7 +1128,7 @@ test("8. Activity catalog portfolio-only authorization & property-scoped assignm
   assert.equal(getCatskillsBody.activity.locations.length, 1);
   assert.equal(getCatskillsBody.activity.locations[0].location_id, "loc-catskills");
 
-  // Portfolio admin gets activity -> both locations visible
+  // Portfolio admin gets activity -> both locations visible and locationIds populated
   const getPortfolioRes = await getAdminActivity(
     new Request(`https://admin.test/api/admin/activities/${actId}`),
     env,
@@ -858,6 +1138,43 @@ test("8. Activity catalog portfolio-only authorization & property-scoped assignm
   assert.equal(getPortfolioRes.status, 200);
   const getPortfolioBody = await getPortfolioRes.json() as any;
   assert.equal(getPortfolioBody.activity.locations.length, 2);
+  assert.deepEqual(getPortfolioBody.activity.locationIds.sort(), ["loc-catskills", "loc-nashville"]);
+
+  // Verify RESOURCE_SECTIONS["local-insights"] displays Property assignments
+  const listPortfolioActsRes = await listAdminActivities(
+    new Request("https://admin.test/api/admin/activities"),
+    env,
+    auth(portfolioAdmin),
+  );
+  const listPortfolioActsPayload = await listPortfolioActsRes.json();
+  const actRows = recordsFromResponse(listPortfolioActsPayload, RESOURCE_SECTIONS["local-insights"]);
+  const actDisplay = Object.fromEntries(
+    displayFields(actRows[0], RESOURCE_SECTIONS["local-insights"]).map((f) => [f.label, f.value]),
+  );
+  assert.ok(actDisplay["Property assignments"].includes("loc-catskills"));
+  assert.ok(actDisplay["Property assignments"].includes("loc-nashville"));
+
+  // Catskills admin disables Catskills assignment -> locationIds updates
+  const disableCatskillsRes = await saveActivityLocationAssignment(
+    new Request(`https://admin.test/api/admin/activities/${actId}/locations/loc-catskills`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ enabled: false, overrides: { seasonalNote: "Closed for winter" } }),
+    }),
+    env,
+    actId,
+    "loc-catskills",
+    auth(catskillsAdmin),
+  );
+  assert.equal(disableCatskillsRes.status, 200);
+  const afterDisableRes = await getAdminActivity(
+    new Request(`https://admin.test/api/admin/activities/${actId}`),
+    env,
+    actId,
+    auth(portfolioAdmin),
+  );
+  const afterDisableBody = await afterDisableRes.json() as any;
+  assert.deepEqual(afterDisableBody.activity.locationIds, ["loc-nashville"]);
 
   // Catskills admin attempts to delete activity -> 403
   const delDenied = await deleteAdminActivity(
@@ -940,6 +1257,86 @@ test("9. Event occurrences publication filter, weekday hydration, and venue reso
   const weeklyOccs = occBody.occurrences.filter((o: any) => o.eventId === "evt-weekly-pub");
   assert.ok(weeklyOccs.length >= 8); // At least 8 Tuesdays and Thursdays in June
   assert.equal(weeklyOccs[0].venue, "The Grand Lodge");
+
+  // 4. Verify toEventSchedule legacy runtime fallback ordering:
+  // When a row has recurrence_type = 'weekly', repeat_every = 1, venue_type = 'unknown',
+  // adults_only_21 = 0, and no weekdays array passed, legacy recurrence_rule JSON must supply
+  // weekdays, every, untilLocalDate, venueType, and adultsOnly without being overwritten.
+  const legacyRuntimeSchedule = toEventSchedule({
+    id: "evt-legacy-runtime",
+    title: "Legacy Runtime Show",
+    time_zone: "America/New_York",
+    starts_at: "2026-06-01T20:00:00", // Monday (weekday 1)
+    recurrence_type: "weekly",
+    repeat_every: 1,
+    recurrence_end_at: null,
+    venue_type: "unknown",
+    adults_only_21: 0,
+    display_flag: 1,
+    recurrence_rule: JSON.stringify({
+      recurrenceRule: {
+        type: "weekly",
+        every: 2,
+        weekdays: [2, 5], // Tuesday and Friday (not Monday anchor!)
+        untilLocalDate: "2026-06-30",
+      },
+      venueType: "onsite",
+      adultsOnly: true,
+    }),
+  });
+  assert.equal(legacyRuntimeSchedule.recurrenceRule?.type, "weekly");
+  assert.equal(legacyRuntimeSchedule.recurrenceRule?.every, 2);
+  assert.deepEqual(legacyRuntimeSchedule.recurrenceRule?.weekdays, [2, 5]);
+  assert.equal(legacyRuntimeSchedule.recurrenceRule?.untilLocalDate, "2026-06-30");
+  assert.equal(legacyRuntimeSchedule.venueType, "onsite");
+  assert.equal(legacyRuntimeSchedule.adultsOnly, true);
+
+  // 5. Verify fail-closed behavior: unexpected DB errors in eventOccurrences or weekday query propagate
+  const brokenEventsEnv: any = {
+    DB: {
+      prepare(sql: string) {
+        if (/FROM events e/i.test(sql)) {
+          return {
+            bind() { return this; },
+            async all() { throw new Error("simulated_events_query_failure"); },
+          };
+        }
+        return d1.prepare(sql);
+      },
+    },
+    TENANT_ID: TENANT_A,
+  };
+  await assert.rejects(
+    () =>
+      eventOccurrences(
+        { request: occReq, env: brokenEventsEnv, waitUntil: () => {} },
+        auth(portfolioAdmin),
+      ),
+    /simulated_events_query_failure/,
+  );
+
+  const brokenWeekdaysEnv: any = {
+    DB: {
+      prepare(sql: string) {
+        if (/FROM event_recurrence_weekdays/i.test(sql)) {
+          return {
+            bind() { return this; },
+            async all() { throw new Error("simulated_weekdays_query_failure"); },
+          };
+        }
+        return d1.prepare(sql);
+      },
+    },
+    TENANT_ID: TENANT_A,
+  };
+  await assert.rejects(
+    () =>
+      eventOccurrences(
+        { request: occReq, env: brokenWeekdaysEnv, waitUntil: () => {} },
+        auth(portfolioAdmin),
+      ),
+    /simulated_weekdays_query_failure/,
+  );
 });
 
 test("10. Predecessor editorial links migration and rollback safety", () => {
@@ -968,8 +1365,17 @@ test("10. Predecessor editorial links migration and rollback safety", () => {
     INSERT INTO outlets (id, tenant_id, location_id, name, slug)
     VALUES ('legacy-outlet-1', '${TENANT_A}', 'loc-catskills', 'Legacy Dining', 'legacy-dining');
 
-    INSERT INTO events (id, tenant_id, location_id, title, time_zone, starts_at, display_flag)
-    VALUES ('legacy-event-1', '${TENANT_A}', 'loc-catskills', 'Legacy Concert', 'America/New_York', '2026-07-04T18:00:00', 1);
+    INSERT INTO events (id, tenant_id, location_id, title, time_zone, starts_at, display_flag, recurrence_rule)
+    VALUES (
+      'legacy-event-1',
+      '${TENANT_A}',
+      'loc-catskills',
+      'Legacy Concert',
+      'America/New_York',
+      '2026-07-07T18:00:00',
+      1,
+      '{"recurrenceRule":{"type":"weekly","every":2,"weekdays":[2,5],"timeZone":"America/New_York","localStartDate":"2026-07-07","localTime":"18:00","untilLocalDate":"2026-07-31"},"venueType":"onsite","adultsOnly":true}'
+    );
 
     -- Insert content items and editorial entity links pointing to legacy outlet and event
     INSERT INTO content_items (id, tenant_id, location_id, kind, slug, status)
@@ -983,6 +1389,14 @@ test("10. Predecessor editorial links migration and rollback safety", () => {
       ('${TENANT_A}', 'ci-2', 'event', NULL, 'legacy-event-1');
   `);
 
+  // Pre-migration occurrence schedule
+  const preRow = db.prepare("SELECT * FROM events WHERE id = 'legacy-event-1'").get() as any;
+  const preSchedule = toEventSchedule(preRow, "America/New_York");
+  const preOccurrences = expandEventOccurrences(preSchedule, "2026-07-01", "2026-08-15");
+  assert.ok(preOccurrences.length > 0);
+  assert.equal(preSchedule.venueType, "onsite");
+  assert.equal(preSchedule.adultsOnly, true);
+
   // Apply migration 0022
   const m0022 = read("migrations/0022_cow161_outlets_events_activities.sql");
   db.exec(m0022);
@@ -990,6 +1404,18 @@ test("10. Predecessor editorial links migration and rollback safety", () => {
   // Check FK integrity after migration
   const fkCheckAfterMigrate = db.prepare("PRAGMA foreign_key_check").all();
   assert.deepEqual(fkCheckAfterMigrate, []);
+
+  // Post-migration occurrence parity check
+  const postRow = db.prepare("SELECT * FROM events WHERE id = 'legacy-event-1'").get() as any;
+  const postWeekdays = (
+    db.prepare("SELECT weekday FROM event_recurrence_weekdays WHERE tenant_id = ? AND event_id = 'legacy-event-1' ORDER BY weekday").all(TENANT_A) as any[]
+  ).map((r) => Number(r.weekday));
+  assert.deepEqual(postWeekdays, [2, 5]);
+  const postSchedule = toEventSchedule(postRow, "America/New_York", postWeekdays);
+  const postOccurrences = expandEventOccurrences(postSchedule, "2026-07-01", "2026-08-15");
+  assert.deepEqual(postOccurrences, preOccurrences);
+  assert.equal(postSchedule.venueType, preSchedule.venueType);
+  assert.equal(postSchedule.adultsOnly, preSchedule.adultsOnly);
 
   // Verify links are still intact
   const linksAfter = db.prepare("SELECT * FROM editorial_entity_links WHERE tenant_id = ? ORDER BY content_item_id").all(TENANT_A) as any[];
@@ -1004,4 +1430,270 @@ test("10. Predecessor editorial links migration and rollback safety", () => {
   // Check FK integrity after rollback
   const fkCheckAfterRollback = db.prepare("PRAGMA foreign_key_check").all();
   assert.deepEqual(fkCheckAfterRollback, []);
+});
+
+test("11. Admin UI editor round-trip for Outlets (latitude/longitude), Events (venueAddress), and Local Insights location assignments", async () => {
+  const db = makeDb();
+  const d1 = makeD1Adapter(db);
+  const env: any = { DB: d1, TENANT_ID: TENANT_A };
+
+  const { JSDOM } = await import("jsdom");
+  const dom = new JSDOM("<!DOCTYPE html><html><body></body></html>", { url: "http://localhost" });
+  globalThis.window = dom.window as any;
+  globalThis.document = dom.window.document as any;
+  Object.defineProperty(globalThis, "navigator", {
+    value: dom.window.navigator,
+    configurable: true,
+    writable: true,
+  });
+  globalThis.Node = dom.window.Node as any;
+  globalThis.NodeFilter = dom.window.NodeFilter as any;
+  globalThis.Element = dom.window.Element as any;
+  globalThis.HTMLElement = dom.window.HTMLElement as any;
+  globalThis.HTMLInputElement = dom.window.HTMLInputElement as any;
+  globalThis.HTMLSelectElement = dom.window.HTMLSelectElement as any;
+  globalThis.HTMLTextAreaElement = dom.window.HTMLTextAreaElement as any;
+  globalThis.Event = dom.window.Event as any;
+  globalThis.CustomEvent = dom.window.CustomEvent as any;
+  globalThis.MouseEvent = dom.window.MouseEvent as any;
+  globalThis.KeyboardEvent = dom.window.KeyboardEvent as any;
+  globalThis.FocusEvent = dom.window.FocusEvent as any;
+  globalThis.getComputedStyle = dom.window.getComputedStyle.bind(dom.window) as any;
+  globalThis.MutationObserver = dom.window.MutationObserver as any;
+
+  const esbuild = (await import("esbuild")).default;
+  const path = (await import("node:path")).default;
+  const { mkdirSync, writeFileSync, rmSync } = await import("node:fs");
+  const tmpDir = path.resolve("./tests/.tmp_test_cow161_ui");
+  mkdirSync(tmpDir, { recursive: true });
+
+  const entryFile = `${tmpDir}/entry.ts`;
+  writeFileSync(
+    entryFile,
+    `
+    export {
+      OutletsAdminPanel,
+      EventsAdminPanel,
+      LocalInsightsAdminPanel,
+    } from "../../admin-app/components/outlets-events/OutletsEventsInsightsPanels.tsx";
+    export { AdminPropertyProvider } from "../../admin-app/lib/property-context.tsx";
+    export { PORTFOLIO_PROPERTIES } from "../../admin-app/lib/blueprint-nav.ts";
+    `,
+  );
+
+  esbuild.buildSync({
+    entryPoints: [entryFile],
+    outfile: `${tmpDir}/bundle.js`,
+    bundle: true,
+    format: "esm",
+    packages: "external",
+    jsx: "automatic",
+  });
+
+  const api: any = {
+    async get(path: string) {
+      if (path.startsWith("/api/admin/outlet-types")) {
+        const res = await listAdminOutletTypes(new Request(`https://admin.test${path}`), env, auth(portfolioAdmin));
+        return res.json();
+      }
+      if (path.startsWith("/api/admin/outlets")) {
+        const res = await listAdminOutlets(new Request(`https://admin.test${path}`), env, auth(portfolioAdmin));
+        return res.json();
+      }
+      if (path.startsWith("/api/admin/events")) {
+        const res = await listAdminEvents(new Request(`https://admin.test${path}`), env, auth(portfolioAdmin));
+        return res.json();
+      }
+      if (path.startsWith("/api/admin/activities")) {
+        const res = await listAdminActivities(new Request(`https://admin.test${path}`), env, auth(portfolioAdmin));
+        return res.json();
+      }
+      if (path.startsWith("/api/d1/locations")) {
+        return {
+          items: [
+            { id: "loc-catskills", name: "The Catskills" },
+            { id: "loc-nashville", name: "Nashville" },
+          ],
+        };
+      }
+      return { items: [] };
+    },
+    async post(path: string, body: unknown) {
+      const req = new Request(`https://admin.test${path}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      if (path === "/api/admin/outlets") {
+        const res = await saveAdminOutlet(req, env, undefined, auth(portfolioAdmin));
+        return res.json();
+      }
+      if (path === "/api/admin/events") {
+        const res = await saveAdminEvent(req, env, undefined, auth(portfolioAdmin));
+        return res.json();
+      }
+      if (path === "/api/admin/activities") {
+        const res = await saveAdminActivity(req, env, undefined, auth(portfolioAdmin));
+        return res.json();
+      }
+      throw new Error(`Unhandled POST ${path}`);
+    },
+    async put(path: string, body: unknown) {
+      const req = new Request(`https://admin.test${path}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const outletMatch = path.match(/^\/api\/admin\/outlets\/([^/]+)$/);
+      if (outletMatch) {
+        const res = await saveAdminOutlet(req, env, outletMatch[1], auth(portfolioAdmin));
+        return res.json();
+      }
+      const eventMatch = path.match(/^\/api\/admin\/events\/([^/]+)$/);
+      if (eventMatch) {
+        const res = await saveAdminEvent(req, env, eventMatch[1], auth(portfolioAdmin));
+        return res.json();
+      }
+      const actLocMatch = path.match(/^\/api\/admin\/activities\/([^/]+)\/locations\/([^/]+)$/);
+      if (actLocMatch) {
+        const res = await saveActivityLocationAssignment(
+          req,
+          env,
+          actLocMatch[1],
+          actLocMatch[2],
+          auth(portfolioAdmin),
+        );
+        return res.json();
+      }
+      throw new Error(`Unhandled PUT ${path}`);
+    },
+  };
+
+  try {
+    const React = await import("react");
+    const { render, screen, fireEvent, act } = await import("@testing-library/react");
+    const {
+      OutletsAdminPanel,
+      EventsAdminPanel,
+      LocalInsightsAdminPanel,
+      AdminPropertyProvider,
+      PORTFOLIO_PROPERTIES,
+    } = await import(`${tmpDir}/bundle.js?t=${Date.now()}`);
+
+    // 11a. OutletsAdminPanel round-trip (latitude, longitude, address)
+    const outletView = render(
+      React.createElement(
+        AdminPropertyProvider,
+        { properties: PORTFOLIO_PROPERTIES, initialPropertyId: "all", isSwitchingDelivered: true },
+        React.createElement(OutletsAdminPanel, { api }),
+      ),
+    );
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 20));
+    });
+
+    fireEvent.change(screen.getByLabelText("Outlet Name"), { target: { value: "Roberta's Pizza" } });
+    fireEvent.change(screen.getByLabelText("Outlet Slug"), { target: { value: "robertas-pizza" } });
+    fireEvent.change(screen.getByLabelText("Address Line 1"), { target: { value: "702 Woodland Ave" } });
+    fireEvent.change(screen.getByLabelText("Latitude"), { target: { value: "36.1745" } });
+    fireEvent.change(screen.getByLabelText("Longitude"), { target: { value: "-86.7489" } });
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /Create Outlet/i }));
+      await new Promise((r) => setTimeout(r, 20));
+    });
+
+    const savedOutlet = db.prepare("SELECT * FROM outlets WHERE slug = 'robertas-pizza'").get() as any;
+    assert.ok(savedOutlet);
+    assert.equal(savedOutlet.latitude, 36.1745);
+    assert.equal(savedOutlet.longitude, -86.7489);
+    assert.equal(savedOutlet.address_line_1, "702 Woodland Ave");
+
+    // Edit the existing outlet's coordinates in the UI and save via PUT
+    fireEvent.change(screen.getByLabelText("Latitude"), { target: { value: "36.1751" } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /Save Outlet/i }));
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    const updatedOutlet = db.prepare("SELECT * FROM outlets WHERE slug = 'robertas-pizza'").get() as any;
+    assert.equal(updatedOutlet.latitude, 36.1751);
+    outletView.unmount();
+
+    // 11b. EventsAdminPanel round-trip (venueAddress & weekdays)
+    const eventView = render(
+      React.createElement(
+        AdminPropertyProvider,
+        { properties: PORTFOLIO_PROPERTIES, initialPropertyId: "all", isSwitchingDelivered: true },
+        React.createElement(EventsAdminPanel, { api }),
+      ),
+    );
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 20));
+    });
+
+    fireEvent.change(screen.getByLabelText("Event Title"), { target: { value: "Campfire Vinyl Sessions" } });
+    fireEvent.change(screen.getByLabelText("Event Slug"), { target: { value: "campfire-vinyl" } });
+    fireEvent.change(screen.getByLabelText("Venue Name"), { target: { value: "Fire Pit" } });
+    fireEvent.change(screen.getByLabelText("Venue Address"), { target: { value: "682 Big Indian Rd, Fire Pit Lawn" } });
+    fireEvent.change(screen.getByLabelText("Recurrence Type"), { target: { value: "weekly" } });
+
+    await act(async () => {
+      fireEvent.click(screen.getByLabelText("Weekday Fri"));
+    });
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /Create Event/i }));
+      await new Promise((r) => setTimeout(r, 20));
+    });
+
+    const savedEvent = db.prepare("SELECT * FROM events WHERE slug = 'campfire-vinyl'").get() as any;
+    assert.ok(savedEvent);
+    assert.equal(savedEvent.venue_address, "682 Big Indian Rd, Fire Pit Lawn");
+    const savedEventWeekdays = db.prepare("SELECT weekday FROM event_recurrence_weekdays WHERE event_id = ?").all(savedEvent.id) as any[];
+    assert.deepEqual(savedEventWeekdays.map((r) => r.weekday), [5]);
+    eventView.unmount();
+
+    // 11c. LocalInsightsAdminPanel round-trip (activity creation + property assignment toggles)
+    const insightsView = render(
+      React.createElement(
+        AdminPropertyProvider,
+        { properties: PORTFOLIO_PROPERTIES, initialPropertyId: "all", isSwitchingDelivered: true },
+        React.createElement(LocalInsightsAdminPanel, { api }),
+      ),
+    );
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 20));
+    });
+
+    fireEvent.change(screen.getByLabelText("Activity Name"), { target: { value: "Esopus Creek Tubing" } });
+    fireEvent.change(screen.getByLabelText("Activity Slug"), { target: { value: "esopus-tubing" } });
+    fireEvent.change(screen.getByLabelText("Activity Description"), { target: { value: "Guided river tubing." } });
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /Create Activity/i }));
+      await new Promise((r) => setTimeout(r, 20));
+    });
+
+    // Assign to loc-catskills via UI button
+    const assignCatskillsBtn = screen.getByRole("button", { name: "Assign Esopus Creek Tubing to loc-catskills" });
+    assert.ok(assignCatskillsBtn.textContent?.includes("Unassigned"));
+
+    await act(async () => {
+      fireEvent.click(assignCatskillsBtn);
+      await new Promise((r) => setTimeout(r, 20));
+    });
+
+    const updatedAssignBtn = screen.getByRole("button", { name: "Assign Esopus Creek Tubing to loc-catskills" });
+    assert.ok(updatedAssignBtn.textContent?.includes("Assigned"));
+
+    const actRow = db.prepare("SELECT id FROM activities WHERE slug = 'esopus-tubing'").get() as any;
+    const locAssign = db.prepare(
+      "SELECT enabled FROM activity_locations WHERE activity_id = ? AND location_id = 'loc-catskills'",
+    ).get(actRow.id) as any;
+    assert.equal(locAssign.enabled, 1);
+
+    insightsView.unmount();
+  } finally {
+    rmSync(tmpDir, { recursive: true, force: true });
+  }
 });
