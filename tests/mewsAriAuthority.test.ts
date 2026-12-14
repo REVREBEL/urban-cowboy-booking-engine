@@ -264,7 +264,7 @@ test("a Mews quote and reservation receive one unit per product id, never a quan
   const quote = await invoke(reservationPrice, {
     request: post("/api/mews/reservation-price", {
       startUtc: START, endUtc: END, roomCategoryId: "rc-1", rateId: "rate-1",
-      adults: 2, property: "hotel", productIds: ["p-1", "p-1", "p-2"],
+      adults: 2, property: "hotel", productIds: ["p-1", "", " ", "p-1", "p-2", null, 42],
     }),
     env: mewsEnv(),
     waitUntil: () => undefined,
@@ -282,7 +282,7 @@ test("a Mews quote and reservation receive one unit per product id, never a quan
       property: "hotel",
       reservations: [{
         roomCategoryId: "rc-1", rateId: "rate-1", startUtc: START, endUtc: END,
-        adults: 2, productIds: ["p-1", "p-1", "p-2"],
+        adults: 2, productIds: ["p-1", "", " ", "p-1", "p-2", null, 42],
       }],
     }),
     env: mewsEnv(),

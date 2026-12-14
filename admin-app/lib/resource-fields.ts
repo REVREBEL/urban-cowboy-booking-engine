@@ -71,7 +71,7 @@ export const RESOURCE_SECTIONS: Readonly<Record<string, ResourceSectionConfig>> 
     path: "/api/d1/add-ons",
     label: "add-ons",
     primaryTitleCandidates: ["itemName", "name", "title"],
-    referenceFields: [{fieldName:"location_id",domain:"locations"}],
+    referenceFields: [{fieldName:"locationIds",domain:"locations"}],
     fields: [
       { key: "name", label: "Name" },
       { key: "itemName", label: "Menu name" },

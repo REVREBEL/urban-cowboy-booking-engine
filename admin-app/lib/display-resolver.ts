@@ -295,36 +295,38 @@ export function auditUnresolvedReferences<T extends Record<string, unknown>>(
     for (const ref of referenceFields) {
       const rawKey = ref.fieldName;
       const camelKey = snakeToCamelCase(rawKey);
-      const rawValue = record[rawKey] ?? record[camelKey];
-      if (rawValue === undefined || rawValue === null || rawValue === "") {
-        continue;
-      }
+      const raw = record[rawKey] ?? record[camelKey];
+      for (const rawValue of Array.isArray(raw) ? raw : [raw]) {
+        if (rawValue === undefined || rawValue === null || rawValue === "") {
+          continue;
+        }
 
-      totalReferences++;
-      const domainName = String(ref.domain);
+        totalReferences++;
+        const domainName = String(ref.domain);
 
-      // Check if lookup data exists for this domain in store or customDictionary
-      const hasDomainLookup = Boolean(
-        options.store?.tenantId && options.store.tenantId === (options.tenantId ?? options.store.tenantId) && Object.hasOwn(options.store.records,domainName)
-      );
+        // Check if lookup data exists for this domain in store or customDictionary
+        const hasDomainLookup = Boolean(
+          options.store?.tenantId && options.store.tenantId === (options.tenantId ?? options.store.tenantId) && Object.hasOwn(options.store.records,domainName)
+        );
 
-      if (!hasDomainLookup) {
-        lookupUnavailableDomainSet.add(domainName);
-        lookupUnavailableCount++;
-        continue;
-      }
+        if (!hasDomainLookup) {
+          lookupUnavailableDomainSet.add(domainName);
+          lookupUnavailableCount++;
+          continue;
+        }
 
-      const resolved = resolveDisplayLabel(rawValue, ref.domain, options);
+        const resolved = resolveDisplayLabel(rawValue, ref.domain, options);
 
-      if (resolved.isUnavailable) {
-        unresolvedItems.push({
-          recordId,
-          fieldName: ref.fieldName,
-          foreignKey: String(rawValue),
-          domain: ref.domain,
-        });
-      } else {
-        resolvedCount++;
+        if (resolved.isUnavailable) {
+          unresolvedItems.push({
+            recordId,
+            fieldName: ref.fieldName,
+            foreignKey: String(rawValue),
+            domain: ref.domain,
+          });
+        } else {
+          resolvedCount++;
+        }
       }
     }
   }

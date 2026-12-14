@@ -766,3 +766,18 @@ test("interactive component verification: CardSelect roving tabindex, HexColorFi
     rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test("reference audit counts each property assignment independently", () => {
+  const store = createScopedReferenceStore("urban-cowboy", [
+    { domain: "locations", tenant_id: "urban-cowboy", id: "loc-1", name: "Catskills" },
+  ]);
+  const audit = auditUnresolvedReferences(
+    [{ id: "extra-1", locationIds: ["loc-1", "missing"] }, { id: "extra-2", locationIds: [] }],
+    [{ fieldName: "locationIds", domain: "locations" }],
+    { store, tenantId: "urban-cowboy" },
+  );
+  assert.equal(audit.totalReferences, 2);
+  assert.equal(audit.resolvedCount, 1);
+  assert.equal(audit.unresolvedCount, 1);
+  assert.equal(audit.unresolvedItems[0].foreignKey, "missing");
+});

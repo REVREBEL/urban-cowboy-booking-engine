@@ -111,6 +111,9 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, waitUnti
         .filter(Boolean)
         .join(" · ")
         .slice(0, 1000);
+      const productIds = Array.isArray(r.productIds)
+        ? [...new Set(r.productIds.filter(x => typeof x === "string" && x.trim().length > 0).map(x => x.trim()))]
+        : [];
       return {
         RoomCategoryId: r.roomCategoryId,
         StartUtc: r.startUtc,
@@ -118,13 +121,8 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, waitUnti
         RateId: r.rateId,
         AdultCount: clampInt(r.adults, 1, 30, 2),
         ChildCount: clampInt(r.children, 0, 20, 0),
-        ...(Array.isArray(r.productIds) && r.productIds.length
-          ? {
-              // ProductIds is a set; the COW-158 quantity is request-only and
-              // never becomes a Mews booking count.
-              ProductIds: [...new Set(r.productIds.filter((x) => typeof x === "string"))],
-            }
-          : {}),
+        // ProductIds is a set; request-only quantities never become Mews counts.
+        ...(productIds.length ? { ProductIds: productIds } : {}),
         ...(r.voucherCode ? { VoucherCode: String(r.voucherCode) } : {}),
         ...(Notes ? { Notes } : {}),
       };

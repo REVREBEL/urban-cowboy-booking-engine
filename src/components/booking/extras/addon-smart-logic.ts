@@ -335,8 +335,10 @@ export function composeReservationNotes(
   const separator = addOnNotes && trimmedGuestNotes ? 2 : 0;
   const availableForGuest = Math.max(0, limit - addOnNotes.length - separator);
   const guestPart =
-    trimmedGuestNotes.length > availableForGuest
-      ? `${trimmedGuestNotes.slice(0, Math.max(0, availableForGuest - 1)).trimEnd()}…`
-      : trimmedGuestNotes;
+    availableForGuest === 0 ? ""
+      : trimmedGuestNotes.length > availableForGuest
+        ? availableForGuest === 1 ? trimmedGuestNotes.slice(0, 1)
+          : `${trimmedGuestNotes.slice(0, availableForGuest - 1).trimEnd()}…`
+        : trimmedGuestNotes;
   return [addOnNotes, guestPart].filter(Boolean).join("\n\n").slice(0, limit);
 }

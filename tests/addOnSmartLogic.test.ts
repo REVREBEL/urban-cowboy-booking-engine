@@ -166,3 +166,9 @@ test("all mandatory quantity requests precede even oversized optional details", 
   for (const line of mandatory) assert.ok(note.includes(line));
   assert.throws(() => composeReservationNotes([], "", 10, mandatory), /Quantity requests exceed/);
 });
+
+test("guest notes preserve a single available character and omit an empty suffix", () => {
+  const base = composeReservationNotes(["instruction"], "");
+  assert.equal(composeReservationNotes(["instruction"], "abc", base.length + 2), base);
+  assert.equal(composeReservationNotes(["instruction"], "abc", base.length + 3), base + "\n\na");
+});
