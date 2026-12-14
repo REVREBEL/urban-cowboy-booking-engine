@@ -1064,6 +1064,108 @@ test("7. Direct-ID overwrite rejection across properties & NULL-location authori
     "SELECT weekday FROM event_recurrence_weekdays WHERE event_id = 'evt-race' ORDER BY weekday",
   ).all() as any[];
   assert.deepEqual(weekdaysAfterDelRace.map((r) => r.weekday), [2, 4]);
+
+  // 7d. Deterministic same-millisecond concurrent writers regression:
+  // Two writers read the same initial event version in the exact same millisecond.
+  // Writer A wins (200) and writes weekdays [1, 3, 5]; Writer B loses CAS (409)
+  // and must NOT overwrite Writer A's winning recurrence weekdays with [0, 6].
+  db.exec(`
+    UPDATE events SET location_id = 'loc-catskills', title = 'Initial Jam', updated_at = '2026-01-01T00:00:00.000Z' WHERE id = 'evt-race';
+  `);
+
+  let preReadCount = 0;
+  let releaseBothPreReads!: () => void;
+  const bothPreReadsReady = new Promise<void>((resolve) => {
+    releaseBothPreReads = resolve;
+  });
+
+  const barrierD1 = {
+    ...d1,
+    prepare(sql: string) {
+      const stmt = d1.prepare(sql);
+      return {
+        ...stmt,
+        bind(...args: unknown[]) {
+          stmt.bind(...args);
+          return this;
+        },
+        async first(col?: string) {
+          const res = await stmt.first(col);
+          if (/SELECT location_id, updated_at FROM events/i.test(sql)) {
+            preReadCount += 1;
+            if (preReadCount === 2) {
+              releaseBothPreReads();
+            }
+            await bothPreReadsReady;
+          }
+          return res;
+        },
+      };
+    },
+  };
+
+  const origToISOString = Date.prototype.toISOString;
+  const origDateNow = Date.now;
+  Date.prototype.toISOString = () => "2026-12-14T23:50:00.000Z";
+  Date.now = () => 1797292200000;
+  try {
+    const barrierEnv: any = { DB: barrierD1, TENANT_ID: TENANT_A };
+    const writerAReq = new Request("https://admin.test/api/admin/events/evt-race", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        locationId: "loc-catskills",
+        title: "Winner Event",
+        slug: "catskills-jam",
+        venueType: "custom",
+        venueName: "Barn",
+        startsAt: "2026-07-01T20:00:00",
+        recurrenceType: "weekly",
+        repeatEvery: 1,
+        weekdays: [1, 3, 5],
+        status: "published",
+      }),
+    });
+    const writerBReq = new Request("https://admin.test/api/admin/events/evt-race", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        locationId: "loc-catskills",
+        title: "Loser Event",
+        slug: "catskills-jam",
+        venueType: "custom",
+        venueName: "Barn",
+        startsAt: "2026-07-01T20:00:00",
+        recurrenceType: "weekly",
+        repeatEvery: 1,
+        weekdays: [0, 6],
+        status: "published",
+      }),
+    });
+
+    const [resA, resB] = await Promise.all([
+      saveAdminEvent(writerAReq, barrierEnv, "evt-race", auth(catskillsAdmin)),
+      saveAdminEvent(writerBReq, barrierEnv, "evt-race", auth(catskillsAdmin)),
+    ]);
+
+    assert.equal(resA.status, 200, "First writer should win CAS update");
+    assert.equal(resB.status, 409, "Second concurrent writer in same millisecond should fail CAS with 409");
+
+    const finalEvent = db.prepare("SELECT title FROM events WHERE id = 'evt-race'").get() as any;
+    assert.equal(finalEvent.title, "Winner Event");
+
+    const finalWeekdays = db.prepare(
+      "SELECT weekday FROM event_recurrence_weekdays WHERE event_id = 'evt-race' ORDER BY weekday",
+    ).all() as any[];
+    assert.deepEqual(
+      finalWeekdays.map((r) => r.weekday),
+      [1, 3, 5],
+      "Rejected same-millisecond concurrent writer must not overwrite winning writer's recurrence weekdays",
+    );
+  } finally {
+    Date.prototype.toISOString = origToISOString;
+    Date.now = origDateNow;
+  }
 });
 
 test("8. Activity catalog portfolio-only authorization & property-scoped assignment filtering", async () => {

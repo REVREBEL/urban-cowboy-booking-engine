@@ -575,10 +575,7 @@ export async function saveAdminEvent(
     }
   }
 
-  let nextUpdatedAt = new Date().toISOString();
-  if (nextUpdatedAt === existing.updated_at) {
-    nextUpdatedAt = new Date(Date.now() + 1).toISOString();
-  }
+  const nextUpdatedAt = `${new Date().toISOString()}#${crypto.randomUUID()}`;
 
   const eventUpdateStmt = db.prepare(
     `UPDATE events SET
