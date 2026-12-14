@@ -343,6 +343,8 @@ export interface RollbackOptions {
   extraStatements?: D1PreparedStatement[];
   /** Guard on every restore/revision write (for example the source-version pointer). */
   guard?: WriteGuard;
+  /** Marks this batch's revisions so the caller's concurrency guard ignores them. */
+  notePrefix?: string;
 }
 
 /** Restores the geometry that was in force when a version was current. */
@@ -360,7 +362,7 @@ export async function rollbackMappings(
       `SELECT * FROM photo_hotspot_mapping_revisions
         WHERE tenant_id = ?1 AND media_asset_id = ?2 AND to_version_id = ?3
           AND action IN ('create','carry','remap','review')
-        ORDER BY created_at DESC, rowid DESC`,
+        ORDER BY rowid DESC`,
     ).bind(tenantId, mediaAssetId, toVersionId).all(),
     db.prepare(
       `SELECT id FROM photo_hotspot_mappings
@@ -397,8 +399,8 @@ export async function rollbackMappings(
     statements.push(upsertStatement(db, restored, options.guard));
     const before = current.get(row.id) ?? null;
     statements.push(revisionStatement(
-      db, restored, before?.sourceVersionId ?? null, "rollback", actor ?? null, toVersionId, before,
-      options.guard,
+      db, restored, before?.sourceVersionId ?? null, "rollback", actor ?? null,
+      `${options.notePrefix ?? ""}${toVersionId}`, before, options.guard,
     ));
   }
   const results = await db.batch([...statements, ...(options.extraStatements ?? [])]);

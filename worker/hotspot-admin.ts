@@ -917,30 +917,51 @@ export async function rollbackRoomHotspots(
   const pointerGuard = currentVersionGuard(
     await metadataTableName(db), tenant, input.mediaAssetId, currentPointer,
   );
+  // Concurrency watermark: an edit or staged deletion committed after this
+  // read makes the rollback plan stale, so the batch must refuse instead of
+  // overwriting it. This batch's own rollback revisions are marked and
+  // excluded from the check.
+  const watermark = await placementRevisionWatermark(db, tenant, input.mediaAssetId, input.placementId);
+  const batchId = crypto.randomUUID();
+  const notePrefix = `rollback:${batchId}:`;
+  const watermarkGuard: SqlGuard = {
+    sql: `NOT EXISTS (SELECT 1 FROM photo_hotspot_mapping_revisions r
+            JOIN photo_hotspot_mappings m
+              ON m.id = r.mapping_id AND m.tenant_id = r.tenant_id
+            WHERE r.tenant_id = ? AND m.media_asset_id = ? AND m.placement_id = ?
+              AND r.rowid > ? AND (r.note IS NULL OR r.note NOT LIKE ?))`,
+    params: [tenant, input.mediaAssetId, input.placementId, watermark, `${notePrefix}%`],
+  };
+  const guard = combineGuards(pointerGuard, watermarkGuard);
   const drafts = await loadDrafts(db, tenant, input.mediaAssetId);
   const deletions = await loadDeletions(db, tenant, input.mediaAssetId);
   const cleanup: D1PreparedStatement[] = [
     ...[...drafts.values()]
       .filter((draft) => draft.placementId === input.placementId)
       .map((draft) => db.prepare(
-        `DELETE FROM photo_hotspot_drafts WHERE mapping_id = ?1 AND tenant_id = ?2 AND ${pointerGuard.sql}`,
-      ).bind(draft.id, tenant, ...pointerGuard.params)),
+        `DELETE FROM photo_hotspot_drafts WHERE mapping_id = ?1 AND tenant_id = ?2 AND ${guard.sql}`,
+      ).bind(draft.id, tenant, ...guard.params)),
     // A rollback cancels pending removals on this placement.
     ...[...deletions.values()]
       .filter((snapshot) => snapshot.placementId === input.placementId)
       .map((snapshot) => db.prepare(
-        `DELETE FROM photo_hotspot_deletions WHERE mapping_id = ?1 AND tenant_id = ?2 AND ${pointerGuard.sql}`,
-      ).bind(snapshot.id, tenant, ...pointerGuard.params)),
+        `DELETE FROM photo_hotspot_deletions WHERE mapping_id = ?1 AND tenant_id = ?2 AND ${guard.sql}`,
+      ).bind(snapshot.id, tenant, ...guard.params)),
   ];
   const result = await rollbackMappings(
     db, tenant, input.mediaAssetId, input.toVersionId, actor, input.placementId,
-    { extraStatements: cleanup, guard: pointerGuard },
+    { extraStatements: cleanup, guard, notePrefix },
   );
-  if (!result.ok && result.error === "concurrent_change"
-    && await currentVersionPointer(db, tenant, input.mediaAssetId) !== currentPointer) {
+  if (!result.ok && result.error === "concurrent_change") {
+    if (await currentVersionPointer(db, tenant, input.mediaAssetId) !== currentPointer) {
+      return json({
+        error: "stale_source_version",
+        message: "The photo's source version changed during rollback. Reload the room.",
+      }, 409, "no-store");
+    }
     return json({
-      error: "stale_source_version",
-      message: "The photo's source version changed during rollback. Reload the room.",
+      error: "concurrent_change",
+      message: "Another editor changed this photo during rollback. Reload the room.",
     }, 409, "no-store");
   }
   return json(result, result.ok ? 200 : 409, "no-store");

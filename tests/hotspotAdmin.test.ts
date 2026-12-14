@@ -1268,3 +1268,118 @@ test("a version change between preflight and the replacement batch is rejected",
   assert.equal((await jsonBody(res)).error, "stale_source_version");
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM photo_hotspot_drafts").get()!.n, 0);
 });
+
+test("rollback refuses a concurrent edit committed in its batch", async () => {
+  const db = makeDb();
+  const created = await jsonBody(await createRoomHotspot(ctx(db, createInput()), "room-a", allowAdmin));
+  await publishRoomHotspots(ctx(db, { mediaAssetId: "media-1", placementId: "place-1" }), "room-a", allowAdmin);
+
+  const baseAdapter = d1(db);
+  let injected = false;
+  const racingAdapter = {
+    ...baseAdapter,
+    async batch(statements: any[]) {
+      if (!injected) {
+        injected = true;
+        db.exec(`INSERT INTO photo_hotspot_mapping_revisions
+          (id, tenant_id, mapping_id, media_asset_id, from_version_id, to_version_id,
+           action, snapshot_json, actor, note)
+          VALUES ('racer-rev','${TENANT}','${created.mapping.id}','media-1','v-1','v-1',
+                  'review','{}','racer','review')`);
+      }
+      return baseAdapter.batch(statements);
+    },
+  };
+  const rolled = await rollbackRoomHotspots(
+    racingCtx(racingAdapter, "/api/admin/rooms/room-a/hotspots/rollback", {
+      mediaAssetId: "media-1", placementId: "place-1", toVersionId: "v-1",
+    }),
+    "room-a", allowAdmin,
+  );
+  assert.equal(rolled.status, 409);
+  assert.equal((await jsonBody(rolled)).error, "concurrent_change");
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM photo_hotspot_mapping_revisions WHERE action = 'rollback'").get()!.n, 0);
+  const row = db.prepare("SELECT status, source_x FROM photo_hotspot_mappings WHERE id = ?").get(created.mapping.id) as any;
+  assert.equal(row.status, "published", "no mapping may be restored");
+  assert.equal(row.source_x, 0.42);
+});
+
+test("rollback refuses a concurrent staged deletion", async () => {
+  const db = makeDb();
+  const created = await jsonBody(await createRoomHotspot(ctx(db, createInput()), "room-a", allowAdmin));
+  await publishRoomHotspots(ctx(db, { mediaAssetId: "media-1", placementId: "place-1" }), "room-a", allowAdmin);
+  const snapshot = JSON.stringify({
+    id: created.mapping.id, tenantId: TENANT, mediaAssetId: "media-1", placementId: "place-1",
+    targetTable: "room_types", targetId: "room-a", amenityId: "tub", sourceX: 0.42, sourceY: 0.58,
+    sourceVersionId: "v-1", sourceWidth: 1200, sourceHeight: 800, exifOrientation: 1,
+    cropLeft: null, cropTop: null, cropWidth: null, cropHeight: null, displayOrder: 0,
+    status: "published", reviewState: "approved", reviewReason: null,
+    derivedFrom: null, duplicateOf: null,
+    createdAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-01-01T00:00:00.000Z",
+  });
+
+  const baseAdapter = d1(db);
+  let injected = false;
+  const racingAdapter = {
+    ...baseAdapter,
+    async batch(statements: any[]) {
+      if (!injected) {
+        injected = true;
+        db.exec(`INSERT INTO photo_hotspot_deletions (mapping_id, tenant_id, media_asset_id, snapshot_json, note)
+          VALUES ('${created.mapping.id}','${TENANT}','media-1','${snapshot.replaceAll("'", "''")}','racer')`);
+        db.exec(`INSERT INTO photo_hotspot_mapping_revisions
+          (id, tenant_id, mapping_id, media_asset_id, from_version_id, to_version_id,
+           action, snapshot_json, actor, note)
+          VALUES ('racer-rev','${TENANT}','${created.mapping.id}','media-1','v-1','v-1',
+                  'review','{}','racer','review')`);
+      }
+      return baseAdapter.batch(statements);
+    },
+  };
+  const rolled = await rollbackRoomHotspots(
+    racingCtx(racingAdapter, "/api/admin/rooms/room-a/hotspots/rollback", {
+      mediaAssetId: "media-1", placementId: "place-1", toVersionId: "v-1",
+    }),
+    "room-a", allowAdmin,
+  );
+  assert.equal(rolled.status, 409);
+  assert.equal((await jsonBody(rolled)).error, "concurrent_change");
+  assert.equal(
+    db.prepare("SELECT COUNT(*) AS n FROM photo_hotspot_deletions WHERE note = 'racer'").get()!.n,
+    1, "a concurrently staged deletion must survive the rollback",
+  );
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM photo_hotspot_mapping_revisions WHERE action = 'rollback'").get()!.n, 0);
+});
+
+test("rollback selects the newest snapshot by insertion order, not timestamp", async () => {
+  const db = makeDb();
+  const created = await jsonBody(await createRoomHotspot(ctx(db, createInput()), "room-a", allowAdmin));
+  const id = created.mapping.id;
+  const base = db.prepare(
+    "SELECT * FROM photo_hotspot_mapping_revisions WHERE mapping_id = ? ORDER BY rowid LIMIT 1",
+  ).get(id) as any;
+  // Insert a newer snapshot with an OLDER wall-clock timestamp, after an older
+  // snapshot with a newer timestamp.
+  db.exec(`INSERT INTO photo_hotspot_mapping_revisions
+    (id, tenant_id, mapping_id, media_asset_id, from_version_id, to_version_id,
+     action, snapshot_json, actor, note, created_at)
+    SELECT 'clock-newer', tenant_id, mapping_id, media_asset_id, from_version_id, to_version_id,
+           'review', json_set(snapshot_json, '$.sourceX', 0.22, '$.reviewState', 'none'),
+           'racer', 'review', '2030-01-01 00:00:00'
+    FROM photo_hotspot_mapping_revisions WHERE id = '${base.id}'`);
+  db.exec(`INSERT INTO photo_hotspot_mapping_revisions
+    (id, tenant_id, mapping_id, media_asset_id, from_version_id, to_version_id,
+     action, snapshot_json, actor, note, created_at)
+    SELECT 'clock-older', tenant_id, mapping_id, media_asset_id, from_version_id, to_version_id,
+           'review', json_set(snapshot_json, '$.sourceX', 0.11, '$.reviewState', 'none'),
+           'racer', 'review', '2000-01-01 00:00:00'
+    FROM photo_hotspot_mapping_revisions WHERE id = '${base.id}'`);
+
+  const rolled = await rollbackRoomHotspots(
+    ctx(db, { mediaAssetId: "media-1", placementId: "place-1", toVersionId: "v-1" }),
+    "room-a", allowAdmin,
+  );
+  assert.equal(rolled.status, 200);
+  const row = db.prepare("SELECT source_x FROM photo_hotspot_mappings WHERE id = ?").get(id) as any;
+  assert.equal(row.source_x, 0.11, "the highest rowid wins even with an earlier created_at");
+});
