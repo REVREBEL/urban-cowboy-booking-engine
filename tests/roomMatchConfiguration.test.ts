@@ -100,10 +100,12 @@ function readConfiguration(db: DatabaseSync): RoomMatchConfiguration {
     expectedFeatureAmenities: (() => {
       const amenityByName = new Map(rows(db, "SELECT id,name FROM amenities_features WHERE tenant_id=?", TENANT).map((row) => [row.name, row.id]));
       return MATCH_FEATURE_DEFINITIONS.flatMap((definition) =>
-        definition.amenityNames.flatMap((name) => {
-          const amenityId = amenityByName.get(name);
-          return amenityId ? [{ tenantId: TENANT, featureKey: definition.key, amenityId }] : [];
-        }),
+        definition.amenityNames.map((name) => ({
+          tenantId: TENANT,
+          featureKey: definition.key,
+          amenityId: amenityByName.get(name) ?? null,
+          source: name,
+        })),
       );
     })(),
   };
@@ -367,9 +369,14 @@ test("reference lookups enforce tenant-scoped ownership", () => {
 test("losing an amenity surfaces the now-unbacked feature", () => {
   const { db, amenityIdByName } = buildDatabase();
   try {
-    db.prepare("DELETE FROM amenities_features WHERE id=?").run(amenityIdByName.get("Mountain Views"));
+    db.prepare("DELETE FROM amenities_features WHERE id IN (?,?)").run(
+      amenityIdByName.get("Mountain Views"),
+      amenityIdByName.get("Chalet Living Room"),
+    );
     const issues = validateRoomMatchConfiguration(readConfiguration(db));
     assert.ok(issues.some((issue) => issue.code === "missing_feature_amenity" && issue.subject === "scenicView"));
+    // A multi-source feature reports the lost source, not just "has no mappings".
+    assert.ok(issues.some((issue) => issue.code === "missing_feature_amenity" && issue.subject === "separateLivingRoom" && /Chalet Living Room/.test(issue.message)));
   } finally {
     db.close();
   }

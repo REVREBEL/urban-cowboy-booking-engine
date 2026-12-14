@@ -74,8 +74,11 @@ export type RoomMatchConfiguration = {
   featureAmenities: readonly MatchConfigFeatureAmenity[];
   /** When provided, amenity mappings must point at these tenant-owned amenity IDs. */
   amenityIds?: readonly { tenantId: string; amenityId: string }[];
-  /** When provided, every expected feature/source pair must have a mapping. */
-  expectedFeatureAmenities?: readonly { tenantId: string; featureKey: string; amenityId: string }[];
+  /**
+   * When provided, every expected feature/source pair must have a mapping.
+   * amenityId null means the canonical source amenity is absent from the registry.
+   */
+  expectedFeatureAmenities?: readonly { tenantId: string; featureKey: string; amenityId: string | null; source?: string }[];
 };
 
 export type RoomMatchConfigurationIssueCode =
@@ -394,7 +397,14 @@ export function validateRoomMatchConfiguration(
     config.featureAmenities.map((mapping) => `${scopeKey(mapping.tenantId, mapping.featureKey)}\u0000${mapping.amenityId}`),
   );
   for (const expected of config.expectedFeatureAmenities ?? []) {
-    if (!mappingKeys.has(`${scopeKey(expected.tenantId, expected.featureKey)}\u0000${expected.amenityId}`)) {
+    if (expected.amenityId == null) {
+      issues.push({
+        code: "missing_feature_amenity",
+        tenantId: expected.tenantId,
+        subject: expected.featureKey,
+        message: `Amenity-backed feature "${expected.featureKey}" has no registry amenity for source "${expected.source ?? "unknown"}".`,
+      });
+    } else if (!mappingKeys.has(`${scopeKey(expected.tenantId, expected.featureKey)}\u0000${expected.amenityId}`)) {
       issues.push({
         code: "missing_feature_amenity",
         tenantId: expected.tenantId,
