@@ -57,7 +57,8 @@ CREATE TABLE cow158_extras_new (
   FOREIGN KEY (tenant_id) REFERENCES tenants (id),
   FOREIGN KEY (tenant_id, icon_media_asset_id) REFERENCES media_assets (tenant_id, id),
   CHECK (status IN ('draft','published','archived')),
-  CHECK (quantity_cap IS NULL OR quantity_cap >= 0)
+  CHECK (quantity_cap IS NULL OR quantity_cap >= 0),
+  CHECK (quantity_cap IS NULL OR quantity_cap = CAST(quantity_cap AS INTEGER))
 );
 
 INSERT INTO cow158_extras_new (
