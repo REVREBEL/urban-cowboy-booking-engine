@@ -406,17 +406,17 @@ test("every mapped amenity ID and name exists in the source amenity seed", () =>
   }
 });
 
-test("audit command reports and repairs missing amenity mappings", () => {
+test("audit command reports and repairs missing amenity mappings", async () => {
   const { db } = buildDatabase();
   try {
     const [mapping] = rows(db, "SELECT feature_key, amenity_id FROM match_feature_amenities WHERE feature_key='scenicView'");
     db.prepare("DELETE FROM match_feature_amenities WHERE feature_key=? AND amenity_id=?").run(mapping.feature_key, mapping.amenity_id);
 
-    const before = auditRoomMatchConfiguration(db);
+    const before = await auditRoomMatchConfiguration(db);
     assert.equal(before.applied, 0);
     assert.ok(before.issues.some((issue) => issue.code === "missing_feature_amenity" && issue.subject === "scenicView"));
 
-    const after = auditRoomMatchConfiguration(db, { applyMappings: true });
+    const after = await auditRoomMatchConfiguration(db, { applyMappings: true });
     assert.equal(after.applied, 1);
     assert.deepEqual(after.issues, []);
   } finally {
@@ -424,16 +424,16 @@ test("audit command reports and repairs missing amenity mappings", () => {
   }
 });
 
-test("audit command repairs mappings after a late amenity import", () => {
+test("audit command repairs mappings after a late amenity import", async () => {
   const { db } = buildDatabase();
   try {
     const [amenity] = rows(db, "SELECT id, name FROM amenities_features WHERE name='Mountain Views'");
     db.prepare("DELETE FROM amenities_features WHERE id=?").run(amenity.id); // cascades the mapping away
-    assert.ok(auditRoomMatchConfiguration(db).issues.some((issue) => issue.subject === "scenicView"));
+    assert.ok((await auditRoomMatchConfiguration(db)).issues.some((issue) => issue.subject === "scenicView"));
 
     // Simulate the content import that runs after migrations.
     db.prepare("INSERT INTO amenities_features(id,tenant_id,name,slug,active) VALUES(?,?,?,?,1)").run(amenity.id, TENANT, amenity.name, "mountain-views");
-    const repaired = auditRoomMatchConfiguration(db, { applyMappings: true });
+    const repaired = await auditRoomMatchConfiguration(db, { applyMappings: true });
     assert.equal(repaired.applied, 1);
     assert.deepEqual(repaired.issues, []);
   } finally {
