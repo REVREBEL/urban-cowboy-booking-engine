@@ -83,6 +83,24 @@ import {
   uploadFont,
   getFontFile,
 } from "./themes-admin.ts";
+import {
+  getRoomLookups,
+  listAdminRooms,
+  getAdminRoomDetail,
+  updateAdminRoomDetails,
+  updateAdminRoomAmenities,
+  updateAdminRoomPolicies,
+  createAdminRoomReview,
+  updateAdminRoomReview,
+  deleteAdminRoomReview,
+  updateAdminRoomMatching,
+  createAdminPhysicalRoom,
+  deleteAdminPhysicalRoom,
+  addAdminRoomComponent,
+  deleteAdminRoomComponent,
+  updateAdminRoomPhotos,
+  publishAdminRoom,
+} from "./rooms-admin.ts";
 import { getRoomAmenities, listAdminAmenities } from "./room-amenities.ts";
 import {
   applyHotspotReplacement,
@@ -354,22 +372,122 @@ async function handleRequest(request: Request, env: Env, ctx: ExecutionContext):
       if (request.method !== "GET") return json({ error: "not_found" }, 404);
       return listAdminAmenities(adminCtx);
     }
+    if (url.pathname.match(/^\/api\/admin\/room-lookups\/?$/)) {
+      if (request.method !== "GET") return json({ error: "not_found" }, 404);
+      return getRoomLookups(adminCtx);
+    }
     const roomAmenities = url.pathname.match(/^\/api\/admin\/rooms\/([^/]+)\/amenities\/?$/);
     if (roomAmenities) {
-      if (request.method !== "GET") return json({ error: "not_found" }, 404);
       let roomId: string;
       try { roomId = decodeURIComponent(roomAmenities[1]); }
       catch { return json({ error: "invalid_room_id" }, 400); }
       if (!roomId) return json({ error: "invalid_room_id" }, 400);
-      return getRoomAmenities(adminCtx, roomId);
+      if (request.method === "GET") return getRoomAmenities(adminCtx, roomId);
+      if (request.method === "PUT") return updateAdminRoomAmenities(adminCtx, roomId);
+      return json({ error: "not_found" }, 404);
+    }
+    const roomPolicies = url.pathname.match(/^\/api\/admin\/rooms\/([^/]+)\/policies\/?$/);
+    if (roomPolicies) {
+      let roomId: string;
+      try { roomId = decodeURIComponent(roomPolicies[1]); }
+      catch { return json({ error: "invalid_room_id" }, 400); }
+      if (!roomId) return json({ error: "invalid_room_id" }, 400);
+      if (request.method === "PUT") return updateAdminRoomPolicies(adminCtx, roomId);
+      return json({ error: "not_found" }, 404);
+    }
+    const roomPublish = url.pathname.match(/^\/api\/admin\/rooms\/([^/]+)\/publish\/?$/);
+    if (roomPublish) {
+      let roomId: string;
+      try { roomId = decodeURIComponent(roomPublish[1]); }
+      catch { return json({ error: "invalid_room_id" }, 400); }
+      if (!roomId) return json({ error: "invalid_room_id" }, 400);
+      if (request.method === "POST") return publishAdminRoom(adminCtx, roomId);
+      return json({ error: "not_found" }, 404);
+    }
+    const roomMatching = url.pathname.match(/^\/api\/admin\/rooms\/([^/]+)\/matching\/?$/);
+    if (roomMatching) {
+      let roomId: string;
+      try { roomId = decodeURIComponent(roomMatching[1]); }
+      catch { return json({ error: "invalid_room_id" }, 400); }
+      if (!roomId) return json({ error: "invalid_room_id" }, 400);
+      if (request.method === "PUT") return updateAdminRoomMatching(adminCtx, roomId);
+      return json({ error: "not_found" }, 404);
+    }
+    const roomReviewItem = url.pathname.match(/^\/api\/admin\/rooms\/([^/]+)\/reviews\/([^/]+)\/?$/);
+    if (roomReviewItem) {
+      let roomId: string;
+      let reviewId: string;
+      try {
+        roomId = decodeURIComponent(roomReviewItem[1]);
+        reviewId = decodeURIComponent(roomReviewItem[2]);
+      } catch { return json({ error: "invalid_room_id" }, 400); }
+      if (!roomId || !reviewId) return json({ error: "invalid_room_id" }, 400);
+      if (request.method === "PATCH") return updateAdminRoomReview(adminCtx, roomId, reviewId);
+      if (request.method === "DELETE") return deleteAdminRoomReview(adminCtx, roomId, reviewId);
+      return json({ error: "not_found" }, 404);
+    }
+    const roomReviews = url.pathname.match(/^\/api\/admin\/rooms\/([^/]+)\/reviews\/?$/);
+    if (roomReviews) {
+      let roomId: string;
+      try { roomId = decodeURIComponent(roomReviews[1]); }
+      catch { return json({ error: "invalid_room_id" }, 400); }
+      if (!roomId) return json({ error: "invalid_room_id" }, 400);
+      if (request.method === "POST") return createAdminRoomReview(adminCtx, roomId);
+      return json({ error: "not_found" }, 404);
+    }
+    const roomPhysicalItem = url.pathname.match(/^\/api\/admin\/rooms\/([^/]+)\/physical-rooms\/([^/]+)\/?$/);
+    if (roomPhysicalItem) {
+      let roomId: string;
+      let unitId: string;
+      try {
+        roomId = decodeURIComponent(roomPhysicalItem[1]);
+        unitId = decodeURIComponent(roomPhysicalItem[2]);
+      } catch { return json({ error: "invalid_room_id" }, 400); }
+      if (!roomId || !unitId) return json({ error: "invalid_room_id" }, 400);
+      if (request.method === "DELETE") return deleteAdminPhysicalRoom(adminCtx, roomId, unitId);
+      return json({ error: "not_found" }, 404);
+    }
+    const roomPhysicalRooms = url.pathname.match(/^\/api\/admin\/rooms\/([^/]+)\/physical-rooms\/?$/);
+    if (roomPhysicalRooms) {
+      let roomId: string;
+      try { roomId = decodeURIComponent(roomPhysicalRooms[1]); }
+      catch { return json({ error: "invalid_room_id" }, 400); }
+      if (!roomId) return json({ error: "invalid_room_id" }, 400);
+      if (request.method === "POST") return createAdminPhysicalRoom(adminCtx, roomId);
+      return json({ error: "not_found" }, 404);
+    }
+    const roomComponentItem = url.pathname.match(/^\/api\/admin\/rooms\/([^/]+)\/components\/([^/]+)\/([^/]+)\/?$/);
+    if (roomComponentItem) {
+      let roomId: string;
+      let parentId: string;
+      let compId: string;
+      try {
+        roomId = decodeURIComponent(roomComponentItem[1]);
+        parentId = decodeURIComponent(roomComponentItem[2]);
+        compId = decodeURIComponent(roomComponentItem[3]);
+      } catch { return json({ error: "invalid_room_id" }, 400); }
+      if (!roomId || !parentId || !compId) return json({ error: "invalid_room_id" }, 400);
+      if (request.method === "DELETE") return deleteAdminRoomComponent(adminCtx, roomId, parentId, compId);
+      return json({ error: "not_found" }, 404);
+    }
+    const roomComponents = url.pathname.match(/^\/api\/admin\/rooms\/([^/]+)\/components\/?$/);
+    if (roomComponents) {
+      let roomId: string;
+      try { roomId = decodeURIComponent(roomComponents[1]); }
+      catch { return json({ error: "invalid_room_id" }, 400); }
+      if (!roomId) return json({ error: "invalid_room_id" }, 400);
+      if (request.method === "POST") return addAdminRoomComponent(adminCtx, roomId);
+      return json({ error: "not_found" }, 404);
     }
     if (url.pathname.match(/^\/api\/admin\/rooms\/?$/)) {
       if (request.method !== "GET") return json({ error: "not_found" }, 404);
+      if (url.searchParams.get("detailed") === "true" || url.searchParams.get("full") === "true") {
+        return listAdminRooms(adminCtx);
+      }
       return listRooms(adminCtx);
     }
     const roomPhotos = url.pathname.match(/^\/api\/admin\/rooms\/([^/]+)\/photos\/?$/);
     if (roomPhotos) {
-      if (request.method !== "GET") return json({ error: "not_found" }, 404);
       let roomId: string;
       try {
         roomId = decodeURIComponent(roomPhotos[1]);
@@ -377,7 +495,9 @@ async function handleRequest(request: Request, env: Env, ctx: ExecutionContext):
         return json({ error: "invalid_room_id" }, 400);
       }
       if (!roomId) return json({ error: "invalid_room_id" }, 400);
-      return listRoomGallery(adminCtx, roomId);
+      if (request.method === "GET") return listRoomGallery(adminCtx, roomId);
+      if (request.method === "PUT") return updateAdminRoomPhotos(adminCtx, roomId);
+      return json({ error: "not_found" }, 404);
     }
     // COW-84 hotspot admin: specific actions before the mapping-id route.
     const hotspotAction = url.pathname.match(/^\/api\/admin\/rooms\/([^/]+)\/hotspots\/(publish|rollback|plan|apply)\/?$/);
@@ -424,6 +544,16 @@ async function handleRequest(request: Request, env: Env, ctx: ExecutionContext):
       return wantsCreate
         ? createRoomHotspot(adminCtx, roomId)
         : listRoomHotspots(adminCtx, roomId);
+    }
+    const roomDetail = url.pathname.match(/^\/api\/admin\/rooms\/([^/]+)\/?$/);
+    if (roomDetail) {
+      let roomId: string;
+      try { roomId = decodeURIComponent(roomDetail[1]); }
+      catch { return json({ error: "invalid_room_id" }, 400); }
+      if (!roomId) return json({ error: "invalid_room_id" }, 400);
+      if (request.method === "GET") return getAdminRoomDetail(adminCtx, roomId);
+      if (request.method === "PATCH") return updateAdminRoomDetails(adminCtx, roomId);
+      return json({ error: "not_found" }, 404);
     }
     // Specific paths first: /snapshots/rollback must not be read as a collection.
     if (url.pathname.match(/^\/api\/content\/snapshots\/rollback\/?$/)) {

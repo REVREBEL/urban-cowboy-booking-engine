@@ -16,6 +16,7 @@ import { EngineOptionsPanel } from "../../src/dashboard/EngineOptionsPanel.tsx";
 import { IconRegistryPanel } from "../../src/dashboard/IconRegistryPanel.tsx";
 import { MediaLibraryPanel } from "./media/MediaLibraryPanel.tsx";
 import { ThemesAndTypographyPanel } from "./themes/ThemesAndTypographyPanel.tsx";
+import { RoomsEditorPanel } from "./rooms/RoomsEditorPanel.tsx";
 import { AdminResourcePanel } from "./AdminResourcePanel.tsx";
 import { RESOURCE_SECTIONS } from "../lib/resource-fields.ts";
 import { createAdminDashboardApi } from "../lib/dashboard-api.ts";
@@ -33,7 +34,7 @@ export type { CollectionScope } from "../lib/amenity-collection.ts";
 
 /** Reuse the delivered panels verbatim; only the API origin and scope are adapted. */
 const REUSED_PANELS: Partial<Record<DashboardRouteId, PanelComponent>> = {
-  rooms: RoomPhotosPanel,
+  rooms: ({ api }) => <RoomsEditorPanel api={api} />,
   hotspots: RoomHotspotsPanel,
   amenities: props => <RoomAmenitiesPanel {...props} CreateForm={AdminAmenityCreateForm} />,
   icons: IconRegistryPanel,
@@ -72,7 +73,7 @@ export function DashboardPanelHost({
 
   const Panel = REUSED_PANELS[route];
   // Only read-only resource sections with verified server filtering are delivered for selected properties.
-  const scopedRead = ["media", "rates", "add-ons", "upgrades", "recovery"].includes(route);
+  const scopedRead = ["rooms", "media", "rates", "add-ons", "upgrades", "recovery"].includes(route);
   if (!currentProperty.id || (!currentProperty.isPortfolio && !scopedRead)) {
     return <section role="status">This workflow is unavailable in the selected property scope. Portfolio access is required until property-specific ownership is supported.</section>;
   }

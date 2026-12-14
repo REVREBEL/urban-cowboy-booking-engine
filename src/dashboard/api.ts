@@ -86,7 +86,10 @@ function requestSignal(existing?: AbortSignal | null): DeadlineSignal {
 export interface DashboardApi {
   get<T>(path: string, params?: Record<string, string | number | undefined>, init?: RequestInit): Promise<T>;
   post<T>(path: string, body: unknown): Promise<T>;
+  put<T>(path: string, body: unknown): Promise<T>;
   patch<T>(path: string, body: unknown): Promise<T>;
+  delete<T>(path: string): Promise<T>;
+  del<T>(path: string): Promise<T>;
   getD1Module<T>(module: DashboardModule, tenant?: string): Promise<T[]>;
   getContentItems<T>(kind?: string, tenant?: string, location?: string): Promise<T[]>;
   getAdminRooms<T>(): Promise<T[]>;
@@ -215,6 +218,27 @@ export function createDashboardApi(options: DashboardApiOptions = {}): Dashboard
     }
   }
 
+  async function put<T>(path: string, body: unknown): Promise<T> {
+    if (!path.startsWith("/api/")) throw new Error("Dashboard API paths must start with /api/");
+    const timed = requestSignal();
+    try {
+      const response = await doFetch(scopedPath(path), {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        signal: timed.signal,
+        body: JSON.stringify(body),
+      });
+      if (!response.ok) {
+        const text = await response.text().catch(() => "");
+        throw errorFrom(response.status, text);
+      }
+      return (await response.json()) as T;
+    } finally {
+      timed.dispose();
+    }
+  }
+
   async function patch<T>(path: string, body: unknown): Promise<T> {
     if (!path.startsWith("/api/")) throw new Error("Dashboard API paths must start with /api/");
     const timed = requestSignal();
@@ -258,7 +282,10 @@ export function createDashboardApi(options: DashboardApiOptions = {}): Dashboard
   return {
     get,
     post,
+    put,
     patch,
+    delete: del,
+    del,
     async getD1Module<T>(module: DashboardModule, tenant = DASHBOARD_TENANT): Promise<T[]> {
       // Only add-ons has a dedicated /api/d1 route. events, offers and upgrades
       // are served by /api/content/<module> in worker/index.ts.
