@@ -11,7 +11,9 @@
 // - Existing font and font pair reuse.
 // - Independent fallback fonts per font entry via sys_websafe_fonts.
 // - Response contract: list endpoints return both items array and named collections.
-// - Integration test: ThemesAndTypographyPanel renders real worker responses.
+// - Integration test: ThemesAndTypographyPanel renders real worker responses and blocks disabled features.
+// - Feature flag enforcement on every themes API handler.
+// - Bounded font request-body reads, atomic theme compatibility sync, tenant-safe IDs, and partial concurrent PATCH updates.
 import assert from "node:assert/strict";
 import { readFileSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import test from "node:test";
@@ -42,11 +44,17 @@ import {
   type ThemesAdminAuthorize,
 } from "../worker/themes-admin.ts";
 import type { Principal } from "../worker/auth.ts";
+import { cssFontFamilyWithFallback, normalizeCssFontFamilyStack, primaryCssFontFamily } from "../src/shared/font-css.ts";
 
 const root = new URL("../", import.meta.url);
 const read = (path: string) => readFileSync(new URL(path, root), "utf8");
 const TENANT = "urban-cowboy";
 const OTHER_TENANT = "other-tenant";
+const rateCardThemeId = (tenantId: string, code: string) => {
+  const hex = (value: string) => Array.from(new TextEncoder().encode(value), (byte) => byte.toString(16).padStart(2, "0"))
+    .join("").toUpperCase();
+  return `theme:${hex(tenantId)}:${hex(code)}`;
+};
 
 function makeDb() {
   const db = new DatabaseSync(":memory:");
@@ -60,6 +68,7 @@ function makeDb() {
     "migrations/0006_schema_field_coverage.sql",
     "migrations/0007_accommodation_domain.sql",
     "migrations/0008_source_metadata_reconciliation.sql",
+    "migrations/0009_editorial_entity_links.sql",
   ]) {
     db.exec(read(file));
   }
@@ -68,6 +77,13 @@ function makeDb() {
       ('${TENANT}', '${TENANT}', 'Urban Cowboy'),
       ('${OTHER_TENANT}', '${OTHER_TENANT}', 'Other Tenant');
   `);
+  for (const tenantId of [TENANT, OTHER_TENANT]) {
+    const flagUpdate = db.prepare(`
+      UPDATE app_settings SET value = 'true', enabled = 1
+      WHERE tenant_id = ? AND setting_key = 'booking.configurable_rate_cards'
+    `).run(tenantId);
+    if (flagUpdate.changes !== 1) throw new Error(`Missing configurable-rate-cards setting for ${tenantId}`);
+  }
   db.exec(read("migrations/0010_themes_and_typography.sql"));
   return db;
 }
@@ -456,6 +472,10 @@ test("Font and font pair reuse with independent fallback fonts", async () => {
   const fontData = (await fontRes.json() as any).font;
   assert.equal(fontData.code, "ranch-headline");
   assert.equal(fontData.fallback_font_code, "serif");
+  const persistedFont = rawDb.prepare(
+    "SELECT fallback_font_code FROM ref_fonts WHERE tenant_id = ? AND code = ?",
+  ).get(TENANT, "ranch-headline") as any;
+  assert.equal(persistedFont.fallback_font_code, "serif");
 
   // 2. Register font pair reusing existing font and new font
   const pairReq = new Request("http://localhost/api/admin/themes/font-pairs", {
@@ -679,6 +699,18 @@ test("Tenant isolation: cross-tenant access to colors, fonts, and themes is stri
   assert.equal(createThemeOtherRes.status, 400);
   const otherErr = await createThemeOtherRes.json() as any;
   assert.match(otherErr.error, /button_color_code 'midnight' not found/);
+
+  const validOtherThemeReq = new Request("http://localhost/api/admin/themes", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ code: "other-default", name: "Other Tenant Default" }),
+  });
+  const validOtherThemeRes = await createTheme(makeCtx(db, validOtherThemeReq), makeAuth(otherTenantAdmin));
+  assert.equal(validOtherThemeRes.status, 201);
+  const otherTheme = rawDb.prepare(
+    "SELECT name FROM ref_themes WHERE tenant_id = ? AND code = ?",
+  ).get(OTHER_TENANT, "other-default") as any;
+  assert.equal(otherTheme.name, "Other Tenant Default");
 });
 
 test("Response contract alignment: worker list handlers return both items array and named keys", async () => {
@@ -712,6 +744,34 @@ test("Response contract alignment: worker list handlers return both items array 
   assert.ok(Array.isArray(pairsData.items));
   assert.ok(Array.isArray(pairsData.fontPairs));
   assert.equal(pairsData.items.length, pairsData.fontPairs.length);
+});
+
+test("Themes API is unavailable when configurable-rate-cards is disabled or unconfigured", async () => {
+  const rawDb = makeDb();
+  seedTestTenantData(rawDb);
+  const db = d1(rawDb);
+  rawDb.prepare("UPDATE app_settings SET value = 'false' WHERE tenant_id = ? AND setting_key = ?")
+    .run(TENANT, "booking.configurable_rate_cards");
+
+  const listReq = new Request("http://localhost/api/admin/themes");
+  const listRes = await listThemes(makeCtx(db, listReq), makeAuth(adminPrincipal));
+  assert.equal(listRes.status, 404);
+  assert.equal((await listRes.json() as any).error, "feature_disabled");
+
+  const createReq = new Request("http://localhost/api/admin/themes", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ code: "blocked-theme", name: "Blocked Theme" }),
+  });
+  const createRes = await createTheme(makeCtx(db, createReq), makeAuth(adminPrincipal));
+  assert.equal(createRes.status, 404);
+  assert.equal(rawDb.prepare("SELECT 1 FROM ref_themes WHERE tenant_id = ? AND code = ?")
+    .get(TENANT, "blocked-theme"), undefined);
+
+  rawDb.prepare("UPDATE app_settings SET value = NULL WHERE tenant_id = ? AND setting_key = ?")
+    .run(TENANT, "booking.configurable_rate_cards");
+  const unconfiguredRes = await listThemes(makeCtx(db, new Request("http://localhost/api/admin/themes")), makeAuth(adminPrincipal));
+  assert.equal(unconfiguredRes.status, 404);
 });
 
 test("Portfolio scope authorization: single-property scoped sessions are denied portfolio mutations (403 portfolio_scope_required)", async () => {
@@ -856,7 +916,7 @@ test("Empty or whitespace-only name validation on updateTheme and updateColor", 
   assert.equal(err2.error, "name_cannot_be_empty");
 });
 
-test("Font file size limit: font uploads > 5MB are rejected with 400 file_size_exceeds_limit", async () => {
+test("Font file size limit: font uploads > 5MB are rejected with 413 file_size_exceeds_limit", async () => {
   const rawDb = makeDb();
   const db = d1(rawDb);
   const storageMock = {
@@ -879,9 +939,44 @@ test("Font file size limit: font uploads > 5MB are rejected with 400 file_size_e
   });
 
   const res = await uploadFont(makeCtx(db, req, storageMock), makeAuth(adminPrincipal));
-  assert.equal(res.status, 400);
+  assert.equal(res.status, 413);
   const data = await res.json() as any;
   assert.equal(data.error, "file_size_exceeds_limit");
+});
+
+test("Oversized font request bodies are rejected before buffering and while streaming", async () => {
+  const rawDb = makeDb();
+  const db = d1(rawDb);
+  const storageMock = { put: async () => {}, get: async () => null };
+  const oversizedDeclaredRequest = new Request("http://localhost/api/admin/themes/fonts/upload", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "Content-Length": String(8 * 1024 * 1024),
+    },
+    body: "{}",
+  });
+  const declaredRes = await uploadFont(makeCtx(db, oversizedDeclaredRequest, storageMock), makeAuth(adminPrincipal));
+  assert.equal(declaredRes.status, 413);
+  assert.equal(oversizedDeclaredRequest.bodyUsed, false, "Content-Length rejection must happen before body consumption");
+
+  let pulls = 0;
+  const oversizedStream = new ReadableStream<Uint8Array>({
+    pull(controller) {
+      pulls += 1;
+      controller.enqueue(new Uint8Array(1024 * 1024));
+      if (pulls >= 20) controller.close();
+    },
+  });
+  const streamedRequest = new Request("http://localhost/api/admin/themes/fonts/upload", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: oversizedStream,
+    duplex: "half",
+  } as RequestInit & { duplex: "half" });
+  const streamedRes = await uploadFont(makeCtx(db, streamedRequest, storageMock), makeAuth(adminPrincipal));
+  assert.equal(streamedRes.status, 413);
+  assert.ok(pulls <= 8, `Expected bounded stream consumption, got ${pulls} chunks`);
 });
 
 test("Rate card themes synchronization: ref_themes creates, updates, and deletes maintain rate_card_themes parity", async () => {
@@ -908,8 +1003,18 @@ test("Rate card themes synchronization: ref_themes creates, updates, and deletes
   const createRes = await createTheme(makeCtx(db, createReq), makeAuth(adminPrincipal));
   assert.equal(createRes.status, 201);
 
+  // Verify the API exposes the tenant-safe compatibility ID required by rate_card_configuration.
+  const legacyThemeId = rateCardThemeId(TENANT, "theme_synced");
+  const createData = await createRes.json() as any;
+  assert.equal(createData.theme.id, legacyThemeId);
+  assert.equal(createData.theme.rate_card_theme_id, legacyThemeId);
+  const listRes = await listThemes(makeCtx(db, new Request("http://localhost/api/admin/themes")), makeAuth(adminPrincipal));
+  const listedTheme = ((await listRes.json() as any).themes as any[]).find((theme) => theme.code === "theme_synced");
+  assert.equal(listedTheme.id, legacyThemeId);
+  assert.equal(listedTheme.rate_card_theme_id, legacyThemeId);
+
   // Verify rate_card_themes has the synced record
-  const syncedRateCardTheme = rawDb.prepare("SELECT * FROM rate_card_themes WHERE tenant_id = ? AND id = ?").get(TENANT, "theme_synced") as any;
+  const syncedRateCardTheme = rawDb.prepare("SELECT * FROM rate_card_themes WHERE tenant_id = ? AND id = ?").get(TENANT, legacyThemeId) as any;
   assert.ok(syncedRateCardTheme);
   assert.equal(syncedRateCardTheme.name, "Synced Theme");
   assert.equal(syncedRateCardTheme.button_color, "#FFB200");
@@ -918,6 +1023,7 @@ test("Rate card themes synchronization: ref_themes creates, updates, and deletes
   assert.equal(syncedRateCardTheme.card_fill, "#E2E4DD");
   assert.equal(syncedRateCardTheme.button_style, "Filled");
   assert.equal(syncedRateCardTheme.border_options, "Double Solid Line");
+  assert.equal(syncedRateCardTheme.rate_font, "cowboy_modern", "D03 maps ref_themes.font_pair_code to rate_card_themes.rate_font");
 
   // 2. Update the theme
   const updateReq = new Request("http://localhost/api/admin/themes/theme_synced", {
@@ -927,16 +1033,34 @@ test("Rate card themes synchronization: ref_themes creates, updates, and deletes
       name: "Updated Synced Theme",
       button_color_code: "midnight",
       button_style_code: "outline",
+      font_pair_code: "cowboy_editorial",
     }),
   });
   const updateRes = await updateTheme(makeCtx(db, updateReq), "theme_synced", makeAuth(adminPrincipal));
   assert.equal(updateRes.status, 200);
+  const updateData = await updateRes.json() as any;
+  assert.equal(updateData.theme.id, legacyThemeId);
+  assert.equal(updateData.theme.rate_card_theme_id, legacyThemeId);
 
-  const updatedRateCardTheme = rawDb.prepare("SELECT * FROM rate_card_themes WHERE tenant_id = ? AND id = ?").get(TENANT, "theme_synced") as any;
+  const updatedRateCardTheme = rawDb.prepare("SELECT * FROM rate_card_themes WHERE tenant_id = ? AND id = ?").get(TENANT, legacyThemeId) as any;
   assert.ok(updatedRateCardTheme);
   assert.equal(updatedRateCardTheme.name, "Updated Synced Theme");
   assert.equal(updatedRateCardTheme.button_color, "#111111");
   assert.equal(updatedRateCardTheme.button_style, "Outline");
+  assert.equal(updatedRateCardTheme.rate_font, "cowboy_editorial");
+
+  // Updating a referenced palette color must update its denormalized legacy theme value atomically.
+  const colorUpdateReq = new Request("http://localhost/api/admin/themes/colors/midnight", {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ hex_value: "#222222" }),
+  });
+  const colorUpdateRes = await updateColor(makeCtx(db, colorUpdateReq), "midnight", makeAuth(adminPrincipal));
+  assert.equal(colorUpdateRes.status, 200);
+  const colorSyncedRateCardTheme = rawDb.prepare(
+    "SELECT button_color FROM rate_card_themes WHERE tenant_id = ? AND id = ?",
+  ).get(TENANT, legacyThemeId) as any;
+  assert.equal(colorSyncedRateCardTheme.button_color, "#222222");
 
   // 3. Delete the theme
   const deleteReq = new Request("http://localhost/api/admin/themes/theme_synced", {
@@ -945,8 +1069,158 @@ test("Rate card themes synchronization: ref_themes creates, updates, and deletes
   const deleteRes = await deleteTheme(makeCtx(db, deleteReq), "theme_synced", makeAuth(adminPrincipal));
   assert.equal(deleteRes.status, 200);
 
-  const deletedRateCardTheme = rawDb.prepare("SELECT * FROM rate_card_themes WHERE tenant_id = ? AND id = ?").get(TENANT, "theme_synced");
+  const deletedRateCardTheme = rawDb.prepare("SELECT * FROM rate_card_themes WHERE tenant_id = ? AND id = ?").get(TENANT, legacyThemeId);
   assert.equal(deletedRateCardTheme, undefined);
+});
+
+test("Concurrent theme and color PATCH requests preserve independent field updates", async () => {
+  const rawDb = makeDb();
+  seedTestTenantData(rawDb);
+  const db = d1(rawDb);
+
+  const themeNameRequest = new Request("http://localhost/api/admin/themes/theme_default", {
+    method: "PATCH", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name: "Concurrent Theme Name" }),
+  });
+  const themeColorRequest = new Request("http://localhost/api/admin/themes/theme_default", {
+    method: "PATCH", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ button_color_code: "midnight" }),
+  });
+  const [themeNameRes, themeColorRes] = await Promise.all([
+    updateTheme(makeCtx(db, themeNameRequest), "theme_default", makeAuth(adminPrincipal)),
+    updateTheme(makeCtx(db, themeColorRequest), "theme_default", makeAuth(adminPrincipal)),
+  ]);
+  assert.equal(themeNameRes.status, 200);
+  assert.equal(themeColorRes.status, 200);
+  const theme = rawDb.prepare(
+    "SELECT name, button_color_code FROM ref_themes WHERE tenant_id = ? AND code = ?",
+  ).get(TENANT, "theme_default") as any;
+  assert.equal(theme.name, "Concurrent Theme Name");
+  assert.equal(theme.button_color_code, "midnight");
+
+  const colorNameRequest = new Request("http://localhost/api/admin/themes/colors/midnight", {
+    method: "PATCH", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name: "Concurrent Color Name" }),
+  });
+  const colorHexRequest = new Request("http://localhost/api/admin/themes/colors/midnight", {
+    method: "PATCH", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ hex_value: "#123456" }),
+  });
+  const [colorNameRes, colorHexRes] = await Promise.all([
+    updateColor(makeCtx(db, colorNameRequest), "midnight", makeAuth(adminPrincipal)),
+    updateColor(makeCtx(db, colorHexRequest), "midnight", makeAuth(adminPrincipal)),
+  ]);
+  assert.equal(colorNameRes.status, 200);
+  assert.equal(colorHexRes.status, 200);
+  const color = rawDb.prepare(
+    "SELECT name, hex_value FROM ref_colors WHERE tenant_id = ? AND code = ?",
+  ).get(TENANT, "midnight") as any;
+  assert.equal(color.name, "Concurrent Color Name");
+  assert.equal(color.hex_value, "#123456");
+});
+
+test("Theme compatibility IDs are tenant-scoped when codes collide", async () => {
+  const rawDb = makeDb();
+  const db = d1(rawDb);
+  const makeCreateRequest = (name: string) => new Request("http://localhost/api/admin/themes", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ code: "shared-code", name }),
+  });
+  const [first, second] = await Promise.all([
+    createTheme(makeCtx(db, makeCreateRequest("Urban Theme")), makeAuth(adminPrincipal)),
+    createTheme(makeCtx(db, makeCreateRequest("Other Tenant Theme")), makeAuth(otherTenantAdmin)),
+  ]);
+  assert.equal(first.status, 201);
+  assert.equal(second.status, 201);
+  const rows = rawDb.prepare(
+    "SELECT id, tenant_id, name FROM rate_card_themes WHERE tenant_id IN (?, ?) AND name IN (?, ?) ORDER BY tenant_id",
+  ).all(TENANT, OTHER_TENANT, "Urban Theme", "Other Tenant Theme") as any[];
+  assert.equal(rows.length, 2);
+  assert.notEqual(rows[0].id, rows[1].id);
+  assert.deepEqual(new Set(rows.map((row) => row.tenant_id)), new Set([TENANT, OTHER_TENANT]));
+  assert.deepEqual(new Set(rows.map((row) => row.name)), new Set(["Urban Theme", "Other Tenant Theme"]));
+});
+
+test("Theme deletion checks actual rate-card assignments and preserves both records", async () => {
+  const rawDb = makeDb();
+  const db = d1(rawDb);
+  const createReq = new Request("http://localhost/api/admin/themes", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ code: "referenced-theme", name: "Referenced Theme" }),
+  });
+  const createRes = await createTheme(makeCtx(db, createReq), makeAuth(adminPrincipal));
+  assert.equal(createRes.status, 201);
+  const legacyThemeId = rateCardThemeId(TENANT, "referenced-theme");
+  rawDb.prepare("INSERT INTO rates (id, tenant_id, name) VALUES (?, ?, ?)")
+    .run("rate-theme-reference", TENANT, "Rate Theme Reference");
+  rawDb.prepare("INSERT INTO rate_card_configuration (tenant_id, rate_id, theme_id) VALUES (?, ?, ?)")
+    .run(TENANT, "rate-theme-reference", legacyThemeId);
+
+  const deleteReq = new Request("http://localhost/api/admin/themes/referenced-theme", { method: "DELETE" });
+  const blocked = await deleteTheme(makeCtx(db, deleteReq), "referenced-theme", makeAuth(adminPrincipal));
+  assert.equal(blocked.status, 409);
+  assert.equal((await blocked.json() as any).error, "theme_in_use_by_rate_cards");
+  assert.ok(rawDb.prepare("SELECT 1 FROM ref_themes WHERE tenant_id = ? AND code = ?").get(TENANT, "referenced-theme"));
+  assert.ok(rawDb.prepare("SELECT 1 FROM rate_card_themes WHERE tenant_id = ? AND id = ?").get(TENANT, legacyThemeId));
+});
+
+test("Theme create rolls back canonical data when compatibility synchronization fails", async () => {
+  const rawDb = makeDb();
+  seedTestTenantData(rawDb);
+  const db = d1(rawDb);
+  rawDb.exec(`
+    CREATE TRIGGER fail_theme_compatibility_insert
+    BEFORE INSERT ON rate_card_themes
+    WHEN NEW.name = 'Must Roll Back'
+    BEGIN SELECT RAISE(ABORT, 'forced compatibility sync failure'); END;
+  `);
+  const req = new Request("http://localhost/api/admin/themes", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ code: "sync-failure", name: "Must Roll Back" }),
+  });
+  const res = await createTheme(makeCtx(db, req), makeAuth(adminPrincipal));
+  assert.equal(res.status, 500);
+  assert.equal((await res.json() as any).error, "theme_create_failed");
+  assert.equal(rawDb.prepare("SELECT 1 FROM ref_themes WHERE tenant_id = ? AND code = ?")
+    .get(TENANT, "sync-failure"), undefined);
+  assert.equal(rawDb.prepare("SELECT 1 FROM rate_card_themes WHERE tenant_id = ? AND id = ?")
+    .get(TENANT, rateCardThemeId(TENANT, "sync-failure")), undefined);
+
+  const colorThemeReq = new Request("http://localhost/api/admin/themes", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ code: "color-sync-failure", name: "Color Sync Failure", button_color_code: "midnight" }),
+  });
+  const colorThemeRes = await createTheme(makeCtx(db, colorThemeReq), makeAuth(adminPrincipal));
+  assert.equal(colorThemeRes.status, 201);
+  const colorThemeId = rateCardThemeId(TENANT, "color-sync-failure");
+  rawDb.exec(`
+    CREATE TRIGGER fail_theme_compatibility_update
+    BEFORE UPDATE ON rate_card_themes
+    WHEN NEW.id = '${colorThemeId}'
+    BEGIN SELECT RAISE(ABORT, 'forced compatibility color sync failure'); END;
+  `);
+  const colorUpdateReq = new Request("http://localhost/api/admin/themes/colors/midnight", {
+    method: "PATCH", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ hex_value: "#222222" }),
+  });
+  const colorUpdateRes = await updateColor(makeCtx(db, colorUpdateReq), "midnight", makeAuth(adminPrincipal));
+  assert.equal(colorUpdateRes.status, 500);
+  const persistedColor = rawDb.prepare("SELECT hex_value FROM ref_colors WHERE tenant_id = ? AND code = ?")
+    .get(TENANT, "midnight") as any;
+  assert.equal(persistedColor.hex_value, "#111111", "Failed compatibility sync must roll back the canonical color update");
+  const persistedLegacyTheme = rawDb.prepare("SELECT button_color FROM rate_card_themes WHERE tenant_id = ? AND id = ?")
+    .get(TENANT, colorThemeId) as any;
+  assert.equal(persistedLegacyTheme.button_color, "#111111");
+});
+
+test("CSS font stacks preserve family lists, quote display names, and load uploaded faces by primary family", () => {
+  assert.equal(normalizeCssFontFamilyStack("SFMono, monospace"), "SFMono, monospace");
+  assert.equal(normalizeCssFontFamilyStack("system-ui, sans-serif"), "system-ui, sans-serif");
+  assert.equal(normalizeCssFontFamilyStack("Playfair Display"), '"Playfair Display"');
+  assert.equal(normalizeCssFontFamilyStack("'Times New Roman', serif"), '"Times New Roman", serif');
+  assert.equal(primaryCssFontFamily("SFMono, monospace"), "SFMono");
+  assert.equal(primaryCssFontFamily("Playfair Display, serif"), '"Playfair Display"');
+  assert.equal(cssFontFamilyWithFallback("SFMono, monospace", "monospace"), "SFMono, monospace");
 });
 
 test("Uploaded font delivery: byte-for-byte fidelity and content-type header", async () => {
@@ -1023,6 +1297,18 @@ test("Integration test: ThemesAndTypographyPanel renders themes, colors, and fon
   globalThis.MutationObserver = dom.window.MutationObserver as any;
   globalThis.requestAnimationFrame = (cb: FrameRequestCallback) => setTimeout(cb, 0) as any;
   globalThis.cancelAnimationFrame = (id: number) => clearTimeout(id);
+  const originalFetch = globalThis.fetch;
+  let featureEnabled = true;
+  let themeApiReadCount = 0;
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    if (String(input) === "/api/engine-options/flags") {
+      return new Response(JSON.stringify({ rateCardsEnabled: featureEnabled }), {
+        status: 200,
+        headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
+      });
+    }
+    return originalFetch(input, init);
+  }) as typeof fetch;
 
   const esbuild = (await import("esbuild")).default;
   const tmpDir = "./tests/.tmp_test_themes_panel";
@@ -1046,11 +1332,14 @@ test("Integration test: ThemesAndTypographyPanel renders themes, colors, and fon
 
   const rawDb = makeDb();
   seedTestTenantData(rawDb);
+  rawDb.prepare("UPDATE ref_fonts SET file_path = ? WHERE tenant_id = ? AND code = ?")
+    .run("fonts/urban-cowboy/sf-mono.woff2", TENANT, "sf_mono");
   const db = d1(rawDb);
 
   // Real worker backed API adapter
   const realApi = {
     async get(urlStr: string) {
+      themeApiReadCount += 1;
       const url = new URL(urlStr, "http://localhost");
       const req = new Request(url.toString(), { method: "GET" });
       const ctx = makeCtx(db, req);
@@ -1107,9 +1396,33 @@ test("Integration test: ThemesAndTypographyPanel renders themes, colors, and fon
     assert.ok(goldHex, "Cowboy Gold hex value should render in the palette");
     const blackHex = await screen.findByText("#111111");
     assert.ok(blackHex, "Midnight Black hex value should render in the palette");
+    const previewButton = screen.getByRole("button", { name: "Reserve Suite" }) as HTMLButtonElement;
+    assert.equal(previewButton.style.backgroundColor, "rgb(255, 178, 0)");
+    assert.equal(previewButton.style.borderColor, "rgb(255, 178, 0)");
+    assert.ok(previewButton.style.fontFamily.includes("system-ui"));
+    const uploadedFontFace = Array.from(document.querySelectorAll("style"))
+      .find((element) => element.textContent?.includes("@font-face"));
+    assert.ok(uploadedFontFace, "Uploaded font assets must be registered for preview rendering");
+    assert.match(uploadedFontFace.textContent || "", /font-family: SFMono;/);
+    assert.match(uploadedFontFace.textContent || "", /fonts%2Furban-cowboy%2Fsf-mono\.woff2/);
 
     cleanup();
+    const readsBeforeDisabledRender = themeApiReadCount;
+    featureEnabled = false;
+    await act(async () => {
+      render(
+        React.createElement(
+          AdminPropertyProvider,
+          { tenantId: TENANT, canEdit: true },
+          React.createElement(ThemesAndTypographyPanel, { api: realApi as any }),
+        ),
+      );
+    });
+    assert.ok(await screen.findByText(/Themes and Typography is disabled/));
+    assert.equal(themeApiReadCount, readsBeforeDisabledRender, "Disabled direct route must not call catalog APIs");
+    cleanup();
   } finally {
+    globalThis.fetch = originalFetch;
     rmSync(tmpDir, { recursive: true, force: true });
   }
 });

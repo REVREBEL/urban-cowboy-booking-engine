@@ -17,11 +17,11 @@ import {
   CheckCircle2,
   AlertCircle,
   Eye,
-  Sliders,
   Paintbrush,
   Sparkles,
 } from "lucide-react";
 import { normalizeUppercaseHex, isValidHex } from "../../lib/color-hex.ts";
+import { cssFontFamilyWithFallback, normalizeCssFontFamilyStack, primaryCssFontFamily } from "../../../src/shared/font-css.ts";
 
 export interface ThemeLookups {
   borderStyles: Array<{ code: string; label: string; description: string }>;
@@ -44,9 +44,10 @@ export interface RefFont {
   css_family: string;
   source_uri?: string | null;
   file_path?: string | null;
-  fallback_websafe_code: string;
-  fallback_family?: string | null;
-  is_active: number;
+  fallback_font_code: string;
+  fallback_font_name?: string | null;
+  fallback_css_family?: string | null;
+  active: number;
 }
 
 export interface RefFontPair {
@@ -80,7 +81,7 @@ export function ThemesAndTypographyPanel({ api }: ThemesPanelProps) {
   const { currentProperty, tenantId, canEdit = true, authorizedPropertyId } = useAdminProperty();
   const isPortfolioAdmin = !authorizedPropertyId || authorizedPropertyId === "all";
   const canMutate = canEdit && isPortfolioAdmin;
-  const { rateCardsEnabled } = useRateCardsFlag();
+  const { rateCardsEnabled, loading: rateCardsFlagLoading } = useRateCardsFlag();
 
   const [activeTab, setActiveTab] = useState<"appearance" | "fonts">("appearance");
   const [loading, setLoading] = useState(true);
@@ -144,6 +145,10 @@ export function ThemesAndTypographyPanel({ api }: ThemesPanelProps) {
   };
 
   const loadData = useCallback(async (preferredCode?: string) => {
+    if (!rateCardsEnabled) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
@@ -181,11 +186,20 @@ export function ThemesAndTypographyPanel({ api }: ThemesPanelProps) {
     } finally {
       setLoading(false);
     }
-  }, [api, selectedThemeCode]);
+  }, [api, selectedThemeCode, rateCardsEnabled]);
 
   useEffect(() => {
+    if (rateCardsFlagLoading) return;
+    if (!rateCardsEnabled) {
+      setLoading(false);
+      setThemes([]);
+      setColors([]);
+      setFonts([]);
+      setFontPairs([]);
+      return;
+    }
     void loadData();
-  }, [loadData]);
+  }, [loadData, rateCardsEnabled, rateCardsFlagLoading]);
 
   // Color lookup map
   const colorMap = useMemo(() => {
@@ -324,11 +338,11 @@ export function ThemesAndTypographyPanel({ api }: ThemesPanelProps) {
       });
 
       if (!res.ok) {
-        const errJson = await res.json().catch(() => ({}));
+        const errJson = await res.json().catch(() => ({})) as { error?: string };
         throw new Error(errJson.error || `Upload failed with status ${res.status}`);
       }
 
-      const data = await res.json();
+      const data = await res.json() as { file_path: string };
       setUploadedFilePath(data.file_path);
       showSuccess(`Font file uploaded: ${data.file_path}`);
       if (!newFontCssFamily) {
@@ -357,7 +371,7 @@ export function ThemesAndTypographyPanel({ api }: ThemesPanelProps) {
         name: newFontName.trim(),
         css_family: newFontCssFamily.trim(),
         file_path: uploadedFilePath || undefined,
-        fallback_websafe_code: newFontFallback,
+        fallback_font_code: newFontFallback,
       });
       showSuccess(`Font "${newFontName}" registered.`);
       setNewFontName("");
@@ -397,13 +411,12 @@ export function ThemesAndTypographyPanel({ api }: ThemesPanelProps) {
     }
   };
 
-  // Helper to resolve CSS fallback font family
-  const resolveFallback = (fallbackCode?: string, fallbackFamily?: string | null) => {
-    if (fallbackFamily) return fallbackFamily;
-    if (fallbackCode === "sans_serif") return "sans-serif";
-    if (fallbackCode === "serif") return "serif";
-    if (fallbackCode === "monospace") return "monospace";
-    if (fallbackCode === "cursive") return "cursive";
+  // Worker responses use fallback_font_code and fallback_css_family.
+  const resolveFallback = (font?: RefFont | null) => {
+    if (font?.fallback_css_family) return normalizeCssFontFamilyStack(font.fallback_css_family);
+    if (font?.fallback_font_code === "serif") return "serif";
+    if (font?.fallback_font_code === "monospace") return "monospace";
+    if (font?.fallback_font_code === "cursive") return "cursive";
     return "sans-serif";
   };
 
@@ -421,10 +434,10 @@ export function ThemesAndTypographyPanel({ api }: ThemesPanelProps) {
     const secondaryFont = pair ? fontMap.get(pair.secondary_font_code) : null;
 
     const primaryFamily = primaryFont
-      ? `"${primaryFont.css_family}", ${resolveFallback(primaryFont.fallback_websafe_code, primaryFont.fallback_family)}`
+      ? cssFontFamilyWithFallback(primaryFont.css_family, resolveFallback(primaryFont))
       : "serif";
     const secondaryFamily = secondaryFont
-      ? `"${secondaryFont.css_family}", ${resolveFallback(secondaryFont.fallback_websafe_code, secondaryFont.fallback_family)}`
+      ? cssFontFamilyWithFallback(secondaryFont.css_family, resolveFallback(secondaryFont))
       : "sans-serif";
 
     return {
@@ -439,6 +452,24 @@ export function ThemesAndTypographyPanel({ api }: ThemesPanelProps) {
     };
   }, [activeThemeForm, colorMap, fontPairMap, fontMap]);
 
+  if (rateCardsFlagLoading) {
+    return (
+      <div className="flex items-center justify-center p-12 text-sm text-muted-foreground">
+        <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
+        Checking Rate Cards &amp; Themes availability...
+      </div>
+    );
+  }
+
+  if (!rateCardsEnabled) {
+    return (
+      <div role="status" className="rounded-lg border border-border bg-muted/30 p-5 text-sm text-muted-foreground">
+        <h2 className="font-semibold text-foreground">Themes and Typography is disabled</h2>
+        <p className="mt-1">Enable Configurable Rate Cards in Engine Options before opening or changing the theme catalog.</p>
+      </div>
+    );
+  }
+
   if (loading) {
     return (
       <div className="flex items-center justify-center p-12 text-sm text-muted-foreground">
@@ -452,22 +483,22 @@ export function ThemesAndTypographyPanel({ api }: ThemesPanelProps) {
     <div className="space-y-6">
       {/* Dynamic @font-face injection for uploaded fonts */}
       {fonts
-        .filter((f) => Boolean(f.file_path))
+        .filter((f) => Boolean(f.file_path) && f.active !== 0)
         .map((f) => (
           <style key={f.code}>{`
             @font-face {
-              font-family: "${f.css_family}";
+              font-family: ${primaryCssFontFamily(f.css_family)};
               src: url("/api/admin/themes/fonts/file?path=${encodeURIComponent(f.file_path!)}");
               font-display: swap;
             }
           `}</style>
         ))}
 
-      {/* Engine Option & Scope Banners */}
-      {!rateCardsEnabled && (
-        <div className="flex items-center gap-2 rounded-lg border border-border/80 bg-muted/40 p-3 text-xs text-muted-foreground">
-          <Sliders className="h-4 w-4 shrink-0 text-muted-foreground" />
-          <span>Rate Cards &amp; Themes option is disabled in engine settings. The themes catalog is operating in preview mode.</span>
+      {/* Portfolio and role scope banners */}
+      {!canEdit && (
+        <div role="status" className="flex items-center gap-2 rounded-lg border border-border/80 bg-muted/40 p-3 text-xs text-muted-foreground">
+          <AlertCircle className="h-4 w-4 shrink-0" />
+          <span>Read-only access. Theme, color, and typography changes require an administrator.</span>
         </div>
       )}
       {!isPortfolioAdmin && (
@@ -983,10 +1014,10 @@ export function ThemesAndTypographyPanel({ api }: ThemesPanelProps) {
                       <Button
                         variant={previewTheme.btnStyle === "filled" ? "default" : "outline"}
                         className="w-full"
-                        style={{
-                          backgroundColor: previewTheme.btnStyle === "filled" ? previewTheme.btnColor : undefined,
+                        themePreview={{
+                          backgroundColor: previewTheme.btnStyle === "filled" ? previewTheme.btnColor : "transparent",
                           borderColor: previewTheme.btnColor,
-                          color: previewTheme.btnStyle === "filled" ? "#ffffff" : previewTheme.btnColor,
+                          textColor: previewTheme.btnStyle === "filled" ? "#ffffff" : previewTheme.btnColor,
                           fontFamily: previewTheme.secondaryFamily,
                         }}
                       >
@@ -1069,7 +1100,7 @@ export function ThemesAndTypographyPanel({ api }: ThemesPanelProps) {
                   >
                     Cancel
                   </Button>
-                  <Button type="submit" size="sm" disabled={Boolean(colorHexError)}>
+                  <Button type="submit" size="sm" disabled={!canMutate || Boolean(colorHexError)}>
                     Save Color
                   </Button>
                 </div>
@@ -1186,7 +1217,7 @@ export function ThemesAndTypographyPanel({ api }: ThemesPanelProps) {
                   <Button type="button" variant="ghost" size="sm" onClick={() => setIsAddingPair(false)}>
                     Cancel
                   </Button>
-                  <Button type="submit" size="sm">
+                  <Button type="submit" size="sm" disabled={!canMutate}>
                     Save Font Pair
                   </Button>
                 </div>
@@ -1236,7 +1267,7 @@ export function ThemesAndTypographyPanel({ api }: ThemesPanelProps) {
               <div>
                 <h2 className="text-base font-semibold text-foreground">Typography Registry</h2>
                 <p className="text-xs text-muted-foreground">
-                  Individual fonts, independent web-safe fallbacks, and font file upload (`fonts/&lt;filename&gt;`).
+                  Individual fonts, independent web-safe fallbacks, and tenant-scoped font file storage.
                 </p>
               </div>
               <Button
@@ -1309,7 +1340,7 @@ export function ThemesAndTypographyPanel({ api }: ThemesPanelProps) {
                     </select>
                   </div>
 
-                  {/* Upload Font File (fonts/<filename>) */}
+                  {/* Upload Font File (tenant-scoped storage key) */}
                   <div className="sm:col-span-2">
                     <label className="text-xs font-medium text-foreground">
                       Font File Upload (.woff2, .woff, .ttf, .otf)
@@ -1320,7 +1351,7 @@ export function ThemesAndTypographyPanel({ api }: ThemesPanelProps) {
                         accept=".woff2,.woff,.ttf,.otf"
                         className="text-xs text-muted-foreground file:mr-2 file:rounded-md file:border-0 file:bg-primary/10 file:px-2.5 file:py-1 file:text-xs file:font-semibold file:text-primary hover:file:bg-primary/20"
                         onChange={(e) => void handleUploadFontFile(e)}
-                        disabled={isUploadingFont}
+                        disabled={!canMutate || isUploadingFont}
                       />
                       {isUploadingFont && (
                         <span className="flex items-center text-xs text-muted-foreground">
@@ -1331,7 +1362,7 @@ export function ThemesAndTypographyPanel({ api }: ThemesPanelProps) {
                     </div>
                     {uploadedFilePath && (
                       <p className="mt-1 text-[11px] font-mono text-primary">
-                        Persisted relative path: {uploadedFilePath}
+                        Persisted tenant-scoped path: {uploadedFilePath}
                       </p>
                     )}
                   </div>
@@ -1341,7 +1372,7 @@ export function ThemesAndTypographyPanel({ api }: ThemesPanelProps) {
                   <Button type="button" variant="ghost" size="sm" onClick={() => setIsAddingFont(false)}>
                     Cancel
                   </Button>
-                  <Button type="submit" size="sm">
+                  <Button type="submit" size="sm" disabled={!canMutate}>
                     Register Font
                   </Button>
                 </div>
@@ -1361,7 +1392,7 @@ export function ThemesAndTypographyPanel({ api }: ThemesPanelProps) {
                     </div>
                     <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
                       <span>CSS Family: <strong className="text-foreground">{f.css_family}</strong></span>
-                      <span>Fallback: <strong className="text-foreground">{f.fallback_websafe_code}</strong></span>
+                      <span>Fallback: <strong className="text-foreground">{f.fallback_font_name || f.fallback_font_code}</strong></span>
                       {f.file_path && (
                         <span className="font-mono text-[11px] text-primary">
                           Path: {f.file_path}
@@ -1374,7 +1405,7 @@ export function ThemesAndTypographyPanel({ api }: ThemesPanelProps) {
                     <p
                       className="text-base text-foreground"
                       style={{
-                        fontFamily: `"${f.css_family}", ${resolveFallback(f.fallback_websafe_code, f.fallback_family)}`,
+                        fontFamily: cssFontFamilyWithFallback(f.css_family, resolveFallback(f)),
                       }}
                     >
                       Urban Cowboy Nashville

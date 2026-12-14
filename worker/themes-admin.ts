@@ -10,6 +10,7 @@
 import { json, type Env } from "./mews/_lib.ts";
 import { authorizeScopedRequest, type Principal } from "./auth.ts";
 import { getDb } from "./d1.ts";
+import { rateCardsRuntimeState } from "./engine-options.ts";
 
 export interface ThemesAdminCtx {
   request: Request;
@@ -236,50 +237,97 @@ function requirePortfolioAdmin(authorization: Principal | Response): Principal |
   return authorization;
 }
 
-async function syncThemeToRateCardThemes(
-  db: D1Database,
-  tenantId: string,
-  code: string,
-  name: string,
-  buttonColorCode: string | null,
-  textColorCode: string | null,
-  accentColorCode: string | null,
-  cardFillColorCode: string | null,
-  buttonStyleCode: string,
-  borderStyleCode: string,
-) {
-  try {
-    const buttonHex = buttonColorCode
-      ? (await db.prepare("SELECT hex_value FROM ref_colors WHERE tenant_id = ? AND code = ?").bind(tenantId, buttonColorCode).first<{ hex_value: string }>())?.hex_value || null
-      : null;
-    const textHex = textColorCode
-      ? (await db.prepare("SELECT hex_value FROM ref_colors WHERE tenant_id = ? AND code = ?").bind(tenantId, textColorCode).first<{ hex_value: string }>())?.hex_value || null
-      : null;
-    const accentHex = accentColorCode
-      ? (await db.prepare("SELECT hex_value FROM ref_colors WHERE tenant_id = ? AND code = ?").bind(tenantId, accentColorCode).first<{ hex_value: string }>())?.hex_value || null
-      : null;
-    const cardFillHex = cardFillColorCode
-      ? (await db.prepare("SELECT hex_value FROM ref_colors WHERE tenant_id = ? AND code = ?").bind(tenantId, cardFillColorCode).first<{ hex_value: string }>())?.hex_value || null
-      : null;
-
-    const buttonStyle = (buttonStyleCode === "outline" || buttonStyleCode === "outlined") ? "Outline" : "Filled";
-    const borderOptions = borderStyleCode === "double" ? "Double Solid Line" : borderStyleCode === "single" ? "Single Solid Line" : "None";
-
-    await db.prepare(`
-      INSERT INTO rate_card_themes (id, tenant_id, name, button_color, text_color, card_fill, accent_color, button_style, border_options)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-      ON CONFLICT(id) DO UPDATE SET
-        name = excluded.name,
-        button_color = excluded.button_color,
-        text_color = excluded.text_color,
-        card_fill = excluded.card_fill,
-        accent_color = excluded.accent_color,
-        button_style = excluded.button_style,
-        border_options = excluded.border_options
-    `).bind(code, tenantId, name, buttonHex, textHex, cardFillHex, accentHex, buttonStyle, borderOptions).run();
-  } catch {
-    // Gracefully continue if rate_card_themes table does not exist in environment
+async function requireThemesFeatureEnabled(env: Env, tenantId: string): Promise<Response | null> {
+  const db = getDb(env);
+  if (!db) return null;
+  const state = await rateCardsRuntimeState(db, tenantId);
+  if (state !== "enabled") {
+    return json({ error: "feature_disabled", feature: "configurable-rate-cards" }, 404, "no-store");
   }
+  return null;
+}
+
+function hexThemeIdPart(value: string): string {
+  return Array.from(new TextEncoder().encode(value), (byte) => byte.toString(16).padStart(2, "0"))
+    .join("")
+    .toUpperCase();
+}
+
+async function resolveRateCardThemeId(db: D1Database, tenantId: string, code: string): Promise<string> {
+  const legacyRow = await db.prepare(
+    "SELECT id FROM rate_card_themes WHERE tenant_id = ? AND id = ?",
+  ).bind(tenantId, code).first();
+  return legacyRow ? code : `theme:${hexThemeIdPart(tenantId)}:${hexThemeIdPart(code)}`;
+}
+
+function buildRateCardThemesSyncForColor(db: D1Database, tenantId: string, colorCode: string) {
+  return db.prepare(`
+    INSERT INTO rate_card_themes (
+      id, tenant_id, name, button_color, text_color, card_fill, rate_font,
+      accent_color, button_style, border_options
+    )
+    SELECT
+      CASE WHEN EXISTS (
+        SELECT 1 FROM rate_card_themes legacy
+        WHERE legacy.tenant_id = t.tenant_id AND legacy.id = t.code
+      ) THEN t.code ELSE 'theme:' || hex(t.tenant_id) || ':' || hex(t.code) END,
+      t.tenant_id, t.name, bc.hex_value, tc.hex_value, cfc.hex_value,
+      t.font_pair_code, ac.hex_value,
+      CASE WHEN t.button_style_code IN ('outline', 'outlined') THEN 'Outline' ELSE 'Filled' END,
+      CASE WHEN t.border_style_code = 'double' THEN 'Double Solid Line'
+           WHEN t.border_style_code = 'single' THEN 'Single Solid Line'
+           ELSE 'None' END
+    FROM ref_themes t
+    LEFT JOIN ref_colors bc ON t.tenant_id = bc.tenant_id AND t.button_color_code = bc.code
+    LEFT JOIN ref_colors tc ON t.tenant_id = tc.tenant_id AND t.text_color_code = tc.code
+    LEFT JOIN ref_colors cfc ON t.tenant_id = cfc.tenant_id AND t.card_fill_color_code = cfc.code
+    LEFT JOIN ref_colors ac ON t.tenant_id = ac.tenant_id AND t.accent_color_code = ac.code
+    WHERE t.tenant_id = ? AND (
+      t.button_color_code = ? OR t.text_color_code = ? OR
+      t.accent_color_code = ? OR t.card_fill_color_code = ?
+    )
+    ON CONFLICT(id) DO UPDATE SET
+      name = excluded.name,
+      button_color = excluded.button_color,
+      text_color = excluded.text_color,
+      card_fill = excluded.card_fill,
+      rate_font = excluded.rate_font,
+      accent_color = excluded.accent_color,
+      button_style = excluded.button_style,
+      border_options = excluded.border_options
+    WHERE rate_card_themes.tenant_id = excluded.tenant_id
+  `).bind(tenantId, colorCode, colorCode, colorCode, colorCode);
+}
+
+function buildRateCardThemeSync(db: D1Database, tenantId: string, code: string, legacyThemeId: string) {
+  return db.prepare(`
+    INSERT INTO rate_card_themes (
+      id, tenant_id, name, button_color, text_color, card_fill, rate_font,
+      accent_color, button_style, border_options
+    )
+    SELECT ?, t.tenant_id, t.name, bc.hex_value, tc.hex_value, cfc.hex_value,
+           t.font_pair_code, ac.hex_value,
+           CASE WHEN t.button_style_code IN ('outline', 'outlined') THEN 'Outline' ELSE 'Filled' END,
+           CASE WHEN t.border_style_code = 'double' THEN 'Double Solid Line'
+                WHEN t.border_style_code = 'single' THEN 'Single Solid Line'
+                ELSE 'None' END
+    FROM ref_themes t
+    LEFT JOIN ref_colors bc ON t.tenant_id = bc.tenant_id AND t.button_color_code = bc.code
+    LEFT JOIN ref_colors tc ON t.tenant_id = tc.tenant_id AND t.text_color_code = tc.code
+    LEFT JOIN ref_colors cfc ON t.tenant_id = cfc.tenant_id AND t.card_fill_color_code = cfc.code
+    LEFT JOIN ref_colors ac ON t.tenant_id = ac.tenant_id AND t.accent_color_code = ac.code
+    WHERE t.tenant_id = ? AND t.code = ?
+    ON CONFLICT(id) DO UPDATE SET
+      name = excluded.name,
+      button_color = excluded.button_color,
+      text_color = excluded.text_color,
+      card_fill = excluded.card_fill,
+      rate_font = excluded.rate_font,
+      accent_color = excluded.accent_color,
+      button_style = excluded.button_style,
+      border_options = excluded.border_options
+    WHERE rate_card_themes.tenant_id = excluded.tenant_id
+  `).bind(legacyThemeId, tenantId, code);
 }
 
 // ============================================================================
@@ -293,6 +341,8 @@ export async function getThemesLookups(
   const auth = await authorize(ctx.request, ctx.env, "viewer");
   const tenantId = extractTenant(auth);
   if (tenantId instanceof Response) return tenantId;
+  const featureError = await requireThemesFeatureEnabled(ctx.env, tenantId);
+  if (featureError) return featureError;
 
   const db = getDb(ctx.env);
   if (!db) return json({ error: "D1 not configured" }, 503, "no-store");
@@ -344,6 +394,8 @@ export async function listThemes(
   const auth = await authorize(ctx.request, ctx.env, "viewer");
   const tenantId = extractTenant(auth);
   if (tenantId instanceof Response) return tenantId;
+  const featureError = await requireThemesFeatureEnabled(ctx.env, tenantId);
+  if (featureError) return featureError;
 
   const db = getDb(ctx.env);
   if (!db) return json({ error: "D1 not configured" }, 503, "no-store");
@@ -371,9 +423,14 @@ export async function listThemes(
     LEFT JOIN ref_fonts sf ON fp.tenant_id = sf.tenant_id AND fp.secondary_font_code = sf.code
     WHERE t.tenant_id = ?
     ORDER BY t.name ASC
-  `).bind(tenantId).all();
+  `).bind(tenantId).all<Record<string, unknown>>();
 
-  return json({ tenantId, items: rows.results ?? [], themes: rows.results ?? [] });
+  const items = await Promise.all((rows.results ?? []).map(async (row) => {
+    const code = String(row.code ?? "");
+    const legacyThemeId = await resolveRateCardThemeId(db, tenantId, code);
+    return { ...row, id: legacyThemeId, rate_card_theme_id: legacyThemeId };
+  }));
+  return json({ tenantId, items, themes: items });
 }
 
 export async function createTheme(
@@ -385,6 +442,8 @@ export async function createTheme(
   if (authCheck instanceof Response) return authCheck;
   const tenantId = extractTenant(auth);
   if (tenantId instanceof Response) return tenantId;
+  const featureError = await requireThemesFeatureEnabled(ctx.env, tenantId);
+  if (featureError) return featureError;
 
   let body: Record<string, unknown>;
   try {
@@ -395,14 +454,11 @@ export async function createTheme(
 
   const code = typeof body.code === "string" ? body.code.trim().toLowerCase() : "";
   const name = typeof body.name === "string" ? body.name.trim() : "";
-  if (!code || !name) {
-    return json({ error: "code_and_name_required" }, 400);
-  }
+  if (!code || !name) return json({ error: "code_and_name_required" }, 400);
 
   const buttonColorCode = typeof body.button_color_code === "string" && body.button_color_code.trim() ? body.button_color_code.trim() : null;
   const textColorCode = typeof body.text_color_code === "string" && body.text_color_code.trim() ? body.text_color_code.trim() : null;
   const accentColorCode = typeof body.accent_color_code === "string" && body.accent_color_code.trim() ? body.accent_color_code.trim() : null;
-  // Card fill schema decision: nullable, NULL means no explicit background fill. Never silently copy button_color_code!
   const cardFillColorCode = typeof body.card_fill_color_code === "string" && body.card_fill_color_code.trim() ? body.card_fill_color_code.trim() : null;
   const fontPairCode = typeof body.font_pair_code === "string" && body.font_pair_code.trim() ? body.font_pair_code.trim() : null;
   const buttonStyleCode = typeof body.button_style_code === "string" && body.button_style_code.trim() ? body.button_style_code.trim() : "filled";
@@ -411,25 +467,20 @@ export async function createTheme(
   const db = getDb(ctx.env);
   if (!db) return json({ error: "D1 not configured" }, 503, "no-store");
 
-  // Validate composite foreign keys
-  if (buttonColorCode) {
-    const exists = await db.prepare("SELECT 1 FROM ref_colors WHERE tenant_id = ? AND code = ?").bind(tenantId, buttonColorCode).first();
-    if (!exists) return json({ error: `button_color_code '${buttonColorCode}' not found for tenant` }, 400);
-  }
-  if (textColorCode) {
-    const exists = await db.prepare("SELECT 1 FROM ref_colors WHERE tenant_id = ? AND code = ?").bind(tenantId, textColorCode).first();
-    if (!exists) return json({ error: `text_color_code '${textColorCode}' not found for tenant` }, 400);
-  }
-  if (accentColorCode) {
-    const exists = await db.prepare("SELECT 1 FROM ref_colors WHERE tenant_id = ? AND code = ?").bind(tenantId, accentColorCode).first();
-    if (!exists) return json({ error: `accent_color_code '${accentColorCode}' not found for tenant` }, 400);
-  }
-  if (cardFillColorCode) {
-    const exists = await db.prepare("SELECT 1 FROM ref_colors WHERE tenant_id = ? AND code = ?").bind(tenantId, cardFillColorCode).first();
-    if (!exists) return json({ error: `card_fill_color_code '${cardFillColorCode}' not found for tenant` }, 400);
+  for (const [field, value] of [
+    ["button_color_code", buttonColorCode],
+    ["text_color_code", textColorCode],
+    ["accent_color_code", accentColorCode],
+    ["card_fill_color_code", cardFillColorCode],
+  ] as const) {
+    if (!value) continue;
+    const exists = await db.prepare("SELECT 1 FROM ref_colors WHERE tenant_id = ? AND code = ?")
+      .bind(tenantId, value).first();
+    if (!exists) return json({ error: `${field} '${value}' not found for tenant` }, 400);
   }
   if (fontPairCode) {
-    const exists = await db.prepare("SELECT 1 FROM ref_font_pairs WHERE tenant_id = ? AND code = ?").bind(tenantId, fontPairCode).first();
+    const exists = await db.prepare("SELECT 1 FROM ref_font_pairs WHERE tenant_id = ? AND code = ?")
+      .bind(tenantId, fontPairCode).first();
     if (!exists) return json({ error: `font_pair_code '${fontPairCode}' not found for tenant` }, 400);
   }
   const buttonStyleExists = await db.prepare("SELECT 1 FROM sys_button_styles WHERE code = ?").bind(buttonStyleCode).first();
@@ -438,26 +489,26 @@ export async function createTheme(
   if (!borderStyleExists) return json({ error: `border_style_code '${borderStyleCode}' is invalid` }, 400);
 
   try {
-    await db.prepare(`
-      INSERT INTO ref_themes (
-        tenant_id, code, name, button_color_code, text_color_code, accent_color_code,
-        card_fill_color_code, font_pair_code, button_style_code, border_style_code,
-        is_system_owned, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, datetime('now'))
-    `).bind(
-      tenantId, code, name, buttonColorCode, textColorCode, accentColorCode,
-      cardFillColorCode, fontPairCode, buttonStyleCode, borderStyleCode
-    ).run();
-
-    await syncThemeToRateCardThemes(
-      db, tenantId, code, name,
-      buttonColorCode, textColorCode, accentColorCode, cardFillColorCode,
-      buttonStyleCode, borderStyleCode
-    );
+    const legacyThemeId = await resolveRateCardThemeId(db, tenantId, code);
+    await db.batch([
+      db.prepare(`
+        INSERT INTO ref_themes (
+          tenant_id, code, name, button_color_code, text_color_code, accent_color_code,
+          card_fill_color_code, font_pair_code, button_style_code, border_style_code,
+          is_system_owned, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, datetime('now'))
+      `).bind(
+        tenantId, code, name, buttonColorCode, textColorCode, accentColorCode,
+        cardFillColorCode, fontPairCode, buttonStyleCode, borderStyleCode,
+      ),
+      buildRateCardThemeSync(db, tenantId, code, legacyThemeId),
+    ]);
 
     return json({
       success: true,
       theme: {
+        id: legacyThemeId,
+        rate_card_theme_id: legacyThemeId,
         tenant_id: tenantId,
         code,
         name,
@@ -475,7 +526,7 @@ export async function createTheme(
     if (message.includes("UNIQUE") || message.includes("PRIMARY KEY")) {
       return json({ error: `Theme with code '${code}' already exists` }, 409);
     }
-    return json({ error: message }, 500);
+    return json({ error: "theme_create_failed", message }, 500);
   }
 }
 
@@ -489,6 +540,8 @@ export async function updateTheme(
   if (authCheck instanceof Response) return authCheck;
   const tenantId = extractTenant(auth);
   if (tenantId instanceof Response) return tenantId;
+  const featureError = await requireThemesFeatureEnabled(ctx.env, tenantId);
+  if (featureError) return featureError;
 
   let body: Record<string, unknown>;
   try {
@@ -496,7 +549,6 @@ export async function updateTheme(
   } catch {
     return json({ error: "invalid_json_body" }, 400);
   }
-
   if (body.name !== undefined && (typeof body.name !== "string" || !body.name.trim())) {
     return json({ error: "name_cannot_be_empty" }, 400);
   }
@@ -505,7 +557,6 @@ export async function updateTheme(
   const buttonColorCode = body.button_color_code === null ? null : (typeof body.button_color_code === "string" && body.button_color_code.trim() ? body.button_color_code.trim() : undefined);
   const textColorCode = body.text_color_code === null ? null : (typeof body.text_color_code === "string" && body.text_color_code.trim() ? body.text_color_code.trim() : undefined);
   const accentColorCode = body.accent_color_code === null ? null : (typeof body.accent_color_code === "string" && body.accent_color_code.trim() ? body.accent_color_code.trim() : undefined);
-  // Nullable card fill schema
   const cardFillColorCode = body.card_fill_color_code === null ? null : (typeof body.card_fill_color_code === "string" && body.card_fill_color_code.trim() ? body.card_fill_color_code.trim() : undefined);
   const fontPairCode = body.font_pair_code === null ? null : (typeof body.font_pair_code === "string" && body.font_pair_code.trim() ? body.font_pair_code.trim() : undefined);
   const buttonStyleCode = typeof body.button_style_code === "string" && body.button_style_code.trim() ? body.button_style_code.trim() : undefined;
@@ -513,29 +564,24 @@ export async function updateTheme(
 
   const db = getDb(ctx.env);
   if (!db) return json({ error: "D1 not configured" }, 503, "no-store");
-
-  const existing = await db.prepare("SELECT * FROM ref_themes WHERE tenant_id = ? AND code = ?").bind(tenantId, code).first<Record<string, unknown>>();
+  const existing = await db.prepare("SELECT 1 FROM ref_themes WHERE tenant_id = ? AND code = ?")
+    .bind(tenantId, code).first();
   if (!existing) return json({ error: "theme_not_found" }, 404);
 
-  // Validate FKs if updated
-  if (buttonColorCode) {
-    const exists = await db.prepare("SELECT 1 FROM ref_colors WHERE tenant_id = ? AND code = ?").bind(tenantId, buttonColorCode).first();
-    if (!exists) return json({ error: `button_color_code '${buttonColorCode}' not found` }, 400);
-  }
-  if (textColorCode) {
-    const exists = await db.prepare("SELECT 1 FROM ref_colors WHERE tenant_id = ? AND code = ?").bind(tenantId, textColorCode).first();
-    if (!exists) return json({ error: `text_color_code '${textColorCode}' not found` }, 400);
-  }
-  if (accentColorCode) {
-    const exists = await db.prepare("SELECT 1 FROM ref_colors WHERE tenant_id = ? AND code = ?").bind(tenantId, accentColorCode).first();
-    if (!exists) return json({ error: `accent_color_code '${accentColorCode}' not found` }, 400);
-  }
-  if (cardFillColorCode) {
-    const exists = await db.prepare("SELECT 1 FROM ref_colors WHERE tenant_id = ? AND code = ?").bind(tenantId, cardFillColorCode).first();
-    if (!exists) return json({ error: `card_fill_color_code '${cardFillColorCode}' not found` }, 400);
+  for (const [field, value] of [
+    ["button_color_code", buttonColorCode],
+    ["text_color_code", textColorCode],
+    ["accent_color_code", accentColorCode],
+    ["card_fill_color_code", cardFillColorCode],
+  ] as const) {
+    if (value === undefined || value === null) continue;
+    const exists = await db.prepare("SELECT 1 FROM ref_colors WHERE tenant_id = ? AND code = ?")
+      .bind(tenantId, value).first();
+    if (!exists) return json({ error: `${field} '${value}' not found` }, 400);
   }
   if (fontPairCode) {
-    const exists = await db.prepare("SELECT 1 FROM ref_font_pairs WHERE tenant_id = ? AND code = ?").bind(tenantId, fontPairCode).first();
+    const exists = await db.prepare("SELECT 1 FROM ref_font_pairs WHERE tenant_id = ? AND code = ?")
+      .bind(tenantId, fontPairCode).first();
     if (!exists) return json({ error: `font_pair_code '${fontPairCode}' not found` }, 400);
   }
   if (buttonStyleCode) {
@@ -547,52 +593,40 @@ export async function updateTheme(
     if (!exists) return json({ error: `border_style_code '${borderStyleCode}' is invalid` }, 400);
   }
 
-  const newName = name ?? (existing.name as string);
-  const newButtonColor = buttonColorCode !== undefined ? buttonColorCode : (existing.button_color_code as string | null);
-  const newTextColor = textColorCode !== undefined ? textColorCode : (existing.text_color_code as string | null);
-  const newAccentColor = accentColorCode !== undefined ? accentColorCode : (existing.accent_color_code as string | null);
-  const newCardFillColor = cardFillColorCode !== undefined ? cardFillColorCode : (existing.card_fill_color_code as string | null);
-  const newFontPair = fontPairCode !== undefined ? fontPairCode : (existing.font_pair_code as string | null);
-  const newButtonStyle = buttonStyleCode ?? (existing.button_style_code as string);
-  const newBorderStyle = borderStyleCode ?? (existing.border_style_code as string);
+  const assignments: string[] = [];
+  const values: unknown[] = [];
+  const add = (column: string, value: unknown) => { assignments.push(`${column} = ?`); values.push(value); };
+  if (name !== undefined) add("name", name);
+  if (buttonColorCode !== undefined) add("button_color_code", buttonColorCode);
+  if (textColorCode !== undefined) add("text_color_code", textColorCode);
+  if (accentColorCode !== undefined) add("accent_color_code", accentColorCode);
+  if (cardFillColorCode !== undefined) add("card_fill_color_code", cardFillColorCode);
+  if (fontPairCode !== undefined) add("font_pair_code", fontPairCode);
+  if (buttonStyleCode !== undefined) add("button_style_code", buttonStyleCode);
+  if (borderStyleCode !== undefined) add("border_style_code", borderStyleCode);
+  assignments.push("updated_at = datetime('now')");
+  values.push(tenantId, code);
 
-  await db.prepare(`
-    UPDATE ref_themes
-    SET name = ?,
-        button_color_code = ?,
-        text_color_code = ?,
-        accent_color_code = ?,
-        card_fill_color_code = ?,
-        font_pair_code = ?,
-        button_style_code = ?,
-        border_style_code = ?,
-        updated_at = datetime('now')
-    WHERE tenant_id = ? AND code = ?
-  `).bind(
-    newName, newButtonColor, newTextColor, newAccentColor, newCardFillColor,
-    newFontPair, newButtonStyle, newBorderStyle, tenantId, code
-  ).run();
+  const legacyThemeId = await resolveRateCardThemeId(db, tenantId, code);
+  try {
+    await db.batch([
+      db.prepare(`UPDATE ref_themes SET ${assignments.join(", ")} WHERE tenant_id = ? AND code = ?`).bind(...values),
+      buildRateCardThemeSync(db, tenantId, code, legacyThemeId),
+    ]);
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : String(err);
+    return json({ error: "theme_update_failed", message }, 500);
+  }
 
-  await syncThemeToRateCardThemes(
-    db, tenantId, code, newName,
-    newButtonColor, newTextColor, newAccentColor, newCardFillColor,
-    newButtonStyle, newBorderStyle
-  );
-
+  const updated = await db.prepare(`
+    SELECT name, button_color_code, text_color_code, accent_color_code, card_fill_color_code,
+           font_pair_code, button_style_code, border_style_code
+    FROM ref_themes WHERE tenant_id = ? AND code = ?
+  `).bind(tenantId, code).first<Record<string, unknown>>();
+  if (!updated) return json({ error: "theme_not_found" }, 404);
   return json({
     success: true,
-    theme: {
-      tenant_id: tenantId,
-      code,
-      name: newName,
-      button_color_code: newButtonColor,
-      text_color_code: newTextColor,
-      accent_color_code: newAccentColor,
-      card_fill_color_code: newCardFillColor,
-      font_pair_code: newFontPair,
-      button_style_code: newButtonStyle,
-      border_style_code: newBorderStyle,
-    },
+    theme: { id: legacyThemeId, rate_card_theme_id: legacyThemeId, tenant_id: tenantId, code, ...updated },
   });
 }
 
@@ -606,29 +640,45 @@ export async function deleteTheme(
   if (authCheck instanceof Response) return authCheck;
   const tenantId = extractTenant(auth);
   if (tenantId instanceof Response) return tenantId;
+  const featureError = await requireThemesFeatureEnabled(ctx.env, tenantId);
+  if (featureError) return featureError;
 
   const db = getDb(ctx.env);
   if (!db) return json({ error: "D1 not configured" }, 503, "no-store");
-  const existing = await db.prepare("SELECT * FROM ref_themes WHERE tenant_id = ? AND code = ?").bind(tenantId, code).first<{ is_system_owned: number }>();
+  const existing = await db.prepare("SELECT is_system_owned FROM ref_themes WHERE tenant_id = ? AND code = ?")
+    .bind(tenantId, code).first<{ is_system_owned: number }>();
   if (!existing) return json({ error: "theme_not_found" }, 404);
-  if (existing.is_system_owned === 1) {
-    return json({ error: "cannot_delete_system_theme" }, 403);
+  if (existing.is_system_owned === 1) return json({ error: "cannot_delete_system_theme" }, 403);
+
+  const legacyThemeId = await resolveRateCardThemeId(db, tenantId, code);
+  const rateCardReference = await db.prepare(`
+    SELECT 1 FROM rate_card_configuration
+    WHERE tenant_id = ? AND theme_id = ? LIMIT 1
+  `).bind(tenantId, legacyThemeId).first();
+  if (rateCardReference) return json({ error: "theme_in_use_by_rate_cards" }, 409);
+
+  const editorialLinksTable = await db.prepare(
+    "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'editorial_entity_links'",
+  ).first();
+  if (editorialLinksTable) {
+    const editorialReference = await db.prepare(`
+      SELECT 1 FROM editorial_entity_links
+      WHERE tenant_id = ? AND rate_theme_id = ? LIMIT 1
+    `).bind(tenantId, legacyThemeId).first();
+    if (editorialReference) return json({ error: "theme_in_use_by_editorial_content" }, 409);
   }
 
-  // Check references in rate_cards if table exists
-  const refCount = await db.prepare(`
-    SELECT COUNT(*) as count FROM sqlite_master WHERE type='table' AND name='rate_cards'
-  `).first<{ count: number }>();
-  if (refCount && refCount.count > 0) {
-    const used = await db.prepare("SELECT 1 FROM rate_cards WHERE tenant_id = ? AND theme_id = ?").bind(tenantId, code).first();
-    if (used) return json({ error: "theme_in_use_by_rate_cards" }, 409);
-  }
-
-  await db.prepare("DELETE FROM ref_themes WHERE tenant_id = ? AND code = ?").bind(tenantId, code).run();
   try {
-    await db.prepare("DELETE FROM rate_card_themes WHERE tenant_id = ? AND id = ?").bind(tenantId, code).run();
-  } catch {
-    // Ignore if table does not exist
+    await db.batch([
+      db.prepare("DELETE FROM ref_themes WHERE tenant_id = ? AND code = ?").bind(tenantId, code),
+      db.prepare("DELETE FROM rate_card_themes WHERE tenant_id = ? AND id = ?").bind(tenantId, legacyThemeId),
+    ]);
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : String(err);
+    if (/FOREIGN KEY constraint failed/i.test(message)) {
+      return json({ error: "theme_in_use", message }, 409);
+    }
+    return json({ error: "theme_delete_failed", message }, 500);
   }
   return json({ success: true, code });
 }
@@ -644,6 +694,8 @@ export async function listColors(
   const auth = await authorize(ctx.request, ctx.env, "viewer");
   const tenantId = extractTenant(auth);
   if (tenantId instanceof Response) return tenantId;
+  const featureError = await requireThemesFeatureEnabled(ctx.env, tenantId);
+  if (featureError) return featureError;
 
   const db = getDb(ctx.env);
   if (!db) return json({ error: "D1 not configured" }, 503, "no-store");
@@ -666,6 +718,8 @@ export async function createColor(
   if (authCheck instanceof Response) return authCheck;
   const tenantId = extractTenant(auth);
   if (tenantId instanceof Response) return tenantId;
+  const featureError = await requireThemesFeatureEnabled(ctx.env, tenantId);
+  if (featureError) return featureError;
 
   let body: Record<string, unknown>;
   try {
@@ -723,6 +777,8 @@ export async function updateColor(
   if (authCheck instanceof Response) return authCheck;
   const tenantId = extractTenant(auth);
   if (tenantId instanceof Response) return tenantId;
+  const featureError = await requireThemesFeatureEnabled(ctx.env, tenantId);
+  if (featureError) return featureError;
 
   let body: Record<string, unknown>;
   try {
@@ -730,40 +786,50 @@ export async function updateColor(
   } catch {
     return json({ error: "invalid_json_body" }, 400);
   }
-
   if (body.name !== undefined && (typeof body.name !== "string" || !body.name.trim())) {
     return json({ error: "name_cannot_be_empty" }, 400);
   }
 
   const db = getDb(ctx.env);
   if (!db) return json({ error: "D1 not configured" }, 503, "no-store");
-  const existing = await db.prepare("SELECT * FROM ref_colors WHERE tenant_id = ? AND code = ?").bind(tenantId, code).first<Record<string, unknown>>();
+  const existing = await db.prepare("SELECT 1 FROM ref_colors WHERE tenant_id = ? AND code = ?")
+    .bind(tenantId, code).first();
   if (!existing) return json({ error: "color_not_found" }, 404);
 
-  const name = typeof body.name === "string" ? body.name.trim() : (existing.name as string);
-  let hexValue = existing.hex_value as string;
+  const assignments: string[] = [];
+  const values: unknown[] = [];
+  const add = (column: string, value: unknown) => { assignments.push(`${column} = ?`); values.push(value); };
+  if (body.name !== undefined) add("name", (body.name as string).trim());
   if (body.hex_value !== undefined) {
     try {
-      hexValue = enforceUppercaseHex(body.hex_value, "hex_value");
+      add("hex_value", enforceUppercaseHex(body.hex_value, "hex_value"));
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : String(err);
       return json({ error: message }, 400);
     }
   }
-  const active = body.active !== undefined ? (body.active === 0 ? 0 : 1) : (existing.active as number);
-  const sortOrder = typeof body.sort_order === "number" ? body.sort_order : (existing.sort_order as number);
+  if (body.active !== undefined) add("active", body.active === 0 ? 0 : 1);
+  if (typeof body.sort_order === "number") add("sort_order", body.sort_order);
+  if (assignments.length === 0) {
+    const unchanged = await db.prepare(`
+      SELECT tenant_id, code, name, hex_value, active, sort_order
+      FROM ref_colors WHERE tenant_id = ? AND code = ?
+    `).bind(tenantId, code).first();
+    return json({ success: true, color: unchanged });
+  }
+  assignments.push("updated_at = datetime('now')");
+  values.push(tenantId, code);
 
   try {
-    await db.prepare(`
-      UPDATE ref_colors
-      SET name = ?, hex_value = ?, active = ?, sort_order = ?, updated_at = datetime('now')
-      WHERE tenant_id = ? AND code = ?
-    `).bind(name, hexValue, active, sortOrder, tenantId, code).run();
-
-    return json({
-      success: true,
-      color: { tenant_id: tenantId, code, name, hex_value: hexValue, active, sort_order: sortOrder },
-    });
+    await db.batch([
+      db.prepare(`UPDATE ref_colors SET ${assignments.join(", ")} WHERE tenant_id = ? AND code = ?`).bind(...values),
+      buildRateCardThemesSyncForColor(db, tenantId, code),
+    ]);
+    const updated = await db.prepare(`
+      SELECT tenant_id, code, name, hex_value, active, sort_order
+      FROM ref_colors WHERE tenant_id = ? AND code = ?
+    `).bind(tenantId, code).first();
+    return json({ success: true, color: updated });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : String(err);
     return json({ error: message }, 500);
@@ -781,6 +847,8 @@ export async function listFonts(
   const auth = await authorize(ctx.request, ctx.env, "viewer");
   const tenantId = extractTenant(auth);
   if (tenantId instanceof Response) return tenantId;
+  const featureError = await requireThemesFeatureEnabled(ctx.env, tenantId);
+  if (featureError) return featureError;
 
   const db = getDb(ctx.env);
   if (!db) return json({ error: "D1 not configured" }, 503, "no-store");
@@ -806,6 +874,8 @@ export async function createFont(
   if (authCheck instanceof Response) return authCheck;
   const tenantId = extractTenant(auth);
   if (tenantId instanceof Response) return tenantId;
+  const featureError = await requireThemesFeatureEnabled(ctx.env, tenantId);
+  if (featureError) return featureError;
 
   let body: Record<string, unknown>;
   try {
@@ -889,6 +959,8 @@ export async function listFontPairs(
   const auth = await authorize(ctx.request, ctx.env, "viewer");
   const tenantId = extractTenant(auth);
   if (tenantId instanceof Response) return tenantId;
+  const featureError = await requireThemesFeatureEnabled(ctx.env, tenantId);
+  if (featureError) return featureError;
 
   const db = getDb(ctx.env);
   if (!db) return json({ error: "D1 not configured" }, 503, "no-store");
@@ -915,6 +987,8 @@ export async function createFontPair(
   if (authCheck instanceof Response) return authCheck;
   const tenantId = extractTenant(auth);
   if (tenantId instanceof Response) return tenantId;
+  const featureError = await requireThemesFeatureEnabled(ctx.env, tenantId);
+  if (featureError) return featureError;
 
   let body: Record<string, unknown>;
   try {
@@ -972,6 +1046,55 @@ export async function createFontPair(
 // Font Upload Endpoint
 // ============================================================================
 
+const MAX_FONT_UPLOAD_BYTES = 5 * 1024 * 1024;
+const MAX_MULTIPART_REQUEST_BYTES = MAX_FONT_UPLOAD_BYTES + 128 * 1024;
+const MAX_JSON_BASE64_CHARS = Math.ceil(MAX_FONT_UPLOAD_BYTES / 3) * 4;
+const MAX_JSON_REQUEST_BYTES = MAX_JSON_BASE64_CHARS + 8 * 1024;
+
+class RequestBodyTooLargeError extends Error {
+  constructor() {
+    super("Font upload request exceeds the permitted request-body size.");
+    this.name = "RequestBodyTooLargeError";
+  }
+}
+
+async function readBoundedRequestBody(request: Request, maxBytes: number): Promise<Uint8Array> {
+  const declaredLength = request.headers.get("content-length");
+  if (declaredLength !== null) {
+    if (!/^\d+$/.test(declaredLength) || !Number.isSafeInteger(Number(declaredLength))) {
+      throw new RequestBodyTooLargeError();
+    }
+    if (Number(declaredLength) > maxBytes) throw new RequestBodyTooLargeError();
+  }
+
+  if (!request.body) return new Uint8Array();
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel().catch(() => undefined);
+        throw new RequestBodyTooLargeError();
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return bytes;
+}
+
 export async function uploadFont(
   ctx: ThemesAdminCtx,
   authorize: ThemesAdminAuthorize = authorizeScopedRequest,
@@ -981,73 +1104,96 @@ export async function uploadFont(
   if (authCheck instanceof Response) return authCheck;
   const tenantId = extractTenant(auth);
   if (tenantId instanceof Response) return tenantId;
+  const featureError = await requireThemesFeatureEnabled(ctx.env, tenantId);
+  if (featureError) return featureError;
 
-  // Fail closed if storage bucket is not configured
   const rawEnv = ctx.env as unknown as Record<string, unknown>;
   const storageBucket = rawEnv.BUCKET || rawEnv.MEDIA_BUCKET;
   if (!storageBucket || typeof (storageBucket as { put: Function }).put !== "function") {
     return json({ error: "storage_binding_unavailable", message: "Storage bucket binding is not configured" }, 503);
   }
 
-  // Handle either multipart form data or json base64
-  const contentType = ctx.request.headers.get("content-type") || "";
+  const contentType = (ctx.request.headers.get("content-type") || "").toLowerCase();
+  const isMultipart = contentType.includes("multipart/form-data");
+  let requestBytes: Uint8Array;
+  try {
+    requestBytes = await readBoundedRequestBody(
+      ctx.request,
+      isMultipart ? MAX_MULTIPART_REQUEST_BYTES : MAX_JSON_REQUEST_BYTES,
+    );
+  } catch (err: unknown) {
+    if (err instanceof RequestBodyTooLargeError) {
+      return json({ error: "file_size_exceeds_limit", message: "Font upload request exceeds the 5MB file limit." }, 413);
+    }
+    return json({ error: "failed_to_read_upload_body" }, 400);
+  }
+
+  const parseHeaders = new Headers(ctx.request.headers);
+  parseHeaders.delete("content-length");
+  const parseRequest = new Request(ctx.request.url, {
+    method: "POST",
+    headers: parseHeaders,
+    body: requestBytes,
+  });
 
   let rawFileName = "";
   let fileBytes: Uint8Array | null = null;
-
-  if (contentType.includes("multipart/form-data")) {
+  if (isMultipart) {
     try {
-      const formData = await ctx.request.formData();
+      const formData = await parseRequest.formData();
       const file = formData.get("file");
-      if (!file || typeof file === "string") {
-        return json({ error: "no_file_uploaded" }, 400);
+      if (!file || typeof file === "string") return json({ error: "no_file_uploaded" }, 400);
+      if (file.size > MAX_FONT_UPLOAD_BYTES) {
+        return json({ error: "file_size_exceeds_limit", message: "Font file size exceeds 5MB limit." }, 413);
       }
       rawFileName = file.name;
-      const arrayBuffer = await file.arrayBuffer();
-      fileBytes = new Uint8Array(arrayBuffer);
-    } catch {
+      fileBytes = new Uint8Array(await file.arrayBuffer());
+    } catch (err: unknown) {
+      if (err instanceof RequestBodyTooLargeError) {
+        return json({ error: "file_size_exceeds_limit" }, 413);
+      }
       return json({ error: "failed_to_parse_multipart_form" }, 400);
     }
   } else {
     try {
-      const body = (await ctx.request.json()) as Record<string, unknown>;
+      const body = (await parseRequest.json()) as Record<string, unknown>;
       rawFileName = typeof body.filename === "string" ? body.filename : "";
       if (typeof body.data === "string") {
-        const binary = atob(body.data);
-        fileBytes = new Uint8Array(binary.length);
-        for (let i = 0; i < binary.length; i++) {
-          fileBytes[i] = binary.charCodeAt(i);
+        const base64 = body.data;
+        if (base64.length > MAX_JSON_BASE64_CHARS) {
+          return json({ error: "file_size_exceeds_limit", message: "Font file size exceeds 5MB limit." }, 413);
         }
+        const padding = base64.endsWith("==") ? 2 : base64.endsWith("=") ? 1 : 0;
+        const decodedSize = Math.floor(base64.length * 3 / 4) - padding;
+        if (decodedSize > MAX_FONT_UPLOAD_BYTES) {
+          return json({ error: "file_size_exceeds_limit", message: "Font file size exceeds 5MB limit." }, 413);
+        }
+        const binary = atob(base64);
+        fileBytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) fileBytes[i] = binary.charCodeAt(i);
       }
     } catch {
       return json({ error: "failed_to_parse_json_payload" }, 400);
     }
   }
 
-  if (!rawFileName) {
-    return json({ error: "filename_required" }, 400);
-  }
-
+  if (!rawFileName) return json({ error: "filename_required" }, 400);
   if (!fileBytes || fileBytes.byteLength === 0) {
     return json({ error: "empty_file", message: "Uploaded font file cannot be empty." }, 400);
   }
-
   const fileSize = fileBytes.byteLength;
-  if (fileSize > 5 * 1024 * 1024) {
-    return json({ error: "file_size_exceeds_limit", message: "Font file size exceeds 5MB limit." }, 400);
+  if (fileSize > MAX_FONT_UPLOAD_BYTES) {
+    return json({ error: "file_size_exceeds_limit", message: "Font file size exceeds 5MB limit." }, 413);
   }
 
-  // Sanitize filename to prevent directory traversal
   const baseName = rawFileName.split(/[/\\]/).pop() || "";
   const cleanedName = baseName.replace(/[^a-zA-Z0-9_\-\.]/g, "_").toLowerCase();
-
   const extMatch = cleanedName.match(/\.([a-zA-Z0-9]+)$/);
   const ext = extMatch ? extMatch[1].toLowerCase() : "";
   if (!ALLOWED_FONT_EXTENSIONS.includes(`.${ext}` as (typeof ALLOWED_FONT_EXTENSIONS)[number])) {
     return json({ error: `Invalid font extension. Allowed extensions are: ${ALLOWED_FONT_EXTENSIONS.join(", ")}` }, 400);
   }
 
-  // Verify magic bytes content signature
   const contentCheck = validateFontContent(fileBytes, ext);
   if (!contentCheck.isValid) {
     return json({
@@ -1056,35 +1202,19 @@ export async function uploadFont(
     }, 400);
   }
 
-  // Generate server-owned unique tenant-scoped key: fonts/{tenant_id}/{file_id}.{ext}
   const fileId = crypto.randomUUID();
   const tenantScopedKey = `fonts/${tenantId}/${fileId}.${ext}`;
-
-  const mimeType = ext === "woff2"
-    ? "font/woff2"
-    : ext === "woff"
-    ? "font/woff"
-    : ext === "ttf"
-    ? "font/ttf"
-    : "font/otf";
-
+  const mimeType = ext === "woff2" ? "font/woff2" : ext === "woff" ? "font/woff" : ext === "ttf" ? "font/ttf" : "font/otf";
   try {
     await (storageBucket as { put: Function }).put(tenantScopedKey, fileBytes, {
-      httpMetadata: {
-        contentType: mimeType,
-      },
+      httpMetadata: { contentType: mimeType },
     });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : "Failed to write font file to storage";
     return json({ error: "storage_write_failed", message }, 500);
   }
 
-  return json({
-    success: true,
-    file_path: tenantScopedKey,
-    filename: cleanedName,
-    size: fileSize,
-  }, 201);
+  return json({ success: true, file_path: tenantScopedKey, filename: cleanedName, size: fileSize }, 201);
 }
 
 export async function getFontFile(
@@ -1094,6 +1224,8 @@ export async function getFontFile(
   const auth = await authorize(ctx.request, ctx.env, "viewer");
   const tenantId = extractTenant(auth);
   if (tenantId instanceof Response) return tenantId;
+  const featureError = await requireThemesFeatureEnabled(ctx.env, tenantId);
+  if (featureError) return featureError;
 
   const url = new URL(ctx.request.url);
   const filePath = url.searchParams.get("path") || "";

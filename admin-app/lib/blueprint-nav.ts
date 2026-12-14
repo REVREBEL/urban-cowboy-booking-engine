@@ -384,7 +384,7 @@ export const BLUEPRINT_PAGES: readonly BlueprintPage[] = [
     path: "/themes",
     group: "Content Studio",
     subgroup: "Design + Layout",
-    classification: "full-stack",
+    classification: "editable",
     repoRoute: "/themes",
     issue: "COW-156",
     iconName: "Layers",
