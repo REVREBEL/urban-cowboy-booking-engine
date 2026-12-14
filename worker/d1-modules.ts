@@ -1,15 +1,18 @@
 import type { Env } from "./mews/_lib.ts";
-import { getDb } from "./d1.ts";
+import { getDb, listScopedAddOns, listScopedExtraAssignments, listScopedUpgrades } from "./d1.ts";
 import { authorizeScopedRequest, verifyLocationAuthorized, requestedProperty } from "./auth.ts";
 
 type Ctx = { request: Request; env: Env };
 
-const TABLES: Record<string, string> = {
-  events: "events",
-  "add-ons": "extras",
-  offers: "rates",
-  upgrades: "upgrades",
-};
+const JSON_HEADERS = { "Content-Type": "application/json", "Cache-Control": "no-store" };
+
+function toCamelRow(row: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(row)) {
+    out[key.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase())] = value;
+  }
+  return out;
+}
 
 function makeList(table: string) {
   return async (ctx: Ctx): Promise<Response> => {
@@ -20,19 +23,52 @@ function makeList(table: string) {
     if (!db) {
       return new Response(JSON.stringify({ error: "D1 not configured" }), {
         status: 503,
-        headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
+        headers: JSON_HEADERS,
       });
     }
 
-    const url = new URL(ctx.request.url);
     const tenantId = principal.tenantId;
     const locationId = requestedProperty(ctx.request);
     if (locationId instanceof Response) return locationId;
     const isLocationScoped = Boolean(locationId && locationId !== "all");
+    const scope = { tenantId, ...(isLocationScoped ? { locationId } : {}) };
 
     // Enforce property authorization: fail-closed for restricted principals
     const propertyDenial = await verifyLocationAuthorized(principal, locationId, db);
     if (propertyDenial) return propertyDenial;
+
+    // COW-158: one scoped read path for extras and upgrades. Extras carry the
+    // full merchandising row plus their property assignments; upgrades carry
+    // the canonical row. Ordering is deterministic (merchandising order, then
+    // identity), never created_at.
+    if (table === "extras") {
+      // Use tenant-wide assignments so locationIds reflect all property assignments
+      const scopeForAssignments = { tenantId: scope.tenantId };
+      const [rows, assignments] = await Promise.all([
+        listScopedAddOns(db, scope),
+        listScopedExtraAssignments(db, scopeForAssignments),
+      ]);
+      const byExtra = new Map<string, string[]>();
+      for (const assignment of assignments) {
+        const list = byExtra.get(assignment.extraId) ?? [];
+        list.push(assignment.locationId);
+        byExtra.set(assignment.extraId, list);
+      }
+      return new Response(
+        JSON.stringify({
+          items: rows.map((row) => ({ ...row, locationIds: byExtra.get(row.id) ?? [] })),
+        }),
+        { status: 200, headers: JSON_HEADERS },
+      );
+    }
+
+    if (table === "upgrades") {
+      const rows = await listScopedUpgrades(db, scope);
+      return new Response(JSON.stringify({ items: rows }), {
+        status: 200,
+        headers: JSON_HEADERS,
+      });
+    }
 
     let stmt;
     if (table === "events") {
@@ -47,23 +83,8 @@ function makeList(table: string) {
           .prepare("SELECT * FROM events WHERE tenant_id = ?1 AND display_flag = 1 AND (location_id IS NULL OR EXISTS (SELECT 1 FROM locations l WHERE l.id=events.location_id AND l.tenant_id=events.tenant_id)) ORDER BY created_at DESC")
           .bind(tenantId);
       }
-    } else if (table === "extras") {
-      if (isLocationScoped) {
-        stmt = db
-          .prepare(
-            `SELECT e.* FROM extras e WHERE e.tenant_id = ?1 AND e.status = 'published'
-             AND (NOT EXISTS (SELECT 1 FROM location_extras le WHERE le.tenant_id = e.tenant_id AND le.extra_id = e.id)
-                  OR EXISTS (SELECT 1 FROM location_extras le WHERE le.tenant_id = e.tenant_id AND le.extra_id = e.id AND le.location_id = ?2))
-             ORDER BY e.created_at DESC`,
-          )
-          .bind(tenantId, locationId);
-      } else {
-        stmt = db
-          .prepare("SELECT * FROM extras WHERE tenant_id = ?1 AND status = 'published' ORDER BY created_at DESC")
-          .bind(tenantId);
-      }
     } else {
-      // rates or upgrades
+      // rates
       if (isLocationScoped) {
         stmt = db
           .prepare(
@@ -78,18 +99,8 @@ function makeList(table: string) {
     }
 
     const result = await stmt.all();
-    const items = (result.results ?? []).map((r: any) => {
-      const out: any = {};
-      for (const [k, v] of Object.entries(r)) {
-        const camel = k.replace(/_([a-z])/g, (_, c) => c.toUpperCase());
-        out[camel] = v;
-      }
-      return out;
-    });
-    return new Response(JSON.stringify({ items }), {
-      status: 200,
-      headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
-    });
+    const items = (result.results ?? []).map((row: Record<string, unknown>) => toCamelRow(row));
+    return new Response(JSON.stringify({ items }), { status: 200, headers: JSON_HEADERS });
   };
 }
 

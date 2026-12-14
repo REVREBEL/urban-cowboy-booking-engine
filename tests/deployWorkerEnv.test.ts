@@ -183,3 +183,52 @@ test("deployment renderer refuses a D1 cutover under the baseline guard", () => 
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test("staging renderer binds the dedicated Worker, D1 database and KV cache without production schedules", () => {
+  const root = mkdtempSync(join(tmpdir(), "urban-cowboy-staging-render-"));
+  try {
+    mkdirSync(join(root, "scripts"));
+    cpSync(join(repo, "wrangler.staging.toml"), join(root, "wrangler.staging.toml"));
+    cpSync(join(repo, "scripts", "deploy-worker.mjs"), join(root, "scripts", "deploy-worker.mjs"));
+    writeFileSync(join(root, "package.json"), '{"type":"module"}\n');
+    writeFileSync(join(root, ".env"), baselineEnvLines.join("\n") + "\n", { mode: 0o600 });
+
+    const result = spawnSync(process.execPath, [
+      join(root, "scripts", "deploy-worker.mjs"),
+      "--config", "wrangler.staging.toml",
+      "--render-only",
+    ], { cwd: root, encoding: "utf8", env: { PATH: process.env.PATH } });
+    assert.equal(result.status, 0, result.stderr);
+    const rendered = readFileSync(join(root, ".wrangler.staging.generated.toml"), "utf8");
+    assert.match(rendered, /^name = "book-staging-urbancowboy"$/m);
+    assert.match(rendered, /^pattern = "book-staging\.urbancowboy\.revrebel\.io"$/m);
+    assert.match(rendered, /^database_name = "urban-cowboy-content-staging"$/m);
+    assert.match(rendered, /^database_id = "201fa7ba-a04e-414d-95f6-67a18a1e599e"$/m);
+    assert.match(rendered, /^id = "c94ac8389aa84282991859c8935e0df8"$/m);
+    assert.doesNotMatch(rendered, /book\.urbancowboy\.revrebel\.io|book-catskills\.urbancowboy\.revrebel\.io/);
+    assert.doesNotMatch(rendered, /^\[triggers\]|^crons\s*=/m);
+    assert.doesNotMatch(rendered, /0d09ca5a-74fe-4e83-a058-b8aa5fb21562|3bfe21477c2640289fb9af878b965706|__ENV_/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("staging deployment refuses to reuse the production environment file", () => {
+  const root = mkdtempSync(join(tmpdir(), "urban-cowboy-staging-env-guard-"));
+  try {
+    mkdirSync(join(root, "scripts"));
+    cpSync(join(repo, "wrangler.staging.toml"), join(root, "wrangler.staging.toml"));
+    cpSync(join(repo, "scripts", "deploy-worker.mjs"), join(root, "scripts", "deploy-worker.mjs"));
+    writeFileSync(join(root, "package.json"), '{"type":"module"}\n');
+    writeFileSync(join(root, ".env"), baselineEnvLines.join("\n") + "\n", { mode: 0o600 });
+
+    const result = spawnSync(process.execPath, [
+      join(root, "scripts", "deploy-worker.mjs"),
+      "--config", "wrangler.staging.toml",
+    ], { cwd: root, encoding: "utf8", env: { PATH: process.env.PATH } });
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /Staging deployment requires a separate \.env\.staging file/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});

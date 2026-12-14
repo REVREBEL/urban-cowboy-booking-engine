@@ -10,15 +10,18 @@
  *   pnpm run d1:migrate:check    validate, apply, and replay idempotent migrations
  *   pnpm run d1:migrate:plan     print ordered migrations and checksums only
  *   pnpm run d1:migrate:record   rewrite migrations/manifest.json (review first)
- *   pnpm run d1:migrate:remote   guarded apply to the approved remote D1
+ *   pnpm run d1:migrate:remote   guarded apply to the approved production D1
+ *   pnpm run d1:migrate:staging  guarded apply to the approved staging D1
  */
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 import { DatabaseSync } from "node:sqlite";
-import { assertApprovedTarget, D1_TARGET } from "./lib/d1-target.mjs";
+import { allocateD1Backup, d1ExecutionSql, writeD1ExecutionConfig } from "./lib/d1-migration-compat.mjs";
+import { assertApprovedTarget, D1_TARGET, D1_STAGING_TARGET } from "./lib/d1-target.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const args = process.argv.slice(2);
@@ -28,7 +31,6 @@ if (dirFlag !== -1) args.splice(dirFlag, 2);
 const migrationsDir = resolve(dirArg ?? join(root, "migrations"));
 const manifestPath = join(migrationsDir, "manifest.json");
 const envPath = join(root, ".env");
-const configPath = join(root, ".wrangler.generated.toml");
 const cli = join(root, "node_modules", ".bin", "wrangler");
 const MANIFEST_VERSION = 1;
 const NAME_RE = /^\d{4}_[a-z0-9_]+\.sql$/;
@@ -142,33 +144,34 @@ function checkBooleanDomains(db) {
   }
 }
 
-function checkApply(migrations) {
+function checkApply(migrations, execution = false) {
   const db = new DatabaseSync(":memory:");
   try {
     db.exec("PRAGMA foreign_keys = ON");
     for (const migration of migrations) {
+      const sql = execution ? d1ExecutionSql(migration) : migration.sql;
       if (/^-- d1-migration: transaction-required$/m.test(migration.sql)) {
         db.exec("BEGIN IMMEDIATE");
         try {
-          db.exec(migration.sql);
+          db.exec(sql);
           db.exec("COMMIT");
         } catch (error) {
           db.exec("ROLLBACK");
           throw error;
         }
       } else {
-        db.exec(migration.sql);
+        db.exec(sql);
       }
       // Replay against the schema this migration owns, before later migrations
       // rename or retire its tables. The D1 ledger never replays historical SQL.
-      if (!/^-- d1-migration: apply-once$/m.test(migration.sql)) db.exec(migration.sql);
+      if (!/^-- d1-migration: apply-once$/m.test(migration.sql)) db.exec(sql);
     }
     checkBooleanDomains(db);
     const violations = db.prepare("PRAGMA foreign_key_check").all();
     if (violations.length) fail("foreign_key_check failed: " + JSON.stringify(violations));
     const integrity = db.prepare("PRAGMA integrity_check").get().integrity_check;
     if (integrity !== "ok") fail("integrity_check failed: " + integrity);
-    console.log(`Applied ${migrations.length} migration(s); replayed idempotent migrations; FK and integrity checks passed.`);
+    console.log(`${execution ? "D1-compatible execution: " : ""}Applied ${migrations.length} migration(s); replayed idempotent migrations; FK and integrity checks passed.`);
   } finally {
     db.close();
   }
@@ -183,23 +186,22 @@ function printPlan(migrations, manifest) {
   }
 }
 
-function remoteApply(migrations, manifest) {
+function executionConfig(migrations, target) {
+  const directory = mkdtempSync(join(tmpdir(), "urban-cowboy-d1-"));
+  process.once("exit", () => rmSync(directory, { recursive: true, force: true }));
+  return writeD1ExecutionConfig(directory, migrations, target);
+}
+
+function remoteApply(migrations, manifest, staging = false, verifyOnly = false) {
   assertManifest(migrations, manifest);
   if (dirArg) fail("Remote apply only supports the active migrations directory");
   const { accountId, token } = assertApprovedTarget(envPath);
   if (!existsSync(cli)) fail("Install dependencies before applying remote migrations");
-  run(process.execPath, [join(root, "scripts/deploy-worker.mjs"), "--render-only"]);
-  if (!existsSync(configPath)) fail("No rendered Wrangler configuration");
-  const config = readFileSync(configPath, "utf8");
-  if (!config.startsWith('account_id = "' + accountId + '"\n') ||
-      !config.includes('database_id = "' + D1_TARGET.databaseId + '"')) {
-    fail("Rendered Wrangler config does not match the approved Cloudflare account/D1 database");
-  }
+  const target = staging ? D1_STAGING_TARGET : D1_TARGET;
+  // A migration-only config contains no Worker or Mews credentials. The
+  // account guard and fixed database identifiers are still authoritative.
+  const configPath = executionConfig(migrations, target);
 
-  const backupDir = join(root, "backups", "d1");
-  mkdirSync(backupDir, { recursive: true, mode: 0o700 });
-  const stamp = new Date().toISOString().replace(/[:.]/g, "-");
-  const backup = join(backupDir, `pre-migration-${stamp}.sql`);
   const env = {
     ...process.env,
     CLOUDFLARE_API_TOKEN: token,
@@ -208,35 +210,56 @@ function remoteApply(migrations, manifest) {
   };
   // Production is an existing, baselined database. Never replay a baseline
   // or an archived migration history against its application tables.
-  const ledgerOutput = run(cli, ["d1", "execute", D1_TARGET.dbName, "--remote",
-    "--config", configPath, "--command", "SELECT name FROM d1_migrations ORDER BY id", "--json"],
-    { env, capture: true });
-  let applied;
-  try { applied = JSON.parse(ledgerOutput)[0].results.map(row => row.name); }
-  catch { fail("Could not read the remote migration ledger"); }
+  const query = sql => {
+    const output = run(cli, ["d1", "execute", target.dbName, "--remote",
+      "--config", configPath, "--command", sql, "--json"], { env, capture: true });
+    try {
+      const result = JSON.parse(output)[0];
+      if (result.success !== true || !Array.isArray(result.results)) throw new Error("Invalid response");
+      return result.results;
+    }
+    catch { fail("Could not read the remote database state"); }
+  };
+  const tables = query("SELECT name FROM sqlite_schema WHERE name NOT GLOB 'sqlite_*' AND name NOT GLOB '_cf_*'");
+  const hasLedger = tables.some(row => row.name === "d1_migrations");
+  const applied = hasLedger ? query("SELECT name FROM d1_migrations ORDER BY id").map(row => row.name) : [];
   const expected = migrations.map(migration => migration.file);
-  if (!applied.length || applied[0] !== "0001_baseline.sql" ||
+  const emptyStaging = staging && !applied.length && tables.every(row => row.name === "d1_migrations");
+  if ((!emptyStaging && (!applied.length || applied[0] !== "0001_baseline.sql")) ||
       applied.some((name, index) => name !== expected[index])) {
     fail("Remote ledger does not match the active baseline/history; refusing to apply migrations");
+  }
+  if (verifyOnly) {
+    console.log(`Remote ledger for ${target.dbName}: ${applied.length}/${expected.length} migrations applied.`);
+    if (applied.length !== expected.length) fail("Pending migrations: " + expected.slice(applied.length).join(", "));
+    return;
   }
   if (applied.length === expected.length) {
     console.log("Remote migration ledger is current. No migrations applied.");
     return;
   }
 
-  console.log("Backing up remote D1 before schema changes...");
-  run(cli, ["d1", "export", D1_TARGET.dbName, "--remote", "--config", configPath, "--output", backup], { env });
-  if (!existsSync(backup) || statSync(backup).size < 1000) {
-    fail("Backup is missing or unexpectedly small. No migrations applied.");
+  if (!emptyStaging) {
+    const backup = allocateD1Backup(join(root, "backups", "d1"), target);
+    console.log("Backing up remote D1 before schema changes...");
+    run(cli, ["d1", "export", target.dbName, "--remote", "--config", configPath, "--output", backup], { env });
+    if (!existsSync(backup) || statSync(backup).size < 1000) {
+      fail("Backup is missing or unexpectedly small. No migrations applied.");
+    }
+    console.log("Backup saved locally at " + backup + " (store securely outside Git).");
   }
-  console.log("Backup saved locally at " + backup + " (store securely outside Git).");
+  if (migrations.slice(applied.length).some(m => m.id === 13)) {
+    console.log("Migration 0013: applying checksum-verified D1-compatible execution SQL (original ledger filename retained).");
+  }
   console.log("Applying pending migrations to remote D1 via Wrangler...");
-  run(cli, ["d1", "migrations", "apply", D1_TARGET.dbName, "--remote", "--config", configPath], { env });
-  console.log("Remote migration apply completed. Verify with: pnpm run d1:migrate:plan");
+  run(cli, ["d1", "migrations", "apply", target.dbName, "--remote", "--config", configPath], { env });
+  const finalLedger = query("SELECT name FROM d1_migrations ORDER BY id").map(row => row.name);
+  if (JSON.stringify(finalLedger) !== JSON.stringify(expected)) fail("Remote migration ledger incomplete after apply");
+  console.log("Remote migration apply completed. Verify with: pnpm run d1:migrate:verify:" + (staging ? "staging" : "production"));
 }
 
 const mode = args[0] ?? "--check";
-if (!["--check", "--plan", "--record", "--remote"].includes(mode)) {
+if (!["--check", "--plan", "--record", "--remote", "--remote-staging", "--verify-production", "--verify-staging"].includes(mode)) {
   fail("Unknown mode: " + mode);
 }
 const migrations = readMigrations();
@@ -249,6 +272,7 @@ if (mode === "--record") {
 } else if (mode === "--check") {
   assertManifest(migrations, manifest);
   checkApply(migrations);
+  checkApply(migrations, true);
 } else {
-  remoteApply(migrations, manifest);
+  remoteApply(migrations, manifest, mode === "--remote-staging" || mode === "--verify-staging", mode.startsWith("--verify-"));
 }

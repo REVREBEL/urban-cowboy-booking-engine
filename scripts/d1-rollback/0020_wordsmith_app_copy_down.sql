@@ -1,4 +1,4 @@
--- Rollback for migrations/0018_wordsmith_app_copy.sql.
+-- Rollback for migrations/0020_wordsmith_app_copy.sql.
 -- Restores the pre-COW-159 app_copy shape and removes the system copy catalog.
 -- Tenant/property override values for text and icon are carried back into the
 -- single legacy app_copy row; property overrides have no legacy home and are

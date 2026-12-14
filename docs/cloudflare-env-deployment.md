@@ -105,14 +105,30 @@ pnpm run d1:migrate:plan     # ordered list + checksums; makes no changes
 pnpm run d1:migrate:check    # validate migrations on a fresh in-memory DB with FK enforcement
 pnpm run d1:migrate:record   # regenerate the manifest after adding and reviewing a migration
 pnpm run d1:migrate:remote   # guarded apply to the approved production D1
+pnpm run d1:migrate:staging  # guarded apply to the approved staging D1
 ```
 
 `d1:migrate:remote` shares the approved-account guard with `deploy:d1` (single source:
-`scripts/lib/d1-target.mjs`), renders the ignored Wrangler config, exports a dated
-`backups/d1/pre-migration-…sql` snapshot, then applies migrations with Wrangler, which owns
-the remote `d1_migrations` ledger and rolls back a failing migration. Verify remote state
-with `wrangler d1 migrations list urban-cowboy-content --remote --config .wrangler.generated.toml`.
+`scripts/lib/d1-target.mjs`), uses a migration-only Wrangler config independently of Worker/Mews settings, exports a dated
+`backups/d1/pre-migration-…/snapshot.sql` snapshot in an atomically allocated private directory, then applies migrations with Wrangler, which owns
+the remote `d1_migrations` ledger and rolls back a failing migration. Both remote commands
+use a temporary migration-only config with fixed target IDs. Staging can bootstrap an
+empty database; production still requires an existing baseline ledger. Verify remote state using the matching read-only command: `pnpm run d1:migrate:verify:production`
+or `pnpm run d1:migrate:verify:staging`. Each checks the exact ledger against the manifest
+and exits nonzero if migrations remain pending.
 CI runs `pnpm run test:migrate` and `pnpm run d1:migrate:check` on every PR.
+
+### Migration 0013 D1 compatibility
+
+Migration 0013 and its SHA-256 remain immutable. Remote D1 rejects its original
+compound SELECT seed statement. The runner verifies the original checksum and
+generates a temporary execution copy that splits only that statement into ten
+equivalent INSERT OR IGNORE statements, retaining the original filename in
+Wrangler's ledger. All other SQL is copied unchanged; the temporary files are
+removed on exit. CI replays both canonical and D1-compatible SQL with foreign
+keys and integrity checks. Use the guarded runner for remote migrations rather
+than raw Wrangler apply, which bypasses this compatibility step. Databases with
+0013 already recorded do not replay it.
 
 ### Production baseline
 

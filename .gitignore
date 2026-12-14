@@ -33,6 +33,7 @@ backups/
 # Cloudflare / Wrangler
 .wrangler/
 .wrangler.generated.toml
+.wrangler.staging.generated.toml
 .mf/
 
 # secrets & local env (JAMAIS committé)

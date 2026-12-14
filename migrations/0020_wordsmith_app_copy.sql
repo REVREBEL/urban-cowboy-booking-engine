@@ -18,7 +18,7 @@
 -- PRAGMA defer_foreign_keys keeps editorial_entity_links.copy_id valid while
 -- the parent table is replaced inside this transaction.
 --
--- Rollback: scripts/d1-rollback/0018_wordsmith_app_copy_down.sql
+-- Rollback: scripts/d1-rollback/0020_wordsmith_app_copy_down.sql
 
 PRAGMA defer_foreign_keys = ON;
 

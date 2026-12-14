@@ -10,6 +10,12 @@ export const D1_TARGET = Object.freeze({
   databaseId: "0d09ca5a-74fe-4e83-a058-b8aa5fb21562",
 });
 
+export const D1_STAGING_TARGET = Object.freeze({
+  dbName: "urban-cowboy-content-staging",
+  accountId: D1_TARGET.accountId,
+  databaseId: "201fa7ba-a04e-414d-95f6-67a18a1e599e",
+});
+
 /**
  * Read the shared .env and refuse to proceed unless it (and the shell) agree
  * with the approved REVREBEL account. Returns the API token and account ID to
