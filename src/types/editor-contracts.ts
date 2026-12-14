@@ -128,7 +128,9 @@ export const buildingContentPayloadSchema = z.object({
   shortDescription: profileText(4000),
   longDescription: profileText(20000),
   featureBenefits: profileText(4000),
-  sortOrder: z.number().int().min(0).max(10_000).default(0),
+  // Optional (no default): omitted means "leave canonical sort_order
+  // unchanged" at publish (COALESCE), distinct from an explicit 0.
+  sortOrder: z.number().int().min(0).max(10_000).optional(),
   status: z.enum(["draft", "published", "archived"]).default("draft"),
 });
 export type BuildingContentPayload = z.infer<typeof buildingContentPayloadSchema>;

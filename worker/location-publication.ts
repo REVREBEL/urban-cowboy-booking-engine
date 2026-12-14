@@ -58,36 +58,39 @@ export async function locationWriteThrough(
   const statements: D1PreparedStatement[] = [];
 
   // Batch-update the locations profile columns for (tenant_id, id).
-  // All 24 fields from locationProfilePayloadSchema map to nullable columns
-  // added by migration 0006. Unprovided fields stay unchanged.
+  // All 25 fields from locationProfilePayloadSchema map to nullable columns
+  // added by migration 0006. Every bind is COALESCE-wrapped (mirroring
+  // amenityWriteThrough): omitted fields parse as null and leave the
+  // canonical column unchanged, so a partial payload never wipes
+  // previously published profile data.
   statements.push(
     db.prepare(
       `UPDATE locations SET
-         full_name = ?1,
-         short_name = ?2,
-         address_line_1 = ?3,
-         address_line_2 = ?4,
-         city = ?5,
-         state = ?6,
-         postal_code = ?7,
-         primary_phone = ?8,
-         front_desk_operations_emails = ?9,
-         reservations_email = ?10,
-         sales_email = ?11,
-         general_email = ?12,
-         website = ?13,
-         instagram = ?14,
-         instagram_handle = ?15,
-         facebook = ?16,
-         tripadvisor_url = ?17,
-         youtube = ?18,
-         google_maps_url = ?19,
-         privacy_policy = ?20,
-         terms_conditions = ?21,
-         accessibility = ?22,
-         short_description = ?23,
-         long_description = ?24,
-         location_details = ?25
+         full_name = COALESCE(?1, full_name),
+         short_name = COALESCE(?2, short_name),
+         address_line_1 = COALESCE(?3, address_line_1),
+         address_line_2 = COALESCE(?4, address_line_2),
+         city = COALESCE(?5, city),
+         state = COALESCE(?6, state),
+         postal_code = COALESCE(?7, postal_code),
+         primary_phone = COALESCE(?8, primary_phone),
+         front_desk_operations_emails = COALESCE(?9, front_desk_operations_emails),
+         reservations_email = COALESCE(?10, reservations_email),
+         sales_email = COALESCE(?11, sales_email),
+         general_email = COALESCE(?12, general_email),
+         website = COALESCE(?13, website),
+         instagram = COALESCE(?14, instagram),
+         instagram_handle = COALESCE(?15, instagram_handle),
+         facebook = COALESCE(?16, facebook),
+         tripadvisor_url = COALESCE(?17, tripadvisor_url),
+         youtube = COALESCE(?18, youtube),
+         google_maps_url = COALESCE(?19, google_maps_url),
+         privacy_policy = COALESCE(?20, privacy_policy),
+         terms_conditions = COALESCE(?21, terms_conditions),
+         accessibility = COALESCE(?22, accessibility),
+         short_description = COALESCE(?23, short_description),
+         long_description = COALESCE(?24, long_description),
+         location_details = COALESCE(?25, location_details)
        WHERE tenant_id = ?26 AND id = ?27`,
     ).bind(
       value.fullName ?? null,

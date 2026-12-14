@@ -49,7 +49,12 @@
     {
       "id": 10,
       "file": "0010_cow150_editorial_kinds.sql",
-      "sha256": "7ad155108d02997f8700e66ace7d9ecdc4bab235a3eaf4791000cc341ea0fd42"
+      "sha256": "8d79785f814e529e293c38423eedbf8c3977341d3e92e1cbec0ccde1714c4a8d"
+    },
+    {
+      "id": 11,
+      "file": "0011_cow150_instagram_handle_fix.sql",
+      "sha256": "d86ed639ab0657e71e9f24efe77ae453e5825665725cbd3c8b26eee7bcd0fb9d"
     }
   ]
 }

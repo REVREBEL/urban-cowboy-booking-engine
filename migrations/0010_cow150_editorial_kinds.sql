@@ -1,4 +1,5 @@
 -- d1-migration: apply-once
+-- d1-migration: transaction-required
 -- COW-150: Extend editorial_entity_links.kind CHECK with location and building kinds.
 --
 -- editorial_entity_links binds a content_items draft to the concrete entity it

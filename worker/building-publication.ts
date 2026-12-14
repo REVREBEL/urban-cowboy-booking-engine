@@ -66,6 +66,9 @@ export async function buildingWriteThrough(
   // Batch-update the buildings columns for (tenant_id, id).
   // Columns from BUILD-01 approved fields: name, slug, subheadline,
   // short_description, long_description, feature_benefits, sort_order, status.
+  // Optional fields are COALESCE-bound (mirroring amenityWriteThrough): a
+  // partial payload that omits them (parsed null/undefined) leaves the
+  // canonical values unchanged instead of wiping copy or resetting sort.
   // This write-through runs only on publish/rollback, so canonical status is
   // always 'published' — the payload's draft-staging status never reaches
   // guest-visible canonical data.
@@ -74,11 +77,11 @@ export async function buildingWriteThrough(
       `UPDATE buildings SET
          name = ?1,
          slug = ?2,
-         subheadline = ?3,
-         short_description = ?4,
-         long_description = ?5,
-         feature_benefits = ?6,
-         sort_order = ?7,
+         subheadline = COALESCE(?3, subheadline),
+         short_description = COALESCE(?4, short_description),
+         long_description = COALESCE(?5, long_description),
+         feature_benefits = COALESCE(?6, feature_benefits),
+         sort_order = COALESCE(?7, sort_order),
          status = ?8
        WHERE tenant_id = ?9 AND id = ?10`,
     ).bind(
@@ -88,7 +91,7 @@ export async function buildingWriteThrough(
       value.shortDescription ?? null,
       value.longDescription ?? null,
       value.featureBenefits ?? null,
-      value.sortOrder,
+      value.sortOrder ?? null,
       "published",
       tenantId,
       slug,

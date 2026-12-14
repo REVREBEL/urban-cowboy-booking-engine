@@ -302,6 +302,9 @@ async function buildingsD1Handler({
     const policiesResult = await db.prepare(
       `SELECT rt.building_id AS building_id, p.id AS policy_id, p.name, p.slug_name
          FROM room_types rt
+         JOIN room_type_publications rpub
+           ON rpub.tenant_id = rt.tenant_id AND rpub.room_type_id = rt.id
+          AND rpub.status = 'published'
          JOIN room_type_policies rtp
            ON rtp.tenant_id = rt.tenant_id AND rtp.room_type_id = rt.id
          JOIN policies p
@@ -356,6 +359,11 @@ async function buildingsD1Handler({
         featureBenefits: featureBenefits || null,
         policy: policiesByBuilding.get(building.id) ?? [],
       };
+    }
+
+    if (Object.keys(buildingsMap).length === 0) {
+      console.warn("[buildings D1] no published buildings resolved to a group key; falling back to Webflow");
+      return null;
     }
 
     return json(

@@ -5,6 +5,12 @@
 -- and indexes. Fails safe: aborts (RAISE ABORT via guard trigger) if any row
 -- uses the new kinds, so rollback cannot silently orphan location/building
 -- drafts. Delete or migrate those rows before running this rollback.
+--
+-- Wrapped in a transaction so a failure mid-rebuild cannot leave the table
+-- dropped with an orphan replacement (mirrors the forward migration's
+-- transaction-required header).
+
+BEGIN;
 
 -- Guard: abort if any rows use the COW-150 kinds. A TEMP trigger on a guard
 -- table raises ABORT on the conditional insert below; if no new-kind rows
@@ -104,3 +110,5 @@ CREATE INDEX IF NOT EXISTS idx_editorial_entity_links_item
   ON editorial_entity_links (tenant_id, content_item_id);
 CREATE INDEX IF NOT EXISTS idx_editorial_entity_links_owner
   ON editorial_entity_links (tenant_id, kind, content_item_id);
+
+COMMIT;

@@ -25,7 +25,7 @@ const root = new URL("../", import.meta.url);
 const read = (path: string) => readFileSync(new URL(path, root), "utf8");
 const TENANT = "urban-cowboy";
 
-// DB setup: apply the real migration chain (0001-0010) so every test runs
+// DB setup: apply the real migration chain (0001-0011) so every test runs
 // against the production schema, then seed the COW-150 fixtures.
 function makeDb() {
   const db = new DatabaseSync(":memory:");
@@ -41,6 +41,7 @@ function makeDb() {
     "0008_source_metadata_reconciliation.sql",
     "0009_editorial_entity_links.sql",
     "0010_cow150_editorial_kinds.sql",
+    "0011_cow150_instagram_handle_fix.sql",
   ]) {
     db.exec(read(`migrations/${file}`));
   }
@@ -175,26 +176,32 @@ test("exactly-one-owner CHECK still enforced for new kinds", () => {
   const db = makeDb();
   db.prepare(`INSERT INTO content_items (id, tenant_id, kind, slug, status) VALUES (?, ?, ?, ?, 'draft')`)
     .run("item-1", TENANT, "location_profile", "item-1");
-  // Zero owners for location_profile should fail
+
+  // Zero owners for location_profile should fail. The threw flag is asserted
+  // AFTER the catch so a swallowed AssertionError cannot mask success.
+  let zeroOwnerThrew = false;
   try {
     db.prepare(
       `INSERT INTO editorial_entity_links (tenant_id, content_item_id, kind)
        VALUES (?, ?, 'location_profile')`
     ).run(TENANT, "item-1");
-    assert.ok(false, "zero owners should be rejected");
   } catch {
-    // expected
+    zeroOwnerThrew = true;
   }
-  // Two owners for location_profile should fail
+  assert.ok(zeroOwnerThrew, "zero owners should be rejected by the exactly-one-owner CHECK");
+
+  // Two owners for location_profile should fail the same way.
+  let twoOwnerThrew = false;
   try {
     db.prepare(
       `INSERT INTO editorial_entity_links (tenant_id, content_item_id, kind, location_id, building_id)
        VALUES (?, ?, 'location_profile', ?, ?)`
     ).run(TENANT, "item-1", "catskills", "building-a");
-    assert.ok(false, "two owners should be rejected");
   } catch {
-    // expected
+    twoOwnerThrew = true;
   }
+  assert.ok(twoOwnerThrew, "two owners should be rejected by the exactly-one-owner CHECK");
+
   db.close();
 });
 
@@ -380,8 +387,9 @@ test("publishing building_content draft materializes building columns", async ()
 test("saving a draft does NOT change canonical locations row", async () => {
   const db = makeDb();
 
-  // Create a location_profile draft (no publish)
-  await createEditorDraft(ctx(db, {
+  // Create a location_profile draft (no publish); assert the 201 + ids so a
+  // rejected creation cannot make the isolation assertions pass trivially.
+  const created = await createEditorDraft(ctx(db, {
     kind: "location_profile",
     slug: "draft-profile",
     payload: {
@@ -400,16 +408,19 @@ test("saving a draft does NOT change canonical locations row", async () => {
     },
     entityLink: { locationId: "catskills" },
   }), allowAdmin);
+  assert.equal(created.status, 201, "draft creation should return 201");
+  const { id, revisionId } = await created.json() as { id: string; revisionId: string };
+  assert.equal(typeof id, "string", "created draft should carry an id");
+  assert.equal(typeof revisionId, "string", "created draft should carry a revisionId");
 
-  // Check locations before save
+  // Canonical row untouched by creation.
   const before = db.prepare("SELECT full_name FROM locations WHERE id='catskills'").get() as any;
   assert.equal(before.full_name, "Catskills", "locations should have original name before any save");
 
-  // Save the draft multiple times
+  // Exercise the real draft-save path three times, chaining revision ids.
+  let expectedRevisionId = revisionId;
   for (let i = 0; i < 3; i++) {
-    const { id } = await createEditorDraft(ctx(db, {
-      kind: "location_profile",
-      slug: `draft-profile-${i}`,
+    const saved = await saveEditorDraft(ctx(db, {
       payload: {
         fullName: `Changed Name ${i}`,
         shortName: `draft-${i}`,
@@ -424,9 +435,14 @@ test("saving a draft does NOT change canonical locations row", async () => {
         generalEmail: `changed${i}@example.com`,
         website: `https://changed${i}.com`,
       },
-      entityLink: { locationId: "catskills" },
-    }), allowAdmin);
-    // Verify locations row unchanged
+      expectedRevisionId,
+    }), id, allowAdmin);
+    assert.equal(saved.status, 200, `draft save ${i} should succeed`);
+    const savedBody = await saved.json() as { revisionId: string; status: string };
+    assert.equal(savedBody.status, "draft", "saved item stays a draft until publish");
+    expectedRevisionId = savedBody.revisionId;
+
+    // Canonical row still untouched: saves land in revisions only.
     const after = db.prepare("SELECT full_name FROM locations WHERE id='catskills'").get() as any;
     assert.equal(after.full_name, "Catskills", "locations full_name should not change on draft save");
   }
@@ -437,8 +453,9 @@ test("saving a draft does NOT change canonical locations row", async () => {
 test("saving a draft does NOT change canonical buildings row", async () => {
   const db = makeDb();
 
-  // Create a building_content draft (no publish)
-  await createEditorDraft(ctx(db, {
+  // Create a building_content draft (no publish); assert the 201 + ids so a
+  // rejected creation cannot make the isolation assertions pass trivially.
+  const created = await createEditorDraft(ctx(db, {
     kind: "building_content",
     slug: "draft-building",
     payload: {
@@ -453,16 +470,19 @@ test("saving a draft does NOT change canonical buildings row", async () => {
     },
     entityLink: { buildingId: "building-a" },
   }), allowAdmin);
+  assert.equal(created.status, 201, "draft creation should return 201");
+  const { id, revisionId } = await created.json() as { id: string; revisionId: string };
+  assert.equal(typeof id, "string", "created draft should carry an id");
+  assert.equal(typeof revisionId, "string", "created draft should carry a revisionId");
 
-  // Check buildings before save
+  // Canonical row untouched by creation.
   const before = db.prepare("SELECT name FROM buildings WHERE id='building-a'").get() as any;
   assert.equal(before.name, "Building A", "buildings should have original name before any save");
 
-  // Save the draft multiple times
+  // Exercise the real draft-save path three times, chaining revision ids.
+  let expectedRevisionId = revisionId;
   for (let i = 0; i < 3; i++) {
-    const { id } = await createEditorDraft(ctx(db, {
-      kind: "building_content",
-      slug: `draft-building-${i}`,
+    const saved = await saveEditorDraft(ctx(db, {
       payload: {
         name: `Changed Building ${i}`,
         slug: `changed-building-${i}`,
@@ -473,9 +493,14 @@ test("saving a draft does NOT change canonical buildings row", async () => {
         sortOrder: i,
         status: "draft",
       },
-      entityLink: { buildingId: "building-a" },
-    }), allowAdmin);
-    // Verify buildings row unchanged
+      expectedRevisionId,
+    }), id, allowAdmin);
+    assert.equal(saved.status, 200, `draft save ${i} should succeed`);
+    const savedBody = await saved.json() as { revisionId: string; status: string };
+    assert.equal(savedBody.status, "draft", "saved item stays a draft until publish");
+    expectedRevisionId = savedBody.revisionId;
+
+    // Canonical row still untouched: saves land in revisions only.
     const after = db.prepare("SELECT name FROM buildings WHERE id='building-a'").get() as any;
     assert.equal(after.name, "Building A", "buildings name should not change on draft save");
   }
@@ -515,16 +540,30 @@ test("cross-tenant composite FK rejection (0007): junction cannot bind another t
 test("room_type_group_buildings FK with mismatched location fails (0007)", () => {
   const db = makeDb();
 
-  // Insert a room_type_group_buildings row with mismatched location fails FK (0007)
+  // Seed the real parents so the failure is the location mismatch, not a
+  // missing row: group-1 exists under other-location (satisfies the group
+  // FK), while building-a lives under catskills (violates the building FK
+  // (tenant_id, location_id, building_id) for location_id='other-location').
+  db.exec("INSERT INTO locations (id, tenant_id, slug, name) VALUES ('other-location','urban-cowboy','other-location','Other Location')");
+  db.exec("INSERT INTO room_type_groups (tenant_id, location_id, id, name, sort_order, section_status) VALUES ('urban-cowboy','other-location','group-1','Group 1',0,'designed')");
+
+  let threw = false;
   try {
     db.prepare(
       `INSERT INTO room_type_group_buildings (tenant_id, location_id, group_id, building_id)
        VALUES (?, ?, ?, ?)`
     ).run(TENANT, "other-location", "group-1", "building-a");
-    assert.ok(false, "cross-tenant room_type_group_buildings should fail FK");
   } catch {
-    // expected - FK constraint prevents it
+    threw = true;
   }
+  assert.ok(threw, "junction binding a building from another location should fail the composite FK");
+
+  // Control: the same building binds cleanly under its own location.
+  db.exec("INSERT INTO room_type_groups (tenant_id, location_id, id, name, sort_order, section_status) VALUES ('urban-cowboy','catskills','group-1','Group 1',0,'designed')");
+  db.prepare(
+    `INSERT INTO room_type_group_buildings (tenant_id, location_id, group_id, building_id)
+     VALUES (?, ?, ?, ?)`
+  ).run(TENANT, "catskills", "group-1", "building-a");
 
   db.close();
 });
@@ -533,51 +572,59 @@ test("room_type_group_buildings FK with mismatched location fails (0007)", () =>
 // 6. Guest adapter published-only
 // =====================
 
-test("location_publications: only published locations are guest-visible", () => {
+test("location_publications: only published locations are guest-visible (via the D1 guest adapter)", async () => {
   const db = makeDb();
+  // Bind the catskills fixture to the single guest property key ("hotel") so
+  // published-only filtering — not the unbound-skip — decides visibility.
+  const env = {
+    DB: d1(db),
+    TENANT_ID: TENANT,
+    CONTENT_SOURCE_LOCATIONS: "d1",
+    WEBFLOW_LOCATION_ITEM_ID: "catskills",
+  } as any;
 
-  db.exec("INSERT INTO locations (id, tenant_id, slug, name) VALUES ('nashville','urban-cowboy','nashville','Nashville')");
-  db.exec("INSERT INTO locations (id, tenant_id, slug, name) VALUES ('denver','urban-cowboy','denver','Denver')");
+  // Published: served by locationsD1Handler under the binding key.
   db.exec("INSERT INTO location_publications (tenant_id, location_id, status, state_source) VALUES ('urban-cowboy','catskills','published','editor')");
-  db.exec("INSERT INTO location_publications (tenant_id, location_id, status, state_source) VALUES ('urban-cowboy','nashville','draft','editor')");
-  db.exec("INSERT INTO location_publications (tenant_id, location_id, status, state_source) VALUES ('urban-cowboy','denver','archived','editor')");
+  const publishedResponse = await locationsOnRequestGet({ env });
+  assert.equal(publishedResponse.status, 200);
+  const publishedBody = await publishedResponse.json() as any;
+  assert.equal(publishedBody.locations.hotel?.fullLocationName, "Catskills", "published location should be guest-visible");
 
-  // The guest adapter joins on status='published'; within these fixtures only
-  // catskills qualifies.
-  const publishedLocs = db.prepare(
-    `SELECT location_id FROM location_publications
-      WHERE status='published' AND tenant_id=? AND location_id IN ('catskills','nashville','denver')`
-  ).all(TENANT) as any[];
-  const publishedIds = publishedLocs.map((r: any) => r.location_id);
-  assert.deepEqual(publishedIds, ["catskills"], "only the published fixture location should be guest-visible");
+  // Draft: the adapter must not serve it (falls back to empty Webflow guard).
+  db.exec("UPDATE location_publications SET status='draft' WHERE location_id='catskills'");
+  const draftBody = await (await locationsOnRequestGet({ env })).json() as any;
+  assert.equal(draftBody.locations.hotel, undefined, "draft location must not be guest-visible");
+
+  // Archived: likewise excluded.
+  db.exec("UPDATE location_publications SET status='archived' WHERE location_id='catskills'");
+  const archivedBody = await (await locationsOnRequestGet({ env })).json() as any;
+  assert.equal(archivedBody.locations.hotel, undefined, "archived location must not be guest-visible");
 
   db.close();
 });
 
-test("buildings with status='published' are visible, draft/archived are not", () => {
+test("buildings with status='published' are visible, draft/archived are not (via the D1 guest adapter)", async () => {
   const db = makeDb();
 
-  // Insert buildings with different statuses (building-a is seeded by makeDb)
-  db.prepare("UPDATE buildings SET status = 'published' WHERE id = 'building-a'").run();
-  db.prepare(
-    `INSERT INTO buildings (id, tenant_id, name, location_id, status)
-     VALUES (?, ?, ?, ?, 'draft')`
-  ).run("building-b", TENANT, "Building B", "catskills");
-  db.prepare(
-    `INSERT INTO buildings (id, tenant_id, name, location_id, status)
-     VALUES (?, ?, ?, ?, 'archived')`
-  ).run("building-c", TENANT, "Building C", "catskills");
+  db.exec("INSERT INTO room_type_groups (tenant_id, location_id, id, name, sort_order, section_status) VALUES ('urban-cowboy','catskills','alpine','Alpine',0,'designed')");
+  // building-a is seeded by makeDb (draft) — publish it and bind it to the
+  // alpine group. building-b (draft) and building-c (archived) get junction
+  // rows too, so only the status filter can keep them out of the payload.
+  db.exec("UPDATE buildings SET status='published' WHERE id='building-a'");
+  db.exec("INSERT INTO room_type_group_buildings (tenant_id, location_id, group_id, building_id) VALUES ('urban-cowboy','catskills','alpine','building-a')");
+  db.exec("INSERT INTO buildings (id, tenant_id, name, slug, location_id, status) VALUES ('building-b','urban-cowboy','Building B','building-b','catskills','draft')");
+  db.exec("INSERT INTO buildings (id, tenant_id, name, slug, location_id, status) VALUES ('building-c','urban-cowboy','Building C','building-c','catskills','archived')");
+  db.exec("INSERT INTO room_type_group_buildings (tenant_id, location_id, group_id, building_id) VALUES ('urban-cowboy','catskills','alpine','building-b')");
+  db.exec("INSERT INTO room_type_group_buildings (tenant_id, location_id, group_id, building_id) VALUES ('urban-cowboy','catskills','alpine','building-c')");
 
-  // Only published should be visible (scoped to these fixtures; the real
-  // migration chain may seed other buildings).
-  const publishedBuildings = db.prepare(
-    `SELECT id, name, status FROM buildings WHERE tenant_id=? AND status='published' AND id IN ('building-a','building-b','building-c')`
-  ).all(TENANT) as any[];
-  const publishedIds = publishedBuildings.map((r: any) => r.id);
-  assert.ok(publishedIds.includes("building-a"), "published building should be visible");
-  assert.ok(!publishedIds.includes("building-b"), "draft building should not be visible");
-  assert.ok(!publishedIds.includes("building-c"), "archived building should not be visible");
-  assert.equal(publishedBuildings.length, 1, "only one published fixture building expected");
+  const response = await buildingsOnRequestGet({
+    env: { DB: d1(db), TENANT_ID: TENANT, CONTENT_SOURCE_BUILDINGS: "d1" } as any,
+  });
+  assert.equal(response.status, 200);
+  const body = await response.json() as any;
+  assert.deepEqual(Object.keys(body.buildings).sort(), ["alpine"], "only the published building's group should be guest-visible");
+  assert.equal(body.buildings.alpine?.id, "building-a", "published building should be served");
+  assert.equal(body.buildings.alpine?.name, "Building A");
 
   db.close();
 });
@@ -700,11 +747,18 @@ test("locations D1 mode serves published D1 locations without Webflow credential
   db.exec("INSERT INTO location_publications (tenant_id, location_id, status, state_source) VALUES ('urban-cowboy','catskills','published','editor')");
 
   const response = await locationsOnRequestGet({
-    env: { DB: d1(db), TENANT_ID: TENANT, CONTENT_SOURCE_LOCATIONS: "d1" } as any,
+    env: {
+      DB: d1(db),
+      TENANT_ID: TENANT,
+      CONTENT_SOURCE_LOCATIONS: "d1",
+      // Bind the fixture to the guest property key ("hotel"); unbound
+      // published locations are skipped for Webflow parity.
+      WEBFLOW_LOCATION_ITEM_ID: "catskills",
+    } as any,
   });
   assert.equal(response.status, 200);
   const body = await response.json() as any;
-  assert.equal(body.locations.catskills?.fullLocationName, "Catskills");
+  assert.equal(body.locations.hotel?.fullLocationName, "Catskills");
 
   db.close();
 });
@@ -811,4 +865,81 @@ test("buildings Webflow mode works with absent KV and serves the second request 
   } finally {
     globalThis.fetch = originalFetch;
   }
+});
+
+// =====================
+// 8. Partial-publish COALESCE + published-only building policies (PR #566 review)
+// =====================
+
+test("publishing a partial building payload preserves omitted canonical fields", async () => {
+  const db = makeDb();
+  db.exec("UPDATE buildings SET subheadline='Keep this sub', short_description='Keep short', sort_order=7 WHERE id='building-a'");
+
+  const id = await createdId(await createEditorDraft(ctx(db, {
+    kind: "building_content",
+    slug: "building-partial-draft",
+    payload: { name: "Building A Renamed", slug: "building-a" },
+    entityLink: { buildingId: "building-a" },
+  }), allowAdmin));
+
+  const published = await publishEditorItem(ctx(db, {}), id, allowAdmin);
+  assert.equal(published.status, 200, "partial publish should succeed");
+
+  const building = db.prepare("SELECT name, subheadline, short_description, sort_order, status FROM buildings WHERE id='building-a'").get() as any;
+  assert.equal(building.name, "Building A Renamed");
+  assert.equal(building.subheadline, "Keep this sub", "omitted subheadline must survive a partial publish");
+  assert.equal(building.short_description, "Keep short", "omitted short_description must survive a partial publish");
+  assert.equal(building.sort_order, 7, "omitted sortOrder must not reset to 0");
+  assert.equal(building.status, "published");
+
+  db.close();
+});
+
+test("publishing a partial location_profile payload preserves omitted profile columns", async () => {
+  const db = makeDb();
+  db.exec("UPDATE locations SET website='https://keep-me.example.com', city='Woodstock' WHERE id='catskills'");
+
+  const id = await createdId(await createEditorDraft(ctx(db, {
+    kind: "location_profile",
+    slug: "catskills-partial-draft",
+    payload: { fullName: "Renamed Lodge" },
+    entityLink: { locationId: "catskills" },
+  }), allowAdmin));
+
+  const published = await publishEditorItem(ctx(db, {}), id, allowAdmin);
+  assert.equal(published.status, 200, "partial publish should succeed");
+
+  const location = db.prepare("SELECT full_name, website, city FROM locations WHERE id='catskills'").get() as any;
+  assert.equal(location.full_name, "Renamed Lodge");
+  assert.equal(location.website, "https://keep-me.example.com", "omitted website must survive a partial publish");
+  assert.equal(location.city, "Woodstock", "omitted city must survive a partial publish");
+
+  db.close();
+});
+
+test("building policy[] excludes policies from unpublished room types (via the D1 guest adapter)", async () => {
+  const db = makeDb();
+
+  db.exec("INSERT INTO room_type_groups (tenant_id, location_id, id, name, sort_order, section_status) VALUES ('urban-cowboy','catskills','alpine','Alpine',0,'designed')");
+  db.exec("UPDATE buildings SET status='published' WHERE id='building-a'");
+  db.exec("INSERT INTO room_type_group_buildings (tenant_id, location_id, group_id, building_id) VALUES ('urban-cowboy','catskills','alpine','building-a')");
+  db.exec("UPDATE room_types SET building_id='building-a' WHERE id='room-a'");
+  db.exec("INSERT OR IGNORE INTO policy_types (tenant_id, id, name) VALUES ('urban-cowboy','room_type','Room Type')");
+  db.exec("INSERT INTO policies (id, tenant_id, type_id, name, active) VALUES ('policy-1','urban-cowboy','room_type','Pet Policy',1)");
+  db.exec("INSERT INTO room_type_policies (tenant_id, room_type_id, policy_id, policy_type, display_order) VALUES ('urban-cowboy','room-a','policy-1','room_type',0)");
+  db.exec("INSERT INTO room_type_publications (tenant_id, room_type_id, status) VALUES ('urban-cowboy','room-a','draft')");
+
+  const env = { DB: d1(db), TENANT_ID: TENANT, CONTENT_SOURCE_BUILDINGS: "d1" } as any;
+
+  // Draft room type: its policies must not leak into the published building.
+  const draftBody = await (await buildingsOnRequestGet({ env })).json() as any;
+  assert.deepEqual(draftBody.buildings.alpine?.policy, [], "draft room type's policies must not reach the guest payload");
+
+  // Published room type: the policy is served (slug_name is generated).
+  db.exec("UPDATE room_type_publications SET status='published' WHERE room_type_id='room-a'");
+  const publishedBody = await (await buildingsOnRequestGet({ env })).json() as any;
+  assert.equal(publishedBody.buildings.alpine?.policy?.[0]?.name, "Pet Policy", "published room type's policies should be served");
+  assert.equal(publishedBody.buildings.alpine?.policy?.[0]?.slug, "pet_policy");
+
+  db.close();
 });

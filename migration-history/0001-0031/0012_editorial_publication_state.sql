@@ -20,6 +20,16 @@
 -- never become authoritative in D1.
 --
 -- Rollback: scripts/d1-rollback/0012_editorial_publication_state_down.sql
+--
+-- NOTE (COW-150, PR #566): this recorded history originally created the
+-- singular `room_type_publication` / `location_publication` tables. The file
+-- was corrected to the plural names used by the deployed baseline
+-- (migrations/0001_baseline.sql) so history-built databases match production.
+-- Re-running this corrected file against a database built with the original
+-- singular tables creates new empty plural tables and backfills them as
+-- published, orphaning any editor state in the singular tables — history
+-- databases are test fixtures; rename the tables (and their indexes) before
+-- re-running. The manifest sha256 for id 12 was updated to match.
 
 -- Parent keys for the composite (tenant_id, id) foreign keys below. `id` is a
 -- global primary key in 0001, so these indexes cannot reject valid data.

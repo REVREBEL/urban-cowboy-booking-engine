@@ -441,6 +441,17 @@ async function locationsD1Handler({
     for (const loc of publishedLocations) {
       const fullLocationName = text(loc.full_name) || text(loc.name);
       if (!fullLocationName) continue;
+
+      // Parity with the Webflow path (normalizeConfiguredLocations): only
+      // property-bound locations are emitted, keyed by the binding key.
+      // An unbound published location under its raw slug could collide with
+      // a binding key and silently overwrite that property's entry.
+      const binding = bindings.find((candidate) => candidate.locationCmsItemId === loc.id);
+      if (!binding) {
+        console.warn(`[locations D1] skipping published location ${loc.id} with no property binding`);
+        continue;
+      }
+
       const scope = { tenantId, locationId: loc.id };
 
       let settings: SiteSettings = DEFAULT_SITE_SETTINGS;
@@ -463,21 +474,35 @@ async function locationsD1Handler({
           .filter((item) => item.status === "published")
           .sort((a, b) => a.slug.localeCompare(b.slug));
         for (const item of publishedFeatures) {
-          const payload = await publishedRevisionPayload(db, scope, item.id);
-          if (!payload) continue;
-          const data = JSON.parse(payload) as Record<string, unknown>;
-          const slugPosition = Number(item.slug.replace("feature-", ""));
-          const position = typeof data.displayOrder === "number"
-            ? data.displayOrder
-            : Number.isInteger(slugPosition) && slugPosition >= 1 && slugPosition <= 3
-              ? slugPosition
-              : featuresByPosition.size + 1;
-          if (position < 1 || position > 3 || featuresByPosition.has(position)) continue;
-          featuresByPosition.set(position, {
-            iconUrl: null,
-            headline: text(data.headline),
-            paragraph: text(data.paragraph),
-          });
+          // Parse per item: one malformed revision must not abort feature
+          // loading for the rest of the location.
+          try {
+            const payload = await publishedRevisionPayload(db, scope, item.id);
+            if (!payload) continue;
+            const data = JSON.parse(payload) as Record<string, unknown> | null;
+            if (!data || typeof data !== "object") continue;
+            const slugPosition = Number(item.slug.replace("feature-", ""));
+            const declared = typeof data.displayOrder === "number" && Number.isInteger(data.displayOrder)
+              ? data.displayOrder
+              : null;
+            const position = declared !== null
+              ? declared
+              : Number.isInteger(slugPosition) && slugPosition >= 1 && slugPosition <= 3
+                ? slugPosition
+                : featuresByPosition.size + 1;
+            if (position < 1 || position > 3 || featuresByPosition.has(position)) continue;
+            featuresByPosition.set(position, {
+              iconUrl: null,
+              headline: text(data.headline),
+              paragraph: text(data.paragraph),
+            });
+          } catch (featureError) {
+            console.warn(
+              "[locations D1] skipping malformed location_feature revision",
+              featureError instanceof Error ? featureError.message : "unknown",
+            );
+            continue;
+          }
         }
       } catch {
         // Feature copy is additive; icon-only slots below still apply.
@@ -516,8 +541,12 @@ async function locationsD1Handler({
         accessibilityUrl: safeUrl(loc.accessibility),
       };
 
-      const key = bindings.find((binding) => binding.locationCmsItemId === loc.id)?.key ?? loc.slug;
-      locationsMap[key] = cms;
+      locationsMap[binding.key] = cms;
+    }
+
+    if (Object.keys(locationsMap).length === 0) {
+      console.warn("[locations D1] no published locations resolved to a property binding; falling back to Webflow");
+      return null;
     }
 
     return json(
