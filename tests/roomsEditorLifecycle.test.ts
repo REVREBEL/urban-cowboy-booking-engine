@@ -416,19 +416,24 @@ test("COW-152: getRoomLookups returns tenant-scoped collections", async () => {
   assert.ok(lookups.properties.some((p: any) => p.id === LOC_CATSKILLS));
   assert.ok(!lookups.properties.some((p: any) => p.id === LOC_OTHER), "Cross-tenant property leaked");
 
-  assert.ok(lookups.buildings.some((b: any) => b.id === "b-mansion"));
+  assert.ok(lookups.buildings.some((b: any) => b.id === "b-mansion" && b.code === "mansion"), "Building lookup must include code");
   assert.ok(!lookups.buildings.some((b: any) => b.id === "b-other"), "Cross-tenant building leaked");
 
-  assert.ok(lookups.roomClasses.some((rc: any) => rc.id === "rc-suite"));
+  assert.ok(lookups.roomClasses.some((rc: any) => rc.id === "rc-suite" && rc.code === "rc-suite"), "Room class lookup must include code");
   assert.ok(!lookups.roomClasses.some((rc: any) => rc.id === "rc-other"), "Cross-tenant room class leaked");
 
-  assert.ok(lookups.bedTypes.some((bt: any) => bt.id === "bt-king"));
+  assert.ok(lookups.bedTypes.some((bt: any) => bt.id === "bt-king" && bt.code === "bt-king"), "Bed type lookup must include code");
   assert.ok(!lookups.bedTypes.some((bt: any) => bt.id === "bt-other"), "Cross-tenant bed type leaked");
 
-  assert.ok(lookups.roomTypeGroups.some((g: any) => g.id === "grp-suites"));
+  assert.ok(
+    lookups.roomTypeGroups.some(
+      (g: any) => g.id === "grp-suites" && g.code === "grp-suites" && typeof g.description === "string"
+    ),
+    "Room group lookup must include code and description"
+  );
   assert.ok(!lookups.roomTypeGroups.some((g: any) => g.id === "grp-other"), "Cross-tenant room group leaked");
 
-  assert.ok(lookups.reviewSources.some((rs: any) => rs.id === "rs-cnt"));
+  assert.ok(lookups.reviewSources.some((rs: any) => rs.id === "rs-cnt" && rs.code === "rs-cnt"), "Review source lookup must include code");
   assert.ok(!lookups.reviewSources.some((rs: any) => rs.id === "rs-other"), "Cross-tenant review source leaked");
 
   assert.ok(lookups.amenities.some((a: any) => a.id === "amen-tub"));
@@ -438,7 +443,12 @@ test("COW-152: getRoomLookups returns tenant-scoped collections", async () => {
   assert.ok(lookups.physicalRooms.some((r: any) => r.id === "unit-ph-301"));
   assert.ok(lookups.physicalRooms.some((r: any) => r.id === "unit-cab-101"), "Lookups physicalRooms must include property units");
 
-  assert.ok(lookups.policies.some((p: any) => p.id === "pol-cancel"));
+  assert.ok(
+    lookups.policies.some(
+      (p: any) => p.id === "pol-cancel" && p.policy_type === "room_type" && p.description === "72-hour notice required"
+    ),
+    "Policy lookup must include policy_type and description"
+  );
   assert.ok(!lookups.policies.some((p: any) => p.id === "pol-other"), "Cross-tenant policy leaked");
 });
 
@@ -687,6 +697,82 @@ test("COW-152: updateAdminRoomAmenities and updateAdminRoomPolicies replace assi
   assert.equal(detail.policies.length, 1);
   assert.equal(detail.policies[0].policyId, "pol-pets");
   assert.equal(detail.policies[0].name, "Dog Policy");
+});
+
+test("COW-152: amenity reorder and exclusion toggle round-trip persists order and excluded flag", async () => {
+  const db = makeDb();
+  const ctx = makeCtx(db, { method: "PUT" });
+
+  // Penthouse initially has amen-tub (order 1, excluded 0) and amen-fire (order 2, excluded 0)
+  // Reorder: fire -> 1, tub -> 2 (and mark tub as excluded)
+  await updateAdminRoomAmenities(ctx, "room-penthouse", {
+    items: [
+      { amenityId: "amen-fire", displayOrder: 1, excluded: false },
+      { amenityId: "amen-tub", displayOrder: 2, excluded: true },
+    ],
+  });
+
+  const detail = await getAdminRoomDetail(ctx, "room-penthouse");
+  assert.equal(detail.amenities.length, 2);
+  assert.equal(detail.amenities[0].amenityId, "amen-fire");
+  assert.equal(detail.amenities[0].displayOrder, 1);
+  assert.equal(detail.amenities[0].excluded, 0);
+
+  assert.equal(detail.amenities[1].amenityId, "amen-tub");
+  assert.equal(detail.amenities[1].displayOrder, 2);
+  assert.equal(detail.amenities[1].excluded, 1, "Amenity exclusion must be persisted as 1 in DB");
+});
+
+test("COW-152: policy reorder round-trip persists display_order", async () => {
+  const db = makeDb();
+  const ctx = makeCtx(db, { method: "PUT" });
+
+  // Penthouse initially has pol-cancel (order 1) and pol-pets (order 2)
+  // Reorder: pets -> 1, cancel -> 2
+  await updateAdminRoomPolicies(ctx, "room-penthouse", {
+    items: [
+      { policyId: "pol-pets", displayOrder: 1 },
+      { policyId: "pol-cancel", displayOrder: 2 },
+    ],
+  });
+
+  const detail = await getAdminRoomDetail(ctx, "room-penthouse");
+  assert.equal(detail.policies.length, 2);
+  assert.equal(detail.policies[0].policyId, "pol-pets");
+  assert.equal(detail.policies[0].displayOrder, 1);
+
+  assert.equal(detail.policies[1].policyId, "pol-cancel");
+  assert.equal(detail.policies[1].displayOrder, 2);
+});
+
+test("COW-152: photo caption override updates persist alongside placementId, altText, and excluded flag", async () => {
+  const db = makeDb();
+  const ctx = makeCtx(db, { method: "PUT" });
+
+  // Initial state has place-ph-1 (media-ph-1, order 1, alt 'Living Room View', caption 'Spacious open concept living area')
+  const initialDetail = await getAdminRoomDetail(ctx, "room-penthouse");
+  const firstPhoto = initialDetail.photos[0];
+  assert.equal(firstPhoto.id, "place-ph-1");
+
+  await updateAdminRoomPhotos(ctx, "room-penthouse", {
+    items: [
+      {
+        id: "place-ph-1",
+        mediaAssetId: "media-ph-1",
+        displayOrder: 1,
+        caption: "Custom Edited Caption for Living Room",
+        altText: "Preserved Alt Text",
+        excluded: true,
+      },
+    ],
+  });
+
+  const updatedDetail = await getAdminRoomDetail(ctx, "room-penthouse");
+  assert.equal(updatedDetail.photos.length, 1);
+  assert.equal(updatedDetail.photos[0].id, "place-ph-1", "Placement ID must be preserved");
+  assert.equal(updatedDetail.photos[0].caption, "Custom Edited Caption for Living Room", "Caption must be updated");
+  assert.equal(updatedDetail.photos[0].altText, "Preserved Alt Text", "Alt text must be preserved");
+  assert.equal(updatedDetail.photos[0].excluded, 1, "Excluded flag must be persisted");
 });
 
 test("COW-152: reviews CRUD with review sources verification", async () => {

@@ -6,6 +6,7 @@ import { useAdminProperty } from "../../lib/property-context.tsx";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../ui/tabs.tsx";
 import { Button } from "../ui/button.tsx";
 import { HumanSelect } from "../ui/human-select.tsx";
+import { MediaAssetPicker } from "../media/media-asset-picker.tsx";
 import {
   Bed,
   Building,
@@ -65,15 +66,15 @@ interface RoomSummary {
 }
 
 interface RoomLookups {
-  properties: Array<{ id: string; name: string; code: string }>;
-  buildings: Array<{ id: string; property_id: string; name: string; code: string }>;
-  roomClasses: Array<{ id: string; name: string; code: string }>;
-  bedTypes: Array<{ id: string; name: string; code: string }>;
-  roomTypeGroups: Array<{ id: string; name: string; code: string; description: string | null }>;
-  reviewSources: Array<{ id: string; name: string; code: string }>;
-  matchInterests: Array<{ id: string; name: string; code: string }>;
+  properties: Array<{ id: string; name: string; code: string; slug?: string }>;
+  buildings: Array<{ id: string; property_id?: string; location_id?: string; name: string; code: string; slug?: string; sort_order?: number }>;
+  roomClasses: Array<{ id: string; name: string; code: string; sort_order?: number }>;
+  bedTypes: Array<{ id: string; name: string; code: string; description?: string | null; sort_order?: number }>;
+  roomTypeGroups: Array<{ id: string; location_id?: string; name: string; code: string; description: string | null; section_status?: string }>;
+  reviewSources: Array<{ id: string; name: string; code: string; sort_order?: number }>;
+  matchInterests: Array<{ id: string; name: string; code: string; sort_order?: number }>;
   amenities: Array<{ id: string; name: string; category: string; icon_name: string | null }>;
-  policies: Array<{ id: string; name: string; policy_type?: string; type_id?: string; description?: string | null; summary_text?: string | null }>;
+  policies: Array<{ id: string; name: string; policy_type?: string; type_id?: string; description?: string | null; short_description?: string | null; summary_text?: string | null }>;
   physicalRooms?: Array<{ id: string; location_id?: string; name: string; inventory_kind?: string; room_type_id?: string; room_type_name?: string }>;
 }
 
@@ -499,6 +500,24 @@ export function RoomsEditorPanel({ api }: RoomsEditorPanelProps) {
     setAmenitiesList(prev => prev.filter((_, i) => i !== index));
   };
 
+  const handleMoveAmenity = (index: number, direction: "up" | "down") => {
+    const targetIndex = direction === "up" ? index - 1 : index + 1;
+    if (targetIndex < 0 || targetIndex >= amenitiesList.length) return;
+    setAmenitiesList(prev => {
+      const copy = [...prev];
+      const item = copy[index];
+      copy[index] = copy[targetIndex];
+      copy[targetIndex] = item;
+      return copy;
+    });
+  };
+
+  const handleToggleAmenityExcluded = (index: number) => {
+    setAmenitiesList(prev =>
+      prev.map((a, i) => (i === index ? { ...a, excluded: !a.excluded } : a)),
+    );
+  };
+
   // 6. Policies Handlers
   const handleSavePolicies = async () => {
     if (!selectedRoomId) return;
@@ -534,8 +553,8 @@ export function RoomsEditorPanel({ api }: RoomsEditorPanelProps) {
         roomPolicyId: `temp-${Date.now()}`,
         policyId: lookupItem.id,
         name: lookupItem.name,
-        policyType: lookupItem.policy_type,
-        description: lookupItem.description,
+        policyType: lookupItem.policy_type || lookupItem.type_id || "room_type",
+        description: lookupItem.description || lookupItem.short_description || lookupItem.summary_text || "",
         displayOrder: prev.length + 1,
       },
     ]);
@@ -544,6 +563,18 @@ export function RoomsEditorPanel({ api }: RoomsEditorPanelProps) {
 
   const handleRemovePolicy = (index: number) => {
     setPoliciesList(prev => prev.filter((_, i) => i !== index));
+  };
+
+  const handleMovePolicy = (index: number, direction: "up" | "down") => {
+    const targetIndex = direction === "up" ? index - 1 : index + 1;
+    if (targetIndex < 0 || targetIndex >= policiesList.length) return;
+    setPoliciesList(prev => {
+      const copy = [...prev];
+      const item = copy[index];
+      copy[index] = copy[targetIndex];
+      copy[targetIndex] = item;
+      return copy;
+    });
   };
 
   // 7. Reviews Handlers
@@ -656,7 +687,7 @@ export function RoomsEditorPanel({ api }: RoomsEditorPanelProps) {
     return lookups.buildings.map(b => ({
       value: b.id,
       label: b.name,
-      description: `Code: ${b.code}`,
+      description: b.code || b.slug ? `Code: ${b.code || b.slug}` : undefined,
     }));
   }, [lookups]);
 
@@ -665,7 +696,7 @@ export function RoomsEditorPanel({ api }: RoomsEditorPanelProps) {
     return lookups.roomClasses.map(c => ({
       value: c.id,
       label: c.name,
-      description: `Code: ${c.code}`,
+      description: c.code ? `Code: ${c.code}` : undefined,
     }));
   }, [lookups]);
 
@@ -674,7 +705,7 @@ export function RoomsEditorPanel({ api }: RoomsEditorPanelProps) {
     return lookups.bedTypes.map(b => ({
       value: b.id,
       label: b.name,
-      description: `Code: ${b.code}`,
+      description: b.description || (b.code ? `Code: ${b.code}` : undefined),
     }));
   }, [lookups]);
 
@@ -683,7 +714,7 @@ export function RoomsEditorPanel({ api }: RoomsEditorPanelProps) {
     return lookups.roomTypeGroups.map(g => ({
       value: g.id,
       label: g.name,
-      description: g.description || `Code: ${g.code}`,
+      description: g.description ? `Status: ${g.description}` : (g.code ? `Code: ${g.code}` : undefined),
     }));
   }, [lookups]);
 
@@ -1261,18 +1292,50 @@ export function RoomsEditorPanel({ api }: RoomsEditorPanelProps) {
                     </Button>
                   </div>
 
-                  {/* Add Placement Quick Form */}
-                  <div className="flex items-center gap-2 p-3 rounded-lg border border-border bg-muted/20">
-                    <input
-                      type="text"
-                      placeholder="Enter Media Asset ID..."
-                      value={newPhotoAssetId}
-                      onChange={e => setNewPhotoAssetId(e.target.value)}
-                      className="px-3 py-1.5 text-xs rounded border border-input bg-background text-foreground w-64"
+                  {/* Add Placement Quick Form & Media Asset Picker */}
+                  <div className="flex flex-wrap items-center gap-3 p-3 rounded-lg border border-border bg-muted/20">
+                    <MediaAssetPicker
+                      api={api}
+                      locationId={selectedRoom?.location_id || currentProperty?.id}
+                      kind="image"
+                      title="Select Photo from Media Library"
+                      showPlacementOverrides={false}
+                      disabled={!canEdit}
+                      onSelect={(asset, overrides) => {
+                        setPhotosList(prev => [
+                          ...prev,
+                          {
+                            placementId: `temp-${Date.now()}`,
+                            mediaAssetId: asset.id || asset.mediaId,
+                            displayOrder: prev.length + 1,
+                            excluded: false,
+                            caption: overrides?.captionOverride || asset.caption || "",
+                            altText: overrides?.altTextOverride || asset.altText || "",
+                            filename: asset.filename || asset.originalFilename || asset.id,
+                            sourceUrl: asset.sourceUrl || null,
+                          },
+                        ]);
+                        setFeedback({ tone: "success", message: `Added photo from Media Library (${asset.originalFilename || asset.filename || asset.id}).` });
+                      }}
+                      trigger={
+                        <Button size="sm" variant="secondary" type="button" disabled={!canEdit}>
+                          <Image className="h-3.5 w-3.5 mr-1" /> Select from Media Library
+                        </Button>
+                      }
                     />
-                    <Button size="sm" variant="secondary" type="button" onClick={handleAddPhotoPlacement} disabled={!canEdit}>
-                      <Plus className="h-3.5 w-3.5 mr-1" /> Add Media Asset
-                    </Button>
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs text-muted-foreground">or enter ID:</span>
+                      <input
+                        type="text"
+                        placeholder="Media Asset ID..."
+                        value={newPhotoAssetId}
+                        onChange={e => setNewPhotoAssetId(e.target.value)}
+                        className="px-3 py-1.5 text-xs rounded border border-input bg-background text-foreground w-48"
+                      />
+                      <Button size="sm" variant="outline" type="button" onClick={handleAddPhotoPlacement} disabled={!canEdit}>
+                        <Plus className="h-3.5 w-3.5 mr-1" /> Add ID
+                      </Button>
+                    </div>
                   </div>
 
                   {/* Photos List */}
@@ -1324,19 +1387,33 @@ export function RoomsEditorPanel({ api }: RoomsEditorPanelProps) {
                             </div>
                           </div>
 
-                          <div className="flex items-center gap-2 w-full sm:w-auto">
-                            <input
-                              type="text"
-                              placeholder="Alt text"
-                              value={photo.altText || ""}
-                              onChange={e => {
-                                const val = e.target.value;
-                                setPhotosList(prev =>
-                                  prev.map((p, i) => (i === idx ? { ...p, altText: val } : p)),
-                                );
-                              }}
-                              className="px-2 py-1 text-xs rounded border border-input bg-background text-foreground w-36"
-                            />
+                          <div className="flex flex-col sm:flex-row items-end sm:items-center gap-2 w-full sm:w-auto">
+                            <div className="flex flex-col gap-1 w-full sm:w-auto">
+                              <input
+                                type="text"
+                                placeholder="Alt text"
+                                value={photo.altText || ""}
+                                onChange={e => {
+                                  const val = e.target.value;
+                                  setPhotosList(prev =>
+                                    prev.map((p, i) => (i === idx ? { ...p, altText: val } : p)),
+                                  );
+                                }}
+                                className="px-2 py-1 text-xs rounded border border-input bg-background text-foreground w-36"
+                              />
+                              <input
+                                type="text"
+                                placeholder="Caption override"
+                                value={photo.caption || ""}
+                                onChange={e => {
+                                  const val = e.target.value;
+                                  setPhotosList(prev =>
+                                    prev.map((p, i) => (i === idx ? { ...p, caption: val } : p)),
+                                  );
+                                }}
+                                className="px-2 py-1 text-xs rounded border border-input bg-background text-foreground w-36"
+                              />
+                            </div>
                             <div className="flex items-center gap-1">
                               <Button
                                 size="icon"
@@ -1417,22 +1494,68 @@ export function RoomsEditorPanel({ api }: RoomsEditorPanelProps) {
                       amenitiesList.map((amenity, idx) => (
                         <div
                           key={amenity.amenityId || idx}
-                          className="flex items-center justify-between p-3 rounded-lg border border-border bg-card text-xs"
+                          className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 p-3 rounded-lg border border-border bg-card text-xs"
                         >
                           <div>
-                            <span className="font-semibold text-foreground">{amenity.name}</span>
-                            <span className="text-muted-foreground ml-2 capitalize">({amenity.category})</span>
-                            {amenity.autoIncluded && (
-                              <span className="ml-2 text-[10px] font-semibold text-primary uppercase">Auto-included</span>
-                            )}
+                            <div className="flex items-center gap-2">
+                              <span className={`font-semibold ${amenity.excluded ? "line-through text-muted-foreground" : "text-foreground"}`}>
+                                {amenity.name}
+                              </span>
+                              <span className="text-muted-foreground capitalize">({amenity.category})</span>
+                              {amenity.autoIncluded && (
+                                <span className="text-[10px] font-semibold text-primary uppercase">Auto-included</span>
+                              )}
+                              {amenity.excluded && (
+                                <span className="text-[10px] font-semibold text-destructive uppercase bg-destructive/10 px-1.5 py-0.5 rounded">
+                                  Excluded
+                                </span>
+                              )}
+                            </div>
+                            <div className="mt-1">
+                              <label className="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground cursor-pointer">
+                                <input
+                                  type="checkbox"
+                                  checked={!!amenity.excluded}
+                                  onChange={() => handleToggleAmenityExcluded(idx)}
+                                  disabled={!canEdit}
+                                  className="rounded border-input text-primary focus:ring-primary h-3.5 w-3.5"
+                                />
+                                <span>Exclude from room</span>
+                              </label>
+                            </div>
                           </div>
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveAmenity(idx)}
-                            className="text-muted-foreground hover:text-destructive"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </button>
+                          <div className="flex items-center gap-1">
+                            <Button
+                              size="icon"
+                              variant="outline"
+                              type="button"
+                              disabled={idx === 0 || !canEdit}
+                              onClick={() => handleMoveAmenity(idx, "up")}
+                              aria-label="Move amenity up"
+                            >
+                              ↑
+                            </Button>
+                            <Button
+                              size="icon"
+                              variant="outline"
+                              type="button"
+                              disabled={idx === amenitiesList.length - 1 || !canEdit}
+                              onClick={() => handleMoveAmenity(idx, "down")}
+                              aria-label="Move amenity down"
+                            >
+                              ↓
+                            </Button>
+                            <Button
+                              size="icon"
+                              variant="ghost"
+                              type="button"
+                              disabled={!canEdit}
+                              onClick={() => handleRemoveAmenity(idx)}
+                              aria-label="Remove amenity"
+                            >
+                              <Trash2 className="h-4 w-4 text-destructive" />
+                            </Button>
+                          </div>
                         </div>
                       ))
                     )}
@@ -1465,7 +1588,7 @@ export function RoomsEditorPanel({ api }: RoomsEditorPanelProps) {
                       <option value="">Select a policy to assign...</option>
                       {lookups?.policies.map(p => (
                         <option key={p.id} value={p.id}>
-                          {p.name} ({p.policy_type})
+                          {p.name} ({p.policy_type || p.type_id})
                         </option>
                       ))}
                     </select>
@@ -1488,18 +1611,45 @@ export function RoomsEditorPanel({ api }: RoomsEditorPanelProps) {
                         >
                           <div>
                             <span className="font-semibold text-foreground">{pol.name}</span>
-                            <span className="text-muted-foreground ml-2 capitalize">({pol.policyType})</span>
-                            {pol.description && (
-                              <p className="text-[11px] text-muted-foreground mt-0.5">{pol.description}</p>
+                            {(pol.policyType || pol.type_id) && (
+                              <span className="text-muted-foreground ml-2 capitalize">({pol.policyType || pol.type_id})</span>
+                            )}
+                            {(pol.description || pol.short_description) && (
+                              <p className="text-[11px] text-muted-foreground mt-0.5">{pol.description || pol.short_description}</p>
                             )}
                           </div>
-                          <button
-                            type="button"
-                            onClick={() => handleRemovePolicy(idx)}
-                            className="text-muted-foreground hover:text-destructive"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </button>
+                          <div className="flex items-center gap-1">
+                            <Button
+                              size="icon"
+                              variant="outline"
+                              type="button"
+                              disabled={idx === 0 || !canEdit}
+                              onClick={() => handleMovePolicy(idx, "up")}
+                              aria-label="Move policy up"
+                            >
+                              ↑
+                            </Button>
+                            <Button
+                              size="icon"
+                              variant="outline"
+                              type="button"
+                              disabled={idx === policiesList.length - 1 || !canEdit}
+                              onClick={() => handleMovePolicy(idx, "down")}
+                              aria-label="Move policy down"
+                            >
+                              ↓
+                            </Button>
+                            <Button
+                              size="icon"
+                              variant="ghost"
+                              type="button"
+                              disabled={!canEdit}
+                              onClick={() => handleRemovePolicy(idx)}
+                              aria-label="Remove policy"
+                            >
+                              <Trash2 className="h-4 w-4 text-destructive" />
+                            </Button>
+                          </div>
                         </div>
                       ))
                     )}

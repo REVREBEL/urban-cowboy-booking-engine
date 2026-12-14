@@ -94,10 +94,10 @@ export async function getRoomLookups(
 
   // Fetch properties (locations)
   const locRes = await db
-    .prepare("SELECT id, name, slug FROM locations WHERE tenant_id = ?1 ORDER BY name")
+    .prepare("SELECT id, name, slug, slug AS code FROM locations WHERE tenant_id = ?1 ORDER BY name")
     .bind(scope)
     .all();
-  let properties = (locRes.results ?? []) as Array<{ id: string; name: string; slug: string }>;
+  let properties = (locRes.results ?? []) as Array<{ id: string; name: string; slug: string; code: string }>;
 
   if (
     !(authorization instanceof Response) &&
@@ -110,13 +110,13 @@ export async function getRoomLookups(
   // Buildings (filtered by location if requested)
   const bldgRes = await db
     .prepare(
-      `SELECT id, location_id, name, slug, sort_order FROM buildings WHERE tenant_id = ?1
+      `SELECT id, location_id, name, slug, slug AS code, sort_order FROM buildings WHERE tenant_id = ?1
        ${locationId && locationId !== "all" ? "AND location_id = ?2" : ""}
        ORDER BY sort_order, name`,
     )
     .bind(...(locationId && locationId !== "all" ? [scope, locationId] : [scope]))
     .all();
-  let buildings = (bldgRes.results ?? []) as Array<{ id: string; location_id: string; name: string; slug: string; sort_order: number }>;
+  let buildings = (bldgRes.results ?? []) as Array<{ id: string; location_id: string; name: string; slug: string; code: string; sort_order: number }>;
   if (
     !(authorization instanceof Response) &&
     authorization.authorizedProperties !== "all" &&
@@ -127,14 +127,14 @@ export async function getRoomLookups(
 
   // Room Classes
   const rcRes = await db
-    .prepare("SELECT id, name, sort_order FROM room_classes WHERE tenant_id = ?1 ORDER BY sort_order, name")
+    .prepare("SELECT id, name, sort_order, id AS code FROM room_classes WHERE tenant_id = ?1 ORDER BY sort_order, name")
     .bind(scope)
     .all();
   const roomClasses = rcRes.results ?? [];
 
   // Bed Types
   const btRes = await db
-    .prepare("SELECT id, name, sort_order FROM bed_types WHERE tenant_id = ?1 ORDER BY sort_order, name")
+    .prepare("SELECT id, name, description, sort_order, id AS code FROM bed_types WHERE tenant_id = ?1 ORDER BY sort_order, name")
     .bind(scope)
     .all();
   const bedTypes = btRes.results ?? [];
@@ -142,14 +142,14 @@ export async function getRoomLookups(
   // Room Type Groups
   const rtgRes = await db
     .prepare(
-      `SELECT id, location_id, name, sort_order, section_status, distance_from_lodge_feet, core_proximity, privacy_level
+      `SELECT id, location_id, name, sort_order, id AS code, section_status, section_status AS description, distance_from_lodge_feet, core_proximity, privacy_level
        FROM room_type_groups WHERE tenant_id = ?1
        ${locationId && locationId !== "all" ? "AND location_id = ?2" : ""}
        ORDER BY sort_order, name`,
     )
     .bind(...(locationId && locationId !== "all" ? [scope, locationId] : [scope]))
     .all();
-  let roomTypeGroups = (rtgRes.results ?? []) as Array<{ id: string; location_id: string; name: string; sort_order: number }>;
+  let roomTypeGroups = (rtgRes.results ?? []) as Array<{ id: string; location_id: string; name: string; code: string; description: string | null; sort_order: number }>;
   if (
     !(authorization instanceof Response) &&
     authorization.authorizedProperties !== "all" &&
@@ -160,14 +160,14 @@ export async function getRoomLookups(
 
   // Review Sources
   const rsRes = await db
-    .prepare("SELECT id, name, sort_order FROM review_sources WHERE tenant_id = ?1 ORDER BY sort_order, name")
+    .prepare("SELECT id, name, sort_order, id AS code FROM review_sources WHERE tenant_id = ?1 ORDER BY sort_order, name")
     .bind(scope)
     .all();
   const reviewSources = rsRes.results ?? [];
 
   // Match Interests
   const miRes = await db
-    .prepare("SELECT id, name, sort_order, scoring_basis FROM match_interests WHERE tenant_id = ?1 ORDER BY sort_order, name")
+    .prepare("SELECT id, name, sort_order, scoring_basis, id AS code FROM match_interests WHERE tenant_id = ?1 ORDER BY sort_order, name")
     .bind(scope)
     .all();
   const matchInterests = miRes.results ?? [];
@@ -198,7 +198,7 @@ export async function getRoomLookups(
   // Available Policies
   const polRes = await db
     .prepare(
-      `SELECT id, name, type_id, short_description AS summary_text, short_description FROM policies WHERE tenant_id = ?1 AND type_id = 'room_type' ORDER BY sort_order, name`,
+      `SELECT id, name, type_id, type_id AS policy_type, short_description, short_description AS description, short_description AS summary_text FROM policies WHERE tenant_id = ?1 AND type_id = 'room_type' ORDER BY sort_order, name`,
     )
     .bind(scope)
     .all();
