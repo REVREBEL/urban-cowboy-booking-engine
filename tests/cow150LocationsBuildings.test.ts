@@ -42,6 +42,7 @@ function makeDb() {
     "0007_accommodation_domain.sql",
     "0008_source_metadata_reconciliation.sql",
     "0009_editorial_entity_links.sql",
+    "0010_themes_and_typography.sql",
     "0011_cow150_editorial_kinds.sql",
     "0012_cow150_instagram_handle_fix.sql",
     "0013_room_match_configuration.sql",
