@@ -383,44 +383,30 @@ export async function onRequestGet({
   const buildingCollectionId = env.WEBFLOW_BUILDING_COLLECTION_ID;
   const amenityCollectionId = env.WEBFLOW_AMENITY_COLLECTION_ID;
 
-  if (!env.WEBFLOW_CMS_API_TOKEN || !buildingCollectionId || !amenityCollectionId) {
-    return json({ buildings: {}, generatedAt: null, stale: false }, 200, "no-store");
-  }
-
+  // D1 mode is attempted before the Webflow credential guard so a valid D1
+  // database serves published buildings even when Webflow credentials are
+  // absent; credentials are required only for the Webflow fallback path.
   const source = routeContentSource(env, "buildings");
-
-  // --- D1 mode: attempt D1 handler; fall through to Webflow. ---
   if (source === "d1") {
     const d1Result = await buildingsD1Handler({ env });
     if (d1Result) return d1Result;
   }
 
-  // --- Shadow mode: keep Webflow as authoritative. ---
-  if (source === "shadow") {
-    // fall through to Webflow handler below
+  if (!env.WEBFLOW_CMS_API_TOKEN || !buildingCollectionId || !amenityCollectionId) {
+    return json({ buildings: {}, generatedAt: null, stale: false }, 200, "no-store");
   }
 
   const key = cacheKey(buildingCollectionId, amenityCollectionId);
-  let cached = await (env.WEBFLOW_CONTENT_CACHE
-    ? env.WEBFLOW_CONTENT_CACHE.get<CachedBuildingPayload>(key, "json")
-    : null);
-
-  if (!cached) {
-    const memory = memoryCache.get(key);
-    if (memory && memory.fetchedAt + CACHE_TTL_SECONDS * 1000 > Date.now()) {
-      cached = memory;
-    }
-  }
+  const cached = await readCache(env, key);
 
   if (cached) {
     const stale = cached.fetchedAt + CACHE_FRESH_MS <= Date.now();
-    if (stale) {
-      refresh(env, buildingCollectionId, amenityCollectionId, key).catch((err) => {
-        console.warn("[webflow buildings] background refresh failed", err instanceof Error ? err.message : "unknown");
-      });
+    if (stale && waitUntil) {
+      waitUntil(refresh(env, buildingCollectionId, amenityCollectionId, key).catch((error) => {
+        console.warn("[webflow buildings] background refresh failed", error instanceof Error ? error.message : "unknown");
+      }));
     }
-
-    if (!stale) return response(cached, stale);
+    if (!stale || waitUntil) return response(cached, stale);
   }
 
   try {

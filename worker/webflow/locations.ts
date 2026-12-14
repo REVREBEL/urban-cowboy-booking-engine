@@ -286,11 +286,56 @@ async function refreshLocations(
   return payload;
 }
 
-function writeCachedLocations(env: Env, key: string, payload: CachedLocationPayload): Promise<void> {
-  if (!env.WEBFLOW_CONTENT_CACHE) return Promise.resolve();
-  return env.WEBFLOW_CONTENT_CACHE.put(key, JSON.stringify(payload), {
-    expirationTtl: CACHE_TTL_SECONDS,
-  });
+async function readCachedLocations(
+  env: Env,
+  key: string,
+): Promise<CachedLocationPayload | null> {
+  if (env.WEBFLOW_CONTENT_CACHE) {
+    try {
+      const stored = await env.WEBFLOW_CONTENT_CACHE.get<CachedLocationPayload>(
+        key,
+        "json",
+      );
+      if (stored) {
+        memoryCache.set(key, stored);
+        return stored;
+      }
+    } catch (error) {
+      const reason =
+        error instanceof Error ? error.message : "webflow_kv_read_unknown";
+      console.warn("[webflow locations] KV read failed", reason);
+    }
+  }
+
+  const memory = memoryCache.get(key);
+  if (!memory) return null;
+
+  if (memory.fetchedAt + CACHE_TTL_SECONDS * 1000 <= Date.now()) {
+    memoryCache.delete(key);
+    return null;
+  }
+
+  return memory;
+}
+
+async function writeCachedLocations(
+  env: Env,
+  key: string,
+  payload: CachedLocationPayload,
+): Promise<void> {
+  memoryCache.set(key, payload);
+
+  if (!env.WEBFLOW_CONTENT_CACHE) return;
+
+  try {
+    await env.WEBFLOW_CONTENT_CACHE.put(key, JSON.stringify(payload), {
+      expirationTtl: CACHE_TTL_SECONDS,
+    });
+  } catch (error) {
+    const reason =
+      error instanceof Error ? error.message : "webflow_kv_write_unknown";
+    console.warn("[webflow locations] KV write failed", reason);
+  }
 }
 
 function response(payload: CachedLocationPayload, stale: boolean): Response {
@@ -503,46 +548,36 @@ export async function onRequestGet({
     locationCmsItemId: property.locationCmsItemId,
   }));
 
-  if (!env.WEBFLOW_CMS_API_TOKEN || !collectionId) {
-    return json({ locations: {}, generatedAt: null, stale: false }, 200, "no-store");
-  }
-
+  // D1 mode is attempted before the Webflow credential guard so a valid D1
+  // database serves published locations even when Webflow credentials are
+  // absent; credentials are required only for the Webflow fallback path.
   const source = routeContentSource(env, "locations");
-
-  // --- D1 mode: attempt D1 handler; fall through to Webflow. ---
   if (source === "d1") {
     const d1Result = await locationsD1Handler({ env });
     if (d1Result) return d1Result;
   }
 
-  // --- Shadow mode: keep Webflow as authoritative. ---
-  if (source === "shadow") {
-    // fall through to Webflow handler below
+  if (!env.WEBFLOW_CMS_API_TOKEN || !collectionId) {
+    return json({ locations: {}, generatedAt: null, stale: false }, 200, "no-store");
   }
 
   const key = cacheKey(collectionId, bindings);
-  let cached = await (env.WEBFLOW_CONTENT_CACHE
-    ? env.WEBFLOW_CONTENT_CACHE.get<CachedLocationPayload>(key, "json")
-    : null);
-
-  if (!cached) {
-    const memory = memoryCache.get(key);
-    if (memory && memory.fetchedAt + CACHE_TTL_SECONDS * 1000 > Date.now()) {
-      cached = memory;
-    }
-  }
+  const cached = await readCachedLocations(env, key);
 
   if (cached) {
     const stale = cached.fetchedAt + CACHE_FRESH_MS <= Date.now();
 
-    if (stale) {
-      // background refresh (best-effort, non-blocking)
-      refreshLocations(env, collectionId, bindings, key).catch((err) => {
-        console.warn("[webflow locations] background refresh failed", err instanceof Error ? err.message : "unknown");
-      });
+    if (stale && waitUntil) {
+      waitUntil(
+        refreshLocations(env, collectionId, bindings, key).catch((error) => {
+          const reason =
+            error instanceof Error ? error.message : "webflow_unknown";
+          console.warn("[webflow locations] background refresh failed", reason);
+        }),
+      );
     }
 
-    if (!stale) return response(cached, stale);
+    if (!stale || waitUntil) return response(cached, stale);
   }
 
   try {
@@ -551,7 +586,8 @@ export async function onRequestGet({
       false,
     );
   } catch (error) {
-    console.warn("[webflow locations] content fetch failed", error instanceof Error ? error.message : "unknown");
+    const reason = error instanceof Error ? error.message : "webflow_unknown";
+    console.warn("[webflow locations] content fetch failed", reason);
 
     if (cached) return response(cached, true);
 

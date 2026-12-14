@@ -14,6 +14,8 @@ import {
   type EditorCtx,
 } from "../worker/content-editor.ts";
 import { buildingWriteThrough } from "../worker/building-publication.ts";
+import { onRequestGet as locationsOnRequestGet } from "../worker/webflow/locations.ts";
+import { onRequestGet as buildingsOnRequestGet } from "../worker/webflow/buildings.ts";
 import {
   locationProfilePayloadSchema,
   buildingContentPayloadSchema,
@@ -687,4 +689,126 @@ test("archiving a building editor item sets canonical status archived", async ()
   assert.equal(buildingAfter.status, "archived", "buildings status should be archived");
 
   db.close();
+});
+
+// =====================
+// 7. Guest route regressions: D1 before Webflow guard; KV failure fallback
+// =====================
+
+test("locations D1 mode serves published D1 locations without Webflow credentials", async () => {
+  const db = makeDb();
+  db.exec("INSERT INTO location_publications (tenant_id, location_id, status, state_source) VALUES ('urban-cowboy','catskills','published','editor')");
+
+  const response = await locationsOnRequestGet({
+    env: { DB: d1(db), TENANT_ID: TENANT, CONTENT_SOURCE_LOCATIONS: "d1" } as any,
+  });
+  assert.equal(response.status, 200);
+  const body = await response.json() as any;
+  assert.equal(body.locations.catskills?.fullLocationName, "Catskills");
+
+  db.close();
+});
+
+test("buildings D1 mode serves published D1 buildings without Webflow credentials", async () => {
+  const db = makeDb();
+  db.exec("UPDATE buildings SET status='published', subheadline='Alpine sub' WHERE id='building-a'");
+  db.exec("INSERT INTO room_type_groups (tenant_id, location_id, id, name, sort_order, section_status) VALUES ('urban-cowboy','catskills','alpine','Alpine',0,'designed')");
+  db.exec("INSERT INTO room_type_group_buildings (tenant_id, location_id, group_id, building_id) VALUES ('urban-cowboy','catskills','alpine','building-a')");
+
+  const response = await buildingsOnRequestGet({
+    env: { DB: d1(db), TENANT_ID: TENANT, CONTENT_SOURCE_BUILDINGS: "d1" } as any,
+  });
+  assert.equal(response.status, 200);
+  const body = await response.json() as any;
+  assert.equal(body.buildings.alpine?.name, "Building A");
+  assert.equal(body.buildings.alpine?.subheading, "Alpine sub");
+
+  db.close();
+});
+
+test("locations Webflow mode survives failing KV read/write and serves the second request from memory", async () => {
+  const originalFetch = globalThis.fetch;
+  let fetchCalls = 0;
+  globalThis.fetch = (async () => {
+    fetchCalls += 1;
+    return new Response(JSON.stringify({
+      items: [{
+        id: "loc-item-1",
+        isArchived: false,
+        isDraft: false,
+        fieldData: {
+          "full-location-name": "KV Lodge",
+          "enable-demo-engine": false,
+          "enable-event-dates-quick-selection": false,
+          "production-layout": "card",
+          "demo-layout": "card",
+          "enable-feature-section": true,
+          "feature-icon-1": { url: "https://cdn.example.com/icon.svg" },
+          "feature-headline-1": "H1",
+          "feature-paragraph-1": "P1",
+          "feature-icon-2": null,
+          "feature-headline-2": "",
+          "feature-paragraph-2": "",
+          "feature-icon-3": null,
+          "feature-headline-3": "",
+          "feature-paragraph-3": "",
+        },
+      }],
+    }), { status: 200, headers: { "Content-Type": "application/json" } });
+  }) as any;
+  try {
+    const env = {
+      WEBFLOW_CMS_API_TOKEN: "test-token",
+      WEBFLOW_LOCATION_COLLECTION_ID: "kv-loc-test-coll",
+      WEBFLOW_LOCATION_ITEM_ID: "loc-item-1",
+      WEBFLOW_CONTENT_CACHE: {
+        get: async () => { throw new Error("kv read down"); },
+        put: async () => { throw new Error("kv write down"); },
+      },
+    } as any;
+    const first = await locationsOnRequestGet({ env });
+    assert.equal(first.status, 200);
+    const firstBody = await first.json() as any;
+    assert.equal(firstBody.locations.hotel?.fullLocationName, "KV Lodge");
+
+    const second = await locationsOnRequestGet({ env });
+    assert.equal(second.status, 200);
+    const secondBody = await second.json() as any;
+    assert.equal(secondBody.locations.hotel?.fullLocationName, "KV Lodge");
+    assert.equal(fetchCalls, 1, "second request must come from the in-memory cache, not a refetch");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("buildings Webflow mode works with absent KV and serves the second request from memory", async () => {
+  const originalFetch = globalThis.fetch;
+  let fetchCalls = 0;
+  globalThis.fetch = (async (input: any) => {
+    fetchCalls += 1;
+    const url = String(input);
+    const items = url.includes("kv-bld-test-coll")
+      ? [{ id: "b1", isArchived: false, isDraft: false, fieldData: { slug: "alpine-haus", name: "Alpine Haus", subheadline: "Sub" } }]
+      : [];
+    return new Response(JSON.stringify({ items }), { status: 200, headers: { "Content-Type": "application/json" } });
+  }) as any;
+  try {
+    const env = {
+      WEBFLOW_CMS_API_TOKEN: "test-token",
+      WEBFLOW_BUILDING_COLLECTION_ID: "kv-bld-test-coll",
+      WEBFLOW_AMENITY_COLLECTION_ID: "kv-pol-test-coll",
+    } as any;
+    const first = await buildingsOnRequestGet({ env });
+    assert.equal(first.status, 200);
+    const firstBody = await first.json() as any;
+    assert.equal(firstBody.buildings.alpine?.name, "Alpine Haus");
+
+    const second = await buildingsOnRequestGet({ env });
+    assert.equal(second.status, 200);
+    const secondBody = await second.json() as any;
+    assert.equal(secondBody.buildings.alpine?.name, "Alpine Haus");
+    assert.equal(fetchCalls, 2, "second request must come from the in-memory cache (one refresh = two collection fetches)");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });
