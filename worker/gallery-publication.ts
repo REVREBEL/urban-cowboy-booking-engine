@@ -68,13 +68,20 @@ export async function galleryWriteThrough(
 
   const statements: D1PreparedStatement[] = [];
   if (removed.length) {
-    const placeholders = removed.map((_, index) => `?${index + 3}`).join(", ");
+    // COW-151 review (kilo): each DELETE numbers its IN-clause parameters from
+    // its own bind prefix. The flags DELETE binds [tenantId, ...removed]
+    // (?2..), the placements DELETE binds [tenantId, roomTypeId, ...removed]
+    // (?3..). Sharing one placeholder variable shifted every flags binding —
+    // historically a silent no-op (unbound ?N binds NULL) — so the two get
+    // separate placeholder lists.
+    const flagPlaceholders = removed.map((_, index) => `?${index + 2}`).join(", ");
+    const placementPlaceholders = removed.map((_, index) => `?${index + 3}`).join(", ");
     const flagBinds = guard
       ? [tenantId, ...removed, ...observedGuardBinds(guard)]
       : [tenantId, ...removed];
     statements.push(db.prepare(
       `DELETE FROM media_placement_flags
-        WHERE tenant_id = ?1 AND placement_id IN (${placeholders})` +
+        WHERE tenant_id = ?1 AND placement_id IN (${flagPlaceholders})` +
       (guard ? ` AND ${observedGuardClause(1 + removed.length)}` : ""),
     ).bind(...flagBinds));
     const placementBinds = guard
@@ -83,7 +90,7 @@ export async function galleryWriteThrough(
     statements.push(db.prepare(
       `DELETE FROM media_placements
         WHERE tenant_id = ?1 AND target_table = 'room_types' AND target_id = ?2
-          AND placement_type IN ('room_gallery','gallery') AND id IN (${placeholders})` +
+          AND placement_type IN ('room_gallery','gallery') AND id IN (${placementPlaceholders})` +
       (guard ? ` AND ${observedGuardClause(2 + removed.length)}` : ""),
     ).bind(...placementBinds));
   }
