@@ -1,7 +1,7 @@
 // Execution-only compatibility for immutable migration 0013. Wrangler retains
 // the original filename in its ledger; the source and manifest never change.
 import { createHash } from "node:crypto";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const FILE = "0013_room_match_configuration.sql";
@@ -44,4 +44,14 @@ export function writeD1ExecutionConfig(directory, migrations, target) {
       database_id: target.databaseId, migrations_dir: "migrations" }],
   }), { mode: 0o600 });
   return config;
+}
+
+
+// Allocate a private, atomically created directory per export. Wrangler may
+// overwrite its output file, but no other runner can select this directory.
+export function allocateD1Backup(backupDir, target, now = new Date()) {
+  mkdirSync(backupDir, { recursive: true, mode: 0o700 });
+  const stamp = now.toISOString().replace(/[:.]/g, "-");
+  const directory = mkdtempSync(join(backupDir, `pre-migration-${target.dbName}-${stamp}-`));
+  return join(directory, "snapshot.sql");
 }

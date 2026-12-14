@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 import { test } from "node:test";
 import { createHash } from "node:crypto";
-import { d1ExecutionSql, writeD1ExecutionConfig } from "../scripts/lib/d1-migration-compat.mjs";
+import { allocateD1Backup, d1ExecutionSql, writeD1ExecutionConfig } from "../scripts/lib/d1-migration-compat.mjs";
 import { D1_TARGET, D1_STAGING_TARGET } from "../scripts/lib/d1-target.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
@@ -333,5 +333,16 @@ test("Wrangler execution config isolates approved targets and retains migration 
         assert.equal(readFileSync(join(root, "migrations", m.file), "utf8"), m.sql);
       }
     }
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("same-millisecond backups never share an export destination", () => {
+  const dir = mkdtempSync(join(tmpdir(), "d1-backup-test-"));
+  try {
+    const now = new Date("2026-12-14T21:32:53.000Z");
+    const paths = Array.from({ length: 32 }, () => allocateD1Backup(dir, D1_TARGET, now));
+    assert.equal(new Set(paths).size, paths.length);
+    paths.forEach((path, index) => writeFileSync(path, String(index), { flag: "wx" }));
+    paths.forEach((path, index) => assert.equal(readFileSync(path, "utf8"), String(index)));
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });

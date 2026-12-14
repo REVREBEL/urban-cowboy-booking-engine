@@ -14,13 +14,13 @@
  *   pnpm run d1:migrate:staging  guarded apply to the approved staging D1
  */
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 import { DatabaseSync } from "node:sqlite";
-import { d1ExecutionSql, writeD1ExecutionConfig } from "./lib/d1-migration-compat.mjs";
+import { allocateD1Backup, d1ExecutionSql, writeD1ExecutionConfig } from "./lib/d1-migration-compat.mjs";
 import { assertApprovedTarget, D1_TARGET, D1_STAGING_TARGET } from "./lib/d1-target.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -192,30 +192,16 @@ function executionConfig(migrations, target) {
   return writeD1ExecutionConfig(directory, migrations, target);
 }
 
-function remoteApply(migrations, manifest, staging = false) {
+function remoteApply(migrations, manifest, staging = false, verifyOnly = false) {
   assertManifest(migrations, manifest);
   if (dirArg) fail("Remote apply only supports the active migrations directory");
   const { accountId, token } = assertApprovedTarget(envPath);
   if (!existsSync(cli)) fail("Install dependencies before applying remote migrations");
   const target = staging ? D1_STAGING_TARGET : D1_TARGET;
-  if (!staging) {
-    run(process.execPath, [join(root, "scripts/deploy-worker.mjs"), "--render-only"]);
-    const rendered = join(root, ".wrangler.generated.toml");
-    if (!existsSync(rendered)) fail("No rendered Wrangler configuration");
-    const config = readFileSync(rendered, "utf8");
-    if (!config.startsWith('account_id = "' + accountId + '"\n') ||
-        !config.includes('database_id = "' + target.databaseId + '"')) {
-      fail("Rendered Wrangler config does not match the approved Cloudflare account/D1 database");
-    }
-  }
   // A migration-only config contains no Worker or Mews credentials. The
   // account guard and fixed database identifiers are still authoritative.
   const configPath = executionConfig(migrations, target);
 
-  const backupDir = join(root, "backups", "d1");
-  mkdirSync(backupDir, { recursive: true, mode: 0o700 });
-  const stamp = new Date().toISOString().replace(/[:.]/g, "-");
-  const backup = join(backupDir, `pre-migration-${target.dbName}-${stamp}.sql`);
   const env = {
     ...process.env,
     CLOUDFLARE_API_TOKEN: token,
@@ -243,12 +229,18 @@ function remoteApply(migrations, manifest, staging = false) {
       applied.some((name, index) => name !== expected[index])) {
     fail("Remote ledger does not match the active baseline/history; refusing to apply migrations");
   }
+  if (verifyOnly) {
+    console.log(`Remote ledger for ${target.dbName}: ${applied.length}/${expected.length} migrations applied.`);
+    if (applied.length !== expected.length) fail("Pending migrations: " + expected.slice(applied.length).join(", "));
+    return;
+  }
   if (applied.length === expected.length) {
     console.log("Remote migration ledger is current. No migrations applied.");
     return;
   }
 
   if (!emptyStaging) {
+    const backup = allocateD1Backup(join(root, "backups", "d1"), target);
     console.log("Backing up remote D1 before schema changes...");
     run(cli, ["d1", "export", target.dbName, "--remote", "--config", configPath, "--output", backup], { env });
     if (!existsSync(backup) || statSync(backup).size < 1000) {
@@ -263,11 +255,11 @@ function remoteApply(migrations, manifest, staging = false) {
   run(cli, ["d1", "migrations", "apply", target.dbName, "--remote", "--config", configPath], { env });
   const finalLedger = query("SELECT name FROM d1_migrations ORDER BY id").map(row => row.name);
   if (JSON.stringify(finalLedger) !== JSON.stringify(expected)) fail("Remote migration ledger incomplete after apply");
-  console.log("Remote migration apply completed. Verify with: pnpm run d1:migrate:plan");
+  console.log("Remote migration apply completed. Verify with: pnpm run d1:migrate:verify:" + (staging ? "staging" : "production"));
 }
 
 const mode = args[0] ?? "--check";
-if (!["--check", "--plan", "--record", "--remote", "--remote-staging"].includes(mode)) {
+if (!["--check", "--plan", "--record", "--remote", "--remote-staging", "--verify-production", "--verify-staging"].includes(mode)) {
   fail("Unknown mode: " + mode);
 }
 const migrations = readMigrations();
@@ -282,5 +274,5 @@ if (mode === "--record") {
   checkApply(migrations);
   checkApply(migrations, true);
 } else {
-  remoteApply(migrations, manifest, mode === "--remote-staging");
+  remoteApply(migrations, manifest, mode === "--remote-staging" || mode === "--verify-staging", mode.startsWith("--verify-"));
 }
