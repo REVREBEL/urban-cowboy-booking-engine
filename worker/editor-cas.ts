@@ -29,7 +29,12 @@
  * [tenantId, contentItemId, observed current revision, observed working revision,
  *  observed item status]. Revision values may be null (SQLite `IS` compares
  * NULL-safe); status is always present. */
-export type ObservedGuardParams = readonly [string, string, string | null, string | null, string];
+export type ObservedGuardState = readonly [string, string, string | null, string | null, string];
+export type ObservedGuardParams = ObservedGuardState | { all: readonly ObservedGuardState[] };
+
+function guardStates(guard: ObservedGuardParams): readonly ObservedGuardState[] {
+  return Array.isArray(guard) ? [guard as ObservedGuardState] : (guard as { all: readonly ObservedGuardState[] }).all;
+}
 
 /**
  * The observed-state EXISTS predicate, with placeholders numbered for a host
@@ -37,20 +42,25 @@ export type ObservedGuardParams = readonly [string, string, string | null, strin
  * then occupies ?after+1 (tenant), ?after+2 (item), ?after+3 (current),
  * ?after+4 (working), ?after+5 (status).
  */
-export function observedGuardClause(after: number): string {
-  return (
-    `EXISTS (SELECT 1 FROM content_items ci ` +
-    `LEFT JOIN content_item_pointers p ` +
-    `ON p.tenant_id = ci.tenant_id AND p.content_item_id = ci.id ` +
-    `WHERE ci.id = ?${after + 2} AND ci.tenant_id = ?${after + 1} ` +
-    `AND ci.current_revision_id IS ?${after + 3} ` +
-    `AND p.working_revision_id IS ?${after + 4} ` +
-    `AND ci.status = ?${after + 5})`
-  );
+export function observedGuardClause(after: number, guard?: ObservedGuardParams): string {
+  const count = guard ? guardStates(guard).length : 1;
+  const checks = Array.from({ length: count }, (_, index) => {
+    const offset = after + index * 5;
+    return (
+      `EXISTS (SELECT 1 FROM content_items ci ` +
+      `LEFT JOIN content_item_pointers p ` +
+      `ON p.tenant_id = ci.tenant_id AND p.content_item_id = ci.id ` +
+      `WHERE ci.id = ?${offset + 2} AND ci.tenant_id = ?${offset + 1} ` +
+      `AND ci.current_revision_id IS ?${offset + 3} ` +
+      `AND p.working_revision_id IS ?${offset + 4} ` +
+      `AND ci.status = ?${offset + 5})`
+    );
+  });
+  return `EXISTS (SELECT 1 WHERE ${checks.join(' AND ')})`;
 }
 
 /** Bind values appended after a statement's existing parameters when its SQL
  * carries an ${observedGuardClause(k)} fragment. */
 export function observedGuardBinds(guard: ObservedGuardParams): readonly (string | null)[] {
-  return [guard[0], guard[1], guard[2], guard[3], guard[4]];
+  return guardStates(guard).flatMap((state) => [state[0], state[1], state[2], state[3], state[4]]);
 }

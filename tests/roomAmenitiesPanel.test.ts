@@ -140,7 +140,7 @@ test("admin client exposes editor helpers without a tenant parameter", () => {
   for (const signature of [
     /getAdminAmenities<T>\(\): Promise<T\[\]>/,
     /getRoomAmenities<T>\(roomId: string\): Promise<T>/,
-    /createEditorItem<T>\(input: \{ kind: string; slug: string; payload: unknown \}\): Promise<T>/,
+    /createEditorItem<T>\(input: \{[\s\S]*?entityLink\?: EditorialEntityLinkInput;[\s\S]*?\}\): Promise<T>/,
     /saveEditorDraft<T>\(/,
     /publishEditorItem<T>\(itemId: string\): Promise<T>/,
     /rollbackEditorItem<T>\(itemId: string, revisionId: string\): Promise<T>/,

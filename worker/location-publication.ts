@@ -23,6 +23,7 @@ import {
   saveSnapshot,
 } from "./published-snapshots.ts";
 import { observedGuardBinds, observedGuardClause, type ObservedGuardParams } from "./editor-cas.ts";
+import { editorialMediaWriteThrough } from "./editorial-media.ts";
 
 export type WriteThroughResult =
   | { statements: D1PreparedStatement[] }
@@ -59,73 +60,59 @@ export async function locationWriteThrough(
   const value = parsed.data;
   const statements: D1PreparedStatement[] = [];
 
-  // Batch-update the locations profile columns for (tenant_id, id).
-  // All 25 fields from locationProfilePayloadSchema map to nullable columns
-  // added by migration 0006. Every bind is COALESCE-wrapped (mirroring
-  // amenityWriteThrough): omitted fields parse as null and leave the
-  // canonical column unchanged, so a partial payload never wipes
-  // previously published profile data.
-  statements.push(
-    db.prepare(
-      `UPDATE locations SET
-         full_name = COALESCE(?1, full_name),
-         short_name = COALESCE(?2, short_name),
-         address_line_1 = COALESCE(?3, address_line_1),
-         address_line_2 = COALESCE(?4, address_line_2),
-         city = COALESCE(?5, city),
-         state = COALESCE(?6, state),
-         postal_code = COALESCE(?7, postal_code),
-         primary_phone = COALESCE(?8, primary_phone),
-         front_desk_operations_emails = COALESCE(?9, front_desk_operations_emails),
-         reservations_email = COALESCE(?10, reservations_email),
-         sales_email = COALESCE(?11, sales_email),
-         general_email = COALESCE(?12, general_email),
-         website = COALESCE(?13, website),
-         instagram = COALESCE(?14, instagram),
-         instagram_handle = COALESCE(?15, instagram_handle),
-         facebook = COALESCE(?16, facebook),
-         tripadvisor_url = COALESCE(?17, tripadvisor_url),
-         youtube = COALESCE(?18, youtube),
-         google_maps_url = COALESCE(?19, google_maps_url),
-         privacy_policy = COALESCE(?20, privacy_policy),
-         terms_conditions = COALESCE(?21, terms_conditions),
-         accessibility = COALESCE(?22, accessibility),
-         short_description = COALESCE(?23, short_description),
-         long_description = COALESCE(?24, long_description),
-         location_details = COALESCE(?25, location_details)
-       WHERE tenant_id = ?26 AND id = ?27
-         ${guard ? `AND ${observedGuardClause(27)}` : ""}`,
+  // Only keys present in the revision are written. Explicit null clears a
+  // canonical field; an omitted key preserves the existing value for legacy
+  // partial revisions and non-UI callers.
+  const fields = ([
+    ["full_name", value.fullName],
+    ["short_name", value.shortName],
+    ["address_line_1", value.addressLine1],
+    ["address_line_2", value.addressLine2],
+    ["city", value.city],
+    ["state", value.state],
+    ["postal_code", value.postalCode],
+    ["primary_phone", value.primaryPhone],
+    ["front_desk_operations_emails", value.frontDeskOperationsEmails],
+    ["reservations_email", value.reservationsEmail],
+    ["sales_email", value.salesEmail],
+    ["general_email", value.generalEmail],
+    ["website", value.website],
+    ["instagram", value.instagram],
+    ["instagram_handle", value.instagramHandle],
+    ["facebook", value.facebook],
+    ["tripadvisor_url", value.tripadvisorUrl],
+    ["youtube", value.youtube],
+    ["google_maps_url", value.googleMapsUrl],
+    ["privacy_policy", value.privacyPolicy],
+    ["terms_conditions", value.termsConditions],
+    ["accessibility", value.accessibility],
+    ["short_description", value.shortDescription],
+    ["long_description", value.longDescription],
+    ["location_details", value.locationDetails],
+  ] as Array<[string, unknown]>).filter((entry) => entry[1] !== undefined);
+  if (fields.length) {
+    const assignments = fields.map(([column], index) => `${column} = ?${index + 1}`).join(", ");
+    const tenantIndex = fields.length + 1;
+    const locationIndex = fields.length + 2;
+    statements.push(db.prepare(
+      `UPDATE locations SET ${assignments}
+       WHERE tenant_id = ?${tenantIndex} AND id = ?${locationIndex}
+         ${guard ? `AND ${observedGuardClause(locationIndex, guard)}` : ""}`,
     ).bind(
-      value.fullName ?? null,
-      value.shortName ?? null,
-      value.addressLine1 ?? null,
-      value.addressLine2 ?? null,
-      value.city ?? null,
-      value.state ?? null,
-      value.postalCode ?? null,
-      value.primaryPhone ?? null,
-      value.frontDeskOperationsEmails ?? null,
-      value.reservationsEmail ?? null,
-      value.salesEmail ?? null,
-      value.generalEmail ?? null,
-      value.website ?? null,
-      value.instagram ?? null,
-      value.instagramHandle ?? null,
-      value.facebook ?? null,
-      value.tripadvisorUrl ?? null,
-      value.youtube ?? null,
-      value.googleMapsUrl ?? null,
-      value.privacyPolicy ?? null,
-      value.termsConditions ?? null,
-      value.accessibility ?? null,
-      value.shortDescription ?? null,
-      value.longDescription ?? null,
-      value.locationDetails ?? null,
+      ...fields.map(([, value]) => value as string | null),
       tenantId,
       slug,
       ...(guard ? observedGuardBinds(guard) : []),
-    ),
-  );
+    ));
+  }
+
+  if (value.mediaPlacements !== undefined) {
+    const media = await editorialMediaWriteThrough(
+      db, tenantId, "locations", slug, slug, value.mediaPlacements, guard,
+    );
+    if ("error" in media) return fail(media.error, media.status);
+    statements.push(...media.statements);
+  }
 
   // Upsert the location publication sidecar: status='published', state_source='editor'.
   statements.push(
@@ -133,7 +120,7 @@ export async function locationWriteThrough(
       `INSERT INTO location_publications
          (tenant_id, location_id, status, state_source, source_snapshot_date)
        SELECT ?1, ?2, 'published', 'editor', datetime('now')
-       ${guard ? `WHERE ${observedGuardClause(2)}` : ""}
+       ${guard ? `WHERE ${observedGuardClause(2, guard)}` : ""}
        ON CONFLICT (tenant_id, location_id) DO UPDATE SET
          status = excluded.status,
          state_source = 'editor',

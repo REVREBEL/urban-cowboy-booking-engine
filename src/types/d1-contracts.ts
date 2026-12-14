@@ -606,6 +606,7 @@ export const mediaActionSchema = z.enum([
   "replace",
   "retire",
   "set_placement",
+  "remove_placement",
 ]);
 export type MediaAction = z.infer<typeof mediaActionSchema>;
 

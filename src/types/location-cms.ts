@@ -13,6 +13,8 @@ export interface BookingLocationCms {
   enableEventDatesQuickSelection: boolean;
   featureSectionEnabled: boolean;
   features: BookingLocationFeatureCms[];
+  /** Canonical hero placement; absent on older Webflow payloads. */
+  heroImageUrl?: string | null;
   city: string | null;
   state: string | null;
   privacyPolicyUrl: string | null;

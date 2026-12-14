@@ -31,6 +31,7 @@ export interface BlueprintPage {
   readonly description: string;
   readonly isDelivered: boolean;
   readonly deliveredRouteId?: DashboardRouteId;
+  readonly deliveredBlueprintRouteId?: "locations" | "buildings";
   readonly filterCategories?: readonly string[];
   readonly featureFlag?: string;
   readonly integrationIssue?: string;
@@ -57,12 +58,13 @@ export const BLUEPRINT_PAGES: readonly BlueprintPage[] = [
     slug: "locations",
     path: "/locations",
     group: "The Collection",
-    classification: "backend-only",
-    repoRoute: null,
+    classification: "editable",
+    repoRoute: "/locations",
     issue: "COW-150",
     iconName: "MapPin",
-    description: "Property portfolio geography, physical addresses, coordinate bounds, and timezone configs.",
-    isDelivered: false,
+    description: "Property profiles, public contact details, legal links, editorial content, and canonical media placements.",
+    isDelivered: true,
+    deliveredBlueprintRouteId: "locations",
   },
   {
     name: "Buildings",
@@ -70,12 +72,13 @@ export const BLUEPRINT_PAGES: readonly BlueprintPage[] = [
     slug: "buildings",
     path: "/buildings",
     group: "The Collection",
-    classification: "backend-only",
-    repoRoute: null,
+    classification: "editable",
+    repoRoute: "/buildings",
     issue: "COW-150",
     iconName: "Building2",
-    description: "Physical buildings, lodges, cabins, wings, and floor structure across locations.",
-    isDelivered: false,
+    description: "Property-scoped building names, editorial descriptions, display order, and media placements.",
+    isDelivered: true,
+    deliveredBlueprintRouteId: "buildings",
   },
   {
     name: "Highlights",

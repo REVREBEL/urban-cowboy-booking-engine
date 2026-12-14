@@ -1,3 +1,4 @@
+import type { EditorialEntityLinkInput } from "../types/editor-contracts.ts";
 // COW-37 centralized dashboard API client.
 //
 // One place builds /api URLs and turns failed responses into typed errors.
@@ -119,7 +120,16 @@ export interface DashboardApi {
   /** COW-73 amenity admin reads and the shared COW-38 editor writes. */
   getAdminAmenities<T>(): Promise<T[]>;
   getRoomAmenities<T>(roomId: string): Promise<T>;
-  createEditorItem<T>(input: { kind: string; slug: string; payload: unknown }): Promise<T>;
+  getEditorItem<T>(itemId: string): Promise<T>;
+  createEditorItem<T>(input: {
+    kind: string;
+    slug: string;
+    payload: unknown;
+    locationId?: string | null;
+    entityLink?: EditorialEntityLinkInput;
+    groupName?: string | null;
+    portalName?: string | null;
+  }): Promise<T>;
   saveEditorDraft<T>(itemId: string, input: { payload: unknown; expectedRevisionId: string }): Promise<T>;
   publishEditorItem<T>(itemId: string): Promise<T>;
   rollbackEditorItem<T>(itemId: string, revisionId: string): Promise<T>;
@@ -381,7 +391,18 @@ export function createDashboardApi(options: DashboardApiOptions = {}): Dashboard
     async getRoomAmenities<T>(roomId: string): Promise<T> {
       return get<T>(`/api/admin/rooms/${encodeURIComponent(roomId)}/amenities`);
     },
-    async createEditorItem<T>(input: { kind: string; slug: string; payload: unknown }): Promise<T> {
+    async getEditorItem<T>(itemId: string): Promise<T> {
+      return get<T>(`/api/content/editor/items/${encodeURIComponent(itemId)}`);
+    },
+    async createEditorItem<T>(input: {
+      kind: string;
+      slug: string;
+      payload: unknown;
+      locationId?: string | null;
+      entityLink?: EditorialEntityLinkInput;
+      groupName?: string | null;
+      portalName?: string | null;
+    }): Promise<T> {
       return post<T>("/api/content/editor/items", input);
     },
     async saveEditorDraft<T>(

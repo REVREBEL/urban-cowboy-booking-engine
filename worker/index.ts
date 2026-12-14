@@ -1,4 +1,5 @@
 import { listAuthorizedProperties, listAdminReferences } from "./property-access.ts";
+import { getPropertyEditorRecord } from "./property-editor.ts";
 // Worker entrypoint (modèle Workers + Static Assets).
 //
 //  • Les requêtes /api/mews/*  → routées vers les handlers Mews (proxy serveur :
@@ -50,6 +51,7 @@ import {
   updateEditorItemMetadata,
   listEditorItems,
   publishEditorItem,
+  publishLocationBundle,
   rollbackEditorItem,
   saveEditorDraft,
   archiveEditorItem,
@@ -145,6 +147,24 @@ async function handleRequest(request: Request, env: Env, ctx: ExecutionContext):
     const url = new URL(request.url);
     if (url.pathname === "/api/admin/references" && request.method === "GET") return listAdminReferences(request, env);
     if (url.pathname === "/api/admin/property-scope" && request.method === "GET") return listAuthorizedProperties(request, env);
+    const locationPublishBundle = url.pathname.match(/^\/api\/admin\/property-editor\/locations\/([^/]+)\/publish\/?$/);
+    if (locationPublishBundle && request.method === "POST") {
+      let locationId: string;
+      try { locationId = decodeURIComponent(locationPublishBundle[1]); }
+      catch { return json({ error: "invalid_location_id" }, 400); }
+      return publishLocationBundle({ request, env, waitUntil: (promise) => ctx.waitUntil(promise) }, locationId);
+    }
+    const propertyEditorRecord = url.pathname.match(/^\/api\/admin\/property-editor\/(locations|buildings)\/([^/]+)\/?$/);
+    if (propertyEditorRecord && request.method === "GET") {
+      let entityId: string;
+      try { entityId = decodeURIComponent(propertyEditorRecord[2]); }
+      catch { return json({ error: "invalid_entity_id" }, 400); }
+      return getPropertyEditorRecord(
+        { request, env },
+        propertyEditorRecord[1] as "locations" | "buildings",
+        entityId,
+      );
+    }
     // COW-68: the React admin is a separate Vite entry (dashboard.html). Serve
     // it at both readable admin routes; guest routes keep the SPA fallback.
     if (isAdminPageRoute(url.pathname)) {

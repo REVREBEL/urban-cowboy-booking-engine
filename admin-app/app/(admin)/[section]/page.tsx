@@ -12,6 +12,7 @@ import {
   blueprintRouteFromSegment,
 } from "../../../lib/routes.ts";
 import { DASHBOARD_NAV } from "../../../../src/dashboard/navigation.ts";
+import { PropertyEditorialPanel } from "../../../components/property/PropertyEditorialPanel.tsx";
 
 export const dynamic = "force-dynamic";
 
@@ -140,6 +141,10 @@ export default async function SectionPage({
           </p>
         </div>
       );
+    }
+
+    if (blueprintPage.slug === "locations" || blueprintPage.slug === "buildings") {
+      return <PropertyEditorialPanel entity={blueprintPage.slug} />;
     }
 
     return <BlueprintSectionView page={blueprintPage} />;

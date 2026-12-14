@@ -109,8 +109,6 @@ test("all 30 blueprint slugs declare exact capabilities without fallback", () =>
     "add-ons",
     "upgrades",
     "analytics",
-    "locations",
-    "buildings",
     "outlets",
     "menu-builder",
     "local-insights",
@@ -129,13 +127,25 @@ test("all 30 blueprint slugs declare exact capabilities without fallback", () =>
 
 test("delivered routes map to active panels with scoped category filters", () => {
   const deliveredPages = BLUEPRINT_PAGES.filter((p) => p.isDelivered);
-  assert.equal(deliveredPages.length, 15);
+  assert.equal(deliveredPages.length, 17);
 
-  // Exact route-to-panel mapping dictionary for all 15 delivered pages
+  // Exact route-to-panel mapping dictionary for all 17 delivered pages
   const EXPECTED_DELIVERED_MAPPINGS: Record<
     string,
     { name: string; deliveredRouteId: string; repoRoute: string; expectedCapability: string }
   > = {
+    locations: {
+      name: "Locations",
+      deliveredRouteId: "locations",
+      repoRoute: "/locations",
+      expectedCapability: "edit",
+    },
+    buildings: {
+      name: "Buildings",
+      deliveredRouteId: "buildings",
+      repoRoute: "/buildings",
+      expectedCapability: "edit",
+    },
     highlights: {
       name: "Highlights",
       deliveredRouteId: "amenities",
@@ -232,15 +242,16 @@ test("delivered routes map to active panels with scoped category filters", () =>
     const expected = EXPECTED_DELIVERED_MAPPINGS[page.slug];
     assert.ok(expected, `Delivered page ${page.slug} must be registered in EXPECTED_DELIVERED_MAPPINGS`);
     assert.equal(page.name, expected.name, `${page.slug} name must match expected`);
-    assert.equal(page.deliveredRouteId, expected.deliveredRouteId, `${page.slug} must map to ${expected.deliveredRouteId}`);
+    const deliveredRoute = page.deliveredRouteId ?? page.deliveredBlueprintRouteId;
+    assert.equal(deliveredRoute, expected.deliveredRouteId, `${page.slug} must map to ${expected.deliveredRouteId}`);
     assert.equal(page.repoRoute, expected.repoRoute, `${page.slug} repoRoute must match`);
-    assert.equal(ROUTE_CAPABILITY[page.deliveredRouteId!], expected.expectedCapability, `${page.slug} capability mismatch`);
+    assert.equal(ROUTE_CAPABILITY[deliveredRoute!], expected.expectedCapability, `${page.slug} capability mismatch`);
   }
 
   assert.equal(
     Object.keys(EXPECTED_DELIVERED_MAPPINGS).length,
     deliveredPages.length,
-    "EXPECTED_DELIVERED_MAPPINGS must have exactly 15 pages",
+    "EXPECTED_DELIVERED_MAPPINGS must cover every delivered page",
   );
 
   // Highlights maps to amenities panel with distinct category scope

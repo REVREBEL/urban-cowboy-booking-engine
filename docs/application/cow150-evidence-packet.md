@@ -1,10 +1,10 @@
 # COW-150 — Locations and Buildings editors: evidence and decision packet
 
-**Status:** pre-implementation evidence packet (brief §9). No code or schema is changed by this document alone.
-**Date:** 2026-12-13. **Source baseline:** 2026-11-15 Webflow export (4 Locations, 9 Buildings), recheck live before cutover.
+**Status:** implementation evidence update. COW-150 completion work is being consolidated directly against the parent issue in feature/cow-150-completion; implementation evidence below is branch/test evidence until merged and applied to the target D1 database.
+**Date:** 2026-12-14. **Source baseline:** 2026-11-15 Webflow export (4 Locations, 9 Buildings); live field-by-field recheck remains an open cutover gate.
 **Dependencies (Done in Linear):** COW-147 Media Library, COW-148 Icon Library, COW-149 Shared editorial drafts/publication/audit.
 
-This packet reconciles the source evidence in `docs/generated/schema-coverage-20261202/` against the deployed D1 schema (migrations 0001–0009) and the approved target decisions (schema-decisions D01–D10, database-decision-log COPY-01/02/03, BUILD-01/02, MEDIA-01). Where the brief and the deployed schema disagree, the disagreement is recorded as an exception or an owner decision — never silently resolved.
+This packet reconciles the source evidence in `docs/generated/schema-coverage-20261202/` against the repository migration chain (migrations 0001–0017); production deployment state is tracked separately and the approved target decisions (schema-decisions D01–D10, database-decision-log COPY-01/02/03, BUILD-01/02, MEDIA-01). Where the brief and the deployed schema disagree, the disagreement is recorded as an exception or an owner decision — never silently resolved.
 
 ---
 
@@ -219,18 +219,18 @@ No other owner input is needed: field mappings, scope enforcement, publication b
 
 | Status | Brief criterion | Where proved |
 |---|---|---|
-| **Open evidence requirement** | 4 locations + 9 buildings reconcile by stable source ID incl. blanks/exceptions/publication | §1 crosswalk and aggregate seed reconciliation are complete; the live Webflow collection/record recheck remains required before cutover and must prove field-by-field source-ID/value equality for all 4 locations and 9 buildings. The current seed suite verifies counts, provenance and integrity, not that full field-level equality. |
-| **Done** | Cross-tenant/cross-property CRUD + associations rejected (API + DB) | Migration 0007 composite FKs + 0010 composite owner FKs, scope triggers and unique reverse-owner indexes; API tests for restricted principals, scope mismatch and direct-SQL bypasses |
-| **Done** | Building cannot reference location/room outside its property | Composite FK `(tenant_id,location_id,id)` (0007) + 0010 scope triggers on `content_items.location_id` and owner links |
-| **Done** | Room-to-building links intact (22); D02 groups may span buildings | 0007 junction seeds; additive `buildingGroups` guest contract preserves every association while legacy `buildings` stays single-valued |
-| **Done** | Draft ≠ guest; publish/rollback/archive atomic; stale/concurrent safe | COW-149 service reuse; publish/rollback CAS assertion aborts the whole batch on stale status/current/working pointer (409, no partial writes); interleaving tests |
-| **Done** | Feature content property-specific + linked to setting; config diffs don't change behaviour | COPY-03 `content_sections.settings_content_id` → `content_section_items`; linked/unlinked regression; E-L3 read-only diff (OD-4) |
-| **Done** | Building policy refs preserved, mapped via room types only | E-B3 inventory; adapter resolves `policy[]` through published room types only; no building assignment written |
-| **Done** | Guest contracts + Webflow fallback compatible until cutover | Runtime-inventory §4 shapes preserved (additive field only); `CONTENT_SOURCE_*` flags default `webflow` |
-| **Deferred (COW-170)** | Webflow URLs verbatim; media role/order/aliases/scope survive; no rehosting | COW-147 registry (source URL retained, OD-5) is in place; editor payload fields, publish write-through and building guest projection are approved follow-up work in [COW-170](https://linear.app/revrebel/issue/COW-170) |
-| **Deferred (COW-169)** | Name-resolved Admin Portal building selector/editor | Worker + `reference-data.ts` `buildings` domain done; the Admin Portal screen/selector is approved follow-up work in [COW-169](https://linear.app/revrebel/issue/COW-169) |
+| **Open evidence requirement** | 4 locations + 9 buildings reconcile by stable source ID incl. blanks/exceptions/publication | §1 crosswalk and aggregate seed reconciliation are complete; the live Webflow collection/record recheck remains required before cutover and must prove field-by-field source-ID/value equality for all 4 locations and 9 buildings. The production Urban Cowboy site was not present in the connected Webflow site list during this implementation pass. |
+| **Implemented in branch** | Cross-tenant/cross-property CRUD + associations rejected (API + DB) | Migrations 0007, 0010 and 0014–0017; direct-SQL tests cover content-kind/owner mismatch, NULL property scope, cross-property writes and media target/asset scope. |
+| **Implemented in branch** | Building cannot reference location/room outside its property | Composite FK (tenant_id,location_id,id) (0007), existing 0010 owner guards, and 0014 NULL-safe owner/media scope triggers. |
+| **Existing evidence retained** | Room-to-building links intact (22); D02 groups may span buildings | 0007 junction seeds; additive buildingGroups guest contract preserves every association while legacy buildings stays single-valued. |
+| **Existing evidence retained** | Draft ≠ guest; publish/rollback/archive atomic; stale/concurrent safe | COW-149 service reuse; publish/rollback CAS assertion aborts the whole batch on stale status/current/working pointer (409, no partial writes); interleaving tests. |
+| **Implemented in branch** | Feature content property-specific + linked to setting; config diffs don't change behaviour | location_feature draft lifecycle, CAS-guarded publish-bundle membership updates across content_sections/content_section_items, with linked/unlinked guest-handler regression. The existing Site Settings switch remains the authority; the Location editor does not duplicate or silently change it. |
+| **Existing evidence retained** | Building policy refs preserved, mapped via room types only | E-B3 inventory; adapter resolves policy[] through published room types only; no building assignment written. |
+| **Implemented in branch** | Guest contracts + Webflow fallback compatible until cutover | Additive location hero and building hero/gallery/icon fields; D1 adapters read published canonical placements, Webflow normalization retains source image URLs, and CONTENT_SOURCE_* flags remain webflow by default. |
+| **Implemented in branch** | Webflow URLs verbatim; media role/order/aliases/scope survive; no rehosting | Editorial media payload stores stable media IDs, typed roles, order and overrides; publish replaces placements in the same CAS-guarded batch; registry aliases/source URLs remain untouched. Migration 0014 enforces target/property scope. |
+| **Implemented in branch** | Name-resolved Admin Portal building selector/editor | New Locations and Buildings editor panels use the scoped reference domains, canonical names, property-specific selectors and draft/publish lifecycle. |
 
-**Completion gate restated:** COW-150's reconciliation (§§1–2), property-scope enforcement (§4), publication parity and publication safety (§§5, 7) are covered here. The media placement integration (COW-170) and Admin Portal editor/selector (COW-169) were explicitly split into owner-approved follow-ups after PR review; they are not silently dropped. Do not represent this PR as satisfying those two criteria.
+**Completion gate restated:** The repository implementation for the Admin Portal editors, feature-story linking, media placement write-through/guest projection and database integrity remediation is consolidated in the COW-150 completion branch. These are not production-complete until the branch is merged and the migration is applied to the target D1 database. COW-150 also remains open until live Webflow reconciliation for all 4 Locations and 9 Buildings is complete and the evidence-backed cutover decision is recorded.
 
 ## 8. PR #566 review round 3 — scope decisions (2026-12-14)
 
@@ -240,3 +240,19 @@ Owner decisions on the remaining review findings:
 - **Media placements:** deferred to [COW-170](https://linear.app/revrebel/issue/COW-170) with owner approval. The payload/write-through/guest-projection work must not be treated as part of this PR's acceptance.
 - **Admin Portal UI:** the `buildings` reference domain is wired in `admin-app/lib/reference-data.ts`; form/selector work is deferred to [COW-169](https://linear.app/revrebel/issue/COW-169) with owner approval.
 - **Live reconciliation:** aggregate seed counts/provenance/integrity pass, but the field-by-field live Webflow recheck for all 4 locations and 9 buildings remains an open cutover evidence requirement. Do not treat this PR as closing that requirement or COW-150.
+
+## 9. COW-150 direct implementation update — 2026-12-14
+
+Implementation is consolidated in one branch against the parent issue rather than split across separate execution branches:
+
+- **Migration 0014:** kind-to-owner and null-safe property scope enforcement for location_profile and building_content; location/building media placements are constrained to same-tenant targets, image assets and tenant-wide or same-property assets. A down migration is included.
+- **Migration 0015:** database-level parity between content_items.kind and editorial_entity_links.kind on insert/update, preventing a correctly shaped owner link from being attached to a different editorial kind or the content item kind being changed after linking.
+- **Migration 0016:** closes the owner-kind update edge case and prevents location_profile/building_content items from being published without their correctly typed owner link. A down migration is included.
+- **Migration 0017:** prevents deleting a published item's required owner link, rejects media placements for retired assets at commit time, and records removal/replacement events in media revision history. A down migration preserves existing audit history.
+- **Editorial media:** location hero/icons and building hero/gallery/icon placements are stored by stable mediaAssetId; placement role, order and text overrides are revisioned. The source URL and alias records remain in the Media Library registry. Publish deletes/reinserts only the location/building placement set inside the same CAS-guarded D1 batch.
+- **Guest projection:** location hero URL and building hero/gallery/icon URLs are additive fields in the D1 adapters; Webflow normalization retains the existing source image fields. Retired media assets are excluded.
+- **Location feature stories:** location_feature is now a property-scoped editorial draft kind without an entity-owner row; the location publish bundle updates the three ordered feature items and the property's existing site_settings section in the same CAS-guarded D1 batch; draft saves leave published membership unchanged. The enable switch remains owned by Site Settings.
+- **Admin Portal:** Locations and Buildings routes now render the property editors, with name-resolved selectors, structured fields, Media Library selection, ordered placements, feature stories, Save Draft and Publish actions.
+- **Validation:** 17-migration chain and rollback checks pass; 72 focused COW-150/Admin tests and 12 migration tests pass; Worker and Admin Portal TypeScript checks and both production builds pass.
+
+**Still open:** live Webflow source reconciliation, deployment/application of migrations 0014–0017 to the target D1 database, and final browser/production acceptance. The 2026-11-15 export remains the source baseline until the live 4-location/9-building recheck is performed.

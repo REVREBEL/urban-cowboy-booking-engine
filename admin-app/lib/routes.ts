@@ -43,8 +43,8 @@ export const ROUTE_CAPABILITY: Readonly<Record<DashboardRouteId, AdminCapability
   analytics: "read",
   settings: "settings",
   // Additional blueprint route capabilities
-  locations: "read",
-  buildings: "read",
+  locations: "edit",
+  buildings: "edit",
   highlights: "edit",
   outlets: "read",
   "menu-builder": "read",
