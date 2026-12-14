@@ -399,6 +399,12 @@ async function buildingsD1Handler({
          JOIN policies p
            ON p.tenant_id = rtp.tenant_id AND p.id = rtp.policy_id
         WHERE rt.tenant_id = ?1 AND rt.building_id IS NOT NULL AND p.active = 1
+          AND rtp.enabled = 1
+          AND rtp.member_only = 0
+          AND (rtp.booking_start_date IS NULL OR rtp.booking_start_date <= date('''now'''))
+          AND (rtp.booking_end_date IS NULL OR rtp.booking_end_date >= date('''now'''))
+          AND (rtp.stay_start_date IS NULL OR rtp.stay_start_date <= date('''now'''))
+          AND (rtp.stay_end_date IS NULL OR rtp.stay_end_date >= date('''now'''))
         ORDER BY rt.building_id, rtp.display_order, p.name, p.id`,
     ).bind(tenantId).all();
     const policiesByBuilding = new Map<string, BuildingPolicyCms[]>();
