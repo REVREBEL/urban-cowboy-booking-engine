@@ -44,6 +44,8 @@ function makeDb() {
     "0009_editorial_entity_links.sql",
     "0011_cow150_editorial_kinds.sql",
     "0012_cow150_instagram_handle_fix.sql",
+    "0013_room_match_configuration.sql",
+    "0014_policy_and_geo_targeting.sql",
   ]) {
     db.exec(read(`migrations/${file}`));
   }
@@ -638,7 +640,7 @@ test("buildings with status='published' are visible, draft/archived are not (via
 test("building write-through never writes room-type policy assignments", async () => {
   const db = makeDb();
 
-  const assignmentsBefore = (db.prepare("SELECT COUNT(*) AS n FROM room_type_policies").get() as any).n;
+  const assignmentsBefore = (db.prepare("SELECT COUNT(*) AS n FROM policy_assignments").get() as any).n;
   const policiesBefore = (db.prepare("SELECT COUNT(*) AS n FROM policies").get() as any).n;
 
   // Draft-staging payload: status must not reach canonical data on publish.
@@ -660,10 +662,10 @@ test("building write-through never writes room-type policy assignments", async (
     db.prepare(statement.sql).run(...statement.params);
   }
 
-  const assignmentsAfter = (db.prepare("SELECT COUNT(*) AS n FROM room_type_policies").get() as any).n;
+  const assignmentsAfter = (db.prepare("SELECT COUNT(*) AS n FROM policy_assignments").get() as any).n;
   const policiesAfter = (db.prepare("SELECT COUNT(*) AS n FROM policies").get() as any).n;
   assert.equal(assignmentsAfter, assignmentsBefore,
-    "room_type_policies must be unchanged by a building write-through (BUILD-01)");
+    "policy_assignments must be unchanged by a building write-through (BUILD-01)");
   assert.equal(policiesAfter, policiesBefore, "policies must be unchanged by a building write-through");
 
   const building = db.prepare("SELECT status FROM buildings WHERE id='building-a'").get() as any;
@@ -926,9 +928,8 @@ test("building policy[] excludes policies from unpublished room types (via the D
   db.exec("UPDATE buildings SET status='published' WHERE id='building-a'");
   db.exec("INSERT INTO room_type_group_buildings (tenant_id, location_id, group_id, building_id) VALUES ('urban-cowboy','catskills','alpine','building-a')");
   db.exec("UPDATE room_types SET building_id='building-a' WHERE id='room-a'");
-  db.exec("INSERT OR IGNORE INTO policy_types (tenant_id, id, name) VALUES ('urban-cowboy','room_type','Room Type')");
-  db.exec("INSERT INTO policies (id, tenant_id, type_id, name, active) VALUES ('policy-1','urban-cowboy','room_type','Pet Policy',1)");
-  db.exec("INSERT INTO room_type_policies (tenant_id, room_type_id, policy_id, policy_type, display_order) VALUES ('urban-cowboy','room-a','policy-1','room_type',0)");
+  db.exec("INSERT INTO policies (id, tenant_id, type_id, name, slug, active) VALUES ('policy-1','urban-cowboy','room_type','Pet Policy','pet_policy',1)");
+  db.exec("INSERT INTO policy_assignments (id, tenant_id, room_type_id, policy_id, policy_type_id, display_order) VALUES ('assign-1','urban-cowboy','room-a','policy-1','room_type',0)");
   db.exec("INSERT INTO room_type_publications (tenant_id, room_type_id, status) VALUES ('urban-cowboy','room-a','draft')");
 
   const env = { DB: d1(db), TENANT_ID: TENANT, CONTENT_SOURCE_BUILDINGS: "d1" } as any;

@@ -277,7 +277,7 @@ function response(payload: CachedBuildingPayload, stale: boolean): Response {
  * `room_type_groups.id` value, validated against the known group keys), falling
  * back to the legacy slug map with a warning — never silently dropped without a
  * log. `policy[]` resolves through room types in the building
- * (`room_types.building_id` → `room_type_policies` → `policies`); building-level
+ * (`room_types.building_id` → `policy_assignments` → `policies`); building-level
  * policy assignments are never read or written (BUILD-01, exception E-B3).
  * On any error — or when D1 has no published buildings yet — falls back to Webflow.
  */
@@ -303,7 +303,7 @@ const buildingPolicyRowSchema = z.object({
   building_id: z.string().min(1),
   policy_id: z.string().min(1),
   name: z.string().min(1),
-  slug_name: z.string().nullable(),
+  slug: z.string().nullable(),
 });
 
 async function buildingsD1Handler({
@@ -388,13 +388,14 @@ async function buildingsD1Handler({
     }
 
     const policiesResult = await db.prepare(
-      `SELECT rt.building_id AS building_id, p.id AS policy_id, p.name, p.slug_name
+      `SELECT rt.building_id AS building_id, p.id AS policy_id, p.name, p.slug
          FROM room_types rt
          JOIN room_type_publications rpub
            ON rpub.tenant_id = rt.tenant_id AND rpub.room_type_id = rt.id
           AND rpub.status = 'published'
-         JOIN room_type_policies rtp
+         JOIN policy_assignments rtp
            ON rtp.tenant_id = rt.tenant_id AND rtp.room_type_id = rt.id
+          AND rtp.policy_type_id = 'room_type'
          JOIN policies p
            ON p.tenant_id = rtp.tenant_id AND p.id = rtp.policy_id
         WHERE rt.tenant_id = ?1 AND rt.building_id IS NOT NULL AND p.active = 1
@@ -409,7 +410,7 @@ async function buildingsD1Handler({
         list.push({
           id: parsed.data.policy_id,
           name: parsed.data.name,
-          slug: parsed.data.slug_name || null,
+          slug: parsed.data.slug || null,
         });
         policiesByBuilding.set(parsed.data.building_id, list);
       }

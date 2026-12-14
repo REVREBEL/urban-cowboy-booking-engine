@@ -67,6 +67,10 @@ function makeDb() {
     "migrations/0008_source_metadata_reconciliation.sql",
     "migrations/0009_editorial_entity_links.sql",
     "migrations/0010_themes_and_typography.sql",
+    "migrations/0011_cow150_editorial_kinds.sql",
+    "migrations/0012_cow150_instagram_handle_fix.sql",
+    "migrations/0013_room_match_configuration.sql",
+    "migrations/0014_policy_and_geo_targeting.sql",
   ]) {
     db.exec(read(file));
   }
@@ -126,10 +130,10 @@ function makeDb() {
       ('amen-other', '${OTHER_TENANT}', 'Other Tub', 'other-tub', 'tub', 1, 1, 1)
       ON CONFLICT(id) DO NOTHING;
 
-    INSERT INTO policies (id, tenant_id, type_id, name, short_description) VALUES
-      ('pol-cancel', '${TENANT}', 'room_type', 'Standard Cancellation', '72-hour notice required'),
-      ('pol-pets', '${TENANT}', 'room_type', 'Dog Policy', 'Dogs allowed with pet fee'),
-      ('pol-other', '${OTHER_TENANT}', 'room_type', 'Other Cancellation', 'Other rule')
+    INSERT INTO policies (id, tenant_id, type_id, name, slug, short_description) VALUES
+      ('pol-cancel', '${TENANT}', 'room_type', 'Standard Cancellation', 'standard_cancellation', '72-hour notice required'),
+      ('pol-pets', '${TENANT}', 'room_type', 'Dog Policy', 'dog_policy', 'Dogs allowed with pet fee'),
+      ('pol-other', '${OTHER_TENANT}', 'room_type', 'Other Cancellation', 'other_cancellation', 'Other rule')
       ON CONFLICT(id) DO NOTHING;
 
     -- Seed sample room types
@@ -193,9 +197,9 @@ function makeDb() {
       ('room-penthouse', 'amen-fire', 2, 0);
 
     -- Policy assignments
-    INSERT INTO room_type_policies (tenant_id, room_type_id, policy_id, policy_type, display_order) VALUES
-      ('${TENANT}', 'room-penthouse', 'pol-cancel', 'room_type', 1),
-      ('${TENANT}', 'room-penthouse', 'pol-pets', 'room_type', 2);
+    INSERT INTO policy_assignments (id, tenant_id, policy_id, policy_type_id, room_type_id, display_order, override_priority) VALUES
+      ('assign-cancel', '${TENANT}', 'pol-cancel', 'room_type', 'room-penthouse', 1, 2),
+      ('assign-pets', '${TENANT}', 'pol-pets', 'room_type', 'room-penthouse', 2, 1);
 
     -- Reviews
     INSERT INTO room_type_reviews (id, tenant_id, room_type_id, reviewer_name_or_handle, review, review_source, review_date, status) VALUES
@@ -204,6 +208,19 @@ function makeDb() {
     -- Room Matching Profile, Party Scores, Features, Interest Scores
     INSERT INTO room_match_profiles (tenant_id, room_type_id, profile_key, card_tagline, card_description, dog_policy, age_policy) VALUES
       ('${TENANT}', 'room-penthouse', 'penthouse-match', 'The ultimate urban sanctuary', 'Unmatched skyline views with two private suites.', 'allowed', 'adultsOnly21');
+
+    -- COW-154 feature vocabulary is tenant-scoped; migrations run before this fixture's tenant.
+    INSERT INTO match_feature_definitions (tenant_id, feature_key, name, evaluation_mode) VALUES
+      ('${TENANT}', 'indoorTub', 'Indoor soaking tub', 'amenity'),
+      ('${TENANT}', 'outdoorSoak', 'Outdoor soaking tub', 'amenity'),
+      ('${TENANT}', 'privateDeck', 'Private deck or balcony', 'amenity'),
+      ('${TENANT}', 'scenicView', 'Scenic mountain view', 'amenity'),
+      ('${TENANT}', 'ownPlace', 'Independent own place', 'curated'),
+      ('${TENANT}', 'simpleCozy', 'Simple cozy room', 'curated'),
+      ('${TENANT}', 'heatedFloors', 'Heated floors', 'amenity'),
+      ('${TENANT}', 'fireplace', 'Fireplace or wood stove', 'amenity'),
+      ('${TENANT}', 'fullKitchen', 'Full kitchen', 'amenity'),
+      ('${TENANT}', 'separateLivingRoom', 'Separate living room', 'amenity');
 
     INSERT INTO room_match_party_scores (tenant_id, room_type_id, party_type, score) VALUES
       ('${TENANT}', 'room-penthouse', 'partner', 5),
@@ -1394,14 +1411,14 @@ test("COW-152: deterministic mid-batch failure triggers db.batch rollback across
 
   // Seed a valid policy in policies catalog so it passes upfront validation
   db.exec(`
-    INSERT INTO policies (id, tenant_id, name, type_id, sort_order)
-    VALUES ('pol-injected-fail', '${TENANT}', 'Injected Failure Policy', 'room_type', 99);
+    INSERT INTO policies (id, tenant_id, name, slug, type_id, sort_order)
+    VALUES ('pol-injected-fail', '${TENANT}', 'Injected Failure Policy', 'injected_failure_policy', 'room_type', 99);
   `);
 
-  // Injected trigger on room_type_policies that fails when inserting pol-injected-fail
+  // Injected trigger on policy_assignments that fails when inserting pol-injected-fail
   db.exec(`
     CREATE TRIGGER trg_test_fail_policies
-    BEFORE INSERT ON room_type_policies
+    BEFORE INSERT ON policy_assignments
     WHEN NEW.policy_id = 'pol-injected-fail'
     BEGIN
       SELECT RAISE(FAIL, 'injected_policies_batch_failure');
@@ -1409,14 +1426,14 @@ test("COW-152: deterministic mid-batch failure triggers db.batch rollback across
   `);
 
   // Update policies with pol-cancel followed by pol-injected-fail
-  // Statement 1: DELETE FROM room_type_policies (runs first)
+  // Statement 1: DELETE FROM policy_assignments (runs first)
   // Statement 2: INSERT pol-cancel (runs second)
   // Statement 3: INSERT pol-injected-fail (fails and rolls back entire batch)
   await assert.rejects(async () => {
     await updateAdminRoomPolicies(ctx, "room-penthouse", {
       items: [
-        { policyId: "pol-cancel", displayOrder: 1 },
-        { policyId: "pol-injected-fail", displayOrder: 2 },
+        { policyId: "pol-cancel", displayOrder: 1, overridePriority: 1 },
+        { policyId: "pol-injected-fail", displayOrder: 2, overridePriority: 2 },
       ],
     });
   }, (err: any) => err.message.includes("injected_policies_batch_failure"));

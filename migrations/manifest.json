@@ -85,6 +85,11 @@
       "id": 17,
       "file": "0017_cow150_publication_and_media_audit_guards.sql",
       "sha256": "03589a29d88c30f9516a77cf41d2c58d27b979b15253022358e02fae1e70dd3f"
+    },
+    {
+      "id": 18,
+      "file": "0018_policy_and_geo_targeting.sql",
+      "sha256": "e696c569f46ead81e1acc9c350d977ff7defab2c2fe3c5cfed8bcea28120231d"
     }
   ]
 }

@@ -1732,7 +1732,7 @@ export const BLUEPRINT_TABLE_SCHEMAS: Record<string, TableSchemaInfo> = {
       {
         column: "cancellation_penalty_timeline_id",
         uiLabel: "Cancellation Penalty Timeline Id",
-        description: "Reference to policy_timeline.id; enforced by listed relationship(s).",
+        description: "Reference to sys_time_units.code; enforced by listed relationship(s).",
         sqlType: "TEXT",
         required: false,
         relationshipTable: "sys_time_units",
@@ -1747,7 +1747,7 @@ export const BLUEPRINT_TABLE_SCHEMAS: Record<string, TableSchemaInfo> = {
       {
         column: "cancellation_full_forfeit_timeline_id",
         uiLabel: "Cancellation Full Forfeit Timeline Id",
-        description: "Reference to policy_timeline.id; enforced by listed relationship(s).",
+        description: "Reference to sys_time_units.code; enforced by listed relationship(s).",
         sqlType: "TEXT",
         required: false,
         relationshipTable: "sys_time_units",
