@@ -83,17 +83,28 @@ export function Extras({ photoMode = false }: { photoMode?: boolean } = {}) {
 
   const visibleProducts = useMemo(() => {
     const isHotel = selectedRoom?.property === "hotel";
+    const selectedProperty = selectedRoom?.property ?? null;
     const filtered = merchandisedProducts.filter(
       (product) =>
+        // Property scope: Mews property filter
         (!product.property || product.property === selectedRoom?.property) &&
         !(isHotel && isHotelIncludedMeal(product)) &&
-        (!isReveillonProduct(product) || forcedReveillonIds.has(product.id)),
+        (!isReveillonProduct(product) || forcedReveillonIds.has(product.id)) &&
+        // COW-158: merchandising property scope via locationIds.
+        // If locationIds is populated, the extra is only available at those properties.
+        // Empty or null locationIds means tenant-wide (available everywhere).
+        (!product.locationIds || product.locationIds.length === 0 ||
+          (selectedProperty && product.locationIds.includes(selectedProperty))),
     );
-    // COW-158 merchandising order. Rows without a canonical sort order keep
-    // their source order (stable sort), never an alphabetical reshuffle.
+    // COW-158 merchandising order: sort_order → resolved name → id.
+    // Rows without a canonical sort order sort after those with one.
+    // Tie-break by resolved display name then by stable id so alias cards
+    // sharing a Mews product have deterministic order.
     return filtered.sort(
       (a, b) =>
-        (a.sortOrder ?? Number.MAX_SAFE_INTEGER) - (b.sortOrder ?? Number.MAX_SAFE_INTEGER),
+        (a.sortOrder ?? Number.MAX_SAFE_INTEGER) - (b.sortOrder ?? Number.MAX_SAFE_INTEGER) ||
+        a.name.localeCompare(b.name, "en", { sensitivity: "base" }) ||
+        a.id.localeCompare(b.id),
     );
   }, [merchandisedProducts, selectedRoom, forcedReveillonIds]);
 
@@ -118,6 +129,17 @@ export function Extras({ photoMode = false }: { photoMode?: boolean } = {}) {
       return;
     }
 
+    // COW-158: per-product quantity ceiling. When switching aliases for the
+    // same Mews product, clamp the new alias's requestedUnits to its cap and
+    // clear the previous alias's requestedUnits for the same product.
+    const mewsProductId = product.mewsProductId;
+    const sameProductAliases = mewsProductId
+      ? visibleProducts.filter((p) => p.mewsProductId === mewsProductId)
+      : [];
+    const newAliasCap = product.enableQuantity && product.quantityCap
+      ? product.quantityCap
+      : 1;
+
     setSelectedAddOnDisplay(product.id, product.displayId);
     setProductPresentation(product.id, {
       name: product.name,
@@ -133,6 +155,20 @@ export function Extras({ photoMode = false }: { photoMode?: boolean } = {}) {
           nights: nightsCount,
         }),
       );
+    }
+    // Clamp the newly selected alias's quantity to its cap (default 1).
+    const newAliasPref = addonPreferences[product.displayId];
+    if (newAliasPref && newAliasPref.requestedUnits && newAliasPref.requestedUnits > newAliasCap) {
+      setAddonPreference(product.displayId, { ...newAliasPref, requestedUnits: newAliasCap });
+    }
+
+    // Clear stale requestedUnits on sibling aliases for the same Mews product.
+    for (const alias of sameProductAliases) {
+      if (alias.displayId === product.displayId) continue;
+      const aliasPref = addonPreferences[alias.displayId];
+      if (aliasPref?.requestedUnits && aliasPref.requestedUnits > 1) {
+        setAddonPreference(alias.displayId, { ...aliasPref, requestedUnits: 1 });
+      }
     }
 
     // Multiple Webflow cards may intentionally share one Mews Product ID for

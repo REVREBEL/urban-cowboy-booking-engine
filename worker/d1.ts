@@ -935,7 +935,7 @@ export async function getEntityLink(
 }
 
 /** All entity links for a tenant, optionally filtered by kind. */
-export function listEntityLinks(
+export async function listEntityLinks(
   db: D1Database,
   tenantId: string,
   kind?: string,
@@ -949,9 +949,10 @@ export function listEntityLinks(
   const sql = kind
     ? `SELECT ${columns} FROM editorial_entity_links WHERE tenant_id = ?1 AND kind = ?2 ORDER BY updated_at DESC, content_item_id`
     : `SELECT ${columns} FROM editorial_entity_links WHERE tenant_id = ?1 ORDER BY updated_at DESC, content_item_id`;
-  return allScoped(
+  const result = await allScoped(
     db, sql, kind ? [tenantId, kind] : [tenantId], editorialEntityLinkRowSchema,
   );
+  return result;
 }
 
 export function listScopedEvents(

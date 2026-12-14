@@ -51,13 +51,34 @@ function makeDb() {
 }
 
 function d1(db: DatabaseSync): any {
-  const statement = (sql: string, params: unknown[] = []): any => ({
-    bind(...values: unknown[]) { return statement(sql, values); },
-    async all() { return { results: db.prepare(sql).all(...params) }; },
-    async first() { return db.prepare(sql).get(...params) ?? null; },
-    async run() { return db.prepare(sql).run(...params); },
-  });
-  return { prepare: (sql: string) => statement(sql) };
+  return {
+    prepare(sql: string) {
+      let boundParams: unknown[] = [];
+      return {
+        bind(...values: unknown[]) {
+          boundParams = values;
+          return this;
+        },
+        async all(...args: unknown[]) {
+          const params = args.length > 0 ? args : boundParams;
+          console.log("MOCK D1 all:", sql, "params:", params);
+          console.log("MOCK D1 db type:", typeof db, db.constructor.name);
+          const result = db.prepare(sql).all(...params);
+          console.log("MOCK D1 all result:", result);
+          return { results: result };
+        },
+        async first(...args: unknown[]) {
+          const params = args.length > 0 ? args : boundParams;
+          return db.prepare(sql).get(...params) ?? null;
+        },
+        async run(...args: unknown[]) {
+          const params = args.length > 0 ? args : boundParams;
+          console.log("MOCK D1 run:", sql, "params:", params);
+          return db.prepare(sql).run(...params);
+        },
+      };
+    },
+  };
 }
 
 interface Seed {
@@ -184,6 +205,28 @@ test("a linked canonical extras row supplies order, quantity and assignments wit
        VALUES (?1, ?2, 'add_on', ?3, '2026-01-01 00:00:00')`,
     ).run(TENANT, "add-on-1", "canonical-extra");
 
+    // Debug: check what listScopedAddOns returns
+    const { listScopedAddOns } = await import("../worker/d1.ts");
+    const scopedExtras = await listScopedAddOns(d1(db) as any, scope);
+    console.log("scopedExtras:", JSON.stringify(scopedExtras, null, 2));
+    
+    // Direct SQL query to verify data exists
+    const directLinks = db.prepare("SELECT * FROM editorial_entity_links WHERE tenant_id = ?1 AND kind = ?2").all(TENANT, "add_on");
+    console.log("direct SQL links:", JSON.stringify(directLinks, null, 2));
+    
+    // Debug: check what the enrichment returns
+    const links = await listEntityLinks(d1(db) as any, scope.tenantId, "add_on");
+    console.log("links:", JSON.stringify(links, null, 2));
+    
+    const scopedExtras2 = await listScopedAddOns(d1(db) as any, scope);
+    console.log("scopedExtras2:", JSON.stringify(scopedExtras2, null, 2));
+    
+    const assignments = await listScopedExtraAssignments(d1(db) as any, { tenantId: scope.tenantId });
+    console.log("assignments:", JSON.stringify(assignments, null, 2));
+    
+    const enriched = await loadAddOnsFromD1(d1(db) as any, scope);
+    console.log("enriched:", JSON.stringify(enriched, null, 2));
+    
     const result = await loadAddOnsFromD1(d1(db) as D1Database, scope);
     assert.equal(result?.length, 1);
     const item = result![0]!;
@@ -240,11 +283,22 @@ test("a linked extra assigned to one property is excluded from another property"
     seedContent(db, { id: "add-on-1", kind: "add_on", slug: "wf-extra", payload: addOnPayload() });
     // Add canonical extra assigned ONLY to catskills (fixture-location)
     db.prepare(
-      `INSERT INTO extras (id, tenant_id, name, status) VALUES ('canonical-extra', ?1, 'Canonical', 'published')`,
+      `INSERT INTO extras (id, tenant_id, name, mews_product_id, status, created_at, updated_at) VALUES ('canonical-extra', ?1, 'Canonical', 'mews-canonical', 'published', 'now', 'now')`,
     ).run(TENANT);
     // Use the location ID "fixture-location" (not the slug "catskills")
     db.prepare("INSERT INTO location_extras (tenant_id, location_id, extra_id) VALUES (?1, ?2, ?3)")
       .run(TENANT, "fixture-location", "canonical-extra");
+    // Debug: verify location_extras data
+    const leCheck = db.prepare("SELECT * FROM location_extras WHERE tenant_id = ?1 AND extra_id = ?2").all(TENANT, "canonical-extra");
+    console.log("location_extras check:", JSON.stringify(leCheck, null, 2));
+    // Debug: run the exact listScopedAddOns query
+    const directAddOns = db.prepare(
+      `SELECT e.id, e.tenant_id, NULL AS location_id, e.name, e.item_name, e.short_description, e.long_description AS description, e.slug, e.mews_product_id, e.icon_media_asset_id, e.quantity_cap, e.enable_quantity, e.sort_order, e.status, e.created_at, e.updated_at FROM extras e WHERE e.tenant_id = ?1 AND e.status = 'published'
+         AND (NOT EXISTS (SELECT 1 FROM location_extras le WHERE le.tenant_id=e.tenant_id AND le.extra_id=e.id)
+           OR EXISTS (SELECT 1 FROM location_extras le WHERE le.tenant_id=e.tenant_id AND le.extra_id=e.id AND le.location_id=?2))
+         ORDER BY e.sort_order, e.id`
+    ).all(TENANT, "fixture-location");
+    console.log("direct listScopedAddOns query:", JSON.stringify(directAddOns, null, 2));
     db.prepare(
       `INSERT INTO editorial_entity_links (tenant_id, content_item_id, kind, extra_id, updated_at)
        VALUES (?1, ?2, 'add_on', ?3, '2026-01-01 00:00:00')`,

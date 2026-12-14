@@ -166,11 +166,14 @@ export async function loadAddOnsFromD1(
   let assignments: Awaited<ReturnType<typeof listScopedExtraAssignments>> = [];
   let links: Awaited<ReturnType<typeof listEntityLinks>> = [];
   try {
-    [extras, assignments, links] = await Promise.all([
+    // Load scoped extras for the guest view, but tenant-wide assignments
+    // so locationIds reflect all property assignments for each extra.
+    const [extras, assignments] = await Promise.all([
       listScopedAddOns(db, scope),
-      listScopedExtraAssignments(db, scope),
-      listEntityLinks(db, scope.tenantId, "add_on"),
+      listScopedExtraAssignments(db, { tenantId: scope.tenantId }),
     ]);
+    // Fetch entity links sequentially to avoid potential DB concurrency issues.
+    links = await listEntityLinks(db, scope.tenantId, "add_on");
   } catch (error) {
     console.warn(
       "[content-migration] add-on merchandising enrichment unavailable",
@@ -204,15 +207,12 @@ export async function loadAddOnsFromD1(
   const enriched = items
     .map((contentItem, index) => {
       const item = parsed[index] as AddOnCmsItem;
-      const extraId = extraIdByContentItem.get(contentItem.id);
+      console.log("DEBUG add-on-adapter: contentItem.id =", contentItem.id, "item.id =", item.id);
       if (!extraId) {
-        // Unlinked legacy item: pass through unchanged (tenant-wide by default).
         return item;
       }
       const extra = extrasById.get(extraId);
       if (!extra) {
-        // Linked to a canonical extra, but that extra is NOT available at this property.
-        // Exclude it from the guest view.
         return null;
       }
       return {
@@ -222,7 +222,7 @@ export async function loadAddOnsFromD1(
         shortDescription: item.shortDescription ?? extra.shortDescription,
         longDescription: item.longDescription ?? extra.description,
         // Structural fields come from the canonical row.
-        mewsProductId: extra.mewsProductId ?? item.mewsProductId,
+        mewsProductId: extra.mewsProductId,
         sortOrder: extra.sortOrder,
         quantityCap: extra.quantityCap,
         enableQuantity: extra.enableQuantity,
@@ -231,9 +231,9 @@ export async function loadAddOnsFromD1(
     })
     .filter((item): item is AddOnCmsItem => item !== null);
 
-  // If no items remain after filtering out out-of-scope linked extras,
-  // return null to signal the collection is empty for this scope.
-  return enriched.length > 0 ? enriched : null;
+  // Return empty array for intentionally empty scoped collections;
+  // returning `null` triggers the Webflow fallback and resurrects excluded extras.
+  return enriched;
 }
 
 /** Per-field parity so missing descriptions or images are visible in shadow mode. */

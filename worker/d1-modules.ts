@@ -42,9 +42,11 @@ function makeList(table: string) {
     // the canonical row. Ordering is deterministic (merchandising order, then
     // identity), never created_at.
     if (table === "extras") {
+      // Use tenant-wide assignments so locationIds reflect all property assignments
+      const scopeForAssignments = { tenantId: scope.tenantId };
       const [rows, assignments] = await Promise.all([
         listScopedAddOns(db, scope),
-        listScopedExtraAssignments(db, scope),
+        listScopedExtraAssignments(db, scopeForAssignments),
       ]);
       const byExtra = new Map<string, string[]>();
       for (const assignment of assignments) {
