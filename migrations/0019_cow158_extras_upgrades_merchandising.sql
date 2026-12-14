@@ -33,7 +33,7 @@
 -- orphaned asset ids: quarantine them to NULL with a recorded audit, never
 -- invent a parent.
 --
--- Rollback: scripts/d1-rollback/0018_cow158_extras_upgrades_merchandising_down.sql
+-- Rollback: scripts/d1-rollback/0019_cow158_extras_upgrades_merchandising_down.sql
 
 -- ---------------------------------------------------------------------------
 -- extras

@@ -90,12 +90,12 @@ that neither invents a Mews capability nor silently drops the request.
   `listScopedExtraAssignments`, `listScopedUpgrades`). The extras response adds
   each row's `locationIds`; ordering is deterministic.
 
-## Migration 0018
+## Migration 0019
 
-`migrations/0018_cow158_extras_upgrades_merchandising.sql` (apply-once,
+`migrations/0019_cow158_extras_upgrades_merchandising.sql` (apply-once,
 transaction-required) rebuilds `extras` and `upgrades` and recreates
 `location_extras` to match the owner-approved v12 target. Rollback:
-`scripts/d1-rollback/0018_cow158_extras_upgrades_merchandising_down.sql`.
+`scripts/d1-rollback/0019_cow158_extras_upgrades_merchandising_down.sql`.
 
 Because SQLite cannot add CHECK/composite-FK constraints in place, the
 migration parks child rows (`location_extras`, `editorial_entity_links`) in

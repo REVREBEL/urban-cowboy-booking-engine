@@ -1,4 +1,4 @@
--- COW-158 rollback: restore the pre-0018 extras, location_extras and upgrades
+-- COW-158 rollback: restore the pre-0019 extras, location_extras and upgrades
 -- shapes.
 --
 -- This is a compensating rebuild, not an edit of the applied migration. It
@@ -13,7 +13,7 @@
 BEGIN;
 
 -- ---------------------------------------------------------------------------
--- extras (pre-0018 shape)
+-- extras (pre-0019 shape)
 -- ---------------------------------------------------------------------------
 CREATE TABLE cow158_extras_down (
   id TEXT PRIMARY KEY,
@@ -73,7 +73,7 @@ INSERT INTO editorial_entity_links SELECT * FROM cow158_extra_links_down;
 DROP TABLE cow158_extra_links_down;
 
 -- ---------------------------------------------------------------------------
--- upgrades (pre-0018 shape)
+-- upgrades (pre-0019 shape)
 -- ---------------------------------------------------------------------------
 CREATE TABLE cow158_upgrades_down (
   id TEXT PRIMARY KEY,
