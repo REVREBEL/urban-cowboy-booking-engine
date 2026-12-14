@@ -560,7 +560,18 @@ export async function getAdminRoomDetail(
     )
     .bind(scope, roomId)
     .all();
-  const interestScores = interestRes.results ?? [];
+  const interestScores = ((interestRes.results ?? []) as any[]).map((is) => ({
+    ...is,
+    interestId: is.interest_id,
+    interest_id: is.interest_id,
+    name: is.interest_name,
+    interest_name: is.interest_name,
+    reason: is.match_reason,
+    match_reason: is.match_reason,
+    score: is.score,
+    priority: is.priority,
+    scoring_basis: is.scoring_basis,
+  }));
 
   const featRes = await db
     .prepare("SELECT feature_key, verified FROM room_match_features WHERE tenant_id = ?1 AND room_type_id = ?2")
@@ -608,9 +619,11 @@ export async function getAdminRoomDetail(
   }));
 
   const mappedComponents = (roomComponents as any[]).map((c) => ({
-    ...c,
-    component_room_type_id: c.component_room_id,
-    relationship_type: "connects_to",
+    room_id: c.room_id,
+    component_room_id: c.component_room_id,
+    room_name: c.room_name,
+    component_room_name: c.component_room_name,
+    parent_room_id: c.room_id,
   }));
 
   const partyScoresMap: Record<string, number> = {};
@@ -637,6 +650,12 @@ export async function getAdminRoomDetail(
     {
       room: {
         ...room,
+        room_class_id: classRow?.room_class_id ?? null,
+        room_class_name: classRow?.room_class_name ?? "Name unavailable",
+        bed_type_id: bedConfigRow?.bed_type_id ?? null,
+        bed_type_name: bedConfigRow?.bed_type_name ?? "Name unavailable",
+        group_id: groupRow?.group_id ?? null,
+        group_name: groupRow?.group_name ?? "Name unavailable",
         building_name: buildingName,
         building_unavailable: buildingUnavailable,
         active: room.active === 1,
@@ -739,7 +758,11 @@ export async function updateAdminRoomDetails(
     );
   }
 
-  // Validate building_id if changed or provided
+  // 1. Upfront Name Validation
+  const name = body.name !== undefined ? String(body.name).trim() : existing.name;
+  if (!name) return json({ error: "name_required", message: "Room type name cannot be empty." }, 400);
+
+  // 2. Upfront Building Validation
   if (body.building_id !== undefined) {
     if (body.building_id !== null && body.building_id !== "") {
       const bRow = await db
@@ -762,7 +785,7 @@ export async function updateAdminRoomDetails(
     }
   }
 
-  // Validate room_class_id if provided
+  // 3. Upfront Room Class Validation
   if (body.room_class_id !== undefined) {
     if (body.room_class_id !== null && body.room_class_id !== "") {
       const rcRow = await db
@@ -772,23 +795,10 @@ export async function updateAdminRoomDetails(
       if (!rcRow) {
         return json({ error: "invalid_room_class_id", message: "Room class does not exist in tenant." }, 400);
       }
-      await db
-        .prepare(
-          `INSERT INTO room_type_classes(tenant_id, room_type_id, room_class_id)
-           VALUES(?1, ?2, ?3)
-           ON CONFLICT(tenant_id, room_type_id) DO UPDATE SET room_class_id = ?3`,
-        )
-        .bind(scope, roomId, body.room_class_id)
-        .run();
-    } else {
-      await db
-        .prepare("DELETE FROM room_type_classes WHERE tenant_id = ?1 AND room_type_id = ?2")
-        .bind(scope, roomId)
-        .run();
     }
   }
 
-  // Validate bed_type_id if provided
+  // 4. Upfront Bed Type Validation
   if (body.bed_type_id !== undefined) {
     if (body.bed_type_id !== null && body.bed_type_id !== "") {
       const btRow = await db
@@ -798,23 +808,10 @@ export async function updateAdminRoomDetails(
       if (!btRow) {
         return json({ error: "invalid_bed_type_id", message: "Bed type does not exist in tenant." }, 400);
       }
-      await db
-        .prepare(
-          `INSERT INTO room_type_bed_configurations(tenant_id, room_type_id, bed_type_id)
-           VALUES(?1, ?2, ?3)
-           ON CONFLICT(tenant_id, room_type_id) DO UPDATE SET bed_type_id = ?3`,
-        )
-        .bind(scope, roomId, body.bed_type_id)
-        .run();
-    } else {
-      await db
-        .prepare("DELETE FROM room_type_bed_configurations WHERE tenant_id = ?1 AND room_type_id = ?2")
-        .bind(scope, roomId)
-        .run();
     }
   }
 
-  // Validate group_id if provided
+  // 5. Upfront Room Type Group Validation
   if (body.group_id !== undefined) {
     if (body.group_id !== null && body.group_id !== "") {
       const groupRow = (await db
@@ -834,27 +831,73 @@ export async function updateAdminRoomDetails(
           400,
         );
       }
-      await db
-        .prepare(
-          `INSERT INTO room_type_group_memberships(tenant_id, location_id, room_type_id, group_id)
-           VALUES(?1, ?2, ?3, ?4)
-           ON CONFLICT(tenant_id, location_id, room_type_id) DO UPDATE SET group_id = ?4`,
-        )
-        .bind(scope, existing.location_id, roomId, body.group_id)
-        .run();
-    } else {
-      await db
-        .prepare(
-          "DELETE FROM room_type_group_memberships WHERE tenant_id = ?1 AND room_type_id = ?2",
-        )
-        .bind(scope, roomId)
-        .run();
     }
   }
 
-  // Update room_types record
-  const name = body.name !== undefined ? String(body.name).trim() : existing.name;
-  if (!name) return json({ error: "name_required", message: "Room type name cannot be empty." }, 400);
+  // All validations succeeded. Build batch statements for atomic execution.
+  const statements: any[] = [];
+
+  if (body.room_class_id !== undefined) {
+    if (body.room_class_id !== null && body.room_class_id !== "") {
+      statements.push(
+        db
+          .prepare(
+            `INSERT INTO room_type_classes(tenant_id, room_type_id, room_class_id)
+             VALUES(?1, ?2, ?3)
+             ON CONFLICT(tenant_id, room_type_id) DO UPDATE SET room_class_id = ?3`,
+          )
+          .bind(scope, roomId, body.room_class_id),
+      );
+    } else {
+      statements.push(
+        db
+          .prepare("DELETE FROM room_type_classes WHERE tenant_id = ?1 AND room_type_id = ?2")
+          .bind(scope, roomId),
+      );
+    }
+  }
+
+  if (body.bed_type_id !== undefined) {
+    if (body.bed_type_id !== null && body.bed_type_id !== "") {
+      statements.push(
+        db
+          .prepare(
+            `INSERT INTO room_type_bed_configurations(tenant_id, room_type_id, bed_type_id)
+             VALUES(?1, ?2, ?3)
+             ON CONFLICT(tenant_id, room_type_id) DO UPDATE SET bed_type_id = ?3`,
+          )
+          .bind(scope, roomId, body.bed_type_id),
+      );
+    } else {
+      statements.push(
+        db
+          .prepare("DELETE FROM room_type_bed_configurations WHERE tenant_id = ?1 AND room_type_id = ?2")
+          .bind(scope, roomId),
+      );
+    }
+  }
+
+  if (body.group_id !== undefined) {
+    if (body.group_id !== null && body.group_id !== "") {
+      statements.push(
+        db
+          .prepare(
+            `INSERT INTO room_type_group_memberships(tenant_id, location_id, room_type_id, group_id)
+             VALUES(?1, ?2, ?3, ?4)
+             ON CONFLICT(tenant_id, location_id, room_type_id) DO UPDATE SET group_id = ?4`,
+          )
+          .bind(scope, existing.location_id, roomId, body.group_id),
+      );
+    } else {
+      statements.push(
+        db
+          .prepare(
+            "DELETE FROM room_type_group_memberships WHERE tenant_id = ?1 AND room_type_id = ?2",
+          )
+          .bind(scope, roomId),
+      );
+    }
+  }
 
   const fullName = body.full_name !== undefined ? (body.full_name ? String(body.full_name).trim() : null) : existing.full_name;
   const shortName = body.short_name !== undefined ? (body.short_name ? String(body.short_name).trim() : null) : existing.short_name;
@@ -873,50 +916,53 @@ export async function updateAdminRoomDetails(
   const compRoom = body.component_room !== undefined ? (body.component_room ? 1 : 0) : existing.component_room;
   const sortOrder = body.sort_order !== undefined ? Number(body.sort_order) : existing.sort_order;
 
-  await db
-    .prepare(
-      `UPDATE room_types SET
-         name = ?1,
-         full_name = ?2,
-         short_name = ?3,
-         name_split_2 = ?4,
-         slug = ?5,
-         short_description = ?6,
-         long_description = ?7,
-         benefit_statement = ?8,
-         building_id = ?9,
-         square_feet = ?10,
-         number_of_bedrooms = ?11,
-         number_of_beds = ?12,
-         is_suite = ?13,
-         is_room = ?14,
-         active = ?15,
-         component_room = ?16,
-         sort_order = ?17
-       WHERE tenant_id = ?18 AND id = ?19`,
-    )
-    .bind(
-      name,
-      fullName,
-      shortName,
-      nameSplit2,
-      slug,
-      shortDesc,
-      longDesc,
-      benefitStmt,
-      buildingId,
-      sqft,
-      numBedrooms,
-      numBeds,
-      isSuite,
-      isRoom,
-      active,
-      compRoom,
-      sortOrder,
-      scope,
-      roomId,
-    )
-    .run();
+  statements.push(
+    db
+      .prepare(
+        `UPDATE room_types SET
+           name = ?1,
+           full_name = ?2,
+           short_name = ?3,
+           name_split_2 = ?4,
+           slug = ?5,
+           short_description = ?6,
+           long_description = ?7,
+           benefit_statement = ?8,
+           building_id = ?9,
+           square_feet = ?10,
+           number_of_bedrooms = ?11,
+           number_of_beds = ?12,
+           is_suite = ?13,
+           is_room = ?14,
+           active = ?15,
+           component_room = ?16,
+           sort_order = ?17
+         WHERE tenant_id = ?18 AND id = ?19`,
+      )
+      .bind(
+        name,
+        fullName,
+        shortName,
+        nameSplit2,
+        slug,
+        shortDesc,
+        longDesc,
+        benefitStmt,
+        buildingId,
+        sqft,
+        numBedrooms,
+        numBeds,
+        isSuite,
+        isRoom,
+        active,
+        compRoom,
+        sortOrder,
+        scope,
+        roomId,
+      ),
+  );
+
+  await db.batch(statements);
 
   return json({ success: true, id: roomId }, 200);
 }
@@ -967,6 +1013,16 @@ export async function updateAdminRoomAmenities(
     excluded: item.excluded,
   }));
 
+  // Disallow duplicate amenities in replacement set
+  const seenAmenityIds = new Set<string>();
+  for (const item of items) {
+    if (!item.amenity_id) continue;
+    if (seenAmenityIds.has(item.amenity_id)) {
+      return json({ error: "duplicate_amenity", message: `Duplicate amenity ${item.amenity_id} in list.` }, 400);
+    }
+    seenAmenityIds.add(item.amenity_id);
+  }
+
   // Validate each amenity exists in tenant's amenities_features
   for (const item of items) {
     if (!item.amenity_id) continue;
@@ -986,22 +1042,27 @@ export async function updateAdminRoomAmenities(
   }
 
   // Atomically replace room amenities
-  await db.prepare("DELETE FROM room_type_amenities WHERE room_type_id = ?1").bind(roomId).run();
+  const statements: any[] = [
+    db.prepare("DELETE FROM room_type_amenities WHERE room_type_id = ?1").bind(roomId),
+  ];
 
   let order = 0;
   for (const item of items) {
     if (!item.amenity_id) continue;
     const displayOrder = item.display_order !== undefined ? Number(item.display_order) : order;
     const excluded = item.excluded ? 1 : 0;
-    await db
-      .prepare(
-        `INSERT INTO room_type_amenities(room_type_id, amenity_id, display_order, excluded)
-         VALUES(?1, ?2, ?3, ?4)`,
-      )
-      .bind(roomId, item.amenity_id, displayOrder, excluded)
-      .run();
+    statements.push(
+      db
+        .prepare(
+          `INSERT INTO room_type_amenities(room_type_id, amenity_id, display_order, excluded)
+           VALUES(?1, ?2, ?3, ?4)`,
+        )
+        .bind(roomId, item.amenity_id, displayOrder, excluded),
+    );
     order++;
   }
+
+  await db.batch(statements);
 
   return json({ success: true, count: items.length }, 200);
 }
@@ -1051,6 +1112,16 @@ export async function updateAdminRoomPolicies(
     display_order: item.display_order ?? item.displayOrder,
   }));
 
+  // Disallow duplicate policies in replacement set
+  const seenPolicyIds = new Set<string>();
+  for (const item of items) {
+    if (!item.policy_id) continue;
+    if (seenPolicyIds.has(item.policy_id)) {
+      return json({ error: "duplicate_policy", message: `Duplicate policy ${item.policy_id} in list.` }, 400);
+    }
+    seenPolicyIds.add(item.policy_id);
+  }
+
   for (const item of items) {
     if (!item.policy_id) continue;
     const exists = await db
@@ -1068,24 +1139,28 @@ export async function updateAdminRoomPolicies(
     }
   }
 
-  await db
-    .prepare("DELETE FROM room_type_policies WHERE tenant_id = ?1 AND room_type_id = ?2")
-    .bind(scope, roomId)
-    .run();
+  const statements: any[] = [
+    db
+      .prepare("DELETE FROM room_type_policies WHERE tenant_id = ?1 AND room_type_id = ?2")
+      .bind(scope, roomId),
+  ];
 
   let order = 0;
   for (const item of items) {
     if (!item.policy_id) continue;
     const displayOrder = item.display_order !== undefined ? Number(item.display_order) : order;
-    await db
-      .prepare(
-        `INSERT INTO room_type_policies(tenant_id, room_type_id, policy_id, policy_type, display_order)
-         VALUES(?1, ?2, ?3, 'room_type', ?4)`,
-      )
-      .bind(scope, roomId, item.policy_id, displayOrder)
-      .run();
+    statements.push(
+      db
+        .prepare(
+          `INSERT INTO room_type_policies(tenant_id, room_type_id, policy_id, policy_type, display_order)
+           VALUES(?1, ?2, ?3, 'room_type', ?4)`,
+        )
+        .bind(scope, roomId, item.policy_id, displayOrder),
+    );
     order++;
   }
+
+  await db.batch(statements);
 
   return json({ success: true, count: items.length }, 200);
 }
@@ -1176,6 +1251,17 @@ export async function updateAdminRoomReview(
   const db = getDb(ctx.env);
   if (!db) return json({ error: "D1 not configured" }, 503, "no-store");
 
+  const room = (await db
+    .prepare("SELECT location_id FROM room_types WHERE tenant_id = ?1 AND id = ?2")
+    .bind(scope, roomId)
+    .first()) as { location_id?: string } | null;
+
+  if (!room) return json({ error: "room_not_found" }, 404, "no-store");
+
+  if (!(authorization instanceof Response) && !isPropertyAuthorized(authorization, room.location_id)) {
+    return json({ error: "forbidden" }, 403, "no-store");
+  }
+
   const existing = (await db
     .prepare("SELECT * FROM room_type_reviews WHERE tenant_id = ?1 AND room_type_id = ?2 AND id = ?3")
     .bind(scope, roomId, reviewId)
@@ -1242,6 +1328,24 @@ export async function deleteAdminRoomReview(
 
   const db = getDb(ctx.env);
   if (!db) return json({ error: "D1 not configured" }, 503, "no-store");
+
+  const room = (await db
+    .prepare("SELECT location_id FROM room_types WHERE tenant_id = ?1 AND id = ?2")
+    .bind(scope, roomId)
+    .first()) as { location_id?: string } | null;
+
+  if (!room) return json({ error: "room_not_found" }, 404, "no-store");
+
+  if (!(authorization instanceof Response) && !isPropertyAuthorized(authorization, room.location_id)) {
+    return json({ error: "forbidden" }, 403, "no-store");
+  }
+
+  const existing = (await db
+    .prepare("SELECT id FROM room_type_reviews WHERE tenant_id = ?1 AND room_type_id = ?2 AND id = ?3")
+    .bind(scope, roomId, reviewId)
+    .first()) as { id?: string } | null;
+
+  if (!existing) return json({ error: "review_not_found" }, 404, "no-store");
 
   await db
     .prepare("DELETE FROM room_type_reviews WHERE tenant_id = ?1 AND room_type_id = ?2 AND id = ?3")
@@ -1467,6 +1571,24 @@ export async function deleteAdminPhysicalRoom(
   const db = getDb(ctx.env);
   if (!db) return json({ error: "D1 not configured" }, 503, "no-store");
 
+  const room = (await db
+    .prepare("SELECT location_id FROM room_types WHERE tenant_id = ?1 AND id = ?2")
+    .bind(scope, roomId)
+    .first()) as { location_id?: string } | null;
+
+  if (!room) return json({ error: "room_not_found" }, 404, "no-store");
+
+  if (!(authorization instanceof Response) && !isPropertyAuthorized(authorization, room.location_id)) {
+    return json({ error: "forbidden" }, 403, "no-store");
+  }
+
+  const existing = (await db
+    .prepare("SELECT id FROM rooms WHERE tenant_id = ?1 AND room_type_id = ?2 AND id = ?3")
+    .bind(scope, roomId, physicalRoomId)
+    .first()) as { id?: string } | null;
+
+  if (!existing) return json({ error: "physical_room_not_found" }, 404, "no-store");
+
   await db
     .prepare("DELETE FROM rooms WHERE tenant_id = ?1 AND room_type_id = ?2 AND id = ?3")
     .bind(scope, roomId, physicalRoomId)
@@ -1505,14 +1627,40 @@ export async function addAdminRoomComponent(
     return json({ error: "invalid_json_body" }, 400);
   }
 
-  const roomIdParam = body.room_id || roomId;
+  const parentRoomIdParam = body.parent_room_id || body.parentRoomId || body.room_id || body.roomId;
   const componentRoomIdParam = body.component_room_id || body.component_room_type_id || body.componentRoomId;
-  if (!roomIdParam || !componentRoomIdParam) {
-    return json({ error: "missing_ids", message: "room_id and component_room_id are required." }, 400);
+  if (!parentRoomIdParam || !componentRoomIdParam) {
+    return json({ error: "missing_ids", message: "parent_room_id and component_room_id are required." }, 400);
   }
 
-  if (roomIdParam === componentRoomIdParam) {
+  if (parentRoomIdParam === componentRoomIdParam) {
     return json({ error: "cyclic_relationship", message: "A room cannot be a component of itself." }, 400);
+  }
+
+  // Verify parent unit belongs to this room_type_id and has inventory_kind = 'component-room'
+  const parentUnit = (await db
+    .prepare(
+      "SELECT id, location_id, inventory_kind FROM rooms WHERE tenant_id = ?1 AND room_type_id = ?2 AND id = ?3",
+    )
+    .bind(scope, roomId, parentRoomIdParam)
+    .first()) as { id: string; location_id: string; inventory_kind: string } | null;
+
+  if (!parentUnit) {
+    return json({ error: "parent_unit_not_found", message: "Parent unit does not exist for this room type." }, 400);
+  }
+
+  if (parentUnit.inventory_kind !== "component-room") {
+    return json({ error: "invalid_parent_inventory_kind", message: "Parent unit must have inventory_kind 'component-room'." }, 400);
+  }
+
+  // Verify component unit exists in rooms for the same location
+  const componentUnit = (await db
+    .prepare("SELECT id FROM rooms WHERE tenant_id = ?1 AND location_id = ?2 AND id = ?3")
+    .bind(scope, parentUnit.location_id, componentRoomIdParam)
+    .first()) as { id: string } | null;
+
+  if (!componentUnit) {
+    return json({ error: "component_unit_not_found", message: "Component unit does not exist in location." }, 400);
   }
 
   try {
@@ -1521,7 +1669,7 @@ export async function addAdminRoomComponent(
         `INSERT INTO room_components(tenant_id, location_id, room_id, component_room_id)
          VALUES(?1, ?2, ?3, ?4)`,
       )
-      .bind(scope, room.location_id, roomIdParam, componentRoomIdParam)
+      .bind(scope, parentUnit.location_id, parentRoomIdParam, componentRoomIdParam)
       .run();
   } catch (err: any) {
     return json({ error: "invalid_component", message: err.message || "Failed to add room component." }, 400);
@@ -1543,6 +1691,36 @@ export async function deleteAdminRoomComponent(
 
   const db = getDb(ctx.env);
   if (!db) return json({ error: "D1 not configured" }, 503, "no-store");
+
+  const room = (await db
+    .prepare("SELECT location_id FROM room_types WHERE tenant_id = ?1 AND id = ?2")
+    .bind(scope, roomId)
+    .first()) as { location_id?: string } | null;
+
+  if (!room) return json({ error: "room_not_found" }, 404, "no-store");
+
+  if (!(authorization instanceof Response) && !isPropertyAuthorized(authorization, room.location_id)) {
+    return json({ error: "forbidden" }, 403, "no-store");
+  }
+
+  // Ensure parent room belongs to this roomId (room_type_id)
+  const parentUnit = (await db
+    .prepare("SELECT id FROM rooms WHERE tenant_id = ?1 AND room_type_id = ?2 AND id = ?3")
+    .bind(scope, roomId, parentRoomId)
+    .first()) as { id: string } | null;
+
+  if (!parentUnit) {
+    return json({ error: "parent_unit_not_found", message: "Parent unit does not belong to this room type." }, 404);
+  }
+
+  const existingLink = (await db
+    .prepare("SELECT 1 FROM room_components WHERE tenant_id = ?1 AND room_id = ?2 AND component_room_id = ?3")
+    .bind(scope, parentRoomId, componentRoomId)
+    .first()) as any;
+
+  if (!existingLink) {
+    return json({ error: "component_not_found", message: "Component link does not exist." }, 404);
+  }
 
   await db
     .prepare(
@@ -1604,6 +1782,16 @@ export async function updateAdminRoomPhotos(
     excluded: item.excluded,
   }));
 
+  // Disallow duplicate media assets
+  const seenMediaAssetIds = new Set<string>();
+  for (const item of items) {
+    if (!item.media_asset_id) continue;
+    if (seenMediaAssetIds.has(item.media_asset_id)) {
+      return json({ error: "duplicate_photo", message: `Duplicate photo ${item.media_asset_id} in list.` }, 400);
+    }
+    seenMediaAssetIds.add(item.media_asset_id);
+  }
+
   // Validate each media_asset_id exists for tenant
   for (const item of items) {
     if (!item.media_asset_id) continue;
@@ -1616,22 +1804,21 @@ export async function updateAdminRoomPhotos(
     }
   }
 
-  // Delete existing flags and gallery placements for room
-  await db
-    .prepare(
-      `DELETE FROM media_placement_flags WHERE tenant_id = ?1 AND placement_id IN (
-         SELECT id FROM media_placements WHERE tenant_id = ?1 AND target_table = 'room_types' AND target_id = ?2 AND placement_type IN ('room_gallery', 'gallery')
-       )`,
-    )
-    .bind(scope, roomId)
-    .run();
-
-  await db
-    .prepare(
-      `DELETE FROM media_placements WHERE tenant_id = ?1 AND target_table = 'room_types' AND target_id = ?2 AND placement_type IN ('room_gallery', 'gallery')`,
-    )
-    .bind(scope, roomId)
-    .run();
+  const statements: any[] = [
+    // Delete existing flags and gallery placements for room
+    db
+      .prepare(
+        `DELETE FROM media_placement_flags WHERE tenant_id = ?1 AND placement_id IN (
+           SELECT id FROM media_placements WHERE tenant_id = ?1 AND target_table = 'room_types' AND target_id = ?2 AND placement_type IN ('room_gallery', 'gallery')
+         )`,
+      )
+      .bind(scope, roomId),
+    db
+      .prepare(
+        `DELETE FROM media_placements WHERE tenant_id = ?1 AND target_table = 'room_types' AND target_id = ?2 AND placement_type IN ('room_gallery', 'gallery')`,
+      )
+      .bind(scope, roomId),
+  ];
 
   let order = 0;
   for (const item of items) {
@@ -1642,29 +1829,33 @@ export async function updateAdminRoomPhotos(
     const caption = item.caption_override ? String(item.caption_override).trim() : null;
     const desc = item.description_override ? String(item.description_override).trim() : null;
 
-    await db
-      .prepare(
-        `INSERT INTO media_placements(
-           id, tenant_id, media_asset_id, target_table, target_id, placement_type,
-           alt_text_override, caption_override, description_override, display_order, created_at, updated_at
-         ) VALUES(?1, ?2, ?3, 'room_types', ?4, 'room_gallery', ?5, ?6, ?7, ?8, datetime('now'), datetime('now'))`,
-      )
-      .bind(id, scope, item.media_asset_id, roomId, alt, caption, desc, displayOrder)
-      .run();
+    statements.push(
+      db
+        .prepare(
+          `INSERT INTO media_placements(
+             id, tenant_id, media_asset_id, target_table, target_id, placement_type,
+             alt_text_override, caption_override, description_override, display_order, created_at, updated_at
+           ) VALUES(?1, ?2, ?3, 'room_types', ?4, 'room_gallery', ?5, ?6, ?7, ?8, datetime('now'), datetime('now'))`,
+        )
+        .bind(id, scope, item.media_asset_id, roomId, alt, caption, desc, displayOrder),
+    );
 
     if (item.excluded !== undefined) {
       const exc = item.excluded ? 1 : 0;
-      await db
-        .prepare(
-          `INSERT INTO media_placement_flags(placement_id, tenant_id, excluded, updated_at)
-           VALUES(?1, ?2, ?3, datetime('now'))
-           ON CONFLICT(placement_id) DO UPDATE SET excluded = ?3, updated_at = datetime('now')`,
-        )
-        .bind(id, scope, exc)
-        .run();
+      statements.push(
+        db
+          .prepare(
+            `INSERT INTO media_placement_flags(placement_id, tenant_id, excluded, updated_at)
+             VALUES(?1, ?2, ?3, datetime('now'))
+             ON CONFLICT(placement_id) DO UPDATE SET excluded = ?3, updated_at = datetime('now')`,
+          )
+          .bind(id, scope, exc),
+      );
     }
     order++;
   }
+
+  await db.batch(statements);
 
   return json({ success: true, count: items.length }, 200);
 }

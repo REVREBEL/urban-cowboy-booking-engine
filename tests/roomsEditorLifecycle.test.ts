@@ -236,11 +236,18 @@ function d1(db: DatabaseSync): any {
       };
     },
     async batch(statements: any[]) {
-      const results = [];
-      for (const stmt of statements) {
-        results.push(await stmt.run());
+      db.exec("BEGIN IMMEDIATE");
+      try {
+        const results = [];
+        for (const stmt of statements) {
+          results.push(await stmt.run());
+        }
+        db.exec("COMMIT");
+        return results;
+      } catch (err) {
+        db.exec("ROLLBACK");
+        throw err;
       }
-      return results;
     },
   };
 }
@@ -591,7 +598,7 @@ test("COW-152: physical room units and space hierarchy components CRUD", async (
   detail = await getAdminRoomDetail(ctx, "room-penthouse");
   assert.equal(detail.components.length, 1);
   assert.equal(detail.components[0].component_room_id, "unit-cab-101");
-  assert.equal(detail.components[0].relationship_type, "connects_to");
+  assert.equal(detail.components[0].parent_room_id, "unit-ph-301");
 
   // 4. Delete component
   await deleteAdminRoomComponent(ctx, "room-penthouse", "unit-ph-301", "unit-cab-101");
@@ -799,4 +806,142 @@ test("COW-152: cross-tenant access fails closed", async () => {
   await assert.rejects(async () => {
     await publishAdminRoom(ctx, "room-other", { state: "published" });
   }, (err: any) => err.status === 404);
+});
+
+test("COW-152: property authorization enforced on reviews, physical rooms, and components", async () => {
+  const db = makeDb();
+  // Actor authorized ONLY for catskills attempts mutations on nashville room (room-penthouse)
+  const restrictedCtx = makeCtx(db, { authorizedPropertyId: LOC_CATSKILLS });
+
+  // 1. Review update & delete forbidden
+  await assert.rejects(async () => {
+    await updateAdminRoomReview(restrictedCtx, "room-penthouse", "rev-ph-1", { quote: "Unauthorized" });
+  }, (err: any) => err.status === 403);
+
+  await assert.rejects(async () => {
+    await deleteAdminRoomReview(restrictedCtx, "room-penthouse", "rev-ph-1");
+  }, (err: any) => err.status === 403);
+
+  // 2. Physical room delete forbidden
+  await assert.rejects(async () => {
+    await deleteAdminPhysicalRoom(restrictedCtx, "room-penthouse", "unit-ph-301");
+  }, (err: any) => err.status === 403);
+
+  // 3. Room component add & delete forbidden
+  await assert.rejects(async () => {
+    await addAdminRoomComponent(restrictedCtx, "room-penthouse", {
+      room_id: "unit-ph-301",
+      component_room_id: "unit-cab-101",
+    });
+  }, (err: any) => err.status === 403);
+
+  await assert.rejects(async () => {
+    await deleteAdminRoomComponent(restrictedCtx, "room-penthouse", "unit-ph-301", "unit-cab-101");
+  }, (err: any) => err.status === 403);
+});
+
+test("COW-152: atomic batch rollback on photos, amenities, and policies replacement failure", async () => {
+  const db = makeDb();
+  const ctx = makeCtx(db, { method: "PUT" });
+
+  // 1. Amenities: duplicate or invalid amenity fails upfront before deleting existing amenities
+  await assert.rejects(async () => {
+    await updateAdminRoomAmenities(ctx, "room-penthouse", {
+      items: [
+        { amenityId: "amen-tub", displayOrder: 1 },
+        { amenityId: "amen-tub", displayOrder: 2 }, // Duplicate!
+      ],
+    });
+  }, (err: any) => err.status === 400 && err.data?.error === "duplicate_amenity");
+
+  // Verify existing amenities survived untouched
+  let detail = await getAdminRoomDetail(ctx, "room-penthouse");
+  assert.equal(detail.amenities.length, 2, "Existing amenities must survive failed replacement");
+
+  // 2. Policies: duplicate policy fails upfront before deleting existing policies
+  await assert.rejects(async () => {
+    await updateAdminRoomPolicies(ctx, "room-penthouse", {
+      items: [
+        { policyId: "pol-cancel", displayOrder: 1 },
+        { policyId: "pol-cancel", displayOrder: 2 }, // Duplicate!
+      ],
+    });
+  }, (err: any) => err.status === 400 && err.data?.error === "duplicate_policy");
+
+  detail = await getAdminRoomDetail(ctx, "room-penthouse");
+  assert.equal(detail.policies.length, 2, "Existing policies must survive failed replacement");
+
+  // 3. Photos: duplicate photo asset fails upfront before deleting existing gallery
+  await assert.rejects(async () => {
+    await updateAdminRoomPhotos(ctx, "room-penthouse", {
+      items: [
+        { mediaAssetId: "media-ph-1", displayOrder: 1 },
+        { mediaAssetId: "media-ph-1", displayOrder: 2 }, // Duplicate!
+      ],
+    });
+  }, (err: any) => err.status === 400 && err.data?.error === "duplicate_photo");
+
+  detail = await getAdminRoomDetail(ctx, "room-penthouse");
+  assert.equal(detail.photos.length, 2, "Existing photos must survive failed replacement");
+});
+
+test("COW-152: updateAdminRoomDetails upfront validation leaves relationships untouched on failure", async () => {
+  const db = makeDb();
+  const ctx = makeCtx(db, { method: "PATCH" });
+
+  // Penthouse initially has room_class rc-suite and bed_type bt-king
+  let detail = await getAdminRoomDetail(ctx, "room-penthouse");
+  assert.equal(detail.room.room_class_id, "rc-suite");
+  assert.equal(detail.room.bed_type_id, "bt-king");
+
+  // Attempt update with empty name (fails upfront validation) while trying to pass new bed_type_id
+  await assert.rejects(async () => {
+    await updateAdminRoomDetails(ctx, "room-penthouse", {
+      name: "   ",
+      bed_type_id: "bt-queen",
+    });
+  }, (err: any) => err.status === 400 && err.data?.error === "name_required");
+
+  // Verify bed_type was NOT updated because validation failed upfront
+  detail = await getAdminRoomDetail(ctx, "room-penthouse");
+  assert.equal(detail.room.bed_type_id, "bt-king", "Relationship write must not happen on validation failure");
+});
+
+test("COW-152: room components require component-room parent and valid child room unit", async () => {
+  const db = makeDb();
+  const ctx = makeCtx(db);
+
+  // Attempt to use unit-cab-101 (inventory_kind = 'physical-room') as component parent
+  await assert.rejects(async () => {
+    await addAdminRoomComponent(ctx, "room-cabin", {
+      parent_room_id: "unit-cab-101",
+      component_room_id: "unit-ph-301",
+    });
+  }, (err: any) => err.status === 400 && err.data?.error === "invalid_parent_inventory_kind");
+
+  // Attempt to link a parent unit that does not belong to the route roomId
+  await assert.rejects(async () => {
+    await addAdminRoomComponent(ctx, "room-cabin", {
+      parent_room_id: "unit-ph-301", // Belongs to room-penthouse, not room-cabin!
+      component_room_id: "unit-cab-101",
+    });
+  }, (err: any) => err.status === 400 && err.data?.error === "parent_unit_not_found");
+});
+
+test("COW-152: interest scores clamped between 0 and 5", async () => {
+  const db = makeDb();
+  const ctx = makeCtx(db, { method: "PUT" });
+
+  await updateAdminRoomMatching(ctx, "room-penthouse", {
+    interestScores: [
+      { interestId: "mi-music", score: 10, matchReason: "Too high" },
+      { interestId: "mi-nature", score: -2, matchReason: "Too low" },
+    ],
+  });
+
+  const detail = await getAdminRoomDetail(ctx, "room-penthouse");
+  const music = detail.matching.interestScores.find((i: any) => i.interest_id === "mi-music" || i.interestId === "mi-music");
+  const nature = detail.matching.interestScores.find((i: any) => i.interest_id === "mi-nature" || i.interestId === "mi-nature");
+  assert.equal(music.score, 5, "Score > 5 must clamp to 5");
+  assert.equal(nature.score, 0, "Score < 0 must clamp to 0");
 });

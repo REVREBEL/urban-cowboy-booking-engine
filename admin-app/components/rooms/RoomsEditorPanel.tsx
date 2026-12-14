@@ -46,11 +46,9 @@ interface RoomSummary {
   name_split_2: string | null;
   slug: string | null;
   active: number;
-  max_occupancy: number;
   square_feet: number | null;
-  bed_count: number;
-  bedroom_count: number;
-  bathroom_count: number;
+  number_of_beds: number;
+  number_of_bedrooms: number;
   building_id: string | null;
   building_name: string;
   room_class_id: string | null;
@@ -110,21 +108,18 @@ export function RoomsEditorPanel({ api }: RoomsEditorPanelProps) {
     bed_type_id: "",
     group_id: "",
     square_feet: 0,
-    max_occupancy: 2,
-    bed_count: 1,
-    bedroom_count: 1,
-    bathroom_count: 1,
+    number_of_beds: 1,
+    number_of_bedrooms: 1,
     active: 1,
   });
 
   // Physical unit form
   const [newUnitNumber, setNewUnitNumber] = useState("");
-  const [newUnitFloor, setNewUnitFloor] = useState(1);
+  const [newUnitInventoryKind, setNewUnitInventoryKind] = useState<"physical-room" | "component-room">("physical-room");
 
   // Component form
-  const [newCompRoomId, setNewCompRoomId] = useState("");
-  const [newCompQty, setNewCompQty] = useState(1);
-  const [newCompRel, setNewCompRel] = useState("includes");
+  const [newCompParentUnitId, setNewCompParentUnitId] = useState("");
+  const [newCompChildUnitId, setNewCompChildUnitId] = useState("");
 
   // Photos state
   const [photosList, setPhotosList] = useState<any[]>([]);
@@ -144,7 +139,6 @@ export function RoomsEditorPanel({ api }: RoomsEditorPanelProps) {
   const [reviewDialogMode, setReviewDialogMode] = useState<"add" | "edit" | null>(null);
   const [reviewForm, setReviewForm] = useState({
     reviewerName: "",
-    rating: 5,
     quote: "",
     reviewSourceId: "",
     reviewDate: new Date().toISOString().slice(0, 10),
@@ -155,8 +149,8 @@ export function RoomsEditorPanel({ api }: RoomsEditorPanelProps) {
   const [matchingProfile, setMatchingProfile] = useState({
     tagline: "",
     description: "",
-    dogPolicy: "Dogs allowed with pet fee",
-    agePolicy: "21+",
+    dogPolicy: "unknown",
+    agePolicy: "none",
   });
   const [partyScores, setPartyScores] = useState({
     partner: 5,
@@ -231,10 +225,8 @@ export function RoomsEditorPanel({ api }: RoomsEditorPanelProps) {
         bed_type_id: r.bed_type_id || "",
         group_id: r.group_id || "",
         square_feet: r.square_feet || 0,
-        max_occupancy: r.max_occupancy || 2,
-        bed_count: r.bed_count || 1,
-        bedroom_count: r.bedroom_count || 1,
-        bathroom_count: r.bathroom_count || 1,
+        number_of_beds: r.number_of_beds ?? r.bed_count ?? 1,
+        number_of_bedrooms: r.number_of_bedrooms ?? r.bedroom_count ?? 1,
         active: r.active !== undefined ? r.active : 1,
       });
 
@@ -247,8 +239,8 @@ export function RoomsEditorPanel({ api }: RoomsEditorPanelProps) {
         setMatchingProfile({
           tagline: data.matching.profile?.tagline || "",
           description: data.matching.profile?.description || "",
-          dogPolicy: data.matching.profile?.dogPolicy || "Dogs allowed with pet fee",
-          agePolicy: data.matching.profile?.agePolicy || "21+",
+          dogPolicy: data.matching.profile?.dogPolicy || data.matching.profile?.dog_policy || "unknown",
+          agePolicy: data.matching.profile?.agePolicy || data.matching.profile?.age_policy || "none",
         });
         setPartyScores({
           partner: data.matching.partyScores?.partner ?? 5,
@@ -327,8 +319,9 @@ export function RoomsEditorPanel({ api }: RoomsEditorPanelProps) {
                 room_class_id: detailsForm.room_class_id,
                 bed_type_id: detailsForm.bed_type_id,
                 group_id: detailsForm.group_id,
-                max_occupancy: detailsForm.max_occupancy,
                 square_feet: detailsForm.square_feet,
+                number_of_beds: detailsForm.number_of_beds,
+                number_of_bedrooms: detailsForm.number_of_bedrooms,
               }
             : r,
         ),
@@ -345,10 +338,8 @@ export function RoomsEditorPanel({ api }: RoomsEditorPanelProps) {
     if (!selectedRoomId || !newUnitNumber.trim()) return;
     try {
       await api.post(`/api/admin/rooms/${encodeURIComponent(selectedRoomId)}/physical-rooms`, {
-        unit_number: newUnitNumber.trim(),
-        floor: newUnitFloor,
-        is_clean: 1,
-        status: "available",
+        name: newUnitNumber.trim(),
+        inventory_kind: newUnitInventoryKind,
       });
       setNewUnitNumber("");
       await loadRoomDetail(selectedRoomId);
@@ -372,14 +363,13 @@ export function RoomsEditorPanel({ api }: RoomsEditorPanelProps) {
 
   // Add Room Component
   const handleAddComponent = async () => {
-    if (!selectedRoomId || !newCompRoomId) return;
+    if (!selectedRoomId || !newCompParentUnitId || !newCompChildUnitId) return;
     try {
       await api.post(`/api/admin/rooms/${encodeURIComponent(selectedRoomId)}/components`, {
-        component_room_type_id: newCompRoomId,
-        quantity: newCompQty,
-        relationship_type: newCompRel,
+        parent_room_id: newCompParentUnitId,
+        component_room_id: newCompChildUnitId,
       });
-      setNewCompRoomId("");
+      setNewCompChildUnitId("");
       await loadRoomDetail(selectedRoomId);
       setFeedback({ tone: "success", message: "Room space component added." });
     } catch (err: any) {
@@ -388,10 +378,10 @@ export function RoomsEditorPanel({ api }: RoomsEditorPanelProps) {
   };
 
   // Delete Room Component
-  const handleDeleteComponent = async (compId: string) => {
+  const handleDeleteComponent = async (parentRoomId: string, compId: string) => {
     if (!selectedRoomId) return;
     try {
-      await api.delete(`/api/admin/rooms/${encodeURIComponent(selectedRoomId)}/components/${encodeURIComponent(selectedRoomId)}/${encodeURIComponent(compId)}`);
+      await api.delete(`/api/admin/rooms/${encodeURIComponent(selectedRoomId)}/components/${encodeURIComponent(parentRoomId)}/${encodeURIComponent(compId)}`);
       await loadRoomDetail(selectedRoomId);
       setFeedback({ tone: "success", message: "Component removed." });
     } catch (err: any) {
@@ -558,7 +548,6 @@ export function RoomsEditorPanel({ api }: RoomsEditorPanelProps) {
   const handleOpenAddReview = () => {
     setReviewForm({
       reviewerName: "",
-      rating: 5,
       quote: "",
       reviewSourceId: lookups?.reviewSources[0]?.id || "",
       reviewDate: new Date().toISOString().slice(0, 10),
@@ -571,7 +560,6 @@ export function RoomsEditorPanel({ api }: RoomsEditorPanelProps) {
   const handleOpenEditReview = (rev: any) => {
     setReviewForm({
       reviewerName: rev.reviewerName || "",
-      rating: rev.rating || 5,
       quote: rev.quote || "",
       reviewSourceId: rev.reviewSourceId || "",
       reviewDate: rev.reviewDate ? rev.reviewDate.slice(0, 10) : new Date().toISOString().slice(0, 10),
@@ -819,8 +807,8 @@ export function RoomsEditorPanel({ api }: RoomsEditorPanelProps) {
                     </div>
 
                     <div className="flex items-center gap-3 text-[11px] text-muted-foreground/80">
-                      <span>Occupancy: {room.max_occupancy}</span>
-                      <span>Beds: {room.bed_count}</span>
+                      <span>Beds: {room.number_of_beds ?? 0}</span>
+                      <span>Bedrooms: {room.number_of_bedrooms ?? 0}</span>
                       <span>Photos: {room.photo_count}</span>
                     </div>
                   </button>
@@ -1082,20 +1070,7 @@ export function RoomsEditorPanel({ api }: RoomsEditorPanelProps) {
                     </div>
 
                     {/* Physical Metrics */}
-                    <div className="grid grid-cols-2 md:grid-cols-5 gap-3 pt-2 border-t border-border">
-                      <div>
-                        <label className="block text-xs font-semibold text-foreground mb-1">
-                          Max Occupancy
-                        </label>
-                        <input
-                          type="number"
-                          min={1}
-                          max={20}
-                          value={detailsForm.max_occupancy}
-                          onChange={e => setDetailsForm({ ...detailsForm, max_occupancy: Number(e.target.value) })}
-                          className="w-full px-3 py-1.5 text-sm rounded-md border border-input bg-background text-foreground"
-                        />
-                      </div>
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-2 border-t border-border">
                       <div>
                         <label className="block text-xs font-semibold text-foreground mb-1">
                           Square Feet
@@ -1110,37 +1085,25 @@ export function RoomsEditorPanel({ api }: RoomsEditorPanelProps) {
                       </div>
                       <div>
                         <label className="block text-xs font-semibold text-foreground mb-1">
-                          Beds
+                          Number of Beds
                         </label>
                         <input
                           type="number"
-                          min={1}
-                          value={detailsForm.bed_count}
-                          onChange={e => setDetailsForm({ ...detailsForm, bed_count: Number(e.target.value) })}
+                          min={0}
+                          value={detailsForm.number_of_beds}
+                          onChange={e => setDetailsForm({ ...detailsForm, number_of_beds: Number(e.target.value) })}
                           className="w-full px-3 py-1.5 text-sm rounded-md border border-input bg-background text-foreground"
                         />
                       </div>
                       <div>
                         <label className="block text-xs font-semibold text-foreground mb-1">
-                          Bedrooms
+                          Number of Bedrooms
                         </label>
                         <input
                           type="number"
-                          min={1}
-                          value={detailsForm.bedroom_count}
-                          onChange={e => setDetailsForm({ ...detailsForm, bedroom_count: Number(e.target.value) })}
-                          className="w-full px-3 py-1.5 text-sm rounded-md border border-input bg-background text-foreground"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-xs font-semibold text-foreground mb-1">
-                          Bathrooms
-                        </label>
-                        <input
-                          type="number"
-                          min={1}
-                          value={detailsForm.bathroom_count}
-                          onChange={e => setDetailsForm({ ...detailsForm, bathroom_count: Number(e.target.value) })}
+                          min={0}
+                          value={detailsForm.number_of_bedrooms}
+                          onChange={e => setDetailsForm({ ...detailsForm, number_of_bedrooms: Number(e.target.value) })}
                           className="w-full px-3 py-1.5 text-sm rounded-md border border-input bg-background text-foreground"
                         />
                       </div>
@@ -1170,8 +1133,8 @@ export function RoomsEditorPanel({ api }: RoomsEditorPanelProps) {
                             key={u.id}
                             className="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-border bg-muted/30 text-xs font-medium"
                           >
-                            <span>Unit {u.unit_number} (Floor {u.floor})</span>
-                            <span className="text-[10px] text-muted-foreground uppercase">{u.status}</span>
+                            <span>Unit {u.name || u.unit_number}</span>
+                            <span className="text-[10px] text-muted-foreground uppercase">{u.inventory_kind || "physical-room"}</span>
                             <button
                               type="button"
                               onClick={() => handleDeletePhysicalUnit(u.id)}
@@ -1184,21 +1147,22 @@ export function RoomsEditorPanel({ api }: RoomsEditorPanelProps) {
                       </div>
 
                       {/* Add Unit Form */}
-                      <div className="mt-3 flex items-center gap-2 max-w-sm">
+                      <div className="mt-3 flex items-center gap-2 max-w-md">
                         <input
                           type="text"
-                          placeholder="Unit #"
+                          placeholder="Unit name / #"
                           value={newUnitNumber}
                           onChange={e => setNewUnitNumber(e.target.value)}
-                          className="px-2.5 py-1 text-xs rounded border border-input bg-background text-foreground w-28"
+                          className="px-2.5 py-1 text-xs rounded border border-input bg-background text-foreground w-36"
                         />
-                        <input
-                          type="number"
-                          placeholder="Floor"
-                          value={newUnitFloor}
-                          onChange={e => setNewUnitFloor(Number(e.target.value))}
-                          className="px-2.5 py-1 text-xs rounded border border-input bg-background text-foreground w-20"
-                        />
+                        <select
+                          value={newUnitInventoryKind}
+                          onChange={e => setNewUnitInventoryKind(e.target.value as any)}
+                          className="px-2.5 py-1 text-xs rounded border border-input bg-background text-foreground"
+                        >
+                          <option value="physical-room">physical-room</option>
+                          <option value="component-room">component-room</option>
+                        </select>
                         <Button size="sm" variant="outline" type="button" onClick={handleAddPhysicalUnit} disabled={!canEdit}>
                           <Plus className="h-3.5 w-3.5 mr-1" /> Add Unit
                         </Button>
@@ -1212,24 +1176,23 @@ export function RoomsEditorPanel({ api }: RoomsEditorPanelProps) {
                         Room Components & Spaces ({roomDetail?.components?.length || 0})
                       </h3>
                       <p className="text-xs text-muted-foreground mt-0.5">
-                        Modular spaces or attached suites forming this master accommodation.
+                        Physical units linked as components under a component-room parent.
                       </p>
 
                       <div className="mt-3 space-y-2">
                         {roomDetail?.components?.map((c: any) => (
                           <div
-                            key={c.id}
+                            key={`${c.parent_room_id || c.room_id}-${c.component_room_id}`}
                             className="flex items-center justify-between p-2.5 rounded-lg border border-border bg-muted/20 text-xs"
                           >
                             <div>
-                              <span className="font-semibold text-foreground">{c.component_room_name}</span>
-                              <span className="text-muted-foreground ml-2">
-                                ({c.relationship_type}, Qty: {c.quantity})
-                              </span>
+                              <span className="font-semibold text-foreground">{c.room_name || c.parent_room_id}</span>
+                              <span className="text-muted-foreground mx-1">→</span>
+                              <span className="text-foreground">{c.component_room_name || c.component_room_id}</span>
                             </div>
                             <button
                               type="button"
-                              onClick={() => handleDeleteComponent(c.component_room_type_id)}
+                              onClick={() => handleDeleteComponent(c.parent_room_id || c.room_id, c.component_room_id)}
                               className="text-muted-foreground hover:text-destructive"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
@@ -1239,36 +1202,34 @@ export function RoomsEditorPanel({ api }: RoomsEditorPanelProps) {
                       </div>
 
                       {/* Add Component Form */}
-                      <div className="mt-3 flex flex-wrap items-center gap-2 max-w-lg">
+                      <div className="mt-3 flex flex-wrap items-center gap-2 max-w-xl">
                         <select
-                          value={newCompRoomId}
-                          onChange={e => setNewCompRoomId(e.target.value)}
+                          value={newCompParentUnitId}
+                          onChange={e => setNewCompParentUnitId(e.target.value)}
                           className="px-2.5 py-1 text-xs rounded border border-input bg-background text-foreground"
                         >
-                          <option value="">Select component room...</option>
-                          {rooms
-                            .filter(r => r.id !== selectedRoomId)
-                            .map(r => (
-                              <option key={r.id} value={r.id}>
-                                {r.name}
+                          <option value="">Select parent unit (component-room)...</option>
+                          {roomDetail?.physicalRooms
+                            ?.filter((u: any) => u.inventory_kind === "component-room")
+                            .map((u: any) => (
+                              <option key={u.id} value={u.id}>
+                                {u.name} ({u.id})
                               </option>
                             ))}
                         </select>
-                        <input
-                          type="number"
-                          min={1}
-                          value={newCompQty}
-                          onChange={e => setNewCompQty(Number(e.target.value))}
-                          className="w-16 px-2 py-1 text-xs rounded border border-input bg-background text-foreground"
-                        />
                         <select
-                          value={newCompRel}
-                          onChange={e => setNewCompRel(e.target.value)}
+                          value={newCompChildUnitId}
+                          onChange={e => setNewCompChildUnitId(e.target.value)}
                           className="px-2.5 py-1 text-xs rounded border border-input bg-background text-foreground"
                         >
-                          <option value="includes">includes</option>
-                          <option value="connects_to">connects_to</option>
-                          <option value="part_of">part_of</option>
+                          <option value="">Select child unit...</option>
+                          {roomDetail?.physicalRooms
+                            ?.filter((u: any) => u.id !== newCompParentUnitId)
+                            .map((u: any) => (
+                              <option key={u.id} value={u.id}>
+                                {u.name} ({u.id})
+                              </option>
+                            ))}
                         </select>
                         <Button size="sm" variant="outline" type="button" onClick={handleAddComponent} disabled={!canEdit}>
                           <Plus className="h-3.5 w-3.5 mr-1" /> Add Component
@@ -1576,11 +1537,6 @@ export function RoomsEditorPanel({ api }: RoomsEditorPanelProps) {
                               <span className="text-muted-foreground">{rev.reviewDate ? rev.reviewDate.slice(0, 10) : ""}</span>
                             </div>
                             <div className="flex items-center gap-2">
-                              <div className="flex items-center text-amber-500">
-                                {Array.from({ length: rev.rating || 5 }).map((_, i) => (
-                                  <Star key={i} className="h-3.5 w-3.5 fill-current" />
-                                ))}
-                              </div>
                               <button
                                 type="button"
                                 onClick={() => handleOpenEditReview(rev)}
@@ -1610,7 +1566,7 @@ export function RoomsEditorPanel({ api }: RoomsEditorPanelProps) {
                         {reviewDialogMode === "add" ? "New Guest Review" : "Edit Guest Review"}
                       </h4>
                       <form onSubmit={handleSaveReview} className="space-y-3">
-                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                           <div>
                             <label className="block text-[11px] font-medium text-foreground mb-1">
                               Reviewer Name *
@@ -1620,20 +1576,6 @@ export function RoomsEditorPanel({ api }: RoomsEditorPanelProps) {
                               required
                               value={reviewForm.reviewerName}
                               onChange={e => setReviewForm({ ...reviewForm, reviewerName: e.target.value })}
-                              className="w-full px-2.5 py-1 text-xs rounded border border-input bg-background"
-                            />
-                          </div>
-                          <div>
-                            <label className="block text-[11px] font-medium text-foreground mb-1">
-                              Rating (1-5) *
-                            </label>
-                            <input
-                              type="number"
-                              min={1}
-                              max={5}
-                              required
-                              value={reviewForm.rating}
-                              onChange={e => setReviewForm({ ...reviewForm, rating: Number(e.target.value) })}
                               className="w-full px-2.5 py-1 text-xs rounded border border-input bg-background"
                             />
                           </div>
@@ -1722,23 +1664,29 @@ export function RoomsEditorPanel({ api }: RoomsEditorPanelProps) {
                         <label className="block text-xs font-semibold text-foreground mb-1">
                           Dog Policy
                         </label>
-                        <input
-                          type="text"
+                        <select
                           value={matchingProfile.dogPolicy}
                           onChange={e => setMatchingProfile({ ...matchingProfile, dogPolicy: e.target.value })}
                           className="w-full px-3 py-1.5 text-xs rounded-md border border-input bg-background"
-                        />
+                        >
+                          <option value="allowed">Allowed</option>
+                          <option value="notAllowed">Not Allowed</option>
+                          <option value="unknown">Unknown</option>
+                        </select>
                       </div>
                       <div>
                         <label className="block text-xs font-semibold text-foreground mb-1">
                           Age Policy
                         </label>
-                        <input
-                          type="text"
+                        <select
                           value={matchingProfile.agePolicy}
                           onChange={e => setMatchingProfile({ ...matchingProfile, agePolicy: e.target.value })}
                           className="w-full px-3 py-1.5 text-xs rounded-md border border-input bg-background"
-                        />
+                        >
+                          <option value="adultsOnly21">Adults Only (21+)</option>
+                          <option value="adult21Required">Adult (21+) Required</option>
+                          <option value="none">None</option>
+                        </select>
                       </div>
                     </div>
 
@@ -1833,7 +1781,7 @@ export function RoomsEditorPanel({ api }: RoomsEditorPanelProps) {
                     {/* Interest Scores */}
                     <div className="p-4 rounded-lg border border-border bg-card space-y-3">
                       <h4 className="text-xs font-semibold text-foreground uppercase tracking-wider">
-                        Interest Affinity Scores (0 - 100)
+                        Interest Affinity Scores (0 - 5)
                       </h4>
                       <div className="space-y-3">
                         {interestScoresState.map((item, idx) => (
@@ -1848,7 +1796,7 @@ export function RoomsEditorPanel({ api }: RoomsEditorPanelProps) {
                               <input
                                 type="number"
                                 min={0}
-                                max={100}
+                                max={5}
                                 value={item.score}
                                 onChange={e => {
                                   const val = Number(e.target.value);
