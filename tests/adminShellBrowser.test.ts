@@ -86,6 +86,60 @@ test("COW-143 admin browser: direct routes, responsive shell, focus trap and sco
   const mutations: { path: string; body: any }[] = [];
   let assignmentReads = 0;
   const observedRateScopes: string[] = [];
+
+  let fixtureRoomPhotos: any[] = [
+    {
+      id: "place-ph-1",
+      placementId: "place-ph-1",
+      mediaAssetId: "media-ph-1",
+      displayOrder: 1,
+      caption: "Initial Caption",
+      altText: "Living Room",
+      excluded: 0,
+      sourceUrl: "https://example.com/living.jpg",
+      filename: "living.jpg",
+    },
+  ];
+  let fixtureRoomAmenities: any[] = [
+    {
+      id: "amen-tub",
+      amenityId: "amen-tub",
+      name: "Clawfoot Tub",
+      category: "Bath",
+      displayOrder: 1,
+      excluded: 0,
+    },
+    {
+      id: "amen-fire",
+      amenityId: "amen-fire",
+      name: "Fireplace",
+      category: "Comfort",
+      displayOrder: 2,
+      excluded: 0,
+    },
+  ];
+  let fixtureRoomPolicies: any[] = [
+    {
+      id: "pol-cancel",
+      policyId: "pol-cancel",
+      name: "Standard Cancellation",
+      policyType: "room_type",
+      description: "72-hour notice",
+      displayOrder: 1,
+    },
+    {
+      id: "pol-pets",
+      policyId: "pol-pets",
+      name: "Dog Policy",
+      policyType: "room_type",
+      description: "Dogs allowed",
+      displayOrder: 2,
+    },
+  ];
+
+  let lastSavedPhotosPayload: any = null;
+  let lastSavedAmenitiesPayload: any = null;
+  let lastSavedPoliciesPayload: any = null;
   await page.route("**/api/**", async route => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
@@ -93,6 +147,45 @@ test("COW-143 admin browser: direct routes, responsive shell, focus trap and sco
       mutations.push({ path, body: request.postDataJSON() });
       if (path === "/api/admin/amenities-features") {
         await route.fulfill({ status: 201, json: { id: "created" } });
+      } else if (request.method() === "PUT" && path === "/api/admin/rooms/fixture-room/photos") {
+        const body = request.postDataJSON();
+        lastSavedPhotosPayload = body;
+        fixtureRoomPhotos = (body.items ?? []).map((it: any, idx: number) => ({
+          id: it.id || "place-gen-" + (idx + 1),
+          placementId: it.id || "place-gen-" + (idx + 1),
+          mediaAssetId: it.mediaAssetId,
+          displayOrder: it.displayOrder ?? idx + 1,
+          caption: it.caption ?? "",
+          altText: it.altText ?? "",
+          excluded: it.excluded ? 1 : 0,
+          sourceUrl: "https://example.com/" + it.mediaAssetId + ".jpg",
+          filename: it.mediaAssetId + ".jpg",
+        }));
+        await route.fulfill({ json: { ok: true } });
+      } else if (request.method() === "PUT" && path === "/api/admin/rooms/fixture-room/amenities") {
+        const body = request.postDataJSON();
+        lastSavedAmenitiesPayload = body;
+        fixtureRoomAmenities = (body.items ?? []).map((it: any, idx: number) => ({
+          id: it.amenityId,
+          amenityId: it.amenityId,
+          name: it.amenityId === "amen-tub" ? "Clawfoot Tub" : "Fireplace",
+          category: it.amenityId === "amen-tub" ? "Bath" : "Comfort",
+          displayOrder: it.displayOrder ?? idx + 1,
+          excluded: it.excluded ? 1 : 0,
+        }));
+        await route.fulfill({ json: { ok: true } });
+      } else if (request.method() === "PUT" && path === "/api/admin/rooms/fixture-room/policies") {
+        const body = request.postDataJSON();
+        lastSavedPoliciesPayload = body;
+        fixtureRoomPolicies = (body.items ?? []).map((it: any, idx: number) => ({
+          id: it.policyId,
+          policyId: it.policyId,
+          name: it.policyId === "pol-cancel" ? "Standard Cancellation" : "Dog Policy",
+          policyType: "room_type",
+          description: it.policyId === "pol-cancel" ? "72-hour notice" : "Dogs allowed",
+          displayOrder: it.displayOrder ?? idx + 1,
+        }));
+        await route.fulfill({ json: { ok: true } });
       } else if (request.method() === "PATCH" && path === "/api/content/editor/items/fixture-item") {
         draftState = { items: request.postDataJSON().payload.items };
         await route.fulfill({ json: { id: "fixture-item", revisionId: "fixture-revision-2" } });
@@ -121,18 +214,52 @@ test("COW-143 admin browser: direct routes, responsive shell, focus trap and sco
         { id: "rate-nash", name: "Nashville fixture rate", locationId: "nashville", status: "published" }];
       return route.fulfill({ json: { items: rates.filter(rate => scope === "all" || rate.locationId === scope) } });
     }
+    if (path.startsWith("/api/admin/media")) {
+      return route.fulfill({
+        json: {
+          items: [
+            {
+              id: "media-copper-tub",
+              mediaId: "media-copper-tub",
+              filename: "copper-tub.jpg",
+              originalFilename: "copper-tub.jpg",
+              sourceUrl: "https://example.com/copper-tub.jpg",
+              kind: "image",
+              status: "active",
+              version: 1,
+              caption: "Handcrafted copper tub",
+              altText: "Clawfoot copper tub in sunlight",
+              width: 1200,
+              height: 800,
+              tags: ["tub"],
+            },
+          ],
+          nextCursor: null,
+          hasMore: false,
+        },
+      });
+    }
     if (path === "/api/admin/room-lookups" || path === "/api/admin/rooms/lookups") {
       return route.fulfill({
         json: {
-          properties: [{ id: "catskills", name: "Urban Cowboy Catskills" }, { id: "nashville", name: "Urban Cowboy Nashville" }],
-          buildings: [{ id: "b-main", name: "Main Lodge" }],
-          roomClasses: [{ id: "rc-suite", name: "Suite" }],
-          bedTypes: [{ id: "bt-king", name: "King" }],
-          roomTypeGroups: [{ id: "grp-suites", name: "Suites" }],
-          reviewSources: [{ id: "rs-google", name: "Google" }],
-          matchInterests: [{ id: "mi-romantic", name: "Romantic" }],
-          amenities: [],
-          policies: [],
+          properties: [
+            { id: "catskills", name: "Urban Cowboy Catskills", code: "catskills", slug: "catskills" },
+            { id: "nashville", name: "Urban Cowboy Nashville", code: "nashville", slug: "nashville" },
+          ],
+          buildings: [{ id: "b-main", name: "Main Lodge", code: "main", slug: "main" }],
+          roomClasses: [{ id: "rc-suite", name: "Suite", code: "rc-suite" }],
+          bedTypes: [{ id: "bt-king", name: "King", code: "bt-king" }],
+          roomTypeGroups: [{ id: "grp-suites", name: "Suites", code: "grp-suites", description: "Suites" }],
+          reviewSources: [{ id: "rs-google", name: "Google", code: "rs-google" }],
+          matchInterests: [{ id: "mi-romantic", name: "Romantic", code: "mi-romantic" }],
+          amenities: [
+            { id: "amen-tub", name: "Clawfoot Tub", category: "Bath", icon_name: "tub" },
+            { id: "amen-fire", name: "Fireplace", category: "Comfort", icon_name: "flame" },
+          ],
+          policies: [
+            { id: "pol-cancel", name: "Standard Cancellation", policy_type: "room_type", description: "72-hour notice" },
+            { id: "pol-pets", name: "Dog Policy", policy_type: "room_type", description: "Dogs allowed" },
+          ],
           physicalRooms: [
             { id: "unit-ph-301", name: "301", inventory_kind: "component-room", location_id: "catskills", room_type_id: "fixture-room", room_type_name: "Fixture Penthouse" },
             { id: "unit-cab-101", name: "101", inventory_kind: "physical-room", location_id: "catskills", room_type_id: "fixture-cabin", room_type_name: "Cabin" },
@@ -162,9 +289,9 @@ test("COW-143 admin browser: direct routes, responsive shell, focus trap and sco
             { id: "unit-cab-101", name: "101", inventory_kind: "physical-room", location_id: "catskills", room_type_id: "fixture-cabin", room_type_name: "Cabin" },
           ],
           components: [],
-          photos: [],
-          amenities: [],
-          policies: [],
+          photos: fixtureRoomPhotos,
+          amenities: fixtureRoomAmenities,
+          policies: fixtureRoomPolicies,
           reviews: [],
           matching: null,
           status: "published",
@@ -344,6 +471,77 @@ test("COW-143 admin browser: direct routes, responsive shell, focus trap and sco
       childOptions.some(text => text.includes("101 (unit-cab-101)") && text.includes("Cabin")),
       "Child unit selector must include unit-cab-101 from Cabin room type across the property",
     );
+
+    // COW-152: browser round-trips for Photos (caption editing + MediaAssetPicker), Amenities (exclusion + reorder), and Policies (reorder)
+    // 1. Photos Tab
+    await page.getByRole("tab", { name: /photos/i }).click();
+    await page.getByText("Gallery Photo Placements").waitFor();
+    const captionInput = page.getByPlaceholder("Caption override").first();
+    await captionInput.waitFor();
+    await captionInput.fill("Living Room Sunset Overlook");
+
+    // Open MediaAssetPicker and select library photo
+    await page.getByRole("button", { name: /Select from Media Library/i }).click();
+    const mediaDialog = page.getByRole("dialog");
+    await mediaDialog.waitFor();
+    await mediaDialog.getByText("copper-tub.jpg").click();
+    await mediaDialog.getByRole("button", { name: "Use Selected Asset" }).click();
+    await page.getByText("copper-tub.jpg", { exact: true }).waitFor();
+
+    // Save Gallery Order
+    await page.getByRole("button", { name: "Save Gallery Order" }).click();
+    await page.getByText(/Photo gallery updated successfully/i).waitFor();
+
+    assert.ok(lastSavedPhotosPayload, "Photos payload must be submitted");
+    assert.equal(lastSavedPhotosPayload.items.length, 2);
+    assert.equal(lastSavedPhotosPayload.items[0].id, "place-ph-1", "Placement ID must be preserved");
+    assert.equal(lastSavedPhotosPayload.items[0].caption, "Living Room Sunset Overlook", "Caption must be updated");
+    assert.equal(lastSavedPhotosPayload.items[0].altText, "Living Room", "Alt text must be preserved");
+    assert.equal(lastSavedPhotosPayload.items[0].excluded, false, "Excluded flag must be preserved");
+    assert.equal(lastSavedPhotosPayload.items[1].mediaAssetId, "media-copper-tub");
+    assert.equal(lastSavedPhotosPayload.items[1].displayOrder, 2);
+
+    // 2. Amenities Tab
+    await page.getByRole("tab", { name: "Amenities" }).click();
+    await page.getByText("Assigned Room Amenities").waitFor();
+
+    // Toggle exclusion on first amenity (Clawfoot Tub)
+    const tubExcludeLabel = page.locator("label").filter({ hasText: "Exclude from room" }).first();
+    await tubExcludeLabel.locator("input[type='checkbox']").check();
+
+    // Reorder amenities: move Clawfoot Tub down
+    await page.getByRole("button", { name: "Move amenity down" }).first().click();
+
+    // Save Amenities
+    await page.getByRole("button", { name: "Save Amenities" }).click();
+    await page.getByText(/Amenities assignments saved successfully/i).waitFor();
+
+    assert.ok(lastSavedAmenitiesPayload, "Amenities payload must be submitted");
+    assert.equal(lastSavedAmenitiesPayload.items.length, 2);
+    assert.equal(lastSavedAmenitiesPayload.items[0].amenityId, "amen-fire", "Fireplace moved to position 1");
+    assert.equal(lastSavedAmenitiesPayload.items[0].displayOrder, 1);
+    assert.equal(lastSavedAmenitiesPayload.items[0].excluded, false);
+    assert.equal(lastSavedAmenitiesPayload.items[1].amenityId, "amen-tub", "Tub moved to position 2");
+    assert.equal(lastSavedAmenitiesPayload.items[1].displayOrder, 2);
+    assert.equal(lastSavedAmenitiesPayload.items[1].excluded, true, "Exclusion toggle persisted");
+
+    // 3. Policies Tab
+    await page.getByRole("tab", { name: "Policies" }).click();
+    await page.getByText("Room Policies & House Rules").waitFor();
+
+    // Reorder policies: move Standard Cancellation down
+    await page.getByRole("button", { name: "Move policy down" }).first().click();
+
+    // Save Policies
+    await page.getByRole("button", { name: "Save Policies" }).click();
+    await page.getByText(/Policies saved successfully/i).waitFor();
+
+    assert.ok(lastSavedPoliciesPayload, "Policies payload must be submitted");
+    assert.equal(lastSavedPoliciesPayload.items.length, 2);
+    assert.equal(lastSavedPoliciesPayload.items[0].policyId, "pol-pets", "Pet policy moved to position 1");
+    assert.equal(lastSavedPoliciesPayload.items[0].displayOrder, 1);
+    assert.equal(lastSavedPoliciesPayload.items[1].policyId, "pol-cancel", "Cancellation policy moved to position 2");
+    assert.equal(lastSavedPoliciesPayload.items[1].displayOrder, 2);
     const missing = await page.goto(base + "/not-a-blueprint-route");
     // The App Router can stream its shell with HTTP 200 before rendering the
     // notFound boundary. Require the visible not-found result in either case.

@@ -943,13 +943,13 @@ export function RoomsEditorPanel({ api }: RoomsEditorPanelProps) {
 
               {/* Tabs Navigation */}
               <Tabs value={activeTab} onValueChange={(val: any) => setActiveTab(val)}>
-                <TabsList className="grid grid-cols-6 w-full">
-                  <TabsTrigger value="details">Details</TabsTrigger>
-                  <TabsTrigger value="photos">Photos ({photosList.length})</TabsTrigger>
-                  <TabsTrigger value="amenities">Amenities ({amenitiesList.length})</TabsTrigger>
-                  <TabsTrigger value="policies">Policies ({policiesList.length})</TabsTrigger>
-                  <TabsTrigger value="reviews">Reviews ({reviewsList.length})</TabsTrigger>
-                  <TabsTrigger value="matching">Matching</TabsTrigger>
+                <TabsList className="grid grid-cols-3 sm:grid-cols-6 h-auto w-full gap-1 p-1">
+                  <TabsTrigger value="details" className="text-xs sm:text-sm">Details</TabsTrigger>
+                  <TabsTrigger value="photos" className="text-xs sm:text-sm">Photos ({photosList.length})</TabsTrigger>
+                  <TabsTrigger value="amenities" className="text-xs sm:text-sm">Amenities ({amenitiesList.length})</TabsTrigger>
+                  <TabsTrigger value="policies" className="text-xs sm:text-sm">Policies ({policiesList.length})</TabsTrigger>
+                  <TabsTrigger value="reviews" className="text-xs sm:text-sm">Reviews ({reviewsList.length})</TabsTrigger>
+                  <TabsTrigger value="matching" className="text-xs sm:text-sm">Matching</TabsTrigger>
                 </TabsList>
 
                 {/* 1. DETAILS TAB */}
@@ -1421,6 +1421,7 @@ export function RoomsEditorPanel({ api }: RoomsEditorPanelProps) {
                                 type="button"
                                 disabled={idx === 0}
                                 onClick={() => handleMovePhoto(idx, "up")}
+                                aria-label="Move photo up"
                               >
                                 ↑
                               </Button>
@@ -1430,6 +1431,7 @@ export function RoomsEditorPanel({ api }: RoomsEditorPanelProps) {
                                 type="button"
                                 disabled={idx === photosList.length - 1}
                                 onClick={() => handleMovePhoto(idx, "down")}
+                                aria-label="Move photo down"
                               >
                                 ↓
                               </Button>
