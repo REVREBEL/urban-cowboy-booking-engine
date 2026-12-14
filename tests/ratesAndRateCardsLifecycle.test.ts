@@ -1705,3 +1705,44 @@ test("Finding P1: Property-scoped administrators cannot change tenant-wide defau
   assert.equal(finalLegacyNash.default_card, 1);
   assert.equal(finalLegacyCats.default_card, 0);
 });
+
+test("Catalog deletion protects legacy defaults keyed by assigned rate IDs", async () => {
+  const db = makeDb();
+  const d1Adapter = makeD1Adapter(db);
+  const scopedAuth = makeAuth({
+    ...adminPrincipal,
+    authorizedProperties: ["loc-catskills"],
+  });
+
+  db.exec(`
+    INSERT INTO rates (id, tenant_id, location_id, name, rate_product_id, status) VALUES
+      ('rate-legacy-guard-a', '${TENANT_A}', 'loc-catskills', 'Rate A', 'prod-guard-a', 'published'),
+      ('rate-legacy-guard-b', '${TENANT_A}', 'loc-catskills', 'Rate B', 'prod-guard-b', 'published');
+    INSERT INTO rate_cards (tenant_id, id, name, default_card, is_default_theme) VALUES
+      ('${TENANT_A}', 'card-legacy-guard', 'Legacy Guard', 0, 0);
+    INSERT INTO rate_card_assignments (tenant_id, rate_id, card_id) VALUES
+      ('${TENANT_A}', 'rate-legacy-guard-a', 'card-legacy-guard'),
+      ('${TENANT_A}', 'rate-legacy-guard-b', 'card-legacy-guard');
+    INSERT INTO rate_card_configuration (tenant_id, rate_id, default_card, desktop_overlay_position, mobile_overlay_position) VALUES
+      ('${TENANT_A}', 'rate-legacy-guard-a', 0, 'normal', 'normal'),
+      ('${TENANT_A}', 'rate-legacy-guard-b', 1, 'normal', 'normal');
+  `);
+
+  const targetId = "card-legacy-guard";
+  const request = () => new Request(`http://localhost/api/admin/rate-cards/${targetId}`, { method: "DELETE" });
+  const snapshot = () => ({
+    cards: db.prepare("SELECT * FROM rate_cards WHERE tenant_id = ? AND id = ?").all(TENANT_A, targetId),
+    assignments: db.prepare("SELECT * FROM rate_card_assignments WHERE tenant_id = ? AND card_id = ? ORDER BY rate_id").all(TENANT_A, targetId),
+    legacy: db.prepare("SELECT * FROM rate_card_configuration WHERE tenant_id = ? AND rate_id IN ('rate-legacy-guard-a','rate-legacy-guard-b') ORDER BY rate_id").all(TENANT_A),
+  });
+  const before = snapshot();
+
+  const denied = await deleteAdminRateCard(makeCtx(d1Adapter, request()), targetId, scopedAuth);
+  assert.equal(denied.status, 403);
+  assert.equal((await denied.json() as any).error, "forbidden_property_scope");
+  assert.deepEqual(snapshot(), before, "Denied deletion must preserve card, assignments and legacy defaults");
+
+  const allowed = await deleteAdminRateCard(makeCtx(d1Adapter, request()), targetId, makeAuth(adminPrincipal));
+  assert.equal(allowed.status, 200);
+  assert.deepEqual(snapshot(), { cards: [], assignments: [], legacy: [] });
+});
