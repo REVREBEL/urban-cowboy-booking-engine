@@ -827,3 +827,195 @@ test("Rate creation and update accepts snake_case and active status", async () =
   assert.equal(getJson.item.cta_label, "Book Special");
   assert.equal(getJson.item.ctaLabel, "Book Special");
 });
+
+test("Rate update clears fields to SQL NULL when passed null (not string 'null')", async () => {
+  const db = makeDb();
+  const d1Adapter = makeD1Adapter(db);
+  const auth = makeAuth(adminPrincipal);
+
+  // 1. Create a rate with initial fields
+  const createPayload = {
+    name: "Winter Special",
+    rate_product_id: "mews-winter-prod",
+    status: "published",
+    eyebrow: "Limited Time Offer",
+    headline: "Stay Warm in Catskills",
+    description: "Enjoy winter in the mountains",
+    cta_label: "Reserve Now",
+  };
+  const createReq = new Request("http://localhost/api/admin/rates", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(createPayload),
+  });
+  const createRes = await createAdminRate(makeCtx(d1Adapter, createReq), auth);
+  assert.equal(createRes.status, 201);
+  const rateId = ((await createRes.json()) as any).rate.id;
+
+  // 2. Update the rate with explicit null values
+  const updatePayload = {
+    eyebrow: null,
+    headline: null,
+    description: null,
+    cta_label: null,
+    starts_at: null,
+    ends_at: null,
+  };
+  const updateReq = new Request(`http://localhost/api/admin/rates/${rateId}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(updatePayload),
+  });
+  const updateRes = await updateAdminRate(makeCtx(d1Adapter, updateReq), rateId, auth);
+  assert.equal(updateRes.status, 200);
+  const updateJson = (await updateRes.json()) as any;
+
+  assert.equal(updateJson.item.eyebrow, null);
+  assert.equal(updateJson.item.headline, null);
+  assert.equal(updateJson.item.description, null);
+  assert.equal(updateJson.item.cta_label, null);
+
+  // 3. Verify in SQLite directly that values are NULL, not the string "null"
+  const row = db.prepare("SELECT eyebrow, headline, description, cta_label FROM rates WHERE id = ?").get(rateId) as any;
+  assert.strictEqual(row.eyebrow, null);
+  assert.strictEqual(row.headline, null);
+  assert.strictEqual(row.description, null);
+  assert.strictEqual(row.cta_label, null);
+});
+
+test("Setting a second defaultCard replaces previous default without unique constraint 500", async () => {
+  const db = makeDb();
+  const d1Adapter = makeD1Adapter(db);
+  const auth = makeAuth(adminPrincipal);
+
+  // Create Rate 1 and Rate 2
+  db.exec(`
+    INSERT INTO rates (id, tenant_id, location_id, name, rate_product_id, status) VALUES
+      ('rate-card-def-1', '${TENANT_A}', 'loc-catskills', 'Rate Def 1', 'prod-1', 'published'),
+      ('rate-card-def-2', '${TENANT_A}', 'loc-catskills', 'Rate Def 2', 'prod-2', 'published');
+  `);
+
+  // Save Card 1 as default
+  const card1Req = new Request("http://localhost/api/admin/rate-cards/rate-card-def-1", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ defaultCard: true }),
+  });
+  const card1Res = await saveAdminRateCard(makeCtx(d1Adapter, card1Req), "rate-card-def-1", auth);
+  assert.equal(card1Res.status, 200);
+
+  const card1Row = db.prepare("SELECT default_card FROM rate_cards WHERE rate_id = 'rate-card-def-1'").get() as any;
+  assert.equal(card1Row.default_card, 1);
+
+  // Save Card 2 as default (must reset Card 1 and not violate idx_rate_cards_default_card)
+  const card2Req = new Request("http://localhost/api/admin/rate-cards/rate-card-def-2", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ defaultCard: true }),
+  });
+  const card2Res = await saveAdminRateCard(makeCtx(d1Adapter, card2Req), "rate-card-def-2", auth);
+  assert.equal(card2Res.status, 200);
+
+  const card1RowAfter = db.prepare("SELECT default_card FROM rate_cards WHERE rate_id = 'rate-card-def-1'").get() as any;
+  const card2RowAfter = db.prepare("SELECT default_card FROM rate_cards WHERE rate_id = 'rate-card-def-2'").get() as any;
+  assert.equal(card1RowAfter.default_card, 0);
+  assert.equal(card2RowAfter.default_card, 1);
+});
+
+test("deleteAdminRate preserves card configuration when feature flag is disabled", async () => {
+  const db = makeDb();
+  const d1Adapter = makeD1Adapter(db);
+  const auth = makeAuth(adminPrincipal);
+
+  // Seed rate and card configuration
+  db.exec(`
+    INSERT INTO rates (id, tenant_id, location_id, name, rate_product_id, status) VALUES
+      ('rate-preserve-test', '${TENANT_A}', 'loc-catskills', 'Preserve Test', 'prod-pres', 'published');
+    INSERT INTO rate_cards (tenant_id, rate_id, headline) VALUES
+      ('${TENANT_A}', 'rate-preserve-test', 'Preserved Card Headline');
+  `);
+
+  // Disable feature flag
+  db.exec(`
+    UPDATE app_settings
+    SET value = 'false', enabled = 0
+    WHERE setting_key = 'booking.configurable_rate_cards';
+  `);
+
+  // Attempt delete while feature flag is disabled: should return 404 feature_disabled and NOT delete
+  const delReq = new Request("http://localhost/api/admin/rates/rate-preserve-test", { method: "DELETE" });
+  const delRes = await deleteAdminRate(makeCtx(d1Adapter, delReq), "rate-preserve-test", auth);
+  assert.equal(delRes.status, 404);
+  const delJson = (await delRes.json()) as any;
+  assert.equal(delJson.error, "feature_disabled");
+
+  // Verify rate and rate_cards still exist in database
+  const cardStillExists = db.prepare("SELECT headline FROM rate_cards WHERE rate_id = 'rate-preserve-test'").get() as any;
+  assert.equal(cardStillExists.headline, "Preserved Card Headline");
+
+  // Re-enable feature flag
+  db.exec(`
+    UPDATE app_settings
+    SET value = 'true', enabled = 1
+    WHERE setting_key = 'booking.configurable_rate_cards';
+  `);
+
+  // Delete now succeeds and deletes both rate and card
+  const delReq2 = new Request("http://localhost/api/admin/rates/rate-preserve-test", { method: "DELETE" });
+  const delRes2 = await deleteAdminRate(makeCtx(d1Adapter, delReq2), "rate-preserve-test", auth);
+  assert.equal(delRes2.status, 200);
+
+  const cardGone = db.prepare("SELECT headline FROM rate_cards WHERE rate_id = 'rate-preserve-test'").get();
+  assert.equal(cardGone, undefined);
+  const rateGone = db.prepare("SELECT name FROM rates WHERE id = 'rate-preserve-test'").get();
+  assert.equal(rateGone, undefined);
+});
+
+test("SVG artwork upload sanitizes malicious scripts and sets CSP sandbox headers", async () => {
+  const db = makeDb();
+  const d1Adapter = makeD1Adapter(db);
+  const bucket = makeMockBucket();
+  const auth = makeAuth(adminPrincipal);
+
+  db.exec(`
+    INSERT INTO rates (id, tenant_id, location_id, name, rate_product_id, status) VALUES
+      ('rate-svg-test', '${TENANT_A}', 'loc-catskills', 'SVG Test', 'prod-svg', 'published');
+  `);
+
+  // 1. Attempt upload of SVG with script tag - must be rejected with 400 unsafe_svg_content
+  const maliciousSvg = new TextEncoder().encode("<svg><script>alert('xss')</script><circle r='10'/></svg>");
+  const badForm = new FormData();
+  badForm.append("file", new Blob([maliciousSvg], { type: "image/svg+xml" }), "xss.svg");
+  badForm.append("slot", "full");
+
+  const badReq = new Request("http://localhost/api/admin/rate-cards/artwork/rate-svg-test", {
+    method: "POST",
+    body: badForm,
+  });
+  const badRes = await uploadRateCardArtwork(makeCtx(d1Adapter, badReq, bucket), auth);
+  assert.equal(badRes.status, 400);
+  const badJson = (await badRes.json()) as any;
+  assert.equal(badJson.error, "unsafe_svg_content");
+
+  // 2. Safe SVG upload succeeds
+  const safeSvg = new TextEncoder().encode("<svg xmlns='http://www.w3.org/2000/svg'><circle cx='10' cy='10' r='5'/></svg>");
+  const okForm = new FormData();
+  okForm.append("file", new Blob([safeSvg], { type: "image/svg+xml" }), "safe.svg");
+  okForm.append("slot", "full");
+
+  const okReq = new Request("http://localhost/api/admin/rate-cards/artwork/rate-svg-test", {
+    method: "POST",
+    body: okForm,
+  });
+  const okRes = await uploadRateCardArtwork(makeCtx(d1Adapter, okReq, bucket), auth);
+  assert.equal(okRes.status, 200);
+  const okJson = (await okRes.json()) as any;
+
+  // 3. getRateCardArtworkFile serves SVG with CSP sandbox and nosniff
+  const fileReq = new Request(`http://localhost${okJson.path}`);
+  const fileRes = await getRateCardArtworkFile(makeCtx(d1Adapter, fileReq, bucket));
+  assert.equal(fileRes.status, 200);
+  assert.equal(fileRes.headers.get("Content-Type"), "image/svg+xml");
+  assert.equal(fileRes.headers.get("Content-Security-Policy"), "default-src 'none'; sandbox");
+  assert.equal(fileRes.headers.get("X-Content-Type-Options"), "nosniff");
+});

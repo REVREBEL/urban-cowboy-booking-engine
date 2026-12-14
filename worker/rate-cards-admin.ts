@@ -480,12 +480,18 @@ export async function updateAdminRate(
     return json({ error: "forbidden_property_scope" }, 403, "no-store");
   }
 
-  const name = body.name !== undefined ? body.name.trim() : null;
+  const cleanStringOrNull = (val: unknown): string | null => {
+    if (typeof val === "string") {
+      const trimmed = val.trim();
+      return trimmed.length > 0 ? trimmed : null;
+    }
+    return null;
+  };
+
+  const name = body.name !== undefined ? cleanStringOrNull(body.name) : null;
   const rawRateProductId = body.rateProductId !== undefined ? body.rateProductId : body.rate_product_id;
-  const rateProductId = rawRateProductId !== undefined
-    ? typeof rawRateProductId === "string" ? rawRateProductId.trim() || null : null
-    : null;
-  let rawStatus = body.status !== undefined ? String(body.status).toLowerCase().trim() : undefined;
+  const rateProductId = rawRateProductId !== undefined ? cleanStringOrNull(rawRateProductId) : null;
+  let rawStatus = body.status !== undefined && typeof body.status === "string" ? body.status.toLowerCase().trim() : undefined;
   if (rawStatus === "active") rawStatus = "published";
   const status = rawStatus !== undefined && ["draft", "published", "archived"].includes(rawStatus)
     ? rawStatus
@@ -495,16 +501,16 @@ export async function updateAdminRate(
     ? rawMemberOnly === true || rawMemberOnly === 1 ? 1 : 0
     : null;
   const rawStarts = body.startsAt !== undefined ? body.startsAt : body.starts_at;
-  const startsAt = rawStarts !== undefined ? String(rawStarts).trim() || null : null;
+  const startsAt = rawStarts !== undefined ? cleanStringOrNull(rawStarts) : null;
   const rawEnds = body.endsAt !== undefined ? body.endsAt : body.ends_at;
-  const endsAt = rawEnds !== undefined ? String(rawEnds).trim() || null : null;
-  const eyebrow = body.eyebrow !== undefined ? String(body.eyebrow).trim() || null : null;
-  const headline = body.headline !== undefined ? String(body.headline).trim() || null : null;
-  const description = body.description !== undefined ? String(body.description).trim() || null : null;
+  const endsAt = rawEnds !== undefined ? cleanStringOrNull(rawEnds) : null;
+  const eyebrow = body.eyebrow !== undefined ? cleanStringOrNull(body.eyebrow) : null;
+  const headline = body.headline !== undefined ? cleanStringOrNull(body.headline) : null;
+  const description = body.description !== undefined ? cleanStringOrNull(body.description) : null;
   const rawLongDesc = body.longDescription !== undefined ? body.longDescription : body.long_description;
-  const longDescription = rawLongDesc !== undefined ? String(rawLongDesc).trim() || null : null;
+  const longDescription = rawLongDesc !== undefined ? cleanStringOrNull(rawLongDesc) : null;
   const rawCta = body.ctaLabel !== undefined ? body.ctaLabel : body.cta_label;
-  const ctaLabel = rawCta !== undefined ? String(rawCta).trim() || null : null;
+  const ctaLabel = rawCta !== undefined ? cleanStringOrNull(rawCta) : null;
 
   try {
     await db
@@ -582,12 +588,30 @@ export async function deleteAdminRate(
     return json({ error: "forbidden_property_scope" }, 403, "no-store");
   }
 
+  const hasCard = (await db
+    .prepare(
+      "SELECT 1 FROM rate_cards WHERE tenant_id = ?1 AND rate_id = ?2 UNION SELECT 1 FROM rate_card_configuration WHERE tenant_id = ?1 AND rate_id = ?2",
+    )
+    .bind(tenantId, rateId)
+    .first()) !== null;
+
+  if (hasCard) {
+    const featureError = await requireRateCardsFeatureEnabled(ctx.env, tenantId);
+    if (featureError) return featureError;
+  }
+
   try {
-    await db.batch([
-      db.prepare("DELETE FROM rate_card_configuration WHERE tenant_id = ?1 AND rate_id = ?2").bind(tenantId, rateId),
-      db.prepare("DELETE FROM rate_cards WHERE tenant_id = ?1 AND rate_id = ?2").bind(tenantId, rateId),
+    const statements: any[] = [];
+    if (hasCard) {
+      statements.push(
+        db.prepare("DELETE FROM rate_card_configuration WHERE tenant_id = ?1 AND rate_id = ?2").bind(tenantId, rateId),
+        db.prepare("DELETE FROM rate_cards WHERE tenant_id = ?1 AND rate_id = ?2").bind(tenantId, rateId),
+      );
+    }
+    statements.push(
       db.prepare("DELETE FROM rates WHERE tenant_id = ?1 AND id = ?2").bind(tenantId, rateId),
-    ]);
+    );
+    await db.batch(statements);
     return json({ deleted: true, rateId }, 200, "no-store");
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : String(err);
@@ -932,6 +956,20 @@ export async function saveAdminRateCard(
       );
     }
 
+    // If setting default card on this card, reset default card on any existing card for tenant
+    if (defaultCard === 1) {
+      statements.push(
+        db
+          .prepare("UPDATE rate_cards SET default_card = 0 WHERE tenant_id = ?1 AND rate_id != ?2")
+          .bind(tenantId, rateId),
+      );
+      statements.push(
+        db
+          .prepare("UPDATE rate_card_configuration SET default_card = 0 WHERE tenant_id = ?1 AND rate_id != ?2")
+          .bind(tenantId, rateId),
+      );
+    }
+
     // Upsert into rate_cards
     statements.push(
       db
@@ -1249,6 +1287,17 @@ export async function uploadRateCardArtwork(
     );
   }
 
+  if (ext === ".svg") {
+    const text = new TextDecoder().decode(fileBytes);
+    if (/<script/i.test(text) || /javascript:/i.test(text) || /on\w+\s*=/i.test(text)) {
+      return json(
+        { error: "unsafe_svg_content", message: "SVG contains unsafe scripts or event handlers." },
+        400,
+        "no-store",
+      );
+    }
+  }
+
   const timestamp = Date.now();
   const storageKey = `rate-cards/${tenantId}/${rateId}/${variant}/${timestamp}-${cleanFileName}`;
 
@@ -1303,6 +1352,13 @@ export async function getRateCardArtworkFile(ctx: RateCardsAdminCtx): Promise<Re
       else if (ext === ".png") headers.set("Content-Type", "image/png");
       else if (ext === ".jpg" || ext === ".jpeg") headers.set("Content-Type", "image/jpeg");
       else headers.set("Content-Type", "image/webp");
+    }
+
+    const contentType = headers.get("Content-Type") || "";
+    if (contentType.includes("image/svg+xml") || storageKey.toLowerCase().endsWith(".svg")) {
+      headers.set("Content-Security-Policy", "default-src 'none'; sandbox");
+      headers.set("X-Content-Type-Options", "nosniff");
+      headers.set("Content-Disposition", "inline");
     }
 
     return new Response(object.body, { headers });

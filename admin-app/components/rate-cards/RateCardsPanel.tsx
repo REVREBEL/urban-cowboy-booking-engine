@@ -40,7 +40,7 @@ export interface RateItem {
   location_id: string | null;
   name: string;
   rate_product_id: string;
-  status: "active" | "draft" | "archived";
+  status: "active" | "published" | "draft" | "archived";
   member_only: number;
   starts_at: string | null;
   ends_at: string | null;
@@ -127,7 +127,7 @@ export function RateCardsPanel() {
   const [rateFormId, setRateFormId] = useState<string | null>(null);
   const [rateFormName, setRateFormName] = useState("");
   const [rateFormProductId, setRateFormProductId] = useState("");
-  const [rateFormStatus, setRateFormStatus] = useState<"active" | "draft" | "archived">("active");
+  const [rateFormStatus, setRateFormStatus] = useState<"active" | "published" | "draft" | "archived">("published");
   const [rateFormMemberOnly, setRateFormMemberOnly] = useState(false);
   const [rateFormEyebrow, setRateFormEyebrow] = useState("");
   const [rateFormHeadline, setRateFormHeadline] = useState("");
@@ -293,7 +293,7 @@ export function RateCardsPanel() {
       setRateFormId(rate.id);
       setRateFormName(rate.name);
       setRateFormProductId(rate.rate_product_id);
-      setRateFormStatus(rate.status);
+      setRateFormStatus(rate.status === "active" ? "published" : rate.status);
       setRateFormMemberOnly(rate.member_only === 1);
       setRateFormEyebrow(rate.eyebrow || "");
       setRateFormHeadline(rate.headline || "");
@@ -304,7 +304,7 @@ export function RateCardsPanel() {
       setRateFormId(null);
       setRateFormName("");
       setRateFormProductId("");
-      setRateFormStatus("active");
+      setRateFormStatus("published");
       setRateFormMemberOnly(false);
       setRateFormEyebrow("");
       setRateFormHeadline("");
@@ -765,7 +765,7 @@ export function RateCardsPanel() {
                           <td className="p-3">
                             <span
                               className={`rounded-full px-2 py-0.5 text-[10px] font-medium capitalize ${
-                                rate.status === "active"
+                                rate.status === "active" || rate.status === "published"
                                   ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
                                   : "bg-muted text-muted-foreground"
                               }`}
@@ -1073,11 +1073,11 @@ export function RateCardsPanel() {
                 <div>
                   <label className="block font-medium text-foreground mb-1">Status</label>
                   <select
-                    value={rateFormStatus}
-                    onChange={(e) => setRateFormStatus(e.target.value as "active" | "draft" | "archived")}
+                    value={rateFormStatus === "active" ? "published" : rateFormStatus}
+                    onChange={(e) => setRateFormStatus(e.target.value as "published" | "draft" | "archived")}
                     className="w-full rounded-md border border-input bg-background p-2 text-xs"
                   >
-                    <option value="active">Active</option>
+                    <option value="published">Published</option>
                     <option value="draft">Draft</option>
                     <option value="archived">Archived</option>
                   </select>
