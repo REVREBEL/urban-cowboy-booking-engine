@@ -918,19 +918,22 @@ export async function getAdminRateCard(
     .bind(tenantId, cardId)
     .all()).results ?? [];
 
-  if ((auth as Principal).authorizedProperties !== "all") {
+  const isScoped = (auth as Principal).authorizedProperties !== "all";
+  if (isScoped) {
     const allowed = (auth as Principal).authorizedProperties as string[];
-    if (assignRows.length > 0) {
-      const hasAuth = assignRows.some((r: any) => !r.location_id || allowed.includes(String(r.location_id)));
-      if (!hasAuth) {
-        return json({ error: "forbidden_property_scope" }, 403, "no-store");
-      }
+    const hasAuth = assignRows.length > 0 && assignRows.some((r: any) => !r.location_id || allowed.includes(String(r.location_id)));
+    if (!hasAuth) {
+      return json({ error: "forbidden_property_scope" }, 403, "no-store");
     }
   }
 
+  const visibleAssignRows = isScoped
+    ? assignRows.filter((r: any) => !r.location_id || ((auth as Principal).authorizedProperties as string[]).includes(String(r.location_id)))
+    : assignRows;
+
   const primaryRate = matchedRateId
-    ? assignRows.find((r: any) => String(r.rate_id) === matchedRateId) ?? assignRows[0]
-    : assignRows[0];
+    ? visibleAssignRows.find((r: any) => String(r.rate_id) === matchedRateId) ?? visibleAssignRows[0]
+    : visibleAssignRows[0];
 
   const card = {
     id: cardId,
@@ -952,9 +955,9 @@ export async function getAdminRateCard(
     status: primaryRate ? String(primaryRate.rate_status) : "published",
     memberOnly: Boolean(primaryRate?.member_only),
     member_only: primaryRate?.member_only ? 1 : 0,
-    assignedRateIds: assignRows.map((r: any) => String(r.rate_id)),
-    assigned_rate_ids: assignRows.map((r: any) => String(r.rate_id)),
-    assignedRates: assignRows.map((r: any) => ({
+    assignedRateIds: visibleAssignRows.map((r: any) => String(r.rate_id)),
+    assigned_rate_ids: visibleAssignRows.map((r: any) => String(r.rate_id)),
+    assignedRates: visibleAssignRows.map((r: any) => ({
       id: String(r.rate_id),
       rateId: String(r.rate_id),
       rate_id: String(r.rate_id),
@@ -1146,11 +1149,33 @@ export async function saveAdminRateCard(
   }
 
   for (const rId of rateIdsToAssign) {
-    if (rId !== targetId) {
-      const rRow = (await db.prepare("SELECT location_id FROM rates WHERE tenant_id = ?1 AND id = ?2").bind(tenantId, rId).first()) as any | null;
-      if (rRow && !verifyPropertyAuthorized(auth as Principal, rRow.location_id)) {
-        return json({ error: "forbidden_property_scope", rateId: rId }, 403, "no-store");
+    const rRow = (await db.prepare("SELECT location_id FROM rates WHERE tenant_id = ?1 AND id = ?2").bind(tenantId, rId).first()) as any | null;
+    if (!rRow || !verifyPropertyAuthorized(auth as Principal, rRow.location_id)) {
+      return json({ error: "forbidden_property_scope", rateId: rId }, 403, "no-store");
+    }
+  }
+
+  if ((auth as Principal).authorizedProperties !== "all") {
+    if (existingCard) {
+      const existingAssignments = (await db
+        .prepare(
+          `SELECT r.id, r.location_id
+           FROM rate_card_assignments rca
+           JOIN rates r ON r.tenant_id = rca.tenant_id AND r.id = rca.rate_id
+           WHERE rca.tenant_id = ?1 AND rca.card_id = ?2`
+        )
+        .bind(tenantId, cardId)
+        .all()).results ?? [];
+
+      if (existingAssignments.some((r: any) => !verifyPropertyAuthorized(auth as Principal, r.location_id))) {
+        return json({ error: "forbidden_property_scope", message: "Cannot modify a shared card assigned to unauthorized properties" }, 403, "no-store");
       }
+
+      if (existingAssignments.length === 0 && rateIdsToAssign.length === 0) {
+        return json({ error: "forbidden_property_scope", message: "Property-scoped admins cannot modify standalone cards without assigning an authorized rate" }, 403, "no-store");
+      }
+    } else if (rateIdsToAssign.length === 0) {
+      return json({ error: "forbidden_property_scope", message: "Property-scoped admins cannot create standalone cards without assigning an authorized rate" }, 403, "no-store");
     }
   }
 
@@ -1342,12 +1367,41 @@ export async function deleteAdminRateCard(
     return json({ error: "rate_card_not_found" }, 404, "no-store");
   }
 
+  const assignedRateRows = (await db
+    .prepare(
+      `SELECT r.id, r.location_id
+       FROM rate_card_assignments rca
+       JOIN rates r ON r.tenant_id = rca.tenant_id AND r.id = rca.rate_id
+       WHERE rca.tenant_id = ?1 AND rca.card_id = ?2`
+    )
+    .bind(tenantId, targetId)
+    .all()).results ?? [];
+
+  if ((auth as Principal).authorizedProperties !== "all") {
+    if (assignedRateRows.length === 0) {
+      return json({ error: "forbidden_property_scope", message: "Property-scoped admins cannot delete standalone cards" }, 403, "no-store");
+    }
+    if (assignedRateRows.some((r: any) => !verifyPropertyAuthorized(auth as Principal, r.location_id))) {
+      return json({ error: "forbidden_property_scope", message: "Cannot delete a shared card assigned to unauthorized properties" }, 403, "no-store");
+    }
+  }
+
   try {
-    await db.batch([
+    const rIdsToClean = new Set<string>(assignedRateRows.map((r: any) => String(r.id)));
+    rIdsToClean.add(targetId);
+
+    const statements: any[] = [];
+    for (const rId of rIdsToClean) {
+      statements.push(
+        db.prepare("DELETE FROM rate_card_configuration WHERE tenant_id = ?1 AND rate_id = ?2").bind(tenantId, rId),
+      );
+    }
+    statements.push(
       db.prepare("DELETE FROM rate_card_assignments WHERE tenant_id = ?1 AND card_id = ?2").bind(tenantId, targetId),
-      db.prepare("DELETE FROM rate_card_configuration WHERE tenant_id = ?1 AND rate_id IN (SELECT rate_id FROM rate_card_assignments WHERE tenant_id = ?1 AND card_id = ?2)").bind(tenantId, targetId),
       db.prepare("DELETE FROM rate_cards WHERE tenant_id = ?1 AND id = ?2").bind(tenantId, targetId),
-    ]);
+    );
+
+    await db.batch(statements);
 
     return json({ deleted: true, cardId: targetId }, 200, "no-store");
   } catch (err: unknown) {
@@ -1520,6 +1574,15 @@ export async function uploadRateCardArtwork(
     .bind(tenantId, rateId)
     .first()) as any | null;
 
+  const targetCard = (await db
+    .prepare("SELECT id FROM rate_cards WHERE tenant_id = ?1 AND id = ?2")
+    .bind(tenantId, rateId)
+    .first()) as any | null;
+
+  if (!targetRate && !targetCard) {
+    return json({ error: "target_not_found", message: "Target rate or rate card not found" }, 404, "no-store");
+  }
+
   let cardId = rateId;
   if (targetRate) {
     if (!verifyPropertyAuthorized(auth as Principal, targetRate.location_id)) {
@@ -1531,6 +1594,25 @@ export async function uploadRateCardArtwork(
       .first()) as any | null;
     if (assignRow?.card_id) {
       cardId = String(assignRow.card_id);
+    }
+  }
+
+  if ((auth as Principal).authorizedProperties !== "all") {
+    const assignments = (await db
+      .prepare(
+        `SELECT r.id, r.location_id
+         FROM rate_card_assignments rca
+         JOIN rates r ON r.tenant_id = rca.tenant_id AND r.id = rca.rate_id
+         WHERE rca.tenant_id = ?1 AND rca.card_id = ?2`
+      )
+      .bind(tenantId, cardId)
+      .all()).results ?? [];
+
+    if (!targetRate && assignments.length === 0) {
+      return json({ error: "forbidden_property_scope", message: "Property-scoped admins cannot upload artwork to standalone cards" }, 403, "no-store");
+    }
+    if (assignments.some((r: any) => !verifyPropertyAuthorized(auth as Principal, r.location_id))) {
+      return json({ error: "forbidden_property_scope", message: "Cannot modify artwork on a shared card assigned to unauthorized properties" }, 403, "no-store");
     }
   }
 

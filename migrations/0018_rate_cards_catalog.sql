@@ -99,18 +99,26 @@ INSERT OR IGNORE INTO rate_cards (
 SELECT
   rcc.tenant_id,
   rcc.rate_id,
-  r.name,
+  COALESCE(r.name, rcc.rate_id),
   CASE WHEN EXISTS (SELECT 1 FROM ref_themes rt WHERE rt.tenant_id = rcc.tenant_id AND rt.code = rcc.theme_id)
        THEN rcc.theme_id ELSE NULL END,
-  rcc.default_card,
-  COALESCE(lower(rcc.desktop_overlay_position), 'normal'),
-  COALESCE(lower(rcc.mobile_overlay_position), 'normal'),
+  CASE WHEN rcc.default_card = 1 AND ROW_NUMBER() OVER (
+    PARTITION BY rcc.tenant_id
+    ORDER BY CASE WHEN rcc.default_card = 1 THEN 0 ELSE 1 END, rcc.rowid ASC
+  ) = 1 THEN 1 ELSE 0 END,
+  CASE WHEN lower(rcc.desktop_overlay_position) IN ('low', 'normal', 'high')
+       THEN lower(rcc.desktop_overlay_position) ELSE 'normal' END,
+  CASE WHEN lower(rcc.mobile_overlay_position) IN ('low', 'normal', 'high')
+       THEN lower(rcc.mobile_overlay_position) ELSE 'normal' END,
   r.eyebrow,
   r.headline,
   r.description,
   r.cta_label
 FROM rate_card_configuration rcc
-JOIN rates r ON r.tenant_id = rcc.tenant_id AND r.id = rcc.rate_id;
+LEFT JOIN rates r ON r.tenant_id = rcc.tenant_id AND r.id = rcc.rate_id;
 
 INSERT OR IGNORE INTO rate_card_assignments (tenant_id, rate_id, card_id)
-SELECT tenant_id, rate_id, rate_id FROM rate_card_configuration;
+SELECT rcc.tenant_id, rcc.rate_id, rcc.rate_id
+FROM rate_card_configuration rcc
+JOIN rates r ON r.tenant_id = rcc.tenant_id AND r.id = rcc.rate_id
+JOIN rate_cards rc ON rc.tenant_id = rcc.tenant_id AND rc.id = rcc.rate_id;

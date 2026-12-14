@@ -1269,3 +1269,222 @@ test("Requirement 3: Separation of commercial rate and merchandising copy owners
   assert.ok(guestCardFallback);
   assert.equal(guestCardFallback.headline, "Updated Commercial Headline");
 });
+
+test("Finding P1: Property-scoped administrators cannot modify or delete shared cards assigned to unauthorized properties", async () => {
+  const db = makeDb();
+  const d1Adapter = makeD1Adapter(db);
+
+  // Scoped principal only authorized for loc-catskills
+  const scopedPrincipal: Principal = {
+    sub: "user-scoped-catskills",
+    tenantId: TENANT_A,
+    roles: ["admin"],
+    authorizedProperties: ["loc-catskills"],
+  };
+  const scopedAuth = makeAuth(scopedPrincipal);
+
+  // Seed two rates: one at loc-catskills and one at loc-nashville
+  db.exec(`
+    INSERT INTO rates (id, tenant_id, location_id, name, rate_product_id, status) VALUES
+      ('rate-catskills-shared', '${TENANT_A}', 'loc-catskills', 'Catskills Rate', 'prod-cat-1', 'published'),
+      ('rate-nashville-shared', '${TENANT_A}', 'loc-nashville', 'Nashville Rate', 'prod-nash-1', 'published');
+    INSERT INTO rate_cards (tenant_id, id, name, headline) VALUES
+      ('${TENANT_A}', 'card-shared-cross', 'Shared Cross-Property Card', 'Shared Headline');
+    INSERT INTO rate_card_assignments (tenant_id, rate_id, card_id) VALUES
+      ('${TENANT_A}', 'rate-catskills-shared', 'card-shared-cross'),
+      ('${TENANT_A}', 'rate-nashville-shared', 'card-shared-cross');
+  `);
+
+  // 1. Attempt to modify the shared card as Catskills-only admin -> must return 403 forbidden_property_scope
+  const editReq = new Request("http://localhost/api/admin/rate-cards/card-shared-cross", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ headline: "Hacked Headline" }),
+  });
+  const editRes = await saveAdminRateCard(makeCtx(d1Adapter, editReq), "card-shared-cross", scopedAuth);
+  assert.equal(editRes.status, 403);
+  const editJson = (await editRes.json()) as any;
+  assert.equal(editJson.error, "forbidden_property_scope");
+
+  // 2. Attempt to delete the shared card as Catskills-only admin -> must return 403 forbidden_property_scope
+  const delReq = new Request("http://localhost/api/admin/rate-cards/card-shared-cross", { method: "DELETE" });
+  const delRes = await deleteAdminRateCard(makeCtx(d1Adapter, delReq), "card-shared-cross", scopedAuth);
+  assert.equal(delRes.status, 403);
+  const delJson = (await delRes.json()) as any;
+  assert.equal(delJson.error, "forbidden_property_scope");
+
+  // 3. Verify card still intact in database
+  const cardRow = db.prepare("SELECT headline FROM rate_cards WHERE id = 'card-shared-cross'").get() as any;
+  assert.equal(cardRow.headline, "Shared Headline");
+});
+
+test("Finding P1: Card details redact unauthorized property assignments in getAdminRateCard", async () => {
+  const db = makeDb();
+  const d1Adapter = makeD1Adapter(db);
+
+  const scopedPrincipal: Principal = {
+    sub: "user-scoped-catskills",
+    tenantId: TENANT_A,
+    roles: ["viewer"],
+    authorizedProperties: ["loc-catskills"],
+  };
+  const scopedAuth = makeAuth(scopedPrincipal);
+
+  // Card assigned to both Catskills and Nashville
+  db.exec(`
+    INSERT INTO rates (id, tenant_id, location_id, name, rate_product_id, status) VALUES
+      ('rate-cat-visible', '${TENANT_A}', 'loc-catskills', 'Catskills Rate', 'prod-cat-v', 'published'),
+      ('rate-nash-hidden', '${TENANT_A}', 'loc-nashville', 'Nashville Rate', 'prod-nash-h', 'published');
+    INSERT INTO rate_cards (tenant_id, id, name, headline) VALUES
+      ('${TENANT_A}', 'card-details-scope', 'Multi Property Card', 'Multi Headline');
+    INSERT INTO rate_card_assignments (tenant_id, rate_id, card_id) VALUES
+      ('${TENANT_A}', 'rate-cat-visible', 'card-details-scope'),
+      ('${TENANT_A}', 'rate-nash-hidden', 'card-details-scope');
+  `);
+
+  // Request card details as Catskills viewer
+  const getReq = new Request("http://localhost/api/admin/rate-cards/card-details-scope");
+  const getRes = await getAdminRateCard(makeCtx(d1Adapter, getReq), "card-details-scope", scopedAuth);
+  assert.equal(getRes.status, 200);
+  const getJson = (await getRes.json()) as any;
+
+  // Must only contain rate-cat-visible, NOT rate-nash-hidden
+  assert.deepEqual(getJson.item.assignedRateIds, ["rate-cat-visible"]);
+  assert.equal(getJson.item.assignedRates.length, 1);
+  assert.equal(getJson.item.assignedRates[0].id, "rate-cat-visible");
+  assert.equal(getJson.item.assignedRates[0].locationId, "loc-catskills");
+});
+
+test("Finding P1: Artwork uploads reject standalone card IDs and shared cards for property-scoped admins", async () => {
+  const db = makeDb();
+  const d1Adapter = makeD1Adapter(db);
+  const bucket = makeMockBucket();
+
+  const scopedPrincipal: Principal = {
+    sub: "user-scoped-catskills",
+    tenantId: TENANT_A,
+    roles: ["admin"],
+    authorizedProperties: ["loc-catskills"],
+  };
+  const scopedAuth = makeAuth(scopedPrincipal);
+
+  // Standalone card with no assignments
+  db.exec(`
+    INSERT INTO rate_cards (tenant_id, id, name, headline) VALUES
+      ('${TENANT_A}', 'card-standalone-unassigned', 'Unassigned Card', 'Unassigned Headline');
+  `);
+
+  const fakeImage = new Uint8Array([0xff, 0xd8, 0xff, 0xe0]);
+  const form = new FormData();
+  form.append("file", new Blob([fakeImage], { type: "image/webp" }), "test.webp");
+  form.append("slot", "full");
+
+  // 1. Property-scoped admin uploads artwork to standalone card ID -> must reject with 403
+  const standaloneReq = new Request("http://localhost/api/admin/rate-cards/artwork/card-standalone-unassigned", {
+    method: "POST",
+    body: form,
+  });
+  const standaloneRes = await uploadRateCardArtwork(makeCtx(d1Adapter, standaloneReq, bucket), scopedAuth);
+  assert.equal(standaloneRes.status, 403);
+  const standaloneJson = (await standaloneRes.json()) as any;
+  assert.equal(standaloneJson.error, "forbidden_property_scope");
+
+  // 2. Global admin can upload to standalone card ID
+  const globalAuth = makeAuth(adminPrincipal);
+  const form2 = new FormData();
+  form2.append("file", new Blob([fakeImage], { type: "image/webp" }), "test.webp");
+  form2.append("slot", "full");
+  const globalReq = new Request("http://localhost/api/admin/rate-cards/artwork/card-standalone-unassigned", {
+    method: "POST",
+    body: form2,
+  });
+  const globalRes = await uploadRateCardArtwork(makeCtx(d1Adapter, globalReq, bucket), globalAuth);
+  assert.equal(globalRes.status, 200);
+});
+
+test("Finding P2: Card deletion cleans up legacy rate_card_configuration records without orphans", async () => {
+  const db = makeDb();
+  const d1Adapter = makeD1Adapter(db);
+  const auth = makeAuth(adminPrincipal);
+
+  db.exec(`
+    INSERT INTO rates (id, tenant_id, location_id, name, rate_product_id, status) VALUES
+      ('rate-legacy-clean-1', '${TENANT_A}', 'loc-catskills', 'Rate 1', 'prod-l1', 'published'),
+      ('rate-legacy-clean-2', '${TENANT_A}', 'loc-catskills', 'Rate 2', 'prod-l2', 'published');
+    INSERT INTO rate_cards (tenant_id, id, name) VALUES
+      ('${TENANT_A}', 'card-legacy-clean', 'Legacy Clean Card');
+    INSERT INTO rate_card_assignments (tenant_id, rate_id, card_id) VALUES
+      ('${TENANT_A}', 'rate-legacy-clean-1', 'card-legacy-clean'),
+      ('${TENANT_A}', 'rate-legacy-clean-2', 'card-legacy-clean');
+    INSERT INTO rate_card_configuration (tenant_id, rate_id, desktop_overlay_position, mobile_overlay_position) VALUES
+      ('${TENANT_A}', 'rate-legacy-clean-1', 'high', 'normal'),
+      ('${TENANT_A}', 'rate-legacy-clean-2', 'low', 'high');
+  `);
+
+  // Delete card by card ID
+  const delReq = new Request("http://localhost/api/admin/rate-cards/card-legacy-clean", { method: "DELETE" });
+  const delRes = await deleteAdminRateCard(makeCtx(d1Adapter, delReq), "card-legacy-clean", auth);
+  assert.equal(delRes.status, 200);
+
+  // Verify rate_card_configuration has no leftover records for these rates
+  const leftOverConfigs = db.prepare("SELECT * FROM rate_card_configuration WHERE rate_id IN ('rate-legacy-clean-1', 'rate-legacy-clean-2')").all();
+  assert.equal(leftOverConfigs.length, 0, "No orphaned legacy configuration records should remain after card deletion");
+});
+
+test("Finding P2: Migration 0018 backfill handles duplicate defaults, missing rates and invalid values without failure", async () => {
+  // Fresh memory db testing migration 0018 with messy legacy data
+  const testDb = new DatabaseSync(":memory:");
+  testDb.exec("PRAGMA foreign_keys = ON");
+
+  // Run migrations 0001 through 0017
+  const migrationFiles = readdirSync(new URL("../migrations/", import.meta.url))
+    .filter((f) => f.endsWith(".sql") && f < "0018")
+    .sort();
+  for (const file of migrationFiles) {
+    testDb.exec(read(`migrations/${file}`));
+  }
+
+  // Seed tenant, location, and rates
+  testDb.exec(`
+    INSERT OR IGNORE INTO tenants (id, slug, name) VALUES ('${TENANT_A}', 'urban-cowboy', 'Urban Cowboy');
+    INSERT OR IGNORE INTO locations (id, tenant_id, slug, name) VALUES ('loc-catskills', '${TENANT_A}', 'catskills', 'Catskills');
+    INSERT OR IGNORE INTO rates (id, tenant_id, location_id, name, rate_product_id, status) VALUES
+      ('legacy-rate-1', '${TENANT_A}', 'loc-catskills', 'Rate 1', 'prod-1', 'published'),
+      ('legacy-rate-2', '${TENANT_A}', 'loc-catskills', 'Rate 2', 'prod-2', 'published');
+  `);
+
+  // Simulate dirty legacy state with duplicate defaults and orphan record
+  testDb.exec("PRAGMA foreign_keys = OFF");
+  testDb.exec(`
+    INSERT INTO rate_card_configuration (tenant_id, rate_id, default_card, desktop_overlay_position, mobile_overlay_position) VALUES
+      ('${TENANT_A}', 'legacy-rate-1', 1, 'high', 'normal'),
+      ('${TENANT_A}', 'legacy-rate-2', 1, 'weird_position', 'another_weird'),
+      ('${TENANT_A}', 'legacy-orphan-rate', 1, 'low', 'low');
+  `);
+  testDb.exec("PRAGMA foreign_keys = ON");
+
+  // Now apply migration 0018 - must NOT throw any unique constraint or foreign key errors
+  const mig0018 = read("migrations/0018_rate_cards_catalog.sql");
+  assert.doesNotThrow(() => {
+    testDb.exec(mig0018);
+  }, "Migration 0018 must apply cleanly over legacy data with duplicates and orphans");
+
+  // Verify cards exist in rate_cards
+  const card1 = testDb.prepare("SELECT * FROM rate_cards WHERE id = 'legacy-rate-1'").get() as any;
+  const card2 = testDb.prepare("SELECT * FROM rate_cards WHERE id = 'legacy-rate-2'").get() as any;
+  const orphanCard = testDb.prepare("SELECT * FROM rate_cards WHERE id = 'legacy-orphan-rate'").get() as any;
+
+  assert.ok(card1);
+  assert.equal(card1.default_card, 1);
+  assert.ok(card2);
+  assert.equal(card2.default_card, 0, "Second duplicate default must be set to 0 to prevent index violation");
+  assert.equal(card2.desktop_overlay_position_code, "normal", "Invalid overlay position must fall back to normal");
+  assert.ok(orphanCard);
+  assert.equal(orphanCard.default_card, 0);
+
+  // Verify assignments: only legacy-rate-1 and legacy-rate-2 are assigned (orphan was not assigned because not in rates)
+  const assignments = testDb.prepare("SELECT * FROM rate_card_assignments").all() as any[];
+  assert.equal(assignments.length, 2);
+  assert.ok(assignments.some((a) => a.rate_id === "legacy-rate-1"));
+  assert.ok(assignments.some((a) => a.rate_id === "legacy-rate-2"));
+});
