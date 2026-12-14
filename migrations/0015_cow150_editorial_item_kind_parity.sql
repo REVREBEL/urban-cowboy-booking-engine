@@ -1,7 +1,7 @@
 -- d1-migration: apply-once
 -- COW-150: keep content_items.kind and editorial_entity_links.kind identical.
 --
--- Migration 0013 enforces the kind's owner column and exact property scope.
+-- Migration 0014 enforces the kind's owner column and exact property scope.
 -- This additional guard prevents direct SQL from pairing a correctly shaped
 -- owner link with a content item of a different editorial kind, or changing
 -- the content item's kind after its owner link has been created.

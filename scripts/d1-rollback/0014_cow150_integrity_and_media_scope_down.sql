@@ -1,5 +1,5 @@
--- Recreate the four legacy trigger names explicitly dropped by 0013. These
--- retain the pre-0013 permissive NULL-scope semantics for rollback parity.
+-- Recreate the four legacy trigger names explicitly dropped by 0014. These
+-- retain the pre-0014 permissive NULL-scope semantics for rollback parity.
 CREATE TRIGGER IF NOT EXISTS trg_cow150_eel_kind_owner_insert
 BEFORE INSERT ON editorial_entity_links
 WHEN NEW.kind IN ('location_profile', 'building_content')
@@ -60,7 +60,7 @@ DROP TRIGGER IF EXISTS trg_cow150_content_item_scope_update;
 DROP TRIGGER IF EXISTS trg_cow150_eel_validate_update;
 DROP TRIGGER IF EXISTS trg_cow150_eel_validate_insert;
 
--- Restore the pre-0013 scope guards from migration 0011. The down migration
+-- Restore the pre-0014 scope guards from migration 0011. The down migration
 -- must leave the database with its original protection after dropping the
 -- stricter COW-150 triggers.
 CREATE TRIGGER IF NOT EXISTS trg_eel_profile_scope_insert

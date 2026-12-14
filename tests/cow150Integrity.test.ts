@@ -93,7 +93,7 @@ test("COW-150 editorial kind must use its matching owner column", () => {
       () => insertLink(db, "building-item", "building_content", "location_id", "location-a"),
       /editorial_kind_owner_mismatch/,
     );
-    // makeDb applies the complete migration manifest, including 0014's
+    // makeDb applies the complete migration manifest, including 0015's
     // kind-parity trigger; that guard is the observed failure for this row.
     assert.throws(
       () => insertLink(db, "mismatch-kind-item", "location_profile", "location_id", "location-a"),
@@ -265,7 +265,7 @@ test("COW-150 location feature drafts require property scope and no entity owner
   }).success, false);
 });
 
-test("COW-150 feature content is guest-visible only through its property site-settings section", () => {
+test("COW-150 feature content is guest-visible only through its property site-settings section", async () => {
   const db = makeDb();
   try {
     db.exec([
@@ -278,6 +278,18 @@ test("COW-150 feature content is guest-visible only through its property site-se
       "SELECT csi.content_item_id FROM content_sections cs JOIN content_section_items csi ON csi.tenant_id=cs.tenant_id AND csi.location_id=cs.location_id AND csi.section_id=cs.id WHERE cs.tenant_id='cow150-test' AND cs.location_id='location-a' AND cs.settings_content_id='settings-a' AND cs.settings_kind='site_settings'",
     ).all() as Array<{ content_item_id: string }>;
     assert.deepEqual(visible.map((row) => row.content_item_id), ["feature-linked"]);
+
+    // Exercise the actual guest endpoint as well as the membership query. This
+    // catches regressions where the handler stops applying COPY-03 filtering.
+    db.exec("INSERT INTO location_publications (tenant_id, location_id, status, state_source) VALUES ('cow150-test', 'location-a', 'published', 'editor')");
+    db.exec("INSERT INTO content_revisions (id, content_item_id, revision, payload_json, published_at) VALUES ('settings-a-r1', 'settings-a', 1, '{\"enableFeatureSection\":true,\"productionLayout\":\"card\",\"demoLayout\":\"card\"}', datetime('now')), ('feature-linked-r1', 'feature-linked', 1, '{\"headline\":\"Linked feature\",\"paragraph\":\"Visible\",\"displayOrder\":1}', datetime('now')), ('feature-unlinked-r1', 'feature-unlinked', 1, '{\"headline\":\"Unlinked feature\",\"paragraph\":\"Hidden\",\"displayOrder\":2}', datetime('now'))");
+    db.exec("UPDATE content_items SET current_revision_id = 'settings-a-r1' WHERE id = 'settings-a'; UPDATE content_items SET current_revision_id = 'feature-linked-r1' WHERE id = 'feature-linked'; UPDATE content_items SET current_revision_id = 'feature-unlinked-r1' WHERE id = 'feature-unlinked'");
+    const guestResponse = await locationsOnRequestGet({ env: {
+      DB: d1(db), TENANT_ID: "cow150-test", CONTENT_SOURCE_LOCATIONS: "d1", WEBFLOW_LOCATION_ITEM_ID: "location-a",
+    } as never });
+    const guestBody = await guestResponse.json() as { locations?: Record<string, { features?: Array<{ headline: string }> }> };
+    const guestFeatures = guestBody.locations?.hotel?.features ?? [];
+    assert.deepEqual(guestFeatures.map((feature) => feature.headline), ["Linked feature"]);
   } finally { db.close(); }
 });
 
@@ -483,7 +495,7 @@ test("COW-150 stale feature pointer prevents every location bundle write", async
 });
 
 
-test("COW-150 migration 0013 rollback restores the predecessor owner and scope triggers", () => {
+test("COW-150 migration 0014 rollback restores the predecessor owner and scope triggers", () => {
   const db = new DatabaseSync(":memory:");
   try {
     db.exec("PRAGMA foreign_keys = ON");
@@ -493,9 +505,10 @@ test("COW-150 migration 0013 rollback restores the predecessor owner and scope t
       "0006_schema_field_coverage.sql", "0007_accommodation_domain.sql",
       "0008_source_metadata_reconciliation.sql", "0009_editorial_entity_links.sql",
       "0010_themes_and_typography.sql", "0011_cow150_editorial_kinds.sql",
-      "0012_cow150_instagram_handle_fix.sql", "0013_cow150_integrity_and_media_scope.sql",
+      "0012_cow150_instagram_handle_fix.sql", "0013_room_match_configuration.sql",
+      "0014_cow150_integrity_and_media_scope.sql",
     ]) db.exec(readFileSync(new URL("../migrations/" + file, import.meta.url), "utf8"));
-    db.exec(readFileSync(new URL("../scripts/d1-rollback/0013_cow150_integrity_and_media_scope_down.sql", import.meta.url), "utf8"));
+    db.exec(readFileSync(new URL("../scripts/d1-rollback/0014_cow150_integrity_and_media_scope_down.sql", import.meta.url), "utf8"));
     const names = new Set((db.prepare("SELECT name FROM sqlite_master WHERE type='trigger'").all() as Array<{ name: string }>).map((row) => row.name));
     for (const name of [
       "trg_cow150_eel_kind_owner_insert", "trg_cow150_eel_kind_owner_update",
@@ -507,13 +520,13 @@ test("COW-150 migration 0013 rollback restores the predecessor owner and scope t
   } finally { db.close(); }
 });
 
-test("COW-150 migration 0016 rollback removes new guards and preserves audit history", () => {
+test("COW-150 migration 0017 rollback removes new guards and preserves audit history", () => {
   const db = makeDb();
   try {
     db.prepare(
       "INSERT INTO media_revisions (id, tenant_id, media_asset_id, action, target_table, target_id, actor) VALUES ('removed-placement-revision', 'cow150-test', 'asset-global', 'remove_placement', 'locations', 'location-a', 'test')",
     ).run();
-    db.exec(readFileSync(new URL("../scripts/d1-rollback/0016_cow150_publication_and_media_audit_guards_down.sql", import.meta.url), "utf8"));
+    db.exec(readFileSync(new URL("../scripts/d1-rollback/0017_cow150_publication_and_media_audit_guards_down.sql", import.meta.url), "utf8"));
     const action = db.prepare("SELECT action FROM media_revisions WHERE id='removed-placement-revision'").get() as { action: string };
     assert.equal(action.action, "set_placement");
     const names = new Set((db.prepare("SELECT name FROM sqlite_master WHERE type='trigger'").all() as Array<{ name: string }>).map((row) => row.name));
