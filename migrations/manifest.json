@@ -85,6 +85,11 @@
       "id": 17,
       "file": "0017_cow150_publication_and_media_audit_guards.sql",
       "sha256": "03589a29d88c30f9516a77cf41d2c58d27b979b15253022358e02fae1e70dd3f"
+    },
+    {
+      "id": 18,
+      "file": "0018_cow158_extras_upgrades_merchandising.sql",
+      "sha256": "b9891eb2fb19a2272ebae851dbb4a926a2c1f0a488c4f635810a6e8b67fc411b"
     }
   ]
 }

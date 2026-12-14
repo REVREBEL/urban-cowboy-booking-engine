@@ -1,4 +1,4 @@
-// COW-158: migration 0014 extras/upgrades merchandising integrity and rollback.
+// COW-158: migration 0018 extras/upgrades merchandising integrity and rollback.
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import test from "node:test";
@@ -55,7 +55,7 @@ function d1(db: DatabaseSync): D1Database {
   } as unknown as D1Database;
 }
 
-test("0014 keeps rows and child links while enforcing the merchandising constraints", () => {
+test("0018 keeps rows and child links while enforcing the merchandising constraints", () => {
   const db = migratedDb();
   try {
     assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);
@@ -115,10 +115,10 @@ test("property assignments scope the extras read and keep merchandising order", 
   }
 });
 
-test("the 0014 rollback restores the pre-0014 shape without losing rows", () => {
+test("the 0018 rollback restores the pre-0018 shape without losing rows", () => {
   const db = migratedDb();
   try {
-    db.exec(read("scripts/d1-rollback/0014_cow158_extras_upgrades_merchandising_down.sql"));
+    db.exec(read("scripts/d1-rollback/0018_cow158_extras_upgrades_merchandising_down.sql"));
     assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);
     assert.equal((db.prepare("SELECT COUNT(*) AS n FROM extras").get() as { n: number }).n, 2);
     assert.equal((db.prepare("SELECT COUNT(*) AS n FROM location_extras").get() as { n: number }).n, 1);
