@@ -302,6 +302,9 @@ test("blank property text inherits the nonblank tenant override in endpoint and 
     assert.equal(policy.propertyOverride.text, "   ");
     const overrides = await loadPolicyLanguageOverrides(d1(db), TENANT, CATS);
     assert.equal(overrides.refundableLanguage, "Tenant refund");
+    // Unknown (Webflow-mode) location ids degrade to tenant overrides.
+    const unscoped = await loadPolicyLanguageOverrides(d1(db), TENANT, "webflow-item-id");
+    assert.equal(unscoped.refundableLanguage, "Tenant refund");
     const view = db.prepare(
       "SELECT effective_text, source FROM effective_app_copy_locations WHERE tenant_id=? AND location_id=? AND copy_key=?",
     ).get(TENANT, CATS, POLICY_KEY) as any;

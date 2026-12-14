@@ -392,17 +392,25 @@ export async function loadPolicyLanguageOverrides(
   locationId?: string | null,
 ): Promise<Partial<PolicyLanguage>> {
   try {
-    const rows = locationId
+    const tenantRows = () => db.prepare(
+      `SELECT copy_key, effective_text FROM effective_app_copy
+        WHERE tenant_id = ?1 AND group_name = ?2
+          AND value_type = 'text' AND source <> 'system'`,
+    ).bind(tenantId, POLICY_LANGUAGE_GROUP).all();
+    // An unknown location id (e.g. a Webflow item id in Webflow-sourced mode)
+    // has no property rows; fall back to tenant overrides instead of dropping
+    // them, matching the documented degrade-to-unscoped behavior.
+    const knownLocation = locationId
+      ? await db.prepare("SELECT 1 AS present FROM locations WHERE tenant_id = ?1 AND id = ?2 LIMIT 1")
+        .bind(tenantId, locationId).first()
+      : null;
+    const rows = locationId && knownLocation
       ? await db.prepare(
         `SELECT copy_key, effective_text FROM effective_app_copy_locations
           WHERE tenant_id = ?1 AND location_id = ?2 AND group_name = ?3
             AND value_type = 'text' AND source <> 'system'`,
       ).bind(tenantId, locationId, POLICY_LANGUAGE_GROUP).all()
-      : await db.prepare(
-        `SELECT copy_key, effective_text FROM effective_app_copy
-          WHERE tenant_id = ?1 AND group_name = ?2
-            AND value_type = 'text' AND source <> 'system'`,
-      ).bind(tenantId, POLICY_LANGUAGE_GROUP).all();
+      : await tenantRows();
     const result: Partial<PolicyLanguage> = {};
     for (const row of rows.results ?? []) {
       const field = POLICY_LANGUAGE_COPY_FIELDS[String(row.copy_key) as keyof typeof POLICY_LANGUAGE_COPY_FIELDS];
