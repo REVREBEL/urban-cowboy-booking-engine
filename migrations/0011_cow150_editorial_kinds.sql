@@ -24,7 +24,7 @@
 -- locations parent key idx_locations_tenant_id already exists (0001);
 -- buildings gets the matching unique parent key below.
 --
--- Rollback: scripts/d1-rollback/0010_cow150_editorial_kinds_down.sql
+-- Rollback: scripts/d1-rollback/0011_cow150_editorial_kinds_down.sql
 
 CREATE UNIQUE INDEX IF NOT EXISTS idx_buildings_tenant_id
   ON buildings (tenant_id, id);

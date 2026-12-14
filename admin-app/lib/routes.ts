@@ -55,7 +55,7 @@ export const ROUTE_CAPABILITY: Readonly<Record<DashboardRouteId, AdminCapability
   messaging: "read",
   "design-layout": "read",
   "rate-cards": "read",
-  themes: "read",
+  themes: "edit",
   "guest-behavior": "read",
   "users-access": "settings",
   "data-sync": "settings",
