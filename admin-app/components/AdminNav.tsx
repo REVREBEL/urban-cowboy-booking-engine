@@ -8,9 +8,11 @@ import {
   type DashboardRouteId,
 } from "../../src/dashboard/navigation.ts";
 import { routePath } from "../lib/routes.ts";
+import { useRateCardsFlag } from "../lib/use-engine-options.ts";
 
 export function AdminNav() {
   const pathname = usePathname();
+  const { rateCardsEnabled } = useRateCardsFlag();
   const active: DashboardRouteId | null =
     (pathname?.replace(/^\//, "") as DashboardRouteId | undefined) ?? null;
 
@@ -18,7 +20,8 @@ export function AdminNav() {
     <nav aria-label="Admin sections" className="border-b border-border">
       <ul className="mx-auto flex max-w-5xl flex-wrap gap-1 px-4 py-2">
         {DASHBOARD_NAV.filter((item) =>
-          ["content", "commercial", "operations", "admin"].includes(item.group),
+          ["content", "commercial", "operations", "admin"].includes(item.group) &&
+          (rateCardsEnabled || item.id !== "themes"),
         ).map((item) => (
           <li key={item.id}>
             <Link

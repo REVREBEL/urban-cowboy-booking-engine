@@ -423,8 +423,8 @@ export const BLUEPRINT_TABLE_SCHEMAS: Record<string, TableSchemaInfo> = {
     displayName: "Colors",
     description: "Tenant-owned reusable color palette with validated uppercase hexadecimal values.",
     evidence: "exact_candidate_ddl",
-    isLiveTable: false,
-    storageTier: "blueprint",
+    isLiveTable: true,
+    storageTier: "d1",
     columns: ["updated_at", "is_system_owned", "tenant_id", "code", "name", "hex_value", "active", "sort_order"],
     fields: [
       {
@@ -497,9 +497,9 @@ export const BLUEPRINT_TABLE_SCHEMAS: Record<string, TableSchemaInfo> = {
     displayName: "Themes",
     description: "Rate card, card fill and typography theme styling specifications.",
     evidence: "exact_candidate_ddl",
-    isLiveTable: false,
-    storageTier: "blueprint",
-    columns: ["is_system_owned", "created_at", "updated_at", "code", "tenant_id", "name", "button_color_code", "text_color_code", "font_pair_code", "accent_color_code", "slug_name", "button_style_code", "border_style_code"],
+    isLiveTable: true,
+    storageTier: "d1",
+    columns: ["is_system_owned", "created_at", "updated_at", "code", "tenant_id", "name", "button_color_code", "text_color_code", "font_pair_code", "accent_color_code", "card_fill_color_code", "button_style_code", "border_style_code"],
     fields: [
       {
         column: "is_system_owned",
@@ -512,7 +512,7 @@ export const BLUEPRINT_TABLE_SCHEMAS: Record<string, TableSchemaInfo> = {
       {
         column: "created_at",
         uiLabel: "Created At",
-        description: "Created at for Reusable rate presentation and typography defaults.",
+        description: "Row creation timestamp.",
         sqlType: "TEXT",
         required: true,
         defaultValue: "datetime('now')",
@@ -540,7 +540,7 @@ export const BLUEPRINT_TABLE_SCHEMAS: Record<string, TableSchemaInfo> = {
         sqlType: "TEXT",
         required: true,
         primaryKeyPosition: 1,
-        relationshipTable: "ref_font_pairs",
+        relationshipTable: "tenants",
       },
       {
         column: "name",
@@ -582,11 +582,12 @@ export const BLUEPRINT_TABLE_SCHEMAS: Record<string, TableSchemaInfo> = {
         relationshipTable: "ref_colors",
       },
       {
-        column: "slug_name",
-        uiLabel: "Slug Name",
-        description: "Generated stable slug-like theme name.",
+        column: "card_fill_color_code",
+        uiLabel: "Card Fill Color Code",
+        description: "Stable reference code; resolve display value from ref_colors.",
         sqlType: "TEXT",
         required: false,
+        relationshipTable: "ref_colors",
       },
       {
         column: "button_style_code",
@@ -613,8 +614,8 @@ export const BLUEPRINT_TABLE_SCHEMAS: Record<string, TableSchemaInfo> = {
     displayName: "Fonts",
     description: "Typography catalog with validated font file paths and styles.",
     evidence: "exact_candidate_ddl",
-    isLiveTable: false,
-    storageTier: "blueprint",
+    isLiveTable: true,
+    storageTier: "d1",
     columns: ["updated_at", "is_system_owned", "tenant_id", "code", "name", "css_family", "source_uri", "file_path", "fallback_font_code", "active"],
     fields: [
       {
@@ -702,8 +703,8 @@ export const BLUEPRINT_TABLE_SCHEMAS: Record<string, TableSchemaInfo> = {
     displayName: "Font Pairs",
     description: "Curated typography pairings combining header and body fonts.",
     evidence: "exact_candidate_ddl",
-    isLiveTable: false,
-    storageTier: "blueprint",
+    isLiveTable: true,
+    storageTier: "d1",
     columns: ["updated_at", "is_system_owned", "tenant_id", "code", "name", "primary_font_code", "secondary_font_code"],
     fields: [
       {
