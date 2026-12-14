@@ -88,7 +88,15 @@ This slice adds the admin surface for COW-34 durable pins on top of the publishe
 - The `#/hotspots` panel adds a reviewed replacement planning section (from/to version, URL-only flag, explicit review approval), decision/review feedback, and a two-step delete action with pending-deletion and unpublished-edit indicators.
 - `tests/hotspotAdmin.test.ts` (13 tests) and `tests/hotspotsPanel.test.ts` (10 tests) cover server-side planning scoping, read-only plan behavior, foreign-version rejection, review-gated apply/publish, crop classification, staged deletion, rollback cancellation and the matching UI contract.
 
-## Phase 4 — guest cutover verification (COW-82)
+## COW-153 concurrency and immutable source-version guards
+
+The hotspot workflow is a revisioned draft/publish pipeline, not a direct overwrite.
+
+- **Optimistic concurrency token.** The newest `photo_hotspot_mapping_revisions` row for a pin is the state an editor actually read. `GET /api/admin/rooms/:id/hotspots` returns it as `latestRevisionId`; `PATCH .../hotspots/:mappingId` and `DELETE .../hotspots/:mappingId` require `expectedRevisionId` (a revision id or `null`). The write is a compare-and-swap inside one D1 batch: a guarded revision insert runs first, and every mutation is guarded on that revision existing. A stale card therefore changes nothing and gets `409 stale_mapping`; a rejected write appends no revision. For a published pin with an unpublished edit, the draft's revision is the token, so approving or editing a draft builds on the draft rather than the published row.
+- **Immutable source version.** `source_version_id` is the coordinate space of the stored geometry. Callers cannot set the version, placement, asset or dimension/EXIF facts on create or edit: create derives width, height and orientation from `media_versions` / `media_version_fingerprints`, and `PATCH` cannot rebind them. A pin whose version no longer belongs to the asset, or is no longer the asset's `current_version_id`, is stale: geometry edits and creates return `409 stale_source_version`, and publish refuses any staged draft or pending base row authored on a superseded version. Carrying pins forward is the replacement workflow's job. A pin with a staged removal returns `409 deletion_pending` on edit until the removal is rolled back.
+- **Tests.** `tests/hotspotAdmin.test.ts` covers stale-revision rejection (base and draft), stale deletion staging, required tokens, rebinding rejection, superseded-version create/edit/publish rejection, and the review → approve → publish revision chain.
+
+
 
 ### Published-only D1 guest hotspot read path
 

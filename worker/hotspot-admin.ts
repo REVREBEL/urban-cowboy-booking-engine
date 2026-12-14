@@ -30,6 +30,9 @@ export type HotspotAdminAuthorize = (
   role: "viewer" | "admin",
 ) => Promise<Principal | Response>;
 
+// Dimension and EXIF facts are read from the immutable version/fingerprint
+// rows, never accepted from the caller: geometry is only meaningful in the
+// coordinate space those facts describe.
 const createSchema = z.object({
   mediaAssetId: z.string().min(1),
   placementId: z.string().min(1),
@@ -37,13 +40,13 @@ const createSchema = z.object({
   sourceX: z.number().min(0).max(1),
   sourceY: z.number().min(0).max(1),
   sourceVersionId: z.string().min(1),
-  sourceWidth: z.number().int().nullable().optional(),
-  sourceHeight: z.number().int().nullable().optional(),
-  exifOrientation: z.number().int().min(1).max(8).optional(),
   displayOrder: z.number().int().min(0).optional(),
   reviewState: z.enum(["none", "pending"]).optional(),
   reviewReason: z.string().max(500).nullable().optional(),
 }).strict();
+
+/** The revision an editor read; null means "no revision existed yet". */
+const expectedRevision = z.string().min(1).nullable();
 
 const updateSchema = z.object({
   sourceX: z.number().min(0).max(1).optional(),
@@ -52,6 +55,11 @@ const updateSchema = z.object({
   displayOrder: z.number().int().min(0).optional(),
   reviewState: z.enum(["none", "pending", "approved"]).optional(),
   reviewReason: z.string().max(500).nullable().optional(),
+  expectedRevisionId: expectedRevision,
+}).strict();
+
+const deleteSchema = z.object({
+  expectedRevisionId: expectedRevision,
 }).strict();
 
 const publishSchema = z.object({
@@ -252,15 +260,48 @@ function revision(
 }
 
 interface BatchChange { meta: { changes: number } }
+interface SqlGuard { sql: string; params: unknown[] }
 
 /**
- * Guard that re-asserts, at write time, that no pin in the placement has
- * pending review. Every statement in the publish batch carries it so a
- * concurrent create/edit cannot slip a pending pin between preflight and
- * mutation (TOCTOU). D1 batches are transactional; the test D1 adapter
- * evaluates each guarded statement against current state too.
+ * Optimistic-concurrency token for one pin: the newest revision is the state
+ * an editor actually read. Every create/edit/review/publish/replacement and
+ * rollback appends a revision, so a write guarded by this token rejects a
+ * stale overwrite instead of silently losing the other editor's change.
  */
-function pendingGuard(tenant: string, mediaAssetId: string, placementId: string) {
+function revisionTokenGuard(tenant: string, mappingId: string, expected: string | null): SqlGuard {
+  return expected === null
+    ? {
+        sql: `NOT EXISTS (SELECT 1 FROM photo_hotspot_mapping_revisions r
+                WHERE r.tenant_id = ? AND r.mapping_id = ?)`,
+        params: [tenant, mappingId],
+      }
+    : {
+        sql: `(SELECT r.id FROM photo_hotspot_mapping_revisions r
+                WHERE r.tenant_id = ? AND r.mapping_id = ?
+                ORDER BY r.created_at DESC, r.rowid DESC LIMIT 1) = ?`,
+        params: [tenant, mappingId, expected],
+      };
+}
+
+/** Second half of the CAS: apply only once the guarded revision exists. */
+function committedRevisionGuard(revisionId: string): SqlGuard {
+  return {
+    sql: `EXISTS (SELECT 1 FROM photo_hotspot_mapping_revisions r WHERE r.id = ?)`,
+    params: [revisionId],
+  };
+}
+
+/** Guard that re-asserts, at write time, the publish preconditions: no pin in
+ * the placement has pending review, and no editor changed a pin after the
+ * preflight read. Every statement in the publish batch carries it so a
+ * concurrent create/edit cannot slip in between preflight and mutation
+ * (TOCTOU). D1 batches are transactional; the test D1 adapter evaluates each
+ * guarded statement against current state too. Revisions written by the
+ * publish itself have action 'publish' and are excluded from the row check.
+ */
+function publishGuard(
+  tenant: string, mediaAssetId: string, placementId: string, maxRevisionRowid: number,
+): SqlGuard {
   return {
     sql: `NOT EXISTS (SELECT 1 FROM photo_hotspot_mappings pg
             WHERE pg.tenant_id = ? AND pg.media_asset_id = ? AND pg.placement_id = ?
@@ -269,18 +310,48 @@ function pendingGuard(tenant: string, mediaAssetId: string, placementId: string)
           AND NOT EXISTS (SELECT 1 FROM photo_hotspot_drafts pd
             WHERE pd.tenant_id = ? AND pd.media_asset_id = ?
               AND json_extract(pd.snapshot_json, '$.placementId') = ?
-              AND json_extract(pd.snapshot_json, '$.reviewState') = 'pending')`,
-    params: [tenant, mediaAssetId, placementId, tenant, mediaAssetId, placementId],
+              AND json_extract(pd.snapshot_json, '$.reviewState') = 'pending')
+          AND NOT EXISTS (SELECT 1 FROM photo_hotspot_mapping_revisions cr
+            JOIN photo_hotspot_mappings cm
+              ON cm.id = cr.mapping_id AND cm.tenant_id = cr.tenant_id
+            WHERE cr.tenant_id = ? AND cm.media_asset_id = ? AND cm.placement_id = ?
+              AND cr.rowid > ? AND cr.action != 'publish')`,
+    params: [
+      tenant, mediaAssetId, placementId,
+      tenant, mediaAssetId, placementId,
+      tenant, mediaAssetId, placementId, maxRevisionRowid,
+    ],
   };
 }
 
-/** Revision insert guarded by the same publish preconditions. */
+/** Newest revision rowid in a placement, the publish concurrency watermark. */
+async function placementRevisionWatermark(
+  db: D1Database, tenant: string, mediaAssetId: string, placementId: string,
+): Promise<number> {
+  const row = await db.prepare(
+    `SELECT COALESCE(MAX(r.rowid), -1) AS watermark
+       FROM photo_hotspot_mapping_revisions r
+       JOIN photo_hotspot_mappings m ON m.id = r.mapping_id AND m.tenant_id = r.tenant_id
+      WHERE r.tenant_id = ?1 AND m.media_asset_id = ?2 AND m.placement_id = ?3`,
+  ).bind(tenant, mediaAssetId, placementId).first() as { watermark: number } | null;
+  return row?.watermark ?? -1;
+}
+
+/** Revision insert guarded by publish or concurrency preconditions. */
 function guardedRevision(
   db: D1Database,
   mapping: PhotoHotspotMappingRow,
   actor: string,
-  guard: { sql: string; params: unknown[] },
+  guard: SqlGuard,
+  options: {
+    revisionId?: string;
+    action?: "review" | "publish";
+    before?: PhotoHotspotMappingRow | null;
+  } = {},
 ): D1PreparedStatement {
+  const revisionId = options.revisionId ?? crypto.randomUUID();
+  const action = options.action ?? "publish";
+  const before = options.before ?? mapping;
   return db.prepare(
     `INSERT INTO photo_hotspot_mapping_revisions
       (id, tenant_id, mapping_id, media_asset_id, from_version_id, to_version_id,
@@ -288,9 +359,9 @@ function guardedRevision(
      SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, datetime('now')
       WHERE ${guard.sql}`,
   ).bind(
-    crypto.randomUUID(), mapping.tenantId, mapping.id, mapping.mediaAssetId,
-    mapping.sourceVersionId, mapping.sourceVersionId, "publish",
-    JSON.stringify(mapping), actor, "publish", ...guard.params,
+    revisionId, mapping.tenantId, mapping.id, mapping.mediaAssetId,
+    before?.sourceVersionId ?? null, mapping.sourceVersionId, action,
+    JSON.stringify(mapping), actor, action, ...guard.params,
   );
 }
 
@@ -307,7 +378,7 @@ export async function listRoomHotspots(
   const roomCheck = await ownedRoom(db, principal, roomId);
   if (!roomCheck.ok) return json({ error: roomCheck.error }, roomCheck.status, "no-store");
 
-  const [mappings, amenities] = await Promise.all([
+  const [mappings, amenities, latestRevisions] = await Promise.all([
     db.prepare(
       `SELECT ${MAPPING_COLUMNS} FROM photo_hotspot_mappings
         WHERE tenant_id = ?1 AND target_table = 'room_types' AND target_id = ?2
@@ -321,8 +392,22 @@ export async function listRoomHotspots(
         AND (a.is_global=1 OR EXISTS (SELECT 1 FROM amenity_feature_locations afl WHERE afl.tenant_id=a.tenant_id AND afl.amenities_features_id=a.id AND afl.location_id=rt.location_id AND afl.enabled=1))
        ORDER BY rta.display_order, a.name`,
     ).bind(roomId, tenant).all(),
+    // Concurrency tokens: the newest revision per pin in this room. The
+    // editor sends it back on every write so a stale card cannot overwrite a
+    // newer edit.
+    db.prepare(
+      `SELECT r.mapping_id, r.id FROM photo_hotspot_mapping_revisions r
+         JOIN photo_hotspot_mappings m ON m.id = r.mapping_id AND m.tenant_id = r.tenant_id
+        WHERE r.tenant_id = ?1 AND m.target_table = 'room_types' AND m.target_id = ?2
+          AND r.rowid = (SELECT MAX(r2.rowid) FROM photo_hotspot_mapping_revisions r2
+                          WHERE r2.tenant_id = r.tenant_id AND r2.mapping_id = r.mapping_id)`,
+    ).bind(tenant, roomId).all(),
   ]);
   const rows = parseRows(mappings.results ?? []);
+  const revisionByMapping = new Map(
+    ((latestRevisions.results ?? []) as Array<{ mapping_id: string; id: string }>)
+      .map((row) => [row.mapping_id, row.id]),
+  );
   const drafts = new Map<string, PhotoHotspotMappingRow>();
   const deletions = new Map<string, PhotoHotspotMappingRow>();
   for (const mediaAssetId of new Set(rows.map((row) => row.mediaAssetId))) {
@@ -331,7 +416,9 @@ export async function listRoomHotspots(
   }
   return json({
     roomId,
-    items: mergeDrafts(rows, drafts, deletions).filter((item) => item.reviewReason !== "deleted"),
+    items: mergeDrafts(rows, drafts, deletions)
+      .filter((item) => item.reviewReason !== "deleted")
+      .map((item) => ({ ...item, latestRevisionId: revisionByMapping.get(item.id) ?? null })),
     amenities: amenities.results ?? [],
   }, 200, "no-store");
 }
@@ -362,11 +449,23 @@ export async function createRoomHotspot(
   ).bind(input.placementId, tenant, roomId, input.mediaAssetId).first();
   if (!placement) return json({ error: "placement_asset_mismatch" }, 400, "no-store");
   const version = await db.prepare(
-    `SELECT v.id, v.width, v.height FROM media_versions v
+    `SELECT v.id, v.width, v.height, f.exif_orientation FROM media_versions v
        JOIN media_assets a ON a.id = v.media_asset_id AND a.tenant_id = ?3 AND a.kind = 'image'
+       LEFT JOIN media_version_fingerprints f
+         ON f.version_id = v.id AND f.tenant_id = a.tenant_id
       WHERE v.id = ?1 AND v.media_asset_id = ?2`,
-  ).bind(input.sourceVersionId, input.mediaAssetId, tenant).first() as { id: string; width: number | null; height: number | null } | null;
+  ).bind(input.sourceVersionId, input.mediaAssetId, tenant).first() as
+    { id: string; width: number | null; height: number | null; exif_orientation: number | null } | null;
   if (!version) return json({ error: "version_not_found" }, 404, "no-store");
+  // Geometry is authored in the immutable version's coordinate space. A pin
+  // created against a superseded version would be drawn in another image's
+  // space, so require the asset's current version.
+  if (!await sourceVersionIsCurrent(db, tenant, input.mediaAssetId, version.id)) {
+    return json({
+      error: "stale_source_version",
+      message: "This photo has a newer source version. Run a replacement to carry the pins first.",
+    }, 409, "no-store");
+  }
   const eligible = await db.prepare(
     `SELECT 1 FROM room_type_amenities rta
        JOIN amenities_features a ON a.id = rta.amenity_id AND a.tenant_id = ?3
@@ -388,9 +487,9 @@ export async function createRoomHotspot(
     sourceX: input.sourceX,
     sourceY: input.sourceY,
     sourceVersionId: input.sourceVersionId,
-    sourceWidth: input.sourceWidth ?? version.width,
-    sourceHeight: input.sourceHeight ?? version.height,
-    exifOrientation: input.exifOrientation ?? 1,
+    sourceWidth: version.width,
+    sourceHeight: version.height,
+    exifOrientation: version.exif_orientation ?? 1,
     cropLeft: null, cropTop: null, cropWidth: null, cropHeight: null,
     displayOrder: input.displayOrder ?? 0,
     status: "draft",
@@ -432,7 +531,38 @@ export async function updateRoomHotspot(
   const before = beforeList[0];
   if (!before) return json({ error: "mapping_not_found" }, 404, "no-store");
 
-  if (input.amenityId && input.amenityId !== before.amenityId) {
+  // When a published pin has a pending edit, subsequent updates (for example
+  // approving its review) must build on the draft, not reset it to the
+  // published geometry.
+  const existingDraft = before.status === "published"
+    ? (await loadDrafts(db, tenant, before.mediaAssetId)).get(mappingId) ?? null
+    : null;
+  const base = existingDraft ?? before;
+
+  // Immutable source version: stored coordinates are only meaningful in the
+  // coordinate space of the version they were authored on. Editing against a
+  // superseded version would mix spaces, so the replacement workflow must
+  // carry the pin first.
+  if (!await sourceVersionIsCurrent(db, tenant, base.mediaAssetId, base.sourceVersionId)) {
+    return json({
+      error: "stale_source_version",
+      message: "This pin was authored on an older photo version. Run a replacement to carry it first.",
+    }, 409, "no-store");
+  }
+
+  // A staged removal is an explicit intent. Editing the pin now would write a
+  // draft that publish deliberately discards, so require a rollback first.
+  const pendingDeletion = await db.prepare(
+    "SELECT 1 FROM photo_hotspot_deletions WHERE mapping_id = ?1 AND tenant_id = ?2",
+  ).bind(mappingId, tenant).first();
+  if (pendingDeletion) {
+    return json({
+      error: "deletion_pending",
+      message: "This pin has a staged removal. Roll back the removal before editing it.",
+    }, 409, "no-store");
+  }
+
+  if (input.amenityId && input.amenityId !== base.amenityId) {
     const eligible = await db.prepare(
       `SELECT 1 FROM room_type_amenities rta
          JOIN amenities_features a ON a.id = rta.amenity_id AND a.tenant_id = ?3
@@ -443,13 +573,6 @@ export async function updateRoomHotspot(
     if (!eligible) return json({ error: "amenity_not_eligible" }, 400, "no-store");
   }
 
-  // When a published pin has a pending edit, subsequent updates (for example
-  // approving its review) must build on the draft, not reset it to the
-  // published geometry.
-  const existingDraft = before.status === "published"
-    ? (await loadDrafts(db, tenant, before.mediaAssetId)).get(mappingId) ?? null
-    : null;
-  const base = existingDraft ?? before;
   const updated: PhotoHotspotMappingRow = {
     ...base,
     sourceX: input.sourceX ?? base.sourceX,
@@ -461,38 +584,60 @@ export async function updateRoomHotspot(
     updatedAt: new Date().toISOString(),
   };
   const actor = principal.email || principal.sub || "unknown";
+
+  // Compare-and-swap on the revision the editor read. The guarded revision is
+  // written first; every mutation below only runs once that revision exists,
+  // so a stale card changes nothing (the batch is one D1 transaction).
+  const revisionId = crypto.randomUUID();
+  const guard = revisionTokenGuard(tenant, mappingId, input.expectedRevisionId);
+  const committed = committedRevisionGuard(revisionId);
   if (before.status === "published") {
     // Guest reads use the published row. Park the edit in a draft snapshot so
     // it cannot change a published pin until an explicit publish.
-    await db.batch([
+    const results = await db.batch([
+      guardedRevision(db, updated, actor, guard, { revisionId, action: "review", before }),
       db.prepare(
         `INSERT INTO photo_hotspot_drafts (mapping_id, tenant_id, media_asset_id, snapshot_json, updated_at)
-         VALUES (?1, ?2, ?3, ?4, datetime('now'))
+         SELECT ?1, ?2, ?3, ?4, datetime('now') WHERE ${committed.sql}
          ON CONFLICT(mapping_id) DO UPDATE SET snapshot_json = excluded.snapshot_json,
            updated_at = datetime('now')`,
-      ).bind(mappingId, tenant, updated.mediaAssetId, JSON.stringify(updated)),
-      revision(db, updated, "review", actor, before),
+      ).bind(mappingId, tenant, updated.mediaAssetId, JSON.stringify(updated), ...committed.params),
     ]);
-    return json({ ok: true, roomId, mapping: updated, draftOnly: true }, 200, "no-store");
+    if ((results[0] as BatchChange).meta.changes !== 1) {
+      return json({
+        ok: false, error: "stale_mapping",
+        message: "This pin changed since it was loaded. Reload the room and retry.",
+      }, 409, "no-store");
+    }
+    return json({ ok: true, roomId, mapping: updated, draftOnly: true, latestRevisionId: revisionId }, 200, "no-store");
   }
 
   const sets = [
     "source_x = ?1", "source_y = ?2", "amenity_id = ?3", "display_order = ?4",
     "review_state = ?5", "review_reason = ?6", "updated_at = ?7",
   ];
-  await db.batch([
+  const results = await db.batch([
+    guardedRevision(db, updated, actor, guard, { revisionId, action: "review", before }),
+    db.prepare(
+      `DELETE FROM photo_hotspot_drafts WHERE mapping_id = ?1 AND tenant_id = ?2 AND ${committed.sql}`,
+    ).bind(mappingId, tenant, ...committed.params),
     db.prepare(
       `UPDATE photo_hotspot_mappings SET ${sets.join(", ")}
-        WHERE id = ?8 AND tenant_id = ?9 AND target_table = 'room_types' AND target_id = ?10`,
+        WHERE id = ?8 AND tenant_id = ?9 AND target_table = 'room_types' AND target_id = ?10
+          AND ${committed.sql}`,
     ).bind(
       updated.sourceX, updated.sourceY, updated.amenityId, updated.displayOrder,
       updated.reviewState, updated.reviewReason, updated.updatedAt,
-      mappingId, tenant, roomId,
+      mappingId, tenant, roomId, ...committed.params,
     ),
-    db.prepare("DELETE FROM photo_hotspot_drafts WHERE mapping_id = ?1 AND tenant_id = ?2").bind(mappingId, tenant),
-    revision(db, updated, "review", actor, before),
   ]);
-  return json({ ok: true, roomId, mapping: updated }, 200, "no-store");
+  if ((results[0] as BatchChange).meta.changes !== 1) {
+    return json({
+      ok: false, error: "stale_mapping",
+      message: "This pin changed since it was loaded. Reload the room and retry.",
+    }, 409, "no-store");
+  }
+  return json({ ok: true, roomId, mapping: updated, latestRevisionId: revisionId }, 200, "no-store");
 }
 
 export async function publishRoomHotspots(
@@ -514,7 +659,10 @@ export async function publishRoomHotspots(
   }
   const actor = principal.email || principal.sub || "unknown";
   const { mediaAssetId, placementId } = input;
-  const guard = pendingGuard(tenant, mediaAssetId, placementId);
+  const guard = publishGuard(
+    tenant, mediaAssetId, placementId,
+    await placementRevisionWatermark(db, tenant, mediaAssetId, placementId),
+  );
 
   const [drafts, deletions, baseRows] = await Promise.all([
     loadDrafts(db, tenant, mediaAssetId),
@@ -530,8 +678,28 @@ export async function publishRoomHotspots(
   const removed = [...deletions.values()].filter((snapshot) => snapshot.placementId === placementId);
   const removedIds = new Set(removed.map((snapshot) => snapshot.id));
 
+  // Geometry can only be published in the coordinate space of the version it
+  // was authored on. Check every row this call would mutate (staged drafts and
+  // base rows not already published+approved); a stale pin must first be
+  // carried by the replacement workflow.
+  const rowsToMutate = [
+    ...scoped.filter((draft) => !removedIds.has(draft.id)),
+    ...baseRows.filter((row) =>
+      !removedIds.has(row.id) && row.reviewReason !== "deleted"
+      && !scoped.some((draft) => draft.id === row.id)
+      && !(row.status === "published" && row.reviewState === "approved")),
+  ];
+  for (const row of rowsToMutate) {
+    if (!await sourceVersionIsCurrent(db, tenant, row.mediaAssetId, row.sourceVersionId)) {
+      return json({
+        ok: false, error: "stale_source_version", mappingId: row.id,
+        message: "A pin in this photo was authored on an older source version. Run a replacement first.",
+      }, 409, "no-store");
+    }
+  }
+
   // Early response for clarity. The authoritative check is the guarded batch
-  // below, which protects against a concurrent pending pin added after this.
+  // below, which also rejects a concurrent pending pin or edit added after this.
   const pendingBase = baseRows.filter((row) =>
     row.reviewReason !== "deleted" && row.reviewState === "pending").length;
   const pendingDraft = scoped.filter((draft) => draft.reviewState === "pending").length;
@@ -724,6 +892,38 @@ async function sourceVersionMatches(
   return (rows.results ?? []).every((row: any) => row.source_version_id === fromVersionId);
 }
 
+/**
+ * The immutable source version is the coordinate space of a pin's geometry.
+ * A version that no longer belongs to the asset, or is no longer the asset's
+ * current version, makes those coordinates stale: the pin must be carried by
+ * the replacement workflow instead of edited in place.
+ */
+async function sourceVersionIsCurrent(
+  db: D1Database, tenant: string, mediaAssetId: string, sourceVersionId: string,
+): Promise<boolean> {
+  if (!await versionBelongsToAsset(db, tenant, mediaAssetId, sourceVersionId)) return false;
+  const metadata = await metadataTableName(db);
+  const row = await db.prepare(
+    `SELECT current_version_id FROM ${metadata}
+      WHERE tenant_id = ?1 AND media_asset_id = ?2`,
+  ).bind(tenant, mediaAssetId).first() as { current_version_id: string | null } | null;
+  const current = row?.current_version_id ?? null;
+  // No registry pointer means there is nothing to prove stale against.
+  return current === null || current === sourceVersionId;
+}
+
+/** Canonical and legacy registries name the asset metadata table differently. */
+let metadataTableCache: string | null = null;
+async function metadataTableName(db: D1Database): Promise<string> {
+  if (metadataTableCache) return metadataTableCache;
+  const row = await db.prepare(
+    "SELECT name FROM sqlite_master WHERE type IN ('table', 'view') AND name = 'media_assets_metadata'",
+  ).first();
+  // The schema is fixed for a deployment/isolate, so one lookup is enough.
+  metadataTableCache = row ? "media_assets_metadata" : "media_asset_metadata";
+  return metadataTableCache;
+}
+
 /** Admin crop entry is normalized 0..1; COW-34 geometry works in source pixels. */
 function toPixelCrop(
   crop: { left: number; top: number; width: number; height: number } | null | undefined,
@@ -907,6 +1107,8 @@ export async function deleteRoomHotspot(
   const principal = await principalFor(ctx, authorize, "admin");
   if (principal instanceof Response) return principal;
   const tenant = principal.tenantId;
+  const input = await readJson(ctx.request, deleteSchema);
+  if (input instanceof Response) return input;
   const db = getDb(ctx.env);
   if (!db) return json({ error: "D1 not configured" }, 503, "no-store");
   const roomCheck = await ownedRoom(db, principal, roomId);
@@ -920,15 +1122,28 @@ export async function deleteRoomHotspot(
   if (!mapping) return json({ error: "mapping_not_found" }, 404, "no-store");
   const actor = principal.email || principal.sub || "unknown";
 
-  await db.batch([
+  // Same CAS as an edit: a deletion staged from a stale card could remove a
+  // pin another editor just moved or approved.
+  const revisionId = crypto.randomUUID();
+  const guard = revisionTokenGuard(tenant, mappingId, input.expectedRevisionId);
+  const committed = committedRevisionGuard(revisionId);
+  const results = await db.batch([
+    guardedRevision(db, mapping, actor, guard, { revisionId, action: "review" }),
     db.prepare(
       `INSERT INTO photo_hotspot_deletions (mapping_id, tenant_id, media_asset_id, snapshot_json, note)
-       VALUES (?1, ?2, ?3, ?4, 'editor removal')
+       SELECT ?1, ?2, ?3, ?4, 'editor removal' WHERE ${committed.sql}
        ON CONFLICT(mapping_id) DO UPDATE SET snapshot_json = excluded.snapshot_json,
          note = excluded.note, created_at = datetime('now')`,
-    ).bind(mappingId, tenant, mapping.mediaAssetId, JSON.stringify(mapping)),
-    db.prepare("DELETE FROM photo_hotspot_drafts WHERE mapping_id = ?1 AND tenant_id = ?2").bind(mappingId, tenant),
-    revision(db, mapping, "review", actor, mapping),
+    ).bind(mappingId, tenant, mapping.mediaAssetId, JSON.stringify(mapping), ...committed.params),
+    db.prepare(
+      `DELETE FROM photo_hotspot_drafts WHERE mapping_id = ?1 AND tenant_id = ?2 AND ${committed.sql}`,
+    ).bind(mappingId, tenant, ...committed.params),
   ]);
-  return json({ ok: true, roomId, mappingId, pendingDelete: true }, 200, "no-store");
+  if ((results[0] as BatchChange).meta.changes !== 1) {
+    return json({
+      ok: false, error: "stale_mapping",
+      message: "This pin changed since it was loaded. Reload the room and retry.",
+    }, 409, "no-store");
+  }
+  return json({ ok: true, roomId, mappingId, pendingDelete: true, latestRevisionId: revisionId }, 200, "no-store");
 }

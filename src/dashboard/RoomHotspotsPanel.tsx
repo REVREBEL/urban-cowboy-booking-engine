@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type Mous
 import { containedRect, nudgePoint, pointToSource, type ImageRect, type Size } from "@/lib/hotspotCanvas";
 import { Button } from "@/components/ui/Button";
 import { Pill } from "@/components/ui/Pill";
-import type { DashboardApi } from "./api";
+import { DashboardApiError, type DashboardApi } from "./api";
 import { EmptyPanel, ErrorPanel, LoadingPanel } from "./states";
 import { useDashboardResource } from "./useDashboardResource";
 
@@ -48,6 +48,8 @@ interface Hotspot {
   reviewReason: string | null;
   hasDraft?: boolean;
   pendingDelete?: boolean;
+  /** Optimistic-concurrency token from the newest revision. */
+  latestRevisionId: string | null;
 }
 
 interface HotspotResponse {
@@ -90,17 +92,25 @@ function HotspotEditorCard({
     setAmenityId(hotspot.amenityId);
   }, [hotspot.sourceX, hotspot.sourceY, hotspot.amenityId]);
 
+  // A rejected stale write means another editor changed this pin: reload the
+  // room so the card shows the committed revision and can be retried.
+  const reportWriteError = (error: unknown, fallback: string) => {
+    setFeedback({ tone: "error", message: error instanceof Error ? error.message : fallback });
+    if (error instanceof DashboardApiError && error.code === "stale_mapping") onChanged();
+  };
+
   const save = async () => {
     setBusy(true);
     setFeedback(null);
     try {
       await api.updateRoomHotspot(roomId, hotspot.id, {
         sourceX: clamp(x), sourceY: clamp(y), amenityId,
+        expectedRevisionId: hotspot.latestRevisionId,
       });
       setFeedback({ tone: "success", message: "Pin updated in draft" });
       onChanged();
     } catch (error) {
-      setFeedback({ tone: "error", message: error instanceof Error ? error.message : "Update failed" });
+      reportWriteError(error, "Update failed");
     } finally {
       setBusy(false);
     }
@@ -109,11 +119,13 @@ function HotspotEditorCard({
   const review = async (reviewState: "approved" | "pending") => {
     setBusy(true);
     try {
-      await api.updateRoomHotspot(roomId, hotspot.id, { reviewState });
+      await api.updateRoomHotspot(roomId, hotspot.id, {
+        reviewState, expectedRevisionId: hotspot.latestRevisionId,
+      });
       setFeedback({ tone: "success", message: `Review set to ${reviewState}` });
       onChanged();
     } catch (error) {
-      setFeedback({ tone: "error", message: error instanceof Error ? error.message : "Review update failed" });
+      reportWriteError(error, "Review update failed");
     } finally {
       setBusy(false);
     }
@@ -127,11 +139,13 @@ function HotspotEditorCard({
     }
     setBusy(true);
     try {
-      await api.deleteRoomHotspot(roomId, hotspot.id);
+      await api.deleteRoomHotspot(roomId, hotspot.id, {
+        expectedRevisionId: hotspot.latestRevisionId,
+      });
       setFeedback({ tone: "success", message: "Removal staged — publish to apply" });
       onChanged();
     } catch (error) {
-      setFeedback({ tone: "error", message: error instanceof Error ? error.message : "Removal failed" });
+      reportWriteError(error, "Removal failed");
     } finally {
       setBusy(false);
       setConfirmDelete(false);
@@ -190,18 +204,18 @@ function HotspotEditorCard({
         {photo.mediaAssetId} · {hotspot.sourceVersionId}
       </p>
       <div className="flex flex-wrap gap-2">
-        <Button type="button" colorScheme="copper" size="small" textCase="title" disabled={busy} isLoading={busy} onClick={save}>
+        <Button type="button" colorScheme="copper" size="small" textCase="title" disabled={busy || hotspot.pendingDelete} isLoading={busy} onClick={save}>
           Save pin
         </Button>
         <Button
           type="button" variant="outline" colorScheme="lake-forest" size="small" textCase="title"
-          disabled={busy || hotspot.reviewState === "approved"} onClick={() => review("approved")}
+          disabled={busy || hotspot.pendingDelete || hotspot.reviewState === "approved"} onClick={() => review("approved")}
         >
           Approve
         </Button>
         <Button
           type="button" variant="outline" colorScheme="bandana-red" size="small" textCase="title"
-          disabled={busy || hotspot.reviewState === "pending"} onClick={() => review("pending")}
+          disabled={busy || hotspot.pendingDelete || hotspot.reviewState === "pending"} onClick={() => review("pending")}
         >
           Flag review
         </Button>
