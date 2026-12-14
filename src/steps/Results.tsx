@@ -144,7 +144,10 @@ export function Results({ roomLayout = "card" }: { roomLayout?: RoomResultsLayou
         voucherCode,
         currencyCode: hotel?.DefaultCurrencyCode,
       })
-      .then((res) => alive && setData(res))
+      .then((res) => {
+        if (!alive) return;
+        setData(res);
+      })
       .catch((e) => alive && setError(errorMessage(e)))
       .finally(() => alive && setLoading(false));
     return () => {
@@ -185,7 +188,7 @@ export function Results({ roomLayout = "card" }: { roomLayout?: RoomResultsLayou
   const allRooms = useMemo(() => {
     if (!studioPhoto && !data) return [];
 
-    return (studioPhoto ? studioPhotoRoomCatalog() : buildRooms(data!, hotel)).map((room) => {
+    return (studioPhoto ? studioPhotoRoomCatalog() : buildRooms(data!, hotel, "fr-FR")).map((room) => {
       const cms = roomTypeDescriptions[room.roomTypeId];
       if (!cms) return room;
 

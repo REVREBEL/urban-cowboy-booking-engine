@@ -42,8 +42,17 @@ function makeDb() {
     "0007_accommodation_domain.sql",
     "0008_source_metadata_reconciliation.sql",
     "0009_editorial_entity_links.sql",
+    "0010_themes_and_typography.sql",
     "0011_cow150_editorial_kinds.sql",
     "0012_cow150_instagram_handle_fix.sql",
+    "0013_room_match_configuration.sql",
+    "0014_cow150_integrity_and_media_scope.sql",
+    "0015_cow150_editorial_item_kind_parity.sql",
+    "0016_cow150_published_owner_required.sql",
+    "0017_cow150_publication_and_media_audit_guards.sql",
+    "0018_rate_cards_catalog.sql",
+    "0019_cow158_extras_upgrades_merchandising.sql",
+    "0020_policy_and_geo_targeting.sql",
   ]) {
     db.exec(read(`migrations/${file}`));
   }
@@ -122,9 +131,11 @@ function ctx(db: DatabaseSync, body?: unknown): EditorCtx {
 test("kind CHECK accepts location_profile and building_content in editorial_entity_links", () => {
   const db = makeDb();
   // Create content items first (required by FK to content_items)
-  db.prepare(`INSERT INTO content_items (id, tenant_id, kind, slug, status) VALUES (?, ?, ?, ?, 'draft')`)
+  // COW-150 validate triggers (0014, recreated verbatim by 0020) require the
+  // content item's property to match the owner link exactly.
+  db.prepare(`INSERT INTO content_items (id, tenant_id, location_id, kind, slug, status) VALUES (?, ?, 'catskills', ?, ?, 'draft')`)
     .run("item-1", TENANT, "location_profile", "item-1");
-  db.prepare(`INSERT INTO content_items (id, tenant_id, kind, slug, status) VALUES (?, ?, ?, ?, 'draft')`)
+  db.prepare(`INSERT INTO content_items (id, tenant_id, location_id, kind, slug, status) VALUES (?, ?, 'catskills', ?, ?, 'draft')`)
     .run("item-2", TENANT, "building_content", "item-2");
   // location_profile row with location_id owner (fixtures seeded by makeDb)
   db.prepare(
@@ -638,7 +649,7 @@ test("buildings with status='published' are visible, draft/archived are not (via
 test("building write-through never writes room-type policy assignments", async () => {
   const db = makeDb();
 
-  const assignmentsBefore = (db.prepare("SELECT COUNT(*) AS n FROM room_type_policies").get() as any).n;
+  const assignmentsBefore = (db.prepare("SELECT COUNT(*) AS n FROM policy_assignments").get() as any).n;
   const policiesBefore = (db.prepare("SELECT COUNT(*) AS n FROM policies").get() as any).n;
 
   // Draft-staging payload: status must not reach canonical data on publish.
@@ -660,10 +671,10 @@ test("building write-through never writes room-type policy assignments", async (
     db.prepare(statement.sql).run(...statement.params);
   }
 
-  const assignmentsAfter = (db.prepare("SELECT COUNT(*) AS n FROM room_type_policies").get() as any).n;
+  const assignmentsAfter = (db.prepare("SELECT COUNT(*) AS n FROM policy_assignments").get() as any).n;
   const policiesAfter = (db.prepare("SELECT COUNT(*) AS n FROM policies").get() as any).n;
   assert.equal(assignmentsAfter, assignmentsBefore,
-    "room_type_policies must be unchanged by a building write-through (BUILD-01)");
+    "policy_assignments must be unchanged by a building write-through (BUILD-01)");
   assert.equal(policiesAfter, policiesBefore, "policies must be unchanged by a building write-through");
 
   const building = db.prepare("SELECT status FROM buildings WHERE id='building-a'").get() as any;
@@ -926,9 +937,8 @@ test("building policy[] excludes policies from unpublished room types (via the D
   db.exec("UPDATE buildings SET status='published' WHERE id='building-a'");
   db.exec("INSERT INTO room_type_group_buildings (tenant_id, location_id, group_id, building_id) VALUES ('urban-cowboy','catskills','alpine','building-a')");
   db.exec("UPDATE room_types SET building_id='building-a' WHERE id='room-a'");
-  db.exec("INSERT OR IGNORE INTO policy_types (tenant_id, id, name) VALUES ('urban-cowboy','room_type','Room Type')");
-  db.exec("INSERT INTO policies (id, tenant_id, type_id, name, active) VALUES ('policy-1','urban-cowboy','room_type','Pet Policy',1)");
-  db.exec("INSERT INTO room_type_policies (tenant_id, room_type_id, policy_id, policy_type, display_order) VALUES ('urban-cowboy','room-a','policy-1','room_type',0)");
+  db.exec("INSERT INTO policies (id, tenant_id, type_id, name, slug, active) VALUES ('policy-1','urban-cowboy','room_type','Pet Policy','pet_policy',1)");
+  db.exec("INSERT INTO policy_assignments (id, tenant_id, room_type_id, policy_id, policy_type_id, display_order) VALUES ('assign-1','urban-cowboy','room-a','policy-1','room_type',0)");
   db.exec("INSERT INTO room_type_publications (tenant_id, room_type_id, status) VALUES ('urban-cowboy','room-a','draft')");
 
   const env = { DB: d1(db), TENANT_ID: TENANT, CONTENT_SOURCE_BUILDINGS: "d1" } as any;
@@ -942,6 +952,56 @@ test("building policy[] excludes policies from unpublished room types (via the D
   const publishedBody = await (await buildingsOnRequestGet({ env })).json() as any;
   assert.equal(publishedBody.buildings.alpine?.policy?.[0]?.name, "Pet Policy", "published room type's policies should be served");
   assert.equal(publishedBody.buildings.alpine?.policy?.[0]?.slug, "pet_policy");
+
+  db.close();
+});
+
+test("building policy[] applies guest-safe assignment rules (enabled, member-only, booking window; stay is context-free)", async () => {
+  const db = makeDb();
+  const day = (offset: number) => {
+    const d = new Date();
+    d.setUTCDate(d.getUTCDate() + offset);
+    return d.toISOString().slice(0, 10);
+  };
+
+  db.exec("INSERT INTO room_type_groups (tenant_id, location_id, id, name, sort_order, section_status) VALUES ('urban-cowboy','catskills','alpine','Alpine',0,'designed')");
+  db.exec("UPDATE buildings SET status='published' WHERE id='building-a'");
+  db.exec("INSERT INTO room_type_group_buildings (tenant_id, location_id, group_id, building_id) VALUES ('urban-cowboy','catskills','alpine','building-a')");
+  db.exec("UPDATE room_types SET building_id='building-a' WHERE id='room-a'");
+  db.exec("INSERT INTO room_type_publications (tenant_id, room_type_id, status) VALUES ('urban-cowboy','room-a','published')");
+
+  const policies: Array<[string, string, Record<string, unknown>]> = [
+    // [id, name, assignment fields]
+    ["pol-current", "Current Booking Policy", { booking_start_date: day(-1), booking_end_date: day(1) }],
+    ["pol-disabled", "Disabled Policy", { enabled: 0 }],
+    ["pol-member", "Member Only Policy", { member_only: 1 }],
+    ["pol-future", "Future Booking Policy", { booking_start_date: day(1) }],
+    ["pol-past", "Past Booking Policy", { booking_end_date: day(-1) }],
+    ["pol-ended-today", "Ended Earlier Today Policy", { booking_start_date: day(-1), booking_end_date: day(0), booking_end_time: "00:00" }],
+    ["pol-starts-today", "Starts Today Policy", { booking_start_date: day(0), booking_start_time: "00:00" }],
+    ["pol-stay-future", "Future Stay Policy", { stay_start_date: day(7), stay_end_date: day(9) }],
+    ["pol-stay-past", "Past Stay Policy", { stay_start_date: day(-9), stay_end_date: day(-7) }],
+  ];
+  policies.forEach(([id, name], index) => {
+    db.prepare("INSERT INTO policies (id, tenant_id, type_id, name, slug, active) VALUES (?1,'urban-cowboy','room_type',?2,?3,1)")
+      .run(id, name, id.replaceAll("-", "_"));
+    const fields = policies[index][2];
+    const columns = Object.keys(fields);
+    db.prepare(
+      `INSERT INTO policy_assignments (id, tenant_id, room_type_id, policy_id, policy_type_id, display_order, override_priority${columns.length ? ", " + columns.join(", ") : ""})
+       VALUES ('assign-${id}','urban-cowboy','room-a',?1,'room_type',?2,?3${columns.length ? ", " + columns.map(() => "?").join(", ") : ""})`,
+    ).run(id, index, index + 1, ...columns.map((column) => fields[column]));
+  });
+
+  const env = { DB: d1(db), TENANT_ID: TENANT, CONTENT_SOURCE_BUILDINGS: "d1" } as any;
+  const body = await (await buildingsOnRequestGet({ env })).json() as any;
+  const names = (body.buildings.alpine?.policy ?? []).map((policy: any) => policy.name);
+  assert.deepEqual(names, [
+    "Current Booking Policy",
+    "Starts Today Policy",
+    "Future Stay Policy",
+    "Past Stay Policy",
+  ]);
 
   db.close();
 });
@@ -1072,8 +1132,8 @@ test("editorial_entity_links composite FKs reject cross-tenant owners (direct SQ
   db.exec("INSERT INTO tenants (id, slug, name) VALUES ('tenant-b','tenant-b','Tenant B')");
   db.exec("INSERT INTO locations (id, tenant_id, slug, name) VALUES ('loc-b','tenant-b','loc-b','Loc B')");
   db.exec("INSERT INTO buildings (id, tenant_id, name, slug, location_id, status) VALUES ('building-b','tenant-b','B Building','b-building','loc-b','published')");
-  db.prepare(`INSERT INTO content_items (id, tenant_id, kind, slug, status) VALUES (?, ?, 'location_profile', 'item-a', 'draft')`).run("item-a", TENANT);
-  db.prepare(`INSERT INTO content_items (id, tenant_id, kind, slug, status) VALUES (?, ?, 'building_content', 'item-b', 'draft')`).run("item-b", TENANT);
+  db.prepare(`INSERT INTO content_items (id, tenant_id, location_id, kind, slug, status) VALUES (?, ?, 'catskills', 'location_profile', 'item-a', 'draft')`).run("item-a", TENANT);
+  db.prepare(`INSERT INTO content_items (id, tenant_id, location_id, kind, slug, status) VALUES (?, ?, 'catskills', 'building_content', 'item-b', 'draft')`).run("item-b", TENANT);
 
   let locationThrew = false;
   try {
