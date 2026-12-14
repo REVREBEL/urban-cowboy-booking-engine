@@ -237,6 +237,17 @@ const MAPPING_COLUMNS = `id, tenant_id, media_asset_id, placement_id, target_tab
   exif_orientation, crop_left, crop_top, crop_width, crop_height, display_order,
   status, review_state, review_reason, derived_from, duplicate_of, created_at, updated_at`;
 
+/**
+ * The newest revision for a mapping is the greatest rowid (insertion order),
+ * never a wall-clock timestamp: `created_at` is second-resolution and can be
+ * out of order after an import or clock step. `revisionTokenGuard` uses the
+ * same rule, so the token the list hands out is the token CAS accepts.
+ */
+const LATEST_REVISION_SQL = `(SELECT r.id FROM photo_hotspot_mapping_revisions r
+  WHERE r.tenant_id = m.tenant_id AND r.mapping_id = m.id
+    AND r.rowid = (SELECT MAX(r2.rowid) FROM photo_hotspot_mapping_revisions r2
+                    WHERE r2.tenant_id = r.tenant_id AND r2.mapping_id = r.mapping_id))`;
+
 function insertMapping(
   db: D1Database, mapping: PhotoHotspotMappingRow, guard?: SqlGuard,
 ): D1PreparedStatement {
@@ -262,27 +273,6 @@ function insertMapping(
     mapping.displayOrder, mapping.status, mapping.reviewState, mapping.reviewReason,
     mapping.derivedFrom, mapping.duplicateOf, mapping.createdAt, mapping.updatedAt,
     ...(guard?.params ?? []),
-  );
-}
-
-function revision(
-  db: D1Database,
-  mapping: PhotoHotspotMappingRow,
-  action: "create" | "review",
-  actor: string,
-  before: PhotoHotspotMappingRow | null,
-): D1PreparedStatement {
-  return db.prepare(
-    `INSERT INTO photo_hotspot_mapping_revisions
-      (id, tenant_id, mapping_id, media_asset_id, from_version_id, to_version_id,
-       action, snapshot_json, actor, note, created_at)
-     VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,datetime('now'))`,
-  ).bind(
-    crypto.randomUUID(), mapping.tenantId, mapping.id, mapping.mediaAssetId,
-    before?.sourceVersionId ?? null, mapping.sourceVersionId, action,
-    // Store the resulting state: rollback must restore geometry that was in
-    // force, not the superseded pending state captured before an approval.
-    JSON.stringify(mapping), actor, action,
   );
 }
 
@@ -402,11 +392,13 @@ function guardedRevision(
     revisionId?: string;
     action?: "create" | "review" | "publish";
     before?: PhotoHotspotMappingRow | null;
+    note?: string;
   } = {},
 ): D1PreparedStatement {
   const revisionId = options.revisionId ?? crypto.randomUUID();
   const action = options.action ?? "publish";
   const before = options.before ?? mapping;
+  const note = options.note ?? action;
   return db.prepare(
     `INSERT INTO photo_hotspot_mapping_revisions
       (id, tenant_id, mapping_id, media_asset_id, from_version_id, to_version_id,
@@ -416,7 +408,7 @@ function guardedRevision(
   ).bind(
     revisionId, mapping.tenantId, mapping.id, mapping.mediaAssetId,
     before?.sourceVersionId ?? null, mapping.sourceVersionId, action,
-    JSON.stringify(mapping), actor, action, ...guard.params,
+    JSON.stringify(mapping), actor, note, ...guard.params,
   );
 }
 
@@ -433,11 +425,14 @@ export async function listRoomHotspots(
   const roomCheck = await ownedRoom(db, principal, roomId);
   if (!roomCheck.ok) return json({ error: roomCheck.error }, roomCheck.status, "no-store");
 
-  const [mappings, amenities, latestRevisions] = await Promise.all([
+  const [mappings, amenities] = await Promise.all([
     db.prepare(
-      `SELECT ${MAPPING_COLUMNS} FROM photo_hotspot_mappings
-        WHERE tenant_id = ?1 AND target_table = 'room_types' AND target_id = ?2
-        ORDER BY media_asset_id, display_order, id`,
+      // The token is a correlated subquery of the same statement, so the
+      // returned geometry and its revision always come from one snapshot.
+      `SELECT ${MAPPING_COLUMNS}, ${LATEST_REVISION_SQL} AS latest_revision_id
+         FROM photo_hotspot_mappings m
+        WHERE m.tenant_id = ?1 AND m.target_table = 'room_types' AND m.target_id = ?2
+        ORDER BY m.media_asset_id, m.display_order, m.id`,
     ).bind(tenant, roomId).all(),
     db.prepare(
       `SELECT a.id, a.name FROM amenities_features a
@@ -447,31 +442,26 @@ export async function listRoomHotspots(
         AND (a.is_global=1 OR EXISTS (SELECT 1 FROM amenity_feature_locations afl WHERE afl.tenant_id=a.tenant_id AND afl.amenities_features_id=a.id AND afl.location_id=rt.location_id AND afl.enabled=1))
        ORDER BY rta.display_order, a.name`,
     ).bind(roomId, tenant).all(),
-    // Concurrency tokens: the newest revision per pin in this room. The
-    // editor sends it back on every write so a stale card cannot overwrite a
-    // newer edit.
-    db.prepare(
-      `SELECT r.mapping_id, r.id FROM photo_hotspot_mapping_revisions r
-         JOIN photo_hotspot_mappings m ON m.id = r.mapping_id AND m.tenant_id = r.tenant_id
-        WHERE r.tenant_id = ?1 AND m.target_table = 'room_types' AND m.target_id = ?2
-          AND r.rowid = (SELECT MAX(r2.rowid) FROM photo_hotspot_mapping_revisions r2
-                          WHERE r2.tenant_id = r.tenant_id AND r2.mapping_id = r.mapping_id)`,
-    ).bind(tenant, roomId).all(),
   ]);
-  const rows = parseRows(mappings.results ?? []);
-  const revisionByMapping = new Map(
-    ((latestRevisions.results ?? []) as Array<{ mapping_id: string; id: string }>)
-      .map((row) => [row.mapping_id, row.id]),
-  );
+  const rows = (mappings.results ?? []).flatMap((raw) => {
+    const parsed = photoHotspotMappingRowSchema.safeParse(raw);
+    return parsed.success
+      ? [{
+          mapping: parsed.data,
+          latestRevisionId: (raw as { latest_revision_id?: string | null }).latest_revision_id ?? null,
+        }]
+      : [];
+  });
+  const revisionByMapping = new Map(rows.map((row) => [row.mapping.id, row.latestRevisionId]));
   const drafts = new Map<string, PhotoHotspotMappingRow>();
   const deletions = new Map<string, PhotoHotspotMappingRow>();
-  for (const mediaAssetId of new Set(rows.map((row) => row.mediaAssetId))) {
+  for (const mediaAssetId of new Set(rows.map((row) => row.mapping.mediaAssetId))) {
     for (const [id, draft] of await loadDrafts(db, tenant, mediaAssetId)) drafts.set(id, draft);
     for (const [id, snapshot] of await loadDeletions(db, tenant, mediaAssetId)) deletions.set(id, snapshot);
   }
   return json({
     roomId,
-    items: mergeDrafts(rows, drafts, deletions)
+    items: mergeDrafts(rows.map((row) => row.mapping), drafts, deletions)
       .filter((item) => item.reviewReason !== "deleted")
       .map((item) => ({ ...item, latestRevisionId: revisionByMapping.get(item.id) ?? null })),
     amenities: amenities.results ?? [],
@@ -764,16 +754,15 @@ export async function publishRoomHotspots(
   const removedIds = new Set(removed.map((snapshot) => snapshot.id));
 
   // Geometry can only be published in the coordinate space of the version it
-  // was authored on. Check every row this call would mutate (staged drafts and
-  // base rows not already published+approved); a stale pin must first be
-  // carried by the replacement workflow.
+  // was authored on. Check every active pin in the placement - staged drafts,
+  // base rows about to be published, and already-published pins that no draft
+  // is carrying, since guests keep seeing those against the superseding photo.
   const currentPointer = await currentVersionPointer(db, tenant, mediaAssetId);
   const rowsToMutate = [
     ...scoped.filter((draft) => !removedIds.has(draft.id)),
     ...baseRows.filter((row) =>
       !removedIds.has(row.id) && row.reviewReason !== "deleted"
-      && !scoped.some((draft) => draft.id === row.id)
-      && !(row.status === "published" && row.reviewState === "approved")),
+      && !scoped.some((draft) => draft.id === row.id)),
   ];
   for (const row of rowsToMutate) {
     if (!await sourceVersionIsCurrent(db, tenant, row.mediaAssetId, row.sourceVersionId, currentPointer)) {
@@ -912,6 +901,16 @@ export async function rollbackRoomHotspots(
     return json({ error: "placement_asset_mismatch" }, 400, "no-store");
   }
   const actor = principal.email || principal.sub || "unknown";
+  // Rollback restores geometry in the coordinate space of `toVersionId`, so it
+  // is only safe when that version is the photo's current one; otherwise the
+  // restored pins would immediately be stale.
+  const currentPointer = await currentVersionPointer(db, tenant, input.mediaAssetId);
+  if (currentPointer !== null && currentPointer !== input.toVersionId) {
+    return json({
+      error: "stale_source_version",
+      message: "Rollback target is not the photo's current version. Reload the room.",
+    }, 409, "no-store");
+  }
   // Cleanup is committed in the same transaction as the restore: an
   // interrupted rollback must never leave a staged deletion that a later
   // publish would apply to the pins this rollback just restored.
@@ -1161,6 +1160,12 @@ async function runReplacement(
     ? { width: targetVersion.width, height: targetVersion.height }
     : null;
 
+  // Concurrency watermark for the write batch: any revision after this point
+  // (other than this batch's own, marked below) makes the plan stale.
+  const watermark = commit
+    ? await placementRevisionWatermark(db, tenant, input.mediaAssetId, input.placementId)
+    : -1;
+
   // A plan applies one source coordinate system to every pin in the placement.
   // Reject a stale or mixed source version instead of remapping bad geometry.
   if (!await sourceVersionMatches(
@@ -1204,6 +1209,16 @@ async function runReplacement(
 
   if (!commit) return json({ ...plan, reviewRequired }, 200, "no-store");
 
+  // The target version is the one the photo currently displays; carrying pins
+  // onto any other version would stage geometry that cannot be published.
+  const currentPointer = await currentVersionPointer(db, tenant, input.mediaAssetId);
+  if (currentPointer !== null && currentPointer !== input.toVersionId) {
+    return json({
+      error: "stale_source_version",
+      message: "Replacement target is not the photo's current version. Reload the room.",
+    }, 409, "no-store");
+  }
+
   const previousRows = await db.prepare(
     `SELECT ${MAPPING_COLUMNS} FROM photo_hotspot_mappings
       WHERE tenant_id = ?1 AND media_asset_id = ?2 AND placement_id = ?3
@@ -1213,39 +1228,57 @@ async function runReplacement(
   const byId = new Map(previous.map((row) => [row.id, row]));
   const actor = principal.email || principal.sub || "unknown";
 
+  // One transactional batch carries the sentinel, the staged drafts of
+  // published pins and the applied plan. Every write is guarded by the
+  // placement watermark captured before planning, so a concurrent edit or
+  // publish aborts the whole replacement instead of being overwritten. This
+  // batch's own revisions are marked and excluded from the watermark check.
+  const batchId = crypto.randomUUID();
+  const notePrefix = `replacement:${batchId}:`;
+  const guard: SqlGuard = {
+    sql: `NOT EXISTS (SELECT 1 FROM photo_hotspot_mapping_revisions r
+            JOIN photo_hotspot_mappings m
+              ON m.id = r.mapping_id AND m.tenant_id = r.tenant_id
+            WHERE r.tenant_id = ? AND m.media_asset_id = ? AND m.placement_id = ?
+              AND r.rowid > ? AND (r.note IS NULL OR r.note NOT LIKE ?))`,
+    params: [tenant, input.mediaAssetId, input.placementId, watermark, `${notePrefix}%`],
+  };
+  const draftMappings = plan.mappings.filter((mapping) => byId.get(mapping.id)?.status !== "published");
+  const leadingStatements: D1PreparedStatement[] = [
+    // Sentinel: a zero-change result means the plan is stale.
+    db.prepare(
+      `UPDATE room_types SET name = name WHERE id = ?1 AND tenant_id = ?2 AND ${guard.sql}`,
+    ).bind(roomId, tenant, ...guard.params),
+  ];
   // Published pins keep serving guests until an explicit publish. Their
   // proposed replacement is staged in the draft overlay exactly like an edit.
-  const stageStatements: D1PreparedStatement[] = [];
-  const draftMappings = plan.mappings.filter((mapping) => byId.get(mapping.id)?.status !== "published");
   for (const mapping of plan.mappings) {
-    if (byId.get(mapping.id)?.status !== "published") {
-      stageStatements.push(db.prepare(
-        "DELETE FROM photo_hotspot_drafts WHERE mapping_id = ?1 AND tenant_id = ?2",
-      ).bind(mapping.id, tenant));
-      continue;
-    }
-    stageStatements.push(db.prepare(
+    if (byId.get(mapping.id)?.status !== "published") continue;
+    leadingStatements.push(db.prepare(
       `INSERT INTO photo_hotspot_drafts (mapping_id, tenant_id, media_asset_id, snapshot_json, updated_at)
-       VALUES (?1, ?2, ?3, ?4, datetime('now'))
+       SELECT ?1, ?2, ?3, ?4, datetime('now') WHERE ${guard.sql}
        ON CONFLICT(mapping_id) DO UPDATE SET snapshot_json = excluded.snapshot_json,
          updated_at = datetime('now')`,
-    ).bind(mapping.id, tenant, input.mediaAssetId, JSON.stringify(mapping)));
-    stageStatements.push(revision(db, mapping, "review", actor, byId.get(mapping.id) ?? null));
+    ).bind(mapping.id, tenant, input.mediaAssetId, JSON.stringify(mapping), ...guard.params));
+    leadingStatements.push(guardedRevision(db, mapping, actor, guard, {
+      action: "review", before: byId.get(mapping.id) ?? null, note: `${notePrefix}review`,
+    }));
   }
-  if (stageStatements.length) await db.batch(stageStatements);
 
-  let written = plan.mappings.length;
-  if (draftMappings.length) {
-    const result = await applyReplacement(
-      db,
-      { ...plan, mappings: draftMappings },
-      previous.filter((row) => draftMappings.some((mapping) => mapping.id === row.id)),
-      { fromVersionId: input.fromVersionId, actor },
-    );
-    written = result.written + (plan.mappings.length - draftMappings.length);
+  const result = await applyReplacement(
+    db,
+    { ...plan, mappings: draftMappings },
+    previous.filter((row) => draftMappings.some((mapping) => mapping.id === row.id)),
+    { fromVersionId: input.fromVersionId, actor, guard, leadingStatements, notePrefix },
+  );
+  if (!result.applied) {
+    return json({
+      error: "concurrent_change",
+      message: "Another editor changed this photo while the replacement was applied. Reload and retry.",
+    }, 409, "no-store");
   }
   return json({
-    written,
+    written: result.written + (plan.mappings.length - draftMappings.length),
     decision: plan.decision,
     reviewRequired,
     stagedPublished: plan.mappings.length - draftMappings.length,

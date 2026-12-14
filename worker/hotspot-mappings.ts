@@ -193,14 +193,23 @@ export async function planReplacement(
   return { decision, reviewRequired, mappings };
 }
 
-function upsertStatement(db: D1Database, mapping: PhotoHotspotMappingRow): D1PreparedStatement {
+/** Guard fragment shared with the admin layer (structurally typed). */
+export interface WriteGuard { sql: string; params: unknown[] }
+
+function upsertStatement(
+  db: D1Database, mapping: PhotoHotspotMappingRow, guard?: WriteGuard,
+): D1PreparedStatement {
+  const source = guard
+    ? `SELECT ?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19,?20,?21,?22,?23,?24,?25
+        WHERE ${guard.sql}`
+    : `VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19,?20,?21,?22,?23,?24,?25)`;
   return db.prepare(
     `INSERT INTO photo_hotspot_mappings
       (id, tenant_id, media_asset_id, placement_id, target_table, target_id, amenity_id,
        source_x, source_y, source_version_id, source_width, source_height, exif_orientation,
        crop_left, crop_top, crop_width, crop_height, display_order, status, review_state,
        review_reason, derived_from, duplicate_of, created_at, updated_at)
-     VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19,?20,?21,?22,?23,?24,?25)
+     ${source}
      ON CONFLICT (id) DO UPDATE SET
        source_x=excluded.source_x, source_y=excluded.source_y,
        source_version_id=excluded.source_version_id,
@@ -220,6 +229,7 @@ function upsertStatement(db: D1Database, mapping: PhotoHotspotMappingRow): D1Pre
     mapping.cropLeft, mapping.cropTop, mapping.cropWidth, mapping.cropHeight,
     mapping.displayOrder, mapping.status, mapping.reviewState, mapping.reviewReason,
     mapping.derivedFrom, mapping.duplicateOf, mapping.createdAt, mapping.updatedAt,
+    ...(guard?.params ?? []),
   );
 }
 
@@ -231,16 +241,19 @@ function revisionStatement(
   actor: string | null,
   note: string | null,
   previous: PhotoHotspotMappingRow | null = null,
+  guard?: WriteGuard,
 ): D1PreparedStatement {
   return db.prepare(
     `INSERT INTO photo_hotspot_mapping_revisions
       (id, tenant_id, mapping_id, media_asset_id, from_version_id, to_version_id,
        action, snapshot_json, actor, note)
-     VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10)`,
+     SELECT ?1,?2,?3,?4,?5,?6,?7,?8,?9,?10
+      ${guard ? `WHERE ${guard.sql}` : ""}`,
   ).bind(
     crypto.randomUUID(), mapping.tenantId, mapping.id, mapping.mediaAssetId,
     fromVersionId, mapping.sourceVersionId, action,
     JSON.stringify(previous ?? mapping), actor, note,
+    ...(guard?.params ?? []),
   );
 }
 
@@ -254,27 +267,42 @@ const REVISION_ACTION: Record<ReplacementDecision, "carry" | "remap" | "review">
   duplicate_candidate: "review",
 };
 
+export interface ApplyOptions {
+  fromVersionId: string;
+  actor?: string | null;
+  /** Applies to every write; the caller checks its sentinel statement's result. */
+  guard?: WriteGuard;
+  /** Statements committed in the same batch (sentinel, staged drafts). */
+  leadingStatements?: D1PreparedStatement[];
+  /** Marks this batch's revisions so the caller's guard can ignore them. */
+  notePrefix?: string;
+}
+
 /** Commits a plan. URL-only changes write nothing at all. */
 export async function applyReplacement(
   db: D1Database,
   plan: ReplacementPlan,
   previous: PhotoHotspotMappingRow[],
-  options: { fromVersionId: string; actor?: string | null } = { fromVersionId: "" },
-): Promise<{ written: number; decision: ReplacementDecision }> {
-  if (plan.decision === "url_only") return { written: 0, decision: plan.decision };
+  options: ApplyOptions = { fromVersionId: "" },
+): Promise<{ written: number; decision: ReplacementDecision; applied: boolean }> {
+  if (plan.decision === "url_only") return { written: 0, decision: plan.decision, applied: true };
   const actor = options.actor ?? null;
   const previousById = new Map(previous.map((row) => [row.id, row]));
-  const statements: D1PreparedStatement[] = [];
+  const statements: D1PreparedStatement[] = [...(options.leadingStatements ?? [])];
   for (const mapping of plan.mappings) {
-    statements.push(upsertStatement(db, mapping));
+    statements.push(upsertStatement(db, mapping, options.guard));
     statements.push(revisionStatement(
       db, mapping, options.fromVersionId || null,
-      REVISION_ACTION[plan.decision], actor, plan.decision,
+      REVISION_ACTION[plan.decision], actor,
+      `${options.notePrefix ?? ""}${plan.decision}`,
       previousById.get(mapping.id) ?? null,
+      options.guard,
     ));
   }
-  await db.batch(statements);
-  return { written: plan.mappings.length, decision: plan.decision };
+  if (!statements.length) return { written: 0, decision: plan.decision, applied: true };
+  const results = await db.batch(statements);
+  const applied = (results[0] as { meta: { changes: number } }).meta.changes === 1;
+  return { written: applied ? plan.mappings.length : 0, decision: plan.decision, applied };
 }
 
 export type PublishResult =

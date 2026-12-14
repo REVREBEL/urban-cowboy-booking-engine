@@ -381,6 +381,8 @@ test("replacement planning is read-only, room scoped and rejects foreign version
 test("ambiguous replacement stages a reviewed draft and cannot silently publish", async () => {
   const db = makeDb();
   const created = await jsonBody(await createRoomHotspot(ctx(db, createInput()), "room-a", allowAdmin));
+  // The registry moves the asset pointer to the replacement version first.
+  setCurrentVersion(db, "v-2");
   const applied = await applyHotspotReplacement(
     ctx(db, replacementInput()), "room-a", allowAdmin,
   );
@@ -399,7 +401,6 @@ test("ambiguous replacement stages a reviewed draft and cannot silently publish"
   );
   assert.equal(blocked.status, 409);
 
-  setCurrentVersion(db, "v-2");
   await editPin(db, created.mapping.id, { reviewState: "approved" });
   const published = await publishRoomHotspots(
     ctx(db, { mediaAssetId: "media-1", placementId: "place-1" }), "room-a", allowAdmin,
@@ -461,6 +462,7 @@ test("a published pin's safe replacement is staged until publish", async () => {
   const created = await jsonBody(await createRoomHotspot(ctx(db, createInput()), "room-a", allowAdmin));
   await publishRoomHotspots(ctx(db, { mediaAssetId: "media-1", placementId: "place-1" }), "room-a", allowAdmin);
   db.exec("UPDATE media_version_fingerprints SET sha256 = 'hash-1' WHERE version_id = 'v-2'");
+  setCurrentVersion(db, "v-2");
 
   const applied = await jsonBody(await applyHotspotReplacement(ctx(db, replacementInput({
     cropBefore: { left: 0, top: 0, width: 1, height: 1 },
@@ -475,8 +477,6 @@ test("a published pin's safe replacement is staged until publish", async () => {
   const list = await jsonBody(await listRoomHotspots(ctx(db), "room-a", allowViewer));
   assert.equal(list.items.find((item: any) => item.id === created.mapping.id)?.hasDraft, true);
 
-  // The media registry points the asset at the replacement version.
-  setCurrentVersion(db, "v-2");
   const published = await publishRoomHotspots(
     ctx(db, { mediaAssetId: "media-1", placementId: "place-1" }), "room-a", allowAdmin,
   );
@@ -489,6 +489,7 @@ test("a published pin's review-required replacement cannot publish until approve
   const db = makeDb();
   const created = await jsonBody(await createRoomHotspot(ctx(db, createInput()), "room-a", allowAdmin));
   await publishRoomHotspots(ctx(db, { mediaAssetId: "media-1", placementId: "place-1" }), "room-a", allowAdmin);
+  setCurrentVersion(db, "v-2");
 
   const applied = await jsonBody(await applyHotspotReplacement(ctx(db, replacementInput()), "room-a", allowAdmin));
   assert.equal(applied.decision, "replacement_review");
@@ -502,7 +503,6 @@ test("a published pin's review-required replacement cannot publish until approve
   );
   assert.equal(blocked.status, 409);
 
-  setCurrentVersion(db, "v-2");
   await editPin(db, created.mapping.id, { reviewState: "approved" });
   const published = await publishRoomHotspots(
     ctx(db, { mediaAssetId: "media-1", placementId: "place-1" }), "room-a", allowAdmin,
@@ -595,6 +595,7 @@ test("crop remap with one excluded pending pin reports reviewRequired", async ()
   const db = makeDb();
   db.exec("UPDATE media_version_fingerprints SET sha256 = 'hash-1' WHERE version_id = 'v-2'");
   await createRoomHotspot(ctx(db, createInput()), "room-a", allowAdmin);
+  setCurrentVersion(db, "v-2");
   const result = await jsonBody(await applyHotspotReplacement(ctx(db, replacementInput({
     cropBefore: { left: 0, top: 0, width: 1, height: 1 },
     cropAfter: { left: 0.5, top: 0.5, width: 0.4, height: 0.4 },
@@ -738,6 +739,7 @@ test("cropBefore uses source dimensions and cropAfter uses target dimensions", a
   assert.equal(plan.mappings[0].cropWidth, 800);
   assert.equal(plan.mappings[0].cropHeight, 400);
 
+  setCurrentVersion(db, "v-2");
   await applyHotspotReplacement(ctx(db, replacementInput({
     cropBefore: { left: 0, top: 0, width: 1, height: 1 },
     cropAfter: { left: 0.1, top: 0.1, width: 0.4, height: 0.4 },
@@ -1152,4 +1154,76 @@ test("rollback commits the restore and overlay cleanup in one batch", async () =
   assert.equal(rolled.status, 200);
   assert.equal(batches, 1, "restore and cleanup must be one transaction");
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM photo_hotspot_deletions").get()!.n, 0);
+});
+
+test("replacement apply rejects a target that is not the current version", async () => {
+  const db = makeDb();
+  await createRoomHotspot(ctx(db, createInput()), "room-a", allowAdmin);
+  const res = await applyHotspotReplacement(ctx(db, replacementInput()), "room-a", allowAdmin);
+  assert.equal(res.status, 409);
+  assert.equal((await jsonBody(res)).error, "stale_source_version");
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM photo_hotspot_drafts").get()!.n, 0);
+});
+
+test("a concurrent revision blocks the replacement batch atomically", async () => {
+  const db = makeDb();
+  const created = await jsonBody(await createRoomHotspot(ctx(db, createInput()), "room-a", allowAdmin));
+  setCurrentVersion(db, "v-2");
+  const baseAdapter = d1(db);
+  let injected = false;
+  const racingAdapter = {
+    ...baseAdapter,
+    async batch(statements: any[]) {
+      if (!injected) {
+        injected = true;
+        db.exec(`INSERT INTO photo_hotspot_mapping_revisions
+          (id, tenant_id, mapping_id, media_asset_id, from_version_id, to_version_id,
+           action, snapshot_json, actor, note)
+          VALUES ('racer-rev','${TENANT}','${created.mapping.id}','media-1','v-1','v-1',
+                  'review','{}','racer','review')`);
+      }
+      return baseAdapter.batch(statements);
+    },
+  };
+  const res = await applyHotspotReplacement(
+    racingCtx(racingAdapter, "/api/admin/rooms/room-a/hotspots/apply", replacementInput()),
+    "room-a", allowAdmin,
+  );
+  assert.equal(res.status, 409);
+  assert.equal((await jsonBody(res)).error, "concurrent_change");
+  const row = db.prepare("SELECT source_version_id, status FROM photo_hotspot_mappings WHERE id = ?")
+    .get(created.mapping.id) as any;
+  assert.equal(row.source_version_id, "v-1", "the stale plan must not be applied");
+});
+
+test("publish rejects an already-published pin left on a superseded version", async () => {
+  const db = makeDb();
+  await createRoomHotspot(ctx(db, createInput()), "room-a", allowAdmin);
+  await publishRoomHotspots(ctx(db, { mediaAssetId: "media-1", placementId: "place-1" }), "room-a", allowAdmin);
+
+  setCurrentVersion(db, "v-2");
+  const second = await jsonBody(await createRoomHotspot(
+    ctx(db, createInput({ sourceVersionId: "v-2", sourceX: 0.2, displayOrder: 1 })), "room-a", allowAdmin,
+  ));
+  const blocked = await publishRoomHotspots(
+    ctx(db, { mediaAssetId: "media-1", placementId: "place-1" }), "room-a", allowAdmin,
+  );
+  assert.equal(blocked.status, 409);
+  assert.equal((await jsonBody(blocked)).error, "stale_source_version");
+  const row = db.prepare("SELECT status FROM photo_hotspot_mappings WHERE id = ?").get(second.mapping.id) as any;
+  assert.equal(row.status, "draft", "a stale sibling blocks the whole publish");
+});
+
+test("rollback rejects a target that is not the current version", async () => {
+  const db = makeDb();
+  const created = await jsonBody(await createRoomHotspot(ctx(db, createInput()), "room-a", allowAdmin));
+  await publishRoomHotspots(ctx(db, { mediaAssetId: "media-1", placementId: "place-1" }), "room-a", allowAdmin);
+  setCurrentVersion(db, "v-2");
+  const rolled = await rollbackRoomHotspots(
+    ctx(db, { mediaAssetId: "media-1", placementId: "place-1", toVersionId: "v-1" }), "room-a", allowAdmin,
+  );
+  assert.equal(rolled.status, 409);
+  assert.equal((await jsonBody(rolled)).error, "stale_source_version");
+  const row = db.prepare("SELECT source_version_id FROM photo_hotspot_mappings WHERE id = ?").get(created.mapping.id) as any;
+  assert.equal(row.source_version_id, "v-1", "rollback must not restore geometry in a stale space");
 });
