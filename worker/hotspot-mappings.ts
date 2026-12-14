@@ -336,7 +336,14 @@ export async function publishMappings(
 
 export type RollbackResult =
   | { ok: true; restored: number }
-  | { ok: false; error: "no_snapshot" | "review_pending" };
+  | { ok: false; error: "no_snapshot" | "review_pending" | "concurrent_change" };
+
+export interface RollbackOptions {
+  /** Overlay cleanup committed in the same transaction as the restore. */
+  extraStatements?: D1PreparedStatement[];
+  /** Guard on every restore/revision write (for example the source-version pointer). */
+  guard?: WriteGuard;
+}
 
 /** Restores the geometry that was in force when a version was current. */
 export async function rollbackMappings(
@@ -346,8 +353,7 @@ export async function rollbackMappings(
   toVersionId: string,
   actor?: string | null,
   placementId?: string | null,
-  /** Overlay cleanup committed in the same transaction as the restore. */
-  extraStatements: D1PreparedStatement[] = [],
+  options: RollbackOptions = {},
 ): Promise<RollbackResult> {
   const [result, deletedRows] = await Promise.all([
     db.prepare(
@@ -388,12 +394,18 @@ export async function rollbackMappings(
     const restored: PhotoHotspotMappingRow = {
       ...row, tenantId, mediaAssetId, updatedAt: new Date().toISOString(),
     };
-    statements.push(upsertStatement(db, restored));
+    statements.push(upsertStatement(db, restored, options.guard));
     const before = current.get(row.id) ?? null;
     statements.push(revisionStatement(
       db, restored, before?.sourceVersionId ?? null, "rollback", actor ?? null, toVersionId, before,
+      options.guard,
     ));
   }
-  await db.batch([...statements, ...extraStatements]);
+  const results = await db.batch([...statements, ...(options.extraStatements ?? [])]);
+  // The first restore is the sentinel: a zero-change result means the guard
+  // no longer holds and no snapshot was applied.
+  if ((results[0] as { meta: { changes: number } }).meta.changes !== 1) {
+    return { ok: false, error: "concurrent_change" };
+  }
   return { ok: true, restored: rows.length };
 }

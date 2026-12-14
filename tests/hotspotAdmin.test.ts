@@ -1227,3 +1227,44 @@ test("rollback rejects a target that is not the current version", async () => {
   const row = db.prepare("SELECT source_version_id FROM photo_hotspot_mappings WHERE id = ?").get(created.mapping.id) as any;
   assert.equal(row.source_version_id, "v-1", "rollback must not restore geometry in a stale space");
 });
+
+test("a version change between preflight and the rollback batch is rejected", async () => {
+  const db = makeDb();
+  db.exec(`INSERT INTO media_versions (id, media_asset_id, version, squarespace_asset_id, squarespace_url)
+    VALUES ('v-3','media-1',3,'sq-3','https://cdn/one?width=2000')`);
+  const created = await jsonBody(await createRoomHotspot(ctx(db, createInput()), "room-a", allowAdmin));
+  await publishRoomHotspots(ctx(db, { mediaAssetId: "media-1", placementId: "place-1" }), "room-a", allowAdmin);
+  await removePin(db, created.mapping.id);
+  const revisionsBefore = (db.prepare("SELECT COUNT(*) AS n FROM photo_hotspot_mapping_revisions").get() as any).n;
+
+  const adapter = advancingAdapter(db, "v-3");
+  const rolled = await rollbackRoomHotspots(
+    racingCtx(adapter, "/api/admin/rooms/room-a/hotspots/rollback", {
+      mediaAssetId: "media-1", placementId: "place-1", toVersionId: "v-1",
+    }),
+    "room-a", allowAdmin,
+  );
+  assert.equal(rolled.status, 409);
+  assert.equal((await jsonBody(rolled)).error, "stale_source_version");
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM photo_hotspot_deletions").get()!.n, 1, "cleanup must not run");
+  assert.equal(
+    (db.prepare("SELECT COUNT(*) AS n FROM photo_hotspot_mapping_revisions").get() as any).n,
+    revisionsBefore, "no rollback revision may be written",
+  );
+});
+
+test("a version change between preflight and the replacement batch is rejected", async () => {
+  const db = makeDb();
+  db.exec(`INSERT INTO media_versions (id, media_asset_id, version, squarespace_asset_id, squarespace_url)
+    VALUES ('v-3','media-1',3,'sq-3','https://cdn/one?width=2000')`);
+  await createRoomHotspot(ctx(db, createInput()), "room-a", allowAdmin);
+  setCurrentVersion(db, "v-2");
+  const adapter = advancingAdapter(db, "v-3");
+  const res = await applyHotspotReplacement(
+    racingCtx(adapter, "/api/admin/rooms/room-a/hotspots/apply", replacementInput()),
+    "room-a", allowAdmin,
+  );
+  assert.equal(res.status, 409);
+  assert.equal((await jsonBody(res)).error, "stale_source_version");
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM photo_hotspot_drafts").get()!.n, 0);
+});

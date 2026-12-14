@@ -914,24 +914,35 @@ export async function rollbackRoomHotspots(
   // Cleanup is committed in the same transaction as the restore: an
   // interrupted rollback must never leave a staged deletion that a later
   // publish would apply to the pins this rollback just restored.
+  const pointerGuard = currentVersionGuard(
+    await metadataTableName(db), tenant, input.mediaAssetId, currentPointer,
+  );
   const drafts = await loadDrafts(db, tenant, input.mediaAssetId);
   const deletions = await loadDeletions(db, tenant, input.mediaAssetId);
   const cleanup: D1PreparedStatement[] = [
     ...[...drafts.values()]
       .filter((draft) => draft.placementId === input.placementId)
       .map((draft) => db.prepare(
-        "DELETE FROM photo_hotspot_drafts WHERE mapping_id = ?1 AND tenant_id = ?2",
-      ).bind(draft.id, tenant)),
+        `DELETE FROM photo_hotspot_drafts WHERE mapping_id = ?1 AND tenant_id = ?2 AND ${pointerGuard.sql}`,
+      ).bind(draft.id, tenant, ...pointerGuard.params)),
     // A rollback cancels pending removals on this placement.
     ...[...deletions.values()]
       .filter((snapshot) => snapshot.placementId === input.placementId)
       .map((snapshot) => db.prepare(
-        "DELETE FROM photo_hotspot_deletions WHERE mapping_id = ?1 AND tenant_id = ?2",
-      ).bind(snapshot.id, tenant)),
+        `DELETE FROM photo_hotspot_deletions WHERE mapping_id = ?1 AND tenant_id = ?2 AND ${pointerGuard.sql}`,
+      ).bind(snapshot.id, tenant, ...pointerGuard.params)),
   ];
   const result = await rollbackMappings(
-    db, tenant, input.mediaAssetId, input.toVersionId, actor, input.placementId, cleanup,
+    db, tenant, input.mediaAssetId, input.toVersionId, actor, input.placementId,
+    { extraStatements: cleanup, guard: pointerGuard },
   );
+  if (!result.ok && result.error === "concurrent_change"
+    && await currentVersionPointer(db, tenant, input.mediaAssetId) !== currentPointer) {
+    return json({
+      error: "stale_source_version",
+      message: "The photo's source version changed during rollback. Reload the room.",
+    }, 409, "no-store");
+  }
   return json(result, result.ok ? 200 : 409, "no-store");
 }
 
@@ -1235,14 +1246,16 @@ async function runReplacement(
   // batch's own revisions are marked and excluded from the watermark check.
   const batchId = crypto.randomUUID();
   const notePrefix = `replacement:${batchId}:`;
-  const guard: SqlGuard = {
+  const guard = combineGuards({
     sql: `NOT EXISTS (SELECT 1 FROM photo_hotspot_mapping_revisions r
             JOIN photo_hotspot_mappings m
               ON m.id = r.mapping_id AND m.tenant_id = r.tenant_id
             WHERE r.tenant_id = ? AND m.media_asset_id = ? AND m.placement_id = ?
               AND r.rowid > ? AND (r.note IS NULL OR r.note NOT LIKE ?))`,
     params: [tenant, input.mediaAssetId, input.placementId, watermark, `${notePrefix}%`],
-  };
+  }, currentVersionGuard(
+    await metadataTableName(db), tenant, input.mediaAssetId, currentPointer,
+  ));
   const draftMappings = plan.mappings.filter((mapping) => byId.get(mapping.id)?.status !== "published");
   const leadingStatements: D1PreparedStatement[] = [
     // Sentinel: a zero-change result means the plan is stale.
@@ -1272,6 +1285,12 @@ async function runReplacement(
     { fromVersionId: input.fromVersionId, actor, guard, leadingStatements, notePrefix },
   );
   if (!result.applied) {
+    if (await currentVersionPointer(db, tenant, input.mediaAssetId) !== currentPointer) {
+      return json({
+        error: "stale_source_version",
+        message: "The photo's source version changed during replacement. Reload and retry.",
+      }, 409, "no-store");
+    }
     return json({
       error: "concurrent_change",
       message: "Another editor changed this photo while the replacement was applied. Reload and retry.",
