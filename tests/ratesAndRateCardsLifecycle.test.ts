@@ -1,0 +1,829 @@
+// COW-155: Rates + Offers and reusable Rate Cards lifecycle & contract tests.
+// Verifies:
+// - Migration 0014 schema: sys_overlay_positions seeds (low/normal/high), rate_cards table, configurable_rate_cards view.
+// - Commercial Rate Identity: rates table owns Mews authority (rate_product_id), pricing/commercial metadata, property scoping.
+// - Reusable Rate Card Catalog: rate_cards table owns presentation (theme_id, overlay positions, artwork paths, default flags).
+// - Independent lifecycles: deleting a rate card preserves the commercial rate; deleting a rate cascades to the card.
+// - Constraints: unique default_card and is_default_theme per tenant; valid overlay positions.
+// - Feature flag governance: booking.configurable_rate_cards governs mutations and guest display.
+// - Guest resolution: disabled returns empty cards; enabled returns mapped D1 cards or falls back to Webflow if empty.
+// - Tenant isolation: rates and cards are tenant-scoped.
+// - Artwork upload: slot handling, image validation, and storage path persistence.
+
+import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
+import test from "node:test";
+import { DatabaseSync } from "node:sqlite";
+import {
+  listAdminRates,
+  getAdminRate,
+  createAdminRate,
+  updateAdminRate,
+  deleteAdminRate,
+  listAdminRateCards,
+  getAdminRateCard,
+  saveAdminRateCard,
+  deleteAdminRateCard,
+  getRateCardLookups,
+  resolveGuestRateCards,
+  uploadRateCardArtwork,
+  getRateCardArtworkFile,
+  type RateCardsAdminCtx,
+  type RateCardsAdminAuthorize,
+} from "../worker/rate-cards-admin.ts";
+import type { Principal } from "../worker/auth.ts";
+
+const root = new URL("../", import.meta.url);
+const read = (relPath: string) => readFileSync(new URL(relPath, root), "utf8");
+
+const TENANT_A = "urban-cowboy";
+const TENANT_B = "other-tenant";
+
+function makeDb() {
+  const db = new DatabaseSync(":memory:");
+  db.exec("PRAGMA foreign_keys = ON");
+  const migrationFiles = readdirSync(new URL("../migrations/", import.meta.url))
+    .filter((f) => f.endsWith(".sql"))
+    .sort();
+  for (const file of migrationFiles) {
+    const sql = read(`migrations/${file}`);
+    db.exec(sql);
+  }
+
+  // Seed Tenants & Locations
+  db.exec(`
+    INSERT OR IGNORE INTO tenants (id, slug, name) VALUES
+      ('${TENANT_A}', 'urban-cowboy', 'Urban Cowboy'),
+      ('${TENANT_B}', 'other-tenant', 'Other Tenant');
+
+    INSERT OR IGNORE INTO locations (id, tenant_id, slug, name) VALUES
+      ('loc-catskills', '${TENANT_A}', 'catskills', 'The Catskills'),
+      ('loc-nashville', '${TENANT_A}', 'nashville', 'Urban Cowboy Nashville');
+  `);
+
+  // Ensure configurable rate cards feature flag is enabled by default
+  db.exec(`
+    UPDATE app_settings
+    SET value = 'true', enabled = 1
+    WHERE setting_key = 'booking.configurable_rate_cards';
+  `);
+
+  // Seed Reference Theme for TENANT_A and TENANT_B
+  for (const tid of [TENANT_A, TENANT_B]) {
+    db.exec(`
+      INSERT OR IGNORE INTO ref_colors(tenant_id, code, name, hex_value, active, sort_order, is_system_owned) VALUES
+        ('${tid}', 'midnight', 'Midnight Black', '#111111', 1, 10, 0),
+        ('${tid}', 'cowboy_gold', 'Cowboy Gold', '#FFB200', 1, 20, 0),
+        ('${tid}', 'canvas', 'Canvas Beige', '#E2E4DD', 1, 30, 0);
+
+      INSERT OR IGNORE INTO ref_fonts(tenant_id, code, name, css_family, fallback_font_code, active, is_system_owned) VALUES
+        ('${tid}', 'sf_mono', 'SFMono Display', 'SFMono, monospace', 'monospace', 1, 0),
+        ('${tid}', 'system_sans', 'System Sans Body', 'system-ui, sans-serif', 'sans_serif', 1, 0);
+
+      INSERT OR IGNORE INTO ref_font_pairs(tenant_id, code, name, primary_font_code, secondary_font_code, is_system_owned) VALUES
+        ('${tid}', 'cowboy_modern', 'Cowboy Modern Display', 'sf_mono', 'system_sans', 0);
+
+      INSERT OR IGNORE INTO ref_themes(tenant_id, code, name, button_color_code, text_color_code, accent_color_code, card_fill_color_code, font_pair_code, button_style_code, border_style_code, is_system_owned) VALUES
+        ('${tid}', 'cowboy_default', 'Default Cowboy Theme', 'cowboy_gold', 'midnight', 'cowboy_gold', 'canvas', 'cowboy_modern', 'filled', 'single', 0);
+    `);
+  }
+
+  return db;
+}
+
+function makeD1Adapter(db: DatabaseSync): any {
+  return {
+    prepare(sql: string) {
+      let bound: unknown[] = [];
+      return {
+        get sql() { return sql; },
+        get params() { return bound; },
+        bind(...args: unknown[]) {
+          bound = args;
+          return this;
+        },
+        async all() {
+          const rows = db.prepare(sql).all(...bound);
+          return { results: rows };
+        },
+        async first(col?: string) {
+          const row = db.prepare(sql).get(...bound) as Record<string, unknown> | undefined;
+          if (!row) return null;
+          if (col) return row[col] ?? null;
+          return row;
+        },
+        async run() {
+          const res = db.prepare(sql).run(...bound);
+          return {
+            success: true,
+            meta: { changes: res.changes, last_row_id: Number(res.lastInsertRowid) },
+          };
+        },
+      };
+    },
+    async batch(statements: any[]) {
+      const results = [];
+      for (const stmt of statements) {
+        results.push(await stmt.run());
+      }
+      return results;
+    },
+    async exec(rawSql: string) {
+      db.exec(rawSql);
+      return { count: 1, duration: 0 };
+    },
+  };
+}
+
+function makeMockBucket() {
+  const store = new Map<string, { body: Uint8Array; headers: Record<string, string> }>();
+  return {
+    store,
+    async get(key: string) {
+      const found = store.get(key);
+      if (!found) return null;
+      return {
+        arrayBuffer: async () => found.body.buffer,
+        body: found.body,
+        httpMetadata: { contentType: found.headers["content-type"] },
+      };
+    },
+    async put(key: string, data: ArrayBuffer | Uint8Array, opts?: any) {
+      const bytes = data instanceof Uint8Array ? data : new Uint8Array(data);
+      store.set(key, {
+        body: bytes,
+        headers: { "content-type": opts?.httpMetadata?.contentType || "image/jpeg" },
+      });
+      return { key, size: bytes.length };
+    },
+  };
+}
+
+function makeCtx(db: any, req: Request, storageMock?: any, tenantId: string = TENANT_A): RateCardsAdminCtx {
+  return {
+    request: req,
+    env: { DB: db, MEDIA_BUCKET: storageMock, TENANT_ID: tenantId } as any,
+    waitUntil: () => {},
+  };
+}
+
+function makeAuth(principal: Principal): RateCardsAdminAuthorize {
+  return async () => principal;
+}
+
+const adminPrincipal: Principal = {
+  sub: "admin-123",
+  email: "admin@urbancowboy.com",
+  groups: ["admin"],
+  roles: ["viewer", "admin"],
+  authorizedProperties: "all",
+  tenantId: TENANT_A,
+};
+
+const otherTenantAdmin: Principal = {
+  sub: "other-456",
+  email: "admin@other.com",
+  groups: ["admin"],
+  roles: ["viewer", "admin"],
+  authorizedProperties: "all",
+  tenantId: TENANT_B,
+};
+
+test("Migration 0018: sys_overlay_positions seeds and constraints", () => {
+  const db = makeDb();
+  const positions = db.prepare("SELECT * FROM sys_overlay_positions ORDER BY sort_order ASC").all() as any[];
+  assert.equal(positions.length, 3);
+  assert.deepEqual(
+    positions.map((p) => p.code),
+    ["low", "normal", "high"]
+  );
+  assert.equal(positions[0].name, "Low");
+  assert.equal(positions[1].name, "Normal");
+  assert.equal(positions[2].name, "High");
+});
+
+test("Migration 0018: rate_cards table constraints & unique default flags", () => {
+  const db = makeDb();
+  // Insert rate
+  db.prepare(`
+    INSERT INTO rates (id, tenant_id, name, rate_product_id)
+    VALUES ('rate-1', '${TENANT_A}', 'Standard Rate', 'mews-prod-1')
+  `).run();
+
+  // Valid rate card
+  db.prepare(`
+    INSERT INTO rate_cards (tenant_id, rate_id, theme_id, desktop_overlay_position_code, mobile_overlay_position_code, default_card, is_default_theme)
+    VALUES ('${TENANT_A}', 'rate-1', 'cowboy_default', 'normal', 'high', 1, 1)
+  `).run();
+
+  const card = db.prepare("SELECT * FROM rate_cards WHERE rate_id = 'rate-1'").get() as any;
+  assert.ok(card);
+  assert.equal(card.default_card, 1);
+  assert.equal(card.is_default_theme, 1);
+
+  // Constraint: invalid overlay position rejected
+  assert.throws(() => {
+    db.prepare(`
+      INSERT INTO rate_cards (tenant_id, rate_id, theme_id, desktop_overlay_position_code, mobile_overlay_position_code)
+      VALUES ('${TENANT_A}', 'rate-2', 'cowboy_default', 'invalid_pos', 'high')
+    `).run();
+  });
+
+  // Unique constraint: second card with default_card = 1 for same tenant rejected
+  db.prepare(`
+    INSERT INTO rates (id, tenant_id, name, rate_product_id)
+    VALUES ('rate-2', '${TENANT_A}', 'Special Rate', 'mews-prod-2')
+  `).run();
+
+  assert.throws(() => {
+    db.prepare(`
+      INSERT INTO rate_cards (tenant_id, rate_id, theme_id, desktop_overlay_position_code, mobile_overlay_position_code, default_card)
+      VALUES ('${TENANT_A}', 'rate-2', 'cowboy_default', 'normal', 'high', 1)
+    `).run();
+  });
+});
+
+test("Commercial Rate CRUD & Mews rate product authority", async () => {
+  const db = makeDb();
+  const d1Adapter = makeD1Adapter(db);
+  const auth = makeAuth(adminPrincipal);
+
+  // Create Rate with Mews Authority
+  const createReq = new Request("http://localhost/api/admin/rates", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      id: "rate-best-flex",
+      name: "Best Flexible Rate",
+      rateProductId: "mews-product-flex-101",
+      eyebrow: "Most Flexible",
+      headline: "Book now, pay later",
+      description: "Cancel up to 48 hours before arrival without penalty.",
+      ctaLabel: "Reserve Room",
+      memberOnly: false,
+      status: "active",
+    }),
+  });
+
+  const createRes = await createAdminRate(makeCtx(d1Adapter, createReq), auth);
+  assert.equal(createRes.status, 201);
+  const createdJson = (await createRes.json()) as any;
+  assert.equal(createdJson.item.name, "Best Flexible Rate");
+  assert.equal(createdJson.item.rateProductId, "mews-product-flex-101");
+
+  // Missing Mews authority (rateProductId) is rejected
+  const invalidReq = new Request("http://localhost/api/admin/rates", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      name: "Missing Authority Rate",
+      // rateProductId missing
+    }),
+  });
+  const invalidRes = await createAdminRate(makeCtx(d1Adapter, invalidReq), auth);
+  assert.equal(invalidRes.status, 400);
+
+  // Get Rate
+  const getReq = new Request("http://localhost/api/admin/rates/rate-best-flex");
+  const getRes = await getAdminRate(makeCtx(d1Adapter, getReq), "rate-best-flex", auth);
+  assert.equal(getRes.status, 200);
+  const getJson = (await getRes.json()) as any;
+  assert.equal(getJson.rate.rateProductId, "mews-product-flex-101");
+  assert.equal(getJson.rate.ctaLabel, "Reserve Room");
+
+  // Update Rate
+  const updateReq = new Request("http://localhost/api/admin/rates/rate-best-flex", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      name: "Best Flexible Rate (Updated)",
+      ctaLabel: "Select Flexible Rate",
+    }),
+  });
+  const updateRes = await updateAdminRate(makeCtx(d1Adapter, updateReq), "rate-best-flex", auth);
+  assert.equal(updateRes.status, 200);
+  const updateJson = (await updateRes.json()) as any;
+  assert.equal(updateJson.item.name, "Best Flexible Rate (Updated)");
+  assert.equal(updateJson.item.ctaLabel, "Select Flexible Rate");
+  // Mews product authority preserved
+  assert.equal(updateJson.item.rateProductId, "mews-product-flex-101");
+
+  // List Rates
+  const listReq = new Request("http://localhost/api/admin/rates");
+  const listRes = await listAdminRates(makeCtx(d1Adapter, listReq), auth);
+  assert.equal(listRes.status, 200);
+  const listJson = (await listRes.json()) as any;
+  assert.equal(listJson.items.length, 1);
+});
+
+test("Reusable Rate Cards: assignment, theme, overlay positions & artwork paths", async () => {
+  const db = makeDb();
+  const d1Adapter = makeD1Adapter(db);
+  const auth = makeAuth(adminPrincipal);
+
+  // Seed rate
+  db.prepare(`
+    INSERT INTO rates (id, tenant_id, name, rate_product_id, eyebrow, headline, description)
+    VALUES ('rate-romance', '${TENANT_A}', 'Romance Package', 'mews-prod-romance', 'Couples', 'Special Getaway', 'Includes wine')
+  `).run();
+
+  // Lookups endpoint returns overlay positions and themes
+  const lookupsReq = new Request("http://localhost/api/admin/rate-cards/lookups");
+  const lookupsRes = await getRateCardLookups(makeCtx(d1Adapter, lookupsReq), auth);
+  assert.equal(lookupsRes.status, 200);
+  const lookupsJson = (await lookupsRes.json()) as any;
+  assert.equal(lookupsJson.overlayPositions.length, 3);
+  assert.ok(lookupsJson.themes.length >= 1);
+
+  // Assign Rate Card Presentation
+  const saveReq = new Request("http://localhost/api/admin/rate-cards/rate-romance", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      themeId: "cowboy_default",
+      desktopOverlayPositionCode: "high",
+      mobileOverlayPositionCode: "normal",
+      fullCardPath: "/assets/rates/romance-full.jpg",
+      compactCardPath: "/assets/rates/romance-compact.jpg",
+      horizontalCardPath: "/assets/rates/romance-horiz.jpg",
+      defaultCard: true,
+      isDefaultTheme: true,
+    }),
+  });
+
+  const saveRes = await saveAdminRateCard(makeCtx(d1Adapter, saveReq), "rate-romance", auth);
+  if (saveRes.status !== 200) {
+    console.error("saveAdminRateCard failed:", await saveRes.json());
+  }
+  assert.equal(saveRes.status, 200);
+  const saveJson = (await saveRes.json()) as any;
+  assert.equal(saveJson.item.rateId, "rate-romance");
+  assert.equal(saveJson.item.desktopOverlayPositionCode, "high");
+  assert.equal(saveJson.item.mobileOverlayPositionCode, "normal");
+  assert.equal(saveJson.item.fullCardPath, "/assets/rates/romance-full.jpg");
+  assert.equal(saveJson.item.themeId, "cowboy_default");
+
+  // Get Rate Card
+  const getReq = new Request("http://localhost/api/admin/rate-cards/rate-romance");
+  const getRes = await getAdminRateCard(makeCtx(d1Adapter, getReq), "rate-romance", auth);
+  assert.equal(getRes.status, 200);
+  const getJson = (await getRes.json()) as any;
+  assert.equal(getJson.card.rateName, "Romance Package");
+  assert.equal(getJson.card.rateProductId, "mews-prod-romance");
+
+  // List Rate Cards
+  const listReq = new Request("http://localhost/api/admin/rate-cards");
+  const listRes = await listAdminRateCards(makeCtx(d1Adapter, listReq), auth);
+  assert.equal(listRes.status, 200);
+  const listJson = (await listRes.json()) as any;
+  assert.equal(listJson.items.length, 1);
+});
+
+test("Deleting Rate Card removes presentation only; commercial rate is preserved", async () => {
+  const db = makeDb();
+  const d1Adapter = makeD1Adapter(db);
+  const auth = makeAuth(adminPrincipal);
+
+  db.prepare(`
+    INSERT INTO rates (id, tenant_id, name, rate_product_id)
+    VALUES ('rate-preserve', '${TENANT_A}', 'Preserved Rate', 'mews-preserve-1')
+  `).run();
+
+  db.prepare(`
+    INSERT INTO rate_cards (tenant_id, rate_id, theme_id, desktop_overlay_position_code, mobile_overlay_position_code)
+    VALUES ('${TENANT_A}', 'rate-preserve', 'cowboy_default', 'normal', 'normal')
+  `).run();
+
+  // Delete Card Presentation
+  const delReq = new Request("http://localhost/api/admin/rate-cards/rate-preserve", {
+    method: "DELETE",
+  });
+  const delRes = await deleteAdminRateCard(makeCtx(d1Adapter, delReq), "rate-preserve", auth);
+  assert.equal(delRes.status, 200);
+
+  // Rate card presentation is gone
+  const cardRow = db.prepare("SELECT * FROM rate_cards WHERE rate_id = 'rate-preserve'").get();
+  assert.equal(cardRow, undefined);
+
+  // Commercial rate is intact
+  const rateRow = db.prepare("SELECT * FROM rates WHERE id = 'rate-preserve'").get() as any;
+  assert.ok(rateRow);
+  assert.equal(rateRow.name, "Preserved Rate");
+  assert.equal(rateRow.rate_product_id, "mews-preserve-1");
+});
+
+test("Deleting Rate cascades and deletes associated card presentation", async () => {
+  const db = makeDb();
+  const d1Adapter = makeD1Adapter(db);
+  const auth = makeAuth(adminPrincipal);
+
+  db.prepare(`
+    INSERT INTO rates (id, tenant_id, name, rate_product_id)
+    VALUES ('rate-cascade', '${TENANT_A}', 'Cascade Rate', 'mews-cascade-1')
+  `).run();
+
+  db.prepare(`
+    INSERT INTO rate_cards (tenant_id, rate_id, theme_id, desktop_overlay_position_code, mobile_overlay_position_code)
+    VALUES ('${TENANT_A}', 'rate-cascade', 'cowboy_default', 'normal', 'normal')
+  `).run();
+
+  // Delete Rate
+  const delReq = new Request("http://localhost/api/admin/rates/rate-cascade", {
+    method: "DELETE",
+  });
+  const delRes = await deleteAdminRate(makeCtx(d1Adapter, delReq), "rate-cascade", auth);
+  assert.equal(delRes.status, 200);
+
+  // Both rate and card presentation are deleted
+  const rateRow = db.prepare("SELECT * FROM rates WHERE id = 'rate-cascade'").get();
+  assert.equal(rateRow, undefined);
+  const cardRow = db.prepare("SELECT * FROM rate_cards WHERE rate_id = 'rate-cascade'").get();
+  assert.equal(cardRow, undefined);
+});
+
+test("Feature Flag OFF: guest resolver returns empty cards & preserves D1 data", async () => {
+  const db = makeDb();
+  const d1Adapter = makeD1Adapter(db);
+  const auth = makeAuth(adminPrincipal);
+
+  // Seed rate and rate card
+  db.prepare(`
+    INSERT INTO rates (id, tenant_id, name, rate_product_id, headline)
+    VALUES ('rate-flag-test', '${TENANT_A}', 'Flagged Rate', 'mews-flag-1', 'Test Headline')
+  `).run();
+  db.prepare(`
+    INSERT INTO rate_cards (tenant_id, rate_id, theme_id, desktop_overlay_position_code, mobile_overlay_position_code)
+    VALUES ('${TENANT_A}', 'rate-flag-test', 'cowboy_default', 'high', 'low')
+  `).run();
+
+  // Turn feature flag OFF
+  db.prepare(`
+    UPDATE app_settings SET value = 'false', enabled = 0
+    WHERE tenant_id = ? AND setting_key = 'booking.configurable_rate_cards'
+  `).run(TENANT_A);
+
+  const env = { DB: d1Adapter, TENANT_ID: TENANT_A };
+
+  // Guest resolver returns empty cards when flag is off
+  const guestRes = await resolveGuestRateCards(env);
+  const guestResult = (await guestRes.json()) as any;
+  assert.deepEqual(guestResult, { cards: [] });
+
+  // D1 data is preserved
+  const storedCard = db.prepare("SELECT * FROM rate_cards WHERE rate_id = 'rate-flag-test'").get() as any;
+  assert.ok(storedCard, "Rate card in D1 must not be deleted when flag is off");
+  assert.equal(storedCard.desktop_overlay_position_code, "high");
+
+  // Admin card mutation fails closed when flag is off
+  const saveReq = new Request("http://localhost/api/admin/rate-cards/rate-flag-test", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      themeId: "cowboy_default",
+      desktopOverlayPositionCode: "normal",
+      mobileOverlayPositionCode: "normal",
+    }),
+  });
+  const saveRes = await saveAdminRateCard(makeCtx(d1Adapter, saveReq), "rate-flag-test", auth);
+  assert.equal(saveRes.status, 404);
+  const saveJson = (await saveRes.json()) as any;
+  assert.equal(saveJson.error, "feature_disabled");
+});
+
+test("Feature Flag ON: guest resolver maps D1 rate cards to RateCardConfig", async () => {
+  const db = makeDb();
+  const d1Adapter = makeD1Adapter(db);
+
+  // Seed rate and rate card
+  db.prepare(`
+    INSERT INTO rates (id, tenant_id, name, rate_product_id, eyebrow, headline, description, cta_label, status)
+    VALUES ('rate-guest-on', '${TENANT_A}', 'Guest Rate On', 'mews-on-1', 'Eyebrow Text', 'Headline Text', 'Desc Text', 'Select Plan', 'published')
+  `).run();
+  db.prepare(`
+    INSERT INTO rate_cards (tenant_id, rate_id, theme_id, desktop_overlay_position_code, mobile_overlay_position_code, full_card_path, default_card)
+    VALUES ('${TENANT_A}', 'rate-guest-on', 'cowboy_default', 'high', 'normal', '/img/guest.jpg', 1)
+  `).run();
+
+  // Flag is ON (from makeDb)
+  const env = { DB: d1Adapter, TENANT_ID: TENANT_A };
+  const guestRes = await resolveGuestRateCards(env);
+  const guestResult = (await guestRes.json()) as any;
+  assert.ok(guestResult.cards.length >= 1);
+  const matched = guestResult.cards.find((c: any) => c.id === "rate-guest-on");
+  assert.ok(matched);
+  assert.equal(matched.name, "Guest Rate On");
+  assert.equal(matched.eyebrow, "Eyebrow Text");
+  assert.equal(matched.headline, "Headline Text");
+  assert.equal(matched.ctaLabel, "Select Plan");
+  assert.equal(matched.desktopOverlayPosition, "high");
+  assert.equal(matched.mobileOverlayPosition, "normal");
+  assert.equal(matched.desktopArtworkUrl, "/img/guest.jpg");
+  assert.equal(matched.isDefault, true);
+});
+
+test("Artwork upload: slot handling, image validation & storage persistence", async () => {
+  const db = makeDb();
+  const d1Adapter = makeD1Adapter(db);
+  const bucket = makeMockBucket();
+  const auth = makeAuth(adminPrincipal);
+
+  db.prepare(`
+    INSERT INTO rates (id, tenant_id, name, rate_product_id)
+    VALUES ('rate-art', '${TENANT_A}', 'Artwork Rate', 'mews-art-1')
+  `).run();
+  db.prepare(`
+    INSERT INTO rate_cards (tenant_id, rate_id, theme_id, desktop_overlay_position_code, mobile_overlay_position_code)
+    VALUES ('${TENANT_A}', 'rate-art', 'cowboy_default', 'normal', 'normal')
+  `).run();
+
+  // Upload valid JPEG image
+  const fakeJpegBytes = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46]);
+  const formData = new FormData();
+  formData.append("file", new Blob([fakeJpegBytes], { type: "image/jpeg" }), "hero.jpg");
+  formData.append("slot", "full");
+
+  const uploadReq = new Request("http://localhost/api/admin/rate-cards/artwork/rate-art", {
+    method: "POST",
+    body: formData,
+  });
+
+  const uploadRes = await uploadRateCardArtwork(makeCtx(d1Adapter, uploadReq, bucket), auth);
+  assert.equal(uploadRes.status, 200);
+  const uploadJson = (await uploadRes.json()) as any;
+  assert.ok(uploadJson.path.startsWith("/assets/rate-cards/"));
+  assert.equal(uploadJson.slot, "full");
+
+  // Verify rate_cards record was updated in D1
+  const cardRow = db.prepare("SELECT * FROM rate_cards WHERE rate_id = 'rate-art'").get() as any;
+  assert.equal(cardRow.full_card_path, uploadJson.path);
+
+  // Non-image upload rejected
+  const badFormData = new FormData();
+  badFormData.append("file", new Blob(["not-an-image"], { type: "text/plain" }), "test.txt");
+  badFormData.append("slot", "compact");
+  const badReq = new Request("http://localhost/api/admin/rate-cards/artwork/rate-art", {
+    method: "POST",
+    body: badFormData,
+  });
+  const badRes = await uploadRateCardArtwork(makeCtx(d1Adapter, badReq, bucket), auth);
+  assert.equal(badRes.status, 400);
+});
+
+test("Tenant isolation: rates and rate cards are scoped per tenant", async () => {
+  const db = makeDb();
+  const d1Adapter = makeD1Adapter(db);
+  const authA = makeAuth(adminPrincipal);
+  const authB = makeAuth(otherTenantAdmin);
+
+  // Tenant A rate
+  db.prepare(`
+    INSERT INTO rates (id, tenant_id, name, rate_product_id)
+    VALUES ('rate-a', '${TENANT_A}', 'Tenant A Rate', 'mews-a-1')
+  `).run();
+
+  // Tenant B rate
+  db.prepare(`
+    INSERT INTO rates (id, tenant_id, name, rate_product_id)
+    VALUES ('rate-b', '${TENANT_B}', 'Tenant B Rate', 'mews-b-1')
+  `).run();
+
+  const listA = await (await listAdminRates(makeCtx(d1Adapter, new Request("http://localhost/api/admin/rates"), undefined, TENANT_A), authA)).json() as any;
+  assert.equal(listA.items.length, 1);
+  assert.equal(listA.items[0].id, "rate-a");
+
+  const listB = await (await listAdminRates(makeCtx(d1Adapter, new Request("http://localhost/api/admin/rates"), undefined, TENANT_B), authB)).json() as any;
+  assert.equal(listB.items.length, 1);
+  assert.equal(listB.items[0].id, "rate-b");
+
+  // Tenant A cannot mutate Tenant B rate
+  const mutateReq = new Request("http://localhost/api/admin/rates/rate-b", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name: "Hacked Rate" }),
+  });
+  const mutateRes = await updateAdminRate(makeCtx(d1Adapter, mutateReq, undefined, TENANT_A), "rate-b", authA);
+  assert.equal(mutateRes.status, 404);
+});
+
+test("Rate Cards partial update preserves existing copy and artwork paths", async () => {
+  const db = makeDb();
+  const d1Adapter = makeD1Adapter(db);
+  const auth = makeAuth(adminPrincipal);
+
+  // Seed rate with initial editorial copy
+  db.prepare(`
+    INSERT INTO rates (id, tenant_id, name, rate_product_id, eyebrow, headline, description, cta_label)
+    VALUES ('rate-preserve', '${TENANT_A}', 'Preserved Rate', 'mews-p-1', 'Initial Eyebrow', 'Initial Headline', 'Initial Description', 'Initial CTA')
+  `).run();
+
+  // Seed rate card with initial artwork paths and card copy
+  db.prepare(`
+    INSERT INTO rate_cards (tenant_id, rate_id, theme_id, desktop_overlay_position_code, mobile_overlay_position_code, eyebrow, headline, description, cta_label, full_card_path, compact_card_path)
+    VALUES ('${TENANT_A}', 'rate-preserve', 'cowboy_default', 'normal', 'normal', 'Card Eyebrow', 'Card Headline', 'Card Description', 'Card CTA', '/img/existing-full.webp', '/img/existing-compact.webp')
+  `).run();
+
+  // Partial update payload omitting copy fields and artwork paths (like RateCardsPanel does when updating theme/overlay)
+  const partialPayload = {
+    theme_id: "cowboy_default",
+    desktop_overlay_position_code: "low",
+    mobile_overlay_position_code: "high",
+  };
+
+  const req = new Request("http://localhost/api/admin/rate-cards/rate-preserve", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(partialPayload),
+  });
+
+  const res = await saveAdminRateCard(makeCtx(d1Adapter, req), "rate-preserve", auth);
+  assert.equal(res.status, 200);
+  const data = (await res.json()) as any;
+  const card = data.card;
+
+  // Verify copy is NOT erased
+  assert.equal(card.eyebrow, "Card Eyebrow");
+  assert.equal(card.headline, "Card Headline");
+  assert.equal(card.description, "Card Description");
+  assert.equal(card.cta_label, "Card CTA");
+
+  // Verify artwork paths are NOT erased
+  assert.equal(card.full_card_path, "/img/existing-full.webp");
+  assert.equal(card.compact_card_path, "/img/existing-compact.webp");
+
+  // Verify database row
+  const dbCard = db.prepare("SELECT * FROM rate_cards WHERE rate_id = 'rate-preserve'").get() as any;
+  assert.equal(dbCard.eyebrow, "Card Eyebrow");
+  assert.equal(dbCard.headline, "Card Headline");
+  assert.equal(dbCard.description, "Card Description");
+  assert.equal(dbCard.cta_label, "Card CTA");
+  assert.equal(dbCard.full_card_path, "/img/existing-full.webp");
+  assert.equal(dbCard.desktop_overlay_position_code, "low");
+  assert.equal(dbCard.mobile_overlay_position_code, "high");
+});
+
+test("Location scoping on listAdminRateCards and getRateCardLookups", async () => {
+  const db = makeDb();
+  const d1Adapter = makeD1Adapter(db);
+
+  const scopedPrincipal: Principal = {
+    sub: "scoped-user",
+    email: "manager@catskills.com",
+    groups: ["admin"],
+    roles: ["viewer", "admin"],
+    authorizedProperties: ["loc-catskills"],
+    tenantId: TENANT_A,
+  };
+  const scopedAuth = makeAuth(scopedPrincipal);
+
+  // Seed rates for Catskills and Nashville
+  db.prepare(`
+    INSERT INTO rates (id, tenant_id, location_id, name, rate_product_id)
+    VALUES
+      ('rate-catskills', '${TENANT_A}', 'loc-catskills', 'Catskills Rate', 'mews-cat-1'),
+      ('rate-nashville', '${TENANT_A}', 'loc-nashville', 'Nashville Rate', 'mews-nash-1')
+  `).run();
+
+  db.prepare(`
+    INSERT INTO rate_cards (tenant_id, rate_id, theme_id, desktop_overlay_position_code, mobile_overlay_position_code)
+    VALUES
+      ('${TENANT_A}', 'rate-catskills', 'cowboy_default', 'normal', 'normal'),
+      ('${TENANT_A}', 'rate-nashville', 'cowboy_default', 'normal', 'normal')
+  `).run();
+
+  // 1. Querying foreign locationId explicitly returns 403 forbidden_property_scope
+  const forbiddenReq = new Request("http://localhost/api/admin/rate-cards?locationId=loc-nashville");
+  const forbiddenRes = await listAdminRateCards(makeCtx(d1Adapter, forbiddenReq), scopedAuth);
+  assert.equal(forbiddenRes.status, 403);
+  const forbiddenJson = (await forbiddenRes.json()) as any;
+  assert.equal(forbiddenJson.error, "forbidden_property_scope");
+
+  // 2. Querying own locationId explicitly returns 200 with only own items
+  const allowedReq = new Request("http://localhost/api/admin/rate-cards?locationId=loc-catskills");
+  const allowedRes = await listAdminRateCards(makeCtx(d1Adapter, allowedReq), scopedAuth);
+  assert.equal(allowedRes.status, 200);
+  const allowedJson = (await allowedRes.json()) as any;
+  assert.equal(allowedJson.items.length, 1);
+  assert.equal(allowedJson.items[0].rate_id, "rate-catskills");
+
+  // 3. Querying without locationId filters automatically by authorizedProperties
+  const autoReq = new Request("http://localhost/api/admin/rate-cards");
+  const autoRes = await listAdminRateCards(makeCtx(d1Adapter, autoReq), scopedAuth);
+  assert.equal(autoRes.status, 200);
+  const autoJson = (await autoRes.json()) as any;
+  assert.equal(autoJson.items.length, 1);
+  assert.equal(autoJson.items[0].rate_id, "rate-catskills");
+
+  // 4. Lookups endpoint filters rates by authorizedProperties and provides theme id
+  const lookupsRes = await getRateCardLookups(makeCtx(d1Adapter, new Request("http://localhost/api/admin/rate-cards/lookups")), scopedAuth);
+  assert.equal(lookupsRes.status, 200);
+  const lookupsJson = (await lookupsRes.json()) as any;
+  assert.equal(lookupsJson.rates.length, 1);
+  assert.equal(lookupsJson.rates[0].id, "rate-catskills");
+  assert.equal(lookupsJson.rates[0].locationId, "loc-catskills");
+  assert.equal(lookupsJson.rates[0].rateProductId, "mews-cat-1");
+  assert.ok(lookupsJson.themes.length > 0);
+  assert.equal(lookupsJson.themes[0].id, lookupsJson.themes[0].code);
+});
+
+test("Artwork upload scopes property authorization and serves non-immutable cache headers", async () => {
+  const db = makeDb();
+  const d1Adapter = makeD1Adapter(db);
+  const bucket = makeMockBucket();
+
+  const scopedPrincipal: Principal = {
+    sub: "scoped-user",
+    email: "manager@catskills.com",
+    groups: ["admin"],
+    roles: ["viewer", "admin"],
+    authorizedProperties: ["loc-catskills"],
+    tenantId: TENANT_A,
+  };
+  const scopedAuth = makeAuth(scopedPrincipal);
+
+  db.prepare(`
+    INSERT INTO rates (id, tenant_id, location_id, name, rate_product_id)
+    VALUES
+      ('rate-cat-art', '${TENANT_A}', 'loc-catskills', 'Catskills Art Rate', 'mews-ca-1'),
+      ('rate-nash-art', '${TENANT_A}', 'loc-nashville', 'Nashville Art Rate', 'mews-na-1')
+  `).run();
+
+  const fakeJpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46]);
+  const formA = new FormData();
+  formA.append("file", new Blob([fakeJpeg], { type: "image/jpeg" }), "hero.jpg");
+  formA.append("slot", "full");
+
+  // 1. Scoped user attempting upload to unauthorized property rate returns 403
+  const badReq = new Request("http://localhost/api/admin/rate-cards/artwork/rate-nash-art", {
+    method: "POST",
+    body: formA,
+  });
+  const badRes = await uploadRateCardArtwork(makeCtx(d1Adapter, badReq, bucket), scopedAuth);
+  assert.equal(badRes.status, 403);
+  const badJson = (await badRes.json()) as any;
+  assert.equal(badJson.error, "forbidden_property_scope");
+
+  // 2. Scoped user uploading to authorized property rate succeeds with timestamped versioned key
+  const formB = new FormData();
+  formB.append("file", new Blob([fakeJpeg], { type: "image/jpeg" }), "hero.jpg");
+  formB.append("slot", "full");
+  const okReq = new Request("http://localhost/api/admin/rate-cards/artwork/rate-cat-art", {
+    method: "POST",
+    body: formB,
+  });
+  const okRes = await uploadRateCardArtwork(makeCtx(d1Adapter, okReq, bucket), scopedAuth);
+  assert.equal(okRes.status, 200);
+  const okJson = (await okRes.json()) as any;
+  assert.match(okJson.storageKey, /rate-cards\/urban-cowboy\/rate-cat-art\/full\/\d+-hero\.jpg/);
+
+  // 3. getRateCardArtworkFile returns non-immutable cache headers with max-age=86400 and stale-while-revalidate
+  const fileReq = new Request(`http://localhost${okJson.path}`);
+  const fileRes = await getRateCardArtworkFile(makeCtx(d1Adapter, fileReq, bucket));
+  assert.equal(fileRes.status, 200);
+  const cacheControl = fileRes.headers.get("Cache-Control");
+  assert.ok(cacheControl?.includes("max-age=86400"));
+  assert.ok(cacheControl?.includes("stale-while-revalidate=604800"));
+  assert.ok(!cacheControl?.includes("immutable"));
+});
+
+test("Rate creation and update accepts snake_case and active status", async () => {
+  const db = makeDb();
+  const d1Adapter = makeD1Adapter(db);
+  const auth = makeAuth(adminPrincipal);
+
+  // Create rate with snake_case and status="active"
+  const createPayload = {
+    name: "Summer Special",
+    rate_product_id: "mews-summer-prod",
+    status: "active",
+    member_only: 1,
+    eyebrow: "Limited Time",
+    cta_label: "Book Special",
+  };
+
+  const createReq = new Request("http://localhost/api/admin/rates", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(createPayload),
+  });
+
+  const createRes = await createAdminRate(makeCtx(d1Adapter, createReq), auth);
+  assert.equal(createRes.status, 201);
+  const createJson = (await createRes.json()) as any;
+  const rateId = createJson.rate.id;
+
+  // Verify status is mapped to "published" and both camelCase/snake_case are populated
+  assert.equal(createJson.rate.status, "published");
+  assert.equal(createJson.rate.rateProductId, "mews-summer-prod");
+
+  // Get rate
+  const getReq = new Request(`http://localhost/api/admin/rates/${rateId}`);
+  const getRes = await getAdminRate(makeCtx(d1Adapter, getReq), rateId, auth);
+  const getJson = (await getRes.json()) as any;
+  assert.equal(getJson.item.rate_product_id, "mews-summer-prod");
+  assert.equal(getJson.item.rateProductId, "mews-summer-prod");
+  assert.equal(getJson.item.status, "published");
+  assert.equal(getJson.item.member_only, 1);
+  assert.equal(getJson.item.memberOnly, true);
+  assert.equal(getJson.item.cta_label, "Book Special");
+  assert.equal(getJson.item.ctaLabel, "Book Special");
+});

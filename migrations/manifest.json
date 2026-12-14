@@ -85,6 +85,11 @@
       "id": 17,
       "file": "0017_cow150_publication_and_media_audit_guards.sql",
       "sha256": "03589a29d88c30f9516a77cf41d2c58d27b979b15253022358e02fae1e70dd3f"
+    },
+    {
+      "id": 18,
+      "file": "0018_rate_cards_catalog.sql",
+      "sha256": "3818d51cc39ead0b4a0aab7a269ccb63a03612ad1dece4d16d8b2b6b508d39ba"
     }
   ]
 }

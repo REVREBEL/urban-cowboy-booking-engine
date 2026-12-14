@@ -1954,8 +1954,8 @@ export const BLUEPRINT_TABLE_SCHEMAS: Record<string, TableSchemaInfo> = {
     displayName: "Rate Cards",
     description: "Tenant-owned reusable rate card identity, badges and marketing layouts.",
     evidence: "exact_candidate_ddl",
-    isLiveTable: false,
-    storageTier: "blueprint",
+    isLiveTable: true,
+    storageTier: "d1",
     columns: ["tenant_id", "rate_id", "eyebrow", "headline", "description", "cta_label", "full_card_path", "compact_card_path", "horizontal_card_path", "theme_id", "desktop_overlay_position_code", "mobile_overlay_position_code", "is_default_theme", "default_card", "created_at", "updated_at"],
     fields: [
       {
