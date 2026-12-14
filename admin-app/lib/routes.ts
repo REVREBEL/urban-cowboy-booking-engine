@@ -50,7 +50,7 @@ export const ROUTE_CAPABILITY: Readonly<Record<DashboardRouteId, AdminCapability
   "menu-builder": "read",
   "local-insights": "read",
   targeting: "read",
-  wordsmith: "read",
+  wordsmith: "edit",
   "social-feed": "read",
   messaging: "read",
   "design-layout": "read",

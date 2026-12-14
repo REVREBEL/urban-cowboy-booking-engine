@@ -1,0 +1,419 @@
+// COW-159 Wordsmith: system copy catalog with sparse tenant and property
+// overrides. Definitions are system-owned and read-only; administrators write
+// app_copy (tenant) and app_copy_locations (property) rows beneath them.
+import { z } from "zod";
+import {
+  authorizeScopedRequest,
+  isPropertyAuthorized,
+  requestedProperty,
+  verifyLocationAuthorized,
+} from "./auth.ts";
+import type { Env } from "./mews/_lib.ts";
+import type { PolicyLanguage } from "../src/types/policy-language.ts";
+import {
+  POLICY_LANGUAGE_COPY_FIELDS,
+  POLICY_LANGUAGE_GROUP,
+  APP_COPY_TEXT_MAX_LENGTH,
+  validateAppCopyText,
+  type AppCopyDefinitionView,
+  type AppCopyOverride,
+  type AppCopyScope,
+  type AppCopyValueType,
+  type GuestAppCopyItem,
+} from "../src/types/app-copy.ts";
+
+export type AppCopyCtx = { request: Request; env: Env };
+export type AppCopyAuthorize = typeof authorizeScopedRequest;
+
+const jsonHeaders = { "Content-Type": "application/json", "Cache-Control": "no-store, private" };
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: jsonHeaders });
+const guestHeaders = { "Content-Type": "application/json", "Cache-Control": "public, max-age=60, s-maxage=300" };
+
+const overrideInput = z.object({
+  scope: z.enum(["tenant", "property"]),
+  locationId: z.string().trim().min(1).max(200).nullable().optional(),
+  text: z.string().max(APP_COPY_TEXT_MAX_LENGTH).nullable().optional(),
+  iconId: z.string().trim().min(1).max(200).nullable().optional(),
+  inherit: z.boolean().optional().default(false),
+}).strict();
+
+interface DefinitionRow {
+  copy_key: string;
+  group_name: string;
+  portal_name: string;
+  description: string | null;
+  default_text: string;
+  value_type: AppCopyValueType;
+  default_icon_path: string | null;
+  is_global: number;
+  sort_order: number;
+}
+
+interface OverrideRow {
+  copy_key: string;
+  custom_text: string | null;
+  icon_id: string | null;
+}
+
+interface IconAvailability {
+  isGlobal: boolean;
+  locationIds: Set<string>;
+}
+
+function overrideFrom(row: OverrideRow | undefined, valueType: AppCopyValueType): AppCopyOverride | null {
+  if (!row) return null;
+  if (valueType === "text") return row.custom_text === null ? null : { text: row.custom_text, iconId: null };
+  return row.icon_id === null ? null : { text: null, iconId: row.icon_id };
+}
+
+async function loadIconAvailability(db: D1Database, tenantId: string): Promise<Map<string, IconAvailability>> {
+  const [icons, locations] = await Promise.all([
+    db.prepare("SELECT id, is_global FROM icons WHERE tenant_id = ?1 AND status = 'active'").bind(tenantId).all(),
+    db.prepare("SELECT icon_id, location_id FROM icon_locations WHERE tenant_id = ?1").bind(tenantId).all(),
+  ]);
+  const map = new Map<string, IconAvailability>();
+  for (const row of icons.results ?? []) {
+    map.set(String(row.id), { isGlobal: Number(row.is_global) === 1, locationIds: new Set() });
+  }
+  for (const row of locations.results ?? []) {
+    const entry = map.get(String(row.icon_id));
+    if (entry) entry.locationIds.add(String(row.location_id));
+  }
+  return map;
+}
+
+function iconAvailable(icons: Map<string, IconAvailability>, iconId: string | null, locationId: string | null): boolean {
+  if (!iconId) return false;
+  const entry = icons.get(iconId);
+  if (!entry) return false;
+  if (!locationId) return true;
+  return entry.isGlobal || entry.locationIds.has(locationId);
+}
+
+function iconServePath(iconId: string | null, locationId: string | null): string | null {
+  if (!iconId) return null;
+  const suffix = locationId ? `?location=${encodeURIComponent(locationId)}` : "";
+  return `/api/icons/${encodeURIComponent(iconId)}.svg${suffix}`;
+}
+
+function mapDefinition(
+  definition: DefinitionRow,
+  tenant: OverrideRow | undefined,
+  property: OverrideRow | undefined,
+  icons: Map<string, IconAvailability>,
+  locationId: string | null,
+): AppCopyDefinitionView {
+  const valueType = definition.value_type;
+  const tenantOverride = overrideFrom(tenant, valueType);
+  const propertyOverride = overrideFrom(property, valueType);
+
+  let source: AppCopyScope = "system";
+  let effectiveText: string | null = null;
+  let effectiveIconId: string | null = null;
+
+  if (valueType === "text") {
+    if (propertyOverride?.text !== null && propertyOverride?.text !== undefined) {
+      effectiveText = propertyOverride.text;
+      source = "property";
+    } else if (tenantOverride?.text !== null && tenantOverride?.text !== undefined) {
+      effectiveText = tenantOverride.text;
+      source = "tenant";
+    } else {
+      effectiveText = definition.default_text;
+    }
+  } else {
+    const propertyIcon = propertyOverride?.iconId ?? null;
+    const tenantIcon = tenantOverride?.iconId ?? null;
+    if (propertyIcon && iconAvailable(icons, propertyIcon, locationId)) {
+      effectiveIconId = propertyIcon;
+      source = "property";
+    } else if (tenantIcon && iconAvailable(icons, tenantIcon, locationId)) {
+      effectiveIconId = tenantIcon;
+      source = "tenant";
+    }
+  }
+
+  return {
+    copyKey: definition.copy_key,
+    groupName: definition.group_name,
+    portalName: definition.portal_name,
+    description: definition.description,
+    valueType,
+    defaultText: definition.default_text,
+    defaultIconPath: definition.default_icon_path,
+    isGlobal: definition.is_global === 1,
+    sortOrder: definition.sort_order,
+    tenantOverride,
+    propertyOverride,
+    effectiveText,
+    effectiveIconId,
+    effectiveIconPath: valueType === "icon"
+      ? iconServePath(effectiveIconId, locationId) ?? definition.default_icon_path
+      : null,
+    source,
+  };
+}
+
+async function loadDefinitions(db: D1Database): Promise<DefinitionRow[]> {
+  const result = await db.prepare(
+    "SELECT * FROM sys_app_copy ORDER BY group_name COLLATE NOCASE, sort_order, copy_key",
+  ).all();
+  return (result.results ?? []) as unknown as DefinitionRow[];
+}
+
+async function loadOverrides(
+  db: D1Database,
+  tenantId: string,
+  locationId: string | null,
+): Promise<{ tenant: Map<string, OverrideRow>; property: Map<string, OverrideRow> }> {
+  const tenantRows = await db.prepare(
+    "SELECT a.copy_key, a.custom_text, a.icon_id FROM app_copy a WHERE a.tenant_id = ?1",
+  ).bind(tenantId).all();
+  const propertyRows = locationId
+    ? await db.prepare(
+      `SELECT a.copy_key, o.custom_text, o.icon_id
+         FROM app_copy_locations o
+         JOIN app_copy a ON a.tenant_id = o.tenant_id AND a.id = o.copy_id
+        WHERE o.tenant_id = ?1 AND o.location_id = ?2`,
+    ).bind(tenantId, locationId).all()
+    : { results: [] };
+  const toMap = (rows: unknown[]) => new Map(
+    (rows as OverrideRow[]).map((row) => [row.copy_key, row]),
+  );
+  return { tenant: toMap(tenantRows.results ?? []), property: toMap(propertyRows.results ?? []) };
+}
+
+/** Admin read: definitions, both override layers, and the resolved value. */
+export async function listAppCopy(
+  ctx: AppCopyCtx,
+  authorize: AppCopyAuthorize = authorizeScopedRequest,
+): Promise<Response> {
+  const principal = await authorize(ctx.request, ctx.env, "viewer");
+  if (principal instanceof Response) return principal;
+  const db = ctx.env.DB;
+  if (!db) return json({ error: "D1 not configured" }, 503);
+  const location = requestedProperty(ctx.request);
+  if (location instanceof Response) return location;
+  const denied = await verifyLocationAuthorized(principal, location, db);
+  if (denied) return denied;
+
+  const [definitions, overrides, icons, locations] = await Promise.all([
+    loadDefinitions(db),
+    loadOverrides(db, principal.tenantId, location),
+    loadIconAvailability(db, principal.tenantId),
+    db.prepare("SELECT id, name, slug FROM locations WHERE tenant_id = ?1 ORDER BY name, id")
+      .bind(principal.tenantId).all(),
+  ]);
+  const visibleLocations = ((locations.results ?? []) as Array<{ id: string; name: string; slug: string }>)
+    .filter((row) => principal.authorizedProperties === "all"
+      || (Array.isArray(principal.authorizedProperties) && principal.authorizedProperties.includes(row.id)));
+
+  return json({
+    definitions: definitions.map((definition) =>
+      mapDefinition(definition, overrides.tenant.get(definition.copy_key), overrides.property.get(definition.copy_key), icons, location)),
+    locations: visibleLocations,
+    selectedLocationId: location,
+  });
+}
+
+async function ownedLocation(db: D1Database, tenantId: string, locationId: string): Promise<boolean> {
+  const row = await db.prepare("SELECT id FROM locations WHERE tenant_id = ?1 AND id = ?2")
+    .bind(tenantId, locationId).first();
+  return Boolean(row);
+}
+
+/** Write or clear one override. Text and icon definitions accept only their own type. */
+export async function saveAppCopyOverride(
+  ctx: AppCopyCtx,
+  copyKey: string,
+  authorize: AppCopyAuthorize = authorizeScopedRequest,
+): Promise<Response> {
+  const principal = await authorize(ctx.request, ctx.env, "admin");
+  if (principal instanceof Response) return principal;
+  const db = ctx.env.DB;
+  if (!db) return json({ error: "D1 not configured" }, 503);
+
+  let raw: unknown;
+  try { raw = await ctx.request.json(); }
+  catch { return json({ error: "invalid_json" }, 400); }
+  const parsed = overrideInput.safeParse(raw);
+  if (!parsed.success) return json({ error: "invalid_override", issues: parsed.error.issues }, 400);
+  const input = parsed.data;
+
+  const definition = await db.prepare("SELECT * FROM sys_app_copy WHERE copy_key = ?1")
+    .bind(copyKey).first() as unknown as DefinitionRow | null;
+  if (!definition) return json({ error: "not_found" }, 404);
+
+  const propertyScope = input.scope === "property";
+  let locationId: string | null = null;
+  if (propertyScope) {
+    locationId = input.locationId?.trim() ?? "";
+    if (!locationId) return json({ error: "location_required" }, 400);
+    if (!isPropertyAuthorized(principal, locationId) || !(await ownedLocation(db, principal.tenantId, locationId))) {
+      return json({ error: "forbidden" }, 403);
+    }
+    if (definition.is_global === 1) return json({ error: "global_definition_has_no_property_override" }, 400);
+  } else if (principal.authorizedProperties !== "all") {
+    // Tenant-wide copy affects every property; a property-granted admin may
+    // only edit overrides for the properties they are granted.
+    return json({ error: "forbidden" }, 403);
+  }
+
+  if (input.inherit) {
+    if (propertyScope) {
+      await db.prepare(
+        `DELETE FROM app_copy_locations
+          WHERE tenant_id = ?1 AND location_id = ?2
+            AND copy_id IN (SELECT id FROM app_copy WHERE tenant_id = ?1 AND copy_key = ?3)`,
+      ).bind(principal.tenantId, locationId, copyKey).run();
+    } else {
+      const parent = await db.prepare("SELECT id FROM app_copy WHERE tenant_id = ?1 AND copy_key = ?2")
+        .bind(principal.tenantId, copyKey).first();
+      if (parent) {
+        const child = await db.prepare("SELECT 1 AS present FROM app_copy_locations WHERE tenant_id = ?1 AND copy_id = ?2 LIMIT 1")
+          .bind(principal.tenantId, parent.id).first();
+        if (child) {
+          await db.prepare("UPDATE app_copy SET custom_text = NULL, icon_id = NULL, updated_at = datetime('now') WHERE tenant_id = ?1 AND id = ?2")
+            .bind(principal.tenantId, parent.id).run();
+        } else {
+          await db.prepare("DELETE FROM app_copy WHERE tenant_id = ?1 AND id = ?2")
+            .bind(principal.tenantId, parent.id).run();
+        }
+      }
+    }
+    return json({ ok: true, copyKey, scope: input.scope, inherited: true });
+  }
+
+  let text: string | null = null;
+  let iconId: string | null = null;
+  if (definition.value_type === "text") {
+    if (typeof input.text !== "string" || (input.iconId !== undefined && input.iconId !== null)) {
+      return json({ error: "text_override_required" }, 400);
+    }
+    const problem = validateAppCopyText(definition.group_name, input.text);
+    if (problem) return json({ error: problem }, 400);
+    text = input.text;
+  } else {
+    if (typeof input.iconId !== "string" || input.iconId.trim() === "" || input.text !== undefined && input.text !== null) {
+      return json({ error: "icon_override_required" }, 400);
+    }
+    iconId = input.iconId.trim();
+    const icon = await db.prepare(
+      "SELECT id, is_global, status FROM icons WHERE tenant_id = ?1 AND id = ?2",
+    ).bind(principal.tenantId, iconId).first() as { id: string; is_global: number; status: string } | null;
+    if (!icon || icon.status !== "active") return json({ error: "invalid_icon" }, 400);
+    if (propertyScope) {
+      const usesProperty = icon.is_global === 1 || Boolean(await db.prepare(
+        "SELECT 1 AS present FROM icon_locations WHERE tenant_id = ?1 AND icon_id = ?2 AND location_id = ?3",
+      ).bind(principal.tenantId, iconId, locationId).first());
+      if (!usesProperty) return json({ error: "icon_not_available" }, 409);
+    }
+  }
+
+  const parent = await db.prepare("SELECT id, is_global, value_type FROM app_copy WHERE tenant_id = ?1 AND copy_key = ?2")
+    .bind(principal.tenantId, copyKey).first() as { id: string; is_global: number; value_type: string } | null;
+  const parentId = parent?.id ?? crypto.randomUUID();
+  if (parent && (parent.is_global !== definition.is_global || parent.value_type !== definition.value_type)) {
+    return json({ error: "definition_scope_mismatch" }, 409);
+  }
+  if (propertyScope && (parent?.is_global ?? definition.is_global) !== 0) {
+    return json({ error: "global_definition_has_no_property_override" }, 400);
+  }
+
+  const statements = [];
+  if (!parent) {
+    statements.push(
+      db.prepare(
+        `INSERT INTO app_copy (id, tenant_id, copy_key, is_global, value_type)
+         VALUES (?1, ?2, ?3, ?4, ?5)`,
+      ).bind(parentId, principal.tenantId, copyKey, definition.is_global, definition.value_type),
+    );
+  }
+  if (propertyScope) {
+    statements.push(
+      db.prepare(
+        `INSERT INTO app_copy_locations
+           (tenant_id, copy_id, location_id, global_flag, value_type, custom_text, icon_id)
+         VALUES (?1, ?2, ?3, 0, ?4, ?5, ?6)
+         ON CONFLICT(tenant_id, copy_id, location_id) DO UPDATE SET
+           custom_text = excluded.custom_text,
+           icon_id = excluded.icon_id,
+           updated_at = datetime('now')`,
+      ).bind(principal.tenantId, parentId, locationId, definition.value_type, text, iconId),
+    );
+  } else {
+    statements.push(
+      db.prepare(
+        "UPDATE app_copy SET custom_text = ?1, icon_id = ?2, updated_at = datetime('now') WHERE tenant_id = ?3 AND id = ?4",
+      ).bind(text, iconId, principal.tenantId, parentId),
+    );
+  }
+  await db.batch(statements);
+  return json({ ok: true, copyKey, scope: input.scope, locationId });
+}
+
+/** Guest read: effective copy only, never drafts or admin metadata. */
+export async function guestAppCopy(ctx: AppCopyCtx): Promise<Response> {
+  const db = ctx.env.DB;
+  if (!db) return json({ error: "D1 not configured" }, 503);
+  const tenantId = ctx.env.TENANT_ID?.trim() || "urban-cowboy";
+  const location = requestedProperty(ctx.request);
+  if (location instanceof Response) return json({ error: "invalid_location" }, 400);
+  if (location && !(await ownedLocation(db, tenantId, location))) {
+    return json({ error: "invalid_location" }, 400);
+  }
+  const [definitions, overrides, icons] = await Promise.all([
+    loadDefinitions(db),
+    loadOverrides(db, tenantId, location),
+    loadIconAvailability(db, tenantId),
+  ]);
+  const items: GuestAppCopyItem[] = definitions.map((definition) => {
+    const view = mapDefinition(definition, overrides.tenant.get(definition.copy_key), overrides.property.get(definition.copy_key), icons, location);
+    return {
+      copyKey: view.copyKey,
+      groupName: view.groupName,
+      portalName: view.portalName,
+      valueType: view.valueType,
+      text: view.valueType === "text" ? view.effectiveText : null,
+      iconPath: view.valueType === "icon" ? view.effectiveIconPath : null,
+    };
+  });
+  return new Response(JSON.stringify({ items }), { status: 200, headers: guestHeaders });
+}
+
+/**
+ * Effective Policy Language text overrides for the guest policy route.
+ * Only tenant/property overrides are returned: system defaults must not
+ * overwrite existing Webflow copy before the source is cut over. Missing
+ * app-copy tables (older deployments or archived test schemas) degrade to {}.
+ */
+export async function loadPolicyLanguageOverrides(
+  db: D1Database,
+  tenantId: string,
+  locationId?: string | null,
+): Promise<Partial<PolicyLanguage>> {
+  try {
+    const rows = locationId
+      ? await db.prepare(
+        `SELECT copy_key, effective_text FROM effective_app_copy_locations
+          WHERE tenant_id = ?1 AND location_id = ?2 AND group_name = ?3
+            AND value_type = 'text' AND source <> 'system'`,
+      ).bind(tenantId, locationId, POLICY_LANGUAGE_GROUP).all()
+      : await db.prepare(
+        `SELECT copy_key, effective_text FROM effective_app_copy
+          WHERE tenant_id = ?1 AND group_name = ?2
+            AND value_type = 'text' AND source <> 'system'`,
+      ).bind(tenantId, POLICY_LANGUAGE_GROUP).all();
+    const result: Partial<PolicyLanguage> = {};
+    for (const row of rows.results ?? []) {
+      const field = POLICY_LANGUAGE_COPY_FIELDS[String(row.copy_key) as keyof typeof POLICY_LANGUAGE_COPY_FIELDS];
+      const text = String(row.effective_text ?? "");
+      // Keep the established guest-safe rule: blank policy copy inherits.
+      if (field && text.trim()) result[field] = text;
+    }
+    return result;
+  } catch {
+    return {};
+  }
+}

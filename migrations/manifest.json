@@ -85,6 +85,11 @@
       "id": 17,
       "file": "0017_cow150_publication_and_media_audit_guards.sql",
       "sha256": "03589a29d88c30f9516a77cf41d2c58d27b979b15253022358e02fae1e70dd3f"
+    },
+    {
+      "id": 18,
+      "file": "0018_wordsmith_app_copy.sql",
+      "sha256": "6b5d9e4261605fc1e3855e8913734551ed824e574bf61a2bb945976611c8c53b"
     }
   ]
 }

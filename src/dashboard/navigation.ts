@@ -10,6 +10,7 @@ export type DashboardRouteId =
   | "amenities"
   | "icons"
   | "media"
+  | "wordsmith"
   | "themes"
   | "rates"
   | "policies"
@@ -35,6 +36,7 @@ export const DASHBOARD_NAV: readonly DashboardNavItem[] = [
   { id: "amenities", label: "Amenities & Features", description: "Amenity and feature content, icons, and location visibility", group: "content" },
   { id: "icons", label: "Icons", description: "Central SVG icon registry", group: "content" },
   { id: "media", label: "Media", description: "Media registry, aliases and versions", group: "content" },
+  { id: "wordsmith", label: "Wordsmith", description: "System copy definitions with tenant and property overrides", group: "content" },
   { id: "themes", label: "Themes", description: "Property color themes, dark/light contrast pairs, and cowboy typography", group: "content" },
   { id: "rates", label: "Rates", description: "Rate merchandising and snapshots", group: "commercial" },
   { id: "policies", label: "Policies", description: "Policy language and publication", group: "content" },
