@@ -41,6 +41,7 @@ import {
   listPublishedRoomTypes,
   setRoomTypePublication,
 } from "../worker/d1.ts";
+import { loadPublishedCollection } from "../worker/content-provider.ts";
 import type { Principal } from "../worker/auth.ts";
 
 const root = new URL("../", import.meta.url);
@@ -1379,4 +1380,81 @@ test("COW-152: deterministic mid-batch failure triggers db.batch rollback across
 
   // Remove the amenity trigger
   db.exec("DROP TRIGGER trg_test_fail_amenities;");
+});
+
+test("COW-152: guest loadPublishedCollection('roomAmenities') runs cleanly against production migration schema and respects location scoping", async () => {
+  const db = makeDb();
+  const d1Client = d1(db);
+
+  // Add Catskills room type
+  db.exec(`
+    INSERT INTO room_types (
+      id, tenant_id, location_id, mews_room_category_id, name, full_name, short_name,
+      slug, sort_order, active, building_id
+    ) VALUES (
+      'room-catskills-cabin', '${TENANT}', '${LOC_CATSKILLS}', 'mews-cat-catskills',
+      'The Catskills Cabin', 'The Catskills Cabin Suite', 'Cabin',
+      'the-catskills-cabin', 10, 1, 'b-lodge'
+    );
+
+    -- Add a non-global amenity enabled only for Catskills
+    INSERT INTO amenities_features (id, tenant_id, name, slug, image_name, is_global, active, sort_order)
+    VALUES ('amen-catskills-sauna', '${TENANT}', 'Catskills Sauna', 'catskills-sauna', 'sauna', 0, 1, 10);
+
+    INSERT INTO amenity_feature_locations (tenant_id, location_id, amenity_feature_id, enabled)
+    VALUES ('${TENANT}', '${LOC_CATSKILLS}', 'amen-catskills-sauna', 1);
+
+    -- Assign sauna to room-catskills-cabin (Catskills location match allows insert)
+    INSERT INTO room_type_amenities (room_type_id, amenity_id, display_order, excluded)
+    VALUES ('room-catskills-cabin', 'amen-catskills-sauna', 1, 0);
+
+    -- Also assign global tub to Catskills Cabin (room-penthouse already has amen-tub from seed)
+    INSERT INTO room_type_amenities (room_type_id, amenity_id, display_order, excluded)
+    VALUES ('room-catskills-cabin', 'amen-tub', 2, 0);
+  `);
+
+  // Published collection query executes against the production migration schema
+  const docs = await loadPublishedCollection(d1Client, { tenantId: TENANT }, "roomAmenities");
+  assert.ok(Array.isArray(docs), "Must return published room amenities documents");
+
+  // Find documents
+  const phDoc = docs.find((d: any) => d.id === "room-penthouse");
+  const catsDoc = docs.find((d: any) => d.id === "room-catskills-cabin");
+
+  assert.ok(phDoc, "Penthouse document must exist");
+  assert.ok(catsDoc, "Catskills Cabin document must exist");
+
+  // Penthouse (in Nashville) must NOT have the Catskills-only sauna
+  assert.ok(
+    !phDoc.payload.amenities.some((a: any) => a.amenityId === "amen-catskills-sauna"),
+    "Penthouse must not have Catskills-only sauna",
+  );
+  assert.ok(
+    phDoc.payload.amenities.some((a: any) => a.amenityId === "amen-tub"),
+    "Penthouse must have global tub",
+  );
+
+  // Catskills Cabin must have both sauna and tub
+  assert.ok(
+    catsDoc.payload.amenities.some((a: any) => a.amenityId === "amen-catskills-sauna"),
+    "Catskills Cabin must have Catskills sauna",
+  );
+  assert.ok(
+    catsDoc.payload.amenities.some((a: any) => a.amenityId === "amen-tub"),
+    "Catskills Cabin must have global tub",
+  );
+
+  // When sauna is disabled in Catskills location, published guest collection filters it out
+  db.exec(`
+    UPDATE amenity_feature_locations
+       SET enabled = 0
+     WHERE tenant_id = '${TENANT}' AND amenity_feature_id = 'amen-catskills-sauna' AND location_id = '${LOC_CATSKILLS}';
+  `);
+
+  const docsAfterDisable = await loadPublishedCollection(d1Client, { tenantId: TENANT }, "roomAmenities");
+  const catsDocAfterDisable = docsAfterDisable.find((d: any) => d.id === "room-catskills-cabin");
+  assert.ok(
+    !catsDocAfterDisable.payload.amenities.some((a: any) => a.amenityId === "amen-catskills-sauna"),
+    "Guest room amenities must filter out amenity when disabled for property location",
+  );
 });
