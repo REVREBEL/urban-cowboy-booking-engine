@@ -219,7 +219,7 @@ No other owner input is needed: field mappings, scope enforcement, publication b
 
 | Status | Brief criterion | Where proved |
 |---|---|---|
-| **Done** | 4 locations + 9 buildings reconcile by stable source ID incl. blanks/exceptions/publication | §1 crosswalk + seed/backfill tests comparing every field by ID (existing `npm run test:seed` pattern, extended) |
+| **Open evidence requirement** | 4 locations + 9 buildings reconcile by stable source ID incl. blanks/exceptions/publication | §1 crosswalk and aggregate seed reconciliation are complete; the live Webflow collection/record recheck remains required before cutover and must prove field-by-field source-ID/value equality for all 4 locations and 9 buildings. The current seed suite verifies counts, provenance and integrity, not that full field-level equality. |
 | **Done** | Cross-tenant/cross-property CRUD + associations rejected (API + DB) | Migration 0007 composite FKs + 0010 composite owner FKs, scope triggers and unique reverse-owner indexes; API tests for restricted principals, scope mismatch and direct-SQL bypasses |
 | **Done** | Building cannot reference location/room outside its property | Composite FK `(tenant_id,location_id,id)` (0007) + 0010 scope triggers on `content_items.location_id` and owner links |
 | **Done** | Room-to-building links intact (22); D02 groups may span buildings | 0007 junction seeds; additive `buildingGroups` guest contract preserves every association while legacy `buildings` stays single-valued |
@@ -239,3 +239,4 @@ Owner decisions on the remaining review findings:
 - **D02 multiplicity:** guest response gains the additive `buildingGroups` map (`Partial<Record<RoomTypeGroupKey, BuildingCms[]>>`). Every group→building association is preserved by both the D1 and Webflow adapters. The legacy `buildings` map remains single-valued for existing consumers (first by `sort_order`), so no consumer breaks and no relationship is discarded.
 - **Media placements:** deferred to [COW-170](https://linear.app/revrebel/issue/COW-170) with owner approval. The payload/write-through/guest-projection work must not be treated as part of this PR's acceptance.
 - **Admin Portal UI:** the `buildings` reference domain is wired in `admin-app/lib/reference-data.ts`; form/selector work is deferred to [COW-169](https://linear.app/revrebel/issue/COW-169) with owner approval.
+- **Live reconciliation:** aggregate seed counts/provenance/integrity pass, but the field-by-field live Webflow recheck for all 4 locations and 9 buildings remains an open cutover evidence requirement. Do not treat this PR as closing that requirement or COW-150.

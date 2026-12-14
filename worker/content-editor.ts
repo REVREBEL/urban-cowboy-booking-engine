@@ -187,8 +187,10 @@ function archiveWriteThroughStatements(
     // canonical id is the location id.
     statements.push(
       db.prepare(
-        "INSERT INTO location_publications (tenant_id, location_id, status, state_source, updated_at) VALUES (?1, ?2, 'archived', 'editor', datetime('now')) ON CONFLICT (tenant_id, location_id) DO UPDATE SET status = 'archived', state_source = 'editor', updated_at = datetime('now')",
-      ).bind(tenantId, canonicalId),
+        "INSERT INTO location_publications (tenant_id, location_id, status, state_source, updated_at) " +
+        "SELECT ?2, ?1, 'archived', 'editor', datetime('now') WHERE " + gate + " " +
+        "ON CONFLICT (tenant_id, location_id) DO UPDATE SET status = 'archived', state_source = 'editor', updated_at = datetime('now')",
+      ).bind(canonicalId, tenantId, itemId),
     );
   } else if (kind === BUILDING_CONTENT_KIND) {
     // Archive a building: set inline buildings.status='archived' so guest
@@ -196,8 +198,8 @@ function archiveWriteThroughStatements(
     // no updated_at column.)
     statements.push(
       db.prepare(
-        "UPDATE buildings SET status = 'archived' WHERE tenant_id = ?1 AND id = ?2",
-      ).bind(tenantId, canonicalId),
+        "UPDATE buildings SET status = 'archived' WHERE id = ?1 AND tenant_id = ?2 AND " + gate,
+      ).bind(canonicalId, tenantId, itemId),
     );
   }
   return statements;

@@ -1252,6 +1252,61 @@ test("direct SQL rejects same-tenant cross-property owner mismatches", () => {
   db.close();
 });
 
+test("scope triggers cannot be bypassed by a kind-only update or building re-scope", () => {
+  const db = makeDb();
+  db.exec("INSERT INTO locations (id, tenant_id, slug, name) VALUES ('denver','urban-cowboy','denver','Denver')");
+  db.prepare(`INSERT INTO content_items (id, tenant_id, location_id, kind, slug, status) VALUES ('item-kind','urban-cowboy','catskills','amenity_content','item-kind','draft')`).run();
+  // A non-COW-150 kind may carry a location_id in the link; flipping only the
+  // kind must still run the scope check.
+  db.prepare(`INSERT INTO editorial_entity_links (tenant_id, content_item_id, kind, location_id) VALUES ('urban-cowboy','item-kind','amenity_content','denver')`).run();
+
+  let kindThrew = false;
+  try {
+    db.prepare("UPDATE editorial_entity_links SET kind='location_profile' WHERE content_item_id='item-kind'").run();
+  } catch { kindThrew = true; }
+  assert.ok(kindThrew, "kind-only update must not bypass the location scope guard");
+
+  // A building_content item linked to building-a; re-scoping the building
+  // itself must be rejected.
+  db.prepare(`INSERT INTO content_items (id, tenant_id, location_id, kind, slug, status) VALUES ('item-bld','urban-cowboy','catskills','building_content','item-bld','draft')`).run();
+  db.prepare(`INSERT INTO editorial_entity_links (tenant_id, content_item_id, kind, building_id) VALUES ('urban-cowboy','item-bld','building_content','building-a')`).run();
+
+  let buildingThrew = false;
+  try {
+    db.prepare("UPDATE buildings SET location_id='denver' WHERE id='building-a'").run();
+  } catch { buildingThrew = true; }
+  assert.ok(buildingThrew, "re-scoping a linked building must fail the scope trigger");
+
+  db.close();
+});
+
+test("archiving a never-published draft leaves canonical data untouched", async () => {
+  const db = makeDb();
+  db.exec("UPDATE buildings SET status='published', subheadline='Live copy' WHERE id='building-a'");
+  db.exec("UPDATE locations SET website='https://live.example.com' WHERE id='catskills'");
+
+  const locationId = await createdId(await createEditorDraft(ctx(db, {
+    kind: "location_profile", slug: "unpublished-location-archive",
+    payload: { fullName: "Draft only" }, entityLink: { locationId: "catskills" },
+  }), allowAdmin));
+  const buildingId = await createdId(await createEditorDraft(ctx(db, {
+    kind: "building_content", slug: "unpublished-building-archive",
+    payload: { name: "Draft building", slug: "building-a" }, entityLink: { buildingId: "building-a" },
+  }), allowAdmin));
+
+  assert.equal((await archiveEditorItem(ctx(db, {}), locationId, allowAdmin)).status, 200);
+  assert.equal((await archiveEditorItem(ctx(db, {}), buildingId, allowAdmin)).status, 200);
+
+  assert.equal((db.prepare("SELECT status FROM location_publications WHERE tenant_id=? AND location_id='catskills'").get(TENANT) as any)?.status, undefined,
+    "a never-published draft must not create an archived publication sidecar");
+  assert.equal((db.prepare("SELECT website FROM locations WHERE id='catskills'").get() as any).website, "https://live.example.com");
+  const building = db.prepare("SELECT status, subheadline FROM buildings WHERE id='building-a'").get() as any;
+  assert.equal(building.status, "published", "archiving a draft must not archive the live building");
+  assert.equal(building.subheadline, "Live copy");
+
+  db.close();
+});
+
 test("one editor item per owner: a second profile/building editor is rejected", async () => {
   const db = makeDb();
   // A first location_profile for catskills is fine.
@@ -1392,6 +1447,34 @@ test("publish/archive interleaving: stale publish cannot reverse an archive", as
   // remains archived.
   assert.equal((db.prepare("SELECT status FROM buildings WHERE id='building-a'").get() as any).status, "draft");
   assert.equal((db.prepare("SELECT status FROM content_items WHERE id=?").get(id) as any).status, "archived");
+
+  db.close();
+});
+
+test("publish/discard interleaving: stale publish gets 409 and leaves no orphan item", async () => {
+  const db = makeDb();
+  const id = await createdId(await createEditorDraft(ctx(db, {
+    kind: "location_profile",
+    slug: "cas-publish-discard",
+    payload: { fullName: "Discard Race" },
+    entityLink: { locationId: "catskills" },
+  }), allowAdmin));
+
+  // Simulate a concurrent discard deleting the draft's revisions, pointer,
+  // entity link and item after the publish handler read its state.
+  const interleaved = d1WithInterleave(db, (raw) => {
+    raw.prepare("DELETE FROM content_revisions WHERE content_item_id = ?").run(id);
+    raw.prepare("DELETE FROM content_item_pointers WHERE content_item_id = ?").run(id);
+    raw.prepare("DELETE FROM editorial_entity_links WHERE content_item_id = ?").run(id);
+    raw.prepare("DELETE FROM content_items WHERE id = ?").run(id);
+  });
+
+  const response = await publishEditorItem(ctxWithDb(interleaved, {}), id, allowAdmin);
+  assert.equal(response.status, 409, "publish after discard must be a conflict");
+  assert.equal((await response.json() as any).error, "publish_conflict");
+  assert.equal((db.prepare("SELECT COUNT(*) AS n FROM content_items").get() as any).n, 0,
+    "stale publish must not resurrect the discarded item or leave a cas-guard orphan");
+  assert.equal((db.prepare("SELECT full_name FROM locations WHERE id='catskills'").get() as any).full_name, "Catskills");
 
   db.close();
 });

@@ -36,6 +36,7 @@ DROP TRIGGER IF EXISTS trg_eel_profile_scope_update;
 DROP TRIGGER IF EXISTS trg_eel_building_scope_insert;
 DROP TRIGGER IF EXISTS trg_eel_building_scope_update;
 DROP TRIGGER IF EXISTS trg_content_item_location_scope_update;
+DROP TRIGGER IF EXISTS trg_building_location_scope_update;
 
 -- Rebuild with the original 12-kind CHECK (identical to 0009).
 CREATE TABLE new_editorial_entity_links (

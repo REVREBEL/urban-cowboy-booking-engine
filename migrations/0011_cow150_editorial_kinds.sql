@@ -151,7 +151,7 @@ BEGIN
 END;
 
 CREATE TRIGGER IF NOT EXISTS trg_eel_profile_scope_update
-BEFORE UPDATE OF location_id, content_item_id, tenant_id ON editorial_entity_links
+BEFORE UPDATE OF kind, location_id, content_item_id, tenant_id ON editorial_entity_links
 WHEN NEW.kind = 'location_profile' AND NEW.location_id IS NOT NULL
 BEGIN
   SELECT RAISE(ABORT, 'location_profile_scope_mismatch')
@@ -176,7 +176,7 @@ BEGIN
 END;
 
 CREATE TRIGGER IF NOT EXISTS trg_eel_building_scope_update
-BEFORE UPDATE OF building_id, content_item_id, tenant_id ON editorial_entity_links
+BEFORE UPDATE OF kind, building_id, content_item_id, tenant_id ON editorial_entity_links
 WHEN NEW.kind = 'building_content' AND NEW.building_id IS NOT NULL
 BEGIN
   SELECT RAISE(ABORT, 'building_content_scope_mismatch')
@@ -205,5 +205,23 @@ BEGIN
     WHERE eel.content_item_id = NEW.id AND eel.tenant_id = NEW.tenant_id
       AND eel.kind = 'building_content' AND eel.building_id IS NOT NULL
       AND NEW.location_id IS NOT NULL AND NEW.location_id IS NOT b.location_id
+  );
+END;
+
+
+-- A building's location can also change after an item links to it; the
+-- building_content scope must follow or the update must be rejected.
+CREATE TRIGGER IF NOT EXISTS trg_building_location_scope_update
+BEFORE UPDATE OF location_id, tenant_id ON buildings
+BEGIN
+  SELECT RAISE(ABORT, 'building_content_scope_mismatch')
+  WHERE EXISTS (
+    SELECT 1 FROM editorial_entity_links eel
+    JOIN content_items ci
+      ON ci.id = eel.content_item_id AND ci.tenant_id = eel.tenant_id
+    WHERE eel.building_id = NEW.id AND eel.tenant_id = OLD.tenant_id
+      AND eel.kind = 'building_content'
+      AND ci.location_id IS NOT NULL
+      AND (ci.location_id IS NOT NEW.location_id OR NEW.tenant_id IS NOT OLD.tenant_id)
   );
 END;
