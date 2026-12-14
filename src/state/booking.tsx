@@ -9,6 +9,8 @@ import {
   type ReactNode,
 } from "react";
 import { api } from "../lib/api";
+import { clampRequestedUnits, normalizeExtraQuantity } from "../lib/extrasMerchandising";
+import type { AddOnCmsItem } from "../types/add-on-cms";
 import { getLang } from "../lib/lang";
 import { getUtms } from "../lib/utm";
 import { nights as countNights } from "../lib/format";
@@ -290,12 +292,30 @@ export function BookingProvider({ children }: { children: ReactNode }) {
   const [productPresentation, setProductPresentationState] = useState<
     Record<string, { name: string; description: string }>
   >({});
-  const [addonPreferences, setAddonPreferences] = useState<
+  const [rawAddonPreferences, setAddonPreferences] = useState<
     Record<string, AddonSchedulePreference>
   >({});
   const [selectedAddOnDisplayByProduct, setSelectedAddOnDisplayByProduct] =
     useState<Record<string, string>>({});
   const [cartId, setCartId] = useState<string>(loadCartId);
+  const [addOnCatalog, setAddOnCatalog] = useState<{ property: string; items: AddOnCmsItem[] } | null>(null);
+  const property = selectedRoom?.property;
+  useEffect(() => {
+    if (!property) return;
+    let active = true;
+    void api.addOns(property).then(items => {
+      if (active) setAddOnCatalog({ property, items });
+    });
+    return () => { active = false; };
+  }, [property, state.step]);
+  const addonPreferences = useMemo(() => {
+    const items = addOnCatalog && addOnCatalog.property === property ? addOnCatalog.items : [];
+    return Object.fromEntries(Object.entries(rawAddonPreferences).map(([id, preference]) => {
+      const card = items.find(item => item.id === id);
+      const policy = normalizeExtraQuantity({ enableQuantity: card?.enableQuantity ?? null, quantityCap: card?.quantityCap ?? null });
+      return [id, { ...preference, requestedUnits: clampRequestedUnits(policy, preference.requestedUnits), requestedUnitsCap: policy.cap }];
+    }));
+  }, [rawAddonPreferences, addOnCatalog, property]);
 
   const [hotel, setHotel] = useState<HotelConfig | null>(null);
   const [hotelLoading, setHotelLoading] = useState(true);
@@ -785,16 +805,14 @@ export function BookingProvider({ children }: { children: ReactNode }) {
         const preference = displayId ? addonPreferences[displayId] : undefined;
         // COW-158 request-only quantity: cart analytics record the guest's
         // request (booking_cart_extras.quantity), never a Mews booking count.
-        // Revalidate against the cap stored with the preference so restored
-        // carts or later cap changes cannot exceed the approved ceiling.
-        const requested = Math.max(1, Math.trunc(preference?.requestedUnits ?? 1));
-        const cap = Math.max(1, Math.trunc(preference?.requestedUnitsCap ?? requested));
+        // Preferences are derived from the current property catalog, not a saved ceiling.
+        const requested = preference?.requestedUnits ?? 1;
         return {
           id: p.id,
           name: p.name,
           price: p.price,
           currency: p.currency,
-          quantity: Math.min(requested, cap),
+          quantity: requested,
         };
       }),
       // Extra hors Mews : intérêt « transfert aéroport » (booléen) → n8n déclenche la relance.

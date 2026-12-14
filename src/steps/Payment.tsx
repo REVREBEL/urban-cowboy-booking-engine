@@ -85,17 +85,21 @@ export function Payment() {
       );
     });
 
-    const addOnInstructionLines = selectedProducts.flatMap((product) => {
-      const displayId = selectedAddOnDisplayByProduct[product.id];
-      const line = displayId
-        ? formatAddOnPreferenceNote(product.name, addonPreferences[displayId])
-        : null;
-      return line ? [line] : [];
-    });
-
-    const noteParts = composeReservationNotes(addOnInstructionLines, guest.notes);
-
     try {
+      const quantityLines: string[] = [];
+      const addOnInstructionLines = selectedProducts.flatMap((product) => {
+        const displayId = selectedAddOnDisplayByProduct[product.id];
+        const preference = displayId ? addonPreferences[displayId] : undefined;
+        if ((preference?.requestedUnits ?? 1) > 1) {
+          quantityLines.push(`${product.name}: quantity requested: ${preference?.requestedUnits} (extra units billed by the front desk)`);
+        }
+        const line = preference
+          ? formatAddOnPreferenceNote(product.name, { ...preference, requestedUnits: undefined })
+          : null;
+        return line ? [line] : [];
+      });
+
+      const noteParts = composeReservationNotes(addOnInstructionLines, guest.notes, undefined, quantityLines);
       const result = await api.createReservation({
         property: selectedRoom.property ?? undefined,
         customer: {

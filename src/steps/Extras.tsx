@@ -52,7 +52,9 @@ export function Extras({ photoMode = false }: { photoMode?: boolean } = {}) {
 
   useEffect(() => {
     let alive = true;
-    void api.addOns().then((items) => {
+    setCmsAddOns([]);
+    if (!selectedRoom?.property) return;
+    void api.addOns(selectedRoom.property).then((items) => {
       if (alive) setCmsAddOns(items);
     });
 
@@ -63,7 +65,7 @@ export function Extras({ photoMode = false }: { photoMode?: boolean } = {}) {
     return () => {
       alive = false;
     };
-  }, []);
+  }, [selectedRoom?.property]);
 
   const merchandisedProducts = useMemo(
     () => mergeAddOnMerchandising(products, cmsAddOns),
@@ -101,7 +103,7 @@ export function Extras({ photoMode = false }: { photoMode?: boolean } = {}) {
       (a, b) =>
         (a.sortOrder ?? Number.MAX_SAFE_INTEGER) - (b.sortOrder ?? Number.MAX_SAFE_INTEGER) ||
         a.name.localeCompare(b.name, "en", { sensitivity: "base" }) ||
-        a.id.localeCompare(b.id),
+        a.displayId.localeCompare(b.displayId),
     );
   }, [merchandisedProducts, selectedRoom, forcedReveillonIds]);
 

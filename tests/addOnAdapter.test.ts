@@ -476,3 +476,27 @@ test("webflow and shadow modes return Webflow content; shadow persists parity on
     db.close();
   }
 });
+
+test("guest property key resolves to the configured D1 location", async () => {
+  stubWebflow([webflowItem]);
+  const db = makeDb();
+  try {
+    seedMarker(db, 1);
+    seedContent(db, { id: "add-on-1", kind: "add_on", slug: "wf-extra", payload: addOnPayload() });
+    const response = await addOnsRead({
+      request: new Request("https://example.com/api/content/add-ons?property=hotel"),
+      env: { ...envFor("d1", d1(db)), WEBFLOW_LOCATION_ITEM_ID: LOCATION },
+      waitUntil: () => undefined,
+    });
+    assert.equal(response.headers.get("X-Content-Source"), "d1");
+    assert.equal(fetchCalls, 0);
+    const body = await response.json() as { addOns: Array<{ id: string }> };
+    assert.equal(body.addOns[0].id, "wf-extra");
+    const invalid = await addOnsRead({
+      request: new Request("https://example.com/api/content/add-ons?property=unknown"),
+      env: { ...envFor("d1", d1(db)), WEBFLOW_LOCATION_ITEM_ID: LOCATION },
+      waitUntil: () => undefined,
+    });
+    assert.deepEqual(await invalid.json(), { addOns: [] });
+  } finally { db.close(); }
+});

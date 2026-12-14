@@ -1,7 +1,7 @@
 /** COW-104 same-shaped D1 guest adapter for add-ons (/api/content/add-ons). */
 
 import type { AddOnCmsItem } from "../src/types/add-on-cms.ts";
-import type { Env } from "./mews/_lib.ts";
+import { propertyByKey, type Env } from "./mews/_lib.ts";
 import { dbForContent } from "./content-provider.ts";
 import {
   listEntityLinks,
@@ -30,7 +30,8 @@ const DISPLAY_FIELDS = [
 function scopeFor(request: Request, env: Env): TenantScope {
   return {
     tenantId: env.TENANT_ID?.trim() || "urban-cowboy",
-    locationId: new URL(request.url).searchParams.get("location") || undefined,
+    locationId: new URL(request.url).searchParams.get("location") ||
+      propertyByKey(env, new URL(request.url).searchParams.get("property"))?.locationCmsItemId || undefined,
   };
 }
 
@@ -197,11 +198,31 @@ export async function loadAddOnsFromD1(
       .map((link) => [link.contentItemId, link.extraId!] as const),
   );
 
-  // Build a set of extra IDs that ARE available at the requested location (or tenant-wide).
-  // listScopedAddOns already filters by scope, so extrasById only contains in-scope extras.
-  // Build a set of extra IDs that ARE available at the requested location (or tenant-wide).
-  // listScopedAddOns already filters by scope, so extrasById only contains in-scope extras.
-  const inScopeExtraIds = new Set(extras.map((extra) => extra.id));
+  // Resolve current, active registry images before using revision artwork.
+  const mediaByExtra = new Map<string, string>();
+  try {
+    const result = await db.prepare(`
+      SELECT e.id AS extra_id, COALESCE(v.squarespace_url, a.squarespace_url) AS url
+      FROM extras e
+      JOIN media_assets a ON a.tenant_id=e.tenant_id AND a.kind='image'
+      LEFT JOIN media_placements p ON p.tenant_id=e.tenant_id
+        AND p.target_table IN ('extras','add_ons') AND p.target_id=e.id AND p.media_asset_id=a.id
+      LEFT JOIN media_assets_metadata md ON md.tenant_id=a.tenant_id AND md.media_asset_id=a.id
+      LEFT JOIN media_versions v ON v.id=md.current_version_id AND v.media_asset_id=a.id
+      LEFT JOIN media_placement_flags f ON f.tenant_id=p.tenant_id AND f.placement_id=p.id
+      WHERE e.tenant_id=?1 AND (p.id IS NOT NULL OR a.id=e.icon_media_asset_id)
+        AND COALESCE(md.status,'active')='active' AND COALESCE(f.excluded,0)=0
+        AND (a.location_id IS NULL OR a.location_id=?2)
+      ORDER BY e.id, CASE WHEN p.id IS NULL THEN 1 ELSE 0 END, p.display_order, p.id, a.id
+    `).bind(scope.tenantId, scope.locationId ?? null).all();
+    for (const row of result.results ?? []) {
+      if (typeof row.extra_id !== "string" || typeof row.url !== "string" || mediaByExtra.has(row.extra_id)) continue;
+      try {
+        const url = new URL(row.url);
+        if (url.protocol === "https:" || url.protocol === "http:") mediaByExtra.set(row.extra_id, row.url);
+      } catch { /* invalid registry URL */ }
+    }
+  } catch { /* older content schema retains revision artwork */ }
 
   const enriched = items
     .map((contentItem, index) => {
@@ -211,7 +232,8 @@ export async function loadAddOnsFromD1(
         return item;
       }
       const extra = extrasById.get(extraId);
-      if (!extra) {
+      const assignedLocations = locationsByExtra.get(extraId) ?? [];
+      if (!extra || (scope.locationId && assignedLocations.length && !assignedLocations.includes(scope.locationId))) {
         return null;
       }
       return {
@@ -221,6 +243,7 @@ export async function loadAddOnsFromD1(
         shortDescription: item.shortDescription ?? extra.shortDescription,
         longDescription: item.longDescription ?? extra.description,
         // Structural fields come from the canonical row.
+        imageUrl: mediaByExtra.get(extra.id) ?? item.imageUrl,
         mewsProductId: extra.mewsProductId,
         sortOrder: extra.sortOrder,
         quantityCap: extra.quantityCap,
@@ -249,6 +272,10 @@ export function addOnsParity(webflow: AddOnCmsItem[], d1: AddOnCmsItem[]) {
 /** Guest-facing add-ons route with per-route flag, shadow parity and fallback. */
 export async function addOnsRead(ctx: Ctx): Promise<Response> {
   const source = routeContentSource(ctx.env, "addOns");
+  const property = new URL(ctx.request.url).searchParams.get("property");
+  if (source === "d1" && property && !scopeFor(ctx.request, ctx.env).locationId) {
+    return new Response(JSON.stringify({ addOns: [] }), { status: 200, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
+  }
 
   if (source === "webflow") return webflowAddOns({ env: ctx.env });
 

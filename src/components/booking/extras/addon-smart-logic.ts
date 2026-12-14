@@ -316,15 +316,21 @@ export function composeReservationNotes(
   addOnInstructionLines: readonly string[],
   guestNotes: string,
   limit: number = RESERVATION_NOTE_LIMIT,
+  mandatoryQuantityLines: readonly string[] = [],
 ): string {
   const isQuantity = (line: string) => line.includes("quantity requested");
   const ordered = [
     ...addOnInstructionLines.filter(isQuantity),
     ...addOnInstructionLines.filter((line) => !isQuantity(line)),
   ];
-  const addOnNotes = ordered.length
+  const mandatory = mandatoryQuantityLines.length
+    ? `Quantity requests:\n${mandatoryQuantityLines.map(line => `- ${line}`).join("\n")}`
+    : "";
+  if (mandatory.length > limit) throw new Error("Quantity requests exceed the reservation note limit.");
+  const optional = ordered.length
     ? `Add-on requests:\n${ordered.map((line) => `- ${line}`).join("\n")}`
     : "";
+  const addOnNotes = [mandatory, optional].filter(Boolean).join("\n\n");
   const trimmedGuestNotes = guestNotes.trim();
   const separator = addOnNotes && trimmedGuestNotes ? 2 : 0;
   const availableForGuest = Math.max(0, limit - addOnNotes.length - separator);

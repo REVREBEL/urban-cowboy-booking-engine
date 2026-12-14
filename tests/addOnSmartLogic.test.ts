@@ -158,3 +158,11 @@ test("reservation note composition keeps short notes intact and caps long ones",
   const long = composeReservationNotes([], "x".repeat(5000));
   assert.equal(long.length, RESERVATION_NOTE_LIMIT);
 });
+
+test("all mandatory quantity requests precede even oversized optional details", () => {
+  const mandatory = ["Wine: quantity requested: 3", "Flowers: quantity requested: 2"];
+  const note = composeReservationNotes(["customization: " + "x".repeat(4000)], "y".repeat(4000), 1000, mandatory);
+  assert.ok(note.length <= 1000);
+  for (const line of mandatory) assert.ok(note.includes(line));
+  assert.throws(() => composeReservationNotes([], "", 10, mandatory), /Quantity requests exceed/);
+});
