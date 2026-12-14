@@ -572,6 +572,33 @@ export function listScopedLocations(
 
 const publishedIdRowSchema = z.object({ id: z.string().min(1) });
 
+async function resolvePublicationTable(
+  db: D1Database,
+  preferred: "room_type_publications" | "location_publications",
+  fallback: "room_type_publication" | "location_publication",
+): Promise<string> {
+  try {
+    const stmtPref = db.prepare(
+      "SELECT name FROM sqlite_master WHERE type IN ('table', 'view') AND name = ?1",
+    ).bind(preferred);
+    const row = typeof (stmtPref as any).first === "function"
+      ? await (stmtPref as any).first()
+      : (await stmtPref.all())?.results?.[0];
+    if (row) return preferred;
+
+    const stmtFall = db.prepare(
+      "SELECT name FROM sqlite_master WHERE type IN ('table', 'view') AND name = ?1",
+    ).bind(fallback);
+    const fallbackRow = typeof (stmtFall as any).first === "function"
+      ? await (stmtFall as any).first()
+      : (await stmtFall.all())?.results?.[0];
+    if (fallbackRow) return fallback;
+  } catch {
+    // ignore
+  }
+  return preferred;
+}
+
 /**
  * IDs visible to guests. A row with no publication record keeps the historical
  * published behavior; an explicit draft/archived record excludes it. Both the
@@ -582,10 +609,18 @@ async function publishedEditorialIds(
   db: D1Database,
   scope: TenantScope,
   sourceTable: "room_types" | "locations",
-  publicationTable: "room_type_publication" | "location_publication",
+  publicationTable: "room_type_publication" | "location_publication" | "room_type_publications" | "location_publications",
   publicationIdColumn: "room_type_id" | "location_id",
   scopeColumn: "location_id" | "id",
 ): Promise<Set<string>> {
+  const preferred = publicationTable.endsWith("s")
+    ? (publicationTable as "room_type_publications" | "location_publications")
+    : (`${publicationTable}s` as "room_type_publications" | "location_publications");
+  const fallback = publicationTable.endsWith("s")
+    ? (publicationTable.slice(0, -1) as "room_type_publication" | "location_publication")
+    : (publicationTable as "room_type_publication" | "location_publication");
+  const actualTable = await resolvePublicationTable(db, preferred, fallback);
+
   const scoped = scope.locationId != null;
   const where = scoped
     ? `rt.tenant_id = ?1 AND rt.${scopeColumn} = ?2`
@@ -593,7 +628,7 @@ async function publishedEditorialIds(
   const rows = await allScoped(
     db,
     `SELECT rt.id AS id FROM ${sourceTable} rt
-       LEFT JOIN ${publicationTable} p
+       LEFT JOIN ${actualTable} p
          ON p.tenant_id = rt.tenant_id AND p.${publicationIdColumn} = rt.id
       WHERE ${where} AND (p.${publicationIdColumn} IS NULL OR p.status = 'published')`,
     scoped ? [scope.tenantId, scope.locationId] : [scope.tenantId],
@@ -604,13 +639,13 @@ async function publishedEditorialIds(
 
 export function publishedRoomTypeIds(db: D1Database, scope: TenantScope): Promise<Set<string>> {
   return publishedEditorialIds(
-    db, scope, "room_types", "room_type_publication", "room_type_id", "location_id",
+    db, scope, "room_types", "room_type_publications", "room_type_id", "location_id",
   );
 }
 
 export function publishedLocationIds(db: D1Database, scope: TenantScope): Promise<Set<string>> {
   return publishedEditorialIds(
-    db, scope, "locations", "location_publication", "location_id", "id",
+    db, scope, "locations", "location_publications", "location_id", "id",
   );
 }
 
@@ -632,14 +667,15 @@ export async function listPublishedLocations(
   return rows.filter((row) => ids.has(row.id));
 }
 
-export function listRoomTypePublications(
+export async function listRoomTypePublications(
   db: D1Database,
   scope: TenantScope,
 ): Promise<RoomTypePublicationContract[]> {
+  const actualTable = await resolvePublicationTable(db, "room_type_publications", "room_type_publication");
   return allScoped(
     db,
     `SELECT p.tenant_id, p.room_type_id, p.status, p.state_source, p.source_snapshot_date, p.updated_at
-       FROM room_type_publication p
+       FROM ${actualTable} p
        JOIN room_types rt ON rt.id = p.room_type_id AND rt.tenant_id = p.tenant_id
       WHERE p.tenant_id = ?1 AND (?2 IS NULL OR rt.location_id = ?2)`,
     [scope.tenantId, scope.locationId ?? null],
@@ -647,14 +683,15 @@ export function listRoomTypePublications(
   );
 }
 
-export function listLocationPublications(
+export async function listLocationPublications(
   db: D1Database,
   scope: TenantScope,
 ): Promise<LocationPublicationContract[]> {
+  const actualTable = await resolvePublicationTable(db, "location_publications", "location_publication");
   return allScoped(
     db,
     `SELECT p.tenant_id, p.location_id, p.status, p.state_source, p.source_snapshot_date, p.updated_at
-       FROM location_publication p
+       FROM ${actualTable} p
        JOIN locations l ON l.id = p.location_id AND l.tenant_id = p.tenant_id
       WHERE p.tenant_id = ?1 AND (?2 IS NULL OR p.location_id = ?2)`,
     [scope.tenantId, scope.locationId ?? null],
@@ -692,8 +729,9 @@ export async function setRoomTypePublication(
   status: EditorialStatus,
   sourceSnapshotDate: string | null = null,
 ): Promise<RoomTypePublicationContract> {
+  const actualTable = await resolvePublicationTable(db, "room_type_publications", "room_type_publication");
   await db.prepare(
-    `INSERT INTO room_type_publication
+    `INSERT INTO ${actualTable}
        (tenant_id, room_type_id, status, state_source, source_snapshot_date)
      VALUES (?1, ?2, ?3, 'editor', ?4)
      ON CONFLICT (tenant_id, room_type_id) DO UPDATE SET
@@ -715,8 +753,9 @@ export async function setLocationPublication(
   status: EditorialStatus,
   sourceSnapshotDate: string | null = null,
 ): Promise<LocationPublicationContract> {
+  const actualTable = await resolvePublicationTable(db, "location_publications", "location_publication");
   await db.prepare(
-    `INSERT INTO location_publication
+    `INSERT INTO ${actualTable}
        (tenant_id, location_id, status, state_source, source_snapshot_date)
      VALUES (?1, ?2, ?3, 'editor', ?4)
      ON CONFLICT (tenant_id, location_id) DO UPDATE SET

@@ -397,6 +397,7 @@ export function RoomsEditorPanel({ api }: RoomsEditorPanelProps) {
     try {
       await api.put(`/api/admin/rooms/${encodeURIComponent(selectedRoomId)}/photos`, {
         items: photosList.map((p, idx) => ({
+          id: p.placementId && !p.placementId.startsWith("temp-") ? p.placementId : (p.id && !p.id.startsWith("temp-") ? p.id : undefined),
           mediaAssetId: p.mediaAssetId,
           displayOrder: idx + 1,
           excluded: !!p.excluded,
@@ -561,7 +562,7 @@ export function RoomsEditorPanel({ api }: RoomsEditorPanelProps) {
     setReviewForm({
       reviewerName: rev.reviewerName || "",
       quote: rev.quote || "",
-      reviewSourceId: rev.reviewSourceId || "",
+      reviewSourceId: rev.reviewSourceId || rev.review_source || "",
       reviewDate: rev.reviewDate ? rev.reviewDate.slice(0, 10) : new Date().toISOString().slice(0, 10),
       status: rev.status || "published",
     });

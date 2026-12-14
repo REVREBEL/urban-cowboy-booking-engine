@@ -78,8 +78,15 @@ export async function getRoomLookups(
   const db = getDb(ctx.env);
   if (!db) return json({ error: "D1 not configured" }, 503, "no-store");
 
-  const locationId = requestedProperty(ctx.request);
+  let locationId = requestedProperty(ctx.request);
   if (locationId instanceof Response) return locationId;
+  if (!locationId) {
+    const url = new URL(ctx.request.url);
+    const prop = url.searchParams.get("property");
+    if (prop && prop !== "all") {
+      locationId = prop;
+    }
+  }
   if (!(authorization instanceof Response)) {
     const propertyDenial = await verifyLocationAuthorized(authorization, locationId, db);
     if (propertyDenial) return propertyDenial;
@@ -165,13 +172,23 @@ export async function getRoomLookups(
     .all();
   const matchInterests = miRes.results ?? [];
 
-  // Available Amenities
+  // Available Amenities (property-scoped if location requested)
   const amRes = await db
     .prepare(
-      `SELECT id, name, image_name, image_path, icon_id, is_global, active, auto_include_in_rooms
-       FROM amenities_features WHERE tenant_id = ?1 AND active = 1 ORDER BY sort_order, name`,
+      `SELECT a.id, a.name, a.image_name, a.image_path, a.icon_id, a.is_global, a.active, a.auto_include_in_rooms
+       FROM amenities_features a
+       WHERE a.tenant_id = ?1 AND a.active = 1
+       ${
+         locationId && locationId !== "all"
+           ? `AND (a.is_global = 1 OR EXISTS (
+                SELECT 1 FROM amenity_feature_locations f
+                WHERE f.tenant_id = a.tenant_id AND f.amenity_feature_id = a.id AND f.location_id = ?2 AND f.enabled = 1
+              ))`
+           : ""
+       }
+       ORDER BY a.sort_order, a.name`,
     )
-    .bind(scope)
+    .bind(...(locationId && locationId !== "all" ? [scope, locationId] : [scope]))
     .all();
   const amenities = amRes.results ?? [];
 
@@ -216,8 +233,15 @@ export async function listAdminRooms(
   const db = getDb(ctx.env);
   if (!db) return json({ error: "D1 not configured" }, 503, "no-store");
 
-  const locationId = requestedProperty(ctx.request);
+  let locationId = requestedProperty(ctx.request);
   if (locationId instanceof Response) return locationId;
+  if (!locationId) {
+    const url = new URL(ctx.request.url);
+    const prop = url.searchParams.get("property");
+    if (prop && prop !== "all") {
+      locationId = prop;
+    }
+  }
   if (!(authorization instanceof Response)) {
     const propertyDenial = await verifyLocationAuthorized(authorization, locationId, db);
     if (propertyDenial) return propertyDenial;
@@ -461,7 +485,7 @@ export async function getAdminRoomDetail(
          COALESCE(p.caption_override, md.caption) AS caption,
          COALESCE(p.description_override, md.description) AS description,
          COALESCE(pf.excluded, 0) AS excluded,
-         v.squarespace_url,
+         COALESCE(v.squarespace_url, a.squarespace_url) AS squarespace_url,
          vf.cloudinary_public_id,
          vf.cloudinary_version,
          COALESCE(a.original_filename, a.id) AS filename
@@ -472,6 +496,7 @@ export async function getAdminRoomDetail(
        LEFT JOIN media_versions v ON v.id = md.current_version_id
        LEFT JOIN media_version_files vf ON vf.tenant_id = a.tenant_id AND vf.version_id = v.id
        WHERE p.tenant_id = ?1 AND p.target_table = 'room_types' AND p.target_id = ?2
+         AND p.placement_type IN ('room_gallery', 'gallery')
        ORDER BY p.display_order, p.id`,
     )
     .bind(scope, roomId)
@@ -586,21 +611,34 @@ export async function getAdminRoomDetail(
     .first()) as any;
 
   // Map items with friendly properties
-  const mappedPhotos = (photos as any[]).map((p) => ({
-    ...p,
-    mediaAssetId: p.media_asset_id,
-    displayOrder: p.display_order,
-    excluded: p.excluded ?? 0,
-  }));
+  const mappedPhotos = (photos as any[]).map((p) => {
+    const sourceUrl =
+      p.squarespace_url ||
+      (p.cloudinary_public_id ? `https://res.cloudinary.com/urban-cowboy/image/upload/${p.cloudinary_public_id}` : null) ||
+      null;
+    return {
+      ...p,
+      placementId: p.id,
+      mediaAssetId: p.media_asset_id,
+      displayOrder: p.display_order,
+      altText: p.alt_text ?? "",
+      caption: p.caption ?? "",
+      description: p.description ?? "",
+      sourceUrl,
+      excluded: p.excluded ?? 0,
+    };
+  });
 
   const mappedAmenities = (amenities as any[]).map((a) => ({
     ...a,
+    id: a.amenity_id,
     amenityId: a.amenity_id,
     displayOrder: a.display_order,
   }));
 
   const mappedPolicies = (policies as any[]).map((p) => ({
     ...p,
+    id: p.policy_id,
     policyId: p.policy_id,
     displayOrder: p.display_order,
   }));
@@ -608,6 +646,7 @@ export async function getAdminRoomDetail(
   const mappedReviews = (reviews as any[]).map((r) => ({
     ...r,
     reviewerName: r.reviewer_name_or_handle,
+    reviewSourceId: r.review_source,
     reviewSourceName: r.review_source_name,
     quote: r.review,
     reviewDate: r.review_date,
@@ -1389,6 +1428,8 @@ export async function updateAdminRoomMatching(
     return json({ error: "invalid_json_body" }, 400);
   }
 
+  const statements: any[] = [];
+
   // 1. Profile upsert
   if (body.profile) {
     const rawDog = body.profile.dog_policy !== undefined ? body.profile.dog_policy : body.profile.dogPolicy;
@@ -1401,27 +1442,29 @@ export async function updateAdminRoomMatching(
     const rawDesc = body.profile.card_description !== undefined ? body.profile.card_description : body.profile.description;
     const desc = rawDesc ? String(rawDesc).trim() : null;
 
-    await db
-      .prepare(
-        `INSERT INTO room_match_profiles(tenant_id, room_type_id, profile_key, card_tagline, card_description, dog_policy, age_policy)
-         VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7)
-         ON CONFLICT(tenant_id, room_type_id) DO UPDATE SET
-           card_tagline = ?4,
-           card_description = ?5,
-           dog_policy = ?6,
-           age_policy = ?7`,
-      )
-      .bind(scope, roomId, profileKey, tagline, desc, dogPolicy, agePolicy)
-      .run();
+    statements.push(
+      db
+        .prepare(
+          `INSERT INTO room_match_profiles(tenant_id, room_type_id, profile_key, card_tagline, card_description, dog_policy, age_policy)
+           VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7)
+           ON CONFLICT(tenant_id, room_type_id) DO UPDATE SET
+             card_tagline = ?4,
+             card_description = ?5,
+             dog_policy = ?6,
+             age_policy = ?7`,
+        )
+        .bind(scope, roomId, profileKey, tagline, desc, dogPolicy, agePolicy),
+    );
   } else {
     // Ensure profile row exists if we're setting scores/features
-    await db
-      .prepare(
-        `INSERT OR IGNORE INTO room_match_profiles(tenant_id, room_type_id, profile_key, dog_policy, age_policy)
-         VALUES(?1, ?2, ?3, 'unknown', 'none')`,
-      )
-      .bind(scope, roomId, `match-${roomId}`)
-      .run();
+    statements.push(
+      db
+        .prepare(
+          `INSERT OR IGNORE INTO room_match_profiles(tenant_id, room_type_id, profile_key, dog_policy, age_policy)
+           VALUES(?1, ?2, ?3, 'unknown', 'none')`,
+        )
+        .bind(scope, roomId, `match-${roomId}`),
+    );
   }
 
   // 2. Party scores (support array or object map)
@@ -1430,27 +1473,29 @@ export async function updateAdminRoomMatching(
     for (const ps of rawPartyScores) {
       if (!PARTY_TYPES.includes(ps.party_type)) continue;
       const score = Math.max(0, Math.min(5, Number(ps.score) || 0));
-      await db
-        .prepare(
-          `INSERT INTO room_match_party_scores(tenant_id, room_type_id, party_type, score)
-           VALUES(?1, ?2, ?3, ?4)
-           ON CONFLICT(tenant_id, room_type_id, party_type) DO UPDATE SET score = ?4`,
-        )
-        .bind(scope, roomId, ps.party_type, score)
-        .run();
-    }
-  } else if (rawPartyScores && typeof rawPartyScores === "object") {
-    for (const partyType of PARTY_TYPES) {
-      if (rawPartyScores[partyType] !== undefined) {
-        const score = Math.max(0, Math.min(5, Number(rawPartyScores[partyType]) || 0));
-        await db
+      statements.push(
+        db
           .prepare(
             `INSERT INTO room_match_party_scores(tenant_id, room_type_id, party_type, score)
              VALUES(?1, ?2, ?3, ?4)
              ON CONFLICT(tenant_id, room_type_id, party_type) DO UPDATE SET score = ?4`,
           )
-          .bind(scope, roomId, partyType, score)
-          .run();
+          .bind(scope, roomId, ps.party_type, score),
+      );
+    }
+  } else if (rawPartyScores && typeof rawPartyScores === "object") {
+    for (const partyType of PARTY_TYPES) {
+      if (rawPartyScores[partyType] !== undefined) {
+        const score = Math.max(0, Math.min(5, Number(rawPartyScores[partyType]) || 0));
+        statements.push(
+          db
+            .prepare(
+              `INSERT INTO room_match_party_scores(tenant_id, room_type_id, party_type, score)
+               VALUES(?1, ?2, ?3, ?4)
+               ON CONFLICT(tenant_id, room_type_id, party_type) DO UPDATE SET score = ?4`,
+            )
+            .bind(scope, roomId, partyType, score),
+        );
       }
     }
   }
@@ -1470,18 +1515,19 @@ export async function updateAdminRoomMatching(
 
       const score = is.score != null ? Math.max(0, Math.min(5, Number(is.score))) : null;
       const priority = is.priority != null ? Math.max(0, Number(is.priority)) : null;
-      const matchReason = is.match_reason !== undefined ? is.match_reason : is.matchReason;
+      const matchReason = is.match_reason !== undefined ? is.match_reason : (is.matchReason !== undefined ? is.matchReason : is.reason);
       const reason = matchReason ? String(matchReason).trim() : null;
 
-      await db
-        .prepare(
-          `INSERT INTO room_match_interest_scores(tenant_id, room_type_id, interest_id, score, priority, match_reason)
-           VALUES(?1, ?2, ?3, ?4, ?5, ?6)
-           ON CONFLICT(tenant_id, room_type_id, interest_id) DO UPDATE SET
-             score = ?4, priority = ?5, match_reason = ?6`,
-        )
-        .bind(scope, roomId, interestId, score, priority, reason)
-        .run();
+      statements.push(
+        db
+          .prepare(
+            `INSERT INTO room_match_interest_scores(tenant_id, room_type_id, interest_id, score, priority, match_reason)
+             VALUES(?1, ?2, ?3, ?4, ?5, ?6)
+             ON CONFLICT(tenant_id, room_type_id, interest_id) DO UPDATE SET
+               score = ?4, priority = ?5, match_reason = ?6`,
+          )
+          .bind(scope, roomId, interestId, score, priority, reason),
+      );
     }
   }
 
@@ -1490,16 +1536,21 @@ export async function updateAdminRoomMatching(
     for (const key of MATCH_FEATURE_KEYS) {
       if (body.features[key] !== undefined) {
         const verified = body.features[key] ? 1 : 0;
-        await db
-          .prepare(
-            `INSERT INTO room_match_features(tenant_id, room_type_id, feature_key, verified)
-             VALUES(?1, ?2, ?3, ?4)
-             ON CONFLICT(tenant_id, room_type_id, feature_key) DO UPDATE SET verified = ?4`,
-          )
-          .bind(scope, roomId, key, verified)
-          .run();
+        statements.push(
+          db
+            .prepare(
+              `INSERT INTO room_match_features(tenant_id, room_type_id, feature_key, verified)
+               VALUES(?1, ?2, ?3, ?4)
+               ON CONFLICT(tenant_id, room_type_id, feature_key) DO UPDATE SET verified = ?4`,
+            )
+            .bind(scope, roomId, key, verified),
+        );
       }
     }
+  }
+
+  if (statements.length > 0) {
+    await db.batch(statements);
   }
 
   return json({ success: true }, 200);
@@ -1705,17 +1756,19 @@ export async function deleteAdminRoomComponent(
 
   // Ensure parent room belongs to this roomId (room_type_id)
   const parentUnit = (await db
-    .prepare("SELECT id FROM rooms WHERE tenant_id = ?1 AND room_type_id = ?2 AND id = ?3")
+    .prepare("SELECT id, location_id FROM rooms WHERE tenant_id = ?1 AND room_type_id = ?2 AND id = ?3")
     .bind(scope, roomId, parentRoomId)
-    .first()) as { id: string } | null;
+    .first()) as { id: string; location_id: string } | null;
 
   if (!parentUnit) {
     return json({ error: "parent_unit_not_found", message: "Parent unit does not belong to this room type." }, 404);
   }
 
   const existingLink = (await db
-    .prepare("SELECT 1 FROM room_components WHERE tenant_id = ?1 AND room_id = ?2 AND component_room_id = ?3")
-    .bind(scope, parentRoomId, componentRoomId)
+    .prepare(
+      "SELECT 1 FROM room_components WHERE tenant_id = ?1 AND location_id = ?2 AND room_id = ?3 AND component_room_id = ?4",
+    )
+    .bind(scope, parentUnit.location_id, parentRoomId, componentRoomId)
     .first()) as any;
 
   if (!existingLink) {
@@ -1724,9 +1777,9 @@ export async function deleteAdminRoomComponent(
 
   await db
     .prepare(
-      "DELETE FROM room_components WHERE tenant_id = ?1 AND room_id = ?2 AND component_room_id = ?3",
+      "DELETE FROM room_components WHERE tenant_id = ?1 AND location_id = ?2 AND room_id = ?3 AND component_room_id = ?4",
     )
-    .bind(scope, parentRoomId, componentRoomId)
+    .bind(scope, parentUnit.location_id, parentRoomId, componentRoomId)
     .run();
 
   return json({ success: true }, 200);
@@ -1773,12 +1826,12 @@ export async function updateAdminRoomPhotos(
       : [];
 
   const items = rawItems.map((item: any) => ({
-    id: item.id,
+    id: item.id || item.placementId || item.placement_id || null,
     media_asset_id: item.media_asset_id || item.mediaAssetId,
     display_order: item.display_order ?? item.displayOrder,
-    alt_text_override: item.alt_text_override ?? item.altText,
-    caption_override: item.caption_override ?? item.caption,
-    description_override: item.description_override ?? item.description,
+    alt_text_override: item.alt_text_override !== undefined ? item.alt_text_override : (item.altText !== undefined ? item.altText : null),
+    caption_override: item.caption_override !== undefined ? item.caption_override : (item.caption !== undefined ? item.caption : null),
+    description_override: item.description_override !== undefined ? item.description_override : (item.description !== undefined ? item.description : null),
     excluded: item.excluded,
   }));
 
@@ -1804,21 +1857,30 @@ export async function updateAdminRoomPhotos(
     }
   }
 
-  const statements: any[] = [
-    // Delete existing flags and gallery placements for room
-    db
-      .prepare(
-        `DELETE FROM media_placement_flags WHERE tenant_id = ?1 AND placement_id IN (
-           SELECT id FROM media_placements WHERE tenant_id = ?1 AND target_table = 'room_types' AND target_id = ?2 AND placement_type IN ('room_gallery', 'gallery')
-         )`,
-      )
-      .bind(scope, roomId),
-    db
-      .prepare(
-        `DELETE FROM media_placements WHERE tenant_id = ?1 AND target_table = 'room_types' AND target_id = ?2 AND placement_type IN ('room_gallery', 'gallery')`,
-      )
-      .bind(scope, roomId),
-  ];
+  // Fetch existing placements to preserve existing placement IDs and determine which ones are removed
+  const existingPlacementsRes = await db
+    .prepare(
+      `SELECT id FROM media_placements WHERE tenant_id = ?1 AND target_table = 'room_types' AND target_id = ?2 AND placement_type IN ('room_gallery', 'gallery')`,
+    )
+    .bind(scope, roomId)
+    .all();
+  const existingPlacements = (existingPlacementsRes.results ?? []) as Array<{ id: string }>;
+  const incomingIds = new Set(items.map((it: any) => it.id).filter(Boolean));
+  const removedPlacementIds = existingPlacements.map((p) => p.id).filter((id) => !incomingIds.has(id));
+
+  const statements: any[] = [];
+
+  // Remove placements and flags that are no longer in the gallery list
+  for (const removedId of removedPlacementIds) {
+    statements.push(
+      db
+        .prepare("DELETE FROM media_placement_flags WHERE tenant_id = ?1 AND placement_id = ?2")
+        .bind(scope, removedId),
+      db
+        .prepare("DELETE FROM media_placements WHERE tenant_id = ?1 AND id = ?2")
+        .bind(scope, removedId),
+    );
+  }
 
   let order = 0;
   for (const item of items) {
@@ -1835,7 +1897,15 @@ export async function updateAdminRoomPhotos(
           `INSERT INTO media_placements(
              id, tenant_id, media_asset_id, target_table, target_id, placement_type,
              alt_text_override, caption_override, description_override, display_order, created_at, updated_at
-           ) VALUES(?1, ?2, ?3, 'room_types', ?4, 'room_gallery', ?5, ?6, ?7, ?8, datetime('now'), datetime('now'))`,
+           ) VALUES(?1, ?2, ?3, 'room_types', ?4, 'room_gallery', ?5, ?6, ?7, ?8, datetime('now'), datetime('now'))
+           ON CONFLICT(id) DO UPDATE SET
+             media_asset_id = excluded.media_asset_id,
+             placement_type = 'room_gallery',
+             alt_text_override = excluded.alt_text_override,
+             caption_override = excluded.caption_override,
+             description_override = excluded.description_override,
+             display_order = excluded.display_order,
+             updated_at = datetime('now')`,
         )
         .bind(id, scope, item.media_asset_id, roomId, alt, caption, desc, displayOrder),
     );
@@ -1855,7 +1925,9 @@ export async function updateAdminRoomPhotos(
     order++;
   }
 
-  await db.batch(statements);
+  if (statements.length > 0) {
+    await db.batch(statements);
+  }
 
   return json({ success: true, count: items.length }, 200);
 }

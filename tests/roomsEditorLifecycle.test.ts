@@ -36,6 +36,11 @@ import {
   type RoomsAdminCtx,
   type RoomsAdminAuthorize,
 } from "../worker/rooms-admin.ts";
+import {
+  publishedRoomTypeIds,
+  listPublishedRoomTypes,
+  setRoomTypePublication,
+} from "../worker/d1.ts";
 import type { Principal } from "../worker/auth.ts";
 
 const root = new URL("../", import.meta.url);
@@ -333,8 +338,11 @@ async function executeHandler(
   return json;
 }
 
-function getRoomLookups(testCtx: TestContext) {
-  return executeHandler(testCtx, rawGetRoomLookups, [], undefined, "https://dashboard.example.test/api/admin/room-lookups", "GET");
+function getRoomLookups(testCtx: TestContext, queryParams?: string) {
+  const url = queryParams
+    ? `https://dashboard.example.test/api/admin/room-lookups?${queryParams}`
+    : "https://dashboard.example.test/api/admin/room-lookups";
+  return executeHandler(testCtx, rawGetRoomLookups, [], undefined, url, "GET");
 }
 
 function listAdminRooms(testCtx: TestContext) {
@@ -495,6 +503,8 @@ test("COW-152: getAdminRoomDetail returns full 6-tab metadata", async () => {
   assert.equal(detail.photos.length, 2);
   assert.equal(detail.photos[0].mediaAssetId, "media-ph-1");
   assert.equal(detail.photos[0].displayOrder, 1);
+  assert.equal(detail.photos[0].placementId, "place-ph-1");
+  assert.equal(detail.photos[0].altText, "Living Room View");
 
   // Tab 3: Amenities
   assert.equal(detail.amenities.length, 2);
@@ -508,6 +518,7 @@ test("COW-152: getAdminRoomDetail returns full 6-tab metadata", async () => {
   assert.equal(detail.reviews.length, 1);
   assert.equal(detail.reviews[0].reviewerName, "Jane Doe");
   assert.equal(detail.reviews[0].reviewSourceName, "Condé Nast Traveler");
+  assert.equal(detail.reviews[0].reviewSourceId, "rs-cnt");
 
   // Tab 6: Matching
   assert.equal(detail.matching.profile.tagline, "The ultimate urban sanctuary");
@@ -944,4 +955,252 @@ test("COW-152: interest scores clamped between 0 and 5", async () => {
   const nature = detail.matching.interestScores.find((i: any) => i.interest_id === "mi-nature" || i.interestId === "mi-nature");
   assert.equal(music.score, 5, "Score > 5 must clamp to 5");
   assert.equal(nature.score, 0, "Score < 0 must clamp to 0");
+});
+
+test("COW-152: component deletion is location-scoped and prevents cross-property deletion", async () => {
+  const db = makeDb();
+  // Insert identical unit IDs across two locations: LOC_NASHVILLE and LOC_CATSKILLS
+  // 1. Room in Catskills
+  db.exec(`
+    INSERT INTO room_types (
+      id, tenant_id, location_id, mews_room_category_id, name, full_name, short_name, name_split_2,
+      slug, sort_order, active, square_feet, building_id, short_description, long_description, benefit_statement
+    ) VALUES (
+      'room-catskills-suite', '${TENANT}', '${LOC_CATSKILLS}', 'mews-cat-cs',
+      'The Lodge Suite', 'The Catskills Lodge Suite', 'Lodge Suite', 'at Urban Cowboy Catskills',
+      'the-lodge-suite', 1, 1, '800', 'b-lodge',
+      'Mountain lodge suite.', 'Cozy wood-paneled room.', 'Serene wilderness.'
+    );
+
+    -- Identical room unit IDs across nashville and catskills: unit-shared-parent and unit-shared-child
+    INSERT INTO rooms (tenant_id, location_id, id, room_type_id, name, inventory_kind, mews_resource_id) VALUES
+      ('${TENANT}', '${LOC_NASHVILLE}', 'unit-shared-parent', 'room-penthouse', 'Shared 1', 'component-room', 'mews-sh-1-n'),
+      ('${TENANT}', '${LOC_NASHVILLE}', 'unit-shared-child', 'room-penthouse', 'Shared Child 1', 'physical-room', 'mews-sh-c1-n'),
+      ('${TENANT}', '${LOC_CATSKILLS}', 'unit-shared-parent', 'room-catskills-suite', 'Shared 1', 'component-room', 'mews-sh-1-c'),
+      ('${TENANT}', '${LOC_CATSKILLS}', 'unit-shared-child', 'room-catskills-suite', 'Shared Child 1', 'physical-room', 'mews-sh-c1-c');
+
+    -- Insert components for both properties
+    INSERT INTO room_components (tenant_id, location_id, room_id, component_room_id) VALUES
+      ('${TENANT}', '${LOC_NASHVILLE}', 'unit-shared-parent', 'unit-shared-child'),
+      ('${TENANT}', '${LOC_CATSKILLS}', 'unit-shared-parent', 'unit-shared-child');
+  `);
+
+  const ctxNashville = makeCtx(db, { authorizedPropertyId: LOC_NASHVILLE });
+
+  // Delete component for Nashville room
+  await deleteAdminRoomComponent(ctxNashville, "room-penthouse", "unit-shared-parent", "unit-shared-child");
+
+  // Verify Nashville component row is gone
+  const nashvilleRow = db.prepare(
+    "SELECT * FROM room_components WHERE tenant_id = ? AND location_id = ? AND room_id = ? AND component_room_id = ?"
+  ).get(TENANT, LOC_NASHVILLE, "unit-shared-parent", "unit-shared-child");
+  assert.equal(nashvilleRow, undefined, "Nashville component must be deleted");
+
+  // Verify Catskills component row is STILL INTACT
+  const catskillsRow = db.prepare(
+    "SELECT * FROM room_components WHERE tenant_id = ? AND location_id = ? AND room_id = ? AND component_room_id = ?"
+  ).get(TENANT, LOC_CATSKILLS, "unit-shared-parent", "unit-shared-child");
+  assert.ok(catskillsRow, "Catskills component with identical ID must NOT be deleted");
+});
+
+test("COW-152: saving room photos preserves placement IDs and maintains hotspot mappings integrity", async () => {
+  const db = makeDb();
+  const ctx = makeCtx(db, { method: "PUT" });
+
+  // place-ph-1 already exists in makeDb()
+  // Add a media_version and a photo hotspot mapping attached to place-ph-1
+  db.exec(`
+    INSERT INTO media_versions
+      (id, media_asset_id, version, squarespace_asset_id, squarespace_url, width, height)
+    VALUES
+      ('v-ph-1', 'media-ph-1', 1, 'sq-ph-1', 'https://images.squarespace-cdn.com/content/v1/living.jpg', 1920, 1080);
+
+    INSERT INTO photo_hotspot_mappings
+      (id, tenant_id, media_asset_id, placement_id, target_table, target_id, amenity_id,
+       source_x, source_y, source_version_id, source_width, source_height, exif_orientation,
+       display_order, status, review_state, created_at, updated_at)
+    VALUES
+      ('pin-tub-hotspot', '${TENANT}', 'media-ph-1', 'place-ph-1', 'room_types', 'room-penthouse', 'amen-tub',
+       0.45, 0.60, 'v-ph-1', 1920, 1080, 1, 1, 'published', 'approved', datetime('now'), datetime('now'));
+  `);
+
+  // Update room photos providing the existing placement ID (as the UI does)
+  await updateAdminRoomPhotos(ctx, "room-penthouse", {
+    items: [
+      {
+        id: "place-ph-1",
+        placementId: "place-ph-1",
+        mediaAssetId: "media-ph-1",
+        displayOrder: 1,
+        caption: "Updated Living Room with Hotspot",
+        altText: "Updated Alt Text",
+        excluded: false,
+      },
+    ],
+  });
+
+  // Verify media_placements record preserved the exact same ID
+  const placement = db.prepare("SELECT * FROM media_placements WHERE id = ?").get("place-ph-1") as any;
+  assert.ok(placement, "Placement ID must be preserved");
+  assert.equal(placement.caption_override, "Updated Living Room with Hotspot");
+  assert.equal(placement.alt_text_override, "Updated Alt Text");
+
+  // Verify hotspot join query still succeeds and pin is NOT orphaned
+  const hotspotWithPlacement = db.prepare(`
+    SELECT m.id, m.placement_id, p.target_id, p.caption_override
+      FROM photo_hotspot_mappings m
+      JOIN media_placements p ON p.id = m.placement_id
+     WHERE m.id = 'pin-tub-hotspot'
+  `).get() as any;
+  assert.ok(hotspotWithPlacement, "Hotspot mapping must still join cleanly with preserved placement");
+  assert.equal(hotspotWithPlacement.placement_id, "place-ph-1");
+  assert.equal(hotspotWithPlacement.target_id, "room-penthouse");
+});
+
+test("COW-152: publication state transitions align public reader and admin writer across published, draft, archived", async () => {
+  const db = makeDb();
+  const d1Client = d1(db);
+  const scope = { tenantId: TENANT, locationId: LOC_NASHVILLE };
+
+  // 1. Initial state: room-penthouse is published
+  let publishedIds = await publishedRoomTypeIds(d1Client, scope);
+  assert.ok(publishedIds.has("room-penthouse"), "Published room must be in publishedRoomTypeIds");
+  let publishedRooms = await listPublishedRoomTypes(d1Client, scope);
+  assert.ok(publishedRooms.some((r) => r.id === "room-penthouse"), "Published room must be returned by listPublishedRoomTypes");
+
+  // 2. Set to draft
+  await setRoomTypePublication(d1Client, scope, "room-penthouse", "draft");
+  publishedIds = await publishedRoomTypeIds(d1Client, scope);
+  assert.ok(!publishedIds.has("room-penthouse"), "Draft room must NOT be in publishedRoomTypeIds");
+  publishedRooms = await listPublishedRoomTypes(d1Client, scope);
+  assert.ok(!publishedRooms.some((r) => r.id === "room-penthouse"), "Draft room must NOT be returned by listPublishedRoomTypes");
+
+  // 3. Set to archived
+  await setRoomTypePublication(d1Client, scope, "room-penthouse", "archived");
+  publishedIds = await publishedRoomTypeIds(d1Client, scope);
+  assert.ok(!publishedIds.has("room-penthouse"), "Archived room must NOT be in publishedRoomTypeIds");
+
+  // 4. Set back to published
+  await setRoomTypePublication(d1Client, scope, "room-penthouse", "published");
+  publishedIds = await publishedRoomTypeIds(d1Client, scope);
+  assert.ok(publishedIds.has("room-penthouse"), "Re-published room must be in publishedRoomTypeIds");
+});
+
+test("COW-152: gallery photos filter out non-gallery placements and populate DTO sourceUrl, altText, and placementId", async () => {
+  const db = makeDb();
+  const ctx = makeCtx(db);
+
+  // Insert a non-gallery placement (banner) and populate squarespace_url on media-ph-1
+  db.exec(`
+    UPDATE media_assets SET squarespace_url = 'https://images.squarespace-cdn.com/content/v1/living.jpg' WHERE id = 'media-ph-1';
+
+    INSERT INTO media_placements (id, tenant_id, media_asset_id, target_table, target_id, placement_type, display_order)
+    VALUES ('place-ph-banner', '${TENANT}', 'media-ph-1', 'room_types', 'room-penthouse', 'room_banner', 99);
+  `);
+
+  const detail = await getAdminRoomDetail(ctx, "room-penthouse");
+  // Banner must be excluded from photos
+  assert.ok(!detail.photos.some((p: any) => p.placement_type === "room_banner" || p.placementType === "room_banner" || p.placementId === "place-ph-banner"));
+
+  // Check gallery photo DTO mapping
+  const photo = detail.photos.find((p: any) => p.placementId === "place-ph-1");
+  assert.ok(photo);
+  assert.equal(photo.placementId, "place-ph-1");
+  assert.equal(photo.sourceUrl, "https://images.squarespace-cdn.com/content/v1/living.jpg");
+  assert.equal(photo.altText, "Living Room View");
+});
+
+test("COW-152: reviews DTO includes reviewSourceId and UI mapping preserves source association", async () => {
+  const db = makeDb();
+  const ctx = makeCtx(db);
+
+  const detail = await getAdminRoomDetail(ctx, "room-penthouse");
+  assert.equal(detail.reviews.length, 1);
+  const rev = detail.reviews[0];
+  assert.equal(rev.reviewSourceId, "rs-cnt", "reviewSourceId must be mapped in review DTO");
+  assert.equal(rev.review_source, "rs-cnt", "review_source must also be preserved for backward compatibility");
+});
+
+test("COW-152: updateAdminRoomMatching accepts reason field and updates matching profile atomically", async () => {
+  const db = makeDb();
+  const ctx = makeCtx(db, { method: "PUT" });
+
+  await updateAdminRoomMatching(ctx, "room-penthouse", {
+    profile: {
+      tagline: "Updated Tagline",
+      description: "Updated Description",
+    },
+    partyScores: { partner: 4 },
+    interest_scores: [
+      { interest_id: "mi-music", score: 4, reason: "Steps away from historic music row" },
+    ],
+  });
+
+  const detail = await getAdminRoomDetail(ctx, "room-penthouse");
+  assert.equal(detail.matching.profile.tagline, "Updated Tagline");
+  const music = detail.matching.interestScores.find((i: any) => i.interest_id === "mi-music" || i.interestId === "mi-music");
+  assert.ok(music);
+  assert.equal(music.match_reason, "Steps away from historic music row");
+});
+
+test("COW-152: getRoomLookups scopes amenities by location availability when locationId is provided", async () => {
+  const db = makeDb();
+  const ctx = makeCtx(db);
+
+  // Insert a location-specific amenity for Catskills (is_global = 0)
+  db.exec(`
+    INSERT INTO amenities_features (id, tenant_id, name, slug, image_name, is_global, active, sort_order)
+    VALUES ('amen-catskills-sauna', '${TENANT}', 'Nordic Barrel Sauna', 'barrel-sauna', 'sauna', 0, 1, 10);
+
+    INSERT INTO amenity_feature_locations (tenant_id, location_id, amenity_feature_id, enabled)
+    VALUES ('${TENANT}', '${LOC_CATSKILLS}', 'amen-catskills-sauna', 1);
+  `);
+
+  // Request lookups for Nashville: should NOT include Catskills sauna
+  const nashvilleLookups = await getRoomLookups(ctx, `property=${LOC_NASHVILLE}`);
+  assert.ok(
+    !nashvilleLookups.amenities.some((a: any) => a.id === "amen-catskills-sauna"),
+    "Nashville lookups must not include Catskills-specific sauna",
+  );
+  assert.ok(
+    nashvilleLookups.amenities.some((a: any) => a.id === "amen-tub"),
+    "Nashville lookups must include global amenities",
+  );
+
+  // Request lookups for Catskills: SHOULD include Catskills sauna
+  const catskillsLookups = await getRoomLookups(ctx, `property=${LOC_CATSKILLS}`);
+  assert.ok(
+    catskillsLookups.amenities.some((a: any) => a.id === "amen-catskills-sauna"),
+    "Catskills lookups must include Catskills-specific sauna",
+  );
+});
+
+test("COW-152: mid-batch failure on invalid amenity scope rolls back transaction without deleting existing assignments", async () => {
+  const db = makeDb();
+  const ctx = makeCtx(db, { method: "PUT" });
+
+  // Add a non-global amenity enabled only for Catskills
+  db.exec(`
+    INSERT INTO amenities_features (id, tenant_id, name, slug, image_name, is_global, active, sort_order)
+    VALUES ('amen-catskills-only', '${TENANT}', 'Catskills Cedar Hot Tub', 'catskills-hot-tub', 'tub', 0, 1, 10);
+
+    INSERT INTO amenity_feature_locations (tenant_id, location_id, amenity_feature_id, enabled)
+    VALUES ('${TENANT}', '${LOC_CATSKILLS}', 'amen-catskills-only', 1);
+  `);
+
+  // Room penthouse belongs to Nashville. Attempting to assign amen-catskills-only will violate
+  // the database trigger 'room_amenity_scope_insert' during the batch insert.
+  await assert.rejects(async () => {
+    await updateAdminRoomAmenities(ctx, "room-penthouse", {
+      items: [
+        { amenityId: "amen-catskills-only", displayOrder: 1 },
+      ],
+    });
+  }, (err: any) => err.message.includes("amenity_not_available_for_room"));
+
+  // Verify that the batch rollback ensured the previous amenities survived
+  const detail = await getAdminRoomDetail(ctx, "room-penthouse");
+  assert.equal(detail.amenities.length, 2, "Original amenities must survive mid-batch rollback");
+  assert.ok(detail.amenities.some((a: any) => a.id === "amen-tub"));
+  assert.ok(detail.amenities.some((a: any) => a.id === "amen-fire"));
 });
