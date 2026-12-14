@@ -264,6 +264,12 @@ test("missing seed records are reported per Room Type and signal", () => {
     });
     assert.ok(derivedScore.some((issue) => issue.code === "invalid_interest_score" && issue.subject === "spaces-for-connection"));
 
+    const badMode = validateRoomMatchConfiguration({
+      ...config,
+      featureDefinitions: config.featureDefinitions.map((row) => row.featureKey === "scenicView" ? { ...row, evaluationMode: "amennity" } : row),
+    });
+    assert.ok(badMode.some((issue) => issue.code === "invalid_feature_mode" && issue.subject === "scenicView"));
+
     // Another tenant's configured interests never make this tenant's profiles look incomplete.
     const crossTenant = validateRoomMatchConfiguration({
       ...config,

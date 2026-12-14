@@ -84,6 +84,7 @@ export type RoomMatchConfigurationIssueCode =
   | "invalid_age_policy"
   | "invalid_dog_policy"
   | "invalid_feature_flag"
+  | "invalid_feature_mode"
   | "invalid_interest_score"
   | "invalid_party_score"
   | "missing_feature_amenity"
@@ -105,6 +106,7 @@ export type RoomMatchConfigurationIssue = {
 const DOG_POLICIES = new Set(["allowed", "notAllowed", "unknown"]);
 const AGE_POLICIES = new Set(["adultsOnly21", "adult21Required", "none"]);
 const INTEREST_BASES = new Set(["configured", "feature", "group"]);
+const FEATURE_MODES = new Set(["amenity", "curated", "derived"]);
 
 const scopeKey = (tenantId: string, id: string) => `${tenantId}\u0000${id}`;
 
@@ -308,6 +310,14 @@ export function validateRoomMatchConfiguration(
   const definitions = new Map<string, MatchConfigFeatureDefinition>();
   for (const definition of config.featureDefinitions) {
     definitions.set(scopeKey(definition.tenantId, definition.featureKey), definition);
+    if (!FEATURE_MODES.has(definition.evaluationMode)) {
+      issues.push({
+        code: "invalid_feature_mode",
+        tenantId: definition.tenantId,
+        subject: definition.featureKey,
+        message: `Feature "${definition.featureKey}" has an unknown evaluation mode "${definition.evaluationMode}".`,
+      });
+    }
   }
 
   const featureRows = new Set<string>();
