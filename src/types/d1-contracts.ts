@@ -384,10 +384,14 @@ export const addOnRowSchema = z.object({
   tenant_id: id,
   location_id: nullableText,
   name: id,
+  item_name: nullableText,
+  short_description: nullableText,
   description: nullableText,
+  slug: nullableText,
   mews_product_id: nullableText,
   icon_media_asset_id: nullableText,
-  quantity_cap: z.number().int().nullable(),
+  quantity_cap: z.number().int().nonnegative().nullable(),
+  enable_quantity: z.number().int().min(0).max(1).nullable(),
   sort_order: z.number().int(),
   status: contentStatusSchema,
   created_at: timestamp,
@@ -397,7 +401,44 @@ export const addOnRowSchema = z.object({
   tenantId: row.tenant_id,
   locationId: row.location_id,
   name: row.name,
+  itemName: row.item_name,
+  shortDescription: row.short_description,
   description: row.description,
+  slug: row.slug,
+  mewsProductId: row.mews_product_id,
+  iconMediaAssetId: row.icon_media_asset_id,
+  quantityCap: row.quantity_cap,
+  enableQuantity:
+    row.enable_quantity === null ? null : row.enable_quantity === 1,
+  sortOrder: row.sort_order,
+  status: row.status,
+  createdAt: row.created_at,
+  updatedAt: row.updated_at,
+}));
+export type AddOnContract = z.output<typeof addOnRowSchema>;
+
+/** One canonical extras row, including the merchandising columns 0014 owns. */
+export const extraRowSchema = z.object({
+  id,
+  tenant_id: id,
+  name: id,
+  long_description: nullableText,
+  mews_product_id: nullableText,
+  icon_media_asset_id: nullableText,
+  quantity_cap: z.number().int().nonnegative().nullable(),
+  sort_order: z.number().int(),
+  status: contentStatusSchema,
+  created_at: timestamp,
+  updated_at: timestamp,
+  item_name: nullableText,
+  short_description: nullableText,
+  slug: nullableText,
+  enable_quantity: z.number().int().min(0).max(1).nullable(),
+}).transform((row) => ({
+  id: row.id,
+  tenantId: row.tenant_id,
+  name: row.name,
+  longDescription: row.long_description,
   mewsProductId: row.mews_product_id,
   iconMediaAssetId: row.icon_media_asset_id,
   quantityCap: row.quantity_cap,
@@ -405,8 +446,45 @@ export const addOnRowSchema = z.object({
   status: row.status,
   createdAt: row.created_at,
   updatedAt: row.updated_at,
+  itemName: row.item_name,
+  shortDescription: row.short_description,
+  slug: row.slug,
+  enableQuantity:
+    row.enable_quantity === null ? null : row.enable_quantity === 1,
 }));
-export type AddOnContract = z.output<typeof addOnRowSchema>;
+export type ExtraContract = z.output<typeof extraRowSchema>;
+
+/**
+ * COW-158 property assignment. An extra with no rows is tenant-wide; an extra
+ * with rows is available only at those properties.
+ */
+export const locationExtraRowSchema = z.object({
+  updated_at: timestamp,
+  tenant_id: id,
+  location_id: id,
+  extra_id: id,
+}).transform((row) => ({
+  updatedAt: row.updated_at,
+  tenantId: row.tenant_id,
+  locationId: row.location_id,
+  extraId: row.extra_id,
+}));
+export type LocationExtraContract = z.output<typeof locationExtraRowSchema>;
+
+/**
+ * Minimal assignment row for scoped reads. Deliberately omits updated_at so the
+ * Worker keeps working against a database that has not applied 0014 yet.
+ */
+export const locationExtraAssignmentRowSchema = z.object({
+  tenant_id: id,
+  location_id: id,
+  extra_id: id,
+}).transform((row) => ({
+  tenantId: row.tenant_id,
+  locationId: row.location_id,
+  extraId: row.extra_id,
+}));
+export type LocationExtraAssignmentContract = z.output<typeof locationExtraAssignmentRowSchema>;
 
 export const offerRowSchema = z.object({
   id,

@@ -10,8 +10,11 @@ import {
   contentProvenanceRowSchema,
   contentRevisionRowSchema,
   eventRowSchema,
+  extraRowSchema,
+  locationExtraRowSchema,
   mediaAliasTypeSchema,
   mediaAliasRowSchema,
+  upgradeRowSchema,
 } from "../src/types/d1-contracts.ts";
 import {
   EXCLUDED_SOURCE_COLLECTIONS,
@@ -230,10 +233,37 @@ test("Zod contracts reject invalid publication state and non-0/1 flags", () => {
   };
   assert.throws(() => contentRevisionRowSchema.parse(revision), /valid JSON/);
   assert.equal(addOnRowSchema.parse({
-    id: "a", tenant_id: "t", location_id: null, name: "A", description: null,
+    id: "a", tenant_id: "t", location_id: null, name: "A",
+    item_name: null, short_description: null, description: null, slug: null,
     mews_product_id: null, icon_media_asset_id: null, quantity_cap: null,
-    sort_order: 0, status: "draft", created_at: "now", updated_at: "now",
+    enable_quantity: null, sort_order: 0, status: "draft",
+    created_at: "now", updated_at: "now",
   }).status, "draft");
+  assert.throws(() => addOnRowSchema.parse({
+    id: "a", tenant_id: "t", location_id: null, name: "A",
+    item_name: null, short_description: null, description: null, slug: null,
+    mews_product_id: null, icon_media_asset_id: null, quantity_cap: -1,
+    enable_quantity: 2, sort_order: 0, status: "draft",
+    created_at: "now", updated_at: "now",
+  }));
+  const extraRow = {
+    id: "e", tenant_id: "t", name: "E", long_description: null,
+    mews_product_id: null, icon_media_asset_id: null, quantity_cap: 2,
+    sort_order: 1, status: "published", created_at: "now", updated_at: "now",
+    item_name: "Menu E", short_description: null, slug: "e", enable_quantity: 1,
+  };
+  const extra = extraRowSchema.parse(extraRow);
+  assert.equal(extra.itemName, "Menu E");
+  assert.equal(extra.enableQuantity, true);
+  assert.throws(() => extraRowSchema.parse({ ...extraRow, status: "live" }));
+  assert.equal(locationExtraRowSchema.parse({
+    updated_at: "now", tenant_id: "t", location_id: "l", extra_id: "e",
+  }).locationId, "l");
+  assert.equal(upgradeRowSchema.parse({
+    id: "u", tenant_id: "t", location_id: null, name: "U", description: null,
+    priority: 1, audience_rule: null, room_rule: null, media_asset_id: null,
+    status: "published", created_at: "now", updated_at: "now",
+  }).priority, 1);
 });
 
 test("source mappings cover every reconciliation collection or exclude it", () => {

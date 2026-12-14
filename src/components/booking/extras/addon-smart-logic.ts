@@ -265,14 +265,18 @@ export function addOnPreferenceSummary(
   preference?: AddonSchedulePreference,
 ): string {
   if (!preference) return "Ready upon arrival";
+  const units =
+    preference.requestedUnits && preference.requestedUnits > 1
+      ? ` ×${preference.requestedUnits}`
+      : "";
   if (preference.isGift) {
-    return `Gift surprise${preference.giftRecipient ? ` for ${preference.giftRecipient}` : ""}`;
+    return `Gift surprise${preference.giftRecipient ? ` for ${preference.giftRecipient}` : ""}${units}`;
   }
-  if (preference.itemCustomization) return preference.itemCustomization;
+  if (preference.itemCustomization) return `${preference.itemCustomization}${units}`;
   if (preference.selectedDate) {
-    return preference.selectedDate.split("(")[0].trim();
+    return `${preference.selectedDate.split("(")[0].trim()}${units}`;
   }
-  return preference.selectedTime || "Ready upon arrival";
+  return `${preference.selectedTime || "Ready upon arrival"}${units}`;
 }
 
 export function formatAddOnPreferenceNote(
@@ -286,10 +290,55 @@ export function formatAddOnPreferenceNote(
   if (preference.selectedTime) details.push(`time: ${preference.selectedTime}`);
   if (preference.itemCustomization) details.push(`request: ${preference.itemCustomization}`);
   if (preference.dietaryNote) details.push(`notes: ${preference.dietaryNote}`);
+  if (preference.requestedUnits && preference.requestedUnits > 1) {
+    details.push(
+      `quantity requested: ${preference.requestedUnits} (extra units billed by the front desk)`,
+    );
+  }
   if (preference.isGift) details.push("gift: yes");
   if (preference.giftRecipient) details.push(`recipient: ${preference.giftRecipient}`);
   if (preference.includeCard) details.push("handwritten card: yes");
   if (preference.cardMessage) details.push(`card message: ${preference.cardMessage}`);
 
   return details.length ? `${addOnName} — ${details.join("; ")}` : null;
+}
+
+/** Mews reservation notes are truncated to this many characters by the Worker. */
+export const RESERVATION_NOTE_LIMIT = 1000;
+
+/**
+ * Compose the reservation note so mandatory add-on instructions survive the
+ * 1000-character truncation. Quantity requests are ordered first, then the
+ * remaining add-on instructions, then as much free-form guest text as fits.
+ * The result is never longer than `limit`.
+ */
+export function composeReservationNotes(
+  addOnInstructionLines: readonly string[],
+  guestNotes: string,
+  limit: number = RESERVATION_NOTE_LIMIT,
+  mandatoryQuantityLines: readonly string[] = [],
+): string {
+  const isQuantity = (line: string) => line.includes("quantity requested");
+  const ordered = [
+    ...addOnInstructionLines.filter(isQuantity),
+    ...addOnInstructionLines.filter((line) => !isQuantity(line)),
+  ];
+  const mandatory = mandatoryQuantityLines.length
+    ? `Quantity requests:\n${mandatoryQuantityLines.map(line => `- ${line}`).join("\n")}`
+    : "";
+  if (mandatory.length > limit) throw new Error("Quantity requests exceed the reservation note limit.");
+  const optional = ordered.length
+    ? `Add-on requests:\n${ordered.map((line) => `- ${line}`).join("\n")}`
+    : "";
+  const addOnNotes = [mandatory, optional].filter(Boolean).join("\n\n");
+  const trimmedGuestNotes = guestNotes.trim();
+  const separator = addOnNotes && trimmedGuestNotes ? 2 : 0;
+  const availableForGuest = Math.max(0, limit - addOnNotes.length - separator);
+  const guestPart =
+    availableForGuest === 0 ? ""
+      : trimmedGuestNotes.length > availableForGuest
+        ? availableForGuest === 1 ? trimmedGuestNotes.slice(0, 1)
+          : `${trimmedGuestNotes.slice(0, availableForGuest - 1).trimEnd()}…`
+        : trimmedGuestNotes;
+  return [addOnNotes, guestPart].filter(Boolean).join("\n\n").slice(0, limit);
 }

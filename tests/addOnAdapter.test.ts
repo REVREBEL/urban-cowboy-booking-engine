@@ -10,8 +10,8 @@ import type { Env } from "../worker/mews/_lib.ts";
 const root = new URL("../", import.meta.url);
 const read = (path: string) => readFileSync(new URL(path, root), "utf8");
 const TENANT = "contracts-fixture";
-const LOCATION = "fixture-location";
-const SECOND_LOCATION = "second-location";
+const LOCATION = "fixture-location"; // catskills
+const SECOND_LOCATION = "second-location"; // denver
 const COLLECTION_ID = "add-on-collection";
 const WEBFLOW_ID = "webflow-add-on";
 
@@ -26,17 +26,59 @@ function makeDb() {
     "migration-history/0001-0031/0005_media_registry.sql",
     "tests/fixtures/d1-contracts-fixture.sql",
   ]) db.exec(read(file));
+  // COW-158 canonical extras surface used by the guest add-on enrichment.
+  db.exec(`
+    CREATE TABLE extras (
+      id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, name TEXT NOT NULL,
+      item_name TEXT, short_description TEXT, long_description TEXT, slug TEXT,
+      mews_product_id TEXT, icon_media_asset_id TEXT, quantity_cap INTEGER,
+      enable_quantity INTEGER, sort_order INTEGER NOT NULL DEFAULT 0,
+      status TEXT NOT NULL DEFAULT 'draft', created_at TEXT, updated_at TEXT
+    );
+    CREATE TABLE location_extras (
+      tenant_id TEXT NOT NULL, location_id TEXT NOT NULL, extra_id TEXT NOT NULL
+    );
+    CREATE TABLE editorial_entity_links (
+      tenant_id TEXT NOT NULL, content_item_id TEXT NOT NULL, kind TEXT NOT NULL,
+      group_location_id TEXT, location_id TEXT, building_id TEXT, room_type_id TEXT,
+      room_type_group_id TEXT, amenity_id TEXT, policy_definition_id TEXT, rate_id TEXT,
+      extra_id TEXT, outlet_id TEXT, event_id TEXT, upgrade_id TEXT, icon_id TEXT,
+      rate_theme_id TEXT, setting_id TEXT, copy_id TEXT, updated_at TEXT,
+      PRIMARY KEY (tenant_id, content_item_id)
+    );
+  `);
   return db;
 }
 
 function d1(db: DatabaseSync): any {
-  const statement = (sql: string, params: unknown[] = []): any => ({
-    bind(...values: unknown[]) { return statement(sql, values); },
-    async all() { return { results: db.prepare(sql).all(...params) }; },
-    async first() { return db.prepare(sql).get(...params) ?? null; },
-    async run() { return db.prepare(sql).run(...params); },
-  });
-  return { prepare: (sql: string) => statement(sql) };
+  return {
+    prepare(sql: string) {
+      let boundParams: unknown[] = [];
+      return {
+        bind(...values: unknown[]) {
+          boundParams = values;
+          return this;
+        },
+        async all(...args: unknown[]) {
+          const params = args.length > 0 ? args : boundParams;
+          console.log("MOCK D1 all:", sql, "params:", params);
+          console.log("MOCK D1 db type:", typeof db, db.constructor.name);
+          const result = db.prepare(sql).all(...params);
+          console.log("MOCK D1 all result:", result);
+          return { results: result };
+        },
+        async first(...args: unknown[]) {
+          const params = args.length > 0 ? args : boundParams;
+          return db.prepare(sql).get(...params) ?? null;
+        },
+        async run(...args: unknown[]) {
+          const params = args.length > 0 ? args : boundParams;
+          console.log("MOCK D1 run:", sql, "params:", params);
+          return db.prepare(sql).run(...params);
+        },
+      };
+    },
+  };
 }
 
 interface Seed {
@@ -145,6 +187,42 @@ test("a complete published CMS collection preserves every distinct display field
   }
 });
 
+test("a linked canonical extras row supplies order, quantity and assignments without replacing revision copy", async () => {
+  const db = makeDb();
+  try {
+    seedMarker(db, 1);
+    seedContent(db, { id: "add-on-1", kind: "add_on", slug: "wf-extra", payload: addOnPayload() });
+    db.prepare(
+      `INSERT INTO extras (id, tenant_id, name, item_name, short_description, long_description,
+         mews_product_id, quantity_cap, enable_quantity, sort_order, status, created_at, updated_at)
+       VALUES ('canonical-extra', ?1, 'Canonical name', 'Canonical menu', 'Canonical short',
+         'Canonical long', 'mews-canonical', 4, 1, 7, 'published', 'now', 'now')`,
+    ).run(TENANT);
+    db.prepare("INSERT INTO location_extras (tenant_id, location_id, extra_id) VALUES (?1, ?2, ?3)")
+      .run(TENANT, LOCATION, "canonical-extra");
+    db.prepare(
+      `INSERT INTO editorial_entity_links (tenant_id, content_item_id, kind, extra_id, updated_at)
+       VALUES (?1, ?2, 'add_on', ?3, '2026-01-01 00:00:00')`,
+    ).run(TENANT, "add-on-1", "canonical-extra");
+
+    
+    const result = await loadAddOnsFromD1(d1(db) as D1Database, scope);
+    assert.equal(result?.length, 1);
+    const item = result![0]!;
+    // Revision copy stays authoritative for guest-facing text.
+    assert.equal(item.itemName, "Distinct item name");
+    assert.equal(item.longDescription, "Longer description that differs from short copy");
+    // Canonical structure is filled in.
+    assert.equal(item.mewsProductId, "mews-canonical");
+    assert.equal(item.sortOrder, 7);
+    assert.equal(item.quantityCap, 4);
+    assert.equal(item.enableQuantity, true);
+    assert.deepEqual(item.locationIds, [LOCATION]);
+  } finally {
+    db.close();
+  }
+});
+
 test("a partial collection falls back even when published rows exist", async () => {
   const db = makeDb();
   try {
@@ -174,6 +252,84 @@ test("a missing, draft or malformed cutover marker keeps Webflow authoritative",
     } finally {
       db.close();
     }
+  }
+});
+
+test("a linked extra assigned to one property is excluded from another property", async () => {
+  const db = makeDb();
+  try {
+    seedMarker(db, 1);
+    seedContent(db, { id: "add-on-1", kind: "add_on", slug: "wf-extra", payload: addOnPayload() });
+    // Add canonical extra assigned ONLY to catskills (fixture-location)
+    db.prepare(
+      `INSERT INTO extras (id, tenant_id, name, mews_product_id, status, created_at, updated_at) VALUES ('canonical-extra', ?1, 'Canonical', 'mews-canonical', 'published', 'now', 'now')`,
+    ).run(TENANT);
+    // Use the location ID "fixture-location" (not the slug "catskills")
+    db.prepare("INSERT INTO location_extras (tenant_id, location_id, extra_id) VALUES (?1, ?2, ?3)")
+      .run(TENANT, "fixture-location", "canonical-extra");
+    // Debug: verify location_extras data
+    const leCheck = db.prepare("SELECT * FROM location_extras WHERE tenant_id = ?1 AND extra_id = ?2").all(TENANT, "canonical-extra");
+    console.log("location_extras check:", JSON.stringify(leCheck, null, 2));
+    // Debug: run the exact listScopedAddOns query
+    const directAddOns = db.prepare(
+      `SELECT e.id, e.tenant_id, NULL AS location_id, e.name, e.item_name, e.short_description, e.long_description AS description, e.slug, e.mews_product_id, e.icon_media_asset_id, e.quantity_cap, e.enable_quantity, e.sort_order, e.status, e.created_at, e.updated_at FROM extras e WHERE e.tenant_id = ?1 AND e.status = 'published'
+         AND (NOT EXISTS (SELECT 1 FROM location_extras le WHERE le.tenant_id=e.tenant_id AND le.extra_id=e.id)
+           OR EXISTS (SELECT 1 FROM location_extras le WHERE le.tenant_id=e.tenant_id AND le.extra_id=e.id AND le.location_id=?2))
+         ORDER BY e.sort_order, e.id`
+    ).all(TENANT, "fixture-location");
+    console.log("direct listScopedAddOns query:", JSON.stringify(directAddOns, null, 2));
+    db.prepare(
+      `INSERT INTO editorial_entity_links (tenant_id, content_item_id, kind, extra_id, updated_at)
+       VALUES (?1, ?2, 'add_on', ?3, '2026-01-01 00:00:00')`,
+    ).run(TENANT, "add-on-1", "canonical-extra");
+
+    // At catskills: should appear (enriched)
+    const atCatskills = await loadAddOnsFromD1(d1(db) as D1Database, { tenantId: TENANT, locationId: "fixture-location" });
+    assert.equal(atCatskills?.length, 1, JSON.stringify(atCatskills));
+    assert.equal(atCatskills![0]!.mewsProductId, "mews-canonical"); // canonical reference is authoritative
+
+    // At denver: should be EXCLUDED (linked but out of scope)
+    const atDenver = await loadAddOnsFromD1(d1(db) as D1Database, { tenantId: TENANT, locationId: "second-location" });
+    assert.equal(atDenver, null, "linked but out-of-scope extra should be excluded, not fall back to unenriched revision");
+
+    // Tenant-wide (no location): should appear
+    const tenantWide = await loadAddOnsFromD1(d1(db) as D1Database, { tenantId: TENANT });
+    assert.equal(tenantWide?.length, 1);
+  } finally {
+    db.close();
+  }
+});
+
+test("an unlinked legacy item (tenant-wide) is returned only when no location is scoped", async () => {
+  const db = makeDb();
+  try {
+    // Create a tenant-wide (NULL location) sync marker for the legacy add-on
+    seedMarker(db, 1, { id: "tenant-wide-sync", location: null });
+    // Create the legacy add-on as tenant-wide (location_id = NULL)
+    seedContent(db, { 
+      id: "add-on-legacy", 
+      kind: "add_on", 
+      slug: "legacy", 
+      location: null,  // tenant-wide
+      payload: addOnPayload({ id: "legacy-id", mewsProductId: "mews-legacy" }) 
+    });
+    // No editorial_entity_links entry
+
+    // At catskills: should NOT appear (tenant-wide items filtered out when location is scoped)
+    const atCatskills = await loadAddOnsFromD1(d1(db) as D1Database, { tenantId: TENANT, locationId: "fixture-location" });
+    assert.equal(atCatskills, null);
+
+    // At denver: should NOT appear (tenant-wide items filtered out when location is scoped)
+    const atDenver = await loadAddOnsFromD1(d1(db) as D1Database, { tenantId: TENANT, locationId: "second-location" });
+    assert.equal(atDenver, null);
+
+    // Tenant-wide (no location scope): SHOULD appear
+    const tenantWide = await loadAddOnsFromD1(d1(db) as D1Database, { tenantId: TENANT });
+    assert.equal(tenantWide?.length, 1);
+    assert.equal(tenantWide![0]!.id, "legacy-id");
+    assert.equal(tenantWide![0]!.mewsProductId, "mews-legacy");
+  } finally {
+    db.close();
   }
 });
 
@@ -319,4 +475,28 @@ test("webflow and shadow modes return Webflow content; shadow persists parity on
   } finally {
     db.close();
   }
+});
+
+test("guest property key resolves to the configured D1 location", async () => {
+  stubWebflow([webflowItem]);
+  const db = makeDb();
+  try {
+    seedMarker(db, 1);
+    seedContent(db, { id: "add-on-1", kind: "add_on", slug: "wf-extra", payload: addOnPayload() });
+    const response = await addOnsRead({
+      request: new Request("https://example.com/api/content/add-ons?property=hotel"),
+      env: { ...envFor("d1", d1(db)), WEBFLOW_LOCATION_ITEM_ID: LOCATION },
+      waitUntil: () => undefined,
+    });
+    assert.equal(response.headers.get("X-Content-Source"), "d1");
+    assert.equal(fetchCalls, 0);
+    const body = await response.json() as { addOns: Array<{ id: string }> };
+    assert.equal(body.addOns[0].id, "wf-extra");
+    const invalid = await addOnsRead({
+      request: new Request("https://example.com/api/content/add-ons?property=unknown"),
+      env: { ...envFor("d1", d1(db)), WEBFLOW_LOCATION_ITEM_ID: LOCATION },
+      waitUntil: () => undefined,
+    });
+    assert.deepEqual(await invalid.json(), { addOns: [] });
+  } finally { db.close(); }
 });

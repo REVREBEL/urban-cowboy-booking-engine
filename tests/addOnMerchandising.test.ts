@@ -48,6 +48,33 @@ test("Webflow merchandising overlays matching Mews products without hiding unbou
   assert.equal(truffles.name, "Chocolate Truffles");
 });
 
+test("canonical merchandising fields are carried onto the live product card", () => {
+  const products = [live("truffles", "Chocolate Truffles")];
+  const cms: AddOnCmsItem[] = [
+    {
+      id: "truffles-card",
+      name: "Chocolate Truffles",
+      itemName: "Truffles",
+      shortDescription: null,
+      longDescription: null,
+      mewsProductId: "truffles",
+      imageUrl: null,
+      sortOrder: 7,
+      quantityCap: 4,
+      enableQuantity: true,
+      locationIds: ["catskills"],
+    },
+  ];
+
+  const [card] = mergeAddOnMerchandising(products, cms);
+  assert.equal(card?.sortOrder, 7);
+  assert.equal(card?.quantityCap, 4);
+  assert.equal(card?.enableQuantity, true);
+  assert.deepEqual(card?.locationIds, ["catskills"]);
+  // The live Mews price is untouched by merchandising.
+  assert.equal(card?.price, 25);
+});
+
 test("multiple CMS cards may share one Mews product without adding a duplicate native fallback", () => {
   const products = [live("wine", "Welcome Wine")];
   const cms: AddOnCmsItem[] = [

@@ -38,6 +38,10 @@ export function mergeAddOnMerchandising(
         live.description,
       imageUrl: item.imageUrl,
       contentSource: "webflow" as const,
+      sortOrder: item.sortOrder ?? null,
+      quantityCap: item.quantityCap ?? null,
+      enableQuantity: item.enableQuantity ?? null,
+      locationIds: item.locationIds,
     }];
   });
 
