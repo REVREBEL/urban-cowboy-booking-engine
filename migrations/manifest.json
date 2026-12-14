@@ -50,6 +50,11 @@
       "id": 10,
       "file": "0010_themes_and_typography.sql",
       "sha256": "9595db56bb3c8b6a16851325bbb5f4da5d9ee9c31698d59473df664d1c047127"
+    },
+    {
+      "id": 11,
+      "file": "0011_room_match_configuration.sql",
+      "sha256": "07e4f3b1f1aad7cf8fb3930326bcfc86f7fa66b6e3641188ccfc730ada96009d"
     }
   ]
 }
