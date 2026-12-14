@@ -7,7 +7,7 @@
  * the server; the UI is not part of the authorization boundary.
  */
 import type { Env } from "./mews/_lib.ts";
-import { authorizePortfolioRequest, authorizePortfolioFilteredRequest, requestedProperty, isPropertyAuthorized, verifyBuildingAuthorized, verifyLocationAuthorized, type Principal } from "./auth.ts";
+import { authorizeScopedRequest, requestedProperty, isPropertyAuthorized, verifyBuildingAuthorized, verifyLocationAuthorized, type Principal } from "./auth.ts";
 import { buildSnapshot, loadPublishedCollection, type ContentCollection } from "./content-provider.ts";
 import { getSnapshotPointer, saveSnapshot } from "./published-snapshots.ts";
 import { parseSiteSettings, SITE_SETTINGS_KIND } from "../src/types/site-settings.ts";
@@ -190,9 +190,24 @@ async function readBody<T>(request: Request, schema: { parse(value: unknown): T 
   }
 }
 
-async function admin(ctx: EditorCtx, authorize: Authorize): Promise<Principal | Response> {
-  const result = await authorize(ctx.request, ctx.env, "admin");
-  return result instanceof Response || result.authorizedProperties === "all" ? result : json({error:"forbidden"},403);
+/** Admin authentication without the portfolio-only restriction. Portfolio
+ * admins (authorizedProperties "all") pass unchanged; restricted
+ * (property-scoped) principals are admitted here and confined per item by
+ * denyRestrictedKind + verifyEditorItemAuthorized. The COW-150 kinds
+ * (location_profile, building_content) have proven property-level ownership,
+ * so restricted principals may use the lifecycle for those kinds only —
+ * every other kind remains portfolio-only. */
+async function scopedAdmin(ctx: EditorCtx, authorize: Authorize): Promise<Principal | Response> {
+  return authorize(ctx.request, ctx.env, "admin");
+}
+
+/** Restricted principals may only access COW-150 property-scoped kinds.
+ * Returns a denial Response, or null when access may proceed to the
+ * per-property grant check. */
+function denyRestrictedKind(principal: Principal, kind: string): Response | null {
+  if (principal.authorizedProperties === "all") return null;
+  if (kind === LOCATION_PROFILE_KIND || kind === BUILDING_CONTENT_KIND) return null;
+  return json({ error: "forbidden" }, 403);
 }
 
 /** D1 rows stay snake_case internally; the editor API speaks camelCase. */
@@ -238,6 +253,9 @@ async function verifyEditorItemAuthorized(
   item: any,
   db: D1Database,
 ): Promise<Response | null> {
+  const kindDenial = denyRestrictedKind(principal, item.kind);
+  if (kindDenial) return kindDenial;
+
   if (item.kind === BUILDING_CONTENT_KIND) {
     const link = await getEntityLink(db, principal.tenantId, item.id);
     if (link?.buildingId) {
@@ -246,6 +264,20 @@ async function verifyEditorItemAuthorized(
       if (!item.location_id) return null;
     }
   }
+
+  if (item.kind === LOCATION_PROFILE_KIND) {
+    // The entity link names the owning location this item writes through to.
+    // An item scope that disagrees with the link must never authorize the
+    // write; with no explicit item scope, the link's location governs.
+    const link = await getEntityLink(db, principal.tenantId, item.id);
+    if (link?.locationId) {
+      if (item.location_id && item.location_id !== link.locationId) {
+        return json({ error: "forbidden" }, 403);
+      }
+      return verifyLocationAuthorized(principal, link.locationId, db);
+    }
+  }
+
   return verifyLocationAuthorized(principal, item.location_id, db);
 }
 
@@ -289,9 +321,9 @@ async function refreshPublishedSnapshot(
 
 export async function listEditorItems(
   ctx: EditorCtx,
-  authorize: Authorize = authorizePortfolioFilteredRequest,
+  authorize: Authorize = authorizeScopedRequest,
 ): Promise<Response> {
-  const principal = await admin(ctx, authorize);
+  const principal = await scopedAdmin(ctx, authorize);
   if (principal instanceof Response) return principal;
   const db = ctx.env.DB;
   if (!db) return json({ error: "D1 not configured" }, 503);
@@ -317,9 +349,9 @@ export async function listEditorItems(
 export async function updateEditorItemMetadata(
   ctx: EditorCtx,
   id: string,
-  authorize: Authorize = authorizePortfolioRequest,
+  authorize: Authorize = authorizeScopedRequest,
 ): Promise<Response> {
-  const principal = await admin(ctx, authorize);
+  const principal = await scopedAdmin(ctx, authorize);
   if (principal instanceof Response) return principal;
   const input = await readBody(ctx.request, contentItemMetadataSchema);
   if (input instanceof Response) return input;
@@ -342,9 +374,9 @@ export async function updateEditorItemMetadata(
 export async function getEditorItem(
   ctx: EditorCtx,
   id: string,
-  authorize: Authorize = authorizePortfolioRequest,
+  authorize: Authorize = authorizeScopedRequest,
 ): Promise<Response> {
-  const principal = await admin(ctx, authorize);
+  const principal = await scopedAdmin(ctx, authorize);
   if (principal instanceof Response) return principal;
   const db = ctx.env.DB;
   if (!db) return json({ error: "D1 not configured" }, 503);
@@ -380,14 +412,17 @@ export async function getEditorItem(
 
 export async function createEditorDraft(
   ctx: EditorCtx,
-  authorize: Authorize = authorizePortfolioRequest,
+  authorize: Authorize = authorizeScopedRequest,
 ): Promise<Response> {
-  const principal = await admin(ctx, authorize);
+  const principal = await scopedAdmin(ctx, authorize);
   if (principal instanceof Response) return principal;
   const input = await readBody(ctx.request, createDraftSchema);
   if (input instanceof Response) return input;
   const db = ctx.env.DB;
   if (!db) return json({ error: "D1 not configured" }, 503);
+
+  const createKindDenial = denyRestrictedKind(principal as Principal, input.kind);
+  if (createKindDenial) return createKindDenial;
 
   // A caller-supplied location must belong to the authorized tenant: the FK
   // alone only proves the row exists somewhere.
@@ -401,8 +436,12 @@ export async function createEditorDraft(
     if (!location) return json({ error: "invalid_location" }, 400);
   } else if (
     principal.authorizedProperties !== "all"
+    && input.kind !== LOCATION_PROFILE_KIND
+    && input.kind !== BUILDING_CONTENT_KIND
   ) {
-    // Restricted property users cannot create global unassigned content items
+    // Restricted property users cannot create global unassigned content items.
+    // COW-150 scoped kinds derive their item scope from the entity link below
+    // and are grant-checked there.
     return json({ error: "forbidden" }, 403);
   }
 
@@ -413,6 +452,11 @@ export async function createEditorDraft(
   }
   const amenityError = typedPayloadError(input.kind, input.payload);
   if (amenityError) return json({ error: amenityError }, 400);
+  // COW-150: the entity owner's location IS the item's property scope. It is
+  // derived from the link when the caller omits locationId, and an explicit
+  // locationId that disagrees with the owner is rejected — a draft can never
+  // be listed under one property while writing through to another.
+  let derivedLocationId: string | null = null;
   if (input.entityLink) {
     const ownerError = await assertOwnerInTenant(db, (principal as Principal).tenantId, input.entityLink);
     if (ownerError) return json({ error: ownerError }, 400);
@@ -424,17 +468,35 @@ export async function createEditorDraft(
         return json({ error: "kind_owner_mismatch" }, 400);
       }
     }
+    if (input.kind === LOCATION_PROFILE_KIND && input.entityLink.locationId) {
+      if (input.locationId && input.locationId !== input.entityLink.locationId) {
+        return json({ error: "location_scope_mismatch" }, 400);
+      }
+      if (await verifyLocationAuthorized(principal as Principal, input.entityLink.locationId, db)) {
+        return json({ error: "forbidden" }, 403);
+      }
+      derivedLocationId = input.entityLink.locationId;
+    }
     // Building editor items are property-scoped through their building: the
     // building must exist in this tenant and its location must be authorized.
     if (input.kind === BUILDING_CONTENT_KIND && input.entityLink.buildingId) {
       if (await verifyBuildingAuthorized(principal as Principal, input.entityLink.buildingId, db)) {
         return json({ error: "forbidden" }, 403);
       }
+      const building = await db.prepare(
+        "SELECT location_id FROM buildings WHERE id = ?1 AND tenant_id = ?2",
+      ).bind(input.entityLink.buildingId, (principal as Principal).tenantId).first() as { location_id: string | null } | null;
+      const buildingLocationId = building?.location_id ?? null;
+      if (input.locationId && buildingLocationId !== input.locationId) {
+        return json({ error: "location_scope_mismatch" }, 400);
+      }
+      derivedLocationId = buildingLocationId;
     }
   }
+  const itemLocationId = derivedLocationId ?? input.locationId ?? null;
   const duplicate = await db.prepare(
     "SELECT id FROM content_items WHERE tenant_id = ?1 AND kind = ?2 AND slug = ?3 AND location_id IS ?4",
-  ).bind((principal as Principal).tenantId, input.kind, input.slug, input.locationId ?? null).first();
+  ).bind((principal as Principal).tenantId, input.kind, input.slug, itemLocationId).first();
   if (duplicate) return json({ error: "slug_conflict" }, 409);
 
   const id = crypto.randomUUID();
@@ -443,7 +505,7 @@ export async function createEditorDraft(
   const statements: D1PreparedStatement[] = [
     db.prepare(
       "INSERT INTO content_items (id, tenant_id, location_id, kind, slug, group_name, portal_name, status, current_revision_id) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 'draft', NULL)",
-    ).bind(id, (principal as Principal).tenantId, input.locationId ?? null, input.kind, input.slug, input.groupName ?? null, input.portalName ?? null),
+    ).bind(id, (principal as Principal).tenantId, itemLocationId, input.kind, input.slug, input.groupName ?? null, input.portalName ?? null),
     db.prepare(
       "INSERT INTO content_revisions (id, content_item_id, revision, payload_json, created_by) VALUES (?1, ?2, 1, ?3, ?4)",
     ).bind(revisionId, id, JSON.stringify(input.payload), actor),
@@ -499,9 +561,9 @@ export async function createEditorDraft(
 export async function saveEditorDraft(
   ctx: EditorCtx,
   id: string,
-  authorize: Authorize = authorizePortfolioRequest,
+  authorize: Authorize = authorizeScopedRequest,
 ): Promise<Response> {
-  const principal = await admin(ctx, authorize);
+  const principal = await scopedAdmin(ctx, authorize);
   if (principal instanceof Response) return principal;
   const input = await readBody(ctx.request, saveDraftSchema);
   if (input instanceof Response) return input;
@@ -562,9 +624,9 @@ export async function saveEditorDraft(
 export async function publishEditorItem(
   ctx: EditorCtx,
   id: string,
-  authorize: Authorize = authorizePortfolioRequest,
+  authorize: Authorize = authorizeScopedRequest,
 ): Promise<Response> {
-  const principal = await admin(ctx, authorize);
+  const principal = await scopedAdmin(ctx, authorize);
   if (principal instanceof Response) return principal;
   const input = await readBody(ctx.request, publishSchema);
   if (input instanceof Response) return input;
@@ -637,9 +699,9 @@ export async function publishEditorItem(
 export async function rollbackEditorItem(
   ctx: EditorCtx,
   id: string,
-  authorize: Authorize = authorizePortfolioRequest,
+  authorize: Authorize = authorizeScopedRequest,
 ): Promise<Response> {
-  const principal = await admin(ctx, authorize);
+  const principal = await scopedAdmin(ctx, authorize);
   if (principal instanceof Response) return principal;
   const input = await readBody(ctx.request, rollbackSchema);
   if (input instanceof Response) return input;
@@ -697,9 +759,9 @@ export async function rollbackEditorItem(
 export async function discardEditorItem(
   ctx: EditorCtx,
   id: string,
-  authorize: Authorize = authorizePortfolioRequest,
+  authorize: Authorize = authorizeScopedRequest,
 ): Promise<Response> {
-  const principal = await admin(ctx, authorize);
+  const principal = await scopedAdmin(ctx, authorize);
   if (principal instanceof Response) return principal;
   const db = ctx.env.DB;
   if (!db) return json({ error: "D1 not configured" }, 503);
@@ -742,9 +804,9 @@ export async function discardEditorItem(
 export async function archiveEditorItem(
   ctx: EditorCtx,
   id: string,
-  authorize: Authorize = authorizePortfolioRequest,
+  authorize: Authorize = authorizeScopedRequest,
 ): Promise<Response> {
-  const principal = await admin(ctx, authorize);
+  const principal = await scopedAdmin(ctx, authorize);
   if (principal instanceof Response) return principal;
   const db = ctx.env.DB;
   if (!db) return json({ error: "D1 not configured" }, 503);

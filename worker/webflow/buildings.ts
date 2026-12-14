@@ -286,14 +286,19 @@ async function buildingsD1Handler({
     const junctionResult = await db.prepare(
       `SELECT building_id, group_id
          FROM room_type_group_buildings
-        WHERE tenant_id = ?1`,
+        WHERE tenant_id = ?1
+        ORDER BY building_id, group_id`,
     ).bind(tenantId).all();
-    const groupKeyByBuilding = new Map<string, RoomTypeGroupKey>();
+    // A building may be linked to several groups (D02 multiplicity): keep the
+    // full set per building instead of collapsing to one group key.
+    const groupKeysByBuilding = new Map<string, Set<RoomTypeGroupKey>>();
     for (const row of junctionResult.results ?? []) {
       const parsed = buildingGroupRowSchema.safeParse(row);
       if (!parsed.success) continue;
       if (GROUP_KEYS.has(parsed.data.group_id)) {
-        groupKeyByBuilding.set(parsed.data.building_id, parsed.data.group_id as RoomTypeGroupKey);
+        const keys = groupKeysByBuilding.get(parsed.data.building_id) ?? new Set<RoomTypeGroupKey>();
+        keys.add(parsed.data.group_id as RoomTypeGroupKey);
+        groupKeysByBuilding.set(parsed.data.building_id, keys);
       } else {
         console.warn(`[buildings D1] unknown group id "${parsed.data.group_id}" for building ${parsed.data.building_id}`);
       }
@@ -331,15 +336,16 @@ async function buildingsD1Handler({
     for (const building of publishedBuildings) {
       const slug = text(building.slug);
       const name = text(building.name);
-      let groupKey = groupKeyByBuilding.get(building.id);
-      if (!groupKey && slug) {
-        groupKey = GROUP_BY_SLUG[slug];
-        if (groupKey) {
+      let groupKeys = groupKeysByBuilding.get(building.id);
+      if ((!groupKeys || groupKeys.size === 0) && slug) {
+        const slugKey = GROUP_BY_SLUG[slug];
+        if (slugKey) {
           console.warn(`[buildings D1] building ${building.id} resolved via slug fallback (no valid junction row)`);
+          groupKeys = new Set([slugKey]);
         }
       }
-      if (!name || !slug || !groupKey) {
-        console.warn(`[buildings D1] skipping building ${building.id}: missing name=${!name} slug=${!slug} groupKey=${!groupKey}`);
+      if (!name || !slug || !groupKeys || groupKeys.size === 0) {
+        console.warn(`[buildings D1] skipping building ${building.id}: missing name=${!name} slug=${!slug} groupKey=${!groupKeys || groupKeys.size === 0}`);
         continue;
       }
 
@@ -349,16 +355,28 @@ async function buildingsD1Handler({
         ? longDescription.slice(0, -featureBenefits.length).trim()
         : longDescription;
 
-      buildingsMap[groupKey] = {
-        id: building.id,
-        groupKey,
-        name,
-        slug,
-        subheading: text(building.subheadline) || null,
-        shortDescription: text(building.short_description) || fallbackDescription || null,
-        featureBenefits: featureBenefits || null,
-        policy: policiesByBuilding.get(building.id) ?? [],
-      };
+      // The guest contract holds one building per group key. A building
+      // linked to several groups is emitted under each of its group keys;
+      // when two buildings claim the same group, the first by sort_order
+      // (the query order above) keeps the slot and the collision is warned
+      // about — never a silent overwrite.
+      for (const groupKey of [...groupKeys].sort()) {
+        const existing = buildingsMap[groupKey];
+        if (existing) {
+          console.warn(`[buildings D1] group ${groupKey} already bound to building ${existing.id}; discarding later building ${building.id} for this group`);
+          continue;
+        }
+        buildingsMap[groupKey] = {
+          id: building.id,
+          groupKey,
+          name,
+          slug,
+          subheading: text(building.subheadline) || null,
+          shortDescription: text(building.short_description) || fallbackDescription || null,
+          featureBenefits: featureBenefits || null,
+          policy: policiesByBuilding.get(building.id) ?? [],
+        };
+      }
     }
 
     if (Object.keys(buildingsMap).length === 0) {

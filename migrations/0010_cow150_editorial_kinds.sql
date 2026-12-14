@@ -18,7 +18,16 @@
 -- idx_room_types_tenant_location_id already exist from 0007 and are not
 -- duplicated here.
 --
+-- The location/building owner FKs are composite (tenant_id, owner id) so the
+-- database itself rejects a link pairing one tenant's editorial row with
+-- another tenant's location/building (single-column FKs could not). The
+-- locations parent key idx_locations_tenant_id already exists (0001);
+-- buildings gets the matching unique parent key below.
+--
 -- Rollback: scripts/d1-rollback/0010_cow150_editorial_kinds_down.sql
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_buildings_tenant_id
+  ON buildings (tenant_id, id);
 
 CREATE TABLE new_editorial_entity_links (
   tenant_id TEXT NOT NULL,
@@ -47,8 +56,10 @@ CREATE TABLE new_editorial_entity_links (
   -- group_location_id alone is not a valid owner: it pairs with room_type_group_id.
   FOREIGN KEY (tenant_id, group_location_id)
     REFERENCES locations (tenant_id, id),
-  FOREIGN KEY (location_id) REFERENCES locations (id),
-  FOREIGN KEY (building_id) REFERENCES buildings (id),
+  FOREIGN KEY (tenant_id, location_id)
+    REFERENCES locations (tenant_id, id),
+  FOREIGN KEY (tenant_id, building_id)
+    REFERENCES buildings (tenant_id, id),
   FOREIGN KEY (room_type_id) REFERENCES room_types (id),
   -- Composite room-type-group owner: room_type_groups is keyed by
   -- (tenant_id, location_id, id).

@@ -943,3 +943,204 @@ test("building policy[] excludes policies from unpublished room types (via the D
 
   db.close();
 });
+
+// =====================
+// 9. Scoped-principal lifecycle, scope binding, composite FKs, multiplicity (review round 2)
+// =====================
+
+const catskillsOnly: Authorize = async (_request, _env, role) =>
+  role === "admin"
+    ? ({ ...principal, authorizedProperties: ["catskills"] } as any)
+    : new Response(JSON.stringify({ error: "forbidden" }), { status: 403 });
+
+test("restricted principal can create and publish a location_profile for a granted property", async () => {
+  const db = makeDb();
+
+  const id = await createdId(await createEditorDraft(ctx(db, {
+    kind: "location_profile",
+    slug: "catskills-restricted-profile",
+    payload: { fullName: "Restricted Rename" },
+    entityLink: { locationId: "catskills" },
+  }), catskillsOnly));
+
+  // The item scope is derived from the entity link at create time.
+  const item = db.prepare("SELECT location_id FROM content_items WHERE id=?").get(id) as any;
+  assert.equal(item.location_id, "catskills", "item scope derives from the linked location");
+
+  const published = await publishEditorItem(ctx(db, {}), id, catskillsOnly);
+  assert.equal(published.status, 200, "granted property publish should succeed");
+
+  const location = db.prepare("SELECT full_name FROM locations WHERE id='catskills'").get() as any;
+  assert.equal(location.full_name, "Restricted Rename");
+
+  db.close();
+});
+
+test("restricted principal can create, save, and publish building_content for a granted building", async () => {
+  const db = makeDb();
+
+  const created = await createEditorDraft(ctx(db, {
+    kind: "building_content",
+    slug: "building-restricted-draft",
+    payload: { name: "Restricted Building", slug: "building-a" },
+    entityLink: { buildingId: "building-a" },
+  }), catskillsOnly);
+  assert.equal(created.status, 201, "granted building create should succeed");
+  const { id, revisionId } = await created.json() as { id: string; revisionId: string };
+
+  const saved = await saveEditorDraft(ctx(db, {
+    payload: { name: "Restricted Building v2", slug: "building-a" },
+    expectedRevisionId: revisionId,
+  }), id, catskillsOnly);
+  assert.equal(saved.status, 200, "granted building draft save should succeed");
+
+  const published = await publishEditorItem(ctx(db, {}), id, catskillsOnly);
+  assert.equal(published.status, 200, "granted building publish should succeed");
+
+  const building = db.prepare("SELECT name, status FROM buildings WHERE id='building-a'").get() as any;
+  assert.equal(building.name, "Restricted Building v2");
+  assert.equal(building.status, "published");
+
+  db.close();
+});
+
+test("restricted principal is denied for other properties and non-COW-150 kinds", async () => {
+  const db = makeDb();
+  db.exec("INSERT INTO locations (id, tenant_id, slug, name, full_name) VALUES ('denver','urban-cowboy','denver','Denver','Denver')");
+
+  // Create for an ungranted property: denied at the entity-link scope check.
+  const deniedCreate = await createEditorDraft(ctx(db, {
+    kind: "location_profile",
+    slug: "denver-restricted-profile",
+    payload: { fullName: "Denver Rename" },
+    entityLink: { locationId: "denver" },
+  }), catskillsOnly);
+  assert.equal(deniedCreate.status, 403, "ungranted property create must be denied");
+
+  // Non-COW-150 kinds stay portfolio-only for restricted principals.
+  const deniedKind = await createEditorDraft(ctx(db, {
+    kind: "rate_card",
+    slug: "restricted-rate",
+    payload: {},
+    entityLink: { rateId: "rate-1" },
+  }), catskillsOnly);
+  assert.equal(deniedKind.status, 403, "restricted principals must not create non-scoped kinds");
+
+  // A portfolio-created denver profile cannot be published by the restricted
+  // principal (per-item grant check on the lifecycle).
+  const denverId = await createdId(await createEditorDraft(ctx(db, {
+    kind: "location_profile",
+    slug: "denver-profile",
+    payload: { fullName: "Denver Profile" },
+    entityLink: { locationId: "denver" },
+  }), allowAdmin));
+  const deniedPublish = await publishEditorItem(ctx(db, {}), denverId, catskillsOnly);
+  assert.equal(deniedPublish.status, 403, "ungranted property publish must be denied");
+
+  db.close();
+});
+
+test("create rejects an explicit item location that disagrees with the entity owner", async () => {
+  const db = makeDb();
+  db.exec("INSERT INTO locations (id, tenant_id, slug, name, full_name) VALUES ('denver','urban-cowboy','denver','Denver','Denver')");
+
+  const mismatchedProfile = await createEditorDraft(ctx(db, {
+    kind: "location_profile",
+    slug: "mismatched-profile",
+    locationId: "catskills",
+    payload: { fullName: "Mismatch" },
+    entityLink: { locationId: "denver" },
+  }), allowAdmin);
+  assert.equal(mismatchedProfile.status, 400, "profile scope must equal the linked location");
+
+  const mismatchedBuilding = await createEditorDraft(ctx(db, {
+    kind: "building_content",
+    slug: "mismatched-building",
+    locationId: "denver",
+    payload: { name: "Mismatch Building", slug: "building-a" },
+    entityLink: { buildingId: "building-a" },
+  }), allowAdmin);
+  assert.equal(mismatchedBuilding.status, 400, "building scope must equal the building's location");
+
+  db.close();
+});
+
+test("editorial_entity_links composite FKs reject cross-tenant owners (direct SQL)", () => {
+  const db = makeDb();
+  db.exec("INSERT INTO tenants (id, slug, name) VALUES ('tenant-b','tenant-b','Tenant B')");
+  db.exec("INSERT INTO locations (id, tenant_id, slug, name) VALUES ('loc-b','tenant-b','loc-b','Loc B')");
+  db.exec("INSERT INTO buildings (id, tenant_id, name, slug, location_id, status) VALUES ('building-b','tenant-b','B Building','b-building','loc-b','published')");
+  db.prepare(`INSERT INTO content_items (id, tenant_id, kind, slug, status) VALUES (?, ?, 'location_profile', 'item-a', 'draft')`).run("item-a", TENANT);
+  db.prepare(`INSERT INTO content_items (id, tenant_id, kind, slug, status) VALUES (?, ?, 'building_content', 'item-b', 'draft')`).run("item-b", TENANT);
+
+  let locationThrew = false;
+  try {
+    db.prepare(
+      `INSERT INTO editorial_entity_links (tenant_id, content_item_id, kind, location_id)
+       VALUES (?, ?, 'location_profile', 'loc-b')`
+    ).run(TENANT, "item-a");
+  } catch {
+    locationThrew = true;
+  }
+  assert.ok(locationThrew, "cross-tenant location owner must fail the composite FK");
+
+  let buildingThrew = false;
+  try {
+    db.prepare(
+      `INSERT INTO editorial_entity_links (tenant_id, content_item_id, kind, building_id)
+       VALUES (?, ?, 'building_content', 'building-b')`
+    ).run(TENANT, "item-b");
+  } catch {
+    buildingThrew = true;
+  }
+  assert.ok(buildingThrew, "cross-tenant building owner must fail the composite FK");
+
+  // Control: same-tenant owners insert cleanly.
+  db.prepare(
+    `INSERT INTO editorial_entity_links (tenant_id, content_item_id, kind, location_id)
+     VALUES (?, ?, 'location_profile', 'catskills')`
+  ).run(TENANT, "item-a");
+  db.prepare(
+    `INSERT INTO editorial_entity_links (tenant_id, content_item_id, kind, building_id)
+     VALUES (?, ?, 'building_content', 'building-a')`
+  ).run(TENANT, "item-b");
+
+  db.close();
+});
+
+test("a building linked to multiple groups is emitted under each group key", async () => {
+  const db = makeDb();
+  db.exec("UPDATE buildings SET status='published' WHERE id='building-a'");
+  db.exec("INSERT INTO room_type_groups (tenant_id, location_id, id, name, sort_order, section_status) VALUES ('urban-cowboy','catskills','alpine','Alpine',0,'designed')");
+  db.exec("INSERT INTO room_type_groups (tenant_id, location_id, id, name, sort_order, section_status) VALUES ('urban-cowboy','catskills','walden','Walden',1,'designed')");
+  db.exec("INSERT INTO room_type_group_buildings (tenant_id, location_id, group_id, building_id) VALUES ('urban-cowboy','catskills','alpine','building-a')");
+  db.exec("INSERT INTO room_type_group_buildings (tenant_id, location_id, group_id, building_id) VALUES ('urban-cowboy','catskills','walden','building-a')");
+
+  const body = await (await buildingsOnRequestGet({
+    env: { DB: d1(db), TENANT_ID: TENANT, CONTENT_SOURCE_BUILDINGS: "d1" } as any,
+  })).json() as any;
+  assert.equal(body.buildings.alpine?.id, "building-a");
+  assert.equal(body.buildings.walden?.id, "building-a");
+  assert.equal(body.buildings.alpine?.groupKey, "alpine");
+  assert.equal(body.buildings.walden?.groupKey, "walden");
+
+  db.close();
+});
+
+test("two buildings claiming one group keep the first by sort_order (no silent overwrite)", async () => {
+  const db = makeDb();
+  db.exec("UPDATE buildings SET status='published', sort_order=1 WHERE id='building-a'");
+  db.exec("INSERT INTO buildings (id, tenant_id, name, slug, location_id, status, sort_order) VALUES ('building-b','urban-cowboy','Building B','building-b-slug','catskills','published',2)");
+  db.exec("INSERT INTO room_type_groups (tenant_id, location_id, id, name, sort_order, section_status) VALUES ('urban-cowboy','catskills','alpine','Alpine',0,'designed')");
+  db.exec("INSERT INTO room_type_group_buildings (tenant_id, location_id, group_id, building_id) VALUES ('urban-cowboy','catskills','alpine','building-a')");
+  db.exec("INSERT INTO room_type_group_buildings (tenant_id, location_id, group_id, building_id) VALUES ('urban-cowboy','catskills','alpine','building-b')");
+
+  const body = await (await buildingsOnRequestGet({
+    env: { DB: d1(db), TENANT_ID: TENANT, CONTENT_SOURCE_BUILDINGS: "d1" } as any,
+  })).json() as any;
+  assert.equal(body.buildings.alpine?.id, "building-a", "lowest sort_order building keeps the group slot");
+  const servedIds = Object.values(body.buildings).map((b: any) => b.id);
+  assert.ok(!servedIds.includes("building-b"), "later collision must be discarded, not overwrite");
+
+  db.close();
+});
