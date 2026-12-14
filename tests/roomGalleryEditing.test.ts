@@ -144,12 +144,74 @@ test("reorder, metadata and exclusion write through without touching parked impo
 
 test("unlinking removes only the editor-selected active placement", async () => {
   const db = makeDb();
+  // COW-151 review regression: the flag rows of removed placements must go
+  // with their placement. A shared-placeholder binding bug made the flags
+  // DELETE a silent no-op, leaving stale flags behind.
+  db.exec(`
+    INSERT INTO media_placement_flags (placement_id, tenant_id, excluded, updated_at)
+    VALUES ('p1','${TENANT}',1,'2026-12-01T00:00:00Z'),
+           ('p2','${TENANT}',0,'2026-12-01T00:00:00Z');
+  `);
   await applyPayload(db, [
     { mediaAssetId: "m2", displayOrder: 1, excluded: false, altText: null, caption: null, description: null },
   ]);
   assert.equal(db.prepare("SELECT count(*) AS n FROM media_placements WHERE id='p1'").get()!.n, 0);
   assert.equal(db.prepare("SELECT count(*) AS n FROM media_placements WHERE id='p-park'").get()!.n, 1);
   assert.equal(orderOf(db, "m2"), 1);
+  const flags = db.prepare(
+    "SELECT placement_id FROM media_placement_flags WHERE tenant_id = ?1 ORDER BY placement_id",
+  ).all(TENANT) as any[];
+  assert.deepEqual(flags.map((flag) => flag.placement_id), ["p2"]);
+});
+
+test("multiple simultaneous removals delete every placement and flag row", async () => {
+  const db = makeDb();
+  db.exec(`
+    INSERT INTO media_placement_flags (placement_id, tenant_id, excluded, updated_at)
+    VALUES ('p1','${TENANT}',1,'2026-12-01T00:00:00Z'),
+           ('p2','${TENANT}',0,'2026-12-01T00:00:00Z');
+  `);
+  // An intentionally empty gallery removes both active placements in one
+  // revision; the parked import row is never touched.
+  await applyPayload(db, []);
+  assert.equal(db.prepare("SELECT count(*) AS n FROM media_placements WHERE id IN ('p1','p2')").get()!.n, 0);
+  assert.equal(db.prepare("SELECT count(*) AS n FROM media_placements WHERE id='p-park'").get()!.n, 1);
+  const flags = db.prepare(
+    "SELECT COUNT(*) AS n FROM media_placement_flags WHERE tenant_id = ?1",
+  ).get(TENANT) as any;
+  assert.equal(flags.n, 0);
+});
+
+test("a published removal deletes placements and flags under the CAS guard", async () => {
+  const db = makeDb();
+  db.exec(`
+    INSERT INTO media_placement_flags (placement_id, tenant_id, excluded, updated_at)
+    VALUES ('p1','${TENANT}',1,'2026-12-01T00:00:00Z'),
+           ('p2','${TENANT}',0,'2026-12-01T00:00:00Z');
+  `);
+  const ctx = (body: unknown): EditorCtx => ({
+    request: new Request("https://example.test/api/content/editor/items", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+    }),
+    env: { DB: d1(db) } as any,
+    waitUntil: () => {},
+  });
+  const created = await json(await createEditorDraft(ctx({
+    kind: "room_gallery", slug: "room-a",
+    payload: { items: [{ mediaAssetId: "m2", displayOrder: 1, excluded: false }] },
+    entityLink: { roomTypeId: "room-a" },
+  }), allowAdmin));
+  const published = await json(await publishEditorItem(ctx({}), created.id, allowAdmin));
+  assert.equal(published.status, "published");
+  // The guarded write-through deletes p1 and its flag row, keeps p2 and the
+  // parked import.
+  assert.equal(db.prepare("SELECT count(*) AS n FROM media_placements WHERE id='p1'").get()!.n, 0);
+  assert.equal(db.prepare("SELECT count(*) AS n FROM media_placements WHERE id='p2'").get()!.n, 1);
+  assert.equal(db.prepare("SELECT count(*) AS n FROM media_placements WHERE id='p-park'").get()!.n, 1);
+  const flags = db.prepare(
+    "SELECT placement_id FROM media_placement_flags WHERE tenant_id = ?1 ORDER BY placement_id",
+  ).all(TENANT) as any[];
+  assert.deepEqual(flags.map((flag) => flag.placement_id), ["p2"]);
 });
 
 test("a legacy 'gallery' placement updates in place without a primary-key conflict", async () => {

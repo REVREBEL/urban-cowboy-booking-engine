@@ -59,7 +59,7 @@ function makeDb() {
       ('room-b','${TENANT}','mews-b','Suite B','suite-b',2),
       ('room-unmigrated','${TENANT}','mews-unmigrated','Unmigrated','unmigrated',3),
       ('6abd4a1debcab0ea7e461c9a','${TENANT}','mews-draft','Draft Room','draft',4);
-    INSERT INTO room_type_publications (tenant_id, room_type_id, status, source_snapshot_date) VALUES
+    INSERT INTO room_type_publication (tenant_id, room_type_id, status, source_snapshot_date) VALUES
       ('${TENANT}','room-a','published','2026-11-15'),
       ('${TENANT}','room-b','published','2026-11-15'),
       ('${TENANT}','6abd4a1debcab0ea7e461c9a','draft','2026-11-15');
@@ -97,7 +97,11 @@ function makeDb() {
   db.exec("ALTER TABLE amenities RENAME TO amenities_features");
   db.exec("ALTER TABLE amenities_features ADD COLUMN is_global INTEGER NOT NULL DEFAULT 1");
   db.exec("ALTER TABLE amenities_features ADD COLUMN icon_id TEXT");
-  db.exec("CREATE TABLE amenity_feature_locations(tenant_id TEXT,amenities_features_id TEXT,location_id TEXT,enabled INTEGER DEFAULT 1)");
+  db.exec("CREATE TABLE amenity_feature_locations(tenant_id TEXT,amenity_feature_id TEXT,location_id TEXT,enabled INTEGER DEFAULT 1)");
+  // COW-151: the Worker targets the production (migrations/) plural publication
+  // table names; the legacy 0012 fixture used singular names.
+  db.exec("ALTER TABLE room_type_publication RENAME TO room_type_publications");
+  db.exec("ALTER TABLE location_publication RENAME TO location_publications");
   return db;
 }
 

@@ -42,6 +42,7 @@ import { gallerySnapshotCollections, galleryWriteThrough } from "./gallery-publi
 import { assertOwnerInTenant, getEntityLink, linkContentItemToEntity, unlinkContentItemEntity } from "./d1.ts";
 import { locationWriteThrough, locationSnapshotCollections, refreshLocationSnapshots } from "./location-publication.ts";
 import { buildingWriteThrough, buildingSnapshotCollections, refreshBuildingSnapshots } from "./building-publication.ts";
+import { observedGuardBinds, observedGuardClause, type ObservedGuardParams } from "./editor-cas.ts";
 export type EditorCtx = { request: Request; env: Env; waitUntil: (promise: Promise<unknown>) => void };
 
 /** Cloudflare D1 returns affected-row counts in `meta.changes`, not at top level. */
@@ -94,17 +95,20 @@ function typedPayloadError(kind: string, payload: unknown): string | null {
   }
 }
 
-/** Routes a typed document to its canonical write-through and snapshot sets. */
+/** Routes a typed document to its canonical write-through and snapshot sets.
+ * COW-151: an optional success guard gates every write-through statement on the
+ * publish/rollback commit point, so a lost compare-and-swap is a full no-op. */
 function writeThroughFor(
   db: D1Database, tenantId: string, kind: string, targetId: string, payloadJson: string,
+  guard?: ObservedGuardParams,
 ) {
   return kind === ROOM_GALLERY_KIND
-    ? galleryWriteThrough(db, tenantId, targetId, payloadJson)
+    ? galleryWriteThrough(db, tenantId, targetId, payloadJson, guard)
     : kind === LOCATION_PROFILE_KIND
-      ? locationWriteThrough(db, tenantId, targetId, payloadJson)
+      ? locationWriteThrough(db, tenantId, targetId, payloadJson, guard)
       : kind === BUILDING_CONTENT_KIND
-        ? buildingWriteThrough(db, tenantId, targetId, payloadJson)
-        : amenityWriteThrough(db, tenantId, kind, targetId, payloadJson);
+        ? buildingWriteThrough(db, tenantId, targetId, payloadJson, guard)
+        : amenityWriteThrough(db, tenantId, kind, targetId, payloadJson, guard);
 }
 
 /** Resolve the canonical write-through target id from the entity link, falling
@@ -123,22 +127,45 @@ function writeThroughTargetId(kind: string, slug: string, link: EditorialEntityL
 
 /** Deactivation statements for canonical write-through data when an editor
  * item is archived, keyed by content kind. The canonical owner id comes from
- * the stored entity link (falling back to the slug). */
-function archiveWriteThroughStatements(db: D1Database, kind: string, tenantId: string, canonicalId: string): D1PreparedStatement[] {
+ * the stored entity link (falling back to the slug).
+ *
+ * COW-151: every statement is gated on the item's COMMIT-TIME state — the
+ * archived item exists, is already 'archived' (the batch's transition runs
+ * first) and has a published pointer (current_revision_id is set only by
+ * publish/rollback and survives archive). archiveEditorItem reads the item
+ * before the batch runs, so a publish committing between the read and the
+ * batch would otherwise activate canonical data that the read-time
+ * `wasPublished` flag declared nonexistent — leaving an archived amenity
+ * guest-visible. The gate is evaluated inside the batch, so that publish is
+ * always deactivated. A never-published draft still cannot deactivate
+ * canonical records owned by other content: its pointer stays NULL at gate
+ * time. */
+function archiveWriteThroughStatements(
+  db: D1Database, kind: string, tenantId: string, canonicalId: string, itemId: string,
+): D1PreparedStatement[] {
   const statements: D1PreparedStatement[] = [];
+  // ?1 canonical owner, ?2 tenant, ?3 the archived content item.
+  const gate =
+    "EXISTS (SELECT 1 FROM content_items ci WHERE ci.id = ?3 AND ci.tenant_id = ?2 " +
+    "AND ci.status = 'archived' AND ci.current_revision_id IS NOT NULL)";
   if (kind === AMENITY_CONTENT_KIND) {
     // Deactivate the amenity so guest loaders (which filter active=1) exclude it.
     statements.push(
       db.prepare(
-        "UPDATE amenities_features SET active = 0, updated_at = datetime('now') WHERE id = ?1 AND tenant_id = ?2",
-      ).bind(canonicalId, tenantId),
+        "UPDATE amenities_features SET active = 0, updated_at = datetime('now') " +
+        `WHERE id = ?1 AND tenant_id = ?2 AND ${gate}`,
+      ).bind(canonicalId, tenantId, itemId),
     );
   } else if (kind === ROOM_AMENITIES_KIND) {
     // Exclude all amenity assignments for the archived room type.
+    // room_type_amenities has no tenant column; the tenant check goes through
+    // the owning room type (room_type_id is room_types' primary key).
     statements.push(
       db.prepare(
-        "UPDATE room_type_amenities SET excluded = 1 WHERE room_type_id = ?1 AND tenant_id = ?2",
-      ).bind(canonicalId, tenantId),
+        "UPDATE room_type_amenities SET excluded = 1 " +
+        "WHERE room_type_id = ?1 AND EXISTS (SELECT 1 FROM room_types rt " +
+        "WHERE rt.id = room_type_id AND rt.tenant_id = ?2) AND " + gate,
+      ).bind(canonicalId, tenantId, itemId),
     );
   } else if (kind === ROOM_GALLERY_KIND) {
     // Per-photo exclusion lives in media_placement_flags.excluded; media_placements
@@ -150,9 +177,9 @@ function archiveWriteThroughStatements(db: D1Database, kind: string, tenantId: s
         "INSERT INTO media_placement_flags (placement_id, tenant_id, excluded, updated_at) " +
         "SELECT p.id, p.tenant_id, 1, datetime('now') FROM media_placements p " +
         "WHERE p.tenant_id = ?2 AND p.target_table = 'room_types' AND p.target_id = ?1 " +
-        "AND p.placement_type IN ('room_gallery','gallery') " +
+        "AND p.placement_type IN ('room_gallery','gallery') AND " + gate + " " +
         "ON CONFLICT (placement_id) DO UPDATE SET excluded = 1, updated_at = datetime('now')",
-      ).bind(canonicalId, tenantId),
+      ).bind(canonicalId, tenantId, itemId),
     );
   } else if (kind === LOCATION_PROFILE_KIND) {
     // Archive a location: upsert location_publications.status='archived' so
@@ -174,6 +201,37 @@ function archiveWriteThroughStatements(db: D1Database, kind: string, tenantId: s
     );
   }
   return statements;
+}
+
+/** The full archive batch: the status transition (commit point — its change
+ * count detects a concurrent archive), the audit insert, and the commit-time
+ * gated canonical deactivation. Exported so the deterministic archive-race
+ * regression can drive the exact production statements. */
+export function archiveBatchStatements(
+  db: D1Database,
+  opts: {
+    tenantId: string;
+    itemId: string;
+    kind: string;
+    canonicalId: string;
+    actor: string;
+    auditMetadata: Record<string, unknown>;
+  },
+): D1PreparedStatement[] {
+  return [
+    db.prepare(
+      "UPDATE content_items SET status = 'archived', updated_at = datetime('now') WHERE id = ?1 AND tenant_id = ?2 AND status != 'archived'",
+    ).bind(opts.itemId, opts.tenantId),
+    // This must immediately follow the status UPDATE: D1 batches execute
+    // sequentially, so changes() identifies whether this request won the
+    // transition. It permits a later archive after republishing while keeping
+    // concurrent retries idempotent.
+    db.prepare(
+      "INSERT INTO audit_logs (id, tenant_id, actor, action, target_type, target_id, metadata_json) " +
+      "SELECT ?1, ?2, ?3, 'content_archived', 'content_item', ?4, ?5 WHERE changes() = 1",
+    ).bind(crypto.randomUUID(), opts.tenantId, opts.actor, opts.itemId, JSON.stringify(opts.auditMetadata)),
+    ...archiveWriteThroughStatements(db, opts.kind, opts.tenantId, opts.canonicalId, opts.itemId),
+  ];
 }
 
 function snapshotsFor(kind: string): ContentCollection[] {
@@ -208,44 +266,6 @@ function denyRestrictedKind(principal: Principal, kind: string): Response | null
   if (principal.authorizedProperties === "all") return null;
   if (kind === LOCATION_PROFILE_KIND || kind === BUILDING_CONTENT_KIND) return null;
   return json({ error: "forbidden" }, 403);
-}
-
-/** CAS assertion for publish/rollback. Must be the FIRST statement of the
- * atomic batch. It compares the item state observed at read time (status,
- * current revision pointer, working revision pointer) against the state at
- * write time. When anything changed — e.g. a concurrent draft save advanced
- * the working pointer, or a concurrent archive set status='archived' — the
- * NOT(...) is true and this INSERT collides with the existing content_items
- * primary key. That constraint failure aborts and rolls back the entire D1
- * batch, so no pointer, audit or canonical write-through is partially applied.
- * When state is unchanged the predicate is false, the INSERT is a no-op, and
- * the batch proceeds. Callers translate the UNIQUE failure into a 409. */
-function casAssertStatement(
-  db: D1Database,
-  tenantId: string,
-  id: string,
-  observedStatus: string,
-  observedCurrent: string | null,
-  observedWorking: string | null,
-): D1PreparedStatement {
-  return db.prepare(
-    `INSERT INTO content_items (id, tenant_id, kind, slug, status)
-     SELECT ?1, ?2, 'draft', 'cas-guard', 'draft'
-     WHERE NOT (
-       (SELECT status FROM content_items WHERE id = ?1 AND tenant_id = ?2) IS ?3
-       AND (SELECT current_revision_id FROM content_items WHERE id = ?1 AND tenant_id = ?2) IS ?4
-       AND (SELECT working_revision_id FROM content_item_pointers
-             WHERE tenant_id = ?2 AND content_item_id = ?1) IS ?5
-     )`,
-  ).bind(id, tenantId, observedStatus, observedCurrent, observedWorking);
-}
-
-/** Map a CAS assertion collision (UNIQUE constraint) to a conflict response.
- * Returns null when the error is unrelated so callers can rethrow it. */
-function casConflict(error: unknown, code: string): Response | null {
-  return /UNIQUE constraint failed/i.test(String(error))
-    ? json({ error: code }, 409)
-    : null;
 }
 
 /** D1 rows stay snake_case internally; the editor API speaks camelCase. */
@@ -665,6 +685,127 @@ export async function saveEditorDraft(
   return json({ id, revisionId, status: item.status, snapshotRefreshed: false });
 }
 
+/** COW-151: the state observed immediately before a publish/rollback batch.
+ * `current` is the published revision pointer; `working` is the draft pointer
+ * (falling back to `current` for legacy items, mirroring workingRevisionId());
+ * `status` closes the archive race: archiveEditorItem deactivates canonical
+ * data without moving either pointer, so the status must be part of the same
+ * observed state. */
+export type EditorPointers = { current: string | null; working: string | null; status: string };
+
+/** Read the observed commit state for one item. */
+export async function observeEditorPointers(
+  db: D1Database, tenantId: string, itemId: string,
+): Promise<EditorPointers> {
+  const row = await db.prepare(
+    `SELECT ci.current_revision_id, ci.status, p.working_revision_id
+       FROM content_items ci
+       LEFT JOIN content_item_pointers p
+         ON p.tenant_id = ci.tenant_id AND p.content_item_id = ci.id
+      WHERE ci.id = ?1 AND ci.tenant_id = ?2`,
+  ).bind(itemId, tenantId).first() as
+    | { current_revision_id: string | null; status: string; working_revision_id: string | null }
+    | null;
+  if (!row) return { current: null, working: null, status: "draft" };
+  return {
+    current: row.current_revision_id ?? null,
+    working: row.working_revision_id ?? row.current_revision_id ?? null,
+    status: row.status,
+  };
+}
+
+/** Seed a pointer row for legacy items so the CAS guard has a row to compare
+ * against (the same seeding rule saveEditorDraft uses). */
+async function seedEditorPointer(
+  db: D1Database, tenantId: string, itemId: string,
+): Promise<void> {
+  await db.prepare(
+    "INSERT OR IGNORE INTO content_item_pointers (tenant_id, content_item_id, working_revision_id) SELECT tenant_id, id, current_revision_id FROM content_items WHERE id = ?1 AND tenant_id = ?2 AND current_revision_id IS NOT NULL",
+  ).bind(itemId, tenantId).run();
+}
+
+/**
+ * COW-151: the single atomic compare-and-swap commit shared by publish and
+ * rollback (review requirement: no partial writes on a lost race).
+ *
+ * Ordering matters. Statements 1-3 (audit, revision stamp, canonical
+ * write-through) carry the SAME full observed-state guard — the published and
+ * working revision pointers still equal the values observed immediately
+ * before the batch — and none of them mutates either pointer column. The
+ * commit point (statement before last) moves the working pointer under that
+ * same full guard; its change count is the verdict. Only after it may the
+ * published-pointer update run, because it mutates current_revision_id; it
+ * gates on the commit point's result (working == revisionId) instead, which
+ * makes it a no-op when the race was lost and idempotent in the narrow case
+ * where a concurrent operation committed the same revision.
+ *
+ * When a concurrent draft save, publish or rollback moved a pointer between
+ * observation and this batch, every observed guard is false: the batch
+ * commits nothing at all and this returns false; the caller returns a
+ * deterministic 409 without a snapshot refresh.
+ */
+export async function commitEditorRevision(
+  db: D1Database,
+  opts: {
+    tenantId: string;
+    itemId: string;
+    actor: string;
+    revisionId: string;
+    action: "content_published" | "content_rolled_back";
+    auditMetadata: Record<string, unknown>;
+    observed: EditorPointers;
+    writeThrough: D1PreparedStatement[];
+  },
+): Promise<boolean> {
+  const { tenantId, itemId, actor, revisionId, action, auditMetadata, observed, writeThrough } = opts;
+  // The shared observed quintuple binds after each statement's own parameters.
+  const guardBinds = observedGuardBinds([
+    tenantId, itemId, observed.current, observed.working, observed.status,
+  ]);
+  // Commit point binds: ?1 tenant, ?2 item, ?3 observed current,
+  // ?4 observed working, ?5 observed status, ?6 the revision being committed.
+  const commitGuard =
+    "EXISTS (SELECT 1 FROM content_items ci " +
+    "LEFT JOIN content_item_pointers p ON p.tenant_id = ci.tenant_id AND p.content_item_id = ci.id " +
+    "WHERE ci.id = ?2 AND ci.tenant_id = ?1 AND ci.current_revision_id IS ?3 " +
+    "AND p.working_revision_id IS ?4 AND ci.status = ?5)";
+  const statements: D1PreparedStatement[] = [
+    db.prepare(
+      `INSERT INTO audit_logs (id, tenant_id, actor, action, target_type, target_id, metadata_json)
+       SELECT ?1, ?2, ?3, ?4, 'content_item', ?5, ?6 WHERE ${observedGuardClause(6)}`,
+    ).bind(
+      crypto.randomUUID(), tenantId, actor, action, itemId, JSON.stringify(auditMetadata),
+      ...guardBinds,
+    ),
+    db.prepare(
+      `UPDATE content_revisions SET published_at = datetime('now') WHERE id = ?1 AND ${observedGuardClause(1)}`,
+    ).bind(revisionId, ...guardBinds),
+    ...writeThrough,
+    // Commit point: moves the working pointer only while the full observed
+    // state still holds. Zero changes means a concurrent operation won.
+    db.prepare(
+      `INSERT INTO content_item_pointers (tenant_id, content_item_id, working_revision_id)
+       SELECT ?1, ?2, ?6 WHERE ${commitGuard}
+       ON CONFLICT (tenant_id, content_item_id) DO UPDATE SET
+         working_revision_id = excluded.working_revision_id, updated_at = datetime('now')`,
+    ).bind(tenantId, itemId, observed.current, observed.working, observed.status, revisionId),
+    // Published-pointer update last: it mutates current_revision_id and
+    // status, so it gates on the commit point's result (working == revisionId)
+    // AND on the observed status — a concurrent archive leaves the pointers
+    // untouched but must not be resurrected by a stale commit.
+    db.prepare(
+      `UPDATE content_items SET status = 'published', current_revision_id = ?1, updated_at = datetime('now')
+       WHERE id = ?2 AND tenant_id = ?3
+         AND EXISTS (SELECT 1 FROM content_item_pointers
+                     WHERE tenant_id = ?3 AND content_item_id = ?2 AND working_revision_id = ?1)
+         AND status = ?4`,
+    ).bind(revisionId, itemId, tenantId, observed.status),
+  ];
+  const commitIndex = statements.length - 2;
+  const results = await db.batch(statements);
+  return (results[commitIndex] as BatchChange).meta.changes === 1;
+}
+
 export async function publishEditorItem(
   ctx: EditorCtx,
   id: string,
@@ -709,34 +850,37 @@ export async function publishEditorItem(
   // draft linked to a different amenity/room than its slug writes to the right entity.
   const link = await getEntityLink(db, (principal as Principal).tenantId, id);
   const targetId = writeThroughTargetId(item.kind, item.slug, link ?? null);
+  // COW-151 CAS: seed legacy pointer rows, observe the exact pointer state this
+  // commit relies on, and gate the write-through on the commit point. A
+  // concurrent draft save/publish/rollback between observation and the batch
+  // turns the batch into no-ops; the loser gets a deterministic 409.
+  await seedEditorPointer(db, (principal as Principal).tenantId, id);
+  const observed = await observeEditorPointers(db, (principal as Principal).tenantId, id);
   const writeThrough = await writeThroughFor(
     db, (principal as Principal).tenantId, item.kind, targetId, revision.payload_json,
+    [(principal as Principal).tenantId, id, observed.current, observed.working, observed.status],
   );
   if ("error" in writeThrough) return json({ error: writeThrough.error }, writeThrough.status);
 
   const actor = (principal as Principal).email || (principal as Principal).sub || "unknown";
-  try { await db.batch([
-    // CAS first: a concurrent save/archive between the read above and this
-    // batch aborts everything below, including the canonical write-through.
-    casAssertStatement(db, (principal as Principal).tenantId, id,
-      item.status, item.current_revision_id ?? null, observedWorking),
-    db.prepare("UPDATE content_revisions SET published_at = datetime('now') WHERE id = ?1").bind(revisionId),
-    db.prepare(
-      "UPDATE content_items SET status = 'published', current_revision_id = ?1, updated_at = datetime('now') WHERE id = ?2 AND tenant_id = ?3",
-    ).bind(revisionId, id, (principal as Principal).tenantId),
-    db.prepare(
-      "INSERT INTO content_item_pointers (tenant_id, content_item_id, working_revision_id) VALUES (?1, ?2, ?3) ON CONFLICT (tenant_id, content_item_id) DO UPDATE SET working_revision_id = excluded.working_revision_id, updated_at = datetime('now')",
-    ).bind((principal as Principal).tenantId, id, revisionId),
-    db.prepare(
-      "INSERT INTO audit_logs (id, tenant_id, actor, action, target_type, target_id, metadata_json) VALUES (?1, ?2, ?3, 'content_published', 'content_item', ?4, ?5)",
-    ).bind(crypto.randomUUID(), (principal as Principal).tenantId, actor, id, JSON.stringify({ revisionId })),
-    ...writeThrough.statements,
-  ]); }
-  catch (cause) {
-    const conflict = casConflict(cause, "publish_conflict");
-    if (conflict) return conflict;
+  let committed: boolean;
+  try {
+    committed = await commitEditorRevision(db, {
+      tenantId: (principal as Principal).tenantId,
+      itemId: id,
+      actor,
+      revisionId,
+      action: "content_published",
+      auditMetadata: { revisionId },
+      observed,
+      writeThrough: writeThrough.statements,
+    });
+  } catch (cause) {
     if (/amenity_not_available_for_room/.test(String(cause))) return json({error:"amenity_not_available_for_room"},409);
     throw cause;
+  }
+  if (!committed) {
+    return json({ error: "publish_conflict", pointers: observed }, 409);
   }
   const refreshed = await refreshPublishedSnapshot(db!, ctx.env, (principal as Principal).tenantId, item.location_id);
   const amenityRefreshed = await refreshAmenitySnapshots(
@@ -770,37 +914,36 @@ export async function rollbackEditorItem(
   if (!revision) return json({ error: "revision_not_found" }, 404);
   const link = await getEntityLink(db, (principal as Principal).tenantId, id);
   const targetId = writeThroughTargetId(item.kind, item.slug, link ?? null);
+  // COW-151 CAS: a stale rollback must not overwrite a newer publish or another
+  // rollback. Observe the pointers now and gate the whole batch — including the
+  // canonical write-through — on that state still holding at commit time.
+  await seedEditorPointer(db, (principal as Principal).tenantId, id);
+  const observed = await observeEditorPointers(db, (principal as Principal).tenantId, id);
   const writeThrough = await writeThroughFor(
     db, (principal as Principal).tenantId, item.kind, targetId, revision.payload_json,
+    [(principal as Principal).tenantId, id, observed.current, observed.working, observed.status],
   );
   if ("error" in writeThrough) return json({ error: writeThrough.error }, writeThrough.status);
 
   const actor = (principal as Principal).email || (principal as Principal).sub || "unknown";
-  const observedWorking = await workingRevisionId(db, (principal as Principal).tenantId, item);
-  try { await db.batch([
-    // CAS first: a concurrent publish/save/archive since the read above must
-    // abort the whole rollback batch, including canonical write-through.
-    casAssertStatement(db, (principal as Principal).tenantId, id,
-      item.status, item.current_revision_id ?? null, observedWorking),
-    db.prepare("UPDATE content_revisions SET published_at = datetime('now') WHERE id = ?1").bind(input.revisionId),
-    db.prepare(
-      "UPDATE content_items SET status = 'published', current_revision_id = ?1, updated_at = datetime('now') WHERE id = ?2 AND tenant_id = ?3",
-    ).bind(input.revisionId, id, (principal as Principal).tenantId),
-    db.prepare(
-      "INSERT INTO content_item_pointers (tenant_id, content_item_id, working_revision_id) VALUES (?1, ?2, ?3) ON CONFLICT (tenant_id, content_item_id) DO UPDATE SET working_revision_id = excluded.working_revision_id, updated_at = datetime('now')",
-    ).bind((principal as Principal).tenantId, id, input.revisionId),
-    db.prepare(
-      "INSERT INTO audit_logs (id, tenant_id, actor, action, target_type, target_id, metadata_json) VALUES (?1, ?2, ?3, 'content_rolled_back', 'content_item', ?4, ?5)",
-    ).bind(crypto.randomUUID(), (principal as Principal).tenantId, actor, id, JSON.stringify({
-      fromRevisionId: item.current_revision_id, toRevisionId: input.revisionId,
-    })),
-    ...writeThrough.statements,
-  ]); }
-  catch (cause) {
-    const conflict = casConflict(cause, "rollback_conflict");
-    if (conflict) return conflict;
+  let committed: boolean;
+  try {
+    committed = await commitEditorRevision(db, {
+      tenantId: (principal as Principal).tenantId,
+      itemId: id,
+      actor,
+      revisionId: input.revisionId,
+      action: "content_rolled_back",
+      auditMetadata: { fromRevisionId: item.current_revision_id, toRevisionId: input.revisionId },
+      observed,
+      writeThrough: writeThrough.statements,
+    });
+  } catch (cause) {
     if (/amenity_not_available_for_room/.test(String(cause))) return json({error:"amenity_not_available_for_room"},409);
     throw cause;
+  }
+  if (!committed) {
+    return json({ error: "rollback_conflict", pointers: observed }, 409);
   }
   const refreshed = await refreshPublishedSnapshot(db!, ctx.env, (principal as Principal).tenantId, item.location_id);
   const amenityRefreshed = await refreshAmenitySnapshots(
@@ -876,20 +1019,21 @@ export async function archiveEditorItem(
   }
   const link = await getEntityLink(db, principal.tenantId, id);
   const canonicalId = writeThroughTargetId(item.kind, item.slug, link ?? null);
-  // Only an item that had actually been published can have canonical
-  // write-through data that is guest-visible. Archiving a never-published
-  // draft must not deactivate live canonical records owned by other content.
-  // current_revision_id is set only by publish/rollback, and survives archive,
-  // so the already-archived recovery path keeps the same distinction.
-  const wasPublished = item.current_revision_id != null;
-  const deactivation = wasPublished
-    ? archiveWriteThroughStatements(db, item.kind, principal.tenantId, canonicalId)
-    : [];
+  // COW-151: deactivation is no longer precomputed from a read-time pointer.
+  // Every canonical statement carries the commit-time gate (item archived +
+  // published pointer), so a publish committing between this read and the
+  // batch cannot slip past deactivation. Archiving a never-published draft
+  // still cannot deactivate canonical records owned by other content: their
+  // pointer stays NULL at gate time. current_revision_id is set only by
+  // publish/rollback and survives archive, so the already-archived recovery
+  // path keeps the same distinction.
+  const deactivation = archiveWriteThroughStatements(db, item.kind, principal.tenantId, canonicalId, id);
 
   if (item.status === "archived") {
     // Idempotent recovery: a previous archive may have committed but failed to
     // deactivate canonical data or refresh snapshots; retry both so the
-    // archived item cannot remain public.
+    // archived item cannot remain public. The gate skips deactivation when a
+    // restore-publish has since committed (status no longer 'archived').
     await db.batch(deactivation);
     const refreshed = await refreshPublishedSnapshot(db!, ctx.env, principal.tenantId, item.location_id);
     const amenityRefreshed = await refreshAmenitySnapshots(db!, principal.tenantId, snapshotsFor(item.kind));
@@ -901,21 +1045,14 @@ export async function archiveEditorItem(
   const actor = principal.email || principal.sub || "unknown";
   // The status transition, canonical deactivation, and audit insert commit in
   // one atomic D1 batch so they are never partially applied.
-  const statements: D1PreparedStatement[] = [
-    db.prepare(
-      "UPDATE content_items SET status = 'archived', updated_at = datetime('now') WHERE id = ?1 AND tenant_id = ?2 AND status != 'archived'",
-    ).bind(id, principal.tenantId),
-    // This must immediately follow the status UPDATE: D1 batches execute
-    // sequentially, so changes() identifies whether this request won the
-    // transition. It permits a later archive after republishing while keeping
-    // concurrent retries idempotent.
-    db.prepare(
-      "INSERT INTO audit_logs (id, tenant_id, actor, action, target_type, target_id, metadata_json) " +
-      "SELECT ?1, ?2, ?3, 'content_archived', 'content_item', ?4, ?5 WHERE changes() = 1",
-    ).bind(crypto.randomUUID(), principal.tenantId, actor, id, JSON.stringify({ kind: item.kind, slug: item.slug, fromStatus: item.status })),
-    ...deactivation,
-  ];
-  const results = await db.batch(statements);
+  const results = await db.batch(archiveBatchStatements(db, {
+    tenantId: principal.tenantId,
+    itemId: id,
+    kind: item.kind,
+    canonicalId,
+    actor,
+    auditMetadata: { kind: item.kind, slug: item.slug, fromStatus: item.status },
+  }));
   // The status update is the commit point: 0 means a concurrent request already
   // archived it; recover idempotently by deactivating + refreshing snapshots.
   if ((results[0] as BatchChange).meta.changes !== 1) {

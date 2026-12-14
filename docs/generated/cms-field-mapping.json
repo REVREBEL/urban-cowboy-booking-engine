@@ -10,7 +10,7 @@
       "sourceRows": 4,
       "d1Targets": [
         "locations",
-        "location_publications",
+        "location_publication",
         "content_items",
         "content_revisions",
         "content_provenance"
@@ -416,7 +416,7 @@
       "d1Targets": [
         "room_types",
         "room_type_amenities",
-        "room_type_publications",
+        "room_type_publication",
         "content_provenance"
       ],
       "fields": [

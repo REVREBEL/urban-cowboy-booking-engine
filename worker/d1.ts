@@ -377,7 +377,7 @@ export function listScopedAmenities(db: D1Database, scope: TenantScope, editoria
     scope.locationId != null
       ? `${AMENITIES_SELECT(scope, editorial)} WHERE tenant_id = ?1 AND active = 1 AND (is_global = 1 OR EXISTS
           (SELECT 1 FROM amenity_feature_locations afl WHERE afl.tenant_id = ?1
-           AND afl.amenities_features_id = amenities_features.id AND afl.location_id = ?2 AND afl.enabled=1))
+           AND afl.amenity_feature_id = amenities_features.id AND afl.location_id = ?2 AND afl.enabled=1))
          ORDER BY sort_order, id`
       : `${AMENITIES_SELECT(scope, editorial)} WHERE tenant_id = ?1 AND active = 1${editorial ? "" : " AND is_global = 1"} ORDER BY sort_order, id`,
     scope.locationId != null ? [scope.tenantId,scope.locationId] : [scope.tenantId],
@@ -489,7 +489,7 @@ export function listRoomAmenityAssignmentsForTenant(
   publishedOnly = false,
 ): Promise<RoomAmenityAssignmentRow[]> {
   const activeClause = publishedOnly
-    ? " AND (a.active IS NULL OR a.active = 1) AND (a.is_global=1 OR EXISTS (SELECT 1 FROM amenity_feature_locations afl WHERE afl.tenant_id=a.tenant_id AND afl.amenities_features_id=a.id AND afl.location_id=rt.location_id AND afl.enabled=1))"
+    ? " AND (a.active IS NULL OR a.active = 1) AND (a.is_global=1 OR EXISTS (SELECT 1 FROM amenity_feature_locations afl WHERE afl.tenant_id=a.tenant_id AND afl.amenity_feature_id=a.id AND afl.location_id=rt.location_id AND afl.enabled=1))"
     : "";
   return allScoped(
     db,
@@ -523,7 +523,7 @@ export function listRoomAmenityAssignments(
   publishedOnly = false,
 ): Promise<RoomAmenityAssignmentRow[]> {
   const activeClause = publishedOnly
-    ? " AND (a.active IS NULL OR a.active = 1) AND (a.is_global=1 OR EXISTS (SELECT 1 FROM amenity_feature_locations afl WHERE afl.tenant_id=a.tenant_id AND afl.amenities_features_id=a.id AND afl.location_id=rt.location_id AND afl.enabled=1))"
+    ? " AND (a.active IS NULL OR a.active = 1) AND (a.is_global=1 OR EXISTS (SELECT 1 FROM amenity_feature_locations afl WHERE afl.tenant_id=a.tenant_id AND afl.amenity_feature_id=a.id AND afl.location_id=rt.location_id AND afl.enabled=1))"
     : "";
   return allScoped(
     db,

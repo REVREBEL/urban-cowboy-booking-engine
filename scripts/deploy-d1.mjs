@@ -19,8 +19,8 @@ const configPath = join(root, ".wrangler.generated.toml");
 const seedPath = join(root, "seed.sql");
 const cli = join(root, "node_modules", ".bin", "wrangler");
 const expectedCounts = {
-  tenants: 1, locations: 4, location_publications: 4, buildings: 9,
-  room_types: 22, room_type_publications: 22, amenities: 76, amenity_editorial: 76,
+  tenants: 1, locations: 4, location_publication: 4, buildings: 9,
+  room_types: 22, room_type_publication: 22, amenities: 76, amenity_editorial: 76,
   events: 8, offers: 8, add_ons: 9, room_type_amenities: 253,
   rate_merchandising: 5, content_items: 25, content_revisions: 25,
 };

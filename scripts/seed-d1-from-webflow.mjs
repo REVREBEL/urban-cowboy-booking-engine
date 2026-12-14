@@ -299,8 +299,8 @@ note("Catskills mews_hotel_id is mapped from the documented Hotel ID in " +
 
 // COW-97: publication state lives in extension tables. ON CONFLICT DO NOTHING
 // keeps editor-owned D1 state on reseed; the CMS export is the one-time baseline.
-addSection("location_publications", buildInsert(
-  "location_publications",
+addSection("location_publication", buildInsert(
+  "location_publication",
   ["tenant_id", "location_id", "status", "state_source", "source_snapshot_date", "updated_at"],
   collections.locations.rows.map((r) => [
     TENANT_ID, val(r, "id"), editorialStatus(r), "import",
@@ -308,7 +308,7 @@ addSection("location_publications", buildInsert(
   ]),
   ["tenant_id", "location_id"],
   ["status", "state_source", "source_snapshot_date", "updated_at"],
-  "location_publications.state_source IN ('backfill', 'import')",
+  "location_publication.state_source IN ('backfill', 'import')",
 ));
 
 // 3. Buildings. The old seed left location_id NULL for all 9 even though the
@@ -418,12 +418,12 @@ note(`${amenityRefCount} room-to-amenity references resolved into ${roomTypeAmen
   `relationship rows (${restrictedRefCount} restricted-amenity flags, all subsets of features-amenities).`);
 if (draftRoomTypes) {
   note(`${draftRoomTypes} of ${collections.roomTypes.rows.length} room types are drafts in the ` +
-    "export. Their status is written to room_type_publications so published-only D1 reads exclude them.");
+    "export. Their status is written to room_type_publication so published-only D1 reads exclude them.");
   unresolved.draftRoomTypes = collections.roomTypes.rows
     .filter((r) => !published(r)).map((r) => ({ id: val(r, "id"), name: val(r, "name") }));
 }
-addSection("room_type_publications", buildInsert(
-  "room_type_publications",
+addSection("room_type_publication", buildInsert(
+  "room_type_publication",
   ["tenant_id", "room_type_id", "status", "state_source", "source_snapshot_date", "updated_at"],
   collections.roomTypes.rows.map((r) => [
     TENANT_ID, val(r, "id"), editorialStatus(r), "import",
@@ -431,7 +431,7 @@ addSection("room_type_publications", buildInsert(
   ]),
   ["tenant_id", "room_type_id"],
   ["status", "state_source", "source_snapshot_date", "updated_at"],
-  "room_type_publications.state_source IN ('backfill', 'import')",
+  "room_type_publication.state_source IN ('backfill', 'import')",
 ));
 note(`Publication state for ${collections.roomTypes.rows.length} room types and ` +
   `${collections.locations.rows.length} locations is imported into extension tables; ` +

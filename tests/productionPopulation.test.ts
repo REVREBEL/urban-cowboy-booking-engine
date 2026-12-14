@@ -31,14 +31,23 @@ function applySchema(db: DatabaseSync, seed = true) {
   }
 }
 
+/** COW-151: publish-d1-snapshots reads through worker/d1.ts, which targets the
+ * production (migrations/) schema names. Align the legacy export before the
+ * script runs; the migration-count tests above keep the legacy names. */
+function alignWorkerSchemaNames(db: DatabaseSync) {
+  db.exec("ALTER TABLE room_type_publication RENAME TO room_type_publications");
+  db.exec("ALTER TABLE location_publication RENAME TO location_publications");
+  db.exec("ALTER TABLE amenity_feature_locations RENAME COLUMN amenities_features_id TO amenity_feature_id");
+}
+
 test("all migrations plus seed reconcile with the production counts", () => {
   const db = new DatabaseSync(":memory:");
   applySchema(db);
   assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);
   assert.equal(db.prepare("PRAGMA integrity_check").get().integrity_check, "ok");
   const expected: Record<string, number> = {
-    tenants: 1, locations: 4, location_publications: 4, buildings: 9,
-    room_types: 22, room_type_publications: 22, amenities_features: 76,
+    tenants: 1, locations: 4, location_publication: 4, buildings: 9,
+    room_types: 22, room_type_publication: 22, amenities_features: 76,
     events: 8, rates: 8, extras: 9, room_type_amenities: 253,
     rate_merchandising: 5, content_items: 28, content_revisions: 28,
   };
@@ -49,7 +58,7 @@ test("all migrations plus seed reconcile with the production counts", () => {
     );
   }
   const drafts = db.prepare(
-    "SELECT room_type_id FROM room_type_publications WHERE status='draft'",
+    "SELECT room_type_id FROM room_type_publication WHERE status='draft'",
   ).all() as Array<{ room_type_id: string }>;
   assert.deepEqual(drafts.map((row) => row.room_type_id), ["6abd4a1debcab0ea7e461c9a"]);
   assert.equal(
@@ -62,7 +71,7 @@ test("all migrations plus seed reconcile with the production counts", () => {
 test("no orphan relationships or unscoped structured rows exist after seeding", () => {
   const db = new DatabaseSync(":memory:");
   applySchema(db);
-  for (const [table, column] of [["room_type_amenities", "room_type_id"], ["room_type_publications", "room_type_id"]]) {
+  for (const [table, column] of [["room_type_amenities", "room_type_id"], ["room_type_publication", "room_type_id"]]) {
     const orphans = db.prepare(
       `SELECT COUNT(*) AS n FROM ${table} t LEFT JOIN room_types r ON r.id = t.${column} WHERE r.id IS NULL`,
     ).get() as { n: number };
@@ -165,6 +174,7 @@ test("publish-d1-snapshots --api-apply works without --out via a real CLI invoca
   const exportPath = join(dir, "export.sqlite");
   const db = new DatabaseSync(exportPath);
   applySchema(db);
+  alignWorkerSchemaNames(db);
   db.close();
 
   let batch: Array<{ sql: string; params: unknown[] }> = [];
@@ -224,6 +234,7 @@ test("publish-d1-snapshots generates an idempotent, applyable script from a read
   const outPath = join(dir, "snapshots.sql");
   const db = new DatabaseSync(exportPath);
   applySchema(db);
+  alignWorkerSchemaNames(db);
   db.close();
 
   const output = execFileSync(process.execPath, [

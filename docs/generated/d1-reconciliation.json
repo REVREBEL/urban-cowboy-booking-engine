@@ -127,13 +127,13 @@
   "destinationRows": {
     "tenants": 1,
     "locations": 4,
-    "location_publications": 4,
+    "location_publication": 4,
     "buildings": 9,
     "amenities": 76,
     "amenity_editorial": 76,
     "room_types": 22,
     "room_type_amenities": 253,
-    "room_type_publications": 22,
+    "room_type_publication": 22,
     "events": 8,
     "offers": 8,
     "rate_merchandising": 5,
@@ -204,7 +204,7 @@
     },
     {
       "id": "F-05",
-      "message": "1 of 22 room types are drafts in the export. Their status is written to room_type_publications so published-only D1 reads exclude them."
+      "message": "1 of 22 room types are drafts in the export. Their status is written to room_type_publication so published-only D1 reads exclude them."
     },
     {
       "id": "F-06",
