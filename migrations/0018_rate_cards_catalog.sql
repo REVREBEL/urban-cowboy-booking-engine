@@ -15,7 +15,8 @@ INSERT OR IGNORE INTO sys_overlay_positions (code, name, sort_order) VALUES
 
 CREATE TABLE IF NOT EXISTS rate_cards (
   tenant_id TEXT NOT NULL,
-  rate_id TEXT NOT NULL,
+  id TEXT NOT NULL,
+  name TEXT,
   eyebrow TEXT,
   headline TEXT,
   description TEXT,
@@ -30,38 +31,75 @@ CREATE TABLE IF NOT EXISTS rate_cards (
   default_card INTEGER CHECK(default_card IN (0,1)),
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   updated_at TEXT NOT NULL DEFAULT (datetime('now')),
-  PRIMARY KEY(tenant_id, rate_id),
-  FOREIGN KEY(tenant_id, rate_id) REFERENCES rates(tenant_id, id) ON DELETE CASCADE,
+  PRIMARY KEY(tenant_id, id),
   FOREIGN KEY(tenant_id, theme_id) REFERENCES ref_themes(tenant_id, code),
   FOREIGN KEY(desktop_overlay_position_code) REFERENCES sys_overlay_positions(code),
   FOREIGN KEY(mobile_overlay_position_code) REFERENCES sys_overlay_positions(code),
   CHECK(is_default_theme=0 OR theme_id IS NOT NULL)
 );
 
+CREATE TABLE IF NOT EXISTS rate_card_assignments (
+  tenant_id TEXT NOT NULL,
+  rate_id TEXT NOT NULL,
+  card_id TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+  PRIMARY KEY(tenant_id, rate_id),
+  FOREIGN KEY(tenant_id, rate_id) REFERENCES rates(tenant_id, id) ON DELETE CASCADE,
+  FOREIGN KEY(tenant_id, card_id) REFERENCES rate_cards(tenant_id, id) ON DELETE CASCADE
+);
+
 CREATE UNIQUE INDEX IF NOT EXISTS idx_rate_cards_default_theme ON rate_cards(tenant_id) WHERE is_default_theme=1;
 CREATE UNIQUE INDEX IF NOT EXISTS idx_rate_cards_default_card ON rate_cards(tenant_id) WHERE default_card=1;
 CREATE INDEX IF NOT EXISTS idx_rate_cards_theme ON rate_cards(tenant_id, theme_id);
+CREATE INDEX IF NOT EXISTS idx_rate_card_assignments_card ON rate_card_assignments(tenant_id, card_id);
 
 CREATE VIEW IF NOT EXISTS configurable_rate_cards AS
- SELECT c.*, r.location_id,
-        COALESCE(c.theme_id, fallback.theme_id) AS effective_theme_id
- FROM rate_cards c
- JOIN rates r ON r.tenant_id=c.tenant_id AND r.id=c.rate_id
- JOIN app_settings s ON s.tenant_id=c.tenant_id
-    AND s.setting_key='booking.configurable_rate_cards'
-    AND s.enabled=1 AND s.is_global=1 AND s.value_type='boolean'
-    AND json_extract(COALESCE(s.value, s.default_value),'$') IN (1, true, 'true')
- LEFT JOIN rate_cards fallback ON fallback.tenant_id=c.tenant_id AND fallback.is_default_theme=1;
+ SELECT
+   c.id AS card_id,
+   a.rate_id,
+   r.tenant_id,
+   r.location_id,
+   r.name AS rate_name,
+   r.rate_product_id,
+   r.status AS rate_status,
+   r.member_only,
+   c.eyebrow AS card_eyebrow,
+   c.headline AS card_headline,
+   c.description AS card_description,
+   c.cta_label AS card_cta_label,
+   r.eyebrow AS rate_eyebrow,
+   r.headline AS rate_headline,
+   r.description AS rate_description,
+   r.cta_label AS rate_cta_label,
+   c.full_card_path,
+   c.compact_card_path,
+   c.horizontal_card_path,
+   c.desktop_overlay_position_code,
+   c.mobile_overlay_position_code,
+   c.theme_id,
+   COALESCE(c.theme_id, fallback.theme_id) AS effective_theme_id,
+   c.is_default_theme,
+   c.default_card
+ FROM rate_card_assignments a
+ JOIN rate_cards c ON c.tenant_id = a.tenant_id AND c.id = a.card_id
+ JOIN rates r ON r.tenant_id = a.tenant_id AND r.id = a.rate_id
+ JOIN app_settings s ON s.tenant_id = c.tenant_id
+    AND s.setting_key = 'booking.configurable_rate_cards'
+    AND s.enabled = 1 AND s.is_global = 1 AND s.value_type = 'boolean'
+    AND json_extract(COALESCE(s.value, s.default_value), '$') IN (1, true, 'true')
+ LEFT JOIN rate_cards fallback ON fallback.tenant_id = c.tenant_id AND fallback.is_default_theme = 1;
 
 -- Backfill from rate_card_configuration if existing rates match
 INSERT OR IGNORE INTO rate_cards (
-  tenant_id, rate_id, theme_id, default_card,
+  tenant_id, id, name, theme_id, default_card,
   desktop_overlay_position_code, mobile_overlay_position_code,
   eyebrow, headline, description, cta_label
 )
 SELECT
   rcc.tenant_id,
   rcc.rate_id,
+  r.name,
   CASE WHEN EXISTS (SELECT 1 FROM ref_themes rt WHERE rt.tenant_id = rcc.tenant_id AND rt.code = rcc.theme_id)
        THEN rcc.theme_id ELSE NULL END,
   rcc.default_card,
@@ -73,3 +111,6 @@ SELECT
   r.cta_label
 FROM rate_card_configuration rcc
 JOIN rates r ON r.tenant_id = rcc.tenant_id AND r.id = rcc.rate_id;
+
+INSERT OR IGNORE INTO rate_card_assignments (tenant_id, rate_id, card_id)
+SELECT tenant_id, rate_id, rate_id FROM rate_card_configuration;

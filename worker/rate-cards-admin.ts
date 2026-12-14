@@ -114,6 +114,8 @@ export async function listAdminRates(
       r.cta_label,
       r.created_at,
       r.updated_at,
+      rc.id AS card_id,
+      rc.name AS card_name,
       rc.theme_id,
       rc.default_card,
       rc.is_default_theme,
@@ -123,9 +125,10 @@ export async function listAdminRates(
       rc.compact_card_path,
       rc.horizontal_card_path,
       rt.name AS theme_name,
-      CASE WHEN rc.rate_id IS NOT NULL THEN 1 ELSE 0 END AS has_card
+      CASE WHEN rc.id IS NOT NULL THEN 1 ELSE 0 END AS has_card
     FROM rates r
-    LEFT JOIN rate_cards rc ON rc.tenant_id = r.tenant_id AND rc.rate_id = r.id
+    LEFT JOIN rate_card_assignments rca ON rca.tenant_id = r.tenant_id AND rca.rate_id = r.id
+    LEFT JOIN rate_cards rc ON rc.tenant_id = rca.tenant_id AND rc.id = rca.card_id
     LEFT JOIN ref_themes rt ON rt.tenant_id = rc.tenant_id AND rt.code = rc.theme_id
     WHERE r.tenant_id = ?1
   `;
@@ -151,6 +154,10 @@ export async function listAdminRates(
     const rates = (result.results ?? []).map((row: any) => {
       const cardObj = row.has_card
         ? {
+            id: String(row.card_id),
+            cardId: String(row.card_id),
+            card_id: String(row.card_id),
+            name: row.card_name ? String(row.card_name) : null,
             themeId: row.theme_id ? String(row.theme_id) : null,
             theme_id: row.theme_id ? String(row.theme_id) : null,
             themeName: row.theme_name ? String(row.theme_name) : null,
@@ -203,6 +210,8 @@ export async function listAdminRates(
         created_at: String(row.created_at),
         updatedAt: String(row.updated_at),
         updated_at: String(row.updated_at),
+        cardId: row.card_id ? String(row.card_id) : null,
+        card_id: row.card_id ? String(row.card_id) : null,
         hasCard: Boolean(row.has_card),
         has_card: Boolean(row.has_card),
         card: cardObj,
@@ -233,6 +242,8 @@ export async function getAdminRate(
       `
     SELECT
       r.*,
+      rc.id AS card_id,
+      rc.name AS card_name,
       rc.theme_id,
       rc.default_card,
       rc.is_default_theme,
@@ -242,9 +253,10 @@ export async function getAdminRate(
       rc.compact_card_path,
       rc.horizontal_card_path,
       rt.name AS theme_name,
-      CASE WHEN rc.rate_id IS NOT NULL THEN 1 ELSE 0 END AS has_card
+      CASE WHEN rc.id IS NOT NULL THEN 1 ELSE 0 END AS has_card
     FROM rates r
-    LEFT JOIN rate_cards rc ON rc.tenant_id = r.tenant_id AND rc.rate_id = r.id
+    LEFT JOIN rate_card_assignments rca ON rca.tenant_id = r.tenant_id AND rca.rate_id = r.id
+    LEFT JOIN rate_cards rc ON rc.tenant_id = rca.tenant_id AND rc.id = rca.card_id
     LEFT JOIN ref_themes rt ON rt.tenant_id = rc.tenant_id AND rt.code = rc.theme_id
     WHERE r.tenant_id = ?1 AND r.id = ?2
   `,
@@ -260,6 +272,10 @@ export async function getAdminRate(
 
   const cardObj = row.has_card
     ? {
+        id: String(row.card_id),
+        cardId: String(row.card_id),
+        card_id: String(row.card_id),
+        name: row.card_name ? String(row.card_name) : null,
         themeId: row.theme_id ? String(row.theme_id) : null,
         theme_id: row.theme_id ? String(row.theme_id) : null,
         themeName: row.theme_name ? String(row.theme_name) : null,
@@ -312,6 +328,8 @@ export async function getAdminRate(
     created_at: String(row.created_at),
     updatedAt: String(row.updated_at),
     updated_at: String(row.updated_at),
+    cardId: row.card_id ? String(row.card_id) : null,
+    card_id: row.card_id ? String(row.card_id) : null,
     hasCard: Boolean(row.has_card),
     has_card: Boolean(row.has_card),
     card: cardObj,
@@ -490,6 +508,19 @@ export async function updateAdminRate(
 
   const name = body.name !== undefined ? cleanStringOrNull(body.name) : null;
   const rawRateProductId = body.rateProductId !== undefined ? body.rateProductId : body.rate_product_id;
+  if (rawRateProductId !== undefined) {
+    const cleaned = cleanStringOrNull(rawRateProductId);
+    if (!cleaned) {
+      return json(
+        {
+          error: "rate_product_id_cannot_be_cleared",
+          message: "Mews rate product authority (rate_product_id) cannot be cleared on an existing rate.",
+        },
+        400,
+        "no-store",
+      );
+    }
+  }
   const rateProductId = rawRateProductId !== undefined ? cleanStringOrNull(rawRateProductId) : null;
   let rawStatus = body.status !== undefined && typeof body.status === "string" ? body.status.toLowerCase().trim() : undefined;
   if (rawStatus === "active") rawStatus = "published";
@@ -590,7 +621,7 @@ export async function deleteAdminRate(
 
   const hasCard = (await db
     .prepare(
-      "SELECT 1 FROM rate_cards WHERE tenant_id = ?1 AND rate_id = ?2 UNION SELECT 1 FROM rate_card_configuration WHERE tenant_id = ?1 AND rate_id = ?2",
+      "SELECT 1 FROM rate_card_assignments WHERE tenant_id = ?1 AND rate_id = ?2 UNION SELECT 1 FROM rate_card_configuration WHERE tenant_id = ?1 AND rate_id = ?2",
     )
     .bind(tenantId, rateId)
     .first()) !== null;
@@ -605,7 +636,8 @@ export async function deleteAdminRate(
     if (hasCard) {
       statements.push(
         db.prepare("DELETE FROM rate_card_configuration WHERE tenant_id = ?1 AND rate_id = ?2").bind(tenantId, rateId),
-        db.prepare("DELETE FROM rate_cards WHERE tenant_id = ?1 AND rate_id = ?2").bind(tenantId, rateId),
+        db.prepare("DELETE FROM rate_card_assignments WHERE tenant_id = ?1 AND rate_id = ?2").bind(tenantId, rateId),
+        db.prepare("DELETE FROM rate_cards WHERE tenant_id = ?1 AND id = ?2 AND NOT EXISTS (SELECT 1 FROM rate_card_assignments WHERE tenant_id = ?1 AND card_id = ?2)").bind(tenantId, rateId),
       );
     }
     statements.push(
@@ -637,110 +669,173 @@ export async function listAdminRateCards(
   const url = new URL(ctx.request.url);
   const locationId = url.searchParams.get("locationId")?.trim() || null;
 
-  let query = `
-    SELECT
-      c.rate_id,
-      r.id AS rate_id,
-      r.name AS rate_name,
-      r.rate_product_id,
-      r.location_id,
-      r.status AS rate_status,
-      r.member_only,
-      c.eyebrow,
-      c.headline,
-      c.description,
-      c.cta_label,
-      c.full_card_path,
-      c.compact_card_path,
-      c.horizontal_card_path,
-      c.theme_id,
-      c.desktop_overlay_position_code,
-      c.mobile_overlay_position_code,
-      c.is_default_theme,
-      c.default_card,
-      c.created_at,
-      c.updated_at,
-      t.name AS theme_name,
-      t.button_color_code,
-      t.text_color_code,
-      t.accent_color_code,
-      t.card_fill_color_code,
-      t.button_style_code,
-      t.border_style_code,
-      t.font_pair_code
-    FROM rate_cards c
-    JOIN rates r ON r.tenant_id = c.tenant_id AND r.id = c.rate_id
-    LEFT JOIN ref_themes t ON t.tenant_id = c.tenant_id AND t.code = c.theme_id
-    WHERE c.tenant_id = ?1
-  `;
-  const bindings: unknown[] = [tenantId];
-
-  if (locationId) {
-    if (!verifyPropertyAuthorized(auth as Principal, locationId)) {
-      return json({ error: "forbidden_property_scope" }, 403, "no-store");
-    }
-    query += ` AND r.location_id = ?2`;
-    bindings.push(locationId);
-  } else if ((auth as Principal).authorizedProperties !== "all") {
-    const allowed = (auth as Principal).authorizedProperties as string[];
-    if (allowed.length === 0) return json({ cards: [], items: [] }, 200, "no-store");
-    const placeholders = allowed.map((_, i) => `?${i + 2}`).join(", ");
-    query += ` AND (r.location_id IS NULL OR r.location_id IN (${placeholders}))`;
-    bindings.push(...allowed);
+  if (locationId && !verifyPropertyAuthorized(auth as Principal, locationId)) {
+    return json({ error: "forbidden_property_scope" }, 403, "no-store");
   }
 
-  query += ` ORDER BY c.default_card DESC, r.name ASC`;
-
   try {
-    const result = await db.prepare(query).bind(...bindings).all();
-    const cards = (result.results ?? []).map((row: any) => ({
-      tenantId,
-      tenant_id: tenantId,
-      rateId: String(row.rate_id),
-      rate_id: String(row.rate_id),
-      rateName: String(row.rate_name),
-      rate_name: String(row.rate_name),
-      rateProductId: row.rate_product_id ? String(row.rate_product_id) : null,
-      rate_product_id: row.rate_product_id ? String(row.rate_product_id) : null,
-      locationId: row.location_id ? String(row.location_id) : null,
-      location_id: row.location_id ? String(row.location_id) : null,
-      rateStatus: String(row.rate_status),
-      rate_status: String(row.rate_status),
-      status: String(row.rate_status),
-      memberOnly: Boolean(row.member_only),
-      member_only: row.member_only ? 1 : 0,
-      eyebrow: row.eyebrow ? String(row.eyebrow) : null,
-      headline: String(row.headline ?? row.rate_name),
-      description: String(row.description ?? ""),
-      ctaLabel: row.cta_label ? String(row.cta_label) : null,
-      cta_label: row.cta_label ? String(row.cta_label) : null,
-      fullCardPath: row.full_card_path ? String(row.full_card_path) : null,
-      full_card_path: row.full_card_path ? String(row.full_card_path) : null,
-      compactCardPath: row.compact_card_path ? String(row.compact_card_path) : null,
-      compact_card_path: row.compact_card_path ? String(row.compact_card_path) : null,
-      horizontalCardPath: row.horizontal_card_path ? String(row.horizontal_card_path) : null,
-      horizontal_card_path: row.horizontal_card_path ? String(row.horizontal_card_path) : null,
-      themeId: row.theme_id ? String(row.theme_id) : null,
-      theme_id: row.theme_id ? String(row.theme_id) : null,
-      themeName: row.theme_name ? String(row.theme_name) : null,
-      theme_name: row.theme_name ? String(row.theme_name) : null,
-      desktopOverlayPosition: String(row.desktop_overlay_position_code ?? "normal"),
-      desktop_overlay_position: String(row.desktop_overlay_position_code ?? "normal"),
-      desktopOverlayPositionCode: String(row.desktop_overlay_position_code ?? "normal"),
-      desktop_overlay_position_code: String(row.desktop_overlay_position_code ?? "normal"),
-      mobileOverlayPosition: String(row.mobile_overlay_position_code ?? "normal"),
-      mobile_overlay_position: String(row.mobile_overlay_position_code ?? "normal"),
-      mobileOverlayPositionCode: String(row.mobile_overlay_position_code ?? "normal"),
-      mobile_overlay_position_code: String(row.mobile_overlay_position_code ?? "normal"),
-      isDefaultTheme: Boolean(row.is_default_theme),
-      is_default_theme: row.is_default_theme ? 1 : 0,
-      defaultCard: Boolean(row.default_card),
-      default_card: row.default_card ? 1 : 0,
-      createdAt: String(row.created_at),
-      created_at: String(row.created_at),
-      updatedAt: String(row.updated_at),
-      updated_at: String(row.updated_at),
-    }));
+    const cardsQuery = `
+      SELECT
+        c.id,
+        c.name AS card_name,
+        c.eyebrow,
+        c.headline,
+        c.description,
+        c.cta_label,
+        c.full_card_path,
+        c.compact_card_path,
+        c.horizontal_card_path,
+        c.theme_id,
+        c.desktop_overlay_position_code,
+        c.mobile_overlay_position_code,
+        c.is_default_theme,
+        c.default_card,
+        c.created_at,
+        c.updated_at,
+        t.name AS theme_name,
+        t.code AS theme_code,
+        t.button_color_code,
+        t.text_color_code,
+        t.accent_color_code,
+        t.card_fill_color_code,
+        t.button_style_code,
+        t.border_style_code,
+        t.font_pair_code
+      FROM rate_cards c
+      LEFT JOIN ref_themes t ON t.tenant_id = c.tenant_id AND t.code = c.theme_id
+      WHERE c.tenant_id = ?1
+      ORDER BY c.default_card DESC, c.name ASC, c.id ASC
+    `;
+
+    let assignQuery = `
+      SELECT
+        rca.card_id,
+        r.id AS rate_id,
+        r.name AS rate_name,
+        r.rate_product_id,
+        r.location_id,
+        r.status AS rate_status,
+        r.member_only
+      FROM rate_card_assignments rca
+      JOIN rates r ON r.tenant_id = rca.tenant_id AND r.id = rca.rate_id
+      WHERE rca.tenant_id = ?1
+    `;
+    const assignBindings: unknown[] = [tenantId];
+
+    if (locationId) {
+      assignQuery += ` AND r.location_id = ?2`;
+      assignBindings.push(locationId);
+    } else if ((auth as Principal).authorizedProperties !== "all") {
+      const allowed = (auth as Principal).authorizedProperties as string[];
+      if (allowed.length === 0) {
+        assignQuery += ` AND 1 = 0`;
+      } else {
+        const placeholders = allowed.map((_, i) => `?${i + 2}`).join(", ");
+        assignQuery += ` AND (r.location_id IS NULL OR r.location_id IN (${placeholders}))`;
+        assignBindings.push(...allowed);
+      }
+    }
+
+    const [cardsResult, assignResult] = await Promise.all([
+      db.prepare(cardsQuery).bind(tenantId).all(),
+      db.prepare(assignQuery).bind(...assignBindings).all(),
+    ]);
+
+    const assignmentsByCardId = new Map<string, any[]>();
+    for (const row of assignResult.results ?? []) {
+      const cardId = String((row as any).card_id);
+      if (!assignmentsByCardId.has(cardId)) {
+        assignmentsByCardId.set(cardId, []);
+      }
+      assignmentsByCardId.get(cardId)!.push(row);
+    }
+
+    const isPropertyScoped = Boolean(locationId || (auth as Principal).authorizedProperties !== "all");
+
+    const cards = (cardsResult.results ?? [])
+      .filter((cRow: any) => {
+        const cardId = String(cRow.id);
+        const assigned = assignmentsByCardId.get(cardId) ?? [];
+        if (isPropertyScoped) {
+          return assigned.length > 0;
+        }
+        return true;
+      })
+      .map((row: any) => {
+        const cardId = String(row.id);
+        const assigned = assignmentsByCardId.get(cardId) ?? [];
+        const firstRate = assigned[0];
+
+        return {
+          id: cardId,
+          cardId,
+          card_id: cardId,
+          name: row.card_name ? String(row.card_name) : null,
+          tenantId,
+          tenant_id: tenantId,
+          rateId: firstRate ? String(firstRate.rate_id) : cardId,
+          rate_id: firstRate ? String(firstRate.rate_id) : cardId,
+          rateName: firstRate ? String(firstRate.rate_name) : String(row.card_name ?? row.headline ?? cardId),
+          rate_name: firstRate ? String(firstRate.rate_name) : String(row.card_name ?? row.headline ?? cardId),
+          rateProductId: firstRate?.rate_product_id ? String(firstRate.rate_product_id) : null,
+          rate_product_id: firstRate?.rate_product_id ? String(firstRate.rate_product_id) : null,
+          locationId: firstRate?.location_id ? String(firstRate.location_id) : null,
+          location_id: firstRate?.location_id ? String(firstRate.location_id) : null,
+          rateStatus: firstRate ? String(firstRate.rate_status) : "published",
+          rate_status: firstRate ? String(firstRate.rate_status) : "published",
+          status: firstRate ? String(firstRate.rate_status) : "published",
+          memberOnly: Boolean(firstRate?.member_only),
+          member_only: firstRate?.member_only ? 1 : 0,
+          assignedRateIds: assigned.map((r: any) => String(r.rate_id)),
+          assigned_rate_ids: assigned.map((r: any) => String(r.rate_id)),
+          assignedRates: assigned.map((r: any) => ({
+            id: String(r.rate_id),
+            rateId: String(r.rate_id),
+            rate_id: String(r.rate_id),
+            name: String(r.rate_name),
+            rateName: String(r.rate_name),
+            rate_name: String(r.rate_name),
+            locationId: r.location_id ? String(r.location_id) : null,
+            location_id: r.location_id ? String(r.location_id) : null,
+            rateProductId: r.rate_product_id ? String(r.rate_product_id) : null,
+            rate_product_id: r.rate_product_id ? String(r.rate_product_id) : null,
+            status: String(r.rate_status),
+          })),
+          eyebrow: row.eyebrow ? String(row.eyebrow) : null,
+          headline: String(row.headline ?? row.card_name ?? ""),
+          description: String(row.description ?? ""),
+          ctaLabel: row.cta_label ? String(row.cta_label) : null,
+          cta_label: row.cta_label ? String(row.cta_label) : null,
+          fullCardPath: row.full_card_path ? String(row.full_card_path) : null,
+          full_card_path: row.full_card_path ? String(row.full_card_path) : null,
+          compactCardPath: row.compact_card_path ? String(row.compact_card_path) : null,
+          compact_card_path: row.compact_card_path ? String(row.compact_card_path) : null,
+          horizontalCardPath: row.horizontal_card_path ? String(row.horizontal_card_path) : null,
+          horizontal_card_path: row.horizontal_card_path ? String(row.horizontal_card_path) : null,
+          themeId: row.theme_id ? String(row.theme_id) : null,
+          theme_id: row.theme_id ? String(row.theme_id) : null,
+          themeName: row.theme_name ? String(row.theme_name) : null,
+          theme_name: row.theme_name ? String(row.theme_name) : null,
+          themeCode: row.theme_code ? String(row.theme_code) : null,
+          theme_code: row.theme_code ? String(row.theme_code) : null,
+          desktopOverlayPosition: String(row.desktop_overlay_position_code ?? "normal"),
+          desktop_overlay_position: String(row.desktop_overlay_position_code ?? "normal"),
+          desktopOverlayPositionCode: String(row.desktop_overlay_position_code ?? "normal"),
+          desktop_overlay_position_code: String(row.desktop_overlay_position_code ?? "normal"),
+          mobileOverlayPosition: String(row.mobile_overlay_position_code ?? "normal"),
+          mobile_overlay_position: String(row.mobile_overlay_position_code ?? "normal"),
+          mobileOverlayPositionCode: String(row.mobile_overlay_position_code ?? "normal"),
+          mobile_overlay_position_code: String(row.mobile_overlay_position_code ?? "normal"),
+          isDefaultTheme: Boolean(row.is_default_theme),
+          is_default_theme: row.is_default_theme ? 1 : 0,
+          defaultCard: Boolean(row.default_card),
+          default_card: row.default_card ? 1 : 0,
+          createdAt: String(row.created_at),
+          created_at: String(row.created_at),
+          updatedAt: String(row.updated_at),
+          updated_at: String(row.updated_at),
+        };
+      });
 
     return json({ cards, items: cards }, 200, "no-store");
   } catch (err: unknown) {
@@ -751,7 +846,7 @@ export async function listAdminRateCards(
 
 export async function getAdminRateCard(
   ctx: RateCardsAdminCtx,
-  rateId: string,
+  targetId: string,
   authorize: RateCardsAdminAuthorize = authorizeScopedRequest,
 ): Promise<Response> {
   const auth = await authorize(ctx.request, ctx.env, "viewer");
@@ -761,49 +856,119 @@ export async function getAdminRateCard(
   const db = getDb(ctx.env);
   if (!db) return json({ error: "D1 not configured" }, 503, "no-store");
 
-  const row = (await db
+  let row = (await db
     .prepare(
       `
     SELECT
       c.*,
+      t.name AS theme_name,
+      t.code AS theme_code
+    FROM rate_cards c
+    LEFT JOIN ref_themes t ON t.tenant_id = c.tenant_id AND t.code = c.theme_id
+    WHERE c.tenant_id = ?1 AND c.id = ?2
+  `,
+    )
+    .bind(tenantId, targetId)
+    .first()) as any | null;
+
+  let matchedRateId: string | null = null;
+  if (!row) {
+    const assignRow = (await db
+      .prepare(
+        `
+      SELECT
+        c.*,
+        t.name AS theme_name,
+        t.code AS theme_code,
+        rca.rate_id
+      FROM rate_card_assignments rca
+      JOIN rate_cards c ON c.tenant_id = rca.tenant_id AND c.id = rca.card_id
+      LEFT JOIN ref_themes t ON t.tenant_id = c.tenant_id AND t.code = c.theme_id
+      WHERE rca.tenant_id = ?1 AND rca.rate_id = ?2
+    `,
+      )
+      .bind(tenantId, targetId)
+      .first()) as any | null;
+
+    if (assignRow) {
+      row = assignRow;
+      matchedRateId = String(assignRow.rate_id);
+    }
+  }
+
+  if (!row) return json({ error: "rate_card_not_found" }, 404, "no-store");
+
+  const cardId = String(row.id);
+
+  const assignRows = (await db
+    .prepare(
+      `
+    SELECT
+      r.id AS rate_id,
       r.name AS rate_name,
       r.rate_product_id,
       r.location_id,
       r.status AS rate_status,
-      r.member_only,
-      t.name AS theme_name
-    FROM rate_cards c
-    JOIN rates r ON r.tenant_id = c.tenant_id AND r.id = c.rate_id
-    LEFT JOIN ref_themes t ON t.tenant_id = c.tenant_id AND t.code = c.theme_id
-    WHERE c.tenant_id = ?1 AND c.rate_id = ?2
+      r.member_only
+    FROM rate_card_assignments rca
+    JOIN rates r ON r.tenant_id = rca.tenant_id AND r.id = rca.rate_id
+    WHERE rca.tenant_id = ?1 AND rca.card_id = ?2
   `,
     )
-    .bind(tenantId, rateId)
-    .first()) as any | null;
+    .bind(tenantId, cardId)
+    .all()).results ?? [];
 
-  if (!row) return json({ error: "rate_card_not_found" }, 404, "no-store");
-  if (!verifyPropertyAuthorized(auth as Principal, row.location_id)) {
-    return json({ error: "forbidden_property_scope" }, 403, "no-store");
+  if ((auth as Principal).authorizedProperties !== "all") {
+    const allowed = (auth as Principal).authorizedProperties as string[];
+    if (assignRows.length > 0) {
+      const hasAuth = assignRows.some((r: any) => !r.location_id || allowed.includes(String(r.location_id)));
+      if (!hasAuth) {
+        return json({ error: "forbidden_property_scope" }, 403, "no-store");
+      }
+    }
   }
 
+  const primaryRate = matchedRateId
+    ? assignRows.find((r: any) => String(r.rate_id) === matchedRateId) ?? assignRows[0]
+    : assignRows[0];
+
   const card = {
+    id: cardId,
+    cardId,
+    card_id: cardId,
+    name: row.name ? String(row.name) : null,
     tenantId,
     tenant_id: tenantId,
-    rateId: String(row.rate_id),
-    rate_id: String(row.rate_id),
-    rateName: String(row.rate_name),
-    rate_name: String(row.rate_name),
-    rateProductId: row.rate_product_id ? String(row.rate_product_id) : null,
-    rate_product_id: row.rate_product_id ? String(row.rate_product_id) : null,
-    locationId: row.location_id ? String(row.location_id) : null,
-    location_id: row.location_id ? String(row.location_id) : null,
-    rateStatus: String(row.rate_status),
-    rate_status: String(row.rate_status),
-    status: String(row.rate_status),
-    memberOnly: Boolean(row.member_only),
-    member_only: row.member_only ? 1 : 0,
+    rateId: primaryRate ? String(primaryRate.rate_id) : cardId,
+    rate_id: primaryRate ? String(primaryRate.rate_id) : cardId,
+    rateName: primaryRate ? String(primaryRate.rate_name) : String(row.name ?? row.headline ?? cardId),
+    rate_name: primaryRate ? String(primaryRate.rate_name) : String(row.name ?? row.headline ?? cardId),
+    rateProductId: primaryRate?.rate_product_id ? String(primaryRate.rate_product_id) : null,
+    rate_product_id: primaryRate?.rate_product_id ? String(primaryRate.rate_product_id) : null,
+    locationId: primaryRate?.location_id ? String(primaryRate.location_id) : null,
+    location_id: primaryRate?.location_id ? String(primaryRate.location_id) : null,
+    rateStatus: primaryRate ? String(primaryRate.rate_status) : "published",
+    rate_status: primaryRate ? String(primaryRate.rate_status) : "published",
+    status: primaryRate ? String(primaryRate.rate_status) : "published",
+    memberOnly: Boolean(primaryRate?.member_only),
+    member_only: primaryRate?.member_only ? 1 : 0,
+    assignedRateIds: assignRows.map((r: any) => String(r.rate_id)),
+    assigned_rate_ids: assignRows.map((r: any) => String(r.rate_id)),
+    assignedRates: assignRows.map((r: any) => ({
+      id: String(r.rate_id),
+      rateId: String(r.rate_id),
+      rate_id: String(r.rate_id),
+      name: String(r.rate_name),
+      rateName: String(r.rate_name),
+      rate_name: String(r.rate_name),
+      locationId: r.location_id ? String(r.location_id) : null,
+      location_id: r.location_id ? String(r.location_id) : null,
+      rateProductId: r.rate_product_id ? String(r.rate_product_id) : null,
+      rate_product_id: r.rate_product_id ? String(r.rate_product_id) : null,
+      status: String(r.rate_status),
+    })),
     eyebrow: row.eyebrow ? String(row.eyebrow) : null,
-    headline: String(row.headline ?? row.rate_name),
+    headline: String(row.headline ?? row.name ?? ""),
     description: String(row.description ?? ""),
     ctaLabel: row.cta_label ? String(row.cta_label) : null,
     cta_label: row.cta_label ? String(row.cta_label) : null,
@@ -817,6 +982,8 @@ export async function getAdminRateCard(
     theme_id: row.theme_id ? String(row.theme_id) : null,
     themeName: row.theme_name ? String(row.theme_name) : null,
     theme_name: row.theme_name ? String(row.theme_name) : null,
+    themeCode: row.theme_code ? String(row.theme_code) : null,
+    theme_code: row.theme_code ? String(row.theme_code) : null,
     desktopOverlayPosition: String(row.desktop_overlay_position_code ?? "normal"),
     desktop_overlay_position: String(row.desktop_overlay_position_code ?? "normal"),
     desktopOverlayPositionCode: String(row.desktop_overlay_position_code ?? "normal"),
@@ -840,7 +1007,7 @@ export async function getAdminRateCard(
 
 export async function saveAdminRateCard(
   ctx: RateCardsAdminCtx,
-  rateId: string,
+  targetId: string,
   authorize: RateCardsAdminAuthorize = authorizeScopedRequest,
 ): Promise<Response> {
   const auth = await authorize(ctx.request, ctx.env, "admin");
@@ -854,27 +1021,40 @@ export async function saveAdminRateCard(
   const db = getDb(ctx.env);
   if (!db) return json({ error: "D1 not configured" }, 503, "no-store");
 
-  const rate = (await db
-    .prepare("SELECT location_id, name, eyebrow, headline, description, cta_label FROM rates WHERE tenant_id = ?1 AND id = ?2")
-    .bind(tenantId, rateId)
-    .first()) as any | null;
-
-  if (!rate) return json({ error: "rate_not_found" }, 404, "no-store");
-  if (!verifyPropertyAuthorized(auth as Principal, rate.location_id)) {
-    return json({ error: "forbidden_property_scope" }, 403, "no-store");
-  }
-
-  const existingCard = (await db
-    .prepare("SELECT * FROM rate_cards WHERE tenant_id = ?1 AND rate_id = ?2")
-    .bind(tenantId, rateId)
-    .first()) as any | null;
-
   let body: any;
   try {
     body = await ctx.request.json();
   } catch {
     return json({ error: "invalid_json_body" }, 400, "no-store");
   }
+
+  const rate = (await db
+    .prepare("SELECT location_id, name, eyebrow, headline, description, cta_label FROM rates WHERE tenant_id = ?1 AND id = ?2")
+    .bind(tenantId, targetId)
+    .first()) as any | null;
+
+  if (rate && !verifyPropertyAuthorized(auth as Principal, rate.location_id)) {
+    return json({ error: "forbidden_property_scope" }, 403, "no-store");
+  }
+
+  let cardId: string;
+  const rawBodyCardId = body.cardId ?? body.card_id ?? (body.id && body.id !== targetId ? body.id : undefined);
+  if (typeof rawBodyCardId === "string" && rawBodyCardId.trim()) {
+    cardId = rawBodyCardId.trim();
+  } else if (rate) {
+    const existingAssign = (await db
+      .prepare("SELECT card_id FROM rate_card_assignments WHERE tenant_id = ?1 AND rate_id = ?2")
+      .bind(tenantId, targetId)
+      .first()) as any | null;
+    cardId = existingAssign?.card_id ? String(existingAssign.card_id) : targetId;
+  } else {
+    cardId = targetId;
+  }
+
+  const existingCard = (await db
+    .prepare("SELECT * FROM rate_cards WHERE tenant_id = ?1 AND id = ?2")
+    .bind(tenantId, cardId)
+    .first()) as any | null;
 
   const rawThemeId = body.themeId !== undefined ? body.themeId : body.theme_id !== undefined ? body.theme_id : existingCard?.theme_id;
   const themeId = typeof rawThemeId === "string" && rawThemeId.trim() ? rawThemeId.trim() : null;
@@ -917,19 +1097,23 @@ export async function saveAdminRateCard(
   const rawDefCard = body.defaultCard !== undefined ? body.defaultCard : body.default_card;
   const defaultCard = rawDefCard !== undefined ? (rawDefCard === true || rawDefCard === 1 ? 1 : 0) : existingCard?.default_card ?? 0;
 
+  const cardName = body.name !== undefined
+    ? (typeof body.name === "string" ? body.name.trim() || null : null)
+    : (existingCard?.name ?? rate?.name ?? null);
+
   const eyebrow = body.eyebrow !== undefined
     ? (typeof body.eyebrow === "string" ? body.eyebrow.trim() || null : null)
-    : (existingCard?.eyebrow ?? rate.eyebrow ?? null);
+    : (existingCard?.eyebrow ?? null);
   const headline = body.headline !== undefined
     ? (typeof body.headline === "string" ? body.headline.trim() || null : null)
-    : (existingCard?.headline ?? rate.headline ?? rate.name);
+    : (existingCard?.headline ?? rate?.headline ?? rate?.name ?? cardName ?? "Rate Card");
   const description = body.description !== undefined
     ? (typeof body.description === "string" ? body.description.trim() || null : null)
-    : (existingCard?.description ?? rate.description ?? null);
+    : (existingCard?.description ?? null);
   const rawCta = body.ctaLabel !== undefined ? body.ctaLabel : body.cta_label;
   const ctaLabel = rawCta !== undefined
     ? (typeof rawCta === "string" ? rawCta.trim() || null : null)
-    : (existingCard?.cta_label ?? rate.cta_label ?? null);
+    : (existingCard?.cta_label ?? null);
 
   const rawFull = body.fullCardPath !== undefined ? body.fullCardPath : body.full_card_path;
   const fullCardPath = rawFull !== undefined
@@ -944,44 +1128,70 @@ export async function saveAdminRateCard(
     ? (typeof rawHoriz === "string" ? rawHoriz.trim() || null : null)
     : (existingCard?.horizontal_card_path ?? null);
 
+  const rateIdsToAssign: string[] = [];
+  if (rate) {
+    rateIdsToAssign.push(targetId);
+  }
+  const explicitRateId = body.rateId ?? body.rate_id;
+  if (typeof explicitRateId === "string" && explicitRateId.trim() && !rateIdsToAssign.includes(explicitRateId.trim())) {
+    rateIdsToAssign.push(explicitRateId.trim());
+  }
+  const explicitRateIds = body.rateIds ?? body.rate_ids ?? body.assignedRateIds ?? body.assigned_rate_ids;
+  if (Array.isArray(explicitRateIds)) {
+    for (const rId of explicitRateIds) {
+      if (typeof rId === "string" && rId.trim() && !rateIdsToAssign.includes(rId.trim())) {
+        rateIdsToAssign.push(rId.trim());
+      }
+    }
+  }
+
+  for (const rId of rateIdsToAssign) {
+    if (rId !== targetId) {
+      const rRow = (await db.prepare("SELECT location_id FROM rates WHERE tenant_id = ?1 AND id = ?2").bind(tenantId, rId).first()) as any | null;
+      if (rRow && !verifyPropertyAuthorized(auth as Principal, rRow.location_id)) {
+        return json({ error: "forbidden_property_scope", rateId: rId }, 403, "no-store");
+      }
+    }
+  }
+
   try {
     const statements: any[] = [];
 
-    // If setting default theme on this card, reset default theme on any existing card for tenant
     if (isDefaultTheme === 1) {
       statements.push(
         db
-          .prepare("UPDATE rate_cards SET is_default_theme = 0 WHERE tenant_id = ?1 AND rate_id != ?2")
-          .bind(tenantId, rateId),
+          .prepare("UPDATE rate_cards SET is_default_theme = 0 WHERE tenant_id = ?1 AND id != ?2")
+          .bind(tenantId, cardId),
       );
     }
 
-    // If setting default card on this card, reset default card on any existing card for tenant
     if (defaultCard === 1) {
       statements.push(
         db
-          .prepare("UPDATE rate_cards SET default_card = 0 WHERE tenant_id = ?1 AND rate_id != ?2")
-          .bind(tenantId, rateId),
+          .prepare("UPDATE rate_cards SET default_card = 0 WHERE tenant_id = ?1 AND id != ?2")
+          .bind(tenantId, cardId),
       );
-      statements.push(
-        db
-          .prepare("UPDATE rate_card_configuration SET default_card = 0 WHERE tenant_id = ?1 AND rate_id != ?2")
-          .bind(tenantId, rateId),
-      );
+      for (const rId of rateIdsToAssign) {
+        statements.push(
+          db
+            .prepare("UPDATE rate_card_configuration SET default_card = 0 WHERE tenant_id = ?1 AND rate_id != ?2")
+            .bind(tenantId, rId),
+        );
+      }
     }
 
-    // Upsert into rate_cards
     statements.push(
       db
         .prepare(
           `
         INSERT INTO rate_cards (
-          tenant_id, rate_id, eyebrow, headline, description, cta_label,
+          tenant_id, id, name, eyebrow, headline, description, cta_label,
           full_card_path, compact_card_path, horizontal_card_path,
           theme_id, desktop_overlay_position_code, mobile_overlay_position_code,
           is_default_theme, default_card, updated_at
-        ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, datetime('now'))
-        ON CONFLICT(tenant_id, rate_id) DO UPDATE SET
+        ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, datetime('now'))
+        ON CONFLICT(tenant_id, id) DO UPDATE SET
+          name = COALESCE(excluded.name, rate_cards.name),
           eyebrow = excluded.eyebrow,
           headline = excluded.headline,
           description = excluded.description,
@@ -999,7 +1209,8 @@ export async function saveAdminRateCard(
         )
         .bind(
           tenantId,
-          rateId,
+          cardId,
+          cardName,
           eyebrow,
           headline,
           description,
@@ -1015,7 +1226,23 @@ export async function saveAdminRateCard(
         ),
     );
 
-    // Sync legacy rate_card_configuration for compatibility if the theme exists in legacy rate_card_themes (or theme_id is null)
+    for (const rId of rateIdsToAssign) {
+      statements.push(
+        db
+          .prepare(
+            `
+          INSERT INTO rate_card_assignments (
+            tenant_id, rate_id, card_id, updated_at
+          ) VALUES (?1, ?2, ?3, datetime('now'))
+          ON CONFLICT(tenant_id, rate_id) DO UPDATE SET
+            card_id = excluded.card_id,
+            updated_at = datetime('now')
+        `,
+          )
+          .bind(tenantId, rId, cardId),
+      );
+    }
+
     const legacyThemeId = themeId
       ? ((await db
           .prepare("SELECT id FROM rate_card_themes WHERE tenant_id = ?1 AND (id = ?2 OR slug_name = ?2)")
@@ -1023,43 +1250,28 @@ export async function saveAdminRateCard(
           .first()) as any)?.id ?? null
       : null;
 
-    statements.push(
-      db
-        .prepare(
-          `
-        INSERT INTO rate_card_configuration (
-          tenant_id, rate_id, theme_id, default_card, desktop_overlay_position, mobile_overlay_position
-        ) VALUES (?1, ?2, ?3, ?4, ?5, ?6)
-        ON CONFLICT(tenant_id, rate_id) DO UPDATE SET
-          theme_id = excluded.theme_id,
-          default_card = excluded.default_card,
-          desktop_overlay_position = excluded.desktop_overlay_position,
-          mobile_overlay_position = excluded.mobile_overlay_position
-      `,
-        )
-        .bind(tenantId, rateId, legacyThemeId, defaultCard, desktopPos, mobilePos),
-    );
-
-    // Sync rates presentation fields
-    statements.push(
-      db
-        .prepare(
-          `
-        UPDATE rates SET
-          eyebrow = ?3,
-          headline = ?4,
-          description = ?5,
-          cta_label = ?6,
-          updated_at = datetime('now')
-        WHERE tenant_id = ?1 AND id = ?2
-      `,
-        )
-        .bind(tenantId, rateId, eyebrow, headline, description, ctaLabel),
-    );
+    for (const rId of rateIdsToAssign) {
+      statements.push(
+        db
+          .prepare(
+            `
+          INSERT INTO rate_card_configuration (
+            tenant_id, rate_id, theme_id, default_card, desktop_overlay_position, mobile_overlay_position
+          ) VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+          ON CONFLICT(tenant_id, rate_id) DO UPDATE SET
+            theme_id = excluded.theme_id,
+            default_card = excluded.default_card,
+            desktop_overlay_position = excluded.desktop_overlay_position,
+            mobile_overlay_position = excluded.mobile_overlay_position
+        `,
+          )
+          .bind(tenantId, rId, legacyThemeId, defaultCard, desktopPos, mobilePos),
+      );
+    }
 
     await db.batch(statements);
 
-    return getAdminRateCard(ctx, rateId, authorize);
+    return getAdminRateCard(ctx, cardId, authorize);
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : String(err);
     return json({ error: "failed_to_save_rate_card", message }, 500, "no-store");
@@ -1068,7 +1280,7 @@ export async function saveAdminRateCard(
 
 export async function deleteAdminRateCard(
   ctx: RateCardsAdminCtx,
-  rateId: string,
+  targetId: string,
   authorize: RateCardsAdminAuthorize = authorizeScopedRequest,
 ): Promise<Response> {
   const auth = await authorize(ctx.request, ctx.env, "admin");
@@ -1084,22 +1296,60 @@ export async function deleteAdminRateCard(
 
   const rate = (await db
     .prepare("SELECT location_id FROM rates WHERE tenant_id = ?1 AND id = ?2")
-    .bind(tenantId, rateId)
+    .bind(tenantId, targetId)
     .first()) as any | null;
 
-  if (!rate) return json({ error: "rate_not_found" }, 404, "no-store");
-  if (!verifyPropertyAuthorized(auth as Principal, rate.location_id)) {
-    return json({ error: "forbidden_property_scope" }, 403, "no-store");
+  if (rate) {
+    if (!verifyPropertyAuthorized(auth as Principal, rate.location_id)) {
+      return json({ error: "forbidden_property_scope" }, 403, "no-store");
+    }
+
+    const assignment = (await db
+      .prepare("SELECT card_id FROM rate_card_assignments WHERE tenant_id = ?1 AND rate_id = ?2")
+      .bind(tenantId, targetId)
+      .first()) as any | null;
+    const cardId = assignment ? String(assignment.card_id) : null;
+
+    try {
+      await db.batch([
+        db.prepare("DELETE FROM rate_card_configuration WHERE tenant_id = ?1 AND rate_id = ?2").bind(tenantId, targetId),
+        db.prepare("DELETE FROM rate_card_assignments WHERE tenant_id = ?1 AND rate_id = ?2").bind(tenantId, targetId),
+      ]);
+
+      if (cardId && cardId === targetId) {
+        const remaining = await db
+          .prepare("SELECT 1 FROM rate_card_assignments WHERE tenant_id = ?1 AND card_id = ?2")
+          .bind(tenantId, cardId)
+          .first();
+        if (!remaining) {
+          await db.prepare("DELETE FROM rate_cards WHERE tenant_id = ?1 AND id = ?2").bind(tenantId, cardId).run();
+        }
+      }
+
+      return json({ deleted: true, rateId: targetId, cardId }, 200, "no-store");
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : String(err);
+      return json({ error: "failed_to_delete_rate_card", message }, 500, "no-store");
+    }
+  }
+
+  const card = (await db
+    .prepare("SELECT id FROM rate_cards WHERE tenant_id = ?1 AND id = ?2")
+    .bind(tenantId, targetId)
+    .first()) as any | null;
+
+  if (!card) {
+    return json({ error: "rate_card_not_found" }, 404, "no-store");
   }
 
   try {
-    // Delete presentation only, preserve commercial rate identity
     await db.batch([
-      db.prepare("DELETE FROM rate_card_configuration WHERE tenant_id = ?1 AND rate_id = ?2").bind(tenantId, rateId),
-      db.prepare("DELETE FROM rate_cards WHERE tenant_id = ?1 AND rate_id = ?2").bind(tenantId, rateId),
+      db.prepare("DELETE FROM rate_card_assignments WHERE tenant_id = ?1 AND card_id = ?2").bind(tenantId, targetId),
+      db.prepare("DELETE FROM rate_card_configuration WHERE tenant_id = ?1 AND rate_id IN (SELECT rate_id FROM rate_card_assignments WHERE tenant_id = ?1 AND card_id = ?2)").bind(tenantId, targetId),
+      db.prepare("DELETE FROM rate_cards WHERE tenant_id = ?1 AND id = ?2").bind(tenantId, targetId),
     ]);
 
-    return json({ deleted: true, rateId }, 200, "no-store");
+    return json({ deleted: true, cardId: targetId }, 200, "no-store");
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : String(err);
     return json({ error: "failed_to_delete_rate_card", message }, 500, "no-store");
@@ -1270,11 +1520,18 @@ export async function uploadRateCardArtwork(
     .bind(tenantId, rateId)
     .first()) as any | null;
 
-  if (!targetRate) {
-    return json({ error: "rate_not_found" }, 404, "no-store");
-  }
-  if (!verifyPropertyAuthorized(auth as Principal, targetRate.location_id)) {
-    return json({ error: "forbidden_property_scope" }, 403, "no-store");
+  let cardId = rateId;
+  if (targetRate) {
+    if (!verifyPropertyAuthorized(auth as Principal, targetRate.location_id)) {
+      return json({ error: "forbidden_property_scope" }, 403, "no-store");
+    }
+    const assignRow = (await db
+      .prepare("SELECT card_id FROM rate_card_assignments WHERE tenant_id = ?1 AND rate_id = ?2")
+      .bind(tenantId, rateId)
+      .first()) as any | null;
+    if (assignRow?.card_id) {
+      cardId = String(assignRow.card_id);
+    }
   }
 
   const cleanFileName = fileName.replace(/[^a-zA-Z0-9_\-\.]/g, "");
@@ -1309,16 +1566,31 @@ export async function uploadRateCardArtwork(
 
     const publicPath = `/assets/rate-cards/${storageKey}`;
     const col = variant === "compact" ? "compact_card_path" : variant === "horizontal" ? "horizontal_card_path" : "full_card_path";
-    await db
-      .prepare(
-        `INSERT INTO rate_cards (tenant_id, rate_id, ${col}, updated_at)
-         VALUES (?1, ?2, ?3, datetime('now'))
-         ON CONFLICT(tenant_id, rate_id) DO UPDATE SET
-           ${col} = excluded.${col},
-           updated_at = datetime('now')`,
-      )
-      .bind(tenantId, rateId, publicPath)
-      .run();
+    const statements = [
+      db
+        .prepare(
+          `INSERT INTO rate_cards (tenant_id, id, ${col}, updated_at)
+           VALUES (?1, ?2, ?3, datetime('now'))
+           ON CONFLICT(tenant_id, id) DO UPDATE SET
+             ${col} = excluded.${col},
+             updated_at = datetime('now')`,
+        )
+        .bind(tenantId, cardId, publicPath),
+    ];
+    if (targetRate) {
+      statements.push(
+        db
+          .prepare(
+            `INSERT INTO rate_card_assignments (tenant_id, rate_id, card_id, updated_at)
+             VALUES (?1, ?2, ?3, datetime('now'))
+             ON CONFLICT(tenant_id, rate_id) DO UPDATE SET
+               card_id = excluded.card_id,
+               updated_at = datetime('now')`,
+          )
+          .bind(tenantId, rateId, cardId),
+      );
+    }
+    await db.batch(statements);
 
     return json({ ok: true, path: publicPath, storageKey, slot: variant }, 200, "no-store");
   } catch (err: unknown) {
@@ -1396,7 +1668,8 @@ export async function resolveGuestRateCards(
         .prepare(
           `
         SELECT
-          c.rate_id,
+          rca.rate_id,
+          c.id AS card_id,
           r.name AS rate_name,
           r.rate_product_id AS mews_rate_id,
           r.member_only,
@@ -1423,11 +1696,12 @@ export async function resolveGuestRateCards(
           t.accent_color_code,
           t.card_fill_color_code,
           t.font_pair_code
-        FROM rate_cards c
-        JOIN rates r ON r.tenant_id = c.tenant_id AND r.id = c.rate_id
+        FROM rate_card_assignments rca
+        JOIN rate_cards c ON c.tenant_id = rca.tenant_id AND c.id = rca.card_id
+        JOIN rates r ON r.tenant_id = rca.tenant_id AND r.id = rca.rate_id
         LEFT JOIN rate_cards fallback ON fallback.tenant_id = c.tenant_id AND fallback.is_default_theme = 1
         LEFT JOIN ref_themes t ON t.tenant_id = c.tenant_id AND t.code = COALESCE(c.theme_id, fallback.theme_id)
-        WHERE c.tenant_id = ?1 AND (r.status = 'published' OR r.status = 'active')
+        WHERE rca.tenant_id = ?1 AND (r.status = 'published' OR r.status = 'active')
         ORDER BY c.default_card DESC, r.name ASC
       `,
         )

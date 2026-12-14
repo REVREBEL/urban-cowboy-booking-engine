@@ -210,13 +210,19 @@ test("Migration 0018: rate_cards table constraints & unique default flags", () =
     VALUES ('rate-1', '${TENANT_A}', 'Standard Rate', 'mews-prod-1')
   `).run();
 
-  // Valid rate card
+  // Valid rate card in catalog
   db.prepare(`
-    INSERT INTO rate_cards (tenant_id, rate_id, theme_id, desktop_overlay_position_code, mobile_overlay_position_code, default_card, is_default_theme)
-    VALUES ('${TENANT_A}', 'rate-1', 'cowboy_default', 'normal', 'high', 1, 1)
+    INSERT INTO rate_cards (tenant_id, id, name, theme_id, desktop_overlay_position_code, mobile_overlay_position_code, default_card, is_default_theme)
+    VALUES ('${TENANT_A}', 'card-1', 'Standard Card', 'cowboy_default', 'normal', 'high', 1, 1)
   `).run();
 
-  const card = db.prepare("SELECT * FROM rate_cards WHERE rate_id = 'rate-1'").get() as any;
+  // Assign card to rate
+  db.prepare(`
+    INSERT INTO rate_card_assignments (tenant_id, rate_id, card_id)
+    VALUES ('${TENANT_A}', 'rate-1', 'card-1')
+  `).run();
+
+  const card = db.prepare("SELECT * FROM rate_cards WHERE id = 'card-1'").get() as any;
   assert.ok(card);
   assert.equal(card.default_card, 1);
   assert.equal(card.is_default_theme, 1);
@@ -224,21 +230,16 @@ test("Migration 0018: rate_cards table constraints & unique default flags", () =
   // Constraint: invalid overlay position rejected
   assert.throws(() => {
     db.prepare(`
-      INSERT INTO rate_cards (tenant_id, rate_id, theme_id, desktop_overlay_position_code, mobile_overlay_position_code)
-      VALUES ('${TENANT_A}', 'rate-2', 'cowboy_default', 'invalid_pos', 'high')
+      INSERT INTO rate_cards (tenant_id, id, theme_id, desktop_overlay_position_code, mobile_overlay_position_code)
+      VALUES ('${TENANT_A}', 'card-2', 'cowboy_default', 'invalid_pos', 'high')
     `).run();
   });
 
   // Unique constraint: second card with default_card = 1 for same tenant rejected
-  db.prepare(`
-    INSERT INTO rates (id, tenant_id, name, rate_product_id)
-    VALUES ('rate-2', '${TENANT_A}', 'Special Rate', 'mews-prod-2')
-  `).run();
-
   assert.throws(() => {
     db.prepare(`
-      INSERT INTO rate_cards (tenant_id, rate_id, theme_id, desktop_overlay_position_code, mobile_overlay_position_code, default_card)
-      VALUES ('${TENANT_A}', 'rate-2', 'cowboy_default', 'normal', 'high', 1)
+      INSERT INTO rate_cards (tenant_id, id, theme_id, desktop_overlay_position_code, mobile_overlay_position_code, default_card)
+      VALUES ('${TENANT_A}', 'card-3', 'cowboy_default', 'normal', 'high', 1)
     `).run();
   });
 });
@@ -390,8 +391,13 @@ test("Deleting Rate Card removes presentation only; commercial rate is preserved
   `).run();
 
   db.prepare(`
-    INSERT INTO rate_cards (tenant_id, rate_id, theme_id, desktop_overlay_position_code, mobile_overlay_position_code)
+    INSERT INTO rate_cards (tenant_id, id, theme_id, desktop_overlay_position_code, mobile_overlay_position_code)
     VALUES ('${TENANT_A}', 'rate-preserve', 'cowboy_default', 'normal', 'normal')
+  `).run();
+
+  db.prepare(`
+    INSERT INTO rate_card_assignments (tenant_id, rate_id, card_id)
+    VALUES ('${TENANT_A}', 'rate-preserve', 'rate-preserve')
   `).run();
 
   // Delete Card Presentation
@@ -401,9 +407,9 @@ test("Deleting Rate Card removes presentation only; commercial rate is preserved
   const delRes = await deleteAdminRateCard(makeCtx(d1Adapter, delReq), "rate-preserve", auth);
   assert.equal(delRes.status, 200);
 
-  // Rate card presentation is gone
-  const cardRow = db.prepare("SELECT * FROM rate_cards WHERE rate_id = 'rate-preserve'").get();
-  assert.equal(cardRow, undefined);
+  // Rate card presentation assignment is gone
+  const assignRow = db.prepare("SELECT * FROM rate_card_assignments WHERE rate_id = 'rate-preserve'").get();
+  assert.equal(assignRow, undefined);
 
   // Commercial rate is intact
   const rateRow = db.prepare("SELECT * FROM rates WHERE id = 'rate-preserve'").get() as any;
@@ -423,8 +429,13 @@ test("Deleting Rate cascades and deletes associated card presentation", async ()
   `).run();
 
   db.prepare(`
-    INSERT INTO rate_cards (tenant_id, rate_id, theme_id, desktop_overlay_position_code, mobile_overlay_position_code)
+    INSERT INTO rate_cards (tenant_id, id, theme_id, desktop_overlay_position_code, mobile_overlay_position_code)
     VALUES ('${TENANT_A}', 'rate-cascade', 'cowboy_default', 'normal', 'normal')
+  `).run();
+
+  db.prepare(`
+    INSERT INTO rate_card_assignments (tenant_id, rate_id, card_id)
+    VALUES ('${TENANT_A}', 'rate-cascade', 'rate-cascade')
   `).run();
 
   // Delete Rate
@@ -437,7 +448,9 @@ test("Deleting Rate cascades and deletes associated card presentation", async ()
   // Both rate and card presentation are deleted
   const rateRow = db.prepare("SELECT * FROM rates WHERE id = 'rate-cascade'").get();
   assert.equal(rateRow, undefined);
-  const cardRow = db.prepare("SELECT * FROM rate_cards WHERE rate_id = 'rate-cascade'").get();
+  const assignRow = db.prepare("SELECT * FROM rate_card_assignments WHERE rate_id = 'rate-cascade'").get();
+  assert.equal(assignRow, undefined);
+  const cardRow = db.prepare("SELECT * FROM rate_cards WHERE id = 'rate-cascade'").get();
   assert.equal(cardRow, undefined);
 });
 
@@ -452,8 +465,12 @@ test("Feature Flag OFF: guest resolver returns empty cards & preserves D1 data",
     VALUES ('rate-flag-test', '${TENANT_A}', 'Flagged Rate', 'mews-flag-1', 'Test Headline')
   `).run();
   db.prepare(`
-    INSERT INTO rate_cards (tenant_id, rate_id, theme_id, desktop_overlay_position_code, mobile_overlay_position_code)
+    INSERT INTO rate_cards (tenant_id, id, theme_id, desktop_overlay_position_code, mobile_overlay_position_code)
     VALUES ('${TENANT_A}', 'rate-flag-test', 'cowboy_default', 'high', 'low')
+  `).run();
+  db.prepare(`
+    INSERT INTO rate_card_assignments (tenant_id, rate_id, card_id)
+    VALUES ('${TENANT_A}', 'rate-flag-test', 'rate-flag-test')
   `).run();
 
   // Turn feature flag OFF
@@ -470,7 +487,7 @@ test("Feature Flag OFF: guest resolver returns empty cards & preserves D1 data",
   assert.deepEqual(guestResult, { cards: [] });
 
   // D1 data is preserved
-  const storedCard = db.prepare("SELECT * FROM rate_cards WHERE rate_id = 'rate-flag-test'").get() as any;
+  const storedCard = db.prepare("SELECT * FROM rate_cards WHERE id = 'rate-flag-test'").get() as any;
   assert.ok(storedCard, "Rate card in D1 must not be deleted when flag is off");
   assert.equal(storedCard.desktop_overlay_position_code, "high");
 
@@ -500,8 +517,12 @@ test("Feature Flag ON: guest resolver maps D1 rate cards to RateCardConfig", asy
     VALUES ('rate-guest-on', '${TENANT_A}', 'Guest Rate On', 'mews-on-1', 'Eyebrow Text', 'Headline Text', 'Desc Text', 'Select Plan', 'published')
   `).run();
   db.prepare(`
-    INSERT INTO rate_cards (tenant_id, rate_id, theme_id, desktop_overlay_position_code, mobile_overlay_position_code, full_card_path, default_card)
+    INSERT INTO rate_cards (tenant_id, id, theme_id, desktop_overlay_position_code, mobile_overlay_position_code, full_card_path, default_card)
     VALUES ('${TENANT_A}', 'rate-guest-on', 'cowboy_default', 'high', 'normal', '/img/guest.jpg', 1)
+  `).run();
+  db.prepare(`
+    INSERT INTO rate_card_assignments (tenant_id, rate_id, card_id)
+    VALUES ('${TENANT_A}', 'rate-guest-on', 'rate-guest-on')
   `).run();
 
   // Flag is ON (from makeDb)
@@ -532,8 +553,12 @@ test("Artwork upload: slot handling, image validation & storage persistence", as
     VALUES ('rate-art', '${TENANT_A}', 'Artwork Rate', 'mews-art-1')
   `).run();
   db.prepare(`
-    INSERT INTO rate_cards (tenant_id, rate_id, theme_id, desktop_overlay_position_code, mobile_overlay_position_code)
+    INSERT INTO rate_cards (tenant_id, id, theme_id, desktop_overlay_position_code, mobile_overlay_position_code)
     VALUES ('${TENANT_A}', 'rate-art', 'cowboy_default', 'normal', 'normal')
+  `).run();
+  db.prepare(`
+    INSERT INTO rate_card_assignments (tenant_id, rate_id, card_id)
+    VALUES ('${TENANT_A}', 'rate-art', 'rate-art')
   `).run();
 
   // Upload valid JPEG image
@@ -554,7 +579,7 @@ test("Artwork upload: slot handling, image validation & storage persistence", as
   assert.equal(uploadJson.slot, "full");
 
   // Verify rate_cards record was updated in D1
-  const cardRow = db.prepare("SELECT * FROM rate_cards WHERE rate_id = 'rate-art'").get() as any;
+  const cardRow = db.prepare("SELECT * FROM rate_cards WHERE id = 'rate-art'").get() as any;
   assert.equal(cardRow.full_card_path, uploadJson.path);
 
   // Non-image upload rejected
@@ -618,8 +643,12 @@ test("Rate Cards partial update preserves existing copy and artwork paths", asyn
 
   // Seed rate card with initial artwork paths and card copy
   db.prepare(`
-    INSERT INTO rate_cards (tenant_id, rate_id, theme_id, desktop_overlay_position_code, mobile_overlay_position_code, eyebrow, headline, description, cta_label, full_card_path, compact_card_path)
+    INSERT INTO rate_cards (tenant_id, id, theme_id, desktop_overlay_position_code, mobile_overlay_position_code, eyebrow, headline, description, cta_label, full_card_path, compact_card_path)
     VALUES ('${TENANT_A}', 'rate-preserve', 'cowboy_default', 'normal', 'normal', 'Card Eyebrow', 'Card Headline', 'Card Description', 'Card CTA', '/img/existing-full.webp', '/img/existing-compact.webp')
+  `).run();
+  db.prepare(`
+    INSERT INTO rate_card_assignments (tenant_id, rate_id, card_id)
+    VALUES ('${TENANT_A}', 'rate-preserve', 'rate-preserve')
   `).run();
 
   // Partial update payload omitting copy fields and artwork paths (like RateCardsPanel does when updating theme/overlay)
@@ -651,7 +680,7 @@ test("Rate Cards partial update preserves existing copy and artwork paths", asyn
   assert.equal(card.compact_card_path, "/img/existing-compact.webp");
 
   // Verify database row
-  const dbCard = db.prepare("SELECT * FROM rate_cards WHERE rate_id = 'rate-preserve'").get() as any;
+  const dbCard = db.prepare("SELECT * FROM rate_cards WHERE id = 'rate-preserve'").get() as any;
   assert.equal(dbCard.eyebrow, "Card Eyebrow");
   assert.equal(dbCard.headline, "Card Headline");
   assert.equal(dbCard.description, "Card Description");
@@ -684,10 +713,16 @@ test("Location scoping on listAdminRateCards and getRateCardLookups", async () =
   `).run();
 
   db.prepare(`
-    INSERT INTO rate_cards (tenant_id, rate_id, theme_id, desktop_overlay_position_code, mobile_overlay_position_code)
+    INSERT INTO rate_cards (tenant_id, id, theme_id, desktop_overlay_position_code, mobile_overlay_position_code)
     VALUES
       ('${TENANT_A}', 'rate-catskills', 'cowboy_default', 'normal', 'normal'),
       ('${TENANT_A}', 'rate-nashville', 'cowboy_default', 'normal', 'normal')
+  `).run();
+  db.prepare(`
+    INSERT INTO rate_card_assignments (tenant_id, rate_id, card_id)
+    VALUES
+      ('${TENANT_A}', 'rate-catskills', 'rate-catskills'),
+      ('${TENANT_A}', 'rate-nashville', 'rate-nashville')
   `).run();
 
   // 1. Querying foreign locationId explicitly returns 403 forbidden_property_scope
@@ -904,7 +939,7 @@ test("Setting a second defaultCard replaces previous default without unique cons
   const card1Res = await saveAdminRateCard(makeCtx(d1Adapter, card1Req), "rate-card-def-1", auth);
   assert.equal(card1Res.status, 200);
 
-  const card1Row = db.prepare("SELECT default_card FROM rate_cards WHERE rate_id = 'rate-card-def-1'").get() as any;
+  const card1Row = db.prepare("SELECT default_card FROM rate_cards WHERE id = 'rate-card-def-1'").get() as any;
   assert.equal(card1Row.default_card, 1);
 
   // Save Card 2 as default (must reset Card 1 and not violate idx_rate_cards_default_card)
@@ -916,8 +951,8 @@ test("Setting a second defaultCard replaces previous default without unique cons
   const card2Res = await saveAdminRateCard(makeCtx(d1Adapter, card2Req), "rate-card-def-2", auth);
   assert.equal(card2Res.status, 200);
 
-  const card1RowAfter = db.prepare("SELECT default_card FROM rate_cards WHERE rate_id = 'rate-card-def-1'").get() as any;
-  const card2RowAfter = db.prepare("SELECT default_card FROM rate_cards WHERE rate_id = 'rate-card-def-2'").get() as any;
+  const card1RowAfter = db.prepare("SELECT default_card FROM rate_cards WHERE id = 'rate-card-def-1'").get() as any;
+  const card2RowAfter = db.prepare("SELECT default_card FROM rate_cards WHERE id = 'rate-card-def-2'").get() as any;
   assert.equal(card1RowAfter.default_card, 0);
   assert.equal(card2RowAfter.default_card, 1);
 });
@@ -931,8 +966,10 @@ test("deleteAdminRate preserves card configuration when feature flag is disabled
   db.exec(`
     INSERT INTO rates (id, tenant_id, location_id, name, rate_product_id, status) VALUES
       ('rate-preserve-test', '${TENANT_A}', 'loc-catskills', 'Preserve Test', 'prod-pres', 'published');
-    INSERT INTO rate_cards (tenant_id, rate_id, headline) VALUES
+    INSERT INTO rate_cards (tenant_id, id, headline) VALUES
       ('${TENANT_A}', 'rate-preserve-test', 'Preserved Card Headline');
+    INSERT INTO rate_card_assignments (tenant_id, rate_id, card_id) VALUES
+      ('${TENANT_A}', 'rate-preserve-test', 'rate-preserve-test');
   `);
 
   // Disable feature flag
@@ -950,7 +987,7 @@ test("deleteAdminRate preserves card configuration when feature flag is disabled
   assert.equal(delJson.error, "feature_disabled");
 
   // Verify rate and rate_cards still exist in database
-  const cardStillExists = db.prepare("SELECT headline FROM rate_cards WHERE rate_id = 'rate-preserve-test'").get() as any;
+  const cardStillExists = db.prepare("SELECT headline FROM rate_cards WHERE id = 'rate-preserve-test'").get() as any;
   assert.equal(cardStillExists.headline, "Preserved Card Headline");
 
   // Re-enable feature flag
@@ -965,7 +1002,8 @@ test("deleteAdminRate preserves card configuration when feature flag is disabled
   const delRes2 = await deleteAdminRate(makeCtx(d1Adapter, delReq2), "rate-preserve-test", auth);
   assert.equal(delRes2.status, 200);
 
-  const cardGone = db.prepare("SELECT headline FROM rate_cards WHERE rate_id = 'rate-preserve-test'").get();
+  const cardGone = db.prepare("SELECT headline FROM rate_cards WHERE id = 'rate-preserve-test'").get();
+  assert.equal(cardGone, undefined);
   assert.equal(cardGone, undefined);
   const rateGone = db.prepare("SELECT name FROM rates WHERE id = 'rate-preserve-test'").get();
   assert.equal(rateGone, undefined);
@@ -1018,4 +1056,216 @@ test("SVG artwork upload sanitizes malicious scripts and sets CSP sandbox header
   assert.equal(fileRes.headers.get("Content-Type"), "image/svg+xml");
   assert.equal(fileRes.headers.get("Content-Security-Policy"), "default-src 'none'; sandbox");
   assert.equal(fileRes.headers.get("X-Content-Type-Options"), "nosniff");
+});
+
+test("Requirement 1: Independent, reusable Rate Card catalog without rate assignment & multi-rate assignment", async () => {
+  const db = makeDb();
+  const d1Adapter = makeD1Adapter(db);
+  const auth = makeAuth(adminPrincipal);
+
+  // 1. Create a standalone rate card in catalog without any rate assignment
+  const standaloneReq = new Request("http://localhost/api/admin/rate-cards/card-standalone-1", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      name: "Seasonal Autumn Special",
+      headline: "Autumn Getaway",
+      theme: "rustic",
+      assignedRateIds: [],
+    }),
+  });
+  const standaloneRes = await saveAdminRateCard(makeCtx(d1Adapter, standaloneReq), "card-standalone-1", auth);
+  assert.equal(standaloneRes.status, 200);
+
+  // Verify standalone card exists in catalog and has no assignments
+  const listReq1 = new Request("http://localhost/api/admin/rate-cards");
+  const listRes1 = await listAdminRateCards(makeCtx(d1Adapter, listReq1), auth);
+  assert.equal(listRes1.status, 200);
+  const listJson1 = (await listRes1.json()) as any;
+  const foundStandalone = listJson1.items.find((c: any) => c.id === "card-standalone-1");
+  assert.ok(foundStandalone, "Standalone card must be present in catalog");
+  assert.deepEqual(foundStandalone.assignedRateIds, []);
+
+  // 2. Create two separate commercial rates
+  db.exec(`
+    INSERT INTO rates (id, tenant_id, location_id, name, rate_product_id, status) VALUES
+      ('rate-multi-1', '${TENANT_A}', 'loc-catskills', 'Rate 1', 'prod-m1', 'published'),
+      ('rate-multi-2', '${TENANT_A}', 'loc-catskills', 'Rate 2', 'prod-m2', 'published');
+  `);
+
+  // 3. Assign both rates to the same catalog card
+  const assignReq = new Request("http://localhost/api/admin/rate-cards/card-standalone-1", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      assignedRateIds: ["rate-multi-1", "rate-multi-2"],
+    }),
+  });
+  const assignRes = await saveAdminRateCard(makeCtx(d1Adapter, assignReq), "card-standalone-1", auth);
+  assert.equal(assignRes.status, 200);
+
+  // Inspect card details
+  const getCardReq = new Request("http://localhost/api/admin/rate-cards/card-standalone-1");
+  const getCardRes = await getAdminRateCard(makeCtx(d1Adapter, getCardReq), "card-standalone-1", auth);
+  assert.equal(getCardRes.status, 200);
+  const getCardJson = (await getCardRes.json()) as any;
+  assert.equal(getCardJson.item.id, "card-standalone-1");
+  assert.deepEqual(getCardJson.item.assignedRateIds.sort(), ["rate-multi-1", "rate-multi-2"]);
+
+  // 4. Verify rates list shows both rates linked to this card
+  const rate1Req = new Request("http://localhost/api/admin/rates/rate-multi-1");
+  const rate1Res = await getAdminRate(makeCtx(d1Adapter, rate1Req), "rate-multi-1", auth);
+  assert.equal(rate1Res.status, 200);
+  const rate1Json = (await rate1Res.json()) as any;
+  assert.equal(rate1Json.rate.cardId, "card-standalone-1");
+
+  // 5. Delete rate-multi-1: assignment is removed, but card remains in catalog and still assigned to rate-multi-2
+  const delRateReq = new Request("http://localhost/api/admin/rates/rate-multi-1", { method: "DELETE" });
+  const delRateRes = await deleteAdminRate(makeCtx(d1Adapter, delRateReq), "rate-multi-1", auth);
+  assert.equal(delRateRes.status, 200);
+
+  const cardStillInCatalog = db.prepare("SELECT id, name FROM rate_cards WHERE id = 'card-standalone-1'").get() as any;
+  assert.ok(cardStillInCatalog, "Card must remain in catalog after one of its rates is deleted");
+
+  const assignmentsLeft = db.prepare("SELECT rate_id FROM rate_card_assignments WHERE card_id = 'card-standalone-1'").all() as any[];
+  assert.equal(assignmentsLeft.length, 1);
+  assert.equal(assignmentsLeft[0].rate_id, "rate-multi-2");
+});
+
+test("Requirement 2: Protection against clearing the Mews product ID", async () => {
+  const db = makeDb();
+  const d1Adapter = makeD1Adapter(db);
+  const auth = makeAuth(adminPrincipal);
+
+  // 1. Create a commercial rate with rate_product_id
+  db.exec(`
+    INSERT INTO rates (id, tenant_id, location_id, name, rate_product_id, status) VALUES
+      ('rate-mews-guard', '${TENANT_A}', 'loc-catskills', 'Mews Rate', 'mews-prod-123', 'published');
+  `);
+
+  // 2. Attempt update with rate_product_id = null -> reject 400
+  const nullReq = new Request("http://localhost/api/admin/rates/rate-mews-guard", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ rate_product_id: null }),
+  });
+  const nullRes = await updateAdminRate(makeCtx(d1Adapter, nullReq), "rate-mews-guard", auth);
+  assert.equal(nullRes.status, 400);
+  const nullJson = (await nullRes.json()) as any;
+  assert.equal(nullJson.error, "rate_product_id_cannot_be_cleared");
+
+  // 3. Attempt update with rate_product_id = "" -> reject 400
+  const emptyReq = new Request("http://localhost/api/admin/rates/rate-mews-guard", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ rate_product_id: "   " }),
+  });
+  const emptyRes = await updateAdminRate(makeCtx(d1Adapter, emptyReq), "rate-mews-guard", auth);
+  assert.equal(emptyRes.status, 400);
+  const emptyJson = (await emptyRes.json()) as any;
+  assert.equal(emptyJson.error, "rate_product_id_cannot_be_cleared");
+
+  // 4. Attempt update with camelCase rateProductId = null -> reject 400
+  const camelNullReq = new Request("http://localhost/api/admin/rates/rate-mews-guard", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ rateProductId: null }),
+  });
+  const camelNullRes = await updateAdminRate(makeCtx(d1Adapter, camelNullReq), "rate-mews-guard", auth);
+  assert.equal(camelNullRes.status, 400);
+  const camelNullJson = (await camelNullRes.json()) as any;
+  assert.equal(camelNullJson.error, "rate_product_id_cannot_be_cleared");
+
+  // 5. Normal update without rate_product_id in payload preserves existing mews-prod-123
+  const normalReq = new Request("http://localhost/api/admin/rates/rate-mews-guard", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name: "Updated Mews Rate" }),
+  });
+  const normalRes = await updateAdminRate(makeCtx(d1Adapter, normalReq), "rate-mews-guard", auth);
+  assert.equal(normalRes.status, 200);
+  const normalJson = (await normalRes.json()) as any;
+  assert.equal(normalJson.item.rate_product_id, "mews-prod-123");
+
+  // 6. Valid replacement of rate_product_id succeeds
+  const updateIdReq = new Request("http://localhost/api/admin/rates/rate-mews-guard", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ rate_product_id: "mews-prod-456" }),
+  });
+  const updateIdRes = await updateAdminRate(makeCtx(d1Adapter, updateIdReq), "rate-mews-guard", auth);
+  assert.equal(updateIdRes.status, 200);
+  const updateIdJson = (await updateIdRes.json()) as any;
+  assert.equal(updateIdJson.item.rate_product_id, "mews-prod-456");
+});
+
+test("Requirement 3: Separation of commercial rate and merchandising copy ownership", async () => {
+  const db = makeDb();
+  const d1Adapter = makeD1Adapter(db);
+  const auth = makeAuth(adminPrincipal);
+
+  // 1. Create commercial rate with commercial copy
+  db.exec(`
+    INSERT INTO rates (id, tenant_id, location_id, name, rate_product_id, eyebrow, headline, description, cta_label, status) VALUES
+      ('rate-copy-sep', '${TENANT_A}', 'loc-catskills', 'Base Rate', 'prod-sep', 'Commercial Eyebrow', 'Commercial Headline', 'Commercial Description', 'Book Commercial', 'published');
+  `);
+
+  // 2. Create card with distinct merchandising copy and assign to rate
+  const cardReq = new Request("http://localhost/api/admin/rate-cards/card-copy-sep", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      eyebrow: "Merch Card Eyebrow",
+      headline: "Merch Card Headline",
+      description: "Merch Card Description",
+      cta_label: "Merch Card CTA",
+      assignedRateIds: ["rate-copy-sep"],
+    }),
+  });
+  const cardRes = await saveAdminRateCard(makeCtx(d1Adapter, cardReq), "card-copy-sep", auth);
+  assert.equal(cardRes.status, 200);
+
+  // 3. Verify in SQLite that saving the card did NOT mutate the rates table
+  const rateRow = db.prepare("SELECT eyebrow, headline, description, cta_label FROM rates WHERE id = 'rate-copy-sep'").get() as any;
+  assert.equal(rateRow.eyebrow, "Commercial Eyebrow");
+  assert.equal(rateRow.headline, "Commercial Headline");
+  assert.equal(rateRow.description, "Commercial Description");
+  assert.equal(rateRow.cta_label, "Book Commercial");
+
+  // 4. Update the rate copy via updateAdminRate
+  const updateRateReq = new Request("http://localhost/api/admin/rates/rate-copy-sep", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      eyebrow: "Updated Commercial Eyebrow",
+      headline: "Updated Commercial Headline",
+    }),
+  });
+  const updateRateRes = await updateAdminRate(makeCtx(d1Adapter, updateRateReq), "rate-copy-sep", auth);
+  assert.equal(updateRateRes.status, 200);
+
+  // 5. Verify rate_cards copy was NOT mutated by the rate update
+  const cardRow = db.prepare("SELECT eyebrow, headline, description, cta_label FROM rate_cards WHERE id = 'card-copy-sep'").get() as any;
+  assert.equal(cardRow.eyebrow, "Merch Card Eyebrow");
+  assert.equal(cardRow.headline, "Merch Card Headline");
+  assert.equal(cardRow.description, "Merch Card Description");
+  assert.equal(cardRow.cta_label, "Merch Card CTA");
+
+  // 6. Test guest resolver:
+  // With card copy present, guest resolver reflects card copy
+  const env = { DB: d1Adapter, TENANT_ID: TENANT_A };
+  const guestRes = await resolveGuestRateCards(env);
+  const guestJson = (await guestRes.json()) as any;
+  const guestCard = guestJson.cards.find((c: any) => c.id === "rate-copy-sep");
+  assert.ok(guestCard);
+  assert.equal(guestCard.headline, "Merch Card Headline");
+  assert.equal(guestCard.eyebrow, "Merch Card Eyebrow");
+
+  // If card headline is null, guest resolver falls back to rate headline without altering DB
+  db.exec(`UPDATE rate_cards SET headline = NULL WHERE id = 'card-copy-sep';`);
+  const guestResFallback = await resolveGuestRateCards(env);
+  const guestJsonFallback = (await guestResFallback.json()) as any;
+  const guestCardFallback = guestJsonFallback.cards.find((c: any) => c.id === "rate-copy-sep");
+  assert.ok(guestCardFallback);
+  assert.equal(guestCardFallback.headline, "Updated Commercial Headline");
 });
