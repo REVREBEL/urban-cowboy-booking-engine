@@ -1,4 +1,5 @@
 -- d1-migration: apply-once
+-- d1-migration: transaction-required
 -- COW-154 Room matching configuration.
 -- Reference lookups for matching signals and their amenity-backed sources.
 -- Eligibility (dog/age policy) stays on room_match_profiles; the scoring tables
@@ -172,3 +173,15 @@ ALTER TABLE room_match_features_next RENAME TO room_match_features;
 
 CREATE INDEX idx_room_match_features_feature ON room_match_features(tenant_id,feature_key);
 CREATE INDEX idx_room_match_interest_scores_interest_id ON room_match_interest_scores(tenant_id,interest_id);
+
+-- Scoring rows belong only to configured interests. Feature- and group-driven
+-- interests are computed from room_match_features or the Room Type Group.
+CREATE TRIGGER room_match_interest_scores_configured_insert BEFORE INSERT ON room_match_interest_scores
+WHEN (SELECT scoring_basis FROM match_interests WHERE tenant_id=NEW.tenant_id AND id=NEW.interest_id)<>'configured'
+BEGIN SELECT RAISE(ABORT,'interest_not_configured'); END;
+CREATE TRIGGER room_match_interest_scores_configured_update BEFORE UPDATE ON room_match_interest_scores
+WHEN (SELECT scoring_basis FROM match_interests WHERE tenant_id=NEW.tenant_id AND id=NEW.interest_id)<>'configured'
+BEGIN SELECT RAISE(ABORT,'interest_not_configured'); END;
+CREATE TRIGGER match_interests_keep_configured_basis BEFORE UPDATE OF scoring_basis ON match_interests
+WHEN NEW.scoring_basis<>'configured' AND EXISTS(SELECT 1 FROM room_match_interest_scores WHERE tenant_id=OLD.tenant_id AND interest_id=OLD.id)
+BEGIN SELECT RAISE(ABORT,'interest_has_scores'); END;

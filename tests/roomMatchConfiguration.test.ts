@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { DatabaseSync } from "node:sqlite";
+import { auditRoomMatchConfiguration } from "../scripts/audit-match-config.ts";
 import { MATCH_FEATURE_DEFINITIONS } from "../src/data/roomMatchFeatures.ts";
 import { ROOM_MERCHANDISING } from "../src/lib/roomMerchandising.ts";
 import {
@@ -396,5 +397,57 @@ test("every mapped amenity ID and name exists in the source amenity seed", () =>
   for (const [, id, name] of pairs) {
     assert.ok(source.has(id), `mapped amenity ID ${id} is not a source amenity`);
     assert.equal(source.get(id)!.toLowerCase(), name, `mapped name does not match source amenity ${id}`);
+  }
+});
+
+test("audit command reports and repairs missing amenity mappings", () => {
+  const { db } = buildDatabase();
+  try {
+    const [mapping] = rows(db, "SELECT feature_key, amenity_id FROM match_feature_amenities WHERE feature_key='scenicView'");
+    db.prepare("DELETE FROM match_feature_amenities WHERE feature_key=? AND amenity_id=?").run(mapping.feature_key, mapping.amenity_id);
+
+    const before = auditRoomMatchConfiguration(db);
+    assert.equal(before.applied, 0);
+    assert.ok(before.issues.some((issue) => issue.code === "missing_feature_amenity" && issue.subject === "scenicView"));
+
+    const after = auditRoomMatchConfiguration(db, { applyMappings: true });
+    assert.equal(after.applied, 1);
+    assert.deepEqual(after.issues, []);
+  } finally {
+    db.close();
+  }
+});
+
+test("audit command repairs mappings after a late amenity import", () => {
+  const { db } = buildDatabase();
+  try {
+    const [amenity] = rows(db, "SELECT id, name FROM amenities_features WHERE name='Mountain Views'");
+    db.prepare("DELETE FROM amenities_features WHERE id=?").run(amenity.id); // cascades the mapping away
+    assert.ok(auditRoomMatchConfiguration(db).issues.some((issue) => issue.subject === "scenicView"));
+
+    // Simulate the content import that runs after migrations.
+    db.prepare("INSERT INTO amenities_features(id,tenant_id,name,slug,active) VALUES(?,?,?,?,1)").run(amenity.id, TENANT, amenity.name, "mountain-views");
+    const repaired = auditRoomMatchConfiguration(db, { applyMappings: true });
+    assert.equal(repaired.applied, 1);
+    assert.deepEqual(repaired.issues, []);
+  } finally {
+    db.close();
+  }
+});
+
+test("the database rejects score rows for computed interests", () => {
+  const { db } = buildDatabase();
+  try {
+    const [profile] = rows(db, "SELECT room_type_id FROM room_match_profiles LIMIT 1");
+    assert.throws(
+      () => db.prepare("INSERT INTO room_match_interest_scores(tenant_id,room_type_id,interest_id,score,priority,match_reason) VALUES(?,?,?,5,NULL,NULL)").run(TENANT, profile.room_type_id, "spaces-for-connection"),
+      /interest_not_configured/,
+    );
+    assert.throws(
+      () => db.prepare("UPDATE match_interests SET scoring_basis='feature' WHERE tenant_id=? AND id='connection-with-nature'").run(TENANT),
+      /interest_has_scores/,
+    );
+  } finally {
+    db.close();
   }
 });
