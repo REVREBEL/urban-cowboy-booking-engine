@@ -19,6 +19,8 @@ export const ROUTE_SOURCE_ENV_KEYS = {
   policyLanguage: "CONTENT_SOURCE_POLICY_LANGUAGE",
   siteSettings: "CONTENT_SOURCE_SITE_SETTINGS",
   addOns: "CONTENT_SOURCE_ADD_ONS",
+  locations: "CONTENT_SOURCE_LOCATIONS",
+  buildings: "CONTENT_SOURCE_BUILDINGS",
 } as const;
 export type RoutedContentCollection = keyof typeof ROUTE_SOURCE_ENV_KEYS;
 

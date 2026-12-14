@@ -27,7 +27,9 @@ export async function listAdminReferences(request: Request, env: AuthEnv & { DB?
   const tenant = principal.tenantId;
   const locations = await db.prepare("SELECT id, name, tenant_id FROM locations WHERE tenant_id=?1 AND (?2 IS NULL OR id=?2)").bind(tenant,location).all();
   const rooms = await db.prepare("SELECT id,name,tenant_id FROM room_types WHERE tenant_id=?1 AND (?2 IS NULL OR location_id=?2) AND (location_id IS NULL OR EXISTS (SELECT 1 FROM locations l WHERE l.id=room_types.location_id AND l.tenant_id=room_types.tenant_id))").bind(tenant,location).all();
-  const domains: Record<string, unknown[]> = {locations: locations.results ?? [], room_types: rooms.results ?? []};
+  // Buildings domain: id, name, tenant_id, location_id — scoped like room_types.
+  const buildings = await db.prepare("SELECT id, name, tenant_id, location_id FROM buildings WHERE tenant_id=?1 AND (?2 IS NULL OR location_id=?2) AND EXISTS (SELECT 1 FROM locations l WHERE l.tenant_id=?1 AND l.id=buildings.location_id)").bind(tenant,location).all();
+  const domains: Record<string, unknown[]> = {locations: locations.results ?? [], room_types: rooms.results ?? [], buildings: buildings.results ?? []};
   if (principal.authorizedProperties === "all" && location === null) {
     for (const domain of ["amenity_feature_categories", "amenity_feature_types"] as const) {
       const result = await db.prepare("SELECT id,name,tenant_id,active FROM "+domain+" WHERE tenant_id=?1 ORDER BY sort_order,id").bind(tenant).all();

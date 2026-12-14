@@ -27,7 +27,7 @@ const SYSTEM_FIELDS = ["cmsLocaleId", "createdOn", "lastUpdated", "lastPublished
 export const CMS_FIELD_MAPS: readonly CollectionFieldMapping[] = [
   {
     sourceCollection: "locations",
-    d1Targets: ["locations", "location_publication", "content_items", "content_revisions", "content_provenance"],
+    d1Targets: ["locations", "location_publications", "content_items", "content_revisions", "content_provenance"],
     fieldTargets: {
       id: ["locations.id", "content_provenance.source_id"],
       slug: ["locations.slug"],
@@ -55,7 +55,7 @@ export const CMS_FIELD_MAPS: readonly CollectionFieldMapping[] = [
   },
   {
     sourceCollection: "roomTypes",
-    d1Targets: ["room_types", "room_type_amenities", "room_type_publication", "content_provenance"],
+    d1Targets: ["room_types", "room_type_amenities", "room_type_publications", "content_provenance"],
     fieldTargets: {
       id: ["room_types.id"],
       name: ["room_types.name"],
