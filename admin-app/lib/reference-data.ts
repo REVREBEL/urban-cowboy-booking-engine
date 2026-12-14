@@ -5,7 +5,9 @@ export async function loadAdminReferences(api: DashboardApi, tenantId: string | 
   const data = await api.get<{tenantId: string; domains: Record<string, unknown[]>}>("/api/admin/references");
   if (data.tenantId !== tenantId || !data.domains || typeof data.domains !== "object") throw new Error("Reference scope mismatch");
   const store = createScopedReferenceStore(tenantId);
-  for (const domain of ["locations","room_types","amenity_feature_categories","amenity_feature_types"]) {
+  // buildings is required for the COW-150 building editor's name-resolved
+  // selector. The Worker already returns it scoped like room_types.
+  for (const domain of ["locations","room_types","buildings","amenity_feature_categories","amenity_feature_types"]) {
     const rows = data.domains[domain];
     if (!Array.isArray(rows)) continue;
     const verified = rows.flatMap(row => {

@@ -19,4 +19,11 @@ export interface BuildingCms {
   policy: BuildingPolicyCms[];
 }
 
+/** Legacy guest shape: at most one building per group key (first by sort order).
+ * Kept for existing consumers; new pairing is additive via BuildingCmsGroups. */
 export type BuildingCmsMap = Partial<Record<RoomTypeGroupKey, BuildingCms>>;
+
+/** D02: a room-type group may relate to several physical buildings. Every
+ * valid association is present here; nothing is discarded when a group has
+ * more than one building. */
+export type BuildingCmsGroups = Partial<Record<RoomTypeGroupKey, BuildingCms[]>>;

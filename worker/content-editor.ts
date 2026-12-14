@@ -210,6 +210,44 @@ function denyRestrictedKind(principal: Principal, kind: string): Response | null
   return json({ error: "forbidden" }, 403);
 }
 
+/** CAS assertion for publish/rollback. Must be the FIRST statement of the
+ * atomic batch. It compares the item state observed at read time (status,
+ * current revision pointer, working revision pointer) against the state at
+ * write time. When anything changed — e.g. a concurrent draft save advanced
+ * the working pointer, or a concurrent archive set status='archived' — the
+ * NOT(...) is true and this INSERT collides with the existing content_items
+ * primary key. That constraint failure aborts and rolls back the entire D1
+ * batch, so no pointer, audit or canonical write-through is partially applied.
+ * When state is unchanged the predicate is false, the INSERT is a no-op, and
+ * the batch proceeds. Callers translate the UNIQUE failure into a 409. */
+function casAssertStatement(
+  db: D1Database,
+  tenantId: string,
+  id: string,
+  observedStatus: string,
+  observedCurrent: string | null,
+  observedWorking: string | null,
+): D1PreparedStatement {
+  return db.prepare(
+    `INSERT INTO content_items (id, tenant_id, kind, slug, status)
+     SELECT ?1, ?2, 'draft', 'cas-guard', 'draft'
+     WHERE NOT (
+       (SELECT status FROM content_items WHERE id = ?1 AND tenant_id = ?2) IS ?3
+       AND (SELECT current_revision_id FROM content_items WHERE id = ?1 AND tenant_id = ?2) IS ?4
+       AND (SELECT working_revision_id FROM content_item_pointers
+             WHERE tenant_id = ?2 AND content_item_id = ?1) IS ?5
+     )`,
+  ).bind(id, tenantId, observedStatus, observedCurrent, observedWorking);
+}
+
+/** Map a CAS assertion collision (UNIQUE constraint) to a conflict response.
+ * Returns null when the error is unrelated so callers can rethrow it. */
+function casConflict(error: unknown, code: string): Response | null {
+  return /UNIQUE constraint failed/i.test(String(error))
+    ? json({ error: code }, 409)
+    : null;
+}
+
 /** D1 rows stay snake_case internally; the editor API speaks camelCase. */
 function toEditorItemSummary(row: any, workingRevisionId?: string | null) {
   return {
@@ -339,6 +377,12 @@ export async function listEditorItems(
   if (locationParam && locationParam !== "all") {
     query += " AND ci.location_id = ?2";
     params.push(locationParam);
+  }
+  // Restricted property principals may only enumerate the kinds their
+  // authorization covers; denyRestrictedKind is applied to create and
+  // per-item handlers, so the list must apply the same boundary.
+  if ((principal as Principal).authorizedProperties !== "all") {
+    query += " AND ci.kind IN ('location_profile','building_content')";
   }
   query += " ORDER BY ci.group_name COLLATE NOCASE, ci.portal_name COLLATE NOCASE, ci.updated_at DESC, ci.id";
   const result = await db.prepare(query).bind(...params).all();
@@ -637,15 +681,17 @@ export async function publishEditorItem(
   if (await verifyEditorItemAuthorized(principal, item, db)) {
     return json({ error: "forbidden" }, 403);
   }
+  // Observe the working pointer once: it is both the default publish target
+  // and one of the CAS values the batch asserts on.
+  const observedWorking = await workingRevisionId(db, (principal as Principal).tenantId, item);
   // With no explicit revision, publish the current draft (working pointer),
   // not the already-published pointer. An item with neither has nothing to publish.
   let revisionId: string;
   if (input.revisionId) {
     revisionId = input.revisionId;
   } else {
-    const working = await workingRevisionId(db, (principal as Principal).tenantId, item);
-    if (!working) return json({ error: "no_revision_to_publish" }, 409);
-    revisionId = working;
+    if (!observedWorking) return json({ error: "no_revision_to_publish" }, 409);
+    revisionId = observedWorking;
   }
   const revision = await db.prepare(
     "SELECT id, payload_json FROM content_revisions WHERE id = ?1 AND content_item_id = ?2",
@@ -670,6 +716,10 @@ export async function publishEditorItem(
 
   const actor = (principal as Principal).email || (principal as Principal).sub || "unknown";
   try { await db.batch([
+    // CAS first: a concurrent save/archive between the read above and this
+    // batch aborts everything below, including the canonical write-through.
+    casAssertStatement(db, (principal as Principal).tenantId, id,
+      item.status, item.current_revision_id ?? null, observedWorking),
     db.prepare("UPDATE content_revisions SET published_at = datetime('now') WHERE id = ?1").bind(revisionId),
     db.prepare(
       "UPDATE content_items SET status = 'published', current_revision_id = ?1, updated_at = datetime('now') WHERE id = ?2 AND tenant_id = ?3",
@@ -683,6 +733,8 @@ export async function publishEditorItem(
     ...writeThrough.statements,
   ]); }
   catch (cause) {
+    const conflict = casConflict(cause, "publish_conflict");
+    if (conflict) return conflict;
     if (/amenity_not_available_for_room/.test(String(cause))) return json({error:"amenity_not_available_for_room"},409);
     throw cause;
   }
@@ -724,7 +776,12 @@ export async function rollbackEditorItem(
   if ("error" in writeThrough) return json({ error: writeThrough.error }, writeThrough.status);
 
   const actor = (principal as Principal).email || (principal as Principal).sub || "unknown";
+  const observedWorking = await workingRevisionId(db, (principal as Principal).tenantId, item);
   try { await db.batch([
+    // CAS first: a concurrent publish/save/archive since the read above must
+    // abort the whole rollback batch, including canonical write-through.
+    casAssertStatement(db, (principal as Principal).tenantId, id,
+      item.status, item.current_revision_id ?? null, observedWorking),
     db.prepare("UPDATE content_revisions SET published_at = datetime('now') WHERE id = ?1").bind(input.revisionId),
     db.prepare(
       "UPDATE content_items SET status = 'published', current_revision_id = ?1, updated_at = datetime('now') WHERE id = ?2 AND tenant_id = ?3",
@@ -740,6 +797,8 @@ export async function rollbackEditorItem(
     ...writeThrough.statements,
   ]); }
   catch (cause) {
+    const conflict = casConflict(cause, "rollback_conflict");
+    if (conflict) return conflict;
     if (/amenity_not_available_for_room/.test(String(cause))) return json({error:"amenity_not_available_for_room"},409);
     throw cause;
   }

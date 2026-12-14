@@ -1,5 +1,6 @@
 import type {
   BuildingCms,
+  BuildingCmsGroups,
   BuildingCmsMap,
   BuildingPolicyCms,
 } from "../../src/types/building-cms.ts";
@@ -22,6 +23,32 @@ interface WebflowItemsResponse {
 interface CachedBuildingPayload {
   fetchedAt: number;
   buildings: BuildingCmsMap;
+  buildingGroups: BuildingCmsGroups;
+}
+
+/** Group the full set of published buildings by guest-facing group key.
+ * `buildingGroups` preserves every D02 association; `buildings` keeps the
+ * legacy single-building-per-group shape (first by caller order, typically
+ * sort_order) for existing consumers. No association is silently dropped. */
+function groupBuildings(all: readonly BuildingCms[]): {
+  buildings: BuildingCmsMap;
+  buildingGroups: BuildingCmsGroups;
+} {
+  const buildingGroups: BuildingCmsGroups = {};
+  for (const building of all) {
+    const list = buildingGroups[building.groupKey] ?? [];
+    list.push(building);
+    buildingGroups[building.groupKey] = list;
+  }
+  const buildings: BuildingCmsMap = {};
+  for (const [groupKey, list] of Object.entries(buildingGroups) as [RoomTypeGroupKey, BuildingCms[]][]) {
+    if (!list.length) continue;
+    if (list.length > 1) {
+      console.warn(`[buildings] group ${groupKey} has ${list.length} buildings; legacy selector keeps ${list[0].id}, all are in buildingGroups`);
+    }
+    buildings[groupKey] = list[0];
+  }
+  return { buildings, buildingGroups };
 }
 
 const WEBFLOW_CONTENT_API = "https://api-cdn.webflow.com/v2";
@@ -121,14 +148,21 @@ export function normalizeBuildings(
   buildingItems: readonly WebflowCollectionItem[],
   policyItems: readonly WebflowCollectionItem[],
 ): BuildingCmsMap {
+  return normalizeBuildingsWithGroups(buildingItems, policyItems).buildings;
+}
+
+export function normalizeBuildingsWithGroups(
+  buildingItems: readonly WebflowCollectionItem[],
+  policyItems: readonly WebflowCollectionItem[],
+): { buildings: BuildingCmsMap; buildingGroups: BuildingCmsGroups } {
   const policiesById = normalizePolicyItems(policyItems);
-  const buildings: BuildingCmsMap = {};
+  const all: BuildingCms[] = [];
 
   for (const item of buildingItems) {
     const building = normalizeBuildingItem(item, policiesById);
-    if (building) buildings[building.groupKey] = building;
+    if (building) all.push(building);
   }
-  return buildings;
+  return groupBuildings(all);
 }
 
 async function fetchPublishedBuildings(
@@ -147,12 +181,14 @@ async function fetchPublishedBuildings(
     ),
   ]);
 
+  const grouped = normalizeBuildingsWithGroups(
+    buildingResponse.items ?? [],
+    policyResponse.items ?? [],
+  );
   return {
     fetchedAt: Date.now(),
-    buildings: normalizeBuildings(
-      buildingResponse.items ?? [],
-      policyResponse.items ?? [],
-    ),
+    buildings: grouped.buildings,
+    buildingGroups: grouped.buildingGroups,
   };
 }
 
@@ -208,6 +244,7 @@ function response(payload: CachedBuildingPayload, stale: boolean): Response {
   return json(
     {
       buildings: payload.buildings,
+      buildingGroups: payload.buildingGroups ?? {},
       generatedAt: new Date(payload.fetchedAt).toISOString(),
       stale,
     },
@@ -332,7 +369,7 @@ async function buildingsD1Handler({
       }
     }
 
-    const buildingsMap: BuildingCmsMap = {};
+    const allBuildings: BuildingCms[] = [];
     for (const building of publishedBuildings) {
       const slug = text(building.slug);
       const name = text(building.name);
@@ -355,18 +392,11 @@ async function buildingsD1Handler({
         ? longDescription.slice(0, -featureBenefits.length).trim()
         : longDescription;
 
-      // The guest contract holds one building per group key. A building
-      // linked to several groups is emitted under each of its group keys;
-      // when two buildings claim the same group, the first by sort_order
-      // (the query order above) keeps the slot and the collision is warned
-      // about — never a silent overwrite.
+      // A building linked to several groups is emitted under every group key.
+      // Grouping below preserves all D02 associations; the legacy `buildings`
+      // map keeps the first by sort_order for existing consumers.
       for (const groupKey of [...groupKeys].sort()) {
-        const existing = buildingsMap[groupKey];
-        if (existing) {
-          console.warn(`[buildings D1] group ${groupKey} already bound to building ${existing.id}; discarding later building ${building.id} for this group`);
-          continue;
-        }
-        buildingsMap[groupKey] = {
+        allBuildings.push({
           id: building.id,
           groupKey,
           name,
@@ -375,18 +405,20 @@ async function buildingsD1Handler({
           shortDescription: text(building.short_description) || fallbackDescription || null,
           featureBenefits: featureBenefits || null,
           policy: policiesByBuilding.get(building.id) ?? [],
-        };
+        });
       }
     }
 
-    if (Object.keys(buildingsMap).length === 0) {
+    const { buildings, buildingGroups } = groupBuildings(allBuildings);
+    if (Object.keys(buildings).length === 0) {
       console.warn("[buildings D1] no published buildings resolved to a group key; falling back to Webflow");
       return null;
     }
 
     return json(
       {
-        buildings: buildingsMap,
+        buildings,
+        buildingGroups,
         generatedAt: new Date().toISOString(),
         stale: false,
       },
@@ -419,7 +451,7 @@ export async function onRequestGet({
   }
 
   if (!env.WEBFLOW_CMS_API_TOKEN || !buildingCollectionId || !amenityCollectionId) {
-    return json({ buildings: {}, generatedAt: null, stale: false }, 200, "no-store");
+    return json({ buildings: {}, buildingGroups: {}, generatedAt: null, stale: false }, 200, "no-store");
   }
 
   const key = cacheKey(buildingCollectionId, amenityCollectionId);
@@ -441,6 +473,6 @@ export async function onRequestGet({
     console.warn("[webflow buildings] content fetch failed", error instanceof Error ? error.message : "unknown");
 
     if (cached) return response(cached, true);
-    return json({ buildings: {}, generatedAt: null, stale: false }, 200, "no-store");
+    return json({ buildings: {}, buildingGroups: {}, generatedAt: null, stale: false }, 200, "no-store");
   }
 }

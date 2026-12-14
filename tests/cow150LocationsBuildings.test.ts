@@ -8,14 +8,16 @@ import { DatabaseSync } from "node:sqlite";
 import {
   archiveEditorItem,
   createEditorDraft,
+  listEditorItems,
   publishEditorItem,
+  rollbackEditorItem,
   saveEditorDraft,
   type Authorize,
   type EditorCtx,
 } from "../worker/content-editor.ts";
 import { buildingWriteThrough } from "../worker/building-publication.ts";
 import { onRequestGet as locationsOnRequestGet } from "../worker/webflow/locations.ts";
-import { onRequestGet as buildingsOnRequestGet } from "../worker/webflow/buildings.ts";
+import { normalizeBuildingsWithGroups, onRequestGet as buildingsOnRequestGet } from "../worker/webflow/buildings.ts";
 import {
   locationProfilePayloadSchema,
   buildingContentPayloadSchema,
@@ -1127,6 +1129,273 @@ test("a building linked to multiple groups is emitted under each group key", asy
   db.close();
 });
 
+/** Wrap the test D1 shim so a simulated concurrent write commits immediately
+ * before the handler's atomic batch — i.e. after the handler read state but
+ * before its CAS assertion — giving a deterministic interleaving. */
+function d1WithInterleave(db: DatabaseSync, beforeBatch: (raw: DatabaseSync) => void): any {
+  const base = d1(db);
+  let injected = false;
+  return {
+    prepare: base.prepare,
+    async batch(statements: Array<{ sql: string; params: unknown[] }>) {
+      if (!injected) {
+        injected = true;
+        beforeBatch(db);
+      }
+      return base.batch(statements);
+    },
+  };
+}
+
+function ctxWithDb(db: any, body?: unknown): EditorCtx {
+  return {
+    request: new Request("https://example.test/api/content/editor/items", body === undefined ? {} : {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }),
+    env: { DB: db } as any,
+    waitUntil: () => {},
+  };
+}
+
+test("restricted principal listing sees only permitted kinds", async () => {
+  const db = makeDb();
+  // A portfolio-only kind at the same property, created outside the restricted
+  // principal's reach.
+  db.prepare(`INSERT INTO content_items (id,tenant_id,location_id,kind,slug,status) VALUES ('site-item','urban-cowboy','catskills','site_settings','site-settings','draft')`).run();
+  // A permitted COW-150 item at the same property.
+  await createdId(await createEditorDraft(ctx(db, {
+    kind: "location_profile", slug: "restricted-list-profile",
+    payload: { fullName: "Listed" }, entityLink: { locationId: "catskills" },
+  }), allowAdmin));
+
+  const response = await listEditorItems({
+    request: new Request("https://example.test/api/content/editor/items?location=catskills"),
+    env: { DB: d1(db) } as any,
+    waitUntil: () => {},
+  }, catskillsOnly);
+  assert.equal(response.status, 200);
+  const kinds = ((await response.json() as any).items as any[]).map((i) => i.kind);
+  assert.deepEqual(kinds.sort(), ["location_profile"], "only permitted kinds should be listed for a restricted principal");
+  assert.ok(!kinds.includes("site_settings"), "portfolio-only kinds must not be enumerable");
+
+  db.close();
+});
+
+test("COPY-03: only features linked through the property's settings section are guest-visible", async () => {
+  const db = makeDb();
+  const scope = "'urban-cowboy','catskills'";
+  db.exec("INSERT INTO location_publications (tenant_id, location_id, status, state_source) VALUES ('urban-cowboy','catskills','published','editor')");
+
+  // A published site_settings item and a revision with feature section enabled.
+  db.exec(`INSERT INTO content_items (id,tenant_id,location_id,kind,slug,status,current_revision_id) VALUES ('settings-1',${scope},'site_settings','site-settings','published','settings-1-r1')`);
+  db.prepare("INSERT INTO content_revisions (id,content_item_id,revision,payload_json,created_by) VALUES (?,?,1,?,'test')")
+    .run("settings-1-r1", "settings-1", JSON.stringify({ enableFeatureSection: true, productionLayout: "card", demoLayout: "card" }));
+
+  // A section explicitly linked to the settings item.
+  db.exec(`INSERT INTO content_sections (tenant_id,location_id,id,slug,name,settings_content_id,setting_key) VALUES ('urban-cowboy','catskills','feature-section:catskills','feature-section','Feature Section','settings-1','enableFeatureSection')`);
+
+  // Two published location_feature items: one linked, one not.
+  for (const slug of ["feature-1", "feature-2"]) {
+    db.exec(`INSERT INTO content_items (id,tenant_id,location_id,kind,slug,status,current_revision_id) VALUES ('${slug}',${scope},'location_feature','${slug}','published','${slug}-r1')`);
+    db.prepare("INSERT INTO content_revisions (id,content_item_id,revision,payload_json,created_by) VALUES (?,?,1,?,'test')")
+      .run(`${slug}-r1`, slug, JSON.stringify({ displayOrder: slug === "feature-1" ? 1 : 2, headline: slug === "feature-1" ? "Linked feature" : "Unlinked feature", paragraph: "P" }));
+  }
+  db.exec("INSERT INTO content_section_items (tenant_id,location_id,section_id,content_item_id) VALUES ('urban-cowboy','catskills','feature-section:catskills','feature-1')");
+
+  const body = await (await locationsOnRequestGet({
+    env: {
+      DB: d1(db), TENANT_ID: TENANT, CONTENT_SOURCE_LOCATIONS: "d1",
+      WEBFLOW_LOCATION_ITEM_ID: "catskills",
+    } as any,
+  })).json() as any;
+
+  assert.ok(body.locations.hotel, "catskills should be guest-visible via the binding");
+  const features = body.locations.hotel.features ?? [];
+  assert.equal(features.length, 1, "only the section-linked feature should be guest-visible");
+  assert.equal(features[0].headline, "Linked feature");
+  assert.ok(!JSON.stringify(features).includes("Unlinked feature"), "unlinked feature must not leak");
+
+  db.close();
+});
+
+test("direct SQL rejects same-tenant cross-property owner mismatches", () => {
+  const db = makeDb();
+  db.exec("INSERT INTO locations (id, tenant_id, slug, name) VALUES ('denver','urban-cowboy','denver','Denver')");
+  db.exec("INSERT INTO buildings (id, tenant_id, name, slug, location_id, status) VALUES ('building-b','urban-cowboy','B Building','b','denver','draft')");
+  // One item scoped to catskills, one to denver (the correct owner for building-b).
+  db.prepare(`INSERT INTO content_items (id, tenant_id, location_id, kind, slug, status) VALUES ('item-loc','urban-cowboy','catskills','location_profile','item-loc','draft')`).run();
+  db.prepare(`INSERT INTO content_items (id, tenant_id, location_id, kind, slug, status) VALUES ('item-bld','urban-cowboy','catskills','building_content','item-bld','draft')`).run();
+
+  let locThrew = false;
+  try {
+    db.prepare(`INSERT INTO editorial_entity_links (tenant_id, content_item_id, kind, location_id) VALUES ('urban-cowboy','item-loc','location_profile','denver')`).run();
+  } catch { locThrew = true; }
+  assert.ok(locThrew, "same-tenant cross-property location owner must fail the scope trigger");
+
+  let bldThrew = false;
+  try {
+    db.prepare(`INSERT INTO editorial_entity_links (tenant_id, content_item_id, kind, building_id) VALUES ('urban-cowboy','item-bld','building_content','building-b')`).run();
+  } catch { bldThrew = true; }
+  assert.ok(bldThrew, "same-tenant cross-property building owner must fail the scope trigger");
+
+  // Updating the item's scope afterwards must also be rejected.
+  db.prepare(`INSERT INTO content_items (id, tenant_id, location_id, kind, slug, status) VALUES ('item-ok','urban-cowboy','catskills','location_profile','item-ok','draft')`).run();
+  db.prepare(`INSERT INTO editorial_entity_links (tenant_id, content_item_id, kind, location_id) VALUES ('urban-cowboy','item-ok','location_profile','catskills')`).run();
+  let updateThrew = false;
+  try {
+    db.prepare("UPDATE content_items SET location_id='denver' WHERE id='item-ok'").run();
+  } catch { updateThrew = true; }
+  assert.ok(updateThrew, "changing an item's scope away from its owner must fail the trigger");
+
+  db.close();
+});
+
+test("one editor item per owner: a second profile/building editor is rejected", async () => {
+  const db = makeDb();
+  // A first location_profile for catskills is fine.
+  await createdId(await createEditorDraft(ctx(db, {
+    kind: "location_profile", slug: "first-profile",
+    payload: { fullName: "First" }, entityLink: { locationId: "catskills" },
+  }), allowAdmin));
+
+  // A second profile for the same location under a different slug must be
+  // rejected by the unique reverse-owner index.
+  const second = await createEditorDraft(ctx(db, {
+    kind: "location_profile", slug: "second-profile",
+    payload: { fullName: "Second" }, entityLink: { locationId: "catskills" },
+  }), allowAdmin);
+  assert.equal(second.status, 409, "second editor for the same location must conflict");
+
+  // Direct SQL cannot bypass the reverse-owner unique index either.
+  db.prepare(`INSERT INTO content_items (id, tenant_id, location_id, kind, slug, status) VALUES ('direct-item','urban-cowboy','catskills','building_content','direct-item','draft')`).run();
+  let threw = false;
+  try {
+    db.prepare(`INSERT INTO editorial_entity_links (tenant_id, content_item_id, kind, building_id) VALUES ('urban-cowboy','direct-item','building_content','building-a')`).run();
+  } catch { threw = true; }
+  assert.equal(threw, false, "first building_content owner link should succeed");
+  let secondThrew = false;
+  try {
+    db.prepare(`INSERT INTO content_items (id, tenant_id, location_id, kind, slug, status) VALUES ('direct-item-2','urban-cowboy','catskills','building_content','direct-item-2','draft')`).run();
+    db.prepare(`INSERT INTO editorial_entity_links (tenant_id, content_item_id, kind, building_id) VALUES ('urban-cowboy','direct-item-2','building_content','building-a')`).run();
+  } catch { secondThrew = true; }
+  assert.ok(secondThrew, "second building_content owner link must fail the unique index");
+
+  db.close();
+});
+
+test("Webflow adapter also preserves every building association for a group", () => {
+  const items = [
+    { id: "b1", fieldData: { slug: "alpine-haus", name: "Alpine One" } },
+    { id: "b2", fieldData: { slug: "alpine-haus", name: "Alpine Two" } },
+  ];
+  const grouped = normalizeBuildingsWithGroups(items, []);
+  assert.equal(grouped.buildings.alpine?.name, "Alpine One");
+  assert.deepEqual((grouped.buildingGroups.alpine ?? []).map((b) => b.name), ["Alpine One", "Alpine Two"]);
+});
+
+test("publish/save interleaving: stale publish gets 409 with no partial writes", async () => {
+  const db = makeDb();
+  const id = await createdId(await createEditorDraft(ctx(db, {
+    kind: "location_profile",
+    slug: "cas-publish-save",
+    payload: { fullName: "Original" },
+    entityLink: { locationId: "catskills" },
+  }), allowAdmin));
+
+  // Simulate a concurrent save that advances the working pointer after the
+  // publish handler read it.
+  const interleaved = d1WithInterleave(db, (raw) => {
+    raw.prepare(
+      "INSERT INTO content_revisions (id, content_item_id, revision, payload_json, created_by) VALUES (?, ?, 2, ?, ?)",
+    ).run(`${id}-r2`, id, JSON.stringify({ fullName: "Concurrent save" }), "other");
+    raw.prepare(
+      "UPDATE content_item_pointers SET working_revision_id = ? WHERE tenant_id = ? AND content_item_id = ?",
+    ).run(`${id}-r2`, TENANT, id);
+  });
+
+  const response = await publishEditorItem(ctxWithDb(interleaved, {}), id, allowAdmin);
+  assert.equal(response.status, 409, "stale publish must be a conflict");
+  assert.equal((await response.json() as any).error, "publish_conflict");
+
+  // Nothing partially applied: item still a draft, canonical name untouched,
+  // no new audit row, working pointer still the concurrent revision.
+  const item = db.prepare("SELECT status, current_revision_id FROM content_items WHERE id=?").get(id) as any;
+  assert.equal(item.status, "draft");
+  assert.equal(item.current_revision_id, null);
+  assert.equal((db.prepare("SELECT full_name FROM locations WHERE id='catskills'").get() as any).full_name, "Catskills");
+  assert.equal((db.prepare("SELECT COUNT(*) AS n FROM audit_logs WHERE target_id=? AND action='content_published'").get(id) as any).n, 0);
+  assert.equal((db.prepare("SELECT working_revision_id FROM content_item_pointers WHERE content_item_id=?").get(id) as any).working_revision_id, `${id}-r2`);
+
+  db.close();
+});
+
+test("rollback/publish interleaving: stale rollback gets 409 with no partial writes", async () => {
+  const db = makeDb();
+  const id = await createdId(await createEditorDraft(ctx(db, {
+    kind: "building_content",
+    slug: "cas-rollback-publish",
+    payload: { name: "V1", slug: "building-a" },
+    entityLink: { buildingId: "building-a" },
+  }), allowAdmin));
+  const first = await publishEditorItem(ctx(db, {}), id, allowAdmin);
+  assert.equal(first.status, 200);
+  const saved = await saveEditorDraft(ctx(db, {
+    payload: { name: "V2", slug: "building-a" }, expectedRevisionId: `${id}-r1`,
+  }), id, allowAdmin);
+  assert.equal(saved.status, 200);
+
+  // Simulate a concurrent publish of r2 (advances current pointer) after the
+  // rollback handler read r1 as current.
+  const interleaved = d1WithInterleave(db, (raw) => {
+    raw.prepare(
+      "UPDATE content_items SET current_revision_id = ? WHERE id = ?",
+    ).run(`${id}-r2`, id);
+    raw.prepare(
+      "UPDATE content_item_pointers SET working_revision_id = ? WHERE tenant_id = ? AND content_item_id = ?",
+    ).run(`${id}-r2`, TENANT, id);
+    raw.prepare("UPDATE buildings SET name = 'V2' WHERE id = 'building-a'").run();
+  });
+
+  const response = await rollbackEditorItem(ctxWithDb(interleaved, { revisionId: `${id}-r1` }), id, allowAdmin);
+  assert.equal(response.status, 409, "stale rollback must be a conflict");
+  assert.equal((await response.json() as any).error, "rollback_conflict");
+
+  // Canonical data still reflects the concurrent publish, not the rolled-back revision.
+  assert.equal((db.prepare("SELECT name FROM buildings WHERE id='building-a'").get() as any).name, "V2");
+  assert.equal((db.prepare("SELECT current_revision_id FROM content_items WHERE id=?").get(id) as any).current_revision_id, `${id}-r2`);
+
+  db.close();
+});
+
+test("publish/archive interleaving: stale publish cannot reverse an archive", async () => {
+  const db = makeDb();
+  db.exec("UPDATE buildings SET status='draft' WHERE id='building-a'");
+  const id = await createdId(await createEditorDraft(ctx(db, {
+    kind: "building_content",
+    slug: "cas-publish-archive",
+    payload: { name: "Archive Race", slug: "building-a" },
+    entityLink: { buildingId: "building-a" },
+  }), allowAdmin));
+
+  // Simulate a concurrent archive after the publish handler read status='draft'.
+  const interleaved = d1WithInterleave(db, (raw) => {
+    raw.prepare("UPDATE content_items SET status = 'archived' WHERE id = ?").run(id);
+  });
+
+  const response = await publishEditorItem(ctxWithDb(interleaved, {}), id, allowAdmin);
+  assert.equal(response.status, 409, "publish after archive must be a conflict");
+  assert.equal((await response.json() as any).error, "publish_conflict");
+
+  // No write-through: canonical building never became published and the item
+  // remains archived.
+  assert.equal((db.prepare("SELECT status FROM buildings WHERE id='building-a'").get() as any).status, "draft");
+  assert.equal((db.prepare("SELECT status FROM content_items WHERE id=?").get(id) as any).status, "archived");
+
+  db.close();
+});
+
 test("two buildings claiming one group keep the first by sort_order (no silent overwrite)", async () => {
   const db = makeDb();
   db.exec("UPDATE buildings SET status='published', sort_order=1 WHERE id='building-a'");
@@ -1138,9 +1407,11 @@ test("two buildings claiming one group keep the first by sort_order (no silent o
   const body = await (await buildingsOnRequestGet({
     env: { DB: d1(db), TENANT_ID: TENANT, CONTENT_SOURCE_BUILDINGS: "d1" } as any,
   })).json() as any;
-  assert.equal(body.buildings.alpine?.id, "building-a", "lowest sort_order building keeps the group slot");
-  const servedIds = Object.values(body.buildings).map((b: any) => b.id);
-  assert.ok(!servedIds.includes("building-b"), "later collision must be discarded, not overwrite");
+  assert.equal(body.buildings.alpine?.id, "building-a", "legacy selector keeps the first by sort_order");
+  // D02: no association is dropped — both buildings are present in the additive
+  // buildingGroups contract, while the legacy map stays single-valued.
+  const groupedIds = (body.buildingGroups.alpine ?? []).map((b: any) => b.id);
+  assert.deepEqual(groupedIds.sort(), ["building-a", "building-b"], "all buildings for the group must be preserved");
 
   db.close();
 });

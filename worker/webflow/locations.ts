@@ -455,10 +455,12 @@ async function locationsD1Handler({
       const scope = { tenantId, locationId: loc.id };
 
       let settings: SiteSettings = DEFAULT_SITE_SETTINGS;
+      let settingsItemId: string | null = null;
       try {
         const settingItems = await listScopedContentItems(db, scope, "site_settings");
         const settingItem = settingItems.find((candidate) => candidate.slug === SITE_SETTINGS_SLUG);
         if (settingItem) {
+          settingsItemId = settingItem.id;
           const payload = await publishedRevisionPayload(db, scope, settingItem.id);
           const parsed = payload ? parseSiteSettings(JSON.parse(payload)) : null;
           if (parsed) settings = parsed;
@@ -469,9 +471,31 @@ async function locationsD1Handler({
 
       const featuresByPosition = new Map<number, BookingLocationFeatureCms>();
       try {
+        // COPY-03: feature items are not selected by kind alone. The property's
+        // site_settings item owns a content_sections row via settings_content_id,
+        // and only items explicitly linked through content_section_items belong
+        // to that section. Unlinked location_feature items must stay hidden.
+        const linkedIds = new Set<string>();
+        if (settingsItemId) {
+          const linkedResult = await db.prepare(
+            `SELECT csi.content_item_id
+               FROM content_sections cs
+               JOIN content_section_items csi
+                 ON csi.tenant_id = cs.tenant_id
+                AND csi.location_id = cs.location_id
+                AND csi.section_id = cs.id
+              WHERE cs.tenant_id = ?1 AND cs.location_id = ?2
+                AND cs.settings_content_id = ?3
+                AND cs.settings_kind = 'site_settings'`,
+          ).bind(tenantId, loc.id, settingsItemId).all();
+          for (const row of linkedResult.results ?? []) {
+            const id = (row as { content_item_id?: unknown }).content_item_id;
+            if (typeof id === "string" && id) linkedIds.add(id);
+          }
+        }
         const featureItems = await listScopedContentItems(db, scope, "location_feature");
         const publishedFeatures = featureItems
-          .filter((item) => item.status === "published")
+          .filter((item) => item.status === "published" && linkedIds.has(item.id))
           .sort((a, b) => a.slug.localeCompare(b.slug));
         for (const item of publishedFeatures) {
           // Parse per item: one malformed revision must not abort feature

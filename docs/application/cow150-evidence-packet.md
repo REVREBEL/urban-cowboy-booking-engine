@@ -217,16 +217,25 @@ No other owner input is needed: field mappings, scope enforcement, publication b
 
 ## 7. Acceptance evidence mapping (brief §10 → implementation)
 
-| Brief criterion | Where proved |
-|---|---|
-| 4 locations + 9 buildings reconcile by stable source ID incl. blanks/exceptions/publication | §1 crosswalk + seed/backfill tests comparing every field by ID (existing `npm run test:seed` pattern, extended) |
-| Cross-tenant/cross-property CRUD + associations rejected (API + DB) | Migration 0007 composite FKs + 0010 rebuild with FK checks; API tests with stale/cross-property IDs via `verifyLocationAuthorized` |
-| Building cannot reference location/room/media outside its property | Composite FK `(tenant_id,location_id,id)` (0007) + server-derived placement scope (D05) |
-| Room-to-building links intact (22); labels resolve or show raw key | 0007 junction seeds; selector tests (D07 “Name unavailable”) |
-| Draft ≠ guest; publish/rollback/archive atomic; stale/concurrent safe | COW-149 service reuse (CAS `expectedRevisionId`, pointer/snapshot batch) + new write-through tests |
-| Webflow URLs verbatim; media role/order/aliases/scope survive; no rehosting | COW-147 registry (source URL retained, OD-5); placement tests |
-| Feature content property-specific + linked to setting; config diffs don't change behaviour | COPY-03 `content_sections`; E-L3 read-only diff (OD-4) |
-| Building policy refs preserved, mapped via room types only | E-B3 inventory; adapter resolves `policy[]` through room types; no building assignment written |
-| Guest contracts + Webflow fallback compatible until cutover | Runtime-inventory §4 shapes preserved; `CONTENT_SOURCE_*` flags default `webflow` |
+| Status | Brief criterion | Where proved |
+|---|---|---|
+| **Done** | 4 locations + 9 buildings reconcile by stable source ID incl. blanks/exceptions/publication | §1 crosswalk + seed/backfill tests comparing every field by ID (existing `npm run test:seed` pattern, extended) |
+| **Done** | Cross-tenant/cross-property CRUD + associations rejected (API + DB) | Migration 0007 composite FKs + 0010 composite owner FKs, scope triggers and unique reverse-owner indexes; API tests for restricted principals, scope mismatch and direct-SQL bypasses |
+| **Done** | Building cannot reference location/room outside its property | Composite FK `(tenant_id,location_id,id)` (0007) + 0010 scope triggers on `content_items.location_id` and owner links |
+| **Done** | Room-to-building links intact (22); D02 groups may span buildings | 0007 junction seeds; additive `buildingGroups` guest contract preserves every association while legacy `buildings` stays single-valued |
+| **Done** | Draft ≠ guest; publish/rollback/archive atomic; stale/concurrent safe | COW-149 service reuse; publish/rollback CAS assertion aborts the whole batch on stale status/current/working pointer (409, no partial writes); interleaving tests |
+| **Done** | Feature content property-specific + linked to setting; config diffs don't change behaviour | COPY-03 `content_sections.settings_content_id` → `content_section_items`; linked/unlinked regression; E-L3 read-only diff (OD-4) |
+| **Done** | Building policy refs preserved, mapped via room types only | E-B3 inventory; adapter resolves `policy[]` through published room types only; no building assignment written |
+| **Done** | Guest contracts + Webflow fallback compatible until cutover | Runtime-inventory §4 shapes preserved (additive field only); `CONTENT_SOURCE_*` flags default `webflow` |
+| **Deferred (COW-170)** | Webflow URLs verbatim; media role/order/aliases/scope survive; no rehosting | COW-147 registry (source URL retained, OD-5) is in place; editor payload fields, publish write-through and building guest projection are approved follow-up work in [COW-170](https://linear.app/revrebel/issue/COW-170) |
+| **Deferred (COW-169)** | Name-resolved Admin Portal building selector/editor | Worker + `reference-data.ts` `buildings` domain done; the Admin Portal screen/selector is approved follow-up work in [COW-169](https://linear.app/revrebel/issue/COW-169) |
 
-**Completion gate restated:** COW-150 is not complete on CRUD screens alone — it requires this reconciliation (§§1–2), property-scope enforcement (§4), publication parity (§§5, 7), and the evidence above.
+**Completion gate restated:** COW-150's reconciliation (§§1–2), property-scope enforcement (§4), publication parity and publication safety (§§5, 7) are covered here. The media placement integration (COW-170) and Admin Portal editor/selector (COW-169) were explicitly split into owner-approved follow-ups after PR review; they are not silently dropped. Do not represent this PR as satisfying those two criteria.
+
+## 8. PR #566 review round 3 — scope decisions (2026-12-14)
+
+Owner decisions on the remaining review findings:
+
+- **D02 multiplicity:** guest response gains the additive `buildingGroups` map (`Partial<Record<RoomTypeGroupKey, BuildingCms[]>>`). Every group→building association is preserved by both the D1 and Webflow adapters. The legacy `buildings` map remains single-valued for existing consumers (first by `sort_order`), so no consumer breaks and no relationship is discarded.
+- **Media placements:** deferred to [COW-170](https://linear.app/revrebel/issue/COW-170) with owner approval. The payload/write-through/guest-projection work must not be treated as part of this PR's acceptance.
+- **Admin Portal UI:** the `buildings` reference domain is wired in `admin-app/lib/reference-data.ts`; form/selector work is deferred to [COW-169](https://linear.app/revrebel/issue/COW-169) with owner approval.

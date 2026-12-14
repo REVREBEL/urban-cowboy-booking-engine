@@ -28,6 +28,15 @@ LIMIT 1;
 DROP TRIGGER _cow150_rollback_guard_abort;
 DROP TABLE _cow150_rollback_guard;
 
+-- Drop COW-150 scope guards before the rebuild. The ones attached to
+-- editorial_entity_links disappear with the table; the content_items one
+-- lives on a different table and must be removed explicitly.
+DROP TRIGGER IF EXISTS trg_eel_profile_scope_insert;
+DROP TRIGGER IF EXISTS trg_eel_profile_scope_update;
+DROP TRIGGER IF EXISTS trg_eel_building_scope_insert;
+DROP TRIGGER IF EXISTS trg_eel_building_scope_update;
+DROP TRIGGER IF EXISTS trg_content_item_location_scope_update;
+
 -- Rebuild with the original 12-kind CHECK (identical to 0009).
 CREATE TABLE new_editorial_entity_links (
   tenant_id TEXT NOT NULL,

@@ -120,3 +120,90 @@ CREATE INDEX IF NOT EXISTS idx_editorial_entity_links_item
   ON editorial_entity_links (tenant_id, content_item_id);
 CREATE INDEX IF NOT EXISTS idx_editorial_entity_links_owner
   ON editorial_entity_links (tenant_id, kind, content_item_id);
+
+-- Reverse ownership uniqueness: one editor item per concrete COW-150 owner.
+-- Partial indexes keep every pre-existing kind (which may have many drafts
+-- per slug/location) untouched. These stop two different slugs from creating
+-- separate location_profile/building_content items for the same entity —
+-- publishing either would otherwise overwrite the other's canonical profile.
+CREATE UNIQUE INDEX IF NOT EXISTS idx_eel_location_profile_owner
+  ON editorial_entity_links (tenant_id, location_id)
+  WHERE kind = 'location_profile' AND location_id IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_eel_building_content_owner
+  ON editorial_entity_links (tenant_id, building_id)
+  WHERE kind = 'building_content' AND building_id IS NOT NULL;
+
+-- Property-scope consistency. Composite FKs prove tenant ownership, but a
+-- same-tenant item scoped to property A can still be linked to a building at
+-- property B by direct SQL. These guards keep content_items.location_id equal
+-- to the linked location (location_profile) and to the linked building's
+-- location (building_content) on both insert and update of either side.
+CREATE TRIGGER IF NOT EXISTS trg_eel_profile_scope_insert
+BEFORE INSERT ON editorial_entity_links
+WHEN NEW.kind = 'location_profile' AND NEW.location_id IS NOT NULL
+BEGIN
+  SELECT RAISE(ABORT, 'location_profile_scope_mismatch')
+  WHERE EXISTS (
+    SELECT 1 FROM content_items ci
+    WHERE ci.id = NEW.content_item_id AND ci.tenant_id = NEW.tenant_id
+      AND ci.location_id IS NOT NULL AND ci.location_id <> NEW.location_id
+  );
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_eel_profile_scope_update
+BEFORE UPDATE OF location_id, content_item_id, tenant_id ON editorial_entity_links
+WHEN NEW.kind = 'location_profile' AND NEW.location_id IS NOT NULL
+BEGIN
+  SELECT RAISE(ABORT, 'location_profile_scope_mismatch')
+  WHERE EXISTS (
+    SELECT 1 FROM content_items ci
+    WHERE ci.id = NEW.content_item_id AND ci.tenant_id = NEW.tenant_id
+      AND ci.location_id IS NOT NULL AND ci.location_id <> NEW.location_id
+  );
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_eel_building_scope_insert
+BEFORE INSERT ON editorial_entity_links
+WHEN NEW.kind = 'building_content' AND NEW.building_id IS NOT NULL
+BEGIN
+  SELECT RAISE(ABORT, 'building_content_scope_mismatch')
+  WHERE EXISTS (
+    SELECT 1 FROM content_items ci
+    JOIN buildings b ON b.id = NEW.building_id AND b.tenant_id = NEW.tenant_id
+    WHERE ci.id = NEW.content_item_id AND ci.tenant_id = NEW.tenant_id
+      AND ci.location_id IS NOT NULL AND ci.location_id IS NOT b.location_id
+  );
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_eel_building_scope_update
+BEFORE UPDATE OF building_id, content_item_id, tenant_id ON editorial_entity_links
+WHEN NEW.kind = 'building_content' AND NEW.building_id IS NOT NULL
+BEGIN
+  SELECT RAISE(ABORT, 'building_content_scope_mismatch')
+  WHERE EXISTS (
+    SELECT 1 FROM content_items ci
+    JOIN buildings b ON b.id = NEW.building_id AND b.tenant_id = NEW.tenant_id
+    WHERE ci.id = NEW.content_item_id AND ci.tenant_id = NEW.tenant_id
+      AND ci.location_id IS NOT NULL AND ci.location_id IS NOT b.location_id
+  );
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_content_item_location_scope_update
+BEFORE UPDATE OF location_id ON content_items
+BEGIN
+  SELECT RAISE(ABORT, 'location_profile_scope_mismatch')
+  WHERE EXISTS (
+    SELECT 1 FROM editorial_entity_links eel
+    WHERE eel.content_item_id = NEW.id AND eel.tenant_id = NEW.tenant_id
+      AND eel.kind = 'location_profile' AND eel.location_id IS NOT NULL
+      AND NEW.location_id IS NOT NULL AND NEW.location_id <> eel.location_id
+  );
+  SELECT RAISE(ABORT, 'building_content_scope_mismatch')
+  WHERE EXISTS (
+    SELECT 1 FROM editorial_entity_links eel
+    JOIN buildings b ON b.id = eel.building_id AND b.tenant_id = NEW.tenant_id
+    WHERE eel.content_item_id = NEW.id AND eel.tenant_id = NEW.tenant_id
+      AND eel.kind = 'building_content' AND eel.building_id IS NOT NULL
+      AND NEW.location_id IS NOT NULL AND NEW.location_id IS NOT b.location_id
+  );
+END;
