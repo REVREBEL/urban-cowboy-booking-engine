@@ -76,6 +76,13 @@ test("COW-143 admin browser: direct routes, responsive shell, focus trap and sco
     { amenityId: "feature-1", name: "Fixture property", shortName: "Fixture property", displayOrder: 1, excluded: false },
   ];
   const assignments = structuredClone(originalAssignments);
+  // COW-151 e2e: the room starts with an incomplete legacy draft that omits
+  // the published out-of-scope assignment. The scoped editor must restore it,
+  // keep Publish blocked until the merged payload is saved, and the save must
+  // persist the complete document.
+  let draftState: { items: Array<{ amenityId: string; displayOrder: number; excluded: boolean }> } | null = {
+    items: [{ amenityId: "feature-0", displayOrder: 0, excluded: false }],
+  };
   const mutations: { path: string; body: any }[] = [];
   let assignmentReads = 0;
   const observedRateScopes: string[] = [];
@@ -87,7 +94,15 @@ test("COW-143 admin browser: direct routes, responsive shell, focus trap and sco
       if (path === "/api/admin/amenities-features") {
         await route.fulfill({ status: 201, json: { id: "created" } });
       } else if (request.method() === "PATCH" && path === "/api/content/editor/items/fixture-item") {
+        draftState = { items: request.postDataJSON().payload.items };
         await route.fulfill({ json: { id: "fixture-item", revisionId: "fixture-revision-2" } });
+      } else if (request.method() === "POST" && path === "/api/content/editor/items/fixture-item/publish") {
+        await route.fulfill({
+          json: {
+            id: "fixture-item", revisionId: "fixture-revision-2", status: "published",
+            snapshotRefreshed: true, amenitySnapshotsRefreshed: true,
+          },
+        });
       } else {
         await route.fulfill({ status: 400, json: { error: "unexpected fixture mutation" } });
       }
@@ -110,7 +125,7 @@ test("COW-143 admin browser: direct routes, responsive shell, focus trap and sco
     if (path === "/api/admin/amenities") return route.fulfill({ json: { items: records } });
     if (path === "/api/admin/rooms/fixture-room/amenities") {
       assignmentReads++;
-      return route.fulfill({ json: { roomId: "fixture-room", roomName: "Fixture Room", items: assignments, itemId: "fixture-item", status: "published", hasUnpublishedDraft: false, workingRevisionId: "fixture-revision", revisions: [{ id: "fixture-revision", revision: 1 }], draft: null } });
+      return route.fulfill({ json: { roomId: "fixture-room", roomName: "Fixture Room", items: assignments, itemId: "fixture-item", status: "published", hasUnpublishedDraft: draftState !== null, workingRevisionId: "fixture-revision", revisions: [{ id: "fixture-revision", revision: 1 }], draft: draftState } });
     }
     return route.fulfill({ json: { items: [], locations: [], settings: [] } });
   });
@@ -181,34 +196,20 @@ test("COW-143 admin browser: direct routes, responsive shell, focus trap and sco
     assert.equal(mutations[0].body.typeId,"amenity");
 
     await navigate("/amenities", "The Benefits");
-    // COW-151: mixed revisions are reconciled, not blocked. The rooms-category
-    // assignment stays fully editable; the property-category assignment is
-    // preserved read-only and round-trips through draft saves.
+    // COW-151: an incomplete legacy draft is reconciled with the published
+    // out-of-scope assignment, and Publish stays blocked until the merged
+    // payload is saved — the worker publishes exactly the stored revision.
     await page.getByRole("heading", { name: "Assigned amenities" }).waitFor();
-    assert.equal(await page.getByRole("button", { name: "Remove Fixture rooms from this room" }).count(), 1);
-    assert.equal(await page.getByRole("button", { name: "Save draft", exact: true }).count(), 1);
-    assert.equal(await page.getByRole("button", { name: "Publish", exact: true }).count(), 1);
     const preserved = page.getByRole("list", { name: "Preserved assignments" });
     await preserved.waitFor();
     assert.equal(await preserved.innerText(), "Fixture property");
+    await page.getByText(/Restored assignments from other collections that this draft omitted/).waitFor();
+    await page.getByText(/You have unsaved edits. Save the draft before publishing/).waitFor();
+    assert.equal(await page.getByRole("button", { name: "Publish", exact: true }).isDisabled(), true);
+    assert.equal(await page.getByRole("button", { name: "Save draft", exact: true }).isDisabled(), false);
     // Non-room categories never enter the room-only picker.
     assert.equal(await page.getByRole("button", { name: /remove .* from this room/i }).count(), 1);
     assert.equal(await page.getByRole("button", { name: /Add Fixture/ }).count(), 0);
-    assert.deepEqual(assignments, originalAssignments);
-    // Restrict the in-scope amenity, then save: the draft payload keeps the
-    // preserved assignment untouched and complete.
-    await page.getByRole("button", { name: "Restrict Fixture rooms" }).click();
-    await page.getByRole("button", { name: "Save draft", exact: true }).click();
-    await page.getByText(/Draft saved/).waitFor();
-    const savedDraft = mutations[mutations.length - 1];
-    assert.equal(savedDraft.path, "/api/content/editor/items/fixture-item");
-    assert.deepEqual(
-      savedDraft.body.payload.items.map(({ amenityId, displayOrder, excluded }: any) => ({ amenityId, displayOrder, excluded })),
-      [
-        { amenityId: "feature-0", displayOrder: 0, excluded: true },
-        { amenityId: "feature-1", displayOrder: 1, excluded: false },
-      ],
-    );
     // Regression (PR review): scoped rollback restores a complete historical
     // revision, so it must stay unavailable while preserved assignments exist.
     assert.equal(await page.getByRole("button", { name: "Roll back" }).count(), 0);
@@ -219,6 +220,27 @@ test("COW-143 admin browser: direct routes, responsive shell, focus trap and sco
     await page.getByText(/Restricted Fixture rooms to photo tags\./).waitFor();
     await page.getByRole("button", { name: "Unrestrict Fixture rooms" }).click();
     await page.getByText(/Fixture rooms is visible in the general list again\./).waitFor();
+    // Saving persists the merged document: the in-scope assignment plus the
+    // preserved out-of-scope one, untouched.
+    await page.getByRole("button", { name: "Save draft", exact: true }).click();
+    await page.getByText(/Draft saved/).waitFor();
+    const savedDraft = mutations[mutations.length - 1];
+    assert.equal(savedDraft.path, "/api/content/editor/items/fixture-item");
+    assert.deepEqual(
+      savedDraft.body.payload.items.map(({ amenityId, displayOrder, excluded }: any) => ({ amenityId, displayOrder, excluded })),
+      [
+        { amenityId: "feature-0", displayOrder: 0, excluded: false },
+        { amenityId: "feature-1", displayOrder: 1, excluded: false },
+      ],
+    );
+    // The working revision now matches the UI: Publish is enabled and commits
+    // exactly that revision.
+    assert.equal(await page.getByRole("button", { name: "Publish", exact: true }).isDisabled(), false);
+    await page.getByRole("button", { name: "Publish", exact: true }).click();
+    await page.getByText(/Published. Room cards and details now use these values/).waitFor();
+    const publishMutation = mutations[mutations.length - 1];
+    assert.equal(publishMutation.path, "/api/content/editor/items/fixture-item/publish");
+    assert.deepEqual(assignments, originalAssignments);
     await page.getByRole("tab", { name: "Amenity content" }).click();
     await page.getByRole("button", { name: "Fixture rooms", exact: false }).waitFor();
     for (const name of ["property", "outlet", "location", "other", "unknown", "unclassified"]) assert.equal(await page.getByRole("button", { name: "Fixture " + name, exact: false }).count(), 0);
@@ -230,9 +252,10 @@ test("COW-143 admin browser: direct routes, responsive shell, focus trap and sco
     await page.getByRole("textbox",{name:"Feature name",exact:true}).fill("New room feature");
     await page.getByRole("button", { name: "Create feature" }).click();
     await page.getByRole("button", { name: "Create feature" }).waitFor({ state: "hidden" });
-    // mutations: [0] Highlights create, [1] scoped draft save, [2] Benefits create.
-    assert.equal(mutations.length, 3);
-    assert.equal(mutations[2].body.categoryId, "rooms");
+    // mutations: [0] Highlights create, [1] scoped draft save, [2] publish,
+    // [3] Benefits create.
+    assert.equal(mutations.length, 4);
+    assert.equal(mutations[3].body.categoryId, "rooms");
     assert.deepEqual(assignments, originalAssignments);
     await navigate("/rates", "Rates");
     await page.getByText("Catskills fixture rate", { exact: true }).waitFor();

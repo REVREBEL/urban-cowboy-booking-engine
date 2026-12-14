@@ -109,6 +109,10 @@ test("COW-151 scoped collections reconcile mixed revisions instead of blocking t
   // A scoped draft never silently drops published assignments owned by
   // another collection; the loader re-adds the omitted ones.
   assert.match(panel, /!draftIds\.has\(item\.amenityId\) && !allowed\.has\(item\.amenityId\)/);
+  // The reconciled state stays dirty so Publish cannot commit the incomplete
+  // stored revision before the merged payload is saved (PR #565 review).
+  assert.match(panel, /setDirty\(reconciled\)/);
+  assert.match(panel, /Restored assignments from other collections/);
   // Rollback restores a complete historical revision, so it stays unavailable
   // while preserved (out-of-scope) assignments exist; it is offered otherwise.
   assert.match(panel, /room\.data\.revisions\.length > 0 && preserving/);

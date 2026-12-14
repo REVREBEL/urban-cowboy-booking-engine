@@ -21,6 +21,7 @@ import {
   type ContentCollection,
 } from "./content-provider.ts";
 import { amenitySnapshotRevision, getSnapshotPointer, saveAmenitySnapshotBatch, saveSnapshot } from "./published-snapshots.ts";
+import { observedGuardBinds, observedGuardClause, type ObservedGuardParams } from "./editor-cas.ts";
 
 export type WriteThroughResult =
   | { statements: D1PreparedStatement[] }
@@ -40,6 +41,10 @@ function parsePayload(raw: string): unknown {
  * Validates the draft payload and builds the canonical writes for one published
  * document. A malformed payload or a foreign id fails before any statement is
  * produced, so publish never partially applies an amenity edit.
+ *
+ * COW-151: when a `guard` is supplied, every statement carries the success-state
+ * predicate (the working pointer equals the revision being committed), so a lost
+ * publish/rollback compare-and-swap turns the whole write-through into no-ops.
  */
 export async function amenityWriteThrough(
   db: D1Database,
@@ -47,6 +52,7 @@ export async function amenityWriteThrough(
   kind: string,
   slug: string,
   payloadJson: string,
+  guard?: ObservedGuardParams,
 ): Promise<WriteThroughResult> {
   const payload = parsePayload(payloadJson);
   if (kind === AMENITY_CONTENT_KIND) {
@@ -57,6 +63,12 @@ export async function amenityWriteThrough(
     ).bind(slug, tenantId).first();
     if (!amenity) return fail("amenity_not_found", 404);
     const value = parsed.data;
+    const binds = [slug, tenantId, value.shortName, value.shortDescription,
+      value.longDescription, value.active ? 1 : 0,
+      value.name ?? null, value.imageName ?? null, value.imagePath ?? null];
+    // SET binds ?3..?9; WHERE holds ?1,?2; the guard follows at ?10..?12.
+    const where = "WHERE id = ?1 AND tenant_id = ?2" +
+      (guard ? ` AND ${observedGuardClause(9)}` : "");
     return {
       statements: [
         db.prepare(
@@ -64,10 +76,8 @@ export async function amenityWriteThrough(
              short_name = ?3, short_description = ?4, long_description = ?5,
              active = ?6, name = COALESCE(?7, name),
              image_name = ?8, image_path = ?9, updated_at = datetime('now')
-           WHERE id = ?1 AND tenant_id = ?2`,
-        ).bind(slug, tenantId, value.shortName, value.shortDescription,
-               value.longDescription, value.active ? 1 : 0,
-               value.name ?? null, value.imageName ?? null, value.imagePath ?? null),
+           ${where}`,
+        ).bind(...binds, ...(guard ? observedGuardBinds(guard) : [])),
       ],
     };
   }
@@ -100,14 +110,25 @@ export async function amenityWriteThrough(
       }
     }
 
+    // DELETE takes ?1; the guarded form adds ?2..?4. INSERT keeps ?1..?4 as a
+    // SELECT source and adds the guard at ?5..?7.
+    const guardSql = guard ? observedGuardClause(1) : "";
     const statements: D1PreparedStatement[] = [
-      db.prepare("DELETE FROM room_type_amenities WHERE room_type_id = ?1").bind(slug),
+      db.prepare(
+        `DELETE FROM room_type_amenities WHERE room_type_id = ?1` +
+        (guard ? ` AND ${guardSql}` : ""),
+      ).bind(slug, ...(guard ? observedGuardBinds(guard) : [])),
     ];
     for (const item of parsed.data.items) {
-      statements.push(db.prepare(
-        `INSERT INTO room_type_amenities (room_type_id, amenity_id, display_order, excluded)
-         VALUES (?1, ?2, ?3, ?4)`,
-      ).bind(slug, item.amenityId, item.displayOrder, item.excluded ? 1 : 0));
+      statements.push(guard
+        ? db.prepare(
+          `INSERT INTO room_type_amenities (room_type_id, amenity_id, display_order, excluded)
+           SELECT ?1, ?2, ?3, ?4 WHERE ${observedGuardClause(4)}`,
+        ).bind(slug, item.amenityId, item.displayOrder, item.excluded ? 1 : 0, ...observedGuardBinds(guard))
+        : db.prepare(
+          `INSERT INTO room_type_amenities (room_type_id, amenity_id, display_order, excluded)
+           VALUES (?1, ?2, ?3, ?4)`,
+        ).bind(slug, item.amenityId, item.displayOrder, item.excluded ? 1 : 0));
     }
     return { statements };
   }

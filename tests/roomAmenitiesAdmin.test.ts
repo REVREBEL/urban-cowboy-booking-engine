@@ -5,13 +5,16 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { DatabaseSync } from "node:sqlite";
 import {
+  commitEditorRevision,
   createEditorDraft,
+  observeEditorPointers,
   publishEditorItem,
   rollbackEditorItem,
   saveEditorDraft,
   type Authorize,
   type EditorCtx,
 } from "../worker/content-editor.ts";
+import { amenityWriteThrough } from "../worker/amenity-publication.ts";
 import {
   getRoomAmenities,
   listAdminAmenities,
@@ -261,4 +264,118 @@ test("invalid amenity documents and cross-tenant ids are rejected", async () => 
   const published = await publishEditorItem(writeCtx(db, {}), (await jsonBody(foreign)).id, allowAdmin);
   assert.equal(published.status, 400);
   assert.match(await published.text(), /amenity_not_in_tenant/);
+});
+
+// COW-151 review (PR #565): publish/rollback commits are compare-and-swap
+// guarded. A concurrent draft save, publish or rollback between observation
+// and the atomic batch must leave zero partial writes — pointer, item state,
+// audit and canonical write-through — and the loser gets a deterministic
+// conflict instead of silently replacing newer work.
+test("publish commit refuses a stale observation without partial writes", async () => {
+  const db = makeDb();
+  const created = await jsonBody(await createEditorDraft(writeCtx(db, {
+    kind: "room_amenities", slug: "room-a",
+    payload: { items: [{ amenityId: "tub", displayOrder: 0, excluded: false }] },
+    entityLink: { roomTypeId: "room-a" },
+  }), allowAdmin));
+
+  // Editor A observes the pointer state it intends to publish.
+  const stale = await observeEditorPointers(d1(db), TENANT, created.id);
+  assert.equal(stale.current, null);
+  assert.equal(stale.working, created.revisionId);
+
+  // Editor B saves a newer draft, moving the working pointer (CAS-guarded).
+  const saved = await jsonBody(await saveEditorDraft(writeCtx(db, {
+    payload: { items: [{ amenityId: "speaker", displayOrder: 0, excluded: false }] },
+    expectedRevisionId: created.revisionId,
+  }), created.id, allowAdmin));
+  assert.notEqual(saved.revisionId, created.revisionId);
+
+  // Editor A's commit now runs against a moved pointer: nothing may change.
+  const seeded = (db.prepare(
+    "SELECT room_type_id, amenity_id, display_order, excluded FROM room_type_amenities WHERE room_type_id = 'room-a' ORDER BY display_order",
+  ).all());
+  const writeThrough = await amenityWriteThrough(
+    d1(db), TENANT, "room_amenities", "room-a",
+    JSON.stringify({ items: [{ amenityId: "tub", displayOrder: 0, excluded: false }] }),
+    [TENANT, created.id, stale.current, stale.working],
+  );
+  assert.ok(!("error" in writeThrough));
+  const committed = await commitEditorRevision(d1(db), {
+    tenantId: TENANT, itemId: created.id, actor: "editor-a",
+    revisionId: created.revisionId, action: "content_published",
+    auditMetadata: { revisionId: created.revisionId },
+    observed: stale,
+    writeThrough: writeThrough.statements,
+  });
+  assert.equal(committed, false, "a stale observation must not commit");
+  const item = db.prepare("SELECT status, current_revision_id FROM content_items WHERE id = ?").get(created.id) as any;
+  assert.equal(item.status, "draft");
+  assert.equal(item.current_revision_id, null);
+  const pointer = db.prepare(
+    "SELECT working_revision_id FROM content_item_pointers WHERE tenant_id = ? AND content_item_id = ?",
+  ).get(TENANT, created.id) as any;
+  assert.equal(pointer.working_revision_id, saved.revisionId, "the newer draft survives");
+  const audits = db.prepare(
+    "SELECT COUNT(*) AS n FROM audit_logs WHERE action = 'content_published' AND target_id = ?",
+  ).get(created.id) as any;
+  assert.equal(audits.n, 0, "no audit for an uncommitted publish");
+  const after = (db.prepare(
+    "SELECT room_type_id, amenity_id, display_order, excluded FROM room_type_amenities WHERE room_type_id = 'room-a' ORDER BY display_order",
+  ).all());
+  assert.deepEqual(after, seeded, "canonical write-through is gated by the same comparison");
+
+  // The same commit with a fresh observation succeeds and applies everything.
+  const fresh = await observeEditorPointers(d1(db), TENANT, created.id);
+  const ok = await commitEditorRevision(d1(db), {
+    tenantId: TENANT, itemId: created.id, actor: "editor-b",
+    revisionId: saved.revisionId, action: "content_published",
+    auditMetadata: { revisionId: saved.revisionId },
+    observed: fresh,
+    writeThrough: [],
+  });
+  assert.equal(ok, true);
+  const publishedItem = db.prepare("SELECT status, current_revision_id FROM content_items WHERE id = ?").get(created.id) as any;
+  assert.equal(publishedItem.status, "published");
+  assert.equal(publishedItem.current_revision_id, saved.revisionId);
+  const publishAudit = db.prepare(
+    "SELECT COUNT(*) AS n FROM audit_logs WHERE action = 'content_published' AND target_id = ?",
+  ).get(created.id) as any;
+  assert.equal(publishAudit.n, 1);
+});
+
+test("a rollback that lost the race cannot overwrite a newer publish", async () => {
+  const db = makeDb();
+  const created = await jsonBody(await createEditorDraft(writeCtx(db, {
+    kind: "room_amenities", slug: "room-a",
+    payload: { items: [{ amenityId: "tub", displayOrder: 0, excluded: false }] },
+    entityLink: { roomTypeId: "room-a" },
+  }), allowAdmin));
+  // A rollback request observes the state before anything commits.
+  const observed = await observeEditorPointers(d1(db), TENANT, created.id);
+
+  // Another editor publishes first (the working revision becomes published).
+  const published = await jsonBody(await publishEditorItem(writeCtx(db, {}), created.id, allowAdmin));
+  assert.equal(published.status, "published");
+
+  // The stale rollback commit must refuse: newer published data survives.
+  const rolled = await commitEditorRevision(d1(db), {
+    tenantId: TENANT, itemId: created.id, actor: "rollback-editor",
+    revisionId: created.revisionId, action: "content_rolled_back",
+    auditMetadata: { fromRevisionId: null, toRevisionId: created.revisionId },
+    observed,
+    writeThrough: [],
+  });
+  assert.equal(rolled, false);
+  const item = db.prepare("SELECT status, current_revision_id FROM content_items WHERE id = ?").get(created.id) as any;
+  assert.equal(item.status, "published");
+  assert.equal(item.current_revision_id, published.revisionId);
+  const pointer = db.prepare(
+    "SELECT working_revision_id FROM content_item_pointers WHERE tenant_id = ? AND content_item_id = ?",
+  ).get(TENANT, created.id) as any;
+  assert.equal(pointer.working_revision_id, published.revisionId);
+  const audits = db.prepare(
+    "SELECT COUNT(*) AS n FROM audit_logs WHERE action = 'content_rolled_back' AND target_id = ?",
+  ).get(created.id) as any;
+  assert.equal(audits.n, 0);
 });

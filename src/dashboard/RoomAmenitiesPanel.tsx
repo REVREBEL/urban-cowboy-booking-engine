@@ -289,6 +289,7 @@ function RoomAssignments({
   useEffect(() => {
     if (!room.data) return;
     let next = room.data.draft?.items ?? room.data.items;
+    let reconciled = false;
     if (collectionScoped && room.data.draft) {
       // COW-151: a scoped draft must not silently drop published assignments
       // owned by another collection. Re-add published out-of-scope items the
@@ -298,13 +299,25 @@ function RoomAssignments({
       const restored = room.data.items.filter(
         (item) => !draftIds.has(item.amenityId) && !allowed.has(item.amenityId),
       );
-      if (restored.length) next = [...next, ...restored];
+      if (restored.length) { next = [...next, ...restored]; reconciled = true; }
     }
     // Preserve the server's displayOrder until an explicit reorder; change()
     // then normalizes the sequence for the draft payload.
     setItems([...next]);
     setRollbackId(room.data.revisions[0]?.id ?? "");
-    setDirty(false);
+    // COW-151: a reconciled draft differs from the stored revision, and the
+    // worker publishes exactly the stored revision. Keep the form dirty so
+    // Publish cannot commit the incomplete revision before the merged payload
+    // is persisted by a CAS-guarded Save draft. Only announce the reconciliation
+    // here; never clear feedback this effect did not set (a reload after
+    // Save/Publish must keep that confirmation visible).
+    setDirty(reconciled);
+    if (reconciled) {
+      setFeedback({
+        tone: "success",
+        message: "Restored assignments from other collections that this draft omitted. Save the draft before publishing.",
+      });
+    }
   }, [room.data]);
 
   const allowedIds = useMemo(() => new Set(amenities.map((amenity) => amenity.id)), [amenities]);

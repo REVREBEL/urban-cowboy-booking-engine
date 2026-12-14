@@ -14,6 +14,7 @@
 import { ROOM_GALLERY_KIND, roomGalleryPayloadSchema } from "../src/types/editor-contracts.ts";
 import { listRoomGallery } from "./d1.ts";
 import type { ContentCollection } from "./content-provider.ts";
+import { observedGuardBinds, observedGuardClause, type ObservedGuardParams } from "./editor-cas.ts";
 
 export type GalleryWriteResult =
   | { statements: D1PreparedStatement[] }
@@ -27,11 +28,17 @@ export function gallerySnapshotCollections(kind: string): ContentCollection[] {
   return kind === ROOM_GALLERY_KIND ? ["roomGallery"] : [];
 }
 
+/**
+ * COW-151: when a `guard` is supplied, every statement carries the success-state
+ * predicate (the working pointer equals the revision being committed), so a lost
+ * publish/rollback compare-and-swap turns the whole write-through into no-ops.
+ */
 export async function galleryWriteThrough(
   db: D1Database,
   tenantId: string,
   roomTypeId: string,
   payloadJson: string,
+  guard?: ObservedGuardParams,
 ): Promise<GalleryWriteResult> {
   let raw: unknown;
   try { raw = JSON.parse(payloadJson); }
@@ -62,22 +69,34 @@ export async function galleryWriteThrough(
   const statements: D1PreparedStatement[] = [];
   if (removed.length) {
     const placeholders = removed.map((_, index) => `?${index + 3}`).join(", ");
+    const flagBinds = guard
+      ? [tenantId, ...removed, ...observedGuardBinds(guard)]
+      : [tenantId, ...removed];
     statements.push(db.prepare(
       `DELETE FROM media_placement_flags
-        WHERE tenant_id = ?1 AND placement_id IN (${placeholders})`,
-    ).bind(tenantId, ...removed));
+        WHERE tenant_id = ?1 AND placement_id IN (${placeholders})` +
+      (guard ? ` AND ${observedGuardClause(1 + removed.length)}` : ""),
+    ).bind(...flagBinds));
+    const placementBinds = guard
+      ? [tenantId, roomTypeId, ...removed, ...observedGuardBinds(guard)]
+      : [tenantId, roomTypeId, ...removed];
     statements.push(db.prepare(
       `DELETE FROM media_placements
         WHERE tenant_id = ?1 AND target_table = 'room_types' AND target_id = ?2
-          AND placement_type IN ('room_gallery','gallery') AND id IN (${placeholders})`,
-    ).bind(tenantId, roomTypeId, ...removed));
+          AND placement_type IN ('room_gallery','gallery') AND id IN (${placeholders})` +
+      (guard ? ` AND ${observedGuardClause(2 + removed.length)}` : ""),
+    ).bind(...placementBinds));
   }
   statements.push(db.prepare(
     `UPDATE media_placements
         SET display_order = ${TEMP_OFFSET} + rowid, updated_at = datetime('now')
       WHERE tenant_id = ?1 AND target_table = 'room_types' AND target_id = ?2
-        AND placement_type IN ('room_gallery','gallery') AND display_order < ?3`,
-  ).bind(tenantId, roomTypeId, PARK_OFFSET));
+        AND placement_type IN ('room_gallery','gallery') AND display_order < ?3` +
+    (guard ? ` AND ${observedGuardClause(3)}` : ""),
+  ).bind(
+    tenantId, roomTypeId, PARK_OFFSET,
+    ...(guard ? observedGuardBinds(guard) : []),
+  ));
 
   for (const item of parsed.data.items) {
     const existing = await db.prepare(
@@ -94,26 +113,42 @@ export async function galleryWriteThrough(
         `UPDATE media_placements
             SET alt_text_override = ?1, caption_override = ?2, description_override = ?3,
                 display_order = ?4, updated_at = datetime('now')
-          WHERE id = ?5 AND tenant_id = ?6`,
+          WHERE id = ?5 AND tenant_id = ?6` +
+        (guard ? ` AND ${observedGuardClause(6)}` : ""),
       ).bind(
         item.altText ?? null, item.caption ?? null, item.description ?? null,
         item.displayOrder, placementId, tenantId,
+        ...(guard ? observedGuardBinds(guard) : []),
       )
       : db.prepare(
-        `INSERT INTO media_placements
-          (id, tenant_id, media_asset_id, target_table, target_id, placement_type,
-           alt_text_override, caption_override, description_override, display_order)
-         VALUES (?1,?2,?3,'room_types',?4,'room_gallery',?5,?6,?7,?8)`,
+        guard
+          ? `INSERT INTO media_placements
+             (id, tenant_id, media_asset_id, target_table, target_id, placement_type,
+              alt_text_override, caption_override, description_override, display_order)
+             SELECT ?1,?2,?3,'room_types',?4,'room_gallery',?5,?6,?7,?8
+             WHERE ${observedGuardClause(8)}`
+          : `INSERT INTO media_placements
+             (id, tenant_id, media_asset_id, target_table, target_id, placement_type,
+              alt_text_override, caption_override, description_override, display_order)
+             VALUES (?1,?2,?3,'room_types',?4,'room_gallery',?5,?6,?7,?8)`,
       ).bind(
         placementId, tenantId, item.mediaAssetId, roomTypeId,
         item.altText ?? null, item.caption ?? null, item.description ?? null, item.displayOrder,
+        ...(guard ? observedGuardBinds(guard) : []),
       ));
     statements.push(db.prepare(
-      `INSERT INTO media_placement_flags (placement_id, tenant_id, excluded, updated_at)
-       VALUES (?1, ?2, ?3, datetime('now'))
-       ON CONFLICT (placement_id) DO UPDATE SET
-         excluded = excluded.excluded, updated_at = datetime('now')`,
-    ).bind(placementId, tenantId, item.excluded ? 1 : 0));
+      guard
+        ? `INSERT INTO media_placement_flags (placement_id, tenant_id, excluded, updated_at)
+           SELECT ?1, ?2, ?3, datetime('now')
+           WHERE ${observedGuardClause(3)}
+           ON CONFLICT (placement_id) DO UPDATE SET
+             excluded = excluded.excluded, updated_at = datetime('now')`
+        : `INSERT INTO media_placement_flags (placement_id, tenant_id, excluded, updated_at)
+           VALUES (?1, ?2, ?3, datetime('now'))
+           ON CONFLICT (placement_id) DO UPDATE SET
+             excluded = excluded.excluded, updated_at = datetime('now')`,
+    ).bind(placementId, tenantId, item.excluded ? 1 : 0,
+      ...(guard ? observedGuardBinds(guard) : [])));
   }
   return { statements };
 }
