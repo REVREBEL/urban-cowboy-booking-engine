@@ -17,13 +17,21 @@ import { spawnSync } from "node:child_process";
 import { parseEnv } from "node:util";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const configTemplate = join(root, "wrangler.toml");
-const renderedConfig = join(root, ".wrangler.generated.toml");
-const args = new Set(process.argv.slice(2));
+const argv = process.argv.slice(2);
+const args = new Set(argv);
+const option = (name) => {
+  const index = argv.indexOf(name);
+  return index === -1 ? undefined : argv[index + 1];
+};
+const configArg = option("--config");
+const configTemplate = configArg ? resolve(root, configArg) : join(root, "wrangler.toml");
+const renderedConfig = configTemplate === join(root, "wrangler.toml")
+  ? join(root, ".wrangler.generated.toml")
+  : join(root, "." + configTemplate.split("/").at(-1).replace(/\.toml$/, ".generated.toml"));
 const renderOnly = args.has("--render-only");
 const dryRun = args.has("--dry-run");
-const sourceFlag = process.argv.indexOf("--env-file");
-const sourcePath = sourceFlag === -1 ? join(root, ".env") : resolve(process.argv[sourceFlag + 1] ?? "");
+const envArg = option("--env-file");
+const sourcePath = envArg ? resolve(root, envArg) : join(root, ".env");
 const workerSecretNames = ["WEBFLOW_CMS_API_TOKEN", "ADMIN_TOKEN"];
 const requiredVars = [
   "MEWS_CLIENT",
@@ -60,7 +68,7 @@ function fail(message) {
   process.exit(1);
 }
 if (!existsSync(sourcePath)) fail("Shared environment file missing: " + sourcePath);
-if (!existsSync(configTemplate)) fail("Missing wrangler.toml");
+if (!existsSync(configTemplate)) fail("Missing Wrangler config: " + configTemplate);
 const envText = readFileSync(sourcePath, "utf8");
 // Duplicate assignments in a shared .env are dangerous: later demo values can
 // silently override production credentials. Fail before any build or deploy.
@@ -108,6 +116,40 @@ if (!renderOnly) {
 let template = readFileSync(configTemplate, "utf8");
 if (/^account_id\s*=/m.test(template)) fail("Remove hardcoded account_id from the TOML template");
 if (!template.includes('[[d1_databases]]')) fail("Missing D1 database configuration");
+const workerName = template.match(/^name\s*=\s*"([^"]+)"\s*$/m)?.[1];
+const databaseName = template.match(/^database_name\s*=\s*"([^"]+)"\s*$/m)?.[1];
+const databaseId = template.match(/^database_id\s*=\s*"([^"]+)"\s*$/m)?.[1];
+const approvedTargets = {
+  "book-urbancowboy": {
+    databaseName: "urban-cowboy-content",
+    databaseId: "0d09ca5a-74fe-4e83-a058-b8aa5fb21562",
+  },
+  "book-staging-urbancowboy": {
+    databaseName: "urban-cowboy-content-staging",
+    databaseId: "201fa7ba-a04e-414d-95f6-67a18a1e599e",
+  },
+};
+const approvedTarget = approvedTargets[workerName];
+if (!approvedTarget || databaseName !== approvedTarget.databaseName || databaseId !== approvedTarget.databaseId) {
+  fail("Worker name and D1 binding do not match an approved Urban Cowboy environment");
+}
+if (workerName === "book-staging-urbancowboy") {
+  if (!template.includes('pattern = "book-staging.urbancowboy.revrebel.io"') ||
+      template.includes('pattern = "book.urbancowboy.revrebel.io"') ||
+      template.includes('pattern = "book-catskills.urbancowboy.revrebel.io"')) {
+    fail("Staging Worker must use only book-staging.urbancowboy.revrebel.io");
+  }
+  if (/^\[triggers\]|^crons\s*=/m.test(template)) {
+    fail("Staging Worker must not inherit production scheduled triggers");
+  }
+  if (!template.includes('id = "c94ac8389aa84282991859c8935e0df8"') ||
+      template.includes('id = "3bfe21477c2640289fb9af878b965706"')) {
+    fail("Staging Worker must use its dedicated calendar cache namespace");
+  }
+  if (!renderOnly && !dryRun && sourcePath !== join(root, ".env.staging")) {
+    fail("Staging deployment requires a separate .env.staging file; production .env cannot be deployed to staging");
+  }
+}
 const substituted = [];
 template = template.replace(
   /^([A-Z][A-Z0-9_]*)\s*=\s*"__ENV_([A-Z][A-Z0-9_]*)__"\s*$/gm,
@@ -127,14 +169,12 @@ if (substituted.length === 0 || template.includes("__ENV_")) {
 }
 // Account must appear before all TOML tables, not inside [[d1_databases]].
 template = "account_id = " + JSON.stringify(accountId) + "\n" + template;
-if (!template.includes('database_id = "0d09ca5a-74fe-4e83-a058-b8aa5fb21562"')) {
-  fail("D1 database ID does not match the Urban Cowboy Cloudflare account");
-}
+
 // Nonsecret values, but keep file private and outside version control anyway.
 writeFileSync(renderedConfig, template, { encoding: "utf8", mode: 0o600 });
 console.log("Rendered " + substituted.length + " Worker variable declarations from " + sourcePath);
 console.log("Mews API endpoint: " + value("MEWS_BASE_URL") + (renderOnly ? " (render-only)" : ""));
-console.log("Configuration: .wrangler.generated.toml (gitignored)");
+console.log("Configuration: " + renderedConfig.split("/").at(-1) + " (gitignored)");
 if (renderOnly) process.exit(0);
 
 const env = { ...process.env, CLOUDFLARE_ACCOUNT_ID: accountId };

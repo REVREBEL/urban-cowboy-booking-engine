@@ -35,7 +35,7 @@ test("all three gates are required", () => {
     "only the explicit marker value 1 opts in",
   );
   assert.equal(
-    isLocalDevPreview(request("https://urban-cowboy-booking-engine.revrebel.workers.dev/api/d1/rooms", previewHeader), on),
+    isLocalDevPreview(request("https://book-urbancowboy.revrebel.workers.dev/api/d1/rooms", previewHeader), on),
     false,
     "deployed host is rejected",
   );
@@ -45,7 +45,7 @@ test("all three gates are required", () => {
 
 test("a deployed host rejects the marker header even when the binding is set", async () => {
   const deployed = request(
-    "https://urban-cowboy-booking-engine.revrebel.workers.dev/api/recovery",
+    "https://book-urbancowboy.revrebel.workers.dev/api/recovery",
     previewHeader,
   );
   assert.equal((await requireAdmin(deployed, env({ LOCAL_DEV_PREVIEW: "1" })))?.status, 401);

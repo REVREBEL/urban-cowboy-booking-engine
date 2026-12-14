@@ -9,7 +9,8 @@ const textBinding = (name: string, fallback?: string) => {
 
 export default defineConfig({
   worker: defineWorker({
-    name: "urban-cowboy-admin",
+    name: "be-admin-urbancowboy",
+    domains: ["be-admin.urbancowboy.revrebel.io"],
     entrypoint: "vinext/server/fetch-handler",
     compatibilityDate: "2026-11-23",
     compatibilityFlags: ["nodejs_compat", "global_fetch_strictly_public"],
