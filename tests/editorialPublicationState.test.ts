@@ -70,8 +70,8 @@ test("0012 applies twice idempotently and backfills existing rows as published",
   `);
   db.exec(sql.publication);
   db.exec(sql.publication);
-  assert.equal(db.prepare("SELECT status FROM room_type_publication WHERE room_type_id='rt'").get().status, "published");
-  assert.equal(db.prepare("SELECT status FROM location_publication WHERE location_id='l'").get().status, "published");
+  assert.equal(db.prepare("SELECT status FROM room_type_publications WHERE room_type_id='rt'").get().status, "published");
+  assert.equal(db.prepare("SELECT status FROM location_publications WHERE location_id='l'").get().status, "published");
   assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);
   assert.equal(db.prepare("PRAGMA integrity_check").get().integrity_check, "ok");
   db.close();
@@ -80,13 +80,13 @@ test("0012 applies twice idempotently and backfills existing rows as published",
 test("publication rows reject invalid status and cross-tenant ownership", () => {
   const db = makeDb();
   assert.throws(() => db.exec(
-    "INSERT INTO room_type_publication (tenant_id, room_type_id, status) VALUES ('pub-fixture','pub-room-live','live')",
+    "INSERT INTO room_type_publications (tenant_id, room_type_id, status) VALUES ('pub-fixture','pub-room-live','live')",
   ), /CHECK constraint failed/);
   assert.throws(() => db.exec(
-    "INSERT INTO room_type_publication (tenant_id, room_type_id, status) VALUES ('other-tenant','pub-room-live','published')",
+    "INSERT INTO room_type_publications (tenant_id, room_type_id, status) VALUES ('other-tenant','pub-room-live','published')",
   ), /FOREIGN KEY constraint failed/);
   assert.throws(() => db.exec(
-    "UPDATE room_type_publication SET status = 'hidden' WHERE room_type_id = 'pub-room-live'",
+    "UPDATE room_type_publications SET status = 'hidden' WHERE room_type_id = 'pub-room-live'",
   ), /CHECK constraint failed/);
   db.close();
 });
@@ -111,13 +111,13 @@ test("mews_reference_sync accepts only stable reference types owned by Mews", ()
 test("typed contracts transform stored rows and reject non-ARI violations", () => {
   const db = makeDb();
   const room = roomTypePublicationRowSchema.parse(db.prepare(
-    "SELECT * FROM room_type_publication WHERE room_type_id='pub-room-draft'",
+    "SELECT * FROM room_type_publications WHERE room_type_id='pub-room-draft'",
   ).get());
   assert.equal(room.roomTypeId, "pub-room-draft");
   assert.equal(room.status, "draft");
   assert.equal(room.sourceSnapshotDate, "2026-11-15");
   const location = locationPublicationRowSchema.parse(db.prepare(
-    "SELECT * FROM location_publication WHERE location_id='pub-location-2'",
+    "SELECT * FROM location_publications WHERE location_id='pub-location-2'",
   ).get());
   assert.equal(location.locationId, "pub-location-2");
   const sync = mewsReferenceSyncRowSchema.parse(db.prepare(
@@ -184,8 +184,8 @@ test("backfill placeholders on an already-seeded database are replaced by source
   db.exec(read("migration-history/0001-0031/0007_amenity_editorial.sql"));
   // Reconstruct the pre-0012 seeded database: everything except publication rows.
   const prePublicationSeed = read("seed.sql").split("\n").filter(
-    (line) => !line.startsWith("INSERT INTO room_type_publication")
-      && !line.startsWith("INSERT INTO location_publication"),
+    (line) => !line.startsWith("INSERT INTO room_type_publications")
+      && !line.startsWith("INSERT INTO location_publications"),
   ).join("\n");
   db.exec(prePublicationSeed);
 
@@ -193,14 +193,14 @@ test("backfill placeholders on an already-seeded database are replaced by source
   // published placeholder. The draft must not stay published after reseeding.
   db.exec(sql.publication);
   const placeholder = db.prepare(
-    "SELECT status, state_source FROM room_type_publication WHERE room_type_id='6abd4a1debcab0ea7e461c9a'",
+    "SELECT status, state_source FROM room_type_publications WHERE room_type_id='6abd4a1debcab0ea7e461c9a'",
   ).get();
   assert.equal(placeholder.status, "published");
   assert.equal(placeholder.state_source, "backfill");
 
   db.exec(read("seed.sql"));
   const imported = db.prepare(
-    "SELECT status, state_source FROM room_type_publication WHERE room_type_id='6abd4a1debcab0ea7e461c9a'",
+    "SELECT status, state_source FROM room_type_publications WHERE room_type_id='6abd4a1debcab0ea7e461c9a'",
   ).get();
   assert.equal(imported.status, "draft");
   assert.equal(imported.state_source, "import");
@@ -223,15 +223,15 @@ test("editor-owned publication state survives a source reimport", async () => {
 
   // A later importer upsert must not replace the explicit editorial decision.
   db.prepare(`
-    INSERT INTO room_type_publication
+    INSERT INTO room_type_publications
       (tenant_id, room_type_id, status, state_source, source_snapshot_date, updated_at)
     VALUES ('pub-fixture', 'pub-room-draft', 'draft', 'import', '2026-11-15', '2026-11-15T00:00:00Z')
     ON CONFLICT (tenant_id, room_type_id) DO UPDATE SET
       status = excluded.status, state_source = excluded.state_source
-    WHERE room_type_publication.state_source IN ('backfill', 'import')
+    WHERE room_type_publications.state_source IN ('backfill', 'import')
   `).run();
   const after = db.prepare(
-    "SELECT status, state_source FROM room_type_publication WHERE room_type_id='pub-room-draft'",
+    "SELECT status, state_source FROM room_type_publications WHERE room_type_id='pub-room-draft'",
   ).get();
   assert.equal(after.status, "published");
   assert.equal(after.state_source, "editor");
@@ -242,7 +242,7 @@ test("rollback 0012 is idempotent and preserves base rows", () => {
   const db = makeDb();
   db.exec(sql.down);
   db.exec(sql.down);
-  for (const table of ["room_type_publication", "location_publication", "mews_reference_sync"]) {
+  for (const table of ["room_type_publications", "location_publications", "mews_reference_sync"]) {
     assert.equal(db.prepare(
       "SELECT COUNT(*) AS n FROM sqlite_master WHERE type='table' AND name=?",
     ).get(table).n, 0, `${table} dropped`);

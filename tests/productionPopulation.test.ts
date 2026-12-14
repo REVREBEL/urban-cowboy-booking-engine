@@ -37,8 +37,8 @@ test("all migrations plus seed reconcile with the production counts", () => {
   assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);
   assert.equal(db.prepare("PRAGMA integrity_check").get().integrity_check, "ok");
   const expected: Record<string, number> = {
-    tenants: 1, locations: 4, location_publication: 4, buildings: 9,
-    room_types: 22, room_type_publication: 22, amenities_features: 76,
+    tenants: 1, locations: 4, location_publications: 4, buildings: 9,
+    room_types: 22, room_type_publications: 22, amenities_features: 76,
     events: 8, rates: 8, extras: 9, room_type_amenities: 253,
     rate_merchandising: 5, content_items: 28, content_revisions: 28,
   };
@@ -49,7 +49,7 @@ test("all migrations plus seed reconcile with the production counts", () => {
     );
   }
   const drafts = db.prepare(
-    "SELECT room_type_id FROM room_type_publication WHERE status='draft'",
+    "SELECT room_type_id FROM room_type_publications WHERE status='draft'",
   ).all() as Array<{ room_type_id: string }>;
   assert.deepEqual(drafts.map((row) => row.room_type_id), ["6abd4a1debcab0ea7e461c9a"]);
   assert.equal(
@@ -62,7 +62,7 @@ test("all migrations plus seed reconcile with the production counts", () => {
 test("no orphan relationships or unscoped structured rows exist after seeding", () => {
   const db = new DatabaseSync(":memory:");
   applySchema(db);
-  for (const [table, column] of [["room_type_amenities", "room_type_id"], ["room_type_publication", "room_type_id"]]) {
+  for (const [table, column] of [["room_type_amenities", "room_type_id"], ["room_type_publications", "room_type_id"]]) {
     const orphans = db.prepare(
       `SELECT COUNT(*) AS n FROM ${table} t LEFT JOIN room_types r ON r.id = t.${column} WHERE r.id IS NULL`,
     ).get() as { n: number };

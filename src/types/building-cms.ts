@@ -11,6 +11,8 @@ export interface BuildingCms {
   groupKey: RoomTypeGroupKey;
   name: string;
   slug: string;
+  // Legacy Webflow guest-contract field name. The D1 column and the editor
+  // payload call this `subheadline`; adapters map subheadline -> subheading.
   subheading: string | null;
   shortDescription: string | null;
   featureBenefits: string | null;

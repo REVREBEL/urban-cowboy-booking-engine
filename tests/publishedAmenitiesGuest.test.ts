@@ -59,7 +59,7 @@ function makeDb() {
       ('room-b','${TENANT}','mews-b','Suite B','suite-b',2),
       ('room-unmigrated','${TENANT}','mews-unmigrated','Unmigrated','unmigrated',3),
       ('6abd4a1debcab0ea7e461c9a','${TENANT}','mews-draft','Draft Room','draft',4);
-    INSERT INTO room_type_publication (tenant_id, room_type_id, status, source_snapshot_date) VALUES
+    INSERT INTO room_type_publications (tenant_id, room_type_id, status, source_snapshot_date) VALUES
       ('${TENANT}','room-a','published','2026-11-15'),
       ('${TENANT}','room-b','published','2026-11-15'),
       ('${TENANT}','6abd4a1debcab0ea7e461c9a','draft','2026-11-15');

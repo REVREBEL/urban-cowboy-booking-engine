@@ -63,6 +63,9 @@ export interface Env {
   CONTENT_SOURCE_ADD_ONS?: string;
   // COW-106 guest room-gallery overlay: webflow (default) | d1.
   CONTENT_SOURCE_ROOM_GALLERIES?: string;
+  // COW-150 per-route flags for the locations and buildings D1 adapters.
+  CONTENT_SOURCE_LOCATIONS?: string;
+  CONTENT_SOURCE_BUILDINGS?: string;
 }
 
 // POST best-effort d'un JSON vers une URL de webhook. No-op si l'URL est absente/invalide.

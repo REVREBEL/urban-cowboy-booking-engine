@@ -45,6 +45,11 @@
       "id": 9,
       "file": "0009_editorial_entity_links.sql",
       "sha256": "c9f935aa6c4c23a74fa2cc5829ed663fbbee7ae3dd9e043e124e45c1ac6cfb1e"
+    },
+    {
+      "id": 10,
+      "file": "0010_cow150_editorial_kinds.sql",
+      "sha256": "7ad155108d02997f8700e66ace7d9ecdc4bab235a3eaf4791000cc341ea0fd42"
     }
   ]
 }

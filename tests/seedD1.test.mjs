@@ -37,10 +37,10 @@ test("per-table counts match the reconciliation plan", () => {
   const expected = {
     tenants: 1,
     locations: 4,
-    location_publication: 4,
+    location_publications: 4,
     buildings: 9,
     room_types: 22,
-    room_type_publication: 22,
+    room_type_publications: 22,
     amenities: 76,
     amenity_editorial: 76,
     events: 8,
@@ -210,11 +210,11 @@ test("no fake foreign keys or placeholder media were introduced", () => {
 test("publication state marks the single Webflow draft room type", () => {
   const db = makeDb();
   const drafts = db.prepare(
-    "SELECT room_type_id FROM room_type_publication WHERE status = 'draft'",
+    "SELECT room_type_id FROM room_type_publications WHERE status = 'draft'",
   ).all().map((r) => r.room_type_id);
   assert.deepEqual(drafts, ["6abd4a1debcab0ea7e461c9a"]);
   assert.equal(
-    db.prepare("SELECT COUNT(*) AS n FROM location_publication WHERE status = 'published'").get().n,
+    db.prepare("SELECT COUNT(*) AS n FROM location_publications WHERE status = 'published'").get().n,
     4,
   );
   db.close();
@@ -223,7 +223,7 @@ test("publication state marks the single Webflow draft room type", () => {
 test("seed is idempotent", () => {
   const db = makeDb();
   const before = Object.fromEntries(
-    ["tenants", "locations", "location_publication", "buildings", "room_types", "room_type_publication", "amenities", "amenity_editorial", "events", "offers", "add_ons", "room_type_amenities", "content_items", "content_revisions"]
+    ["tenants", "locations", "location_publications", "buildings", "room_types", "room_type_publications", "amenities", "amenity_editorial", "events", "offers", "add_ons", "room_type_amenities", "content_items", "content_revisions"]
       .map((t) => [t, count(db, t)]),
   );
   db.exec(read("seed.sql"));
@@ -254,8 +254,8 @@ test("reconciliation report matches generated SQL and source scope", () => {
   assert.equal(report.relationships.hotspotsExcluded, 238);
   assert.equal(report.tenantId, TENANT);
   assert.deepEqual(report.destinationRows.room_type_amenities, 253);
-  assert.equal(report.destinationRows.room_type_publication, 22);
-  assert.equal(report.destinationRows.location_publication, 4);
+  assert.equal(report.destinationRows.room_type_publications, 22);
+  assert.equal(report.destinationRows.location_publications, 4);
   assert.equal(
     Object.values(report.destinationRows).reduce((a, b) => a + b, 0),
     547,

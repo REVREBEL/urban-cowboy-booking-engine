@@ -28,7 +28,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_room_types_tenant_id
 CREATE UNIQUE INDEX IF NOT EXISTS idx_locations_tenant_id
   ON locations (tenant_id, id);
 
-CREATE TABLE IF NOT EXISTS room_type_publication (
+CREATE TABLE IF NOT EXISTS room_type_publications (
   tenant_id TEXT NOT NULL,
   room_type_id TEXT NOT NULL,
   status TEXT NOT NULL DEFAULT 'published'
@@ -43,7 +43,7 @@ CREATE TABLE IF NOT EXISTS room_type_publication (
   FOREIGN KEY (tenant_id, room_type_id) REFERENCES room_types (tenant_id, id)
 );
 
-CREATE TABLE IF NOT EXISTS location_publication (
+CREATE TABLE IF NOT EXISTS location_publications (
   tenant_id TEXT NOT NULL,
   location_id TEXT NOT NULL,
   status TEXT NOT NULL DEFAULT 'published'
@@ -58,10 +58,10 @@ CREATE TABLE IF NOT EXISTS location_publication (
   FOREIGN KEY (tenant_id, location_id) REFERENCES locations (tenant_id, id)
 );
 
-CREATE INDEX IF NOT EXISTS idx_room_type_publication_status
-  ON room_type_publication (tenant_id, status);
-CREATE INDEX IF NOT EXISTS idx_location_publication_status
-  ON location_publication (tenant_id, status);
+CREATE INDEX IF NOT EXISTS idx_room_type_publications_status
+  ON room_type_publications (tenant_id, status);
+CREATE INDEX IF NOT EXISTS idx_location_publications_status
+  ON location_publications (tenant_id, status);
 
 -- Stable Mews reference data only. source_system is pinned to 'mews' and the
 -- allowed types exclude every ARI concept; the Zod contract mirrors this enum.
@@ -88,7 +88,7 @@ CREATE INDEX IF NOT EXISTS idx_mews_reference_sync_type
 
 -- Neutral backfill. Existing production rows are published; a draft is written
 -- by the importer from source publication state, not guessed by this migration.
-INSERT OR IGNORE INTO room_type_publication (tenant_id, room_type_id, status, state_source)
+INSERT OR IGNORE INTO room_type_publications (tenant_id, room_type_id, status, state_source)
   SELECT tenant_id, id, 'published', 'backfill' FROM room_types;
-INSERT OR IGNORE INTO location_publication (tenant_id, location_id, status, state_source)
+INSERT OR IGNORE INTO location_publications (tenant_id, location_id, status, state_source)
   SELECT tenant_id, id, 'published', 'backfill' FROM locations;

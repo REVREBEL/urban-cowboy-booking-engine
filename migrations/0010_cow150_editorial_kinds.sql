@@ -1,0 +1,110 @@
+-- d1-migration: apply-once
+-- COW-150: Extend editorial_entity_links.kind CHECK with location and building kinds.
+--
+-- editorial_entity_links binds a content_items draft to the concrete entity it
+-- edits. COW-150 adds location_profile (location profile editor) and
+-- building_content (building editor) as new kinds, bound via location_id and
+-- building_id owners respectively. The owner columns already exist (0009);
+-- this migration only widens the kind CHECK.
+--
+-- SQLite cannot ALTER a CHECK constraint, so this rebuilds the table in the
+-- standard safe sequence: create replacement with the extended CHECK and
+-- identical columns/FKs/exact-one-owner CHECKs, copy all rows (additive -
+-- existing rows satisfy the wider CHECK), drop old table, rename, recreate
+-- indexes. No column changes.
+--
+-- The property-scope guards idx_buildings_tenant_location_id and
+-- idx_room_types_tenant_location_id already exist from 0007 and are not
+-- duplicated here.
+--
+-- Rollback: scripts/d1-rollback/0010_cow150_editorial_kinds_down.sql
+
+CREATE TABLE new_editorial_entity_links (
+  tenant_id TEXT NOT NULL,
+  content_item_id TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  group_location_id TEXT,
+  location_id TEXT,
+  building_id TEXT,
+  room_type_id TEXT,
+  room_type_group_id TEXT,
+  amenity_id TEXT,
+  policy_definition_id TEXT,
+  rate_id TEXT,
+  extra_id TEXT,
+  outlet_id TEXT,
+  event_id TEXT,
+  upgrade_id TEXT,
+  icon_id TEXT,
+  rate_theme_id TEXT,
+  setting_id TEXT,
+  copy_id TEXT,
+  updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+  PRIMARY KEY (tenant_id, content_item_id),
+  FOREIGN KEY (tenant_id) REFERENCES tenants (id),
+  FOREIGN KEY (content_item_id) REFERENCES content_items (id) ON DELETE CASCADE,
+  -- group_location_id alone is not a valid owner: it pairs with room_type_group_id.
+  FOREIGN KEY (tenant_id, group_location_id)
+    REFERENCES locations (tenant_id, id),
+  FOREIGN KEY (location_id) REFERENCES locations (id),
+  FOREIGN KEY (building_id) REFERENCES buildings (id),
+  FOREIGN KEY (room_type_id) REFERENCES room_types (id),
+  -- Composite room-type-group owner: room_type_groups is keyed by
+  -- (tenant_id, location_id, id).
+  FOREIGN KEY (tenant_id, group_location_id, room_type_group_id)
+    REFERENCES room_type_groups (tenant_id, location_id, id),
+  FOREIGN KEY (amenity_id) REFERENCES amenities_features (id),
+  FOREIGN KEY (policy_definition_id) REFERENCES policies (id),
+  FOREIGN KEY (rate_id) REFERENCES rates (id),
+  FOREIGN KEY (extra_id) REFERENCES extras (id),
+  FOREIGN KEY (outlet_id) REFERENCES outlets (id),
+  FOREIGN KEY (event_id) REFERENCES events (id),
+  FOREIGN KEY (upgrade_id) REFERENCES upgrades (id),
+  FOREIGN KEY (icon_id) REFERENCES icons (id),
+  FOREIGN KEY (rate_theme_id) REFERENCES rate_card_themes (id),
+  FOREIGN KEY (setting_id) REFERENCES app_settings (id),
+  FOREIGN KEY (copy_id) REFERENCES app_copy (id),
+  -- group_location_id and room_type_group_id are an all-or-nothing composite owner.
+  CHECK ((group_location_id IS NULL) = (room_type_group_id IS NULL)),
+  -- Exactly one concrete owner unit per link; kind must name the owner type.
+  -- room_type_group_id is not counted separately: it belongs to the composite
+  -- unit with group_location_id.
+  CHECK (
+    (CASE WHEN group_location_id IS NOT NULL AND room_type_group_id IS NOT NULL
+          THEN 1 ELSE 0 END) +
+    (location_id IS NOT NULL) +
+    (building_id IS NOT NULL) +
+    (room_type_id IS NOT NULL) +
+    (amenity_id IS NOT NULL) +
+    (policy_definition_id IS NOT NULL) +
+    (rate_id IS NOT NULL) +
+    (extra_id IS NOT NULL) +
+    (outlet_id IS NOT NULL) +
+    (event_id IS NOT NULL) +
+    (upgrade_id IS NOT NULL) +
+    (icon_id IS NOT NULL) +
+    (rate_theme_id IS NOT NULL) +
+    (setting_id IS NOT NULL) +
+    (copy_id IS NOT NULL) = 1
+  ),
+  CHECK (
+    kind IN (
+      'rate_card', 'add_on', 'event', 'offer', 'upgrade', 'policy',
+      'instagram', 'outlet', 'site_settings',
+      'amenity_content', 'room_amenities', 'room_gallery',
+      'location_profile', 'building_content'
+    )
+  )
+);
+
+INSERT INTO new_editorial_entity_links
+SELECT * FROM editorial_entity_links;
+
+DROP TABLE editorial_entity_links;
+
+ALTER TABLE new_editorial_entity_links RENAME TO editorial_entity_links;
+
+CREATE INDEX IF NOT EXISTS idx_editorial_entity_links_item
+  ON editorial_entity_links (tenant_id, content_item_id);
+CREATE INDEX IF NOT EXISTS idx_editorial_entity_links_owner
+  ON editorial_entity_links (tenant_id, kind, content_item_id);

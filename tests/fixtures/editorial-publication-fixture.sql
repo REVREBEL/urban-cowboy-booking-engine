@@ -16,13 +16,13 @@ INSERT INTO room_types (id, tenant_id, location_id, mews_room_category_id, name,
   ('pub-room-archived', 'pub-fixture', 'pub-location-2', 'mews-archived', 'Archived Room', 'archived', 3),
   ('pub-room-other', 'other-tenant', 'other-location', 'mews-other', 'Other Room', 'other', 1);
 
-INSERT INTO room_type_publication (tenant_id, room_type_id, status, state_source, source_snapshot_date, updated_at) VALUES
+INSERT INTO room_type_publications (tenant_id, room_type_id, status, state_source, source_snapshot_date, updated_at) VALUES
   ('pub-fixture', 'pub-room-live', 'published', 'import', '2026-11-15', '2026-11-15T00:00:00Z'),
   ('pub-fixture', 'pub-room-draft', 'draft', 'import', '2026-11-15', '2026-11-15T00:00:00Z'),
   ('pub-fixture', 'pub-room-archived', 'archived', 'import', '2026-11-15', '2026-11-15T00:00:00Z'),
   ('other-tenant', 'pub-room-other', 'published', 'editor', '2026-11-15', '2026-11-15T00:00:00Z');
 
-INSERT INTO location_publication (tenant_id, location_id, status, state_source, source_snapshot_date, updated_at) VALUES
+INSERT INTO location_publications (tenant_id, location_id, status, state_source, source_snapshot_date, updated_at) VALUES
   ('pub-fixture', 'pub-location', 'published', 'import', '2026-11-15', '2026-11-15T00:00:00Z'),
   ('pub-fixture', 'pub-location-2', 'draft', 'import', '2026-11-15', '2026-11-15T00:00:00Z');
 

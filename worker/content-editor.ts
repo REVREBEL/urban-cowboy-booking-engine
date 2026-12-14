@@ -7,7 +7,7 @@
  * the server; the UI is not part of the authorization boundary.
  */
 import type { Env } from "./mews/_lib.ts";
-import { authorizePortfolioRequest, authorizePortfolioFilteredRequest, requestedProperty, isPropertyAuthorized, verifyLocationAuthorized, type Principal } from "./auth.ts";
+import { authorizePortfolioRequest, authorizePortfolioFilteredRequest, requestedProperty, isPropertyAuthorized, verifyBuildingAuthorized, verifyLocationAuthorized, type Principal } from "./auth.ts";
 import { buildSnapshot, loadPublishedCollection, type ContentCollection } from "./content-provider.ts";
 import { getSnapshotPointer, saveSnapshot } from "./published-snapshots.ts";
 import { parseSiteSettings, SITE_SETTINGS_KIND } from "../src/types/site-settings.ts";
@@ -15,8 +15,12 @@ import {
   AMENITY_CONTENT_KIND,
   ROOM_AMENITIES_KIND,
   ROOM_GALLERY_KIND,
+  LOCATION_PROFILE_KIND,
+  BUILDING_CONTENT_KIND,
+  locationProfilePayloadSchema,
   amenityContentPayloadSchema,
   archiveSchema,
+  buildingContentPayloadSchema,
   createDraftSchema,
   contentItemMetadataSchema,
   discardSchema,
@@ -36,6 +40,8 @@ import {
 } from "./amenity-publication.ts";
 import { gallerySnapshotCollections, galleryWriteThrough } from "./gallery-publication.ts";
 import { assertOwnerInTenant, getEntityLink, linkContentItemToEntity, unlinkContentItemEntity } from "./d1.ts";
+import { locationWriteThrough, locationSnapshotCollections, refreshLocationSnapshots } from "./location-publication.ts";
+import { buildingWriteThrough, buildingSnapshotCollections, refreshBuildingSnapshots } from "./building-publication.ts";
 export type EditorCtx = { request: Request; env: Env; waitUntil: (promise: Promise<unknown>) => void };
 
 /** Cloudflare D1 returns affected-row counts in `meta.changes`, not at top level. */
@@ -76,6 +82,12 @@ function typedPayloadError(kind: string, payload: unknown): string | null {
     if (kind === ROOM_GALLERY_KIND) {
       return roomGalleryPayloadSchema.safeParse(payload).success ? null : "invalid_room_gallery";
     }
+    if (kind === LOCATION_PROFILE_KIND) {
+      return locationProfilePayloadSchema.safeParse(payload).success ? null : "invalid_location_profile";
+    }
+    if (kind === BUILDING_CONTENT_KIND) {
+      return buildingContentPayloadSchema.safeParse(payload).success ? null : "invalid_building_content";
+    }
     return null;
   } catch {
     return "invalid_payload";
@@ -88,7 +100,11 @@ function writeThroughFor(
 ) {
   return kind === ROOM_GALLERY_KIND
     ? galleryWriteThrough(db, tenantId, targetId, payloadJson)
-    : amenityWriteThrough(db, tenantId, kind, targetId, payloadJson);
+    : kind === LOCATION_PROFILE_KIND
+      ? locationWriteThrough(db, tenantId, targetId, payloadJson)
+      : kind === BUILDING_CONTENT_KIND
+        ? buildingWriteThrough(db, tenantId, targetId, payloadJson)
+        : amenityWriteThrough(db, tenantId, kind, targetId, payloadJson);
 }
 
 /** Resolve the canonical write-through target id from the entity link, falling
@@ -138,12 +154,30 @@ function archiveWriteThroughStatements(db: D1Database, kind: string, tenantId: s
         "ON CONFLICT (placement_id) DO UPDATE SET excluded = 1, updated_at = datetime('now')",
       ).bind(canonicalId, tenantId),
     );
+  } else if (kind === LOCATION_PROFILE_KIND) {
+    // Archive a location: upsert location_publications.status='archived' so
+    // guest queries filter it out even if no sidecar row exists yet. The
+    // canonical id is the location id.
+    statements.push(
+      db.prepare(
+        "INSERT INTO location_publications (tenant_id, location_id, status, state_source, updated_at) VALUES (?1, ?2, 'archived', 'editor', datetime('now')) ON CONFLICT (tenant_id, location_id) DO UPDATE SET status = 'archived', state_source = 'editor', updated_at = datetime('now')",
+      ).bind(tenantId, canonicalId),
+    );
+  } else if (kind === BUILDING_CONTENT_KIND) {
+    // Archive a building: set inline buildings.status='archived' so guest
+    // queries filter it. The canonical id is the building id. (buildings has
+    // no updated_at column.)
+    statements.push(
+      db.prepare(
+        "UPDATE buildings SET status = 'archived' WHERE tenant_id = ?1 AND id = ?2",
+      ).bind(tenantId, canonicalId),
+    );
   }
   return statements;
 }
 
 function snapshotsFor(kind: string): ContentCollection[] {
-  return [...amenitySnapshotCollections(kind), ...gallerySnapshotCollections(kind)];
+  return [...amenitySnapshotCollections(kind), ...gallerySnapshotCollections(kind), ...locationSnapshotCollections(kind), ...buildingSnapshotCollections(kind)];
 }
 
 async function readBody<T>(request: Request, schema: { parse(value: unknown): T }): Promise<T | Response> {
@@ -192,6 +226,27 @@ async function ownedItem(db: D1Database, id: string, tenantId: string): Promise<
   return await db.prepare(
     "SELECT id, tenant_id, location_id, kind, slug, group_name, portal_name, status, current_revision_id, created_at, updated_at FROM content_items WHERE id = ?1 AND tenant_id = ?2",
   ).bind(id, tenantId).first() ?? null;
+}
+
+/** Property authorization for one editor item. Building editor items may be
+ * unscoped at the content_items level (location_id NULL) while their entity
+ * link names the owning building, so those are authorized through the
+ * building's location. An explicit item property scope, when present, is
+ * still enforced in addition. */
+async function verifyEditorItemAuthorized(
+  principal: Principal,
+  item: any,
+  db: D1Database,
+): Promise<Response | null> {
+  if (item.kind === BUILDING_CONTENT_KIND) {
+    const link = await getEntityLink(db, principal.tenantId, item.id);
+    if (link?.buildingId) {
+      const buildingDenial = await verifyBuildingAuthorized(principal, link.buildingId, db);
+      if (buildingDenial) return buildingDenial;
+      if (!item.location_id) return null;
+    }
+  }
+  return verifyLocationAuthorized(principal, item.location_id, db);
 }
 
 async function refreshPublishedSnapshot(
@@ -272,7 +327,7 @@ export async function updateEditorItemMetadata(
   if (!db) return json({ error: "D1 not configured" }, 503);
   const previous = await ownedItem(db, id, (principal as Principal).tenantId);
   if (!previous) return json({ error: "not_found" }, 404);
-  if (await verifyLocationAuthorized(principal, previous.location_id, db)) {
+  if (await verifyEditorItemAuthorized(principal, previous, db)) {
     return json({ error: "forbidden" }, 403);
   }
   await db.prepare(
@@ -295,7 +350,7 @@ export async function getEditorItem(
   if (!db) return json({ error: "D1 not configured" }, 503);
   const item = await ownedItem(db, id, (principal as Principal).tenantId);
   if (!item) return json({ error: "not_found" }, 404);
-  if (await verifyLocationAuthorized(principal, item.location_id, db)) {
+  if (await verifyEditorItemAuthorized(principal, item, db)) {
     return json({ error: "forbidden" }, 403);
   }
 
@@ -367,6 +422,13 @@ export async function createEditorDraft(
       const populated = Object.entries(input.entityLink).find(([, v]) => v != null && v !== "");
       if (!populated || populated[0] !== expected) {
         return json({ error: "kind_owner_mismatch" }, 400);
+      }
+    }
+    // Building editor items are property-scoped through their building: the
+    // building must exist in this tenant and its location must be authorized.
+    if (input.kind === BUILDING_CONTENT_KIND && input.entityLink.buildingId) {
+      if (await verifyBuildingAuthorized(principal as Principal, input.entityLink.buildingId, db)) {
+        return json({ error: "forbidden" }, 403);
       }
     }
   }
@@ -447,7 +509,7 @@ export async function saveEditorDraft(
   if (!db) return json({ error: "D1 not configured" }, 503);
   const item = await ownedItem(db, id, (principal as Principal).tenantId);
   if (!item) return json({ error: "not_found" }, 404);
-  if (await verifyLocationAuthorized(principal, item.location_id, db)) {
+  if (await verifyEditorItemAuthorized(principal, item, db)) {
     return json({ error: "forbidden" }, 403);
   }
   if (item.kind === SITE_SETTINGS_KIND && !parseSiteSettings(input.payload)) {
@@ -510,7 +572,7 @@ export async function publishEditorItem(
   if (!db) return json({ error: "D1 not configured" }, 503);
   const item = await ownedItem(db, id, (principal as Principal).tenantId);
   if (!item) return json({ error: "not_found" }, 404);
-  if (await verifyLocationAuthorized(principal, item.location_id, db)) {
+  if (await verifyEditorItemAuthorized(principal, item, db)) {
     return json({ error: "forbidden" }, 403);
   }
   // With no explicit revision, publish the current draft (working pointer),
@@ -585,7 +647,7 @@ export async function rollbackEditorItem(
   if (!db) return json({ error: "D1 not configured" }, 503);
   const item = await ownedItem(db, id, (principal as Principal).tenantId);
   if (!item) return json({ error: "not_found" }, 404);
-  if (await verifyLocationAuthorized(principal, item.location_id, db)) {
+  if (await verifyEditorItemAuthorized(principal, item, db)) {
     return json({ error: "forbidden" }, 403);
   }
   const revision = await db.prepare(
@@ -643,7 +705,7 @@ export async function discardEditorItem(
   if (!db) return json({ error: "D1 not configured" }, 503);
   const item = await ownedItem(db, id, (principal as Principal).tenantId);
   if (!item) return json({ error: "not_found" }, 404);
-  if (await verifyLocationAuthorized(principal, item.location_id, db)) {
+  if (await verifyEditorItemAuthorized(principal, item, db)) {
     return json({ error: "forbidden" }, 403);
   }
   const actor = (principal as Principal).email || (principal as Principal).sub || "unknown";
@@ -688,7 +750,7 @@ export async function archiveEditorItem(
   if (!db) return json({ error: "D1 not configured" }, 503);
   const item = await ownedItem(db, id, principal.tenantId);
   if (!item) return json({ error: "not_found" }, 404);
-  if (await verifyLocationAuthorized(principal, item.location_id, db)) {
+  if (await verifyEditorItemAuthorized(principal, item, db)) {
     return json({ error: "forbidden" }, 403);
   }
   const link = await getEntityLink(db, principal.tenantId, id);

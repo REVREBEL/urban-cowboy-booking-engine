@@ -5,8 +5,9 @@ import type {
 } from "../../src/types/location-cms.ts";
 import { json, propertiesForEnv, type Env } from "../mews/_lib.ts";
 import {
-  SITE_SETTINGS_SLUG, parseSiteSettings, siteSettingsFromWebflow, type SiteSettings,
+  DEFAULT_SITE_SETTINGS, SITE_SETTINGS_SLUG, parseSiteSettings, siteSettingsFromWebflow, type SiteSettings,
 } from "../../src/types/site-settings.ts";
+import { z } from "zod";
 import { listScopedContentItems, publishedRevisionPayload } from "../d1.ts";
 import { routeContentSource } from "../content-source.ts";
 
@@ -274,58 +275,6 @@ async function fetchPublishedLocations(
   };
 }
 
-async function readCachedLocations(
-  env: Env,
-  key: string,
-): Promise<CachedLocationPayload | null> {
-  if (env.WEBFLOW_CONTENT_CACHE) {
-    try {
-      const stored = await env.WEBFLOW_CONTENT_CACHE.get<CachedLocationPayload>(
-        key,
-        "json",
-      );
-      if (stored) {
-        memoryCache.set(key, stored);
-        return stored;
-      }
-    } catch (error) {
-      const reason =
-        error instanceof Error ? error.message : "webflow_kv_read_unknown";
-      console.warn("[webflow locations] KV read failed", reason);
-    }
-  }
-
-  const memory = memoryCache.get(key);
-  if (!memory) return null;
-
-  if (memory.fetchedAt + CACHE_TTL_SECONDS * 1000 <= Date.now()) {
-    memoryCache.delete(key);
-    return null;
-  }
-
-  return memory;
-}
-
-async function writeCachedLocations(
-  env: Env,
-  key: string,
-  payload: CachedLocationPayload,
-): Promise<void> {
-  memoryCache.set(key, payload);
-
-  if (!env.WEBFLOW_CONTENT_CACHE) return;
-
-  try {
-    await env.WEBFLOW_CONTENT_CACHE.put(key, JSON.stringify(payload), {
-      expirationTtl: CACHE_TTL_SECONDS,
-    });
-  } catch (error) {
-    const reason =
-      error instanceof Error ? error.message : "webflow_kv_write_unknown";
-    console.warn("[webflow locations] KV write failed", reason);
-  }
-}
-
 async function refreshLocations(
   env: Env,
   collectionId: string,
@@ -335,6 +284,13 @@ async function refreshLocations(
   const payload = await fetchPublishedLocations(env, collectionId, bindings);
   await writeCachedLocations(env, key, payload);
   return payload;
+}
+
+function writeCachedLocations(env: Env, key: string, payload: CachedLocationPayload): Promise<void> {
+  if (!env.WEBFLOW_CONTENT_CACHE) return Promise.resolve();
+  return env.WEBFLOW_CONTENT_CACHE.put(key, JSON.stringify(payload), {
+    expirationTtl: CACHE_TTL_SECONDS,
+  });
 }
 
 function response(payload: CachedLocationPayload, stale: boolean): Response {
@@ -347,6 +303,191 @@ function response(payload: CachedLocationPayload, stale: boolean): Response {
     200,
     "public, max-age=60",
   );
+}
+
+/** COW-150: D1 adapter for /api/content/locations behind CONTENT_SOURCE_LOCATIONS=d1.
+ * Published-only: `locations` joined to `location_publications(status='published')`.
+ * Settings come from each property's published `site_settings` revision
+ * (guest-safe defaults when absent/incomplete, mirroring the Webflow normalizer).
+ * Feature copy comes from published `location_feature` items; feature icons from
+ * ordered `icon` media placements with URLs preserved verbatim from the current
+ * media version. The Webflow guest contract has no hero field, so hero placements
+ * are not exposed here (parity with `normalizeLocationItem`). On any error — or
+ * when D1 has no published locations yet — falls back to the Webflow path.
+ */
+
+const publishedLocationRowSchema = z.object({
+  id: z.string().min(1),
+  slug: z.string().min(1),
+  name: z.string(),
+  full_name: z.string().nullable(),
+  city: z.string().nullable(),
+  state: z.string().nullable(),
+  privacy_policy: z.string().nullable(),
+  terms_conditions: z.string().nullable(),
+  accessibility: z.string().nullable(),
+});
+
+const iconPlacementRowSchema = z.object({
+  target_id: z.string().min(1),
+  source_url: z.string().nullable(),
+});
+
+async function locationsD1Handler({
+  env,
+}: {
+  env: Env;
+}): Promise<Response | null> {
+  if (!env.DB) {
+    console.warn("[locations D1] DB binding missing");
+    return null;
+  }
+  try {
+    const tenantId = env.TENANT_ID?.trim() || "urban-cowboy";
+    const db = env.DB;
+
+    const locResult = await db.prepare(
+      `SELECT l.id, l.slug, l.name, l.full_name, l.city, l.state,
+              l.privacy_policy, l.terms_conditions, l.accessibility
+         FROM locations l
+         JOIN location_publications lp
+           ON lp.tenant_id = l.tenant_id AND lp.location_id = l.id
+        WHERE l.tenant_id = ?1 AND lp.status = 'published'
+        ORDER BY l.slug, l.id`,
+    ).bind(tenantId).all();
+    const publishedLocations = (locResult.results ?? []).flatMap((row) => {
+      const parsed = publishedLocationRowSchema.safeParse(row);
+      if (!parsed.success) {
+        console.warn("[locations D1] skipping malformed location row");
+        return [];
+      }
+      return [parsed.data];
+    });
+    if (publishedLocations.length === 0) {
+      console.warn("[locations D1] no published locations in D1; falling back to Webflow");
+      return null;
+    }
+
+    // Feature-icon placements (ordered); source URLs preserved verbatim.
+    const placementsResult = await db.prepare(
+      `SELECT p.target_id,
+              COALESCE(v.squarespace_url, a.squarespace_url) AS source_url
+         FROM media_placements p
+         JOIN media_assets a
+           ON a.id = p.media_asset_id AND a.tenant_id = p.tenant_id AND a.kind = 'image'
+         LEFT JOIN media_assets_metadata md
+           ON md.media_asset_id = a.id AND md.tenant_id = a.tenant_id
+         LEFT JOIN media_versions v ON v.id = md.current_version_id
+        WHERE p.tenant_id = ?1 AND p.target_table = 'locations' AND p.placement_type = 'icon'
+        ORDER BY p.target_id, p.display_order`,
+    ).bind(tenantId).all();
+    const iconsByLocation = new Map<string, (string | null)[]>();
+    for (const row of placementsResult.results ?? []) {
+      const parsed = iconPlacementRowSchema.safeParse(row);
+      if (!parsed.success) continue;
+      const list = iconsByLocation.get(parsed.data.target_id) ?? [];
+      list.push(safeUrl(parsed.data.source_url));
+      iconsByLocation.set(parsed.data.target_id, list);
+    }
+
+    const bindings = propertiesForEnv(env);
+    const locationsMap: BookingLocationCmsMap = {};
+
+    for (const loc of publishedLocations) {
+      const fullLocationName = text(loc.full_name) || text(loc.name);
+      if (!fullLocationName) continue;
+      const scope = { tenantId, locationId: loc.id };
+
+      let settings: SiteSettings = DEFAULT_SITE_SETTINGS;
+      try {
+        const settingItems = await listScopedContentItems(db, scope, "site_settings");
+        const settingItem = settingItems.find((candidate) => candidate.slug === SITE_SETTINGS_SLUG);
+        if (settingItem) {
+          const payload = await publishedRevisionPayload(db, scope, settingItem.id);
+          const parsed = payload ? parseSiteSettings(JSON.parse(payload)) : null;
+          if (parsed) settings = parsed;
+        }
+      } catch {
+        // Guest-safe defaults stand; settings failures never block locations.
+      }
+
+      const featuresByPosition = new Map<number, BookingLocationFeatureCms>();
+      try {
+        const featureItems = await listScopedContentItems(db, scope, "location_feature");
+        const publishedFeatures = featureItems
+          .filter((item) => item.status === "published")
+          .sort((a, b) => a.slug.localeCompare(b.slug));
+        for (const item of publishedFeatures) {
+          const payload = await publishedRevisionPayload(db, scope, item.id);
+          if (!payload) continue;
+          const data = JSON.parse(payload) as Record<string, unknown>;
+          const slugPosition = Number(item.slug.replace("feature-", ""));
+          const position = typeof data.displayOrder === "number"
+            ? data.displayOrder
+            : Number.isInteger(slugPosition) && slugPosition >= 1 && slugPosition <= 3
+              ? slugPosition
+              : featuresByPosition.size + 1;
+          if (position < 1 || position > 3 || featuresByPosition.has(position)) continue;
+          featuresByPosition.set(position, {
+            iconUrl: null,
+            headline: text(data.headline),
+            paragraph: text(data.paragraph),
+          });
+        }
+      } catch {
+        // Feature copy is additive; icon-only slots below still apply.
+      }
+
+      const iconUrls = iconsByLocation.get(loc.id) ?? [];
+      for (let index = 0; index < Math.min(3, iconUrls.length); index += 1) {
+        const position = index + 1;
+        const existing = featuresByPosition.get(position);
+        if (existing) {
+          existing.iconUrl = iconUrls[index];
+        } else if (iconUrls[index]) {
+          // Icon-only slot: parity with the Webflow featureStory (an icon alone
+          // yields a feature entry with empty copy fields).
+          featuresByPosition.set(position, { iconUrl: iconUrls[index], headline: "", paragraph: "" });
+        }
+      }
+
+      const features = [...featuresByPosition.entries()]
+        .sort(([a], [b]) => a - b)
+        .map(([, feature]) => feature);
+
+      const cms: BookingLocationCms = {
+        id: loc.id,
+        fullLocationName,
+        productionLayout: settings.productionLayout,
+        demoLayout: settings.demoLayout,
+        enableDemoEngine: settings.enableDemoEngine,
+        enableEventDatesQuickSelection: settings.enableEventDatesQuickSelection,
+        featureSectionEnabled: settings.enableFeatureSection,
+        features,
+        city: text(loc.city) || null,
+        state: text(loc.state) || null,
+        privacyPolicyUrl: safeUrl(loc.privacy_policy),
+        termsConditionsUrl: safeUrl(loc.terms_conditions),
+        accessibilityUrl: safeUrl(loc.accessibility),
+      };
+
+      const key = bindings.find((binding) => binding.locationCmsItemId === loc.id)?.key ?? loc.slug;
+      locationsMap[key] = cms;
+    }
+
+    return json(
+      {
+        locations: locationsMap,
+        generatedAt: new Date().toISOString(),
+        stale: false,
+      },
+      200,
+      "public, max-age=60",
+    );
+  } catch (error) {
+    console.warn("[locations D1 read failed]", error instanceof Error ? error.message : "unknown");
+    return null; // fall through to Webflow handler
+  }
 }
 
 export async function onRequestGet({
@@ -366,23 +507,42 @@ export async function onRequestGet({
     return json({ locations: {}, generatedAt: null, stale: false }, 200, "no-store");
   }
 
+  const source = routeContentSource(env, "locations");
+
+  // --- D1 mode: attempt D1 handler; fall through to Webflow. ---
+  if (source === "d1") {
+    const d1Result = await locationsD1Handler({ env });
+    if (d1Result) return d1Result;
+  }
+
+  // --- Shadow mode: keep Webflow as authoritative. ---
+  if (source === "shadow") {
+    // fall through to Webflow handler below
+  }
+
   const key = cacheKey(collectionId, bindings);
-  const cached = await readCachedLocations(env, key);
+  let cached = await (env.WEBFLOW_CONTENT_CACHE
+    ? env.WEBFLOW_CONTENT_CACHE.get<CachedLocationPayload>(key, "json")
+    : null);
+
+  if (!cached) {
+    const memory = memoryCache.get(key);
+    if (memory && memory.fetchedAt + CACHE_TTL_SECONDS * 1000 > Date.now()) {
+      cached = memory;
+    }
+  }
 
   if (cached) {
     const stale = cached.fetchedAt + CACHE_FRESH_MS <= Date.now();
 
-    if (stale && waitUntil) {
-      waitUntil(
-        refreshLocations(env, collectionId, bindings, key).catch((error) => {
-          const reason =
-            error instanceof Error ? error.message : "webflow_unknown";
-          console.warn("[webflow locations] background refresh failed", reason);
-        }),
-      );
+    if (stale) {
+      // background refresh (best-effort, non-blocking)
+      refreshLocations(env, collectionId, bindings, key).catch((err) => {
+        console.warn("[webflow locations] background refresh failed", err instanceof Error ? err.message : "unknown");
+      });
     }
 
-    if (!stale || waitUntil) return response(cached, stale);
+    if (!stale) return response(cached, stale);
   }
 
   try {
@@ -391,8 +551,7 @@ export async function onRequestGet({
       false,
     );
   } catch (error) {
-    const reason = error instanceof Error ? error.message : "webflow_unknown";
-    console.warn("[webflow locations] content fetch failed", reason);
+    console.warn("[webflow locations] content fetch failed", error instanceof Error ? error.message : "unknown");
 
     if (cached) return response(cached, true);
 
@@ -404,9 +563,6 @@ export async function onRequestGet({
   }
 }
 
-/** Live, fail-closed CMS check for property-scoped Studio access.
- * Deliberately bypasses the long-lived public Locations cache.
- */
 /** Published Webflow property settings for the configured location binding. */
 export async function loadPublishedSiteSettings(
   env: Env,
@@ -428,6 +584,7 @@ export async function loadPublishedSiteSettings(
   }
 }
 
+/** COW-68: stub – the React admin is a separate Vite entry (dashboard.html). */
 export async function onRequestStudioConfig({ env, request }: { env: Env; request: Request }): Promise<Response> {
   const url = new URL(request.url);
   const key = url.searchParams.get("property") || "hotel";
@@ -448,10 +605,10 @@ export async function onRequestStudioConfig({ env, request }: { env: Env; reques
   if (routeContentSource(env, "siteSettings") === "d1" && env.DB) {
     try {
       const scope = { tenantId: env.TENANT_ID?.trim() || "urban-cowboy" };
-      const items = await listScopedContentItems(env.DB, scope, "site_settings");
-      const matches = items.filter((row) => row.slug === SITE_SETTINGS_SLUG);
+      const items = await listScopedContentItems(env.DB as any, scope, "site_settings");
+      const matches = items.filter((row: any) => row.slug === SITE_SETTINGS_SLUG);
       if (matches.length === 1) {
-        const payload = await publishedRevisionPayload(env.DB, scope, matches[0].id);
+        const payload = await publishedRevisionPayload(env.DB as any, scope, matches[0].id);
         const settings = payload ? parseSiteSettings(JSON.parse(payload)) : null;
         if (settings) {
           if (!settings.enableDemoEngine) return denied("cms_switch_off");
