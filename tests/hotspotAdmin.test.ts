@@ -1383,3 +1383,44 @@ test("rollback selects the newest snapshot by insertion order, not timestamp", a
   const row = db.prepare("SELECT source_x FROM photo_hotspot_mappings WHERE id = ?").get(id) as any;
   assert.equal(row.source_x, 0.11, "the highest rowid wins even with an earlier created_at");
 });
+
+test("publish captures its watermark before reading the state it publishes", async () => {
+  const db = makeDb();
+  const created = await jsonBody(await createRoomHotspot(ctx(db, createInput()), "room-a", allowAdmin));
+  const baseAdapter = d1(db);
+  let injected = false;
+  const racingAdapter = {
+    ...baseAdapter,
+    prepare(sql: string) {
+      const statement = baseAdapter.prepare(sql);
+      // An editor commits right after the gallery state is read. With the
+      // watermark captured before the read this revision is newer than the
+      // guard; captured after the read it would be laundered into the baseline.
+      if (!injected && sql.includes("FROM photo_hotspot_mappings")
+        && sql.includes("ORDER BY display_order, id")) {
+        injected = true;
+        db.exec(`INSERT INTO photo_hotspot_mapping_revisions
+          (id, tenant_id, mapping_id, media_asset_id, from_version_id, to_version_id,
+           action, snapshot_json, actor, note)
+          VALUES ('racer-rev','${TENANT}','${created.mapping.id}','media-1','v-1','v-1',
+                  'review','{}','racer','review')`);
+      }
+      return statement;
+    },
+  };
+  const res = await publishRoomHotspots(
+    racingCtx(racingAdapter, "/api/admin/rooms/room-a/hotspots/publish", {
+      mediaAssetId: "media-1", placementId: "place-1",
+    }),
+    "room-a", allowAdmin,
+  );
+  assert.equal(res.status, 409);
+  assert.equal((await jsonBody(res)).error, "stale_publish");
+  const row = db.prepare("SELECT status FROM photo_hotspot_mappings WHERE id = ?").get(created.mapping.id) as any;
+  assert.equal(row.status, "draft", "nothing may publish when an edit lands after the reads");
+  assert.equal(
+    db.prepare("SELECT COUNT(*) AS n FROM photo_hotspot_mapping_revisions WHERE action = 'publish'").get()!.n,
+    0,
+  );
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM photo_hotspot_drafts").get()!.n, 0);
+});

@@ -739,6 +739,13 @@ export async function publishRoomHotspots(
   const actor = principal.email || principal.sub || "unknown";
   const { mediaAssetId, placementId } = input;
 
+  // Capture the concurrency watermark and version pointer BEFORE reading the
+  // state to publish. A read-to-watermark race would otherwise launder a
+  // concurrent edit into the baseline: the guard would compare against a
+  // watermark that already includes it while the plan came from older reads.
+  const watermark = await placementRevisionWatermark(db, tenant, mediaAssetId, placementId);
+  const currentPointer = await currentVersionPointer(db, tenant, mediaAssetId);
+
   const [drafts, deletions, baseRows] = await Promise.all([
     loadDrafts(db, tenant, mediaAssetId),
     loadDeletions(db, tenant, mediaAssetId),
@@ -757,7 +764,6 @@ export async function publishRoomHotspots(
   // was authored on. Check every active pin in the placement - staged drafts,
   // base rows about to be published, and already-published pins that no draft
   // is carrying, since guests keep seeing those against the superseding photo.
-  const currentPointer = await currentVersionPointer(db, tenant, mediaAssetId);
   const rowsToMutate = [
     ...scoped.filter((draft) => !removedIds.has(draft.id)),
     ...baseRows.filter((row) =>
@@ -783,12 +789,10 @@ export async function publishRoomHotspots(
   }
 
   // The guard re-checks the pending state, that no revision landed since the
-  // preflight read, and that the asset's current-version pointer is still the
-  // one the stale check above used.
+  // preflight watermark, and that the asset's current-version pointer is still
+  // the one the stale check above used.
   const guard = await publishGuard(
-    db, tenant, mediaAssetId, placementId,
-    await placementRevisionWatermark(db, tenant, mediaAssetId, placementId),
-    currentPointer,
+    db, tenant, mediaAssetId, placementId, watermark, currentPointer,
   );
 
   const now = new Date().toISOString();
