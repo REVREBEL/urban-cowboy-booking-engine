@@ -100,6 +100,11 @@
       "id": 20,
       "file": "0020_policy_and_geo_targeting.sql",
       "sha256": "5a72d4bfc06cc957889ae34a1c0e376b90314c431e3a815804555b689b945a00"
+    },
+    {
+      "id": 21,
+      "file": "0021_wordsmith_app_copy.sql",
+      "sha256": "a297878877ff030aa7f264820b03fdcea81eee1bf062d84761c50e4a13a6ee45"
     }
   ]
 }

@@ -20,6 +20,7 @@ import { isStudioRoute } from "../studio/runtime";
 import { demoMewsResponse } from "../studio/demoData";
 import type { RateCardConfig } from "../types/rate-card";
 import type { PolicyLanguage } from "../types/policy-language";
+import type { GuestAppCopyItem } from "../types/app-copy";
 import type { DailyRate } from "../components/booking/search/InlineDateRangePicker";
 import type { AddOnCmsItem } from "../types/add-on-cms";
 import type {
@@ -191,11 +192,19 @@ export const api = {
       },
     ),
 
-  policyLanguage: () =>
-    contentCall<{ language: Partial<PolicyLanguage> }>("policy-language", {
+  // Property scope is resolved canonically by the Worker from the Mews
+  // property key, independent of the active CMS/D1 content source.
+  policyLanguage: (propertyKey?: string | null) =>
+    contentCall<{ language: Partial<PolicyLanguage> }>(propertyKey ? `policy-language?property=${encodeURIComponent(propertyKey)}` : "policy-language", {
       label: "Policy wording CMS",
       why: "Loads published policy copy from Webflow Content Settings for rates and payment milestones.",
     }).then((response) => response.language).catch((): Partial<PolicyLanguage> => ({})),
+
+  appCopy: (propertyKey?: string | null) =>
+    contentCall<{ items: GuestAppCopyItem[] }>(propertyKey ? `app-copy?property=${encodeURIComponent(propertyKey)}` : "app-copy", {
+      label: "Wordsmith system copy",
+      why: "Loads the effective system, tenant and property copy for Wordsmith-managed labels and Feature Section content.",
+    }).then((response) => response.items).catch((): GuestAppCopyItem[] => []),
 
   rateCards: () =>
     contentCall<{ cards: RateCardConfig[] }>("rate-cards", {

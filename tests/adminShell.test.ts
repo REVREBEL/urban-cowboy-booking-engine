@@ -89,7 +89,7 @@ test("all 30 blueprint slugs declare exact capabilities without fallback", () =>
   }
 
   // Exact capability expectations per blueprint and Worker API security requirements
-  const expectedEditRoutes = ["rooms", "hotspots", "amenities", "icons", "highlights", "themes"];
+  const expectedEditRoutes = ["rooms", "hotspots", "amenities", "icons", "highlights", "themes", "wordsmith"];
   for (const route of expectedEditRoutes) {
     assert.equal(ROUTE_CAPABILITY[route], "edit", `${route} must require edit capability`);
   }
@@ -113,7 +113,6 @@ test("all 30 blueprint slugs declare exact capabilities without fallback", () =>
     "menu-builder",
     "local-insights",
     "targeting",
-    "wordsmith",
     "social-feed",
     "messaging",
     "design-layout",
@@ -127,9 +126,9 @@ test("all 30 blueprint slugs declare exact capabilities without fallback", () =>
 
 test("delivered routes map to active panels with scoped category filters", () => {
   const deliveredPages = BLUEPRINT_PAGES.filter((p) => p.isDelivered);
-  assert.equal(deliveredPages.length, 17);
+  assert.equal(deliveredPages.length, 18);
 
-  // Exact route-to-panel mapping dictionary for all 17 delivered pages
+  // Exact route-to-panel mapping dictionary for all 18 delivered pages
   const EXPECTED_DELIVERED_MAPPINGS: Record<
     string,
     { name: string; deliveredRouteId: string; repoRoute: string; expectedCapability: string }
@@ -216,6 +215,12 @@ test("delivered routes map to active panels with scoped category filters", () =>
       name: "Icon Library",
       deliveredRouteId: "icons",
       repoRoute: "/icons",
+      expectedCapability: "edit",
+    },
+    wordsmith: {
+      name: "Wordsmith",
+      deliveredRouteId: "wordsmith",
+      repoRoute: "/wordsmith",
       expectedCapability: "edit",
     },
     analytics: {

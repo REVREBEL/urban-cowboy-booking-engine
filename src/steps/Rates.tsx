@@ -15,17 +15,21 @@ export function Rates() {
     nightsCount,
     selectRoomRate,
     goTo,
+    properties,
   } = useBooking();
   const [rateCardConfigs, setRateCardConfigs] = useState<RateCardConfig[]>([]);
   const [policyLanguage, setPolicyLanguage] = useState<Partial<PolicyLanguage>>({});
 
+  // Property-scoped Wordsmith policy copy: the Worker resolves the selected
+  // room's Mews property to its canonical D1 location; refetch on change.
+  const policyProperty = selectedRoom?.property ?? properties?.[0];
   useEffect(() => {
     let active = true;
-    void api.policyLanguage().then((labels) => {
+    void api.policyLanguage(policyProperty).then((labels) => {
       if (active) setPolicyLanguage(labels);
     });
     return () => { active = false; };
-  }, []);
+  }, [policyProperty]);
 
   useEffect(() => {
     let active = true;

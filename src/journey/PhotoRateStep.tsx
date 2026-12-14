@@ -17,13 +17,16 @@ export function PhotoRateStep() {
   const [configs, setConfigs] = useState<RateCardConfig[]>([]);
   const [policyLanguage, setPolicyLanguage] = useState<Partial<PolicyLanguage>>({});
 
+  // Property-scoped Wordsmith policy copy, refetched on property change;
+  // the Worker resolves the Mews property key to its canonical D1 location.
+  const policyProperty = booking.selectedRoom?.property ?? booking.properties?.[0];
   useEffect(() => {
     let active = true;
-    void api.policyLanguage().then((labels) => {
+    void api.policyLanguage(policyProperty).then((labels) => {
       if (active) setPolicyLanguage(labels);
     });
     return () => { active = false; };
-  }, []);
+  }, [policyProperty]);
 
   useEffect(() => {
     let active = true;

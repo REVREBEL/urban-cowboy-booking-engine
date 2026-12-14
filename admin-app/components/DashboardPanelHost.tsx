@@ -14,6 +14,7 @@ import { SiteSettingsPanel } from "../../src/dashboard/SiteSettingsPanel.tsx";
 import { AppSettingsRegistryPanel } from "../../src/dashboard/AppSettingsRegistryPanel.tsx";
 import { EngineOptionsPanel } from "../../src/dashboard/EngineOptionsPanel.tsx";
 import { IconRegistryPanel } from "../../src/dashboard/IconRegistryPanel.tsx";
+import { WordsmithPanel } from "../../src/dashboard/WordsmithPanel.tsx";
 import { MediaLibraryPanel } from "./media/MediaLibraryPanel.tsx";
 import { ThemesAndTypographyPanel } from "./themes/ThemesAndTypographyPanel.tsx";
 import { RoomsEditorPanel } from "./rooms/RoomsEditorPanel.tsx";
@@ -41,6 +42,7 @@ const REUSED_PANELS: Partial<Record<DashboardRouteId, PanelComponent>> = {
   amenities: props => <RoomAmenitiesPanel {...props} CreateForm={AdminAmenityCreateForm} />,
   icons: IconRegistryPanel,
   media: MediaLibraryPanel,
+  wordsmith: WordsmithPanel,
   themes: ({ api }) => <ThemesAndTypographyPanel api={api} />,
   rates: ({ api }) => (
     <div className="space-y-6">
@@ -87,7 +89,7 @@ export function DashboardPanelHost({
 
   const Panel = REUSED_PANELS[route];
   // Only read-only resource sections with verified server filtering are delivered for selected properties.
-  const scopedRead = ["rooms", "media", "rates", "add-ons", "upgrades", "recovery"].includes(route);
+  const scopedRead = ["rooms", "media", "wordsmith", "rates", "add-ons", "upgrades", "recovery"].includes(route);
   if (!currentProperty.id || (!currentProperty.isPortfolio && !scopedRead)) {
     return <section role="status">This workflow is unavailable in the selected property scope. Portfolio access is required until property-specific ownership is supported.</section>;
   }

@@ -1,0 +1,108 @@
+// COW-159 shared Wordsmith contracts. The Worker and the admin panel use the
+// same limits and key mapping so client hints cannot drift from server rules.
+import type { PolicyLanguage } from "./policy-language.ts";
+
+export type AppCopyValueType = "text" | "icon";
+export type AppCopyScope = "system" | "tenant" | "property";
+
+export const POLICY_LANGUAGE_GROUP = "Policy Language";
+export const FEATURE_SECTION_GROUP = "Feature Section";
+/** Policy Language controls are single-line and limited to 75 UTF-16 code units. */
+export const POLICY_LANGUAGE_MAX_LENGTH = 75;
+/** Other text copy keeps a generous bound to protect the Worker and D1. */
+export const APP_COPY_TEXT_MAX_LENGTH = 2000;
+
+/** sys_app_copy copy_key -> guest PolicyLanguage field. */
+export const POLICY_LANGUAGE_COPY_FIELDS = {
+  "policy_language.refundable_language": "refundableLanguage",
+  "policy_language.refundable_language_subtitle": "refundableLanguageSubTitle",
+  "policy_language.partially_refundable_language": "partiallyRefundableLanguage",
+  "policy_language.partially_refundable_language_subtitle": "partiallyRefundableLanguageSubTitle",
+  "policy_language.non_refundable_language": "nonRefundableLanguage",
+  "policy_language.non_refundable_language_subtitle": "nonRefundableLanguageSubTitle",
+  "policy_language.at_time_of_booking": "atTimeOfBooking",
+  "policy_language.at_time_of_booking_subtitle": "atTimeOfBookingSubTitle",
+  "policy_language.next_due_date": "nextDueDate",
+  "policy_language.next_due_date_subtitle": "nextDueDateSubTitle",
+} as const satisfies Record<string, keyof PolicyLanguage>;
+
+export type PolicyLanguageCopyKey = keyof typeof POLICY_LANGUAGE_COPY_FIELDS;
+
+/** Feature Section slots, in display order. */
+export const FEATURE_SECTION_SLOTS = [
+  { index: 1, headline: "feature_section.headline_1", paragraph: "feature_section.paragraph_1", icon: "feature_section.icon_1" },
+  { index: 2, headline: "feature_section.headline_2", paragraph: "feature_section.paragraph_2", icon: "feature_section.icon_2" },
+  { index: 3, headline: "feature_section.headline_3", paragraph: "feature_section.paragraph_3", icon: "feature_section.icon_3" },
+] as const;
+
+export interface AppCopyOverride {
+  text: string | null;
+  iconId: string | null;
+}
+
+export interface AppCopyDefinitionView {
+  copyKey: string;
+  groupName: string;
+  portalName: string;
+  description: string | null;
+  valueType: AppCopyValueType;
+  defaultText: string;
+  defaultIconPath: string | null;
+  isGlobal: boolean;
+  sortOrder: number;
+  tenantOverride: AppCopyOverride | null;
+  propertyOverride: AppCopyOverride | null;
+  effectiveText: string | null;
+  effectiveIconId: string | null;
+  effectiveIconPath: string | null;
+  source: AppCopyScope;
+}
+
+export interface GuestAppCopyItem {
+  copyKey: string;
+  groupName: string;
+  portalName: string;
+  valueType: AppCopyValueType;
+  text: string | null;
+  iconPath: string | null;
+}
+
+/**
+ * Validate a text override. Policy Language rejects CR/LF and counts JS
+ * UTF-16 code units (string.length), matching the admin counter and server.
+ */
+export function validateAppCopyText(groupName: string, text: string): string | null {
+  if (typeof text !== "string") return "text_required";
+  if (text.length > APP_COPY_TEXT_MAX_LENGTH) return "text_too_long";
+  if (groupName === POLICY_LANGUAGE_GROUP) {
+    if (text.length > POLICY_LANGUAGE_MAX_LENGTH) return "policy_language_too_long";
+    if (/[\r\n]/.test(text)) return "policy_language_single_line";
+  }
+  return null;
+}
+
+export interface FeatureSectionStory {
+  title: string;
+  text: string;
+  icon: string | null;
+}
+
+/**
+ * Build the three arrival stories from effective guest copy, preserving slot
+ * alignment (headline_i / paragraph_i / icon_i). Slots whose headline and
+ * paragraph are both blank are dropped, mirroring the legacy feature filter.
+ * Returns [] when no Feature Section copy is available so callers can fall
+ * back to legacy CMS features or bundled defaults.
+ */
+export function featureSectionStories(items: readonly GuestAppCopyItem[]): FeatureSectionStory[] {
+  if (!items.length) return [];
+  const byKey = new Map(items.map((item) => [item.copyKey, item]));
+  const stories: FeatureSectionStory[] = [];
+  for (const slot of FEATURE_SECTION_SLOTS) {
+    const title = byKey.get(slot.headline)?.text?.trim() ?? "";
+    const text = byKey.get(slot.paragraph)?.text?.trim() ?? "";
+    if (!title && !text) continue;
+    stories.push({ title, text, icon: byKey.get(slot.icon)?.iconPath ?? null });
+  }
+  return stories;
+}
