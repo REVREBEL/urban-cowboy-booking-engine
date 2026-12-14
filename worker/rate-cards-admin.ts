@@ -619,6 +619,31 @@ export async function deleteAdminRate(
     return json({ error: "forbidden_property_scope" }, 403, "no-store");
   }
 
+  if ((auth as Principal).authorizedProperties !== "all") {
+    const defaultCheck = await db
+      .prepare(
+        `SELECT 1 FROM rate_cards rc
+         JOIN rate_card_assignments rca ON rca.tenant_id = rc.tenant_id AND rca.card_id = rc.id
+         WHERE rca.tenant_id = ?1 AND rca.rate_id = ?2 AND (rc.default_card = 1 OR rc.is_default_theme = 1)
+         UNION
+         SELECT 1 FROM rate_cards WHERE tenant_id = ?1 AND id = ?2 AND (default_card = 1 OR is_default_theme = 1)
+         UNION
+         SELECT 1 FROM rate_card_configuration WHERE tenant_id = ?1 AND rate_id = ?2 AND default_card = 1`
+      )
+      .bind(tenantId, rateId)
+      .first();
+    if (defaultCheck) {
+      return json(
+        {
+          error: "forbidden_property_scope",
+          message: "Portfolio authorization required to delete a rate associated with tenant-wide defaults",
+        },
+        403,
+        "no-store",
+      );
+    }
+  }
+
   const hasCard = (await db
     .prepare(
       "SELECT 1 FROM rate_card_assignments WHERE tenant_id = ?1 AND rate_id = ?2 UNION SELECT 1 FROM rate_card_configuration WHERE tenant_id = ?1 AND rate_id = ?2",
@@ -1156,6 +1181,43 @@ export async function saveAdminRateCard(
   }
 
   if ((auth as Principal).authorizedProperties !== "all") {
+    const existingDefaultCard = existingCard?.default_card ? 1 : 0;
+    const existingDefaultTheme = existingCard?.is_default_theme ? 1 : 0;
+    const existingThemeId = existingCard?.theme_id ?? null;
+
+    if (defaultCard !== existingDefaultCard) {
+      return json(
+        {
+          error: "forbidden_property_scope",
+          message: "Portfolio authorization required to change tenant-wide default card designation",
+        },
+        403,
+        "no-store",
+      );
+    }
+
+    if (isDefaultTheme !== existingDefaultTheme) {
+      return json(
+        {
+          error: "forbidden_property_scope",
+          message: "Portfolio authorization required to change tenant-wide default theme designation",
+        },
+        403,
+        "no-store",
+      );
+    }
+
+    if (existingDefaultTheme === 1 && themeId !== existingThemeId) {
+      return json(
+        {
+          error: "forbidden_property_scope",
+          message: "Portfolio authorization required to change the effective theme of a default theme card",
+        },
+        403,
+        "no-store",
+      );
+    }
+
     if (existingCard) {
       const existingAssignments = (await db
         .prepare(
@@ -1196,10 +1258,25 @@ export async function saveAdminRateCard(
           .prepare("UPDATE rate_cards SET default_card = 0 WHERE tenant_id = ?1 AND id != ?2")
           .bind(tenantId, cardId),
       );
+      statements.push(
+        db
+          .prepare("UPDATE rate_card_configuration SET default_card = 0 WHERE tenant_id = ?1")
+          .bind(tenantId),
+      );
+      statements.push(
+        db
+          .prepare(
+            `UPDATE rate_card_configuration SET default_card = 1
+             WHERE tenant_id = ?1 AND rate_id IN (
+               SELECT rate_id FROM rate_card_assignments WHERE tenant_id = ?1 AND card_id = ?2
+             )`
+          )
+          .bind(tenantId, cardId),
+      );
       for (const rId of rateIdsToAssign) {
         statements.push(
           db
-            .prepare("UPDATE rate_card_configuration SET default_card = 0 WHERE tenant_id = ?1 AND rate_id != ?2")
+            .prepare("UPDATE rate_card_configuration SET default_card = 1 WHERE tenant_id = ?1 AND rate_id = ?2")
             .bind(tenantId, rId),
         );
       }
@@ -1335,6 +1412,27 @@ export async function deleteAdminRateCard(
       .first()) as any | null;
     const cardId = assignment ? String(assignment.card_id) : null;
 
+    if ((auth as Principal).authorizedProperties !== "all") {
+      const defaultRow = await db
+        .prepare(
+          `SELECT 1 FROM rate_cards WHERE tenant_id = ?1 AND (id = ?2 OR id = ?3) AND (default_card = 1 OR is_default_theme = 1)
+           UNION
+           SELECT 1 FROM rate_card_configuration WHERE tenant_id = ?1 AND rate_id = ?2 AND default_card = 1`
+        )
+        .bind(tenantId, targetId, cardId ?? targetId)
+        .first();
+      if (defaultRow) {
+        return json(
+          {
+            error: "forbidden_property_scope",
+            message: "Portfolio authorization required to delete a tenant-wide default card",
+          },
+          403,
+          "no-store",
+        );
+      }
+    }
+
     try {
       await db.batch([
         db.prepare("DELETE FROM rate_card_configuration WHERE tenant_id = ?1 AND rate_id = ?2").bind(tenantId, targetId),
@@ -1359,7 +1457,7 @@ export async function deleteAdminRateCard(
   }
 
   const card = (await db
-    .prepare("SELECT id FROM rate_cards WHERE tenant_id = ?1 AND id = ?2")
+    .prepare("SELECT id, default_card, is_default_theme FROM rate_cards WHERE tenant_id = ?1 AND id = ?2")
     .bind(tenantId, targetId)
     .first()) as any | null;
 
@@ -1378,6 +1476,32 @@ export async function deleteAdminRateCard(
     .all()).results ?? [];
 
   if ((auth as Principal).authorizedProperties !== "all") {
+    if (card.default_card === 1 || card.is_default_theme === 1) {
+      return json(
+        {
+          error: "forbidden_property_scope",
+          message: "Portfolio authorization required to delete a tenant-wide default card",
+        },
+        403,
+        "no-store",
+      );
+    }
+
+    const legacyDefault = await db
+      .prepare("SELECT 1 FROM rate_card_configuration WHERE tenant_id = ?1 AND rate_id = ?2 AND default_card = 1")
+      .bind(tenantId, targetId)
+      .first();
+    if (legacyDefault) {
+      return json(
+        {
+          error: "forbidden_property_scope",
+          message: "Portfolio authorization required to delete a tenant-wide default card",
+        },
+        403,
+        "no-store",
+      );
+    }
+
     if (assignedRateRows.length === 0) {
       return json({ error: "forbidden_property_scope", message: "Property-scoped admins cannot delete standalone cards" }, 403, "no-store");
     }

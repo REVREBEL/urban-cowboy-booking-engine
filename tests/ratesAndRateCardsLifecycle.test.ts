@@ -1488,3 +1488,220 @@ test("Finding P2: Migration 0018 backfill handles duplicate defaults, missing ra
   assert.ok(assignments.some((a) => a.rate_id === "legacy-rate-1"));
   assert.ok(assignments.some((a) => a.rate_id === "legacy-rate-2"));
 });
+
+test("Finding P1: Property-scoped administrators cannot change tenant-wide default designations or effective theme, leaving canonical and legacy defaults unchanged", async () => {
+  const db = makeDb();
+  const d1Adapter = makeD1Adapter(db);
+
+  // Seed two locations and a second theme
+  db.exec(`
+    INSERT OR IGNORE INTO locations (id, tenant_id, slug, name) VALUES
+      ('loc-catskills', '${TENANT_A}', 'catskills', 'Catskills'),
+      ('loc-nashville', '${TENANT_A}', 'nashville', 'Nashville');
+
+    INSERT OR IGNORE INTO ref_themes(tenant_id, code, name, button_color_code, text_color_code, accent_color_code, card_fill_color_code, font_pair_code, button_style_code, border_style_code, is_system_owned) VALUES
+      ('${TENANT_A}', 'neon_cowboy', 'Neon Cowboy', 'cowboy_gold', 'midnight', 'cowboy_gold', 'canvas', 'cowboy_modern', 'filled', 'single', 0);
+  `);
+
+  const globalAuth = makeAuth(adminPrincipal);
+  const scopedPrincipal: Principal = {
+    sub: "user-nash",
+    email: "admin-nash@urbancowboy.com",
+    groups: ["admin"],
+    roles: ["admin"],
+    tenantId: TENANT_A,
+    authorizedProperties: ["loc-nashville"],
+  };
+  const scopedAuth = makeAuth(scopedPrincipal);
+
+  // 1. Setup rates and cards across two properties: loc-catskills and loc-nashville
+  const saveRateCatsReq = new Request("http://localhost/api/admin/rates", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ id: "rate-catskills", name: "Catskills Rate", locationId: "loc-catskills", rateProductId: "prod-cats" }),
+  });
+  const saveRateCats = await createAdminRate(makeCtx(d1Adapter, saveRateCatsReq), globalAuth);
+  assert.equal(saveRateCats.status, 201);
+
+  const saveRateNashReq = new Request("http://localhost/api/admin/rates", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ id: "rate-nashville", name: "Nashville Rate", locationId: "loc-nashville", rateProductId: "prod-nash" }),
+  });
+  const saveRateNash = await createAdminRate(makeCtx(d1Adapter, saveRateNashReq), globalAuth);
+  assert.equal(saveRateNash.status, 201);
+
+  const saveRateNash2Req = new Request("http://localhost/api/admin/rates", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ id: "rate-nashville-2", name: "Nashville Rate 2", locationId: "loc-nashville", rateProductId: "prod-nash-2" }),
+  });
+  const saveRateNash2 = await createAdminRate(makeCtx(d1Adapter, saveRateNash2Req), globalAuth);
+  assert.equal(saveRateNash2.status, 201);
+
+  // Catskills card is the portfolio default card and default theme
+  const saveCardCatsReq = new Request("http://localhost/api/admin/rate-cards/card-catskills", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      id: "card-catskills",
+      name: "Catskills Default Card",
+      rateId: "rate-catskills",
+      themeId: "cowboy_default",
+      defaultCard: true,
+      isDefaultTheme: true,
+    }),
+  });
+  const saveCardCats = await saveAdminRateCard(makeCtx(d1Adapter, saveCardCatsReq), "card-catskills", globalAuth);
+  assert.equal(saveCardCats.status, 200);
+
+  // Nashville card is a normal non-default card
+  const saveCardNashReq = new Request("http://localhost/api/admin/rate-cards/card-nashville", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      id: "card-nashville",
+      name: "Nashville Standard Card",
+      rateId: "rate-nashville",
+      themeId: "cowboy_default",
+      defaultCard: false,
+      isDefaultTheme: false,
+    }),
+  });
+  const saveCardNash = await saveAdminRateCard(makeCtx(d1Adapter, saveCardNashReq), "card-nashville", globalAuth);
+  assert.equal(saveCardNash.status, 200);
+
+  // Verify baseline state
+  const baselineCats = db.prepare("SELECT default_card, is_default_theme FROM rate_cards WHERE id = 'card-catskills'").get() as any;
+  const baselineNash = db.prepare("SELECT default_card, is_default_theme FROM rate_cards WHERE id = 'card-nashville'").get() as any;
+  const baselineLegacyCats = db.prepare("SELECT default_card FROM rate_card_configuration WHERE rate_id = 'rate-catskills'").get() as any;
+  const baselineLegacyNash = db.prepare("SELECT default_card FROM rate_card_configuration WHERE rate_id = 'rate-nashville'").get() as any;
+
+  assert.equal(baselineCats.default_card, 1);
+  assert.equal(baselineCats.is_default_theme, 1);
+  assert.equal(baselineNash.default_card, 0);
+  assert.equal(baselineNash.is_default_theme, 0);
+  assert.equal(baselineLegacyCats.default_card, 1);
+  assert.equal(baselineLegacyNash.default_card, 0);
+
+  // 2. Restricted Nashville admin attempts to designate Nashville card as defaultCard = true
+  const trySetDefaultCardReq = new Request("http://localhost/api/admin/rate-cards/card-nashville", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      id: "card-nashville",
+      defaultCard: true,
+    }),
+  });
+  const trySetDefaultCard = await saveAdminRateCard(makeCtx(d1Adapter, trySetDefaultCardReq), "card-nashville", scopedAuth);
+  assert.equal(trySetDefaultCard.status, 403, "Property-scoped admin must be forbidden from changing default card designation");
+  const errCardBody = (await trySetDefaultCard.json()) as any;
+  assert.equal(errCardBody.error, "forbidden_property_scope");
+
+  // Verify both canonical and legacy defaults are unchanged!
+  const afterTryCard = db.prepare("SELECT default_card FROM rate_cards WHERE id = 'card-catskills'").get() as any;
+  const afterTryLegacy = db.prepare("SELECT default_card FROM rate_card_configuration WHERE rate_id = 'rate-catskills'").get() as any;
+  assert.equal(afterTryCard.default_card, 1, "Catskills card must remain canonical default");
+  assert.equal(afterTryLegacy.default_card, 1, "Catskills legacy config must remain default");
+
+  // 3. Restricted Nashville admin attempts to designate Nashville card as isDefaultTheme = true
+  const trySetDefaultThemeReq = new Request("http://localhost/api/admin/rate-cards/card-nashville", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      id: "card-nashville",
+      isDefaultTheme: true,
+    }),
+  });
+  const trySetDefaultTheme = await saveAdminRateCard(makeCtx(d1Adapter, trySetDefaultThemeReq), "card-nashville", scopedAuth);
+  assert.equal(trySetDefaultTheme.status, 403, "Property-scoped admin must be forbidden from changing default theme designation");
+  const errThemeBody = (await trySetDefaultTheme.json()) as any;
+  assert.equal(errThemeBody.error, "forbidden_property_scope");
+
+  // Verify canonical default theme is unchanged
+  const afterTryTheme = db.prepare("SELECT is_default_theme FROM rate_cards WHERE id = 'card-catskills'").get() as any;
+  assert.equal(afterTryTheme.is_default_theme, 1, "Catskills card must remain default theme");
+
+  // 4. Restricted admin attempts to edit theme of an authorized card designated as default theme
+  // Set up a default-theme card assigned to Nashville
+  const saveDefThemeNashReq = new Request("http://localhost/api/admin/rate-cards/card-nash-def", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      id: "card-nash-def",
+      name: "Nashville Default Theme Card",
+      rateId: "rate-nashville-2",
+      themeId: "cowboy_default",
+      isDefaultTheme: true,
+    }),
+  });
+  const saveDefThemeNash = await saveAdminRateCard(makeCtx(d1Adapter, saveDefThemeNashReq), "card-nash-def", globalAuth);
+  assert.equal(saveDefThemeNash.status, 200);
+
+  // Restricted admin tries to change its theme from cowboy_default to another theme
+  const tryChangeThemeReq = new Request("http://localhost/api/admin/rate-cards/card-nash-def", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      id: "card-nash-def",
+      themeId: "neon_cowboy",
+    }),
+  });
+  const tryChangeTheme = await saveAdminRateCard(makeCtx(d1Adapter, tryChangeThemeReq), "card-nash-def", scopedAuth);
+  assert.equal(tryChangeTheme.status, 403, "Property-scoped admin must be forbidden from changing effective theme of default card");
+  const errChangeThemeBody = (await tryChangeTheme.json()) as any;
+  assert.equal(errChangeThemeBody.error, "forbidden_property_scope");
+
+  // 5. Restricted admin attempts to delete default cards
+  // Deleting Catskills default card (unauthorized property) -> 403
+  const tryDelCatsCardReq = new Request("http://localhost/api/admin/rate-cards/card-catskills", { method: "DELETE" });
+  const tryDelCatsCard = await deleteAdminRateCard(makeCtx(d1Adapter, tryDelCatsCardReq), "card-catskills", scopedAuth);
+  assert.equal(tryDelCatsCard.status, 403);
+
+  // Deleting Nashville default-theme card (authorized property, but default theme) -> 403
+  const tryDelNashDefReq = new Request("http://localhost/api/admin/rate-cards/card-nash-def", { method: "DELETE" });
+  const tryDelNashDef = await deleteAdminRateCard(makeCtx(d1Adapter, tryDelNashDefReq), "card-nash-def", scopedAuth);
+  assert.equal(tryDelNashDef.status, 403, "Property-scoped admin must be forbidden from deleting default card");
+
+  // 6. Preserve ordinary property-scoped card editing
+  // Restricted Nashville admin updates ordinary presentation (headline, description, overlay positions) on non-default card
+  const updateNashOrdinaryReq = new Request("http://localhost/api/admin/rate-cards/card-nashville", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      id: "card-nashville",
+      headline: "Restricted Nashville Special",
+      description: "Updated by authorized Nashville manager",
+      desktopOverlayPosition: "high",
+      defaultCard: false,
+      isDefaultTheme: false,
+    }),
+  });
+  const updateNashOrdinary = await saveAdminRateCard(makeCtx(d1Adapter, updateNashOrdinaryReq), "card-nashville", scopedAuth);
+  assert.equal(updateNashOrdinary.status, 200, "Ordinary property-scoped card editing must succeed");
+  const updatedData = db.prepare("SELECT headline, description, desktop_overlay_position_code FROM rate_cards WHERE id = 'card-nashville'").get() as any;
+  assert.equal(updatedData.headline, "Restricted Nashville Special");
+  assert.equal(updatedData.description, "Updated by authorized Nashville manager");
+  assert.equal(updatedData.desktop_overlay_position_code, "high");
+
+  // 7. Portfolio admin CAN update default designations
+  const portfolioSetDefaultReq = new Request("http://localhost/api/admin/rate-cards/card-nashville", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      id: "card-nashville",
+      defaultCard: true,
+    }),
+  });
+  const portfolioSetDefault = await saveAdminRateCard(makeCtx(d1Adapter, portfolioSetDefaultReq), "card-nashville", globalAuth);
+  assert.equal(portfolioSetDefault.status, 200, "Portfolio admin must be permitted to change default card designation");
+  const finalNash = db.prepare("SELECT default_card FROM rate_cards WHERE id = 'card-nashville'").get() as any;
+  const finalCats = db.prepare("SELECT default_card FROM rate_cards WHERE id = 'card-catskills'").get() as any;
+  const finalLegacyNash = db.prepare("SELECT default_card FROM rate_card_configuration WHERE rate_id = 'rate-nashville'").get() as any;
+  const finalLegacyCats = db.prepare("SELECT default_card FROM rate_card_configuration WHERE rate_id = 'rate-catskills'").get() as any;
+
+  assert.equal(finalNash.default_card, 1);
+  assert.equal(finalCats.default_card, 0);
+  assert.equal(finalLegacyNash.default_card, 1);
+  assert.equal(finalLegacyCats.default_card, 0);
+});
