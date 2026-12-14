@@ -65,6 +65,21 @@
       "id": 13,
       "file": "0013_room_match_configuration.sql",
       "sha256": "813a17f375d26cfacc6742150b38ad4b4f45747a8f298a2f78c697cd52778f68"
+    },
+    {
+      "id": 14,
+      "file": "0013_cow150_integrity_and_media_scope.sql",
+      "sha256": "b3547e515cba2f4d3d95af3d483382d494a6c40cb02855f8017c943abf043274"
+    },
+    {
+      "id": 15,
+      "file": "0014_cow150_editorial_item_kind_parity.sql",
+      "sha256": "e7fd66dba4222af335a9eb0c752f73a1ea83df0eccce71096f87330ff10ea600"
+    },
+    {
+      "id": 16,
+      "file": "0015_cow150_published_owner_required.sql",
+      "sha256": "6d0c1ee1354ccdee979179b2191ccc5dd981218701a09c976fb1cc43acd8d7e4"
     }
   ]
 }

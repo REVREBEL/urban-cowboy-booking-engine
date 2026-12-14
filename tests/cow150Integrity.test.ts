@@ -1,0 +1,321 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import { DatabaseSync } from "node:sqlite";
+import { editorialMediaWriteThrough } from "../worker/editorial-media.ts";
+import { createDraftSchema } from "../src/types/editor-contracts.ts";
+import { onRequestGet as locationsOnRequestGet } from "../worker/webflow/locations.ts";
+import { onRequestGet as buildingsOnRequestGet } from "../worker/webflow/buildings.ts";
+
+const manifest = JSON.parse(readFileSync(new URL("../migrations/manifest.json", import.meta.url), "utf8")) as {
+  migrations: Array<{ file: string }>;
+};
+
+function makeDb() {
+  const db = new DatabaseSync(":memory:");
+  db.exec("PRAGMA foreign_keys = ON");
+  for (const migration of manifest.migrations) {
+    const sql = readFileSync(new URL("../migrations/" + migration.file, import.meta.url), "utf8");
+    if (/^-- d1-migration: transaction-required$/m.test(sql)) {
+      db.exec("BEGIN IMMEDIATE");
+      try { db.exec(sql); db.exec("COMMIT"); }
+      catch (error) { db.exec("ROLLBACK"); throw error; }
+    } else db.exec(sql);
+  }
+  db.exec([
+    "INSERT INTO tenants (id, slug, name) VALUES ('cow150-test', 'cow150-test', 'COW-150 Test')",
+    "INSERT INTO locations (id, tenant_id, slug, name) VALUES ('location-a', 'cow150-test', 'location-a', 'Location A'), ('location-b', 'cow150-test', 'location-b', 'Location B')",
+    "INSERT INTO buildings (id, tenant_id, location_id, name, slug) VALUES ('building-a', 'cow150-test', 'location-a', 'Building A', 'building-a'), ('building-b', 'cow150-test', 'location-b', 'Building B', 'building-b')",
+    "INSERT INTO content_items (id, tenant_id, location_id, kind, slug, status) VALUES ('location-item', 'cow150-test', 'location-a', 'location_profile', 'location-a', 'draft'), ('building-item', 'cow150-test', 'location-a', 'building_content', 'building-a', 'draft'), ('null-scope-item', 'cow150-test', NULL, 'location_profile', 'null-scope', 'draft'), ('other-scope-item', 'cow150-test', 'location-b', 'building_content', 'other-scope', 'draft'), ('mismatch-kind-item', 'cow150-test', 'location-a', 'building_content', 'mismatch-kind', 'draft'), ('unlinked-location-item', 'cow150-test', 'location-a', 'location_profile', 'unlinked-location', 'draft')",
+    "INSERT INTO media_assets (id, tenant_id, location_id, kind, original_filename, squarespace_url) VALUES ('asset-global', 'cow150-test', NULL, 'image', 'global.jpg', 'https://cdn.example/global.jpg'), ('asset-a', 'cow150-test', 'location-a', 'image', 'a.jpg', 'https://cdn.example/a.jpg'), ('asset-b', 'cow150-test', 'location-b', 'image', 'b.jpg', 'https://cdn.example/b.jpg'), ('asset-video', 'cow150-test', NULL, 'video', 'video.mp4', 'https://cdn.example/video.mp4')",
+    "INSERT INTO media_assets_metadata (media_asset_id, tenant_id, status) VALUES ('asset-global', 'cow150-test', 'active'), ('asset-a', 'cow150-test', 'active'), ('asset-b', 'cow150-test', 'active'), ('asset-video', 'cow150-test', 'active')",
+  ].join(";"));
+  return db;
+}
+
+function insertLink(
+  db: DatabaseSync,
+  itemId: string,
+  kind: string,
+  ownerColumn: "location_id" | "building_id",
+  ownerId: string,
+) {
+  db.prepare(
+    "INSERT INTO editorial_entity_links (tenant_id, content_item_id, kind, " + ownerColumn + ") VALUES ('cow150-test', ?, ?, ?)",
+  ).run(itemId, kind, ownerId);
+}
+
+function d1(db: DatabaseSync): D1Database {
+  return {
+    prepare(sql: string) {
+      let values: unknown[] = [];
+      return {
+        bind(...next: unknown[]) { values = next; return this; },
+        async all() { return { results: db.prepare(sql).all(...values), success: true }; },
+        async first() { return db.prepare(sql).get(...values) ?? null; },
+        async run() { db.prepare(sql).run(...values); return { success: true }; },
+      } as unknown as D1PreparedStatement;
+    },
+  } as unknown as D1Database;
+}
+
+test("COW-150 editorial kind must use its matching owner column", () => {
+  const db = makeDb();
+  try {
+    insertLink(db, "location-item", "location_profile", "location_id", "location-a");
+    insertLink(db, "building-item", "building_content", "building_id", "building-a");
+    assert.throws(
+      () => insertLink(db, "location-item", "location_profile", "building_id", "building-a"),
+      /editorial_kind_owner_mismatch/,
+    );
+    assert.throws(
+      () => insertLink(db, "building-item", "building_content", "location_id", "location-a"),
+      /editorial_kind_owner_mismatch/,
+    );
+    assert.throws(
+      () => insertLink(db, "mismatch-kind-item", "location_profile", "location_id", "location-a"),
+      /editorial_kind_item_mismatch/,
+    );
+    assert.throws(
+      () => db.prepare("INSERT INTO content_items (id, tenant_id, location_id, kind, slug, status) VALUES ('ownerless-published', 'cow150-test', 'location-a', 'location_profile', 'ownerless-published', 'published')").run(),
+      /editorial_owner_required/,
+    );
+    db.prepare("UPDATE content_items SET status = 'published' WHERE id = 'location-item'").run();
+    assert.throws(
+      () => db.prepare("UPDATE editorial_entity_links SET kind = 'amenity_content' WHERE content_item_id = 'location-item'").run(),
+      /editorial_kind_item_mismatch/,
+    );
+    assert.throws(
+      () => db.prepare("UPDATE content_items SET status = 'published' WHERE id = 'unlinked-location-item'").run(),
+      /editorial_owner_required/,
+    );
+    assert.equal(db.prepare("SELECT COUNT(*) AS n FROM editorial_entity_links").get().n, 2);
+  } finally { db.close(); }
+});
+
+test("COW-150 editorial links require exact non-null property equality on insert and update", () => {
+  const db = makeDb();
+  try {
+    assert.throws(
+      () => insertLink(db, "null-scope-item", "location_profile", "location_id", "location-a"),
+      /location_profile_scope_mismatch/,
+    );
+    assert.throws(
+      () => insertLink(db, "other-scope-item", "building_content", "building_id", "building-a"),
+      /building_content_scope_mismatch/,
+    );
+    insertLink(db, "location-item", "location_profile", "location_id", "location-a");
+    insertLink(db, "building-item", "building_content", "building_id", "building-a");
+    assert.throws(
+      () => db.prepare("UPDATE content_items SET kind = 'building_content' WHERE id = 'location-item'").run(),
+      /editorial_kind_item_mismatch/,
+    );
+    assert.throws(
+      () => db.prepare("UPDATE content_items SET location_id = NULL WHERE id = 'location-item'").run(),
+      /location_profile_scope_mismatch/,
+    );
+    assert.throws(
+      () => db.prepare("UPDATE content_items SET location_id = 'location-b' WHERE id = 'building-item'").run(),
+      /building_content_scope_mismatch/,
+    );
+    assert.throws(
+      () => db.prepare("UPDATE buildings SET location_id = 'location-b' WHERE id = 'building-a'").run(),
+      /building_content_scope_mismatch/,
+    );
+    assert.throws(
+      () => db.prepare("UPDATE buildings SET tenant_id = 'other-tenant' WHERE id = 'building-a'").run(),
+      /building_content_scope_mismatch/,
+    );
+    assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);
+  } finally { db.close(); }
+});
+
+test("location/building media placements enforce tenant, image kind and exact property scope", () => {
+  const db = makeDb();
+  try {
+    const insert = db.prepare(
+      "INSERT INTO media_placements (id, tenant_id, media_asset_id, target_table, target_id, placement_type, display_order) VALUES (?, 'cow150-test', ?, ?, ?, ?, 0)",
+    );
+    insert.run("valid-location-global", "asset-global", "locations", "location-a", "hero");
+    insert.run("valid-location-scoped", "asset-a", "locations", "location-a", "icon");
+    insert.run("valid-building-scoped", "asset-a", "buildings", "building-a", "gallery");
+    assert.throws(
+      () => insert.run("cross-location", "asset-b", "locations", "location-a", "hero"),
+      /media_placement_scope_mismatch/,
+    );
+    assert.throws(
+      () => insert.run("cross-building", "asset-b", "buildings", "building-a", "hero"),
+      /media_placement_scope_mismatch/,
+    );
+    assert.throws(
+      () => insert.run("wrong-kind", "asset-video", "locations", "location-a", "hero"),
+      /media_placement_scope_mismatch/,
+    );
+    assert.throws(
+      () => insert.run("missing-target", "asset-global", "locations", "missing-location", "hero"),
+      /media_placement_scope_mismatch/,
+    );
+    assert.throws(
+      () => db.prepare("UPDATE media_assets SET location_id = 'location-b' WHERE id = 'asset-a'").run(),
+      /media_placement_scope_mismatch/,
+    );
+    assert.throws(
+      () => db.prepare("UPDATE buildings SET location_id = 'location-b' WHERE id = 'building-a'").run(),
+      /building_content_scope_mismatch|media_placement_scope_mismatch/,
+    );
+    assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);
+  } finally { db.close(); }
+});
+
+test("editorial media write-through replaces placements and records media revisions atomically", async () => {
+  const db = makeDb();
+  try {
+    const api = d1(db);
+    const result = await editorialMediaWriteThrough(api, "cow150-test", "locations", "location-a", "location-a", [
+      { mediaAssetId: "asset-a", placementType: "hero", displayOrder: 0, altTextOverride: "Front of lodge", captionOverride: "The lodge in winter" },
+      { mediaAssetId: "asset-global", placementType: "icon", displayOrder: 0 },
+    ]);
+    assert.ok("statements" in result);
+    for (const statement of result.statements) await statement.run();
+    const rows = db.prepare(
+      "SELECT media_asset_id, placement_type, display_order FROM media_placements WHERE target_table='locations' AND target_id='location-a' ORDER BY placement_type",
+    ).all();
+    assert.deepEqual(rows.map((row: any) => ({ ...row })), [
+      { media_asset_id: "asset-a", placement_type: "hero", display_order: 0 },
+      { media_asset_id: "asset-global", placement_type: "icon", display_order: 0 },
+    ]);
+    assert.equal(db.prepare("SELECT COUNT(*) AS n FROM media_revisions WHERE action='set_placement'").get().n, 2);
+    const rejected = await editorialMediaWriteThrough(api, "cow150-test", "locations", "location-a", "location-a", [
+      { mediaAssetId: "asset-b", placementType: "hero", displayOrder: 0 },
+    ]);
+    assert.deepEqual(rejected, { error: "media_asset_property_mismatch", status: 403 });
+    assert.equal(db.prepare("SELECT COUNT(*) AS n FROM media_placements WHERE target_table='locations' AND target_id='location-a'").get().n, 2);
+  } finally { db.close(); }
+});
+
+test("COW-150 location feature drafts require property scope and no entity owner", () => {
+  const valid = createDraftSchema.safeParse({
+    kind: "location_feature",
+    slug: "feature-1",
+    locationId: "location-a",
+    groupName: "Locations",
+    portalName: "Feature 1",
+    payload: { headline: "Creekside", paragraph: "A property-specific story.", displayOrder: 1 },
+  });
+  assert.equal(valid.success, true);
+  assert.equal(createDraftSchema.safeParse({
+    kind: "location_feature",
+    slug: "feature-1",
+    payload: { headline: "Creekside", paragraph: "A property-specific story.", displayOrder: 1 },
+  }).success, false);
+  assert.equal(createDraftSchema.safeParse({
+    kind: "location_feature",
+    slug: "feature-1",
+    locationId: "location-a",
+    entityLink: { locationId: "location-a" },
+    payload: { headline: "Creekside", paragraph: "A property-specific story.", displayOrder: 1 },
+  }).success, false);
+});
+
+test("COW-150 feature content is guest-visible only through its property site-settings section", () => {
+  const db = makeDb();
+  try {
+    db.exec([
+      "INSERT INTO content_items (id, tenant_id, location_id, kind, slug, status) VALUES ('settings-a', 'cow150-test', 'location-a', 'site_settings', 'site-settings', 'published')",
+      "INSERT INTO content_items (id, tenant_id, location_id, kind, slug, status) VALUES ('feature-linked', 'cow150-test', 'location-a', 'location_feature', 'feature-1', 'published'), ('feature-unlinked', 'cow150-test', 'location-a', 'location_feature', 'feature-2', 'published')",
+      "INSERT INTO content_sections (tenant_id, location_id, id, slug, name, settings_content_id, setting_key, settings_kind) VALUES ('cow150-test', 'location-a', 'location-feature', 'location-feature', 'Location Features', 'settings-a', 'enableFeatureSection', 'site_settings')",
+      "INSERT INTO content_section_items (tenant_id, location_id, section_id, content_item_id, content_kind) VALUES ('cow150-test', 'location-a', 'location-feature', 'feature-linked', 'location_feature')",
+    ].join(";"));
+    const visible = db.prepare(
+      "SELECT csi.content_item_id FROM content_sections cs JOIN content_section_items csi ON csi.tenant_id=cs.tenant_id AND csi.location_id=cs.location_id AND csi.section_id=cs.id WHERE cs.tenant_id='cow150-test' AND cs.location_id='location-a' AND cs.settings_content_id='settings-a' AND cs.settings_kind='site_settings'",
+    ).all() as Array<{ content_item_id: string }>;
+    assert.deepEqual(visible.map((row) => row.content_item_id), ["feature-linked"]);
+  } finally { db.close(); }
+});
+
+test("location guest projection keeps each icon attached to its declared feature slot", async () => {
+  const db = makeDb();
+  try {
+    db.exec([
+      "INSERT INTO location_publications (tenant_id, location_id, status, state_source) VALUES ('cow150-test', 'location-a', 'published', 'editor')",
+      "INSERT INTO content_items (id, tenant_id, location_id, kind, slug, status, current_revision_id) VALUES ('settings-a', 'cow150-test', 'location-a', 'site_settings', 'site-settings', 'published', 'settings-rev-1')",
+      "INSERT INTO content_revisions (id, content_item_id, revision, payload_json, published_at) VALUES ('settings-rev-1', 'settings-a', 1, '{\"productionLayout\":\"card\",\"demoLayout\":\"card\",\"enableDemoEngine\":false,\"enableEventDatesQuickSelection\":false,\"enableFeatureSection\":true}', datetime('now'))",
+      "INSERT INTO content_items (id, tenant_id, location_id, kind, slug, status, current_revision_id) VALUES ('feature-a1', 'cow150-test', 'location-a', 'location_feature', 'feature-1', 'published', 'feature-rev-1'), ('feature-a3', 'cow150-test', 'location-a', 'location_feature', 'feature-3', 'published', 'feature-rev-3')",
+      "INSERT INTO content_revisions (id, content_item_id, revision, payload_json, published_at) VALUES ('feature-rev-1', 'feature-a1', 1, '{\"headline\":\"First story\",\"paragraph\":\"First copy\",\"displayOrder\":1}', datetime('now')), ('feature-rev-3', 'feature-a3', 1, '{\"headline\":\"Third story\",\"paragraph\":\"Third copy\",\"displayOrder\":3}', datetime('now'))",
+      "INSERT INTO content_sections (tenant_id, location_id, id, slug, name, settings_content_id, setting_key, settings_kind) VALUES ('cow150-test', 'location-a', 'location-feature', 'location-feature', 'Location Features', 'settings-a', 'enableFeatureSection', 'site_settings')",
+      "INSERT INTO content_section_items (tenant_id, location_id, section_id, content_item_id, content_kind) VALUES ('cow150-test', 'location-a', 'location-feature', 'feature-a1', 'location_feature'), ('cow150-test', 'location-a', 'location-feature', 'feature-a3', 'location_feature')",
+      "INSERT INTO media_placements (id, tenant_id, media_asset_id, target_table, target_id, placement_type, display_order) VALUES ('icon-slot-1', 'cow150-test', 'asset-global', 'locations', 'location-a', 'icon', 0), ('icon-slot-3', 'cow150-test', 'asset-a', 'locations', 'location-a', 'icon', 2), ('hero-location', 'cow150-test', 'asset-global', 'locations', 'location-a', 'hero', 0)",
+    ].join(";"));
+    const response = await locationsOnRequestGet({
+      env: {
+        DB: d1(db),
+        TENANT_ID: "cow150-test",
+        CONTENT_SOURCE_LOCATIONS: "d1",
+        WEBFLOW_LOCATION_ITEM_ID: "location-a",
+      } as never,
+    });
+    assert.equal(response.status, 200);
+    const body = await response.json() as {
+      locations: Record<string, {
+        heroImageUrl: string | null;
+        featureSectionEnabled: boolean;
+        features: Array<{ headline: string; paragraph: string; iconUrl: string | null }>;
+      }>;
+    };
+    const location = body.locations.hotel;
+    assert.equal(location.heroImageUrl, "https://cdn.example/global.jpg");
+    assert.equal(location.featureSectionEnabled, true);
+    assert.deepEqual(location.features, [
+      { iconUrl: "https://cdn.example/global.jpg", headline: "First story", paragraph: "First copy" },
+      { iconUrl: "https://cdn.example/a.jpg", headline: "Third story", paragraph: "Third copy" },
+    ]);
+  } finally {
+    db.close();
+  }
+});
+
+test("building guest projection exposes the canonical hero, ordered gallery and icon placements", async () => {
+  const db = makeDb();
+  try {
+    db.exec([
+      "UPDATE buildings SET slug='the-lodge', status='published' WHERE id='building-a'",
+      "INSERT INTO media_placements (id, tenant_id, media_asset_id, target_table, target_id, placement_type, display_order) VALUES ('building-hero', 'cow150-test', 'asset-global', 'buildings', 'building-a', 'hero', 0), ('building-gallery-1', 'cow150-test', 'asset-a', 'buildings', 'building-a', 'gallery', 0), ('building-gallery-2', 'cow150-test', 'asset-global', 'buildings', 'building-a', 'gallery', 1), ('building-icon', 'cow150-test', 'asset-global', 'buildings', 'building-a', 'icon', 0)",
+    ].join(";"));
+    const response = await buildingsOnRequestGet({
+      env: {
+        DB: d1(db),
+        TENANT_ID: "cow150-test",
+        CONTENT_SOURCE_BUILDINGS: "d1",
+      } as never,
+    });
+    assert.equal(response.status, 200);
+    const body = await response.json() as {
+      buildings: Record<string, {
+        heroImageUrl: string | null;
+        galleryImages: string[];
+        iconUrl: string | null;
+      }>;
+      buildingGroups: Record<string, Array<{
+        heroImageUrl: string | null;
+        galleryImages: string[];
+        iconUrl: string | null;
+      }>>;
+    };
+    assert.deepEqual(body.buildings.lodge, {
+      id: "building-a",
+      groupKey: "lodge",
+      name: "Building A",
+      slug: "the-lodge",
+      subheading: null,
+      shortDescription: null,
+      featureBenefits: null,
+      heroImageUrl: "https://cdn.example/global.jpg",
+      galleryImages: ["https://cdn.example/a.jpg", "https://cdn.example/global.jpg"],
+      iconUrl: "https://cdn.example/global.jpg",
+      policy: [],
+    });
+    assert.deepEqual(body.buildingGroups.lodge, [body.buildings.lodge]);
+  } finally {
+    db.close();
+  }
+});

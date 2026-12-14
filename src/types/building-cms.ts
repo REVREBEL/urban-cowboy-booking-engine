@@ -16,6 +16,10 @@ export interface BuildingCms {
   subheading: string | null;
   shortDescription: string | null;
   featureBenefits: string | null;
+  /** Additive image fields; URLs resolve from canonical media placements in D1 mode. */
+  heroImageUrl?: string | null;
+  galleryImages?: string[];
+  iconUrl?: string | null;
   policy: BuildingPolicyCms[];
 }
 

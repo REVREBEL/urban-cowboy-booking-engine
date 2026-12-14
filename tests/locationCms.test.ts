@@ -29,6 +29,7 @@ test("normalizes footer content from the published Locations CMS item", () => {
     enableEventDatesQuickSelection: false,
     featureSectionEnabled: false,
     features: [],
+    heroImageUrl: null,
     city: "Big Indian",
     state: "NY",
     privacyPolicyUrl: "https://example.com/privacy",

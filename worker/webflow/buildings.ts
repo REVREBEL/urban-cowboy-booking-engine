@@ -75,6 +75,21 @@ const text = (value: unknown): string =>
   typeof value === "string" ? value.trim() : "";
 
 const referenceIds = (value: unknown): string[] => (Array.isArray(value) ? value.map(text).filter(Boolean) : []);
+const imageUrl = (value: unknown): string | null => {
+  const candidate = typeof value === "string"
+    ? value.trim()
+    : value && typeof value === "object"
+      ? text((value as { url?: unknown }).url)
+      : "";
+  if (!candidate) return null;
+  try {
+    const parsed = new URL(candidate);
+    return parsed.protocol === "https:" || parsed.protocol === "http:" ? candidate : null;
+  } catch { return null; }
+};
+const imageUrls = (value: unknown): string[] => Array.isArray(value)
+  ? value.map(imageUrl).filter((url): url is string => Boolean(url))
+  : [];
 
 async function webflowGet<T>(env: Env, path: string): Promise<T> {
   const controller = new AbortController();
@@ -138,6 +153,9 @@ export function normalizeBuildingItem(
     subheading: text(fields.subheadline) || null,
     shortDescription: shortDescription || fallbackDescription || null,
     featureBenefits: featureBenefits || null,
+    heroImageUrl: imageUrl(fields["exterior-building-image"]),
+    galleryImages: imageUrls(fields["multi-image"]),
+    iconUrl: imageUrl(fields["svg-icon"]),
     policy: referenceIds(fields["policy-2"])
       .map((policyId) => policiesById.get(policyId))
       .filter((policy): policy is BuildingPolicyCms => Boolean(policy)),
@@ -341,6 +359,34 @@ async function buildingsD1Handler({
       }
     }
 
+    const mediaResult = await db.prepare(
+      `SELECT p.target_id, p.placement_type, p.display_order,
+              COALESCE(v.squarespace_url, a.squarespace_url) AS source_url
+         FROM media_placements p
+         JOIN media_assets a
+           ON a.id = p.media_asset_id AND a.tenant_id = p.tenant_id AND a.kind = 'image'
+         LEFT JOIN media_assets_metadata md
+           ON md.media_asset_id = a.id AND md.tenant_id = a.tenant_id
+         LEFT JOIN media_versions v
+           ON v.id = md.current_version_id AND v.media_asset_id = a.id
+        WHERE p.tenant_id = ?1 AND p.target_table = 'buildings'
+          AND p.placement_type IN ('hero', 'gallery', 'icon')
+          AND COALESCE(md.status, 'active') = 'active'
+        ORDER BY p.target_id, p.placement_type, p.display_order, p.id`,
+    ).bind(tenantId).all();
+    const mediaByBuilding = new Map<string, { heroImageUrl: string | null; galleryImages: string[]; iconUrl: string | null }>();
+    for (const row of mediaResult.results ?? []) {
+      const value = row as { target_id?: unknown; placement_type?: unknown; source_url?: unknown };
+      if (typeof value.target_id !== "string") continue;
+      const url = imageUrl(value.source_url);
+      if (!url) continue;
+      const media = mediaByBuilding.get(value.target_id) ?? { heroImageUrl: null, galleryImages: [], iconUrl: null };
+      if (value.placement_type === "hero" && !media.heroImageUrl) media.heroImageUrl = url;
+      else if (value.placement_type === "gallery") media.galleryImages.push(url);
+      else if (value.placement_type === "icon" && !media.iconUrl) media.iconUrl = url;
+      mediaByBuilding.set(value.target_id, media);
+    }
+
     const policiesResult = await db.prepare(
       `SELECT rt.building_id AS building_id, p.id AS policy_id, p.name, p.slug_name
          FROM room_types rt
@@ -404,6 +450,7 @@ async function buildingsD1Handler({
           subheading: text(building.subheadline) || null,
           shortDescription: text(building.short_description) || fallbackDescription || null,
           featureBenefits: featureBenefits || null,
+          ...(mediaByBuilding.get(building.id) ?? {}),
           policy: policiesByBuilding.get(building.id) ?? [],
         });
       }

@@ -10,7 +10,7 @@ export const EDITOR_KINDS = [
   // COW-150: versioned property profile and building editorial documents;
   // published payloads materialize the structured `locations` / `buildings`
   // columns (and publication state) via write-through.
-  "location_profile", "building_content",
+  "location_profile", "building_content", "location_feature",
 ] as const;
 export type EditorKind = (typeof EDITOR_KINDS)[number];
 
@@ -72,6 +72,35 @@ export type RoomAmenitiesPayload = z.infer<typeof roomAmenitiesPayloadSchema>;
 
 export const LOCATION_PROFILE_KIND = "location_profile" as const;
 export const BUILDING_CONTENT_KIND = "building_content" as const;
+export const LOCATION_FEATURE_KIND = "location_feature" as const;
+
+/** A property-specific feature story; membership in the enabled site-settings section is a separate link. */
+export const locationFeaturePayloadSchema = z.object({
+  headline: z.string().trim().max(200),
+  paragraph: z.string().trim().max(2000),
+  displayOrder: z.number().int().min(1).max(3),
+});
+export type LocationFeaturePayload = z.infer<typeof locationFeaturePayloadSchema>;
+
+/** Stable media identity plus a typed editorial placement. Source URLs and
+ * aliases remain registry facts and are never copied into the content payload. */
+export const editorialMediaPlacementSchema = z.object({
+  mediaAssetId: z.string().trim().min(1).max(200),
+  placementType: z.enum(["hero", "gallery", "icon"]),
+  displayOrder: z.number().int().min(0).max(10_000),
+  altTextOverride: z.string().trim().max(500).nullable().optional(),
+  captionOverride: z.string().trim().max(1000).nullable().optional(),
+  descriptionOverride: z.string().trim().max(4000).nullable().optional(),
+});
+export type EditorialMediaPlacement = z.infer<typeof editorialMediaPlacementSchema>;
+
+const editorialMediaPlacements = z.array(editorialMediaPlacementSchema).max(100).refine(
+  (items) => new Set(items.map((item) => `${item.placementType}:${item.mediaAssetId}`)).size === items.length,
+  "a media asset can only be placed once per role",
+).refine(
+  (items) => new Set(items.map((item) => `${item.placementType}:${item.displayOrder}`)).size === items.length,
+  "media display order must be unique within each role",
+);
 
 /** Public business contact is not guest PII (source-system-audit §4); it is
  * exposed only through the property's published state. Text fields are trimmed
@@ -115,6 +144,13 @@ export const locationProfilePayloadSchema = z.object({
   shortDescription: profileText(4000),
   longDescription: profileText(20000),
   locationDetails: profileText(20000),
+  // Omitted by legacy revisions; when present this is the complete hero/icon set.
+  mediaPlacements: editorialMediaPlacements.optional().refine(
+    (items) => !items || (items.filter((item) => item.placementType === "hero").length <= 1
+      && items.filter((item) => item.placementType === "icon").length <= 3
+      && items.every((item) => item.placementType !== "gallery")),
+    "location media supports one hero and up to three ordered icons",
+  ),
 });
 export type LocationProfilePayload = z.infer<typeof locationProfilePayloadSchema>;
 
@@ -132,6 +168,12 @@ export const buildingContentPayloadSchema = z.object({
   // unchanged" at publish (COALESCE), distinct from an explicit 0.
   sortOrder: z.number().int().min(0).max(10_000).optional(),
   status: z.enum(["draft", "published", "archived"]).default("draft"),
+  // Omitted by legacy revisions; when present this is the complete hero/gallery/icon set.
+  mediaPlacements: editorialMediaPlacements.optional().refine(
+    (items) => !items || (items.filter((item) => item.placementType === "hero").length <= 1
+      && items.filter((item) => item.placementType === "icon").length <= 1),
+    "building media supports one hero, one icon and an ordered gallery",
+  ),
 });
 export type BuildingContentPayload = z.infer<typeof buildingContentPayloadSchema>;
 
@@ -217,7 +259,18 @@ export const createDraftSchema = z.object({
   portalName: z.string().trim().min(1).max(200).nullable().optional(),
   payload: draftPayloadSchema,
   // Every draft must declare its concrete owning entity; no ownerless drafts.
-  entityLink: editorialEntityLinkSchema,
+  entityLink: editorialEntityLinkSchema.optional(),
+}).superRefine((input, ctx) => {
+  if (input.kind === LOCATION_FEATURE_KIND) {
+    if (input.entityLink) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["entityLink"], message: "location_feature uses the property scope and section link, not an editorial entity owner" });
+    }
+    if (!input.locationId) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["locationId"], message: "location_feature requires a property scope" });
+    }
+  } else if (!input.entityLink) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["entityLink"], message: "an editorial entity owner is required" });
+  }
 });
 export type CreateDraftInput = z.infer<typeof createDraftSchema>;
 

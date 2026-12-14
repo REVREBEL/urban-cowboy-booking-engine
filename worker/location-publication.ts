@@ -23,6 +23,7 @@ import {
   saveSnapshot,
 } from "./published-snapshots.ts";
 import { observedGuardBinds, observedGuardClause, type ObservedGuardParams } from "./editor-cas.ts";
+import { editorialMediaWriteThrough } from "./editorial-media.ts";
 
 export type WriteThroughResult =
   | { statements: D1PreparedStatement[] }
@@ -126,6 +127,14 @@ export async function locationWriteThrough(
       ...(guard ? observedGuardBinds(guard) : []),
     ),
   );
+
+  if (value.mediaPlacements !== undefined) {
+    const media = await editorialMediaWriteThrough(
+      db, tenantId, "locations", slug, slug, value.mediaPlacements, guard,
+    );
+    if ("error" in media) return fail(media.error, media.status);
+    statements.push(...media.statements);
+  }
 
   // Upsert the location publication sidecar: status='published', state_source='editor'.
   statements.push(

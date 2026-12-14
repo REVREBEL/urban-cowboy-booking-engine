@@ -109,8 +109,6 @@ test("all 30 blueprint slugs declare exact capabilities without fallback", () =>
     "add-ons",
     "upgrades",
     "analytics",
-    "locations",
-    "buildings",
     "outlets",
     "menu-builder",
     "local-insights",
@@ -129,13 +127,25 @@ test("all 30 blueprint slugs declare exact capabilities without fallback", () =>
 
 test("delivered routes map to active panels with scoped category filters", () => {
   const deliveredPages = BLUEPRINT_PAGES.filter((p) => p.isDelivered);
-  assert.equal(deliveredPages.length, 15);
+  assert.equal(deliveredPages.length, 17);
 
   // Exact route-to-panel mapping dictionary for all 15 delivered pages
   const EXPECTED_DELIVERED_MAPPINGS: Record<
     string,
     { name: string; deliveredRouteId: string; repoRoute: string; expectedCapability: string }
   > = {
+    locations: {
+      name: "Locations",
+      deliveredRouteId: "locations",
+      repoRoute: "/locations",
+      expectedCapability: "edit",
+    },
+    buildings: {
+      name: "Buildings",
+      deliveredRouteId: "buildings",
+      repoRoute: "/buildings",
+      expectedCapability: "edit",
+    },
     highlights: {
       name: "Highlights",
       deliveredRouteId: "amenities",
@@ -240,7 +250,7 @@ test("delivered routes map to active panels with scoped category filters", () =>
   assert.equal(
     Object.keys(EXPECTED_DELIVERED_MAPPINGS).length,
     deliveredPages.length,
-    "EXPECTED_DELIVERED_MAPPINGS must have exactly 15 pages",
+    "EXPECTED_DELIVERED_MAPPINGS must cover every delivered page",
   );
 
   // Highlights maps to amenities panel with distinct category scope

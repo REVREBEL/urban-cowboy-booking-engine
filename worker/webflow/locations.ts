@@ -208,6 +208,7 @@ export function normalizeLocationItem(
     enableEventDatesQuickSelection: fields["enable-event-dates-quick-selection"] === true,
     featureSectionEnabled: fields["enable-feature-section"] === true,
     features,
+    heroImageUrl: imageUrl(fields["hero-image"]),
     city: text(fields.city) || null,
     state: text(fields.state) || null,
     privacyPolicyUrl: safeUrl(fields["privacy-policy"]),
@@ -375,6 +376,7 @@ const publishedLocationRowSchema = z.object({
 
 const iconPlacementRowSchema = z.object({
   target_id: z.string().min(1),
+  display_order: z.number().int().nonnegative(),
   source_url: z.string().nullable(),
 });
 
@@ -413,8 +415,34 @@ async function locationsD1Handler({
       return null;
     }
 
-    // Feature-icon placements (ordered); source URLs preserved verbatim.
+    // Feature-icon placements retain their explicit 0-based order so a
+    // missing middle story never shifts a later icon into the wrong slot.
     const placementsResult = await db.prepare(
+      `SELECT p.target_id, p.display_order,
+              COALESCE(v.squarespace_url, a.squarespace_url) AS source_url
+         FROM media_placements p
+         JOIN media_assets a
+           ON a.id = p.media_asset_id AND a.tenant_id = p.tenant_id AND a.kind = 'image'
+         LEFT JOIN media_assets_metadata md
+           ON md.media_asset_id = a.id AND md.tenant_id = a.tenant_id
+         LEFT JOIN media_versions v
+           ON v.id = md.current_version_id AND v.media_asset_id = a.id
+        WHERE p.tenant_id = ?1 AND p.target_table = 'locations' AND p.placement_type = 'icon'
+          AND COALESCE(md.status, 'active') = 'active'
+        ORDER BY p.target_id, p.display_order`,
+    ).bind(tenantId).all();
+    const iconsByLocation = new Map<string, Map<number, string>>();
+    for (const row of placementsResult.results ?? []) {
+      const parsed = iconPlacementRowSchema.safeParse(row);
+      if (!parsed.success) continue;
+      const url = safeUrl(parsed.data.source_url);
+      if (!url) continue;
+      const byPosition = iconsByLocation.get(parsed.data.target_id) ?? new Map<number, string>();
+      byPosition.set(parsed.data.display_order + 1, url);
+      iconsByLocation.set(parsed.data.target_id, byPosition);
+    }
+
+    const heroResult = await db.prepare(
       `SELECT p.target_id,
               COALESCE(v.squarespace_url, a.squarespace_url) AS source_url
          FROM media_placements p
@@ -422,17 +450,19 @@ async function locationsD1Handler({
            ON a.id = p.media_asset_id AND a.tenant_id = p.tenant_id AND a.kind = 'image'
          LEFT JOIN media_assets_metadata md
            ON md.media_asset_id = a.id AND md.tenant_id = a.tenant_id
-         LEFT JOIN media_versions v ON v.id = md.current_version_id
-        WHERE p.tenant_id = ?1 AND p.target_table = 'locations' AND p.placement_type = 'icon'
+         LEFT JOIN media_versions v
+           ON v.id = md.current_version_id AND v.media_asset_id = a.id
+        WHERE p.tenant_id = ?1 AND p.target_table = 'locations'
+          AND p.placement_type = 'hero' AND COALESCE(md.status, 'active') = 'active'
         ORDER BY p.target_id, p.display_order`,
     ).bind(tenantId).all();
-    const iconsByLocation = new Map<string, (string | null)[]>();
-    for (const row of placementsResult.results ?? []) {
-      const parsed = iconPlacementRowSchema.safeParse(row);
-      if (!parsed.success) continue;
-      const list = iconsByLocation.get(parsed.data.target_id) ?? [];
-      list.push(safeUrl(parsed.data.source_url));
-      iconsByLocation.set(parsed.data.target_id, list);
+    const heroByLocation = new Map<string, string>();
+    for (const row of heroResult.results ?? []) {
+      const targetId = (row as { target_id?: unknown }).target_id;
+      const sourceUrl = safeUrl((row as { source_url?: unknown }).source_url);
+      if (typeof targetId === "string" && sourceUrl && !heroByLocation.has(targetId)) {
+        heroByLocation.set(targetId, sourceUrl);
+      }
     }
 
     const bindings = propertiesForEnv(env);
@@ -532,16 +562,17 @@ async function locationsD1Handler({
         // Feature copy is additive; icon-only slots below still apply.
       }
 
-      const iconUrls = iconsByLocation.get(loc.id) ?? [];
-      for (let index = 0; index < Math.min(3, iconUrls.length); index += 1) {
-        const position = index + 1;
+      const iconUrls = iconsByLocation.get(loc.id) ?? new Map<number, string>();
+      for (let position = 1; position <= 3; position += 1) {
+        const iconUrl = iconUrls.get(position);
+        if (!iconUrl) continue;
         const existing = featuresByPosition.get(position);
         if (existing) {
-          existing.iconUrl = iconUrls[index];
-        } else if (iconUrls[index]) {
+          existing.iconUrl = iconUrl;
+        } else {
           // Icon-only slot: parity with the Webflow featureStory (an icon alone
           // yields a feature entry with empty copy fields).
-          featuresByPosition.set(position, { iconUrl: iconUrls[index], headline: "", paragraph: "" });
+          featuresByPosition.set(position, { iconUrl, headline: "", paragraph: "" });
         }
       }
 
@@ -558,6 +589,7 @@ async function locationsD1Handler({
         enableEventDatesQuickSelection: settings.enableEventDatesQuickSelection,
         featureSectionEnabled: settings.enableFeatureSection,
         features,
+        heroImageUrl: heroByLocation.get(loc.id) ?? null,
         city: text(loc.city) || null,
         state: text(loc.state) || null,
         privacyPolicyUrl: safeUrl(loc.privacy_policy),

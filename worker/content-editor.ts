@@ -17,6 +17,8 @@ import {
   ROOM_GALLERY_KIND,
   LOCATION_PROFILE_KIND,
   BUILDING_CONTENT_KIND,
+  LOCATION_FEATURE_KIND,
+  locationFeaturePayloadSchema,
   locationProfilePayloadSchema,
   amenityContentPayloadSchema,
   archiveSchema,
@@ -89,6 +91,9 @@ function typedPayloadError(kind: string, payload: unknown): string | null {
     if (kind === BUILDING_CONTENT_KIND) {
       return buildingContentPayloadSchema.safeParse(payload).success ? null : "invalid_building_content";
     }
+    if (kind === LOCATION_FEATURE_KIND) {
+      return locationFeaturePayloadSchema.safeParse(payload).success ? null : "invalid_location_feature";
+    }
     return null;
   } catch {
     return "invalid_payload";
@@ -108,7 +113,9 @@ function writeThroughFor(
       ? locationWriteThrough(db, tenantId, targetId, payloadJson, guard)
       : kind === BUILDING_CONTENT_KIND
         ? buildingWriteThrough(db, tenantId, targetId, payloadJson, guard)
-        : amenityWriteThrough(db, tenantId, kind, targetId, payloadJson, guard);
+        : kind === LOCATION_FEATURE_KIND
+          ? { statements: [] }
+          : amenityWriteThrough(db, tenantId, kind, targetId, payloadJson, guard);
 }
 
 /** Resolve the canonical write-through target id from the entity link, falling
@@ -266,7 +273,7 @@ async function scopedAdmin(ctx: EditorCtx, authorize: Authorize): Promise<Princi
  * per-property grant check. */
 function denyRestrictedKind(principal: Principal, kind: string): Response | null {
   if (principal.authorizedProperties === "all") return null;
-  if (kind === LOCATION_PROFILE_KIND || kind === BUILDING_CONTENT_KIND) return null;
+  if (kind === LOCATION_PROFILE_KIND || kind === BUILDING_CONTENT_KIND || kind === LOCATION_FEATURE_KIND) return null;
   return json({ error: "forbidden" }, 403);
 }
 
@@ -404,7 +411,7 @@ export async function listEditorItems(
   // authorization covers; denyRestrictedKind is applied to create and
   // per-item handlers, so the list must apply the same boundary.
   if ((principal as Principal).authorizedProperties !== "all") {
-    query += " AND ci.kind IN ('location_profile','building_content')";
+    query += " AND ci.kind IN ('location_profile','building_content','location_feature')";
   }
   query += " ORDER BY ci.group_name COLLATE NOCASE, ci.portal_name COLLATE NOCASE, ci.updated_at DESC, ci.id";
   const result = await db.prepare(query).bind(...params).all();
@@ -523,6 +530,12 @@ export async function createEditorDraft(
   // locationId that disagrees with the owner is rejected — a draft can never
   // be listed under one property while writing through to another.
   let derivedLocationId: string | null = null;
+  if (input.kind === LOCATION_FEATURE_KIND) {
+    if (!input.locationId || await verifyLocationAuthorized(principal as Principal, input.locationId, db)) {
+      return json({ error: "forbidden" }, 403);
+    }
+    derivedLocationId = input.locationId;
+  }
   if (input.entityLink) {
     const ownerError = await assertOwnerInTenant(db, (principal as Principal).tenantId, input.entityLink);
     if (ownerError) return json({ error: ownerError }, 400);

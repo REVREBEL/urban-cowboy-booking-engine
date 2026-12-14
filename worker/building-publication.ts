@@ -25,6 +25,7 @@ import {
   saveSnapshot,
 } from "./published-snapshots.ts";
 import { observedGuardBinds, observedGuardClause, type ObservedGuardParams } from "./editor-cas.ts";
+import { editorialMediaWriteThrough } from "./editorial-media.ts";
 
 export type WriteThroughResult =
   | { statements: D1PreparedStatement[] }
@@ -101,6 +102,18 @@ export async function buildingWriteThrough(
       ...(guard ? observedGuardBinds(guard) : []),
     ),
   );
+
+  if (value.mediaPlacements !== undefined) {
+    const building = await db.prepare(
+      "SELECT location_id FROM buildings WHERE id = ?1 AND tenant_id = ?2",
+    ).bind(slug, tenantId).first() as { location_id: string | null } | null;
+    if (!building?.location_id) return fail("building_property_required", 409);
+    const media = await editorialMediaWriteThrough(
+      db, tenantId, "buildings", slug, building.location_id, value.mediaPlacements, guard,
+    );
+    if ("error" in media) return fail(media.error, media.status);
+    statements.push(...media.statements);
+  }
 
   return { statements };
 }
