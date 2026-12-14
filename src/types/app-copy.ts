@@ -80,3 +80,29 @@ export function validateAppCopyText(groupName: string, text: string): string | n
   }
   return null;
 }
+
+export interface FeatureSectionStory {
+  title: string;
+  text: string;
+  icon: string | null;
+}
+
+/**
+ * Build the three arrival stories from effective guest copy, preserving slot
+ * alignment (headline_i / paragraph_i / icon_i). Slots whose headline and
+ * paragraph are both blank are dropped, mirroring the legacy feature filter.
+ * Returns [] when no Feature Section copy is available so callers can fall
+ * back to legacy CMS features or bundled defaults.
+ */
+export function featureSectionStories(items: readonly GuestAppCopyItem[]): FeatureSectionStory[] {
+  if (!items.length) return [];
+  const byKey = new Map(items.map((item) => [item.copyKey, item]));
+  const stories: FeatureSectionStory[] = [];
+  for (const slot of FEATURE_SECTION_SLOTS) {
+    const title = byKey.get(slot.headline)?.text?.trim() ?? "";
+    const text = byKey.get(slot.paragraph)?.text?.trim() ?? "";
+    if (!title && !text) continue;
+    stories.push({ title, text, icon: byKey.get(slot.icon)?.iconPath ?? null });
+  }
+  return stories;
+}

@@ -28,7 +28,7 @@ import type {
   RoomTypeCmsReviewMap,
   RoomTypeCmsGalleryMap,
 } from "../types/room-type-cms";
-import type { BookingLocationCmsMap } from "../types/location-cms";
+import { locationIdForProperty, type BookingLocationCmsMap } from "../types/location-cms";
 import type { BuildingCmsGroups, BuildingCmsMap } from "../types/building-cms";
 import type {
   RoomTypeCmsAmenityMap,
@@ -136,6 +136,17 @@ const loadLocations = (): Promise<BookingLocationCmsMap> => {
   return locationsPromise;
 };
 
+/**
+ * Resolve the selected Mews property key to its D1 location id via the cached
+ * locations payload, so property-scoped Wordsmith overrides can be requested.
+ * Undefined when the property is unknown or locations are unavailable.
+ */
+export async function d1LocationIdForProperty(propertyKey: string | null | undefined): Promise<string | undefined> {
+  if (!propertyKey) return undefined;
+  const locations = await loadLocations();
+  return locationIdForProperty(locations, propertyKey);
+}
+
 const post = <T>(path: string, body: unknown, meta: Omit<Meta, "request">) =>
   call<T>(
     path,
@@ -192,14 +203,14 @@ export const api = {
       },
     ),
 
-  policyLanguage: () =>
-    contentCall<{ language: Partial<PolicyLanguage> }>("policy-language", {
+  policyLanguage: (locationId?: string) =>
+    contentCall<{ language: Partial<PolicyLanguage> }>(locationId ? `policy-language?location=${encodeURIComponent(locationId)}` : "policy-language", {
       label: "Policy wording CMS",
       why: "Loads published policy copy from Webflow Content Settings for rates and payment milestones.",
     }).then((response) => response.language).catch((): Partial<PolicyLanguage> => ({})),
 
-  appCopy: () =>
-    contentCall<{ items: GuestAppCopyItem[] }>("app-copy", {
+  appCopy: (locationId?: string) =>
+    contentCall<{ items: GuestAppCopyItem[] }>(locationId ? `app-copy?location=${encodeURIComponent(locationId)}` : "app-copy", {
       label: "Wordsmith system copy",
       why: "Loads the effective system, tenant and property copy for Wordsmith-managed labels and Feature Section content.",
     }).then((response) => response.items).catch((): GuestAppCopyItem[] => []),

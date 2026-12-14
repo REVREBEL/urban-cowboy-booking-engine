@@ -12,6 +12,8 @@ import {
   type AppCopyAuthorize,
 } from "../worker/app-copy.ts";
 import { policyLanguageRead } from "../worker/content-adapters.ts";
+import { featureSectionStories } from "../src/types/app-copy.ts";
+import { locationIdForProperty } from "../src/types/location-cms.ts";
 
 const root = new URL("../", import.meta.url);
 const read = (path: string) => readFileSync(new URL(path, root), "utf8");
@@ -146,7 +148,12 @@ test("property override wins over tenant override, then system default; clearing
     policy = list.definitions.find((entry: any) => entry.copyKey === POLICY_KEY);
     assert.equal(policy.effectiveText, "Full refund");
     assert.equal(policy.source, "system");
-    assert.equal(db.prepare("SELECT COUNT(*) AS n FROM app_copy").get().n, 0);
+    // The parent row is a stable identity and is never deleted by clearing:
+    // it remains with NULL values so location/editorial references stay valid.
+    const parent = db.prepare("SELECT custom_text, icon_id FROM app_copy WHERE copy_key=?").get(POLICY_KEY) as any;
+    assert.ok(parent);
+    assert.equal(parent.custom_text, null);
+    assert.equal(parent.icon_id, null);
   } finally { db.close(); }
 });
 
@@ -278,5 +285,163 @@ test("database boundary rejects unknown definitions, cross-tenant scope and unty
     assert.throws(() => db.prepare(
       "INSERT INTO app_copy(id,tenant_id,copy_key,is_global,value_type,icon_id) VALUES('mixed',?,?,0,'text','icon-global')",
     ).run(TENANT, POLICY_KEY), /app_copy_value_type_mismatch|UNIQUE constraint failed/);
+  } finally { db.close(); }
+});
+
+test("blank property text inherits the nonblank tenant override in endpoint and view", async () => {
+  const db = makeDb();
+  try {
+    await saveAppCopyOverride(ctx(db, { scope: "tenant", text: "Tenant refund" }), POLICY_KEY, admin);
+    const saved = await saveAppCopyOverride(ctx(db, { scope: "property", locationId: CATS, text: "   " }), POLICY_KEY, admin);
+    assert.equal(saved.status, 200);
+    const list = await bodyOf(await listAppCopy(ctx(db, undefined, `https://example.test/api/admin/app-copy?location=${CATS}`), admin));
+    const policy = list.definitions.find((entry: any) => entry.copyKey === POLICY_KEY);
+    assert.equal(policy.effectiveText, "Tenant refund");
+    assert.equal(policy.source, "tenant");
+    // The blank override is still stored distinctly for administrators.
+    assert.equal(policy.propertyOverride.text, "   ");
+    const overrides = await loadPolicyLanguageOverrides(d1(db), TENANT, CATS);
+    assert.equal(overrides.refundableLanguage, "Tenant refund");
+    const view = db.prepare(
+      "SELECT effective_text, source FROM effective_app_copy_locations WHERE tenant_id=? AND location_id=? AND copy_key=?",
+    ).get(TENANT, CATS, POLICY_KEY) as any;
+    assert.equal(view.effective_text, "Tenant refund");
+    assert.equal(view.source, "tenant");
+  } finally { db.close(); }
+});
+
+test("clearing tenant override preserves the parent referenced by editorial links", async () => {
+  const db = makeDb();
+  try {
+    await saveAppCopyOverride(ctx(db, { scope: "tenant", text: "Linked tenant copy" }), POLICY_KEY, admin);
+    const parent = db.prepare("SELECT id FROM app_copy WHERE copy_key=?").get(POLICY_KEY) as any;
+    db.prepare(
+      "INSERT INTO content_items (id, tenant_id, location_id, kind, slug, status) VALUES ('ci-link', ?, ?, 'policy', 'policy-language', 'draft')",
+    ).run(TENANT, CATS);
+    db.prepare(
+      "INSERT INTO editorial_entity_links (tenant_id, content_item_id, kind, copy_id) VALUES (?, 'ci-link', 'policy', ?)",
+    ).run(TENANT, parent.id);
+    // A property override exists too; clearing tenant must not strand it.
+    await saveAppCopyOverride(ctx(db, { scope: "property", locationId: CATS, text: "Cats copy" }), POLICY_KEY, admin);
+    const cleared = await saveAppCopyOverride(ctx(db, { scope: "tenant", inherit: true }), POLICY_KEY, admin);
+    assert.equal(cleared.status, 200);
+    assert.ok(db.prepare("SELECT id FROM app_copy WHERE id=?").get(parent.id));
+    assert.equal(db.prepare("SELECT copy_id FROM editorial_entity_links WHERE content_item_id='ci-link'").get().copy_id, parent.id);
+    assert.equal(db.prepare("SELECT custom_text FROM app_copy_locations WHERE location_id=?").get(CATS).custom_text, "Cats copy");
+    assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);
+  } finally { db.close(); }
+});
+
+test("guest consumers resolve property scope and build Feature Section stories", () => {
+  const locations = { hotel: { id: "loc-hotel" }, creole: { id: "loc-creole" } } as any;
+  assert.equal(locationIdForProperty(locations, "hotel"), "loc-hotel");
+  assert.equal(locationIdForProperty(locations, "missing"), undefined);
+  assert.equal(locationIdForProperty(locations, null), undefined);
+  assert.equal(locationIdForProperty(locations, undefined), undefined);
+
+  const item = (copyKey: string, text: string | null, iconPath: string | null = null) => ({
+    copyKey, groupName: "Feature Section", portalName: copyKey, valueType: text === null && iconPath ? "icon" as const : "text" as const, text, iconPath,
+  });
+  const stories = featureSectionStories([
+    item("feature_section.icon_2", null, "/assets/icons/icons-simple/estonian_sauna.svg"),
+    item("feature_section.headline_1", " Headline One "),
+    item("feature_section.paragraph_1", "Paragraph one"),
+    item("feature_section.icon_1", null, "/api/icons/icon-1.svg?location=loc-hotel"),
+    item("feature_section.headline_2", ""),
+    item("feature_section.paragraph_2", "  "),
+    item("feature_section.headline_3", "Headline Three"),
+    item("feature_section.paragraph_3", "Paragraph three"),
+    item("feature_section.icon_3", null, "/assets/icons/icons-simple/campfire.svg"),
+  ]);
+  assert.deepEqual(stories, [
+    { title: "Headline One", text: "Paragraph one", icon: "/api/icons/icon-1.svg?location=loc-hotel" },
+    { title: "Headline Three", text: "Paragraph three", icon: "/assets/icons/icons-simple/campfire.svg" },
+  ]);
+  assert.deepEqual(featureSectionStories([]), []);
+});
+
+test("actual guest screens request property-scoped copy and refetch on property change", () => {
+  for (const file of ["steps/Rates.tsx", "journey/PhotoRateStep.tsx"]) {
+    const source = read(`src/${file}`);
+    assert.match(source, /d1LocationIdForProperty\(policyProperty\)/, file);
+    assert.match(source, /api\.policyLanguage\(locationId\)/, file);
+    assert.match(source, /\}, \[policyProperty\]\);/, file);
+  }
+  const arrival = read("src/journey/PhotoArrival.tsx");
+  assert.match(arrival, /api\.appCopy\(locationContent\.id\)/);
+  assert.match(arrival, /featureSectionStories\(/);
+  assert.match(arrival, /enableFeatureSection/);
+  const apiSource = read("src/lib/api.ts");
+  assert.match(apiSource, /policyLanguage: \(locationId\?: string\)/);
+  assert.match(apiSource, /appCopy: \(locationId\?: string\)/);
+});
+
+function makeLegacyDb() {
+  const db = new DatabaseSync(":memory:");
+  db.exec("PRAGMA foreign_keys = ON");
+  const manifest = JSON.parse(read("migrations/manifest.json")) as { migrations: { file: string }[] };
+  for (const entry of manifest.migrations) {
+    if (!entry.file.includes("wordsmith")) db.exec(read(`migrations/${entry.file}`));
+  }
+  db.exec(`
+    INSERT INTO tenants (id, slug, name) VALUES ('${TENANT}','urban-cowboy','Urban Cowboy');
+    INSERT INTO locations (id, tenant_id, slug, name) VALUES ('${CATS}','${TENANT}','catskills','Catskills');
+    INSERT INTO icons (id, tenant_id, name, slug, category, svg_content, svg_hash, normalized_svg_hash, is_global, status)
+      VALUES ('icon-global','${TENANT}','Global Icon','global-icon','general','<svg/>','hash-global','norm-global',1,'active');
+    INSERT INTO app_copy (id, tenant_id, copy_key, portal_name, custom_text)
+      VALUES ('legacy-text','${TENANT}','${POLICY_KEY}','Refundable Language','Legacy tenant refund');
+    INSERT INTO app_copy (id, tenant_id, copy_key, portal_name, icon_id)
+      VALUES ('legacy-icon','${TENANT}','${FEATURE_ICON_KEY}','Feature Icon 1','icon-global');
+    INSERT INTO content_items (id, tenant_id, location_id, kind, slug, status)
+      VALUES ('ci-legacy','${TENANT}','${CATS}','policy','policy-language','published');
+    INSERT INTO editorial_entity_links (tenant_id, content_item_id, kind, copy_id)
+      VALUES ('${TENANT}','ci-legacy','policy','legacy-text');
+  `);
+  return db;
+}
+
+test("populated legacy copy, editorial links and icon links survive forward and rollback", () => {
+  const db = makeLegacyDb();
+  try {
+    const linksBefore = db.prepare(
+      "SELECT target_table, target_id, icon_id FROM icon_links WHERE tenant_id=? ORDER BY target_id",
+    ).all(TENANT) as any[];
+    assert.ok(linksBefore.some((row) => row.target_id === "legacy-icon"));
+
+    db.exec("BEGIN IMMEDIATE");
+    db.exec(read("migrations/0021_wordsmith_app_copy.sql"));
+    db.exec("COMMIT");
+    assert.equal(db.prepare("SELECT COUNT(*) AS n FROM sys_app_copy").get().n, 19);
+    assert.equal(db.prepare("SELECT custom_text FROM app_copy WHERE id='legacy-text'").get().custom_text, "Legacy tenant refund");
+    assert.equal(db.prepare("SELECT icon_id FROM app_copy WHERE id='legacy-icon'").get().icon_id, "icon-global");
+    assert.equal(db.prepare("SELECT copy_id FROM editorial_entity_links WHERE content_item_id='ci-legacy'").get().copy_id, "legacy-text");
+    assert.deepEqual(
+      db.prepare("SELECT target_table, target_id, icon_id FROM icon_links WHERE tenant_id=? ORDER BY target_id").all(TENANT),
+      linksBefore,
+    );
+    assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);
+
+    // A property override added after the forward migration must survive rollback in the backup table.
+    db.prepare(
+      "INSERT INTO app_copy_locations (tenant_id, copy_id, location_id, global_flag, value_type, custom_text) VALUES (?, 'legacy-text', ?, 0, 'text', 'Legacy property refund')",
+    ).run(TENANT, CATS);
+
+    db.exec("BEGIN IMMEDIATE");
+    db.exec(read("scripts/d1-rollback/0021_wordsmith_app_copy_down.sql"));
+    db.exec("COMMIT");
+    assert.equal(db.prepare("SELECT custom_text FROM app_copy WHERE id='legacy-text'").get().custom_text, "Legacy tenant refund");
+    assert.equal(db.prepare("SELECT icon_id FROM app_copy WHERE id='legacy-icon'").get().icon_id, "icon-global");
+    assert.equal(db.prepare("SELECT copy_id FROM editorial_entity_links WHERE content_item_id='ci-legacy'").get().copy_id, "legacy-text");
+    assert.deepEqual(
+      db.prepare("SELECT target_table, target_id, icon_id FROM icon_links WHERE tenant_id=? ORDER BY target_id").all(TENANT),
+      linksBefore,
+    );
+    const backup = db.prepare(
+      "SELECT copy_key, location_id, custom_text FROM app_copy_property_overrides_backup WHERE tenant_id=?",
+    ).get(TENANT) as any;
+    assert.equal(backup.copy_key, POLICY_KEY);
+    assert.equal(backup.location_id, CATS);
+    assert.equal(backup.custom_text, "Legacy property refund");
+    assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);
   } finally { db.close(); }
 });

@@ -113,11 +113,18 @@ function mapDefinition(
   let effectiveIconId: string | null = null;
 
   if (valueType === "text") {
-    if (propertyOverride?.text !== null && propertyOverride?.text !== undefined) {
-      effectiveText = propertyOverride.text;
+    // Blank text resolves to inheritance before precedence is applied, so an
+    // empty property value cannot mask a nonblank tenant value (or vice versa).
+    // The stored blank override remains visible to administrators as an
+    // explicit override; it simply does not win guest resolution.
+    const hasText = (value: string | null | undefined): value is string => typeof value === "string" && value.trim() !== "";
+    const propertyText = propertyOverride?.text ?? null;
+    const tenantText = tenantOverride?.text ?? null;
+    if (hasText(propertyText)) {
+      effectiveText = propertyText;
       source = "property";
-    } else if (tenantOverride?.text !== null && tenantOverride?.text !== undefined) {
-      effectiveText = tenantOverride.text;
+    } else if (hasText(tenantText)) {
+      effectiveText = tenantText;
       source = "tenant";
     } else {
       effectiveText = definition.default_text;
@@ -268,19 +275,12 @@ export async function saveAppCopyOverride(
             AND copy_id IN (SELECT id FROM app_copy WHERE tenant_id = ?1 AND copy_key = ?3)`,
       ).bind(principal.tenantId, locationId, copyKey).run();
     } else {
-      const parent = await db.prepare("SELECT id FROM app_copy WHERE tenant_id = ?1 AND copy_key = ?2")
-        .bind(principal.tenantId, copyKey).first();
-      if (parent) {
-        const child = await db.prepare("SELECT 1 AS present FROM app_copy_locations WHERE tenant_id = ?1 AND copy_id = ?2 LIMIT 1")
-          .bind(principal.tenantId, parent.id).first();
-        if (child) {
-          await db.prepare("UPDATE app_copy SET custom_text = NULL, icon_id = NULL, updated_at = datetime('now') WHERE tenant_id = ?1 AND id = ?2")
-            .bind(principal.tenantId, parent.id).run();
-        } else {
-          await db.prepare("DELETE FROM app_copy WHERE tenant_id = ?1 AND id = ?2")
-            .bind(principal.tenantId, parent.id).run();
-        }
-      }
+      // The parent row is a stable identity: app_copy_locations rows and
+      // editorial_entity_links.copy_id reference it. Clearing a tenant
+      // override therefore nulls its values instead of deleting the row, so
+      // concurrent property writes never race a vanishing parent.
+      await db.prepare("UPDATE app_copy SET custom_text = NULL, icon_id = NULL, updated_at = datetime('now') WHERE tenant_id = ?1 AND copy_key = ?2")
+        .bind(principal.tenantId, copyKey).run();
     }
     return json({ ok: true, copyKey, scope: input.scope, inherited: true });
   }
@@ -311,45 +311,43 @@ export async function saveAppCopyOverride(
     }
   }
 
-  const parent = await db.prepare("SELECT id, is_global, value_type FROM app_copy WHERE tenant_id = ?1 AND copy_key = ?2")
-    .bind(principal.tenantId, copyKey).first() as { id: string; is_global: number; value_type: string } | null;
-  const parentId = parent?.id ?? crypto.randomUUID();
-  if (parent && (parent.is_global !== definition.is_global || parent.value_type !== definition.value_type)) {
+  const selectParent = () => db.prepare("SELECT id, is_global, value_type FROM app_copy WHERE tenant_id = ?1 AND copy_key = ?2")
+    .bind(principal.tenantId, copyKey).first() as Promise<{ id: string; is_global: number; value_type: string } | null>;
+  let parent = await selectParent();
+  if (!parent) {
+    // Create the stable parent exactly once. A concurrent writer may win the
+    // insert; ON CONFLICT DO NOTHING plus re-reading adopts its id instead of
+    // failing or creating a second identity for the same copy key.
+    await db.prepare(
+      `INSERT INTO app_copy (id, tenant_id, copy_key, is_global, value_type)
+       VALUES (?1, ?2, ?3, ?4, ?5)
+       ON CONFLICT(tenant_id, copy_key) DO NOTHING`,
+    ).bind(crypto.randomUUID(), principal.tenantId, copyKey, definition.is_global, definition.value_type).run();
+    parent = await selectParent();
+    if (!parent) return json({ error: "parent_create_failed" }, 500);
+  }
+  if (parent.is_global !== definition.is_global || parent.value_type !== definition.value_type) {
     return json({ error: "definition_scope_mismatch" }, 409);
   }
-  if (propertyScope && (parent?.is_global ?? definition.is_global) !== 0) {
+  if (propertyScope && parent.is_global !== 0) {
     return json({ error: "global_definition_has_no_property_override" }, 400);
   }
 
-  const statements = [];
-  if (!parent) {
-    statements.push(
-      db.prepare(
-        `INSERT INTO app_copy (id, tenant_id, copy_key, is_global, value_type)
-         VALUES (?1, ?2, ?3, ?4, ?5)`,
-      ).bind(parentId, principal.tenantId, copyKey, definition.is_global, definition.value_type),
-    );
-  }
   if (propertyScope) {
-    statements.push(
-      db.prepare(
-        `INSERT INTO app_copy_locations
-           (tenant_id, copy_id, location_id, global_flag, value_type, custom_text, icon_id)
-         VALUES (?1, ?2, ?3, 0, ?4, ?5, ?6)
-         ON CONFLICT(tenant_id, copy_id, location_id) DO UPDATE SET
-           custom_text = excluded.custom_text,
-           icon_id = excluded.icon_id,
-           updated_at = datetime('now')`,
-      ).bind(principal.tenantId, parentId, locationId, definition.value_type, text, iconId),
-    );
+    await db.prepare(
+      `INSERT INTO app_copy_locations
+         (tenant_id, copy_id, location_id, global_flag, value_type, custom_text, icon_id)
+       VALUES (?1, ?2, ?3, 0, ?4, ?5, ?6)
+       ON CONFLICT(tenant_id, copy_id, location_id) DO UPDATE SET
+         custom_text = excluded.custom_text,
+         icon_id = excluded.icon_id,
+         updated_at = datetime('now')`,
+    ).bind(principal.tenantId, parent.id, locationId, definition.value_type, text, iconId).run();
   } else {
-    statements.push(
-      db.prepare(
-        "UPDATE app_copy SET custom_text = ?1, icon_id = ?2, updated_at = datetime('now') WHERE tenant_id = ?3 AND id = ?4",
-      ).bind(text, iconId, principal.tenantId, parentId),
-    );
+    await db.prepare(
+      "UPDATE app_copy SET custom_text = ?1, icon_id = ?2, updated_at = datetime('now') WHERE tenant_id = ?3 AND id = ?4",
+    ).bind(text, iconId, principal.tenantId, parent.id).run();
   }
-  await db.batch(statements);
   return json({ ok: true, copyKey, scope: input.scope, locationId });
 }
 

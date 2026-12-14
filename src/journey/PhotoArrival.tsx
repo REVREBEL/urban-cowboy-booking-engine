@@ -22,6 +22,7 @@ import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { arrivalRange, validArrivalGuests } from "./arrivalFields";
 import { api } from "../lib/api";
 import { fetchPublishedSiteSettings } from "../lib/siteSettingsClient";
+import { featureSectionStories } from "../types/app-copy";
 
 const HERO = ROOM_IMAGE_ASSETS.ALPINE_BATHING_SUITE;
 const label = "font-label text-[11px] uppercase tracking-[0.22em]";
@@ -76,7 +77,7 @@ export function PhotoArrival() {
 
   useEffect(() => {
     let active = true;
-    void Promise.all([api.locations(), fetchPublishedSiteSettings()]).then(([locations, settings]) => {
+    void Promise.all([api.locations(), fetchPublishedSiteSettings()]).then(async ([locations, settings]) => {
       if (!active) return;
       const locationContent = locations.hotel;
       const published = settings?.settings;
@@ -101,7 +102,13 @@ export function PhotoArrival() {
           text: feature.paragraph,
           icon: feature.iconUrl,
         }));
-      setStories(cmsStories.length ? cmsStories : FALLBACK_PILLARS);
+      // Wordsmith Feature Section (six text + three icon fields) is the live
+      // authority when published copy resolves for this property; legacy CMS
+      // features and the bundled pillars remain fallbacks in that order.
+      // locationContent.id is the D1 location id in D1-sourced payloads.
+      const wordsmithStories = featureSectionStories(await api.appCopy(locationContent.id));
+      if (!active) return;
+      setStories(wordsmithStories.length ? wordsmithStories : cmsStories.length ? cmsStories : FALLBACK_PILLARS);
     }).catch(() => {
       if (active) setStories(FALLBACK_PILLARS);
     });

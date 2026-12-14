@@ -71,36 +71,48 @@ test("WordsmithPanel renders system groups and writes tenant/property overrides"
     const { WordsmithPanel } = await import(pathToFileURL(path.resolve(tmpDir, "bundle.js")).href);
 
     render(React.createElement(WordsmithPanel, { api }));
-    await screen.findByText("Refundable Language");
+    await screen.findByText("Refundable Language", {}, { timeout: 15_000 });
     assert.ok(screen.getByText("Policy Language"));
     assert.ok(screen.getByText("Feature Section"));
 
-    const policyCard = screen.getByText("Refundable Language").closest("article") as HTMLElement;
-    const tenantInput = within(policyCard).getByLabelText("Refundable Language tenant override") as HTMLInputElement;
+    // Reacquire live nodes before every interaction: under parallel-suite load
+    // a captured node can be replaced by a re-render before events dispatch.
+    const freshCard = (heading: string) => screen.getByText(heading).closest("article") as HTMLElement;
+    const setFieldValue = async (heading: string, label: string, value: string) => {
+      await waitFor(() => {
+        const field = within(freshCard(heading)).getByLabelText(label) as HTMLInputElement | HTMLSelectElement;
+        if (field.value !== value) fireEvent.change(field, { target: { value } });
+        assert.equal(field.value, value);
+      }, { timeout: 15_000 });
+    };
+    const clickSave = async (heading: string, name: string) => {
+      await act(async () => {
+        fireEvent.click(within(freshCard(heading)).getByRole("button", { name }));
+      });
+    };
+
+    const tenantInput = within(freshCard("Refundable Language")).getByLabelText("Refundable Language tenant override") as HTMLInputElement;
     assert.equal(tenantInput.maxLength, 75);
-    await act(async () => { fireEvent.change(tenantInput, { target: { value: "New refund" } }); });
-    assert.ok(within(policyCard).getByText("10/75"));
-    await act(async () => { fireEvent.click(within(policyCard).getByRole("button", { name: "Save tenant" })); });
-    await waitFor(() => assert.equal(responses.length, 1));
+    await setFieldValue("Refundable Language", "Refundable Language tenant override", "New refund");
+    assert.ok(await screen.findByText("10/75", {}, { timeout: 15_000 }));
+    await clickSave("Refundable Language", "Save tenant");
+    await waitFor(() => assert.equal(responses.length, 1), { timeout: 15_000 });
     assert.deepEqual(responses[0], {
       url: "/api/admin/app-copy/policy_language.refundable_language",
       body: { scope: "tenant", text: "New refund" },
     });
 
-    const propertyInput = within(policyCard).getByLabelText("Refundable Language property override") as HTMLInputElement;
-    await act(async () => { fireEvent.change(propertyInput, { target: { value: "Cats refund" } }); });
-    await act(async () => { fireEvent.click(within(policyCard).getByRole("button", { name: "Save property" })); });
-    await waitFor(() => assert.equal(responses.length, 2));
+    await setFieldValue("Refundable Language", "Refundable Language property override", "Cats refund");
+    await clickSave("Refundable Language", "Save property");
+    await waitFor(() => assert.equal(responses.length, 2), { timeout: 15_000 });
     assert.deepEqual(responses[1], {
       url: "/api/admin/app-copy/policy_language.refundable_language",
       body: { scope: "property", locationId: "catskills", text: "Cats refund" },
     });
 
-    const iconCard = screen.getByText("Feature Icon 1").closest("article") as HTMLElement;
-    const iconSelect = within(iconCard).getByLabelText("Feature Icon 1 tenant icon") as HTMLSelectElement;
-    await act(async () => { fireEvent.change(iconSelect, { target: { value: "icon-1" } }); });
-    await act(async () => { fireEvent.click(within(iconCard).getByRole("button", { name: "Save tenant" })); });
-    await waitFor(() => assert.equal(responses.length, 3));
+    await setFieldValue("Feature Icon 1", "Feature Icon 1 tenant icon", "icon-1");
+    await clickSave("Feature Icon 1", "Save tenant");
+    await waitFor(() => assert.equal(responses.length, 3), { timeout: 15_000 });
     assert.deepEqual(responses[2], {
       url: "/api/admin/app-copy/feature_section.icon_1",
       body: { scope: "tenant", iconId: "icon-1" },
