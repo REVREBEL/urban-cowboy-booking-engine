@@ -151,6 +151,7 @@ CREATE TABLE IF NOT EXISTS new_events (
   media_asset_id TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+  mutation_version TEXT NOT NULL DEFAULT (lower(hex(randomblob(16)))),
   UNIQUE(tenant_id, id),
   FOREIGN KEY(tenant_id) REFERENCES tenants(id),
   FOREIGN KEY(tenant_id, location_id) REFERENCES locations(tenant_id, id),
@@ -236,6 +237,15 @@ DELETE FROM editorial_entity_links WHERE event_id IS NOT NULL;
 DROP TABLE events;
 
 ALTER TABLE new_events RENAME TO events;
+
+-- Rotate the concurrency token for every other event writer, without changing audit timestamps.
+CREATE TRIGGER events_rotate_mutation_version
+AFTER UPDATE ON events
+WHEN NEW.mutation_version = OLD.mutation_version
+BEGIN
+  UPDATE events SET mutation_version = lower(hex(randomblob(16)))
+  WHERE id = NEW.id AND tenant_id = NEW.tenant_id;
+END;
 
 INSERT INTO editorial_entity_links SELECT * FROM cow161_event_links_parked;
 DROP TABLE cow161_event_links_parked;

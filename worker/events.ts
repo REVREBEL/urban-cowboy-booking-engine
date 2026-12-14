@@ -519,8 +519,8 @@ export async function saveAdminEvent(
 
   // PUT / PATCH (update): scoped update enforcing old scope atomically
   const existing = (await db.prepare(
-    "SELECT location_id, updated_at FROM events WHERE tenant_id = ?1 AND id = ?2",
-  ).bind(principal.tenantId, eventId).first()) as { location_id: string | null; updated_at: string | null } | null;
+    "SELECT location_id, mutation_version FROM events WHERE tenant_id = ?1 AND id = ?2",
+  ).bind(principal.tenantId, eventId).first()) as { location_id: string | null; mutation_version: string } | null;
 
   if (!existing) {
     return json({ error: "event_not_found" }, 404);
@@ -575,7 +575,8 @@ export async function saveAdminEvent(
     }
   }
 
-  const nextUpdatedAt = `${new Date().toISOString()}#${crypto.randomUUID()}`;
+  const nextUpdatedAt = new Date().toISOString();
+  const mutationVersion = crypto.randomUUID();
 
   const eventUpdateStmt = db.prepare(
     `UPDATE events SET
@@ -604,8 +605,9 @@ export async function saveAdminEvent(
        display_flag = ?25,
        status = ?26,
        media_asset_id = ?27,
-       updated_at = ?28
-     WHERE tenant_id = ?1 AND id = ?2 AND location_id IS ?29 AND updated_at IS ?30`,
+       updated_at = ?28,
+       mutation_version = ?29
+     WHERE tenant_id = ?1 AND id = ?2 AND location_id IS ?30 AND mutation_version = ?31`,
   ).bind(
     principal.tenantId,
     eventId,
@@ -635,8 +637,9 @@ export async function saveAdminEvent(
     value.status,
     value.mediaAssetId ?? null,
     nextUpdatedAt,
+    mutationVersion,
     existing.location_id ?? null,
-    existing.updated_at ?? null,
+    existing.mutation_version,
   );
 
   const deleteWeekdaysStmt = db.prepare(
@@ -646,9 +649,9 @@ export async function saveAdminEvent(
          SELECT 1 FROM events e
          WHERE e.tenant_id = ?1 AND e.id = ?2
            AND e.location_id IS ?3
-           AND e.updated_at = ?4
+           AND e.mutation_version = ?4
        )`,
-  ).bind(principal.tenantId, eventId, finalLocationId, nextUpdatedAt);
+  ).bind(principal.tenantId, eventId, finalLocationId, mutationVersion);
 
   const insertWeekdayStmts: any[] = [];
   if (value.recurrenceType === "weekly" && value.weekdays && value.weekdays.length > 0) {
@@ -661,9 +664,9 @@ export async function saveAdminEvent(
              SELECT 1 FROM events e
              WHERE e.tenant_id = ?1 AND e.id = ?2
                AND e.location_id IS ?4
-               AND e.updated_at = ?5
+               AND e.mutation_version = ?5
            )`,
-        ).bind(principal.tenantId, eventId, day, finalLocationId, nextUpdatedAt),
+        ).bind(principal.tenantId, eventId, day, finalLocationId, mutationVersion),
       );
     }
   }

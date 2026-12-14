@@ -1091,7 +1091,7 @@ test("7. Direct-ID overwrite rejection across properties & NULL-location authori
         },
         async first(col?: string) {
           const res = await stmt.first(col);
-          if (/SELECT location_id, updated_at FROM events/i.test(sql)) {
+          if (/SELECT location_id, mutation_version FROM events/i.test(sql)) {
             preReadCount += 1;
             if (preReadCount === 2) {
               releaseBothPreReads();
@@ -1151,8 +1151,15 @@ test("7. Direct-ID overwrite rejection across properties & NULL-location authori
     assert.equal(resA.status, 200, "First writer should win CAS update");
     assert.equal(resB.status, 409, "Second concurrent writer in same millisecond should fail CAS with 409");
 
-    const finalEvent = db.prepare("SELECT title FROM events WHERE id = 'evt-race'").get() as any;
+    const finalEvent = db.prepare("SELECT title, updated_at, mutation_version, julianday(updated_at) AS audit_julian FROM events WHERE id = 'evt-race'").get() as any;
     assert.equal(finalEvent.title, "Winner Event");
+    assert.equal(finalEvent.updated_at, "2026-12-14T23:50:00.000Z");
+    assert.ok(Number.isFinite(finalEvent.audit_julian));
+    assert.match(finalEvent.mutation_version, /^[0-9a-f-]{36}$/);
+    const winnerVersion = finalEvent.mutation_version;
+    db.exec("UPDATE events SET title = 'Published elsewhere' WHERE id = 'evt-race'");
+    const externalVersion = db.prepare("SELECT mutation_version FROM events WHERE id = 'evt-race'").get() as any;
+    assert.notEqual(externalVersion.mutation_version, winnerVersion);
 
     const finalWeekdays = db.prepare(
       "SELECT weekday FROM event_recurrence_weekdays WHERE event_id = 'evt-race' ORDER BY weekday",
