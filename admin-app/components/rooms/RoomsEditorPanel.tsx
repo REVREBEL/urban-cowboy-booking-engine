@@ -73,7 +73,8 @@ interface RoomLookups {
   reviewSources: Array<{ id: string; name: string; code: string }>;
   matchInterests: Array<{ id: string; name: string; code: string }>;
   amenities: Array<{ id: string; name: string; category: string; icon_name: string | null }>;
-  policies: Array<{ id: string; name: string; policy_type: string; description: string | null }>;
+  policies: Array<{ id: string; name: string; policy_type?: string; type_id?: string; description?: string | null; summary_text?: string | null }>;
+  physicalRooms?: Array<{ id: string; location_id?: string; name: string; inventory_kind?: string; room_type_id?: string; room_type_name?: string }>;
 }
 
 export function RoomsEditorPanel({ api }: RoomsEditorPanelProps) {
@@ -1223,12 +1224,16 @@ export function RoomsEditorPanel({ api }: RoomsEditorPanelProps) {
                           onChange={e => setNewCompChildUnitId(e.target.value)}
                           className="px-2.5 py-1 text-xs rounded border border-input bg-background text-foreground"
                         >
-                          <option value="">Select child unit...</option>
-                          {roomDetail?.physicalRooms
+                          <option value="">Select child unit (property-wide)...</option>
+                          {((roomDetail?.propertyRooms?.length
+                            ? roomDetail.propertyRooms
+                            : (lookups?.physicalRooms?.length
+                              ? lookups.physicalRooms
+                              : (roomDetail?.physicalRooms || []))) as any[])
                             ?.filter((u: any) => u.id !== newCompParentUnitId)
                             .map((u: any) => (
                               <option key={u.id} value={u.id}>
-                                {u.name} ({u.id})
+                                {u.name} ({u.id}){u.room_type_name ? ` — ${u.room_type_name}` : ""}
                               </option>
                             ))}
                         </select>

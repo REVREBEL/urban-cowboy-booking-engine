@@ -175,8 +175,11 @@ export async function getRoomLookups(
   // Available Amenities (property-scoped if location requested)
   const amRes = await db
     .prepare(
-      `SELECT a.id, a.name, a.image_name, a.image_path, a.icon_id, a.is_global, a.active, a.auto_include_in_rooms
+      `SELECT a.id, a.name, a.image_name, a.image_path, a.icon_id, a.is_global, a.active, a.auto_include_in_rooms,
+              a.category_id,
+              COALESCE(c.name, a.category_id, 'General') AS category
        FROM amenities_features a
+       LEFT JOIN amenity_feature_categories c ON c.tenant_id = a.tenant_id AND c.id = a.category_id
        WHERE a.tenant_id = ?1 AND a.active = 1
        ${
          locationId && locationId !== "all"
@@ -201,6 +204,20 @@ export async function getRoomLookups(
     .all();
   const policies = polRes.results ?? [];
 
+  // Physical Rooms (property units for space components)
+  const physRoomsRes = await db
+    .prepare(
+      `SELECT r.id, r.location_id, r.room_type_id, r.name, r.inventory_kind, rt.name AS room_type_name
+       FROM rooms r
+       LEFT JOIN room_types rt ON rt.tenant_id = r.tenant_id AND rt.id = r.room_type_id
+       WHERE r.tenant_id = ?1
+       ${locationId && locationId !== "all" ? "AND r.location_id = ?2" : ""}
+       ORDER BY r.name`,
+    )
+    .bind(...(locationId && locationId !== "all" ? [scope, locationId] : [scope]))
+    .all();
+  const physicalRooms = physRoomsRes.results ?? [];
+
   return json(
     {
       properties,
@@ -212,6 +229,7 @@ export async function getRoomLookups(
       matchInterests,
       amenities,
       policies,
+      physicalRooms,
     },
     200,
     "no-store",
@@ -454,6 +472,18 @@ export async function getAdminRoomDetail(
     .all();
   const physicalRooms = physRes.results ?? [];
 
+  const allPropertyRoomsRes = await db
+    .prepare(
+      `SELECT r.id, r.name, r.inventory_kind, r.room_type_id, rt.name AS room_type_name
+       FROM rooms r
+       LEFT JOIN room_types rt ON rt.tenant_id = r.tenant_id AND rt.id = r.room_type_id
+       WHERE r.tenant_id = ?1 AND r.location_id = ?2
+       ORDER BY r.name`,
+    )
+    .bind(scope, room.location_id)
+    .all();
+  const propertyRooms = (allPropertyRoomsRes.results ?? []) as Array<any>;
+
   const compRes = await db
     .prepare(
       `SELECT rc.*, p.name AS room_name, c.name AS component_room_name
@@ -515,9 +545,12 @@ export async function getAdminRoomDetail(
          af.image_name,
          af.image_path,
          af.icon_id,
-         af.auto_include_in_rooms
+         af.auto_include_in_rooms,
+         af.category_id,
+         COALESCE(c.name, af.category_id, 'General') AS category
        FROM room_type_amenities ra
        JOIN amenities_features af ON af.tenant_id = ?1 AND af.id = ra.amenity_id
+       LEFT JOIN amenity_feature_categories c ON c.tenant_id = af.tenant_id AND c.id = af.category_id
        WHERE ra.room_type_id = ?2
        ORDER BY ra.display_order, af.name`,
     )
@@ -634,6 +667,8 @@ export async function getAdminRoomDetail(
     id: a.amenity_id,
     amenityId: a.amenity_id,
     displayOrder: a.display_order,
+    category: a.category || "General",
+    categoryId: a.category_id ?? null,
   }));
 
   const mappedPolicies = (policies as any[]).map((p) => ({
@@ -714,6 +749,13 @@ export async function getAdminRoomDetail(
       bedConfiguration: bedConfigRow ?? null,
       beds,
       physicalRooms: mappedPhysicalRooms,
+      propertyRooms: propertyRooms.map((r) => ({
+        id: r.id,
+        name: r.name,
+        inventory_kind: r.inventory_kind,
+        room_type_id: r.room_type_id,
+        room_type_name: r.room_type_name,
+      })),
       components: mappedComponents,
       roomComponents: mappedComponents,
       photos: mappedPhotos,
@@ -1860,11 +1902,38 @@ export async function updateAdminRoomPhotos(
   // Fetch existing placements to preserve existing placement IDs and determine which ones are removed
   const existingPlacementsRes = await db
     .prepare(
-      `SELECT id FROM media_placements WHERE tenant_id = ?1 AND target_table = 'room_types' AND target_id = ?2 AND placement_type IN ('room_gallery', 'gallery')`,
+      `SELECT id, media_asset_id FROM media_placements WHERE tenant_id = ?1 AND target_table = 'room_types' AND target_id = ?2 AND placement_type IN ('room_gallery', 'gallery')`,
     )
     .bind(scope, roomId)
     .all();
-  const existingPlacements = (existingPlacementsRes.results ?? []) as Array<{ id: string }>;
+  const existingPlacements = (existingPlacementsRes.results ?? []) as Array<{ id: string; media_asset_id: string }>;
+  const validPlacementIds = new Set(existingPlacements.map((p) => p.id));
+
+  // Validate incoming placement IDs:
+  // If an ID is provided and is not a client-temporary ID, it must belong to this room's existing placements.
+  for (const item of items) {
+    if (!item.media_asset_id) continue;
+    if (item.id) {
+      if (typeof item.id === "string" && (item.id.startsWith("temp-") || item.id.startsWith("new-"))) {
+        const match = existingPlacements.find((p) => p.media_asset_id === item.media_asset_id);
+        item.id = match ? match.id : null;
+      } else if (!validPlacementIds.has(item.id)) {
+        return json(
+          {
+            error: "invalid_placement_id",
+            message: `Placement ${item.id} does not belong to room ${roomId}.`,
+          },
+          400,
+        );
+      }
+    } else {
+      const match = existingPlacements.find((p) => p.media_asset_id === item.media_asset_id);
+      if (match) {
+        item.id = match.id;
+      }
+    }
+  }
+
   const incomingIds = new Set(items.map((it: any) => it.id).filter(Boolean));
   const removedPlacementIds = existingPlacements.map((p) => p.id).filter((id) => !incomingIds.has(id));
 
@@ -1879,6 +1948,18 @@ export async function updateAdminRoomPhotos(
       db
         .prepare("DELETE FROM media_placements WHERE tenant_id = ?1 AND id = ?2")
         .bind(scope, removedId),
+    );
+  }
+
+  // Offset remaining existing placements' display_order to avoid UNIQUE constraint conflicts during reordering
+  if (existingPlacements.length > 0) {
+    statements.push(
+      db
+        .prepare(
+          `UPDATE media_placements SET display_order = display_order + 10000
+            WHERE tenant_id = ?1 AND target_table = 'room_types' AND target_id = ?2 AND placement_type IN ('room_gallery', 'gallery')`,
+        )
+        .bind(scope, roomId),
     );
   }
 

@@ -431,7 +431,11 @@ test("COW-152: getRoomLookups returns tenant-scoped collections", async () => {
   assert.ok(!lookups.reviewSources.some((rs: any) => rs.id === "rs-other"), "Cross-tenant review source leaked");
 
   assert.ok(lookups.amenities.some((a: any) => a.id === "amen-tub"));
+  assert.ok(lookups.amenities.some((a: any) => a.id === "amen-tub" && typeof a.category === "string" && a.category.length > 0), "Amenity must include category name");
   assert.ok(!lookups.amenities.some((a: any) => a.id === "amen-other"), "Cross-tenant amenity leaked");
+
+  assert.ok(lookups.physicalRooms.some((r: any) => r.id === "unit-ph-301"));
+  assert.ok(lookups.physicalRooms.some((r: any) => r.id === "unit-cab-101"), "Lookups physicalRooms must include property units");
 
   assert.ok(lookups.policies.some((p: any) => p.id === "pol-cancel"));
   assert.ok(!lookups.policies.some((p: any) => p.id === "pol-other"), "Cross-tenant policy leaked");
@@ -509,6 +513,11 @@ test("COW-152: getAdminRoomDetail returns full 6-tab metadata", async () => {
   // Tab 3: Amenities
   assert.equal(detail.amenities.length, 2);
   assert.equal(detail.amenities[0].name, "Clawfoot Soaking Tub");
+  assert.ok(typeof detail.amenities[0].category === "string" && detail.amenities[0].category.length > 0, "Amenity category must be populated in room detail");
+
+  // Property-wide rooms for component hierarchy
+  assert.ok(detail.propertyRooms.some((r: any) => r.id === "unit-ph-301"));
+  assert.ok(detail.propertyRooms.some((r: any) => r.id === "unit-cab-101"), "Property rooms must include units from other room types");
 
   // Tab 4: Policies
   assert.equal(detail.policies.length, 2);
@@ -1057,6 +1066,34 @@ test("COW-152: saving room photos preserves placement IDs and maintains hotspot 
   assert.equal(hotspotWithPlacement.target_id, "room-penthouse");
 });
 
+test("COW-152: cross-room placement ID theft is rejected and does not overwrite foreign placement", async () => {
+  const db = makeDb();
+  const ctx = makeCtx(db, { method: "PUT" });
+
+  // Penthouse owns place-ph-1
+  const origPlacement = db.prepare("SELECT * FROM media_placements WHERE id = 'place-ph-1'").get() as any;
+  assert.equal(origPlacement.target_id, "room-penthouse");
+
+  // Attempt to save room-cabin gallery using place-ph-1 (which belongs to room-penthouse)
+  await assert.rejects(async () => {
+    await updateAdminRoomPhotos(ctx, "room-cabin", {
+      items: [
+        {
+          id: "place-ph-1",
+          mediaAssetId: "media-ph-1",
+          displayOrder: 1,
+          caption: "Cabin Theft Attempt",
+        },
+      ],
+    });
+  }, (err: any) => err.status === 400 && err.data?.error === "invalid_placement_id");
+
+  // Verify place-ph-1 was not stolen or modified
+  const verifiedPlacement = db.prepare("SELECT * FROM media_placements WHERE id = 'place-ph-1'").get() as any;
+  assert.equal(verifiedPlacement.target_id, "room-penthouse");
+  assert.equal(verifiedPlacement.caption_override, origPlacement.caption_override);
+});
+
 test("COW-152: publication state transitions align public reader and admin writer across published, draft, archived", async () => {
   const db = makeDb();
   const d1Client = d1(db);
@@ -1203,4 +1240,92 @@ test("COW-152: mid-batch failure on invalid amenity scope rolls back transaction
   assert.equal(detail.amenities.length, 2, "Original amenities must survive mid-batch rollback");
   assert.ok(detail.amenities.some((a: any) => a.id === "amen-tub"));
   assert.ok(detail.amenities.some((a: any) => a.id === "amen-fire"));
+});
+
+test("COW-152: deterministic mid-batch failure triggers db.batch rollback across gallery photos, amenities, and policies", async () => {
+  const db = makeDb();
+  const ctx = makeCtx(db, { method: "PUT" });
+
+  // 1. Gallery photos mid-batch rollback
+  // Penthouse starts with place-ph-1 and place-ph-2
+  const initialPhotos = await getAdminRoomDetail(ctx, "room-penthouse");
+  assert.equal(initialPhotos.photos.length, 2);
+  const origCaption = initialPhotos.photos[0].caption;
+
+  // Injected trigger on media_placement_flags that fails during batch execution
+  db.exec(`
+    CREATE TRIGGER trg_test_fail_flags
+    BEFORE INSERT ON media_placement_flags
+    BEGIN
+      SELECT RAISE(FAIL, 'injected_photos_batch_failure');
+    END;
+  `);
+
+  // Attempting to update photos with excluded=true triggers the failure on the final statement in the batch,
+  // after the first statements (deletion of removed photos and placement insertion/update) have already run.
+  await assert.rejects(async () => {
+    await updateAdminRoomPhotos(ctx, "room-penthouse", {
+      items: [
+        {
+          id: "place-ph-1",
+          mediaAssetId: "media-ph-1",
+          displayOrder: 1,
+          caption: "Should Be Rolled Back",
+          excluded: true,
+        },
+      ],
+    });
+  }, (err: any) => err.message.includes("injected_photos_batch_failure"));
+
+  // Verify full rollback: place-ph-2 must NOT have been deleted, and place-ph-1 caption must NOT be updated
+  const rolledBackPhotos = await getAdminRoomDetail(ctx, "room-penthouse");
+  assert.equal(rolledBackPhotos.photos.length, 2, "Both photos must survive rolled-back batch");
+  assert.equal(rolledBackPhotos.photos[0].caption, origCaption, "Photo caption must remain unchanged after rollback");
+  assert.ok(rolledBackPhotos.photos.some((p: any) => p.placementId === "place-ph-2"), "Removed photo must be restored by rollback");
+
+  // Remove the photo trigger
+  db.exec("DROP TRIGGER trg_test_fail_flags;");
+
+  // 2. Policies mid-batch rollback
+  // Penthouse starts with 2 policies
+  const initialPolicies = await getAdminRoomDetail(ctx, "room-penthouse");
+  assert.equal(initialPolicies.policies.length, 2);
+
+  // Seed a valid policy in policies catalog so it passes upfront validation
+  db.exec(`
+    INSERT INTO policies (id, tenant_id, name, type_id, sort_order)
+    VALUES ('pol-injected-fail', '${TENANT}', 'Injected Failure Policy', 'room_type', 99);
+  `);
+
+  // Injected trigger on room_type_policies that fails when inserting pol-injected-fail
+  db.exec(`
+    CREATE TRIGGER trg_test_fail_policies
+    BEFORE INSERT ON room_type_policies
+    WHEN NEW.policy_id = 'pol-injected-fail'
+    BEGIN
+      SELECT RAISE(FAIL, 'injected_policies_batch_failure');
+    END;
+  `);
+
+  // Update policies with pol-cancel followed by pol-injected-fail
+  // Statement 1: DELETE FROM room_type_policies (runs first)
+  // Statement 2: INSERT pol-cancel (runs second)
+  // Statement 3: INSERT pol-injected-fail (fails and rolls back entire batch)
+  await assert.rejects(async () => {
+    await updateAdminRoomPolicies(ctx, "room-penthouse", {
+      items: [
+        { policyId: "pol-cancel", displayOrder: 1 },
+        { policyId: "pol-injected-fail", displayOrder: 2 },
+      ],
+    });
+  }, (err: any) => err.message.includes("injected_policies_batch_failure"));
+
+  // Verify full rollback: existing policies must survive and not be left empty from the initial DELETE
+  const rolledBackPolicies = await getAdminRoomDetail(ctx, "room-penthouse");
+  assert.equal(rolledBackPolicies.policies.length, 2, "Original policies must survive rolled-back batch");
+  assert.ok(rolledBackPolicies.policies.some((p: any) => p.id === "pol-cancel"));
+  assert.ok(rolledBackPolicies.policies.some((p: any) => p.id === "pol-pets"));
+
+  // Remove the policy trigger
+  db.exec("DROP TRIGGER trg_test_fail_policies;");
 });
