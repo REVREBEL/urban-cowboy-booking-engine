@@ -10,11 +10,14 @@ import {
   Tag,
   ShieldAlert,
   Info,
+  LayoutGrid,
+  Palette,
 } from "lucide-react";
 import type { BlueprintPage } from "../../lib/blueprint-nav.ts";
 import { useRateCardsFlag } from "../../lib/use-engine-options.ts";
 import { getNavIcon } from "./icons.tsx";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "../ui/tabs.tsx";
+import { RateCardsPanel } from "../rate-cards/RateCardsPanel.tsx";
 import {
   Card,
   CardHeader,
@@ -265,6 +268,86 @@ export function BlueprintSectionView({ page }: { page: BlueprintPage }) {
 
         {/* Tab 1: Overview */}
         <TabsContent value="overview" className="mt-4 space-y-4">
+          {page.slug === "rate-cards" && <RateCardsPanel />}
+
+          {page.slug === "design-layout" && (
+            <div className="space-y-4">
+              <div className="flex flex-col gap-1">
+                <h2 className="text-lg font-semibold text-foreground">
+                  Design + Layout Studio
+                </h2>
+                <p className="text-xs text-muted-foreground">
+                  Direct access to reusable rate merchandising cards, typography tokens, and property color themes.
+                </p>
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                {/* Rate Cards Landing Card */}
+                <Card className="flex flex-col justify-between">
+                  <CardHeader>
+                    <div className="flex items-center justify-between">
+                      <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-medium text-primary">
+                        COW-155
+                      </span>
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${
+                          rateCardsEnabled
+                            ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+                            : "bg-amber-500/10 text-amber-600 dark:text-amber-400"
+                        }`}
+                      >
+                        {rateCardsEnabled ? "Flag: Active" : "Flag: Disabled"}
+                      </span>
+                    </div>
+                    <CardTitle className="text-base font-semibold flex items-center gap-2 mt-2">
+                      <LayoutGrid className="h-4 w-4 text-primary" />
+                      Reusable Rate Cards
+                    </CardTitle>
+                    <CardDescription className="text-xs">
+                      Commercial rate merchandising catalog, theme assignments, artwork paths, and overlay positioning governed by the configurable-rate-cards flag.
+                    </CardDescription>
+                  </CardHeader>
+                  <CardFooter className="border-t border-border/50 py-3">
+                    <Button asChild size="sm" className="w-full">
+                      <Link href="/rate-cards">
+                        Open Rate Cards Catalog
+                        <ExternalLink className="ml-1.5 h-3.5 w-3.5" />
+                      </Link>
+                    </Button>
+                  </CardFooter>
+                </Card>
+
+                {/* Themes & Typography Landing Card */}
+                <Card className="flex flex-col justify-between">
+                  <CardHeader>
+                    <div className="flex items-center justify-between">
+                      <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-medium text-primary">
+                        COW-156
+                      </span>
+                      <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-medium text-primary">
+                        Tokens & CSS
+                      </span>
+                    </div>
+                    <CardTitle className="text-base font-semibold flex items-center gap-2 mt-2">
+                      <Palette className="h-4 w-4 text-primary" />
+                      Themes & Typography
+                    </CardTitle>
+                    <CardDescription className="text-xs">
+                      Property color themes, dark/light contrast pairs, cowboy typography tokens, and custom web font uploads bound to rate cards.
+                    </CardDescription>
+                  </CardHeader>
+                  <CardFooter className="border-t border-border/50 py-3">
+                    <Button asChild size="sm" className="w-full">
+                      <Link href="/themes">
+                        Open Themes & Typography
+                        <ExternalLink className="ml-1.5 h-3.5 w-3.5" />
+                      </Link>
+                    </Button>
+                  </CardFooter>
+                </Card>
+              </div>
+            </div>
+          )}
+
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <Card>
               <CardHeader className="pb-2">

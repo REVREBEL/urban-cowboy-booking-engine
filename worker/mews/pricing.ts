@@ -19,7 +19,11 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   if (typeof b.roomCategoryId !== "string" || !b.roomCategoryId) return bad("missing_room_category");
 
   const occupancy = occupancyData(env, clampInt(b.adults, 1, 30, 2), clampInt(b.children, 0, 20, 0));
-  const productIds = Array.isArray(b.productIds) ? b.productIds.filter((x) => typeof x === "string") : undefined;
+  // ProductIds is a set: one unit per Mews product. The approved COW-158
+  // quantity contract is request-only, so duplicates are never a quantity.
+  const productIds = Array.isArray(b.productIds)
+    ? [...new Set(b.productIds.filter((x): x is string => typeof x === "string" && x.trim().length > 0).map(x => x.trim()))]
+    : undefined;
   const currencyCode =
     typeof b.currencyCode === "string" && /^[A-Z]{3}$/.test(b.currencyCode)
       ? b.currencyCode

@@ -54,7 +54,7 @@ const TENANT = "urban-cowboy";
 const OTHER = "other-tenant";
 const CATS = "catskills";
 const DENVER = "denver";
-const MIGRATION = "migrations/0018_policy_and_geo_targeting.sql";
+const MIGRATION = "migrations/0020_policy_and_geo_targeting.sql";
 
 function allMigrations(): string[] {
   return readdirSync(new URL("../migrations/", import.meta.url))
@@ -64,7 +64,7 @@ function allMigrations(): string[] {
 
 function apply(db: DatabaseSync, file: string) {
   const sql = read(`migrations/${file}`);
-  if (file === "0018_policy_and_geo_targeting.sql") {
+  if (file === "0020_policy_and_geo_targeting.sql") {
     db.exec("BEGIN");
     try {
       db.exec(sql);
@@ -78,7 +78,7 @@ function apply(db: DatabaseSync, file: string) {
   }
 }
 
-function migratedDb(upTo = "0018_policy_and_geo_targeting.sql"): DatabaseSync {
+function migratedDb(upTo = "0020_policy_and_geo_targeting.sql"): DatabaseSync {
   const db = new DatabaseSync(":memory:");
   db.exec("PRAGMA foreign_keys = ON");
   for (const file of allMigrations()) {
@@ -270,10 +270,10 @@ function seedLegacyPolicyData(db: DatabaseSync) {
   `);
 }
 
-test("0018 preserves every policy target, window and editorial link", () => {
-  const db = migratedDb("0017_cow150_publication_and_media_audit_guards.sql");
+test("0020 preserves every policy target, window and editorial link", () => {
+  const db = migratedDb("0019_cow158_extras_upgrades_merchandising.sql");
   seedLegacyPolicyData(db);
-  apply(db, "0018_policy_and_geo_targeting.sql");
+  apply(db, "0020_policy_and_geo_targeting.sql");
 
   const assignments = db.prepare(
     `SELECT policy_id, policy_type_id, location_id, room_type_id, rate_id, is_global, enabled,
@@ -300,10 +300,10 @@ test("0018 preserves every policy target, window and editorial link", () => {
   db.close();
 });
 
-test("0018 preserves rate geo modes and regions and retires per-rate settings", () => {
-  const db = migratedDb("0017_cow150_publication_and_media_audit_guards.sql");
+test("0020 preserves rate geo modes and regions and retires per-rate settings", () => {
+  const db = migratedDb("0019_cow158_extras_upgrades_merchandising.sql");
   seedLegacyPolicyData(db);
-  apply(db, "0018_policy_and_geo_targeting.sql");
+  apply(db, "0020_policy_and_geo_targeting.sql");
 
   assert.deepEqual(
     (db.prepare("SELECT rate_id, mode FROM ref_geo_rules ORDER BY rate_id").all() as any[]).map((row) => ({ ...row })),
@@ -325,18 +325,18 @@ test("0018 preserves rate geo modes and regions and retires per-rate settings", 
   db.close();
 });
 
-test("0018 aborts on conflicting duplicate assignments instead of choosing silently", () => {
-  const db = migratedDb("0017_cow150_publication_and_media_audit_guards.sql");
+test("0020 aborts on conflicting duplicate assignments instead of choosing silently", () => {
+  const db = migratedDb("0019_cow158_extras_upgrades_merchandising.sql");
   seedLegacyPolicyData(db);
   db.exec(`
     INSERT INTO policies (id, tenant_id, type_id, name, active, target_table, target_id, policy_id, display_order)
       VALUES ('policy-room-copy', '${TENANT}', 'room_type', 'Room Policy', 1, 'room_types', 'room-a', 'policy-room', 3);
   `);
-  assert.throws(() => apply(db, "0018_policy_and_geo_targeting.sql"), /constraint failed/);
+  assert.throws(() => apply(db, "0020_policy_and_geo_targeting.sql"), /constraint failed/);
   db.close();
 });
 
-test("0018 keeps Rate Geo Targeting a typed Boolean but allows property scope", () => {
+test("0020 keeps Rate Geo Targeting a typed Boolean but allows property scope", () => {
   const db = migratedDb();
   seedScope(db);
   assert.doesNotThrow(() => db.exec("UPDATE app_settings SET is_global=0 WHERE setting_key='booking.rate_geo_targeting'"));

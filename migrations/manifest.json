@@ -88,7 +88,17 @@
     },
     {
       "id": 18,
-      "file": "0018_policy_and_geo_targeting.sql",
+      "file": "0018_rate_cards_catalog.sql",
+      "sha256": "ebd13939a500a417c7653b63d657d31254f5bfc0c867d00f3a22e00a9c02966a"
+    },
+    {
+      "id": 19,
+      "file": "0019_cow158_extras_upgrades_merchandising.sql",
+      "sha256": "9ff2d0825e4762b22af8ac7bc190c7e1db1c455149580e5a4be45e3f5f246fa1"
+    },
+    {
+      "id": 20,
+      "file": "0020_policy_and_geo_targeting.sql",
       "sha256": "5a72d4bfc06cc957889ae34a1c0e376b90314c431e3a815804555b689b945a00"
     }
   ]

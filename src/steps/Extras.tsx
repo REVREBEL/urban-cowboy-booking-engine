@@ -15,6 +15,7 @@ import {
 } from "@/components/booking/extras/addon-smart-logic";
 import type { AddonSchedulePreference } from "@/components/booking/extras/addon-types";
 import type { AddOnCmsItem, MerchandisedAddOn } from "@/types/add-on-cms";
+import { clampRequestedUnits, normalizeExtraQuantity } from "@/lib/extrasMerchandising";
 import { BOOKING_FEATURES } from "@/config/bookingFeatures";
 
 const SHOW_API_DEBUGGER =
@@ -51,7 +52,9 @@ export function Extras({ photoMode = false }: { photoMode?: boolean } = {}) {
 
   useEffect(() => {
     let alive = true;
-    void api.addOns().then((items) => {
+    setCmsAddOns([]);
+    if (!selectedRoom?.property) return;
+    void api.addOns(selectedRoom.property).then((items) => {
       if (alive) setCmsAddOns(items);
     });
 
@@ -62,7 +65,7 @@ export function Extras({ photoMode = false }: { photoMode?: boolean } = {}) {
     return () => {
       alive = false;
     };
-  }, []);
+  }, [selectedRoom?.property]);
 
   const merchandisedProducts = useMemo(
     () => mergeAddOnMerchandising(products, cmsAddOns),
@@ -83,11 +86,24 @@ export function Extras({ photoMode = false }: { photoMode?: boolean } = {}) {
 
   const visibleProducts = useMemo(() => {
     const isHotel = selectedRoom?.property === "hotel";
-    return merchandisedProducts.filter(
+    // COW-158 property scoping is enforced server-side (location_extras) when
+    // the add-on request is location-scoped; the Mews property key is not a D1
+    // location id, so it must never be compared against locationIds here.
+    const filtered = merchandisedProducts.filter(
       (product) =>
         (!product.property || product.property === selectedRoom?.property) &&
         !(isHotel && isHotelIncludedMeal(product)) &&
         (!isReveillonProduct(product) || forcedReveillonIds.has(product.id)),
+    );
+    // COW-158 merchandising order: sort_order → resolved name → id.
+    // Rows without a canonical sort order sort after those with one.
+    // Tie-break by resolved display name then by stable id so alias cards
+    // sharing a Mews product have deterministic order.
+    return filtered.sort(
+      (a, b) =>
+        (a.sortOrder ?? Number.MAX_SAFE_INTEGER) - (b.sortOrder ?? Number.MAX_SAFE_INTEGER) ||
+        a.name.localeCompare(b.name, "en", { sensitivity: "base" }) ||
+        a.displayId.localeCompare(b.displayId),
     );
   }, [merchandisedProducts, selectedRoom, forcedReveillonIds]);
 
@@ -112,6 +128,17 @@ export function Extras({ photoMode = false }: { photoMode?: boolean } = {}) {
       return;
     }
 
+    // COW-158: per-product quantity ceiling. When switching aliases for the
+    // same Mews product, clamp the new alias's requestedUnits to its cap and
+    // clear the previous alias's requestedUnits for the same product.
+    const mewsProductId = product.id;
+    const sameProductAliases = mewsProductId
+      ? visibleProducts.filter((p) => p.id === mewsProductId)
+      : [];
+    const newAliasCap = product.enableQuantity && product.quantityCap
+      ? product.quantityCap
+      : 1;
+
     setSelectedAddOnDisplay(product.id, product.displayId);
     setProductPresentation(product.id, {
       name: product.name,
@@ -128,6 +155,20 @@ export function Extras({ photoMode = false }: { photoMode?: boolean } = {}) {
         }),
       );
     }
+    // Clamp the newly selected alias's quantity to its cap (default 1).
+    const newAliasPref = addonPreferences[product.displayId];
+    if (newAliasPref && newAliasPref.requestedUnits && newAliasPref.requestedUnits > newAliasCap) {
+      setAddonPreference(product.displayId, { ...newAliasPref, requestedUnits: newAliasCap, requestedUnitsCap: newAliasCap });
+    }
+
+    // Clear stale requestedUnits on sibling aliases for the same Mews product.
+    for (const alias of sameProductAliases) {
+      if (alias.displayId === product.displayId) continue;
+      const aliasPref = addonPreferences[alias.displayId];
+      if (aliasPref?.requestedUnits && aliasPref.requestedUnits > 1) {
+        setAddonPreference(alias.displayId, { ...aliasPref, requestedUnits: 1, requestedUnitsCap: 1 });
+      }
+    }
 
     // Multiple Webflow cards may intentionally share one Mews Product ID for
     // demo merchandising. Changing aliases changes presentation only; the Mews
@@ -139,14 +180,35 @@ export function Extras({ photoMode = false }: { photoMode?: boolean } = {}) {
     product: MerchandisedAddOn,
     preference: AddonSchedulePreference,
   ) => {
+    const quantityPolicy = normalizeExtraQuantity({
+      enableQuantity: product.enableQuantity ?? null,
+      quantityCap: product.quantityCap ?? null,
+    });
+    const normalized = normalizeAddOnPreference(
+      product,
+      { checkIn, checkOut, nights: nightsCount },
+      preference,
+    );
     setAddonPreference(
       product.displayId,
-      normalizeAddOnPreference(
-        product,
-        { checkIn, checkOut, nights: nightsCount },
-        preference,
-      ),
+      quantityPolicy.enabled
+        ? {
+            ...normalized,
+            requestedUnits: clampRequestedUnits(quantityPolicy, normalized.requestedUnits),
+            requestedUnitsCap: quantityPolicy.cap,
+          }
+        : { ...normalized, requestedUnits: undefined, requestedUnitsCap: undefined },
     );
+    // COW-158: the approved quantity ceiling is per Mews product, per room,
+    // per stay. Alias cards share one Mews product and only one presentation is
+    // active, so clear any stale request on its sibling cards.
+    for (const alias of visibleProducts) {
+      if (alias.id !== product.id || alias.displayId === product.displayId) continue;
+      const aliasPreference = addonPreferences[alias.displayId];
+      if (aliasPreference?.requestedUnits && aliasPreference.requestedUnits > 1) {
+        setAddonPreference(alias.displayId, { ...aliasPreference, requestedUnits: 1 });
+      }
+    }
     setSelectedAddOnDisplay(product.id, product.displayId);
     setProductPresentation(product.id, {
       name: product.name,

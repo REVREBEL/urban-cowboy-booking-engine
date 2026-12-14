@@ -30,3 +30,11 @@ The `light` and `paper` schemes use paper as the text colour of outline and tran
 
 `colors-showcase.tsx` renders the twelve main-color swatches from the Figma palette in a two-column grid; primitive shades, semantic roles, pairings and control states are out of scope for that page. Read each card's HEX/OKLCH from the live generated token data, not from Figma's placeholder labels. The `--oxblood` family alias resolves to `--cowboy-umber-500` in the booking-engine theme, so the Figma burgundy Oxblood card must paint `var(--oxblood-500)` instead of the alias. Similarly the Figma "Cowboy Ember" card paints `--cowboy-umber` and "Oxidized Teal" paints `--oxidized-teal`; the Figma token text on the teal card is a copy/paste error.
 
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->

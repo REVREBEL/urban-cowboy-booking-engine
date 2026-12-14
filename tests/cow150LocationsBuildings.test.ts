@@ -49,7 +49,9 @@ function makeDb() {
     "0015_cow150_editorial_item_kind_parity.sql",
     "0016_cow150_published_owner_required.sql",
     "0017_cow150_publication_and_media_audit_guards.sql",
-    "0018_policy_and_geo_targeting.sql",
+    "0018_rate_cards_catalog.sql",
+    "0019_cow158_extras_upgrades_merchandising.sql",
+    "0020_policy_and_geo_targeting.sql",
   ]) {
     db.exec(read(`migrations/${file}`));
   }
@@ -128,7 +130,7 @@ function ctx(db: DatabaseSync, body?: unknown): EditorCtx {
 test("kind CHECK accepts location_profile and building_content in editorial_entity_links", () => {
   const db = makeDb();
   // Create content items first (required by FK to content_items)
-  // COW-150 validate triggers (0014, recreated verbatim by 0018) require the
+  // COW-150 validate triggers (0014, recreated verbatim by 0020) require the
   // content item's property to match the owner link exactly.
   db.prepare(`INSERT INTO content_items (id, tenant_id, location_id, kind, slug, status) VALUES (?, ?, 'catskills', ?, ?, 'draft')`)
     .run("item-1", TENANT, "location_profile", "item-1");

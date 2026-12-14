@@ -3,9 +3,11 @@ import test from "node:test";
 import {
   addOnKind,
   addOnStayDates,
+  composeReservationNotes,
   defaultAddOnPreference,
   deliveryTimeOptions,
   formatAddOnPreferenceNote,
+  RESERVATION_NOTE_LIMIT,
 } from "../src/components/booking/extras/addon-smart-logic.ts";
 import type { MerchandisedAddOn } from "../src/types/add-on-cms.ts";
 
@@ -114,4 +116,59 @@ test("reservation note formatter preserves operational smart-form instructions",
   assert.match(line ?? "", /Nut allergy/);
   assert.match(line ?? "", /recipient: Alex/);
   assert.match(line ?? "", /See you by the fire/);
+});
+
+test("requested quantity is an operations note, never a price line", () => {
+  const line = formatAddOnPreferenceNote("Chocolate Truffles", {
+    selectedDate: "Friday, 10/16",
+    requestedUnits: 3,
+  });
+  assert.match(line ?? "", /quantity requested: 3/);
+  assert.match(line ?? "", /billed by the front desk/);
+  assert.doesNotMatch(line ?? "", /\$/);
+
+  // A single unit adds no noise.
+  assert.doesNotMatch(
+    formatAddOnPreferenceNote("Chocolate Truffles", { selectedDate: "Friday, 10/16", requestedUnits: 1 }) ?? "",
+    /quantity requested/,
+  );
+});
+
+test("mandatory quantity instructions survive reservation note truncation", () => {
+  const quantity = formatAddOnPreferenceNote("Chocolate Truffles", { requestedUnits: 3 })!;
+  const longGuestNote = "Please make the stay special. ".repeat(120);
+  const note = composeReservationNotes([quantity], longGuestNote);
+
+  assert.ok(note.length <= RESERVATION_NOTE_LIMIT);
+  assert.match(note, /quantity requested: 3/);
+  assert.ok(note.indexOf("quantity requested") < note.indexOf("Please make"));
+
+  // Quantity lines are ordered ahead of non-quantity add-on lines too.
+  const other = formatAddOnPreferenceNote("Fresh Cut Flowers", { selectedDate: "Friday" })!;
+  const crowded = composeReservationNotes([other, quantity], "guest text");
+  assert.ok(crowded.indexOf("quantity requested") < crowded.indexOf("Fresh Cut Flowers"));
+});
+
+test("reservation note composition keeps short notes intact and caps long ones", () => {
+  assert.equal(
+    composeReservationNotes([], "  Hello front desk  "),
+    "Hello front desk",
+  );
+  assert.equal(composeReservationNotes([], ""), "");
+  const long = composeReservationNotes([], "x".repeat(5000));
+  assert.equal(long.length, RESERVATION_NOTE_LIMIT);
+});
+
+test("all mandatory quantity requests precede even oversized optional details", () => {
+  const mandatory = ["Wine: quantity requested: 3", "Flowers: quantity requested: 2"];
+  const note = composeReservationNotes(["customization: " + "x".repeat(4000)], "y".repeat(4000), 1000, mandatory);
+  assert.ok(note.length <= 1000);
+  for (const line of mandatory) assert.ok(note.includes(line));
+  assert.throws(() => composeReservationNotes([], "", 10, mandatory), /Quantity requests exceed/);
+});
+
+test("guest notes preserve a single available character and omit an empty suffix", () => {
+  const base = composeReservationNotes(["instruction"], "");
+  assert.equal(composeReservationNotes(["instruction"], "abc", base.length + 2), base);
+  assert.equal(composeReservationNotes(["instruction"], "abc", base.length + 3), base + "\n\na");
 });

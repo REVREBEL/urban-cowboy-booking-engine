@@ -72,8 +72,11 @@ export function AdminResourcePanel({
   const describe = (key: string, raw: unknown) => {
     const field = referenceFields.find(f => f.fieldName === key || f.fieldName.replace(/_([a-z])/g,(_,l)=>l.toUpperCase()) === key);
     if (!field || raw == null || raw === "") return raw == null || raw === "" ? "—" : String(raw);
-    const resolved = resolveDisplayLabel(raw,field.domain,{tenantId:tenantId ?? undefined,store});
-    return resolved.label + (resolved.isUnavailable ? " (raw key: "+String(raw)+")" : "");
+    const values = Array.isArray(raw) ? raw : [raw];
+    return values.map(value => {
+      const resolved = resolveDisplayLabel(value,field.domain,{tenantId:tenantId ?? undefined,store});
+      return resolved.label + (resolved.isUnavailable ? " (raw key: "+String(value)+")" : "");
+    }).join(", ") || "—";
   };
 
   return (

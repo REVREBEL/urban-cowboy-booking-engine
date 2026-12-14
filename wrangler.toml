@@ -1,6 +1,16 @@
-name = "urban-cowboy-booking-engine"
+name = "book-urbancowboy"
 main = "worker/index.ts"
 compatibility_date = "2025-05-01"
+workers_dev = true
+
+# Production booking aliases intentionally share this Worker during the POC.
+[[routes]]
+pattern = "book.urbancowboy.revrebel.io"
+custom_domain = true
+
+[[routes]]
+pattern = "book-catskills.urbancowboy.revrebel.io"
+custom_domain = true
 
 # fetch() is global on the Workers runtime — no need for nodejs_compat.
 

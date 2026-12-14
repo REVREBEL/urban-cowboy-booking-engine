@@ -250,6 +250,51 @@ test("each authoritative handler POSTs to its exact Mews distributor operation",
   }
 });
 
+test("a Mews quote and reservation receive one unit per product id, never a quantity", async () => {
+  stubMews(() => ({
+    ReservationPrice: [{
+      TotalAmount: { Currency: "EUR", GrossValue: 100, NetValue: 80 },
+      AmountToChargeOnConfirmation: { Currency: "EUR", GrossValue: 20, NetValue: 16 },
+      ProductOrderPrices: [
+        { ProductId: "p-1", TotalAmount: { Currency: "EUR", GrossValue: 10 } },
+        { ProductId: "p-2", TotalAmount: { Currency: "EUR", GrossValue: 5 } },
+      ],
+    }],
+  }));
+  const quote = await invoke(reservationPrice, {
+    request: post("/api/mews/reservation-price", {
+      startUtc: START, endUtc: END, roomCategoryId: "rc-1", rateId: "rate-1",
+      adults: 2, property: "hotel", productIds: ["p-1", "", " ", "p-1", "p-2", null, 42],
+    }),
+    env: mewsEnv(),
+    waitUntil: () => undefined,
+  });
+  assert.equal(quote.status, 200);
+  const quoteReservation = (calls.find((call) => call.url === expectedUrl("reservations/price"))!
+    .body.Reservations as Array<Record<string, unknown>>)[0]!;
+  assert.deepEqual(quoteReservation.ProductIds, ["p-1", "p-2"]);
+  assert.equal("Quantity" in quoteReservation, false);
+
+  stubMews(() => ({ Id: "rg-1", CustomerId: "cust-1", Reservations: [{ Id: "r-1" }] }));
+  const created = await invoke(reservation, {
+    request: post("/api/mews/reservation", {
+      customer: { email: "guest@example.com", firstName: "Ada", lastName: "Lovelace" },
+      property: "hotel",
+      reservations: [{
+        roomCategoryId: "rc-1", rateId: "rate-1", startUtc: START, endUtc: END,
+        adults: 2, productIds: ["p-1", "", " ", "p-1", "p-2", null, 42],
+      }],
+    }),
+    env: mewsEnv(),
+    waitUntil: () => undefined,
+  });
+  assert.equal(created.status, 200);
+  const createdReservation = (calls.find((call) => call.url === expectedUrl("reservationGroups/create"))!
+    .body.Reservations as Array<Record<string, unknown>>)[0]!;
+  assert.deepEqual(createdReservation.ProductIds, ["p-1", "p-2"]);
+  assert.equal("Quantity" in createdReservation, false);
+});
+
 test("no authoritative handler reads D1 (env.DB throws on access)", async () => {
   for (const c of CASES) {
     const env = mewsEnv();

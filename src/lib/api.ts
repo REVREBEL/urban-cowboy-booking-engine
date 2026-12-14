@@ -203,8 +203,8 @@ export const api = {
       why: "Loads normalized editorial rate-card artwork and approved display presets from Webflow. Live prices, policies, availability, and booking actions remain owned by Mews.",
     }).then((response) => response.cards).catch(() => []),
 
-  addOns: () =>
-    contentCall<{ addOns: AddOnCmsItem[] }>("add-ons", {
+  addOns: (property?: string) =>
+    contentCall<{ addOns: AddOnCmsItem[] }>(property ? `add-ons?property=${encodeURIComponent(property)}` : "add-ons", {
       label: "Add-on CMS merchandising",
       why: "Loads published add-on names, descriptions, images, and Mews Product ID bindings from Webflow. Live price and bookability remain owned by Mews.",
     }).then((response) => response.addOns).catch(() => []),

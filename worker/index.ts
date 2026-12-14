@@ -87,6 +87,21 @@ import {
   getFontFile,
 } from "./themes-admin.ts";
 import {
+  listAdminRates,
+  getAdminRate,
+  createAdminRate,
+  updateAdminRate,
+  deleteAdminRate,
+  listAdminRateCards,
+  getAdminRateCard,
+  saveAdminRateCard,
+  deleteAdminRateCard,
+  getRateCardLookups,
+  uploadRateCardArtwork,
+  getRateCardArtworkFile,
+  resolveGuestRateCards,
+} from "./rate-cards-admin.ts";
+import {
   getRoomLookups,
   listAdminRooms,
   getAdminRoomDetail,
@@ -198,14 +213,7 @@ async function handleRequest(request: Request, env: Env, ctx: ExecutionContext):
     }
     if (url.pathname.match(/^\/api\/content\/rate-cards\/?$/)) {
       if (request.method !== "GET") return json({ error: "not_found" }, 404);
-      // COW-146: unconfigured keeps today's Webflow presentation authoritative;
-      // an explicit tenant Off disables configurable cards (no data deletion),
-      // and an explicit On keeps them cacheable only while the flag is stable.
-      const tenantId = env.TENANT_ID?.trim() || "urban-cowboy";
-      const runtime = await rateCardsRuntimeState(env.DB, tenantId);
-      const decision = rateCardsRouteDecision(runtime);
-      if (!decision.serveCards) return json({ cards: [] }, 200);
-      return rateCards({ env, cacheControl: decision.cacheControl });
+      return resolveGuestRateCards(env);
     }
     if (url.pathname.match(/^\/api\/content\/add-ons\/?$/)) {
       if (request.method !== "GET") return json({ error: "not_found" }, 404);
@@ -403,6 +411,50 @@ async function handleRequest(request: Request, env: Env, ctx: ExecutionContext):
     if (url.pathname.match(/^\/api\/admin\/themes\/?$/)) {
       if (request.method === "GET") return listThemes(adminCtx);
       if (request.method === "POST") return createTheme(adminCtx);
+      return json({ error: "not_found" }, 404);
+    }
+    // COW-155 Rates and Rate Cards admin API
+    if (url.pathname.match(/^\/api\/admin\/rate-cards\/lookups\/?$/)) {
+      if (request.method !== "GET") return json({ error: "not_found" }, 404);
+      return getRateCardLookups(adminCtx);
+    }
+    const adminArtworkPost = url.pathname.match(/^\/api\/admin\/rate-cards\/artwork(?:\/upload|\/([^/]+))\/?$/);
+    if (adminArtworkPost && request.method === "POST") {
+      return uploadRateCardArtwork(adminCtx);
+    }
+    if (url.pathname.match(/^\/(?:api\/admin\/rate-cards\/artwork|assets\/rate-cards)\/.+$/)) {
+      if (request.method !== "GET" && request.method !== "HEAD") return json({ error: "not_found" }, 404);
+      return getRateCardArtworkFile(adminCtx);
+    }
+    const adminRateCardItem = url.pathname.match(/^\/api\/admin\/rate-cards\/([^/]+)\/?$/);
+    if (adminRateCardItem) {
+      let rateId: string;
+      try { rateId = decodeURIComponent(adminRateCardItem[1]); }
+      catch { return json({ error: "invalid_rate_id" }, 400); }
+      if (request.method === "GET") return getAdminRateCard(adminCtx, rateId);
+      if (request.method === "PUT" || request.method === "POST" || request.method === "PATCH") {
+        return saveAdminRateCard(adminCtx, rateId);
+      }
+      if (request.method === "DELETE") return deleteAdminRateCard(adminCtx, rateId);
+      return json({ error: "not_found" }, 404);
+    }
+    if (url.pathname.match(/^\/api\/admin\/rate-cards\/?$/)) {
+      if (request.method !== "GET") return json({ error: "not_found" }, 404);
+      return listAdminRateCards(adminCtx);
+    }
+    const adminRateItem = url.pathname.match(/^\/api\/admin\/rates\/([^/]+)\/?$/);
+    if (adminRateItem) {
+      let rateId: string;
+      try { rateId = decodeURIComponent(adminRateItem[1]); }
+      catch { return json({ error: "invalid_rate_id" }, 400); }
+      if (request.method === "GET") return getAdminRate(adminCtx, rateId);
+      if (request.method === "PATCH" || request.method === "PUT") return updateAdminRate(adminCtx, rateId);
+      if (request.method === "DELETE") return deleteAdminRate(adminCtx, rateId);
+      return json({ error: "not_found" }, 404);
+    }
+    if (url.pathname.match(/^\/api\/admin\/rates\/?$/)) {
+      if (request.method === "GET") return listAdminRates(adminCtx);
+      if (request.method === "POST") return createAdminRate(adminCtx);
       return json({ error: "not_found" }, 404);
     }
     // COW-73 amenity admin reads (writes use the admin-only content editor above).

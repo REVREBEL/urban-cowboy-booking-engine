@@ -7,7 +7,7 @@ import { money, toPropertyUtc } from "../lib/format";
 import { CheckoutStep } from "@/components/booking/summary/CheckoutStep";
 import { SecureBadge } from "@/components/dev/data-badge";
 import { t } from "../i18n";
-import { formatAddOnPreferenceNote } from "@/components/booking/extras/addon-smart-logic";
+import { composeReservationNotes, formatAddOnPreferenceNote } from "@/components/booking/extras/addon-smart-logic";
 
 export function Payment() {
   const {
@@ -85,24 +85,21 @@ export function Payment() {
       );
     });
 
-    const addOnInstructionLines = selectedProducts.flatMap((product) => {
-      const displayId = selectedAddOnDisplayByProduct[product.id];
-      const line = displayId
-        ? formatAddOnPreferenceNote(product.name, addonPreferences[displayId])
-        : null;
-      return line ? [line] : [];
-    });
-
-    const noteParts = [
-      guest.notes.trim(),
-      addOnInstructionLines.length
-        ? `Add-on requests:\n${addOnInstructionLines
-            .map((line) => `- ${line}`)
-            .join("\n")}`
-        : "",
-    ].filter(Boolean);
-
     try {
+      const quantityLines: string[] = [];
+      const addOnInstructionLines = selectedProducts.flatMap((product) => {
+        const displayId = selectedAddOnDisplayByProduct[product.id];
+        const preference = displayId ? addonPreferences[displayId] : undefined;
+        if ((preference?.requestedUnits ?? 1) > 1) {
+          quantityLines.push(`${product.name}: quantity requested: ${preference?.requestedUnits} (extra units billed by the front desk)`);
+        }
+        const line = preference
+          ? formatAddOnPreferenceNote(product.name, { ...preference, requestedUnits: undefined })
+          : null;
+        return line ? [line] : [];
+      });
+
+      const noteParts = composeReservationNotes(addOnInstructionLines, guest.notes, undefined, quantityLines);
       const result = await api.createReservation({
         property: selectedRoom.property ?? undefined,
         customer: {
@@ -124,7 +121,7 @@ export function Payment() {
             infants,
             productIds: safeProductIds.length ? safeProductIds : undefined,
             voucherCode: voucherCode || undefined,
-            notes: noteParts.length ? noteParts.join("\n\n") : undefined,
+            notes: noteParts || undefined,
           },
         ],
         returnUrl: `${window.location.origin}/confirmation`,

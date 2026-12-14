@@ -74,7 +74,9 @@ function makeDb() {
     "migrations/0015_cow150_editorial_item_kind_parity.sql",
     "migrations/0016_cow150_published_owner_required.sql",
     "migrations/0017_cow150_publication_and_media_audit_guards.sql",
-    "migrations/0018_policy_and_geo_targeting.sql",
+    "migrations/0018_rate_cards_catalog.sql",
+    "migrations/0019_cow158_extras_upgrades_merchandising.sql",
+    "migrations/0020_policy_and_geo_targeting.sql",
   ]) {
     db.exec(read(file));
   }
