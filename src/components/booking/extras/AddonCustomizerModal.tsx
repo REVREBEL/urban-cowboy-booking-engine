@@ -167,7 +167,10 @@ export const AddonCustomizerModal: React.FC<AddonCustomizerModalProps> = ({
       itemCustomization,
       dietaryNote,
       ...(quantityPolicy.enabled
-        ? { requestedUnits: clampRequestedUnits(quantityPolicy, requestedUnits) }
+        ? {
+            requestedUnits: clampRequestedUnits(quantityPolicy, requestedUnits),
+            requestedUnitsCap: quantityPolicy.cap,
+          }
         : {}),
     };
 
@@ -323,32 +326,36 @@ export const AddonCustomizerModal: React.FC<AddonCustomizerModalProps> = ({
                   </p>
                 </div>
                 <div className="inline-flex items-center gap-4 rounded-full border-2 border-cowboy-umber/20 bg-paper px-3 py-2">
-                  <button
+                  <Button
                     type="button"
                     aria-label="Fewer units"
+                    variant="transparent"
+                    colorScheme="cowboy-umber"
+                    size="small"
+                    iconOnly
+                    icon={<Minus className="w-4 h-4" />}
                     disabled={requestedUnits <= 1}
                     onClick={() => setRequestedUnits((units) => Math.max(1, units - 1))}
-                    className="w-9 h-9 rounded-full bg-alpine-linen text-cowboy-umber flex items-center justify-center disabled:opacity-40 hover:bg-alpine-linen-fade transition"
-                  >
-                    <Minus className="w-4 h-4" />
-                  </button>
+                  />
                   <span
                     aria-live="polite"
                     className="min-w-8 text-center font-numbers text-lg 2xl:text-xl font-bold text-smoke"
                   >
                     {requestedUnits}
                   </span>
-                  <button
+                  <Button
                     type="button"
                     aria-label="More units"
+                    variant="transparent"
+                    colorScheme="cowboy-umber"
+                    size="small"
+                    iconOnly
+                    icon={<Plus className="w-4 h-4" />}
                     disabled={requestedUnits >= quantityPolicy.cap}
                     onClick={() =>
                       setRequestedUnits((units) => Math.min(quantityPolicy.cap, units + 1))
                     }
-                    className="w-9 h-9 rounded-full bg-alpine-linen text-cowboy-umber flex items-center justify-center disabled:opacity-40 hover:bg-alpine-linen-fade transition"
-                  >
-                    <Plus className="w-4 h-4" />
-                  </button>
+                  />
                 </div>
               </div>
             )}

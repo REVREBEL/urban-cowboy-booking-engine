@@ -205,27 +205,6 @@ test("a linked canonical extras row supplies order, quantity and assignments wit
        VALUES (?1, ?2, 'add_on', ?3, '2026-01-01 00:00:00')`,
     ).run(TENANT, "add-on-1", "canonical-extra");
 
-    // Debug: check what listScopedAddOns returns
-    const { listScopedAddOns } = await import("../worker/d1.ts");
-    const scopedExtras = await listScopedAddOns(d1(db) as any, scope);
-    console.log("scopedExtras:", JSON.stringify(scopedExtras, null, 2));
-    
-    // Direct SQL query to verify data exists
-    const directLinks = db.prepare("SELECT * FROM editorial_entity_links WHERE tenant_id = ?1 AND kind = ?2").all(TENANT, "add_on");
-    console.log("direct SQL links:", JSON.stringify(directLinks, null, 2));
-    
-    // Debug: check what the enrichment returns
-    const links = await listEntityLinks(d1(db) as any, scope.tenantId, "add_on");
-    console.log("links:", JSON.stringify(links, null, 2));
-    
-    const scopedExtras2 = await listScopedAddOns(d1(db) as any, scope);
-    console.log("scopedExtras2:", JSON.stringify(scopedExtras2, null, 2));
-    
-    const assignments = await listScopedExtraAssignments(d1(db) as any, { tenantId: scope.tenantId });
-    console.log("assignments:", JSON.stringify(assignments, null, 2));
-    
-    const enriched = await loadAddOnsFromD1(d1(db) as any, scope);
-    console.log("enriched:", JSON.stringify(enriched, null, 2));
     
     const result = await loadAddOnsFromD1(d1(db) as D1Database, scope);
     assert.equal(result?.length, 1);
@@ -306,8 +285,8 @@ test("a linked extra assigned to one property is excluded from another property"
 
     // At catskills: should appear (enriched)
     const atCatskills = await loadAddOnsFromD1(d1(db) as D1Database, { tenantId: TENANT, locationId: "fixture-location" });
-    assert.equal(atCatskills?.length, 1);
-    assert.equal(atCatskills![0]!.mewsProductId, "mews-product-1"); // enriched
+    assert.equal(atCatskills?.length, 1, JSON.stringify(atCatskills));
+    assert.equal(atCatskills![0]!.mewsProductId, "mews-canonical"); // canonical reference is authoritative
 
     // At denver: should be EXCLUDED (linked but out of scope)
     const atDenver = await loadAddOnsFromD1(d1(db) as D1Database, { tenantId: TENANT, locationId: "second-location" });

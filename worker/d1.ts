@@ -555,8 +555,8 @@ export function listScopedAddOns(db: D1Database, scope: TenantScope): Promise<Ad
       ? `${ADD_ONS_SELECT} WHERE e.tenant_id = ?1 AND e.status = 'published'
          AND (NOT EXISTS (SELECT 1 FROM location_extras le WHERE le.tenant_id=e.tenant_id AND le.extra_id=e.id)
            OR EXISTS (SELECT 1 FROM location_extras le WHERE le.tenant_id=e.tenant_id AND le.extra_id=e.id AND le.location_id=?2))
-         ORDER BY e.sort_order, e.id`
-      : `${ADD_ONS_SELECT} WHERE e.tenant_id = ?1 AND e.status = 'published' ORDER BY e.sort_order, e.id`,
+         ORDER BY e.sort_order, lower(COALESCE(NULLIF(trim(e.item_name), ''), e.name)), e.id`
+      : `${ADD_ONS_SELECT} WHERE e.tenant_id = ?1 AND e.status = 'published' ORDER BY e.sort_order, lower(COALESCE(NULLIF(trim(e.item_name), ''), e.name)), e.id`,
     scope.locationId != null ? [scope.tenantId, scope.locationId] : [scope.tenantId],
     addOnRowSchema,
   );

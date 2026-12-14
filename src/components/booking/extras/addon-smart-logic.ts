@@ -302,3 +302,35 @@ export function formatAddOnPreferenceNote(
 
   return details.length ? `${addOnName} — ${details.join("; ")}` : null;
 }
+
+/** Mews reservation notes are truncated to this many characters by the Worker. */
+export const RESERVATION_NOTE_LIMIT = 1000;
+
+/**
+ * Compose the reservation note so mandatory add-on instructions survive the
+ * 1000-character truncation. Quantity requests are ordered first, then the
+ * remaining add-on instructions, then as much free-form guest text as fits.
+ * The result is never longer than `limit`.
+ */
+export function composeReservationNotes(
+  addOnInstructionLines: readonly string[],
+  guestNotes: string,
+  limit: number = RESERVATION_NOTE_LIMIT,
+): string {
+  const isQuantity = (line: string) => line.includes("quantity requested");
+  const ordered = [
+    ...addOnInstructionLines.filter(isQuantity),
+    ...addOnInstructionLines.filter((line) => !isQuantity(line)),
+  ];
+  const addOnNotes = ordered.length
+    ? `Add-on requests:\n${ordered.map((line) => `- ${line}`).join("\n")}`
+    : "";
+  const trimmedGuestNotes = guestNotes.trim();
+  const separator = addOnNotes && trimmedGuestNotes ? 2 : 0;
+  const availableForGuest = Math.max(0, limit - addOnNotes.length - separator);
+  const guestPart =
+    trimmedGuestNotes.length > availableForGuest
+      ? `${trimmedGuestNotes.slice(0, Math.max(0, availableForGuest - 1)).trimEnd()}…`
+      : trimmedGuestNotes;
+  return [addOnNotes, guestPart].filter(Boolean).join("\n\n").slice(0, limit);
+}

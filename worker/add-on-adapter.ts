@@ -168,11 +168,10 @@ export async function loadAddOnsFromD1(
   try {
     // Load scoped extras for the guest view, but tenant-wide assignments
     // so locationIds reflect all property assignments for each extra.
-    const [extras, assignments] = await Promise.all([
+    [extras, assignments] = await Promise.all([
       listScopedAddOns(db, scope),
       listScopedExtraAssignments(db, { tenantId: scope.tenantId }),
     ]);
-    // Fetch entity links sequentially to avoid potential DB concurrency issues.
     links = await listEntityLinks(db, scope.tenantId, "add_on");
   } catch (error) {
     console.warn(

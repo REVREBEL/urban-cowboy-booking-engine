@@ -782,15 +782,19 @@ export function BookingProvider({ children }: { children: ReactNode }) {
         : null,
       products: selectedProducts.map((p) => {
         const displayId = selectedAddOnDisplayByProduct[p.id];
-        const requested = displayId ? addonPreferences[displayId]?.requestedUnits : undefined;
+        const preference = displayId ? addonPreferences[displayId] : undefined;
         // COW-158 request-only quantity: cart analytics record the guest's
         // request (booking_cart_extras.quantity), never a Mews booking count.
+        // Revalidate against the cap stored with the preference so restored
+        // carts or later cap changes cannot exceed the approved ceiling.
+        const requested = Math.max(1, Math.trunc(preference?.requestedUnits ?? 1));
+        const cap = Math.max(1, Math.trunc(preference?.requestedUnitsCap ?? requested));
         return {
           id: p.id,
           name: p.name,
           price: p.price,
           currency: p.currency,
-          quantity: requested && requested > 1 ? requested : 1,
+          quantity: Math.min(requested, cap),
         };
       }),
       // Extra hors Mews : intérêt « transfert aéroport » (booléen) → n8n déclenche la relance.

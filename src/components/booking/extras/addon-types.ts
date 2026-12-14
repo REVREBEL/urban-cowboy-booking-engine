@@ -18,6 +18,8 @@ export interface AddonSchedulePreference {
    * front desk.
    */
   requestedUnits?: number;
+  /** Ceiling in force when requestedUnits was saved, revalidated at cart build. */
+  requestedUnitsCap?: number;
 }
 
 export interface AddonStayCriteria {

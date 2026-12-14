@@ -3,9 +3,11 @@ import test from "node:test";
 import {
   addOnKind,
   addOnStayDates,
+  composeReservationNotes,
   defaultAddOnPreference,
   deliveryTimeOptions,
   formatAddOnPreferenceNote,
+  RESERVATION_NOTE_LIMIT,
 } from "../src/components/booking/extras/addon-smart-logic.ts";
 import type { MerchandisedAddOn } from "../src/types/add-on-cms.ts";
 
@@ -130,4 +132,29 @@ test("requested quantity is an operations note, never a price line", () => {
     formatAddOnPreferenceNote("Chocolate Truffles", { selectedDate: "Friday, 10/16", requestedUnits: 1 }) ?? "",
     /quantity requested/,
   );
+});
+
+test("mandatory quantity instructions survive reservation note truncation", () => {
+  const quantity = formatAddOnPreferenceNote("Chocolate Truffles", { requestedUnits: 3 })!;
+  const longGuestNote = "Please make the stay special. ".repeat(120);
+  const note = composeReservationNotes([quantity], longGuestNote);
+
+  assert.ok(note.length <= RESERVATION_NOTE_LIMIT);
+  assert.match(note, /quantity requested: 3/);
+  assert.ok(note.indexOf("quantity requested") < note.indexOf("Please make"));
+
+  // Quantity lines are ordered ahead of non-quantity add-on lines too.
+  const other = formatAddOnPreferenceNote("Fresh Cut Flowers", { selectedDate: "Friday" })!;
+  const crowded = composeReservationNotes([other, quantity], "guest text");
+  assert.ok(crowded.indexOf("quantity requested") < crowded.indexOf("Fresh Cut Flowers"));
+});
+
+test("reservation note composition keeps short notes intact and caps long ones", () => {
+  assert.equal(
+    composeReservationNotes([], "  Hello front desk  "),
+    "Hello front desk",
+  );
+  assert.equal(composeReservationNotes([], ""), "");
+  const long = composeReservationNotes([], "x".repeat(5000));
+  assert.equal(long.length, RESERVATION_NOTE_LIMIT);
 });

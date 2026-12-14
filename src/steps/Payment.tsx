@@ -7,7 +7,7 @@ import { money, toPropertyUtc } from "../lib/format";
 import { CheckoutStep } from "@/components/booking/summary/CheckoutStep";
 import { SecureBadge } from "@/components/dev/data-badge";
 import { t } from "../i18n";
-import { formatAddOnPreferenceNote } from "@/components/booking/extras/addon-smart-logic";
+import { composeReservationNotes, formatAddOnPreferenceNote } from "@/components/booking/extras/addon-smart-logic";
 
 export function Payment() {
   const {
@@ -93,14 +93,7 @@ export function Payment() {
       return line ? [line] : [];
     });
 
-    const noteParts = [
-      guest.notes.trim(),
-      addOnInstructionLines.length
-        ? `Add-on requests:\n${addOnInstructionLines
-            .map((line) => `- ${line}`)
-            .join("\n")}`
-        : "",
-    ].filter(Boolean);
+    const noteParts = composeReservationNotes(addOnInstructionLines, guest.notes);
 
     try {
       const result = await api.createReservation({
@@ -124,7 +117,7 @@ export function Payment() {
             infants,
             productIds: safeProductIds.length ? safeProductIds : undefined,
             voucherCode: voucherCode || undefined,
-            notes: noteParts.length ? noteParts.join("\n\n") : undefined,
+            notes: noteParts || undefined,
           },
         ],
         returnUrl: `${window.location.origin}/confirmation`,

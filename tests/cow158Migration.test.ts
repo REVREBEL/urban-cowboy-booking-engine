@@ -75,6 +75,8 @@ test("0014 keeps rows and child links while enforcing the merchandising constrai
 
     rejects(db, "INSERT INTO extras (id,tenant_id,name,status) VALUES ('x','urban-cowboy','x','live')", /CHECK/);
     rejects(db, "INSERT INTO extras (id,tenant_id,name,quantity_cap) VALUES ('x','urban-cowboy','x',-1)", /CHECK/);
+    // Fractional caps would fail the Zod contract on read, so SQL rejects them.
+    rejects(db, "INSERT INTO extras (id,tenant_id,name,quantity_cap) VALUES ('x','urban-cowboy','x',2.5)", /CHECK/);
     rejects(db, "INSERT INTO extras (id,tenant_id,name,icon_media_asset_id) VALUES ('x','urban-cowboy','x','missing')", /FOREIGN KEY/);
     rejects(db, "INSERT INTO upgrades (id,tenant_id,name,status) VALUES ('x','urban-cowboy','x','live')", /CHECK/);
     rejects(db, "INSERT INTO upgrades (id,tenant_id,location_id,name) VALUES ('x','urban-cowboy','missing','x')", /FOREIGN KEY/);
