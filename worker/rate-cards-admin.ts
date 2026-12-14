@@ -1488,7 +1488,13 @@ export async function deleteAdminRateCard(
     }
 
     const legacyDefault = await db
-      .prepare("SELECT 1 FROM rate_card_configuration WHERE tenant_id = ?1 AND rate_id = ?2 AND default_card = 1")
+      .prepare(
+        `SELECT 1 FROM rate_card_configuration
+         WHERE tenant_id = ?1 AND default_card = 1
+           AND (rate_id = ?2 OR rate_id IN (
+             SELECT rate_id FROM rate_card_assignments WHERE tenant_id = ?1 AND card_id = ?2
+           ))`,
+      )
       .bind(tenantId, targetId)
       .first();
     if (legacyDefault) {
