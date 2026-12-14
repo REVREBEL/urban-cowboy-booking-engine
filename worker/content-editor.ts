@@ -505,29 +505,32 @@ export async function saveEditorDraft(
   return json({ id, revisionId, status: item.status, snapshotRefreshed: false });
 }
 
-/** COW-151: the pointer state observed immediately before a publish/rollback
- * batch. `current` is the published revision pointer; `working` is the draft
- * pointer (falling back to `current` for legacy items, mirroring
- * workingRevisionId()). */
-export type EditorPointers = { current: string | null; working: string | null };
+/** COW-151: the state observed immediately before a publish/rollback batch.
+ * `current` is the published revision pointer; `working` is the draft pointer
+ * (falling back to `current` for legacy items, mirroring workingRevisionId());
+ * `status` closes the archive race: archiveEditorItem deactivates canonical
+ * data without moving either pointer, so the status must be part of the same
+ * observed state. */
+export type EditorPointers = { current: string | null; working: string | null; status: string };
 
-/** Read both pointers for one item. */
+/** Read the observed commit state for one item. */
 export async function observeEditorPointers(
   db: D1Database, tenantId: string, itemId: string,
 ): Promise<EditorPointers> {
   const row = await db.prepare(
-    `SELECT ci.current_revision_id, p.working_revision_id
+    `SELECT ci.current_revision_id, ci.status, p.working_revision_id
        FROM content_items ci
        LEFT JOIN content_item_pointers p
          ON p.tenant_id = ci.tenant_id AND p.content_item_id = ci.id
       WHERE ci.id = ?1 AND ci.tenant_id = ?2`,
   ).bind(itemId, tenantId).first() as
-    | { current_revision_id: string | null; working_revision_id: string | null }
+    | { current_revision_id: string | null; status: string; working_revision_id: string | null }
     | null;
-  if (!row) return { current: null, working: null };
+  if (!row) return { current: null, working: null, status: "draft" };
   return {
     current: row.current_revision_id ?? null,
     working: row.working_revision_id ?? row.current_revision_id ?? null,
+    status: row.status,
   };
 }
 
@@ -575,14 +578,17 @@ export async function commitEditorRevision(
   },
 ): Promise<boolean> {
   const { tenantId, itemId, actor, revisionId, action, auditMetadata, observed, writeThrough } = opts;
-  // The shared observed quadruple binds after each statement's own parameters.
-  const guardBinds = observedGuardBinds([tenantId, itemId, observed.current, observed.working]);
+  // The shared observed quintuple binds after each statement's own parameters.
+  const guardBinds = observedGuardBinds([
+    tenantId, itemId, observed.current, observed.working, observed.status,
+  ]);
   // Commit point binds: ?1 tenant, ?2 item, ?3 observed current,
-  // ?4 observed working, ?5 the revision being committed.
+  // ?4 observed working, ?5 observed status, ?6 the revision being committed.
   const commitGuard =
     "EXISTS (SELECT 1 FROM content_items ci " +
     "LEFT JOIN content_item_pointers p ON p.tenant_id = ci.tenant_id AND p.content_item_id = ci.id " +
-    "WHERE ci.id = ?2 AND ci.tenant_id = ?1 AND ci.current_revision_id IS ?3 AND p.working_revision_id IS ?4)";
+    "WHERE ci.id = ?2 AND ci.tenant_id = ?1 AND ci.current_revision_id IS ?3 " +
+    "AND p.working_revision_id IS ?4 AND ci.status = ?5)";
   const statements: D1PreparedStatement[] = [
     db.prepare(
       `INSERT INTO audit_logs (id, tenant_id, actor, action, target_type, target_id, metadata_json)
@@ -599,18 +605,21 @@ export async function commitEditorRevision(
     // state still holds. Zero changes means a concurrent operation won.
     db.prepare(
       `INSERT INTO content_item_pointers (tenant_id, content_item_id, working_revision_id)
-       SELECT ?1, ?2, ?5 WHERE ${commitGuard}
+       SELECT ?1, ?2, ?6 WHERE ${commitGuard}
        ON CONFLICT (tenant_id, content_item_id) DO UPDATE SET
          working_revision_id = excluded.working_revision_id, updated_at = datetime('now')`,
-    ).bind(tenantId, itemId, observed.current, observed.working, revisionId),
-    // Published-pointer update last: it mutates current_revision_id, so it
-    // gates on the commit point's result rather than the observed state.
+    ).bind(tenantId, itemId, observed.current, observed.working, observed.status, revisionId),
+    // Published-pointer update last: it mutates current_revision_id and
+    // status, so it gates on the commit point's result (working == revisionId)
+    // AND on the observed status — a concurrent archive leaves the pointers
+    // untouched but must not be resurrected by a stale commit.
     db.prepare(
       `UPDATE content_items SET status = 'published', current_revision_id = ?1, updated_at = datetime('now')
        WHERE id = ?2 AND tenant_id = ?3
          AND EXISTS (SELECT 1 FROM content_item_pointers
-                     WHERE tenant_id = ?3 AND content_item_id = ?2 AND working_revision_id = ?1)`,
-    ).bind(revisionId, itemId, tenantId),
+                     WHERE tenant_id = ?3 AND content_item_id = ?2 AND working_revision_id = ?1)
+         AND status = ?4`,
+    ).bind(revisionId, itemId, tenantId, observed.status),
   ];
   const commitIndex = statements.length - 2;
   const results = await db.batch(statements);
@@ -667,7 +676,7 @@ export async function publishEditorItem(
   const observed = await observeEditorPointers(db, (principal as Principal).tenantId, id);
   const writeThrough = await writeThroughFor(
     db, (principal as Principal).tenantId, item.kind, targetId, revision.payload_json,
-    [(principal as Principal).tenantId, id, observed.current, observed.working],
+    [(principal as Principal).tenantId, id, observed.current, observed.working, observed.status],
   );
   if ("error" in writeThrough) return json({ error: writeThrough.error }, writeThrough.status);
 
@@ -730,7 +739,7 @@ export async function rollbackEditorItem(
   const observed = await observeEditorPointers(db, (principal as Principal).tenantId, id);
   const writeThrough = await writeThroughFor(
     db, (principal as Principal).tenantId, item.kind, targetId, revision.payload_json,
-    [(principal as Principal).tenantId, id, observed.current, observed.working],
+    [(principal as Principal).tenantId, id, observed.current, observed.working, observed.status],
   );
   if ("error" in writeThrough) return json({ error: writeThrough.error }, writeThrough.status);
 

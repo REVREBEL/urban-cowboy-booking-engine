@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { DatabaseSync } from "node:sqlite";
 import {
+  archiveEditorItem,
   commitEditorRevision,
   createEditorDraft,
   observeEditorPointers,
@@ -298,7 +299,7 @@ test("publish commit refuses a stale observation without partial writes", async 
   const writeThrough = await amenityWriteThrough(
     d1(db), TENANT, "room_amenities", "room-a",
     JSON.stringify({ items: [{ amenityId: "tub", displayOrder: 0, excluded: false }] }),
-    [TENANT, created.id, stale.current, stale.working],
+    [TENANT, created.id, stale.current, stale.working, stale.status],
   );
   assert.ok(!("error" in writeThrough));
   const committed = await commitEditorRevision(d1(db), {
@@ -378,4 +379,106 @@ test("a rollback that lost the race cannot overwrite a newer publish", async () 
     "SELECT COUNT(*) AS n FROM audit_logs WHERE action = 'content_rolled_back' AND target_id = ?",
   ).get(created.id) as any;
   assert.equal(audits.n, 0);
+});
+
+// COW-151 review (PR #565, revrebel-chatgpt): archiveEditorItem sets
+// status='archived' and deactivates canonical data WITHOUT moving either
+// pointer. The observed-state CAS therefore includes the item status: a
+// publish/rollback whose observation predates a concurrent archive must
+// refuse (409) and leave the item archived with its canonical data
+// deactivated. A fresh observation may still publish (restore) an archived
+// item, preserving the existing recovery semantics.
+test("a stale publish/rollback cannot resurrect an item archived after observation", async () => {
+  const db = makeDb();
+  const created = await jsonBody(await createEditorDraft(writeCtx(db, {
+    kind: "room_amenities", slug: "room-a",
+    payload: { items: [{ amenityId: "tub", displayOrder: 0, excluded: false }] },
+    entityLink: { roomTypeId: "room-a" },
+  }), allowAdmin));
+  const first = await jsonBody(await publishEditorItem(writeCtx(db, {}), created.id, allowAdmin));
+  assert.equal(first.status, "published");
+  // A newer draft moves the working pointer; the published pointer stays r1.
+  const saved = await jsonBody(await saveEditorDraft(writeCtx(db, {
+    payload: { items: [{ amenityId: "speaker", displayOrder: 0, excluded: false }] },
+    expectedRevisionId: created.revisionId,
+  }), created.id, allowAdmin));
+  const r2 = saved.revisionId;
+
+  // Observation taken before the archive commits.
+  const observed = await observeEditorPointers(d1(db), TENANT, created.id);
+  assert.equal(observed.status, "published");
+  assert.equal(observed.current, first.revisionId);
+  assert.equal(observed.working, r2);
+
+  // The archive commits: status flips and canonical data deactivates, but
+  // neither pointer moves.
+  const archived = await archiveEditorItem(writeCtx(db, {}), created.id, allowAdmin);
+  assert.equal(archived.status, 200);
+  const deactivated = db.prepare(
+    "SELECT COUNT(*) AS n FROM room_type_amenities WHERE room_type_id = 'room-a' AND excluded = 1",
+  ).get() as any;
+  assert.equal(deactivated.n > 0, true, "archive deactivated the canonical rows");
+
+  // Stale publish: refuses, and the guarded write-through leaves the
+  // deactivated rows untouched.
+  const writeThrough = await amenityWriteThrough(
+    d1(db), TENANT, "room_amenities", "room-a",
+    JSON.stringify({ items: [{ amenityId: "speaker", displayOrder: 0, excluded: false }] }),
+    [TENANT, created.id, observed.current, observed.working, observed.status],
+  );
+  assert.ok(!("error" in writeThrough));
+  const auditsBefore = db.prepare(
+    "SELECT COUNT(*) AS n FROM audit_logs WHERE target_id = ?",
+  ).get(created.id) as any;
+  const stalePublish = await commitEditorRevision(d1(db), {
+    tenantId: TENANT, itemId: created.id, actor: "stale-editor",
+    revisionId: r2, action: "content_published",
+    auditMetadata: { revisionId: r2 },
+    observed,
+    writeThrough: writeThrough.statements,
+  });
+  assert.equal(stalePublish, false);
+  const afterPublish = db.prepare("SELECT status, current_revision_id FROM content_items WHERE id = ?").get(created.id) as any;
+  assert.equal(afterPublish.status, "archived");
+  assert.equal(afterPublish.current_revision_id, first.revisionId);
+  const publishAudits = db.prepare(
+    "SELECT COUNT(*) AS n FROM audit_logs WHERE target_id = ?",
+  ).get(created.id) as any;
+  assert.equal(publishAudits.n, auditsBefore.n, "the stale attempt wrote no audit");
+
+  // Stale rollback against the same observation refuses too.
+  const staleRollback = await commitEditorRevision(d1(db), {
+    tenantId: TENANT, itemId: created.id, actor: "stale-editor",
+    revisionId: first.revisionId, action: "content_rolled_back",
+    auditMetadata: { fromRevisionId: first.revisionId, toRevisionId: first.revisionId },
+    observed,
+    writeThrough: [],
+  });
+  assert.equal(staleRollback, false);
+  const afterRollback = db.prepare("SELECT status FROM content_items WHERE id = ?").get(created.id) as any;
+  assert.equal(afterRollback.status, "archived");
+  const rollbackAudits = db.prepare(
+    "SELECT COUNT(*) AS n FROM audit_logs WHERE target_id = ?",
+  ).get(created.id) as any;
+  assert.equal(rollbackAudits.n, auditsBefore.n, "the stale rollback wrote no audit");
+  // Canonical rows are still deactivated.
+  const stillDeactivated = db.prepare(
+    "SELECT COUNT(*) AS n FROM room_type_amenities WHERE room_type_id = 'room-a' AND excluded = 1",
+  ).get() as any;
+  assert.equal(stillDeactivated.n > 0, true);
+
+  // A FRESH observation may publish the archived item (restore semantics).
+  const fresh = await observeEditorPointers(d1(db), TENANT, created.id);
+  assert.equal(fresh.status, "archived");
+  const restored = await commitEditorRevision(d1(db), {
+    tenantId: TENANT, itemId: created.id, actor: "restoring-editor",
+    revisionId: r2, action: "content_published",
+    auditMetadata: { revisionId: r2 },
+    observed: fresh,
+    writeThrough: [],
+  });
+  assert.equal(restored, true);
+  const restoredItem = db.prepare("SELECT status, current_revision_id FROM content_items WHERE id = ?").get(created.id) as any;
+  assert.equal(restoredItem.status, "published");
+  assert.equal(restoredItem.current_revision_id, r2);
 });
