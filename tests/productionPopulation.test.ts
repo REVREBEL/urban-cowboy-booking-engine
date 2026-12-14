@@ -31,6 +31,15 @@ function applySchema(db: DatabaseSync, seed = true) {
   }
 }
 
+/** COW-151: publish-d1-snapshots reads through worker/d1.ts, which targets the
+ * production (migrations/) schema names. Align the legacy export before the
+ * script runs; the migration-count tests above keep the legacy names. */
+function alignWorkerSchemaNames(db: DatabaseSync) {
+  db.exec("ALTER TABLE room_type_publication RENAME TO room_type_publications");
+  db.exec("ALTER TABLE location_publication RENAME TO location_publications");
+  db.exec("ALTER TABLE amenity_feature_locations RENAME COLUMN amenities_features_id TO amenity_feature_id");
+}
+
 test("all migrations plus seed reconcile with the production counts", () => {
   const db = new DatabaseSync(":memory:");
   applySchema(db);
@@ -165,6 +174,7 @@ test("publish-d1-snapshots --api-apply works without --out via a real CLI invoca
   const exportPath = join(dir, "export.sqlite");
   const db = new DatabaseSync(exportPath);
   applySchema(db);
+  alignWorkerSchemaNames(db);
   db.close();
 
   let batch: Array<{ sql: string; params: unknown[] }> = [];
@@ -224,6 +234,7 @@ test("publish-d1-snapshots generates an idempotent, applyable script from a read
   const outPath = join(dir, "snapshots.sql");
   const db = new DatabaseSync(exportPath);
   applySchema(db);
+  alignWorkerSchemaNames(db);
   db.close();
 
   const output = execFileSync(process.execPath, [
