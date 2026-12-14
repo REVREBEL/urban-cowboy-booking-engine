@@ -1,11 +1,14 @@
 // D1 migration runner contract: ordering, checksum drift and idempotency gate.
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 import { test } from "node:test";
+import { createHash } from "node:crypto";
+import { d1ExecutionSql, writeD1ExecutionConfig } from "../scripts/lib/d1-migration-compat.mjs";
+import { D1_TARGET, D1_STAGING_TARGET } from "../scripts/lib/d1-target.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const runner = join(root, "scripts", "migrate-d1.mjs");
@@ -275,4 +278,60 @@ test("accommodation and source reconciliation migrations enforce scoped inventor
     assert.throws(()=>link.run(tenant,location,"virtual-a","virtual-a"),/invalid_room_component/);
     assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(),[]);
   } finally { db.close(); }
+});
+
+test("0013 D1 execution preserves immutable history and seeded results", async () => {
+  const { DatabaseSync } = await import("node:sqlite");
+  const migrations = committed.migrations.map(m => ({ ...m, sql: readFileSync(join(root, "migrations", m.file), "utf8") }));
+  const original = migrations.find(m => m.id === 13);
+  const compatible = d1ExecutionSql(original);
+  assert.equal(createHash("sha256").update(original.sql).digest("hex"), original.sha256);
+  assert.notEqual(compatible, original.sql);
+  assert.equal((compatible.match(/UNION ALL/g) ?? []).length, 0);
+  assert.throws(() => d1ExecutionSql({ ...original, sql: original.sql + "-- edit" }), /Unsupported migration 0013 source checksum/);
+  for (const m of migrations.filter(m => m.id !== 13)) assert.equal(d1ExecutionSql(m), m.sql);
+  const snapshots = [];
+  for (const seed of [false, true]) {
+    for (const sql of [original.sql, compatible]) {
+      const db = new DatabaseSync(":memory:");
+      try {
+        db.exec("PRAGMA foreign_keys=ON");
+        for (const m of migrations.filter(m => m.id < 13)) db.exec(m.sql);
+        if (seed) {
+          db.exec("INSERT INTO tenants(id,slug,name) VALUES ('urban-cowboy','urban-cowboy','Cowboy'),('other','other','Other')");
+          db.exec("INSERT INTO amenities_features(id,tenant_id,name) VALUES ('test-amenity','urban-cowboy','copper clawfoot soaking tub'),('other-amenity','other','copper clawfoot soaking tub')");
+        }
+        db.exec("BEGIN");
+        db.exec(sql);
+        db.exec("COMMIT");
+        const definitions = db.prepare("SELECT * FROM match_feature_definitions ORDER BY tenant_id,feature_key").all();
+        const mappings = db.prepare("SELECT * FROM match_feature_amenities ORDER BY tenant_id,feature_key,amenity_id").all();
+        assert.equal(definitions.length, seed ? 10 : 0);
+        assert.equal(mappings.length, seed ? 1 : 0);
+        assert.equal(db.prepare("PRAGMA foreign_key_check").all().length, 0);
+        snapshots.push({ definitions, mappings, schema: db.prepare("SELECT type,name,sql FROM sqlite_schema ORDER BY type,name").all() });
+      } finally { db.close(); }
+    }
+  }
+  assert.deepEqual(snapshots[0], snapshots[1]);
+  assert.deepEqual(snapshots[2], snapshots[3]);
+});
+
+test("Wrangler execution config isolates approved targets and retains migration filenames", () => {
+  const dir = mkdtempSync(join(tmpdir(), "d1-compat-test-"));
+  const migrations = committed.migrations.map(m => ({ ...m, sql: readFileSync(join(root, "migrations", m.file), "utf8") }));
+  try {
+    for (const target of [D1_TARGET, D1_STAGING_TARGET]) {
+      const targetDir = join(dir, target.dbName);
+      mkdirSync(targetDir);
+      const configPath = writeD1ExecutionConfig(targetDir, migrations, target);
+      const config = JSON.parse(readFileSync(configPath, "utf8"));
+      assert.equal(config.account_id, target.accountId);
+      assert.deepEqual(config.d1_databases, [{ binding: "DB", database_name: target.dbName, database_id: target.databaseId, migrations_dir: "migrations" }]);
+      for (const m of migrations) {
+        assert.equal(readFileSync(join(targetDir, "migrations", m.file), "utf8"), d1ExecutionSql(m));
+        assert.equal(readFileSync(join(root, "migrations", m.file), "utf8"), m.sql);
+      }
+    }
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 });

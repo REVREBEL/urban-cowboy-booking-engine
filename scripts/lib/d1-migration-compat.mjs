@@ -1,0 +1,47 @@
+// Execution-only compatibility for immutable migration 0013. Wrangler retains
+// the original filename in its ledger; the source and manifest never change.
+import { createHash } from "node:crypto";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+
+const FILE = "0013_room_match_configuration.sql";
+const SOURCE_SHA = "813a17f375d26cfacc6742150b38ad4b4f45747a8f298a2f78c697cd52778f68";
+
+export function d1ExecutionSql({ file, sql }) {
+  if (file !== FILE) return sql;
+  if (createHash("sha256").update(sql).digest("hex") !== SOURCE_SHA) {
+    throw new Error("Unsupported migration 0013 source checksum");
+  }
+  // D1 restricts compound SELECT terms. Split the ten independent,
+  // INSERT OR IGNORE seed rows into equivalent single SELECT statements.
+  const start = "-- Canonical Catskills vocabulary.";
+  const end = "-- Amenity-backed signals";
+  const from = sql.indexOf(start);
+  const to = sql.indexOf(end, from);
+  if (from < 0 || to < 0) throw new Error("Missing 0013 seed block");
+  const block = sql.slice(from, to);
+  const insert = "INSERT OR IGNORE INTO match_feature_definitions(tenant_id,feature_key,name,evaluation_mode)";
+  const parts = block.split("UNION ALL ");
+  if (parts.length !== 10) throw new Error("Unexpected 0013 seed count");
+  const replacement = parts.map((part, index) => index === 0
+    ? part.trimEnd() + ";"
+    : insert + "\n" + part.trimEnd().replace(/;$/, "") + ";").join("\n") + "\n\n";
+  return sql.slice(0, from) + replacement + sql.slice(to);
+}
+
+export function writeD1ExecutionConfig(directory, migrations, target) {
+  const migrationDir = join(directory, "migrations");
+  mkdirSync(migrationDir, { mode: 0o700 });
+  for (const migration of migrations) {
+    writeFileSync(join(migrationDir, migration.file), d1ExecutionSql(migration), { mode: 0o600 });
+  }
+  const config = join(directory, "wrangler.json");
+  writeFileSync(config, JSON.stringify({
+    name: "urban-cowboy-migration-runner",
+    compatibility_date: "2025-05-01",
+    ...(target.accountId ? { account_id: target.accountId } : {}),
+    d1_databases: [{ binding: "DB", database_name: target.dbName,
+      database_id: target.databaseId, migrations_dir: "migrations" }],
+  }), { mode: 0o600 });
+  return config;
+}

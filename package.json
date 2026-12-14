@@ -59,6 +59,7 @@
     "d1:migrate:plan": "node scripts/migrate-d1.mjs --plan",
     "d1:migrate:record": "node scripts/migrate-d1.mjs --record",
     "d1:migrate:remote": "node scripts/migrate-d1.mjs --remote",
+    "d1:migrate:staging": "node scripts/migrate-d1.mjs --remote-staging",
     "test:prototype": "vitest run --config vitest.prototype.config.ts",
     "match:audit": "node scripts/audit-match-config.ts"
   },
