@@ -195,25 +195,45 @@ export async function loadAddOnsFromD1(
       .map((link) => [link.contentItemId, link.extraId!] as const),
   );
 
-  return items.map((contentItem, index) => {
-    const item = parsed[index] as AddOnCmsItem;
-    const extraId = extraIdByContentItem.get(contentItem.id);
-    const extra = extraId ? extrasById.get(extraId) : undefined;
-    if (!extra) return item;
-    return {
-      ...item,
-      // Authored revision copy wins; canonical values fill gaps.
-      itemName: item.itemName ?? extra.itemName,
-      shortDescription: item.shortDescription ?? extra.shortDescription,
-      longDescription: item.longDescription ?? extra.description,
-      // Structural fields come from the canonical row.
-      mewsProductId: extra.mewsProductId ?? item.mewsProductId,
-      sortOrder: extra.sortOrder,
-      quantityCap: extra.quantityCap,
-      enableQuantity: extra.enableQuantity,
-      locationIds: [...new Set(locationsByExtra.get(extra.id) ?? [])],
-    };
-  });
+  // Build a set of extra IDs that ARE available at the requested location (or tenant-wide).
+  // listScopedAddOns already filters by scope, so extrasById only contains in-scope extras.
+  // Build a set of extra IDs that ARE available at the requested location (or tenant-wide).
+  // listScopedAddOns already filters by scope, so extrasById only contains in-scope extras.
+  const inScopeExtraIds = new Set(extras.map((extra) => extra.id));
+
+  const enriched = items
+    .map((contentItem, index) => {
+      const item = parsed[index] as AddOnCmsItem;
+      const extraId = extraIdByContentItem.get(contentItem.id);
+      if (!extraId) {
+        // Unlinked legacy item: pass through unchanged (tenant-wide by default).
+        return item;
+      }
+      const extra = extrasById.get(extraId);
+      if (!extra) {
+        // Linked to a canonical extra, but that extra is NOT available at this property.
+        // Exclude it from the guest view.
+        return null;
+      }
+      return {
+        ...item,
+        // Authored revision copy wins; canonical values fill gaps.
+        itemName: item.itemName ?? extra.itemName,
+        shortDescription: item.shortDescription ?? extra.shortDescription,
+        longDescription: item.longDescription ?? extra.description,
+        // Structural fields come from the canonical row.
+        mewsProductId: extra.mewsProductId ?? item.mewsProductId,
+        sortOrder: extra.sortOrder,
+        quantityCap: extra.quantityCap,
+        enableQuantity: extra.enableQuantity,
+        locationIds: [...new Set(locationsByExtra.get(extra.id) ?? [])],
+      };
+    })
+    .filter((item): item is AddOnCmsItem => item !== null);
+
+  // If no items remain after filtering out out-of-scope linked extras,
+  // return null to signal the collection is empty for this scope.
+  return enriched.length > 0 ? enriched : null;
 }
 
 /** Per-field parity so missing descriptions or images are visible in shadow mode. */

@@ -10,8 +10,8 @@ import type { Env } from "../worker/mews/_lib.ts";
 const root = new URL("../", import.meta.url);
 const read = (path: string) => readFileSync(new URL(path, root), "utf8");
 const TENANT = "contracts-fixture";
-const LOCATION = "fixture-location";
-const SECOND_LOCATION = "second-location";
+const LOCATION = "fixture-location"; // catskills
+const SECOND_LOCATION = "second-location"; // denver
 const COLLECTION_ID = "add-on-collection";
 const WEBFLOW_ID = "webflow-add-on";
 
@@ -230,6 +230,73 @@ test("a missing, draft or malformed cutover marker keeps Webflow authoritative",
     } finally {
       db.close();
     }
+  }
+});
+
+test("a linked extra assigned to one property is excluded from another property", async () => {
+  const db = makeDb();
+  try {
+    seedMarker(db, 1);
+    seedContent(db, { id: "add-on-1", kind: "add_on", slug: "wf-extra", payload: addOnPayload() });
+    // Add canonical extra assigned ONLY to catskills (fixture-location)
+    db.prepare(
+      `INSERT INTO extras (id, tenant_id, name, status) VALUES ('canonical-extra', ?1, 'Canonical', 'published')`,
+    ).run(TENANT);
+    // Use the location ID "fixture-location" (not the slug "catskills")
+    db.prepare("INSERT INTO location_extras (tenant_id, location_id, extra_id) VALUES (?1, ?2, ?3)")
+      .run(TENANT, "fixture-location", "canonical-extra");
+    db.prepare(
+      `INSERT INTO editorial_entity_links (tenant_id, content_item_id, kind, extra_id, updated_at)
+       VALUES (?1, ?2, 'add_on', ?3, '2026-01-01 00:00:00')`,
+    ).run(TENANT, "add-on-1", "canonical-extra");
+
+    // At catskills: should appear (enriched)
+    const atCatskills = await loadAddOnsFromD1(d1(db) as D1Database, { tenantId: TENANT, locationId: "fixture-location" });
+    assert.equal(atCatskills?.length, 1);
+    assert.equal(atCatskills![0]!.mewsProductId, "mews-product-1"); // enriched
+
+    // At denver: should be EXCLUDED (linked but out of scope)
+    const atDenver = await loadAddOnsFromD1(d1(db) as D1Database, { tenantId: TENANT, locationId: "second-location" });
+    assert.equal(atDenver, null, "linked but out-of-scope extra should be excluded, not fall back to unenriched revision");
+
+    // Tenant-wide (no location): should appear
+    const tenantWide = await loadAddOnsFromD1(d1(db) as D1Database, { tenantId: TENANT });
+    assert.equal(tenantWide?.length, 1);
+  } finally {
+    db.close();
+  }
+});
+
+test("an unlinked legacy item (tenant-wide) is returned only when no location is scoped", async () => {
+  const db = makeDb();
+  try {
+    // Create a tenant-wide (NULL location) sync marker for the legacy add-on
+    seedMarker(db, 1, { id: "tenant-wide-sync", location: null });
+    // Create the legacy add-on as tenant-wide (location_id = NULL)
+    seedContent(db, { 
+      id: "add-on-legacy", 
+      kind: "add_on", 
+      slug: "legacy", 
+      location: null,  // tenant-wide
+      payload: addOnPayload({ id: "legacy-id", mewsProductId: "mews-legacy" }) 
+    });
+    // No editorial_entity_links entry
+
+    // At catskills: should NOT appear (tenant-wide items filtered out when location is scoped)
+    const atCatskills = await loadAddOnsFromD1(d1(db) as D1Database, { tenantId: TENANT, locationId: "fixture-location" });
+    assert.equal(atCatskills, null);
+
+    // At denver: should NOT appear (tenant-wide items filtered out when location is scoped)
+    const atDenver = await loadAddOnsFromD1(d1(db) as D1Database, { tenantId: TENANT, locationId: "second-location" });
+    assert.equal(atDenver, null);
+
+    // Tenant-wide (no location scope): SHOULD appear
+    const tenantWide = await loadAddOnsFromD1(d1(db) as D1Database, { tenantId: TENANT });
+    assert.equal(tenantWide?.length, 1);
+    assert.equal(tenantWide![0]!.id, "legacy-id");
+    assert.equal(tenantWide![0]!.mewsProductId, "mews-legacy");
+  } finally {
+    db.close();
   }
 });
 
