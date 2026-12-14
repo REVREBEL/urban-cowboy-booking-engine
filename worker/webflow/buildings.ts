@@ -84,11 +84,11 @@ const imageUrl = (value: unknown): string | null => {
   if (!candidate) return null;
   try {
     const parsed = new URL(candidate);
-    return parsed.protocol === "https:" || parsed.protocol === "http:" ? candidate : null;
+    return parsed.protocol === "https:" ? candidate : null;
   } catch { return null; }
 };
 const imageUrls = (value: unknown): string[] => Array.isArray(value)
-  ? value.map(imageUrl).filter((url): url is string => Boolean(url))
+  ? [...new Set(value.map(imageUrl).filter((url): url is string => Boolean(url)))]
   : [];
 
 async function webflowGet<T>(env: Env, path: string): Promise<T> {
@@ -382,7 +382,7 @@ async function buildingsD1Handler({
       if (!url) continue;
       const media = mediaByBuilding.get(value.target_id) ?? { heroImageUrl: null, galleryImages: [], iconUrl: null };
       if (value.placement_type === "hero" && !media.heroImageUrl) media.heroImageUrl = url;
-      else if (value.placement_type === "gallery") media.galleryImages.push(url);
+      else if (value.placement_type === "gallery" && !media.galleryImages.includes(url)) media.galleryImages.push(url);
       else if (value.placement_type === "icon" && !media.iconUrl) media.iconUrl = url;
       mediaByBuilding.set(value.target_id, media);
     }
@@ -450,7 +450,9 @@ async function buildingsD1Handler({
           subheading: text(building.subheadline) || null,
           shortDescription: text(building.short_description) || fallbackDescription || null,
           featureBenefits: featureBenefits || null,
-          ...(mediaByBuilding.get(building.id) ?? {}),
+          heroImageUrl: mediaByBuilding.get(building.id)?.heroImageUrl ?? null,
+          galleryImages: mediaByBuilding.get(building.id)?.galleryImages ?? [],
+          iconUrl: mediaByBuilding.get(building.id)?.iconUrl ?? null,
           policy: policiesByBuilding.get(building.id) ?? [],
         });
       }

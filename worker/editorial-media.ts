@@ -44,6 +44,9 @@ export async function editorialMediaWriteThrough(
     if (!Number.isInteger(placement.displayOrder) || placement.displayOrder < 0 || placement.displayOrder > 10_000) {
       return fail("invalid_media_display_order");
     }
+    if (placement.placementType === "icon" && placement.displayOrder > (targetTable === "locations" ? 2 : 0)) {
+      return fail("invalid_media_display_order");
+    }
     const identity = `${placement.placementType}:${placement.mediaAssetId}`;
     const order = `${placement.placementType}:${placement.displayOrder}`;
     if (identities.has(identity)) return fail("duplicate_media_placement");
@@ -57,32 +60,58 @@ export async function editorialMediaWriteThrough(
   }
 
   const mediaIds = [...new Set(placements.map((placement) => placement.mediaAssetId))];
-  if (mediaIds.length) {
-    const placeholders = mediaIds.map((_, index) => `?${index + 2}`).join(", ");
+  const byId = new Map<string, { id: string; location_id: string | null; kind: string; status: string }>();
+  for (let offset = 0; offset < mediaIds.length; offset += 99) {
+    const chunk = mediaIds.slice(offset, offset + 99);
+    const placeholders = chunk.map((_, index) => `?${index + 2}`).join(", ");
     const assets = await db.prepare(
       `SELECT a.id, a.location_id, a.kind, COALESCE(md.status, 'active') AS status
          FROM media_assets a
          LEFT JOIN media_assets_metadata md
            ON md.media_asset_id = a.id AND md.tenant_id = a.tenant_id
         WHERE a.tenant_id = ?1 AND a.id IN (${placeholders})`,
-    ).bind(tenantId, ...mediaIds).all() as {
+    ).bind(tenantId, ...chunk).all() as {
       results?: Array<{ id: string; location_id: string | null; kind: string; status: string }>;
     };
-    const byId = new Map((assets.results ?? []).map((asset) => [asset.id, asset]));
-    for (const mediaId of mediaIds) {
-      const asset = byId.get(mediaId);
-      if (!asset) return fail("media_asset_not_found", 404);
-      if (asset.kind !== "image") return fail("media_asset_not_image");
-      if (asset.status !== "active") return fail("media_asset_retired", 409);
-      if (asset.location_id && asset.location_id !== targetLocationId) return fail("media_asset_property_mismatch", 403);
-    }
+    for (const asset of assets.results ?? []) byId.set(asset.id, asset);
+  }
+  for (const mediaId of mediaIds) {
+    const asset = byId.get(mediaId);
+    if (!asset) return fail("media_asset_not_found", 404);
+    if (asset.kind !== "image") return fail("media_asset_not_image");
+    if (asset.status !== "active") return fail("media_asset_retired", 409);
+    if (asset.location_id && asset.location_id !== targetLocationId) return fail("media_asset_property_mismatch", 403);
   }
 
   const typeParams = allowedTypes.map((_, index) => `?${index + 4}`).join(", ");
   const baseBinds: (string | number | null)[] = [tenantId, targetTable, targetId, ...allowedTypes];
-  const guardSql = guard ? ` AND ${observedGuardClause(baseBinds.length)}` : "";
+  const guardSql = guard ? ` AND ${observedGuardClause(baseBinds.length, guard)}` : "";
   const guardBinds = guard ? [...observedGuardBinds(guard)] : [];
+  const retainedConditions = placements.map((_, index) =>
+    `(p.placement_type = ?${baseBinds.length + index * 2 + 1} AND p.media_asset_id = ?${baseBinds.length + index * 2 + 2})`,
+  );
+  const removalBaseBinds: (string | number | null)[] = [
+    tenantId, targetTable, targetId, ...allowedTypes,
+    ...placements.flatMap((placement) => [placement.placementType, placement.mediaAssetId]),
+  ];
+  const removalRetainedSql = retainedConditions.length ? `AND NOT (${retainedConditions.join(" OR ")})` : "";
+  const removalGuardSql = guard ? `AND ${observedGuardClause(removalBaseBinds.length, guard)}` : "";
   const statements: D1PreparedStatement[] = [
+    // Preserve an audit event for each old placement that is removed or
+    // replaced. Same-asset/same-role placements are retained without a false
+    // removal event, even when their display order or overrides change.
+    db.prepare(
+      `INSERT INTO media_revisions
+         (id, tenant_id, media_asset_id, action, target_table, target_id, actor, note, metadata_json)
+       SELECT lower(hex(randomblob(16))), p.tenant_id, p.media_asset_id, 'remove_placement',
+              p.target_table, p.target_id, 'Editorial publish', 'Placement removed or replaced',
+              json_object('placementId', p.id, 'placementType', p.placement_type,
+                          'displayOrder', p.display_order, 'altTextOverride', p.alt_text_override,
+                          'captionOverride', p.caption_override, 'descriptionOverride', p.description_override)
+         FROM media_placements p
+        WHERE p.tenant_id = ?1 AND p.target_table = ?2 AND p.target_id = ?3
+          AND p.placement_type IN (${typeParams}) ${removalRetainedSql} ${removalGuardSql}`,
+    ).bind(...removalBaseBinds, ...(guard ? guardBinds : [])),
     db.prepare(
       `DELETE FROM media_placement_flags
         WHERE tenant_id = ?1
@@ -107,7 +136,7 @@ export async function editorialMediaWriteThrough(
       placement.captionOverride ?? null, placement.descriptionOverride ?? null,
       placement.displayOrder,
     ];
-    const insertGuard = guard ? ` WHERE ${observedGuardClause(values.length)}` : "";
+    const insertGuard = guard ? ` WHERE ${observedGuardClause(values.length, guard)}` : "";
     statements.push(
       db.prepare(
         `INSERT INTO media_placements
@@ -125,7 +154,7 @@ export async function editorialMediaWriteThrough(
         descriptionOverride: placement.descriptionOverride ?? null,
       }), id, tenantId, targetTable, targetId,
     ];
-    const revisionGuard = guard ? ` AND ${observedGuardClause(revisionValues.length)}` : "";
+    const revisionGuard = guard ? ` AND ${observedGuardClause(revisionValues.length, guard)}` : "";
     statements.push(
       db.prepare(
         `INSERT INTO media_revisions

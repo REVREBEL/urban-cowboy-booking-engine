@@ -66,42 +66,41 @@ export async function buildingWriteThrough(
   const value = parsed.data;
   const statements: D1PreparedStatement[] = [];
 
-  // Batch-update the buildings columns for (tenant_id, id).
-  // Columns from BUILD-01 approved fields: name, slug, subheadline,
-  // short_description, long_description, feature_benefits, sort_order, status.
-  // Optional fields are COALESCE-bound (mirroring amenityWriteThrough): a
-  // partial payload that omits them (parsed null/undefined) leaves the
-  // canonical values unchanged instead of wiping copy or resetting sort.
-  // This write-through runs only on publish/rollback, so canonical status is
-  // always 'published' — the payload's draft-staging status never reaches
-  // guest-visible canonical data.
-  statements.push(
-    db.prepare(
-      `UPDATE buildings SET
-         name = ?1,
-         slug = ?2,
-         subheadline = COALESCE(?3, subheadline),
-         short_description = COALESCE(?4, short_description),
-         long_description = COALESCE(?5, long_description),
-         feature_benefits = COALESCE(?6, feature_benefits),
-         sort_order = COALESCE(?7, sort_order),
-         status = ?8
-       WHERE tenant_id = ?9 AND id = ?10
-         ${guard ? `AND ${observedGuardClause(10)}` : ""}`,
-    ).bind(
-      value.name,
-      value.slug,
-      value.subheadline ?? null,
-      value.shortDescription ?? null,
-      value.longDescription ?? null,
-      value.featureBenefits ?? null,
-      value.sortOrder ?? null,
-      "published",
-      tenantId,
-      slug,
-      ...(guard ? observedGuardBinds(guard) : []),
-    ),
-  );
+  // Required identity fields are always written. Nullable editorial fields are
+  // written only when present: explicit null clears copy, while omission keeps
+  // legacy partial revisions backward-compatible. sort_order is NOT NULL and
+  // remains unchanged when omitted.
+  const assignments = ["name = ?1", "slug = ?2"];
+  const binds: Array<string | number | null> = [value.name, value.slug];
+  const optionalFields: Array<[string, string | null | undefined]> = [
+    ["subheadline", value.subheadline],
+    ["short_description", value.shortDescription],
+    ["long_description", value.longDescription],
+    ["feature_benefits", value.featureBenefits],
+  ];
+  for (const [column, fieldValue] of optionalFields) {
+    if (fieldValue === undefined) continue;
+    binds.push(fieldValue);
+    assignments.push(`${column} = ?${binds.length}`);
+  }
+  if (value.sortOrder !== undefined) {
+    binds.push(value.sortOrder);
+    assignments.push(`sort_order = ?${binds.length}`);
+  }
+  binds.push("published");
+  assignments.push(`status = ?${binds.length}`);
+  const tenantIndex = binds.length + 1;
+  const buildingIndex = binds.length + 2;
+  statements.push(db.prepare(
+    `UPDATE buildings SET ${assignments.join(", ")}
+     WHERE tenant_id = ?${tenantIndex} AND id = ?${buildingIndex}
+       ${guard ? `AND ${observedGuardClause(buildingIndex, guard)}` : ""}`,
+  ).bind(
+    ...binds,
+    tenantId,
+    slug,
+    ...(guard ? observedGuardBinds(guard) : []),
+  ));
 
   if (value.mediaPlacements !== undefined) {
     const building = await db.prepare(

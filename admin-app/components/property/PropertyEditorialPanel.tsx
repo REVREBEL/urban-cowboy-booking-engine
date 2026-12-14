@@ -171,7 +171,13 @@ function PlacementGroup({
   onChange: (next: MediaPlacement[]) => void;
 }) {
   const ordered = [...placements].sort((a, b) => a.displayOrder - b.displayOrder);
+  const [selectionError, setSelectionError] = React.useState<string | null>(null);
   const add = (asset: MediaPickerAsset, overrides?: PlacementOverrides) => {
+    if (ordered.some((placement) => placement.mediaAssetId === asset.id)) {
+      setSelectionError("This asset is already assigned to this placement role.");
+      return;
+    }
+    setSelectionError(null);
     const next = [...ordered, {
       mediaAssetId: asset.id,
       placementType,
@@ -186,15 +192,24 @@ function PlacementGroup({
     onChange(next.map((item, index) => ({ ...item, displayOrder: index })));
   };
   const update = (index: number, asset: MediaPickerAsset, overrides?: PlacementOverrides) => {
+    if (ordered.some((placement, current) => current !== index && placement.mediaAssetId === asset.id)) {
+      setSelectionError("This asset is already assigned to this placement role.");
+      return;
+    }
+    setSelectionError(null);
+    const overrideValue = (key: keyof PlacementOverrides, current: string | null | undefined) =>
+      overrides && Object.prototype.hasOwnProperty.call(overrides, key)
+        ? (overrides[key] as string | null | undefined) ?? null
+        : current ?? null;
     onChange(ordered.map((item, current) => current === index ? {
       ...item,
       mediaAssetId: asset.id,
       sourceUrl: asset.sourceUrl,
       filename: asset.filename,
       assetStatus: asset.status,
-      altTextOverride: overrides?.altTextOverride ?? item.altTextOverride ?? null,
-      captionOverride: overrides?.captionOverride ?? item.captionOverride ?? null,
-      descriptionOverride: overrides?.descriptionOverride ?? item.descriptionOverride ?? null,
+      altTextOverride: overrideValue("altTextOverride", item.altTextOverride),
+      captionOverride: overrideValue("captionOverride", item.captionOverride),
+      descriptionOverride: overrideValue("descriptionOverride", item.descriptionOverride),
       displayOrder: index,
     } : item));
   };
@@ -227,6 +242,7 @@ function PlacementGroup({
           />
         )}
       </div>
+      {selectionError && <p role="alert" className="text-xs text-destructive">{selectionError}</p>}
       {ordered.length === 0 ? (
         <p className="rounded-md bg-muted/40 p-3 text-xs text-muted-foreground">No media assigned.</p>
       ) : (
@@ -279,7 +295,7 @@ export function PropertyEditorialPanel({ entity }: { entity: EntityKind }) {
   const property = useAdminProperty();
   const api = React.useMemo(
     () => createAdminDashboardApi(property.currentProperty.isPortfolio ? {} : { locationId: property.currentPropertyId }),
-    [property.currentProperty.id, property.currentProperty.isPortfolio],
+    [property.currentProperty.id, property.currentPropertyId, property.currentProperty.isPortfolio],
   );
   const [locations, setLocations] = React.useState<PropertyOption[]>([]);
   const [buildings, setBuildings] = React.useState<PropertyOption[]>([]);
@@ -300,43 +316,91 @@ export function PropertyEditorialPanel({ entity }: { entity: EntityKind }) {
   const [dirty, setDirty] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [message, setMessage] = React.useState<string | null>(null);
+  const loadSequence = React.useRef(0);
+
+  React.useEffect(() => {
+    const nextLocationId = property.currentProperty.isPortfolio ? "" : property.currentPropertyId;
+    setSelectedLocationId((current) => current === nextLocationId ? current : nextLocationId);
+    setSelectedBuildingId("");
+    setPayload({});
+    setPlacements([]);
+    setItem(null);
+    setRevisionId(null);
+    setFeatures([1, 2, 3].map((n) => ({
+      slug: "feature-" + n, itemId: null, revisionId: null, status: null, headline: "", paragraph: "",
+    })));
+    setDirty(false);
+    setFeaturesDirty(false);
+  }, [property.currentPropertyId, property.currentProperty.isPortfolio]);
 
   React.useEffect(() => {
     let active = true;
     setLoading(true);
     setError(null);
-    api.get<{ domains?: { locations?: PropertyOption[]; buildings?: PropertyOption[] } }>(
-      "/api/admin/references",
-      selectedLocationId ? { location: selectedLocationId } : {},
-    ).then((response) => {
-      if (!active) return;
-      const nextLocations = response.domains?.locations ?? [];
-      const nextBuildings = response.domains?.buildings ?? [];
-      setLocations(nextLocations);
-      setBuildings(nextBuildings);
-      if (!selectedLocationId && nextLocations.length) setSelectedLocationId(nextLocations[0].id);
-      if (entity === "buildings" && !nextBuildings.some((building) => building.id === selectedBuildingId)) {
-        setSelectedBuildingId(nextBuildings[0]?.id ?? "");
+    const loadReferences = async () => {
+      try {
+        if (property.currentProperty.isPortfolio) {
+          const all = await api.get<{ domains?: { locations?: PropertyOption[]; buildings?: PropertyOption[] } }>(
+            "/api/admin/references", {},
+          );
+          const scoped = selectedLocationId
+            ? await api.get<{ domains?: { locations?: PropertyOption[]; buildings?: PropertyOption[] } }>(
+                "/api/admin/references", { location: selectedLocationId },
+              )
+            : all;
+          if (!active) return;
+          setLocations(all.domains?.locations ?? []);
+          setBuildings(scoped.domains?.buildings ?? []);
+          if (!selectedLocationId && all.domains?.locations?.length) {
+            setSelectedLocationId(all.domains.locations[0].id);
+          }
+          setSelectedBuildingId((current) => {
+            const available = scoped.domains?.buildings ?? [];
+            return available.some((building) => building.id === current) ? current : available[0]?.id ?? "";
+          });
+        } else {
+          const response = await api.get<{ domains?: { locations?: PropertyOption[]; buildings?: PropertyOption[] } }>(
+            "/api/admin/references", selectedLocationId ? { location: selectedLocationId } : {},
+          );
+          if (!active) return;
+          const nextBuildings = response.domains?.buildings ?? [];
+          setLocations(response.domains?.locations ?? []);
+          setBuildings(nextBuildings);
+          setSelectedBuildingId((current) =>
+            nextBuildings.some((building) => building.id === current) ? current : nextBuildings[0]?.id ?? "",
+          );
+        }
+      } catch (cause) {
+        if (active) setError(cause instanceof Error ? cause.message : "Unable to load property references.");
+      } finally {
+        if (active) setLoading(false);
       }
-    }).catch((cause: unknown) => {
-      if (active) setError(cause instanceof Error ? cause.message : "Unable to load property references.");
-    }).finally(() => {
-      if (active) setLoading(false);
-    });
+    };
+    void loadReferences();
     return () => { active = false; };
-  }, [api, entity, selectedLocationId, selectedBuildingId]);
+  }, [api, entity, selectedLocationId, property.currentProperty.isPortfolio]);
 
   const selectedTargetId = entity === "locations" ? selectedLocationId : selectedBuildingId;
 
   const loadRecord = React.useCallback(async () => {
-    if (!selectedTargetId || !selectedLocationId) return;
+    const requestId = ++loadSequence.current;
+    if (!selectedTargetId || !selectedLocationId) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setError(null);
     setMessage(null);
     try {
       const endpoint = "/api/admin/property-editor/" + entity + "/" + encodeURIComponent(selectedTargetId);
-      const detail = await api.get<{ record: PropertyRecord; mediaPlacements: MediaPlacement[] }>(endpoint);
+      const detail = await api.get<{
+        record: PropertyRecord;
+        mediaPlacements: MediaPlacement[];
+        linkedFeatureItemIds?: string[];
+      }>(endpoint);
+      if (requestId !== loadSequence.current) return;
       const list = await api.get<{ items: EditorItem[] }>("/api/content/editor/items", { location: selectedLocationId });
+      if (requestId !== loadSequence.current) return;
       const expectedKind = entity === "locations" ? "location_profile" : "building_content";
       const existing = (list.items ?? []).find((candidate) => candidate.kind === expectedKind && candidate.slug === selectedTargetId) ?? null;
       let nextPayload: Record<string, unknown> = detail.record;
@@ -347,6 +411,7 @@ export function PropertyEditorialPanel({ entity }: { entity: EntityKind }) {
         const editor = await api.get<{ item: EditorItem; preview: Record<string, unknown> | null }>(
           "/api/content/editor/items/" + encodeURIComponent(existing.id),
         );
+        if (requestId !== loadSequence.current) return;
         nextItem = editor.item;
         nextRevisionId = editor.item.workingRevisionId ?? editor.item.currentRevisionId;
         if (editor.preview) nextPayload = { ...detail.record, ...editor.preview };
@@ -363,7 +428,13 @@ export function PropertyEditorialPanel({ entity }: { entity: EntityKind }) {
         }));
       }
       if (entity === "locations") {
-        const featureItems = (list.items ?? []).filter((candidate) => candidate.kind === "location_feature");
+        const linkedFeatureIds = new Set(detail.linkedFeatureItemIds ?? []);
+        const featureItems = (list.items ?? []).filter((candidate) =>
+          candidate.kind === "location_feature" && (
+            linkedFeatureIds.has(candidate.id) || candidate.status === "draft" ||
+            candidate.workingRevisionId !== candidate.currentRevisionId
+          ),
+        );
         const nextFeatures = await Promise.all([1, 2, 3].map(async (position): Promise<FeatureStory> => {
           const slug = "feature-" + position;
           const summary = featureItems.find((candidate) => candidate.slug === slug);
@@ -373,6 +444,9 @@ export function PropertyEditorialPanel({ entity }: { entity: EntityKind }) {
           const featureEditor = await api.get<{ item: EditorItem; preview: Record<string, unknown> | null }>(
             "/api/content/editor/items/" + encodeURIComponent(summary.id),
           );
+          if (requestId !== loadSequence.current) return {
+            slug, itemId: null, revisionId: null, status: null, headline: "", paragraph: "",
+          };
           return {
             slug,
             itemId: summary.id,
@@ -388,6 +462,7 @@ export function PropertyEditorialPanel({ entity }: { entity: EntityKind }) {
           slug: "feature-" + n, itemId: null, revisionId: null, status: null, headline: "", paragraph: "",
         })));
       }
+      if (requestId !== loadSequence.current) return;
       setFeaturesDirty(false);
       setPayload(nextPayload);
       setPlacements(nextPlacements);
@@ -395,13 +470,18 @@ export function PropertyEditorialPanel({ entity }: { entity: EntityKind }) {
       setRevisionId(nextRevisionId);
       setDirty(false);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Unable to load the selected record.");
+      if (requestId === loadSequence.current) {
+        setError(cause instanceof Error ? cause.message : "Unable to load the selected record.");
+      }
     } finally {
-      setLoading(false);
+      if (requestId === loadSequence.current) setLoading(false);
     }
   }, [api, entity, selectedLocationId, selectedTargetId]);
 
-  React.useEffect(() => { void loadRecord(); }, [loadRecord]);
+  React.useEffect(() => {
+    void loadRecord();
+    return () => { loadSequence.current += 1; };
+  }, [loadRecord]);
 
   const updateField = (key: string, value: string | number | null) => {
     setPayload((current) => ({ ...current, [key]: value }));
@@ -418,28 +498,29 @@ export function PropertyEditorialPanel({ entity }: { entity: EntityKind }) {
   const persistFeatureDrafts = async (): Promise<FeatureStory[]> => {
     if (entity !== "locations") return [];
     const nextFeatures = [...features];
-    const linkedIds: string[] = [];
     for (let index = 0; index < nextFeatures.length; index += 1) {
       const feature = nextFeatures[index];
       const hasContent = Boolean(feature.headline.trim() || feature.paragraph.trim());
-      if (!hasContent) continue;
-      const payload = { headline: feature.headline, paragraph: feature.paragraph, displayOrder: index + 1 };
-      if (feature.itemId && feature.revisionId) {
+      if (!hasContent && !feature.itemId) continue;
+      const document = { headline: feature.headline, paragraph: feature.paragraph, displayOrder: index + 1 };
+      if (feature.itemId) {
+        if (!feature.revisionId) throw new Error(`Feature ${index + 1} has no working revision and must be repaired before it can be saved.`);
         if (featuresDirty) {
           const saved = await api.saveEditorDraft<{ id: string; revisionId: string }>(
             feature.itemId,
-            { payload, expectedRevisionId: feature.revisionId },
+            { payload: document, expectedRevisionId: feature.revisionId },
           );
           nextFeatures[index] = { ...feature, revisionId: saved.revisionId, status: "draft" };
+          setFeatures([...nextFeatures]);
         }
-      } else {
+      } else if (hasContent) {
         const created = await api.createEditorItem<{ id: string; revisionId: string }>({
           kind: "location_feature",
           slug: feature.slug,
           locationId: selectedLocationId,
           groupName: "Locations",
           portalName: "Feature " + (index + 1),
-          payload,
+          payload: document,
         });
         nextFeatures[index] = {
           ...feature,
@@ -447,17 +528,12 @@ export function PropertyEditorialPanel({ entity }: { entity: EntityKind }) {
           revisionId: created.revisionId,
           status: "draft",
         };
+        setFeatures([...nextFeatures]);
       }
-      const itemId = nextFeatures[index].itemId;
-      if (itemId) linkedIds.push(itemId);
     }
-    await api.post(
-      "/api/admin/property-editor/locations/" + encodeURIComponent(selectedLocationId) + "/features",
-      { contentItemIds: linkedIds },
-    );
     setFeatures(nextFeatures);
     setFeaturesDirty(false);
-    return nextFeatures.filter((feature) => feature.itemId && linkedIds.includes(feature.itemId));
+    return nextFeatures;
   };
 
   const updatePlacements = (type: PlacementType, next: MediaPlacement[]) => {
@@ -480,9 +556,24 @@ export function PropertyEditorialPanel({ entity }: { entity: EntityKind }) {
     return result;
   };
 
+  const confirmSelectionChange = () => {
+    if ((dirty || featuresDirty) && !window.confirm("Discard unsaved changes before switching records?")) return false;
+    setPayload({});
+    setPlacements([]);
+    setItem(null);
+    setRevisionId(null);
+    setFeatures([1, 2, 3].map((n) => ({
+      slug: "feature-" + n, itemId: null, revisionId: null, status: null, headline: "", paragraph: "",
+    })));
+    setDirty(false);
+    setFeaturesDirty(false);
+    return true;
+  };
+
   const persistDraft = async (): Promise<{ itemId: string; revisionId: string }> => {
     const document = buildPayload();
-    if (item && revisionId) {
+    if (item) {
+      if (!revisionId) throw new Error("This editorial item has no working revision and must be repaired before it can be saved.");
       const saved = await api.saveEditorDraft<{ id: string; revisionId: string }>(
         item.id,
         { payload: document, expectedRevisionId: revisionId },
@@ -525,7 +616,7 @@ export function PropertyEditorialPanel({ entity }: { entity: EntityKind }) {
     setError(null);
     setMessage(null);
     try {
-      if (!item || dirty) await persistDraft();
+      if (!item || dirty || !revisionId) await persistDraft();
       if (entity === "locations") await persistFeatureDrafts();
       setMessage("Draft saved. Guest-facing content is unchanged until publication.");
     } catch (cause) {
@@ -541,16 +632,20 @@ export function PropertyEditorialPanel({ entity }: { entity: EntityKind }) {
     setMessage(null);
     try {
       let itemId = item?.id;
-      if (!itemId || dirty) itemId = (await persistDraft()).itemId;
+      if (!itemId || dirty || !revisionId) itemId = (await persistDraft()).itemId;
       if (!itemId) throw new Error("The editorial item could not be created.");
       if (entity === "locations") {
-        const featureWasDirty = featuresDirty;
-        const savedFeatures = await persistFeatureDrafts();
-        await Promise.all(savedFeatures
-          .filter((feature) => feature.itemId && (featureWasDirty || feature.status !== "published"))
-          .map((feature) => api.publishEditorItem(feature.itemId as string)));
+        const savedFeatures = featuresDirty ? await persistFeatureDrafts() : features;
+        const featureItemIds = savedFeatures
+          .filter((feature) => feature.itemId && (feature.headline.trim() || feature.paragraph.trim()))
+          .map((feature) => feature.itemId as string);
+        await api.post(
+          "/api/admin/property-editor/locations/" + encodeURIComponent(selectedLocationId) + "/publish",
+          { parentItemId: itemId, featureItemIds },
+        );
+      } else {
+        await api.publishEditorItem(itemId);
       }
-      await api.publishEditorItem(itemId);
       setMessage("Published. The canonical record, feature stories and guest snapshot have been refreshed.");
       await loadRecord();
     } catch (cause) {
@@ -559,6 +654,7 @@ export function PropertyEditorialPanel({ entity }: { entity: EntityKind }) {
       setSaving(false);
     }
   };
+
 
   const fields = entity === "locations" ? LOCATION_FIELDS : BUILDING_FIELDS;
   const hero = placements.filter((placement) => placement.placementType === "hero");
@@ -594,6 +690,7 @@ export function PropertyEditorialPanel({ entity }: { entity: EntityKind }) {
               value={selectedLocationId}
               disabled={!property.currentProperty.isPortfolio || locations.length <= 1}
               onChange={(event) => {
+                if (!confirmSelectionChange()) return;
                 setSelectedLocationId(event.target.value);
                 setSelectedBuildingId("");
               }}
@@ -604,7 +701,9 @@ export function PropertyEditorialPanel({ entity }: { entity: EntityKind }) {
           {entity === "buildings" && (
             <label className="flex flex-col gap-1.5">
               <span className="text-sm font-medium">Building</span>
-              <select className={INPUT_CLASS} value={selectedBuildingId} onChange={(event) => setSelectedBuildingId(event.target.value)}>
+              <select className={INPUT_CLASS} value={selectedBuildingId} onChange={(event) => {
+                if (confirmSelectionChange()) setSelectedBuildingId(event.target.value);
+              }}>
                 {buildings.map((building) => <option key={building.id} value={building.id}>{building.name}</option>)}
               </select>
             </label>

@@ -43,7 +43,7 @@ BEGIN
 END;
 
 CREATE TRIGGER IF NOT EXISTS trg_cow150_content_item_owner_required_publish
-BEFORE UPDATE OF status ON content_items
+BEFORE UPDATE OF status, kind ON content_items
 WHEN NEW.status = 'published'
   AND NEW.kind IN ('location_profile', 'building_content')
 BEGIN

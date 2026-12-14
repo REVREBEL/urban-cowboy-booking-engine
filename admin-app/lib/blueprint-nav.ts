@@ -30,7 +30,8 @@ export interface BlueprintPage {
   readonly iconName: string;
   readonly description: string;
   readonly isDelivered: boolean;
-  readonly deliveredRouteId?: DashboardRouteId | "locations" | "buildings";
+  readonly deliveredRouteId?: DashboardRouteId;
+  readonly deliveredBlueprintRouteId?: "locations" | "buildings";
   readonly filterCategories?: readonly string[];
   readonly featureFlag?: string;
   readonly integrationIssue?: string;
@@ -63,7 +64,7 @@ export const BLUEPRINT_PAGES: readonly BlueprintPage[] = [
     iconName: "MapPin",
     description: "Property profiles, public contact details, legal links, editorial content, and canonical media placements.",
     isDelivered: true,
-    deliveredRouteId: "locations",
+    deliveredBlueprintRouteId: "locations",
   },
   {
     name: "Buildings",
@@ -77,7 +78,7 @@ export const BLUEPRINT_PAGES: readonly BlueprintPage[] = [
     iconName: "Building2",
     description: "Property-scoped building names, editorial descriptions, display order, and media placements.",
     isDelivered: true,
-    deliveredRouteId: "buildings",
+    deliveredBlueprintRouteId: "buildings",
   },
   {
     name: "Highlights",

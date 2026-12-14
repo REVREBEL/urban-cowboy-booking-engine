@@ -1,6 +1,5 @@
 import { listAuthorizedProperties, listAdminReferences } from "./property-access.ts";
 import { getPropertyEditorRecord } from "./property-editor.ts";
-import { syncLocationFeatureSection } from "./location-features.ts";
 // Worker entrypoint (modèle Workers + Static Assets).
 //
 //  • Les requêtes /api/mews/*  → routées vers les handlers Mews (proxy serveur :
@@ -52,6 +51,7 @@ import {
   updateEditorItemMetadata,
   listEditorItems,
   publishEditorItem,
+  publishLocationBundle,
   rollbackEditorItem,
   saveEditorDraft,
   archiveEditorItem,
@@ -147,12 +147,12 @@ async function handleRequest(request: Request, env: Env, ctx: ExecutionContext):
     const url = new URL(request.url);
     if (url.pathname === "/api/admin/references" && request.method === "GET") return listAdminReferences(request, env);
     if (url.pathname === "/api/admin/property-scope" && request.method === "GET") return listAuthorizedProperties(request, env);
-    const locationFeatures = url.pathname.match(/^\/api\/admin\/property-editor\/locations\/([^/]+)\/features\/?$/);
-    if (locationFeatures && request.method === "POST") {
+    const locationPublishBundle = url.pathname.match(/^\/api\/admin\/property-editor\/locations\/([^/]+)\/publish\/?$/);
+    if (locationPublishBundle && request.method === "POST") {
       let locationId: string;
-      try { locationId = decodeURIComponent(locationFeatures[1]); }
+      try { locationId = decodeURIComponent(locationPublishBundle[1]); }
       catch { return json({ error: "invalid_location_id" }, 400); }
-      return syncLocationFeatureSection({ request, env }, locationId);
+      return publishLocationBundle({ request, env, waitUntil: (promise) => ctx.waitUntil(promise) }, locationId);
     }
     const propertyEditorRecord = url.pathname.match(/^\/api\/admin\/property-editor\/(locations|buildings)\/([^/]+)\/?$/);
     if (propertyEditorRecord && request.method === "GET") {

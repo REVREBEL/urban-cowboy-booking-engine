@@ -8,7 +8,7 @@ export type PropertyEditorCtx = { request: Request; env: Env };
 function camelCaseRow(row: Record<string, unknown>): Record<string, unknown> {
   return Object.fromEntries(
     Object.entries(row).map(([key, value]) => [
-      key.replace(/_([a-z])/g, (_, letter: string) => letter.toUpperCase()),
+      key.replace(/_([a-z0-9])/g, (_, letter: string) => letter.toUpperCase()),
       value,
     ]),
   );
@@ -80,9 +80,22 @@ export async function getPropertyEditorRecord(
       "SELECT * FROM locations WHERE id = ?1 AND tenant_id = ?2",
     ).bind(id, (principal as Principal).tenantId).first() as Record<string, unknown> | null;
     if (!row) return json({ error: "location_not_found" }, 404);
+    const tenantId = (principal as Principal).tenantId;
+    const linkedRows = await db.prepare(
+      `SELECT csi.content_item_id
+         FROM content_sections cs
+         JOIN content_section_items csi
+           ON csi.tenant_id = cs.tenant_id AND csi.location_id = cs.location_id AND csi.section_id = cs.id
+         JOIN content_items settings
+           ON settings.id = cs.settings_content_id AND settings.tenant_id = cs.tenant_id
+        WHERE cs.tenant_id = ?1 AND cs.location_id = ?2
+          AND cs.settings_kind = 'site_settings' AND settings.kind = 'site_settings'
+          AND settings.slug = 'site-settings' AND csi.content_kind = 'location_feature'`,
+    ).bind(tenantId, id).all();
     return json({
       record: camelCaseRow(row),
-      mediaPlacements: await mediaPlacements(db, (principal as Principal).tenantId, entity, id),
+      mediaPlacements: await mediaPlacements(db, tenantId, entity, id),
+      linkedFeatureItemIds: (linkedRows.results ?? []).map((entry: any) => entry.content_item_id),
     });
   }
 

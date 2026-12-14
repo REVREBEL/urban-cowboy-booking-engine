@@ -355,11 +355,11 @@ function response(payload: CachedLocationPayload, stale: boolean): Response {
  * Published-only: `locations` joined to `location_publications(status='published')`.
  * Settings come from each property's published `site_settings` revision
  * (guest-safe defaults when absent/incomplete, mirroring the Webflow normalizer).
- * Feature copy comes from published `location_feature` items; feature icons from
- * ordered `icon` media placements with URLs preserved verbatim from the current
- * media version. The Webflow guest contract has no hero field, so hero placements
- * are not exposed here (parity with `normalizeLocationItem`). On any error — or
- * when D1 has no published locations yet — falls back to the Webflow path.
+ * Feature copy comes from published `location_feature` items; feature icons and
+ * the additive `heroImageUrl` field come from canonical media placements with
+ * source URLs preserved verbatim from the current media version. The Webflow
+ * normalizer exposes the same hero field. On any error — or when D1 has no
+ * published locations yet — the handler falls back to the Webflow path.
  */
 
 const publishedLocationRowSchema = z.object({

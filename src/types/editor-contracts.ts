@@ -107,13 +107,13 @@ const editorialMediaPlacements = z.array(editorialMediaPlacementSchema).max(100)
  * and bounded; URL/link fields must be http(s) when present (mirrors the
  * Webflow `safeUrl` rule) — source values are preserved verbatim, never
  * normalised beyond trimming. */
-const profileText = (max: number) => z.string().trim().max(max).nullable().default(null);
+const profileText = (max: number) => z.string().trim().max(max).nullable().optional();
 const profileUrl = z.string().trim().max(2000)
   .refine((value) => value === "" || /^https?:\/\//i.test(value), "url must be http(s)")
-  .nullable().default(null);
+  .nullable().optional();
 const profileEmail = z.string().trim().max(254)
   .refine((value) => value === "" || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value), "must be an email address")
-  .nullable().default(null);
+  .nullable().optional();
 
 /** Property profile document (COW-150 §1.1); slug is the canonical location id
  * via the entity link. Direct `locations` columns (migration 0006). Legal links
@@ -145,9 +145,12 @@ export const locationProfilePayloadSchema = z.object({
   longDescription: profileText(20000),
   locationDetails: profileText(20000),
   // Omitted by legacy revisions; when present this is the complete hero/icon set.
+  // Location media intentionally excludes gallery: the location placement
+  // trigger permits only hero/icon, and the Location editor renders no gallery.
   mediaPlacements: editorialMediaPlacements.optional().refine(
     (items) => !items || (items.filter((item) => item.placementType === "hero").length <= 1
       && items.filter((item) => item.placementType === "icon").length <= 3
+      && items.filter((item) => item.placementType === "icon").every((item) => item.displayOrder <= 2)
       && items.every((item) => item.placementType !== "gallery")),
     "location media supports one hero and up to three ordered icons",
   ),
@@ -171,7 +174,8 @@ export const buildingContentPayloadSchema = z.object({
   // Omitted by legacy revisions; when present this is the complete hero/gallery/icon set.
   mediaPlacements: editorialMediaPlacements.optional().refine(
     (items) => !items || (items.filter((item) => item.placementType === "hero").length <= 1
-      && items.filter((item) => item.placementType === "icon").length <= 1),
+      && items.filter((item) => item.placementType === "icon").length <= 1
+      && items.filter((item) => item.placementType === "icon").every((item) => item.displayOrder === 0)),
     "building media supports one hero, one icon and an ordered gallery",
   ),
 });

@@ -79,7 +79,12 @@
     {
       "id": 16,
       "file": "0015_cow150_published_owner_required.sql",
-      "sha256": "6d0c1ee1354ccdee979179b2191ccc5dd981218701a09c976fb1cc43acd8d7e4"
+      "sha256": "d866015aa2f4483cf75bd8057ddc670a952d953a9552533ce91e4200a5db8b53"
+    },
+    {
+      "id": 16,
+      "file": "0016_cow150_publication_and_media_audit_guards.sql",
+      "sha256": "03589a29d88c30f9516a77cf41d2c58d27b979b15253022358e02fae1e70dd3f"
     }
   ]
 }

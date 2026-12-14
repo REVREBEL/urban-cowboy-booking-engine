@@ -44,7 +44,8 @@ import { gallerySnapshotCollections, galleryWriteThrough } from "./gallery-publi
 import { assertOwnerInTenant, getEntityLink, linkContentItemToEntity, unlinkContentItemEntity } from "./d1.ts";
 import { locationWriteThrough, locationSnapshotCollections, refreshLocationSnapshots } from "./location-publication.ts";
 import { buildingWriteThrough, buildingSnapshotCollections, refreshBuildingSnapshots } from "./building-publication.ts";
-import { observedGuardBinds, observedGuardClause, type ObservedGuardParams } from "./editor-cas.ts";
+import { observedGuardBinds, observedGuardClause, type ObservedGuardParams, type ObservedGuardState } from "./editor-cas.ts";
+import { locationFeatureSectionWriteThrough } from "./location-features.ts";
 export type EditorCtx = { request: Request; env: Env; waitUntil: (promise: Promise<unknown>) => void };
 
 /** Cloudflare D1 returns affected-row counts in `meta.changes`, not at top level. */
@@ -819,6 +820,170 @@ export async function commitEditorRevision(
   const commitIndex = statements.length - 2;
   const results = await db.batch(statements);
   return (results[commitIndex] as BatchChange).meta.changes === 1;
+}
+
+/**
+ * Publish a location profile, its active feature revisions, and the feature
+ * section membership in one D1 transaction. Every statement before the final
+ * pointer updates is guarded by the observed state of every item in the bundle;
+ * one stale editor therefore makes the entire bundle a no-op.
+ */
+export async function publishLocationBundle(
+  ctx: EditorCtx,
+  locationId: string,
+  authorize: Authorize = authorizeScopedRequest,
+): Promise<Response> {
+  const principal = await scopedAdmin(ctx, authorize);
+  if (principal instanceof Response) return principal;
+  const db = ctx.env.DB;
+  if (!db) return json({ error: "D1 not configured" }, 503);
+
+  let raw: unknown;
+  try { raw = await ctx.request.json(); }
+  catch { return json({ error: "invalid_json" }, 400); }
+  const body = raw && typeof raw === "object" ? raw as Record<string, unknown> : {};
+  const parentItemId = typeof body.parentItemId === "string" ? body.parentItemId : "";
+  const rawFeatureIds = Array.isArray(body.featureItemIds) ? body.featureItemIds : null;
+  if (!parentItemId || !rawFeatureIds || rawFeatureIds.length > 3 || rawFeatureIds.some((id) => typeof id !== "string" || !id)) {
+    return json({ error: "invalid_location_publish_bundle" }, 400);
+  }
+  const featureItemIds = rawFeatureIds as string[];
+  if (new Set(featureItemIds).size !== featureItemIds.length || featureItemIds.includes(parentItemId)) {
+    return json({ error: "invalid_location_publish_bundle" }, 400);
+  }
+
+  const tenantId = (principal as Principal).tenantId;
+  const parent = await ownedItem(db, parentItemId, tenantId);
+  if (!parent || parent.kind !== LOCATION_PROFILE_KIND || parent.location_id !== locationId) {
+    return json({ error: "location_profile_not_found" }, 404);
+  }
+  const parentDenial = await verifyEditorItemAuthorized(principal as Principal, parent, db);
+  if (parentDenial) return parentDenial;
+  const parentLink = await getEntityLink(db, tenantId, parentItemId);
+  if (parentLink?.locationId !== locationId) return json({ error: "location_profile_owner_mismatch" }, 409);
+
+  const features: any[] = [];
+  for (const featureId of featureItemIds) {
+    const feature = await ownedItem(db, featureId, tenantId);
+    if (!feature || feature.kind !== LOCATION_FEATURE_KIND || feature.location_id !== locationId) {
+      return json({ error: "feature_item_property_mismatch" }, 403);
+    }
+    const denied = await verifyEditorItemAuthorized(principal as Principal, feature, db);
+    if (denied) return denied;
+    features.push(feature);
+  }
+
+  const items = [parent, ...features];
+  const observedStates: ObservedGuardState[] = [];
+  const revisions: Array<{ item: any; revisionId: string; payloadJson: string; observed: Awaited<ReturnType<typeof observeEditorPointers>> }> = [];
+  for (const item of items) {
+    await seedEditorPointer(db, tenantId, item.id);
+    const observed = await observeEditorPointers(db, tenantId, item.id);
+    if (!observed.working) return json({ error: "no_revision_to_publish", itemId: item.id }, 409);
+    const revision = await db.prepare(
+      "SELECT id, payload_json FROM content_revisions WHERE id = ?1 AND content_item_id = ?2",
+    ).bind(observed.working, item.id).first() as { id: string; payload_json: string } | null;
+    if (!revision) return json({ error: "revision_not_found", itemId: item.id }, 404);
+    let payload: unknown;
+    try { payload = JSON.parse(revision.payload_json); }
+    catch { return json({ error: "invalid_payload", itemId: item.id }, 400); }
+    const payloadError = typedPayloadError(item.kind, payload);
+    if (payloadError) return json({ error: payloadError, itemId: item.id }, 400);
+    observedStates.push([tenantId, item.id, observed.current, observed.working, observed.status]);
+    revisions.push({ item, revisionId: revision.id, payloadJson: revision.payload_json, observed });
+  }
+
+  const bundleGuard: ObservedGuardParams = { all: observedStates };
+  const parentRevision = revisions[0];
+  const writeThrough = await writeThroughFor(
+    db, tenantId, LOCATION_PROFILE_KIND, locationId, parentRevision.payloadJson, bundleGuard,
+  );
+  if ("error" in writeThrough) return json({ error: writeThrough.error }, writeThrough.status);
+
+  const membership = await locationFeatureSectionWriteThrough(
+    db, tenantId, locationId, featureItemIds, bundleGuard,
+  );
+  if ("error" in membership) return json({ error: membership.error }, membership.status);
+
+  const actor = (principal as Principal).email || (principal as Principal).sub || "unknown";
+  const statements: D1PreparedStatement[] = [];
+  for (const revision of revisions) {
+    statements.push(db.prepare(
+      `INSERT INTO audit_logs (id, tenant_id, actor, action, target_type, target_id, metadata_json)
+       SELECT ?1, ?2, ?3, 'content_published', 'content_item', ?4, ?5
+       WHERE ${observedGuardClause(5, bundleGuard)}`,
+    ).bind(
+      crypto.randomUUID(), tenantId, actor, revision.item.id,
+      JSON.stringify({ revisionId: revision.revisionId, bundle: parentItemId }),
+      ...observedGuardBinds(bundleGuard),
+    ));
+    statements.push(db.prepare(
+      `UPDATE content_revisions SET published_at = datetime('now')
+       WHERE id = ?1 AND content_item_id = ?2 AND ${observedGuardClause(2, bundleGuard)}`,
+    ).bind(revision.revisionId, revision.item.id, ...observedGuardBinds(bundleGuard)));
+  }
+  statements.push(...writeThrough.statements, ...membership.statements);
+
+  const pointerCase = revisions.map((_, index) => `WHEN ?${index * 2 + 1} THEN ?${index * 2 + 2}`).join(" ");
+  const pointerValues = revisions.flatMap((revision) => [revision.item.id, revision.revisionId]);
+  const pointerTenantIndex = pointerValues.length + 1;
+  const pointerIdsStart = pointerTenantIndex + 1;
+  const pointerIds = revisions.map((_, index) => `?${pointerIdsStart + index}`).join(", ");
+  const pointerBaseCount = pointerIdsStart + revisions.length - 1;
+  const pointerUpdate = db.prepare(
+    `UPDATE content_item_pointers
+        SET working_revision_id = CASE content_item_id ${pointerCase} ELSE working_revision_id END,
+            updated_at = datetime('now')
+      WHERE tenant_id = ?${pointerTenantIndex}
+        AND content_item_id IN (${pointerIds})
+        AND ${observedGuardClause(pointerBaseCount, bundleGuard)}`,
+  ).bind(...pointerValues, tenantId, ...revisions.map((revision) => revision.item.id), ...observedGuardBinds(bundleGuard));
+  const pointerUpdateIndex = statements.length;
+  statements.push(pointerUpdate);
+
+  const contentCase = revisions.map((_, index) => `WHEN ?${index * 2 + 1} THEN ?${index * 2 + 2}`).join(" ");
+  const contentValues = revisions.flatMap((revision) => [revision.item.id, revision.revisionId]);
+  const contentTenantIndex = contentValues.length + 1;
+  const contentIdsStart = contentTenantIndex + 1;
+  const contentIds = revisions.map((_, index) => `?${contentIdsStart + index}`).join(", ");
+  const contentBaseCount = contentIdsStart + revisions.length - 1;
+  const publishedChecks = revisions.map((_, index) => {
+    const offset = contentBaseCount + index * 5;
+    return `EXISTS (SELECT 1 FROM content_items ci JOIN content_item_pointers p
+      ON p.tenant_id = ci.tenant_id AND p.content_item_id = ci.id
+      WHERE ci.id = ?${offset + 1} AND ci.tenant_id = ?${offset + 2}
+        AND ci.current_revision_id IS ?${offset + 3} AND ci.status = ?${offset + 4}
+        AND p.working_revision_id IS ?${offset + 5})`;
+  }).join(" AND ");
+  const publishedStateBinds = revisions.flatMap((revision) => [
+    revision.item.id, tenantId, revision.observed.current, revision.observed.status, revision.revisionId,
+  ]);
+  const contentUpdate = db.prepare(
+    `UPDATE content_items
+        SET current_revision_id = CASE id ${contentCase} ELSE current_revision_id END,
+            status = 'published', updated_at = datetime('now')
+      WHERE tenant_id = ?${contentTenantIndex} AND id IN (${contentIds})
+        AND EXISTS (SELECT 1 WHERE ${publishedChecks})`,
+  ).bind(...contentValues, tenantId, ...revisions.map((revision) => revision.item.id), ...publishedStateBinds);
+  const contentUpdateIndex = statements.length;
+  statements.push(contentUpdate);
+
+  const results = await db.batch(statements);
+  if ((results[pointerUpdateIndex] as BatchChange).meta.changes !== revisions.length ||
+      (results[contentUpdateIndex] as BatchChange).meta.changes !== revisions.length) {
+    return json({ error: "publish_conflict" }, 409);
+  }
+
+  const snapshotRefreshed = await refreshPublishedSnapshot(db, ctx.env, tenantId, locationId);
+  const locationSnapshotRefreshed = await refreshLocationSnapshots(db, tenantId, ["locations"]);
+  return json({
+    id: parentItemId,
+    revisionId: parentRevision.revisionId,
+    status: "published",
+    featureItemIds,
+    snapshotRefreshed,
+    locationSnapshotRefreshed,
+  });
 }
 
 export async function publishEditorItem(
