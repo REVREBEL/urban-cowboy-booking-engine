@@ -72,8 +72,8 @@ export type RoomMatchConfiguration = {
   featureDefinitions: readonly MatchConfigFeatureDefinition[];
   features: readonly MatchConfigFeature[];
   featureAmenities: readonly MatchConfigFeatureAmenity[];
-  /** When provided, amenity mappings must point at these canonical amenity IDs. */
-  amenityIds?: readonly string[];
+  /** When provided, amenity mappings must point at these tenant-owned amenity IDs. */
+  amenityIds?: readonly { tenantId: string; amenityId: string }[];
   /** When provided, every expected feature/source pair must have a mapping. */
   expectedFeatureAmenities?: readonly { tenantId: string; featureKey: string; amenityId: string }[];
 };
@@ -92,6 +92,7 @@ export type RoomMatchConfigurationIssueCode =
   | "missing_interest_score"
   | "missing_party_score"
   | "missing_profile"
+  | "unexpected_feature_amenity"
   | "unknown_amenity"
   | "unknown_interest";
 
@@ -243,6 +244,7 @@ export function validateRoomMatchConfiguration(
 
   const configuredInterests = config.interests.filter((interest) => interest.scoringBasis === "configured");
   const interestScores = new Set<string>();
+  const scoredInterests = new Set<string>();
   for (const row of config.interestScores) {
     const label = roomLabel(row.tenantId, row.roomTypeId);
     const key = `${scopeKey(row.tenantId, row.roomTypeId)}\u0000${row.interestId}`;
@@ -256,6 +258,7 @@ export function validateRoomMatchConfiguration(
       });
     }
     interestScores.add(key);
+    if (row.score != null) scoredInterests.add(key);
     if (!interestById.has(scopeKey(row.tenantId, row.interestId))) {
       issues.push({
         code: "unknown_interest",
@@ -295,7 +298,7 @@ export function validateRoomMatchConfiguration(
   for (const profile of profileByRoom.values()) {
     for (const interest of configuredInterests) {
       if (interest.tenantId !== profile.tenantId) continue;
-      if (!interestScores.has(`${scopeKey(profile.tenantId, profile.roomTypeId)}\u0000${interest.interestId}`)) {
+      if (!scoredInterests.has(`${scopeKey(profile.tenantId, profile.roomTypeId)}\u0000${interest.interestId}`)) {
         issues.push({
           code: "missing_interest_score",
           tenantId: profile.tenantId,
@@ -354,20 +357,30 @@ export function validateRoomMatchConfiguration(
     }
   }
 
-  const amenityIds = config.amenityIds ? new Set(config.amenityIds) : null;
+  const amenityIds = config.amenityIds
+    ? new Set(config.amenityIds.map((amenity) => scopeKey(amenity.tenantId, amenity.amenityId)))
+    : null;
   const mappedFeatures = new Set<string>();
   for (const mapping of config.featureAmenities) {
     const key = scopeKey(mapping.tenantId, mapping.featureKey);
     mappedFeatures.add(key);
-    if (!definitions.has(key)) {
+    const definition = definitions.get(key);
+    if (!definition) {
       issues.push({
         code: "missing_feature_definition",
         tenantId: mapping.tenantId,
         subject: mapping.featureKey,
         message: `Amenity mapping references undefined feature "${mapping.featureKey}".`,
       });
+    } else if (definition.evaluationMode !== "amenity") {
+      issues.push({
+        code: "unexpected_feature_amenity",
+        tenantId: mapping.tenantId,
+        subject: mapping.featureKey,
+        message: `Feature "${mapping.featureKey}" is ${definition.evaluationMode}, so it must not have amenity mappings.`,
+      });
     }
-    if (amenityIds && !amenityIds.has(mapping.amenityId)) {
+    if (amenityIds && !amenityIds.has(scopeKey(mapping.tenantId, mapping.amenityId))) {
       issues.push({
         code: "unknown_amenity",
         tenantId: mapping.tenantId,

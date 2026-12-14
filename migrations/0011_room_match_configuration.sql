@@ -25,6 +25,18 @@ CREATE TABLE match_feature_amenities (
 
 CREATE INDEX idx_match_feature_amenities_amenity ON match_feature_amenities(tenant_id,amenity_id);
 
+-- Only amenity-backed signals own amenity sources. The composite FK alone would
+-- also allow a mapping on a curated or derived feature.
+CREATE TRIGGER match_feature_amenities_require_amenity_insert BEFORE INSERT ON match_feature_amenities
+WHEN (SELECT evaluation_mode FROM match_feature_definitions WHERE tenant_id=NEW.tenant_id AND feature_key=NEW.feature_key)<>'amenity'
+BEGIN SELECT RAISE(ABORT,'match_feature_not_amenity'); END;
+CREATE TRIGGER match_feature_amenities_require_amenity_update BEFORE UPDATE ON match_feature_amenities
+WHEN (SELECT evaluation_mode FROM match_feature_definitions WHERE tenant_id=NEW.tenant_id AND feature_key=NEW.feature_key)<>'amenity'
+BEGIN SELECT RAISE(ABORT,'match_feature_not_amenity'); END;
+CREATE TRIGGER match_feature_definitions_keep_amenity_mode BEFORE UPDATE OF evaluation_mode ON match_feature_definitions
+WHEN NEW.evaluation_mode<>'amenity' AND EXISTS(SELECT 1 FROM match_feature_amenities WHERE tenant_id=OLD.tenant_id AND feature_key=OLD.feature_key)
+BEGIN SELECT RAISE(ABORT,'match_feature_has_amenity_mappings'); END;
+
 -- Existing feature rows must keep a valid definition before the FK replaces the
 -- closed CHECK list. Names match the canonical seed below; other tenants keep
 -- only the keys they already use.

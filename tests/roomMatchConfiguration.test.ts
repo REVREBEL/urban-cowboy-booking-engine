@@ -96,7 +96,7 @@ function readConfiguration(db: DatabaseSync): RoomMatchConfiguration {
     featureDefinitions: rows(db, "SELECT tenant_id AS tenantId,feature_key AS featureKey,evaluation_mode AS evaluationMode FROM match_feature_definitions"),
     features: rows(db, "SELECT tenant_id AS tenantId,room_type_id AS roomTypeId,feature_key AS featureKey,verified FROM room_match_features"),
     featureAmenities: rows(db, "SELECT tenant_id AS tenantId,feature_key AS featureKey,amenity_id AS amenityId FROM match_feature_amenities"),
-    amenityIds: rows(db, "SELECT id FROM amenities_features WHERE tenant_id=?", TENANT).map((row) => row.id),
+    amenityIds: rows(db, "SELECT id FROM amenities_features WHERE tenant_id=?", TENANT).map((row) => ({ tenantId: TENANT, amenityId: row.id })),
     expectedFeatureAmenities: (() => {
       const amenityByName = new Map(rows(db, "SELECT id,name FROM amenities_features WHERE tenant_id=?", TENANT).map((row) => [row.name, row.id]));
       return MATCH_FEATURE_DEFINITIONS.flatMap((definition) =>
@@ -264,6 +264,25 @@ test("missing seed records are reported per Room Type and signal", () => {
     });
     assert.ok(derivedScore.some((issue) => issue.code === "invalid_interest_score" && issue.subject === "spaces-for-connection"));
 
+    const configuredRow = config.interestScores.find((row) => row.interestId === configured.interestId)!;
+    const nullConfiguredScore = validateRoomMatchConfiguration({
+      ...config,
+      interestScores: config.interestScores.map((row) => row === configuredRow ? { ...row, score: null, priority: 0 } : row),
+    });
+    assert.ok(nullConfiguredScore.some((issue) => issue.code === "missing_interest_score" && issue.subject === configured.interestId));
+
+    const nonAmenityMapping = validateRoomMatchConfiguration({
+      ...config,
+      featureAmenities: [...config.featureAmenities, { tenantId: TENANT, featureKey: "ownPlace", amenityId: config.amenityIds![0].amenityId }],
+    });
+    assert.ok(nonAmenityMapping.some((issue) => issue.code === "unexpected_feature_amenity" && issue.subject === "ownPlace"));
+
+    const crossTenantAmenity = validateRoomMatchConfiguration({
+      ...config,
+      featureAmenities: [...config.featureAmenities, { tenantId: TENANT, featureKey: "indoorTub", amenityId: "other-tenant-amenity" }],
+    });
+    assert.ok(crossTenantAmenity.some((issue) => issue.code === "unknown_amenity"));
+
     const badMode = validateRoomMatchConfiguration({
       ...config,
       featureDefinitions: config.featureDefinitions.map((row) => row.featureKey === "scenicView" ? { ...row, evaluationMode: "amennity" } : row),
@@ -325,6 +344,17 @@ test("reference lookups enforce tenant-scoped ownership", () => {
     );
     assert.throws(() =>
       db.prepare("INSERT INTO match_feature_amenities(tenant_id,feature_key,amenity_id) VALUES(?,?,?)").run(TENANT, "missingFeature", amenityIdByName.get("Mountain Views")),
+    );
+    const amenityId = amenityIdByName.get("Mountain Views")!;
+    assert.throws(
+      () => db.prepare("INSERT INTO match_feature_amenities(tenant_id,feature_key,amenity_id) VALUES(?,?,?)").run(TENANT, "ownPlace", amenityId),
+      /match_feature_not_amenity/,
+    );
+    db.prepare("UPDATE match_feature_definitions SET evaluation_mode='amenity' WHERE tenant_id=? AND feature_key='ownPlace'").run(TENANT);
+    db.prepare("INSERT INTO match_feature_amenities(tenant_id,feature_key,amenity_id) VALUES(?,?,?)").run(TENANT, "ownPlace", amenityId);
+    assert.throws(
+      () => db.prepare("UPDATE match_feature_definitions SET evaluation_mode='curated' WHERE tenant_id=? AND feature_key='ownPlace'").run(TENANT),
+      /match_feature_has_amenity_mappings/,
     );
 
     const indexes = rows(db, "SELECT name FROM sqlite_schema WHERE type='index' AND name IN ('idx_room_match_features_feature','idx_room_match_interest_scores_interest_id','idx_match_feature_amenities_amenity')").map((row) => row.name);
