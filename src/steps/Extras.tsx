@@ -83,11 +83,17 @@ export function Extras({ photoMode = false }: { photoMode?: boolean } = {}) {
 
   const visibleProducts = useMemo(() => {
     const isHotel = selectedRoom?.property === "hotel";
-    return merchandisedProducts.filter(
+    const filtered = merchandisedProducts.filter(
       (product) =>
         (!product.property || product.property === selectedRoom?.property) &&
         !(isHotel && isHotelIncludedMeal(product)) &&
         (!isReveillonProduct(product) || forcedReveillonIds.has(product.id)),
+    );
+    // COW-158 merchandising order. Rows without a canonical sort order keep
+    // their source order (stable sort), never an alphabetical reshuffle.
+    return filtered.sort(
+      (a, b) =>
+        (a.sortOrder ?? Number.MAX_SAFE_INTEGER) - (b.sortOrder ?? Number.MAX_SAFE_INTEGER),
     );
   }, [merchandisedProducts, selectedRoom, forcedReveillonIds]);
 
@@ -147,6 +153,16 @@ export function Extras({ photoMode = false }: { photoMode?: boolean } = {}) {
         preference,
       ),
     );
+    // COW-158: the approved quantity ceiling is per Mews product, per room,
+    // per stay. Alias cards share one Mews product and only one presentation is
+    // active, so clear any stale request on its sibling cards.
+    for (const alias of visibleProducts) {
+      if (alias.id !== product.id || alias.displayId === product.displayId) continue;
+      const aliasPreference = addonPreferences[alias.displayId];
+      if (aliasPreference?.requestedUnits && aliasPreference.requestedUnits > 1) {
+        setAddonPreference(alias.displayId, { ...aliasPreference, requestedUnits: 1 });
+      }
+    }
     setSelectedAddOnDisplay(product.id, product.displayId);
     setProductPresentation(product.id, {
       name: product.name,

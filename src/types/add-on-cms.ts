@@ -8,6 +8,13 @@ export interface AddOnCmsItem {
   longDescription: string | null;
   mewsProductId: string | null;
   imageUrl: string | null;
+  /** COW-158 merchandising order; absent keeps the source order. */
+  sortOrder?: number | null;
+  /** COW-158 request-only quantity contract (never a Mews booking quantity). */
+  quantityCap?: number | null;
+  enableQuantity?: boolean | null;
+  /** Property assignments; absent means tenant-wide. */
+  locationIds?: string[];
 }
 
 export interface MerchandisedAddOn extends ShapedProduct {
@@ -16,4 +23,9 @@ export interface MerchandisedAddOn extends ShapedProduct {
   cmsItemId: string | null;
   imageUrl: string | null;
   contentSource: "webflow" | "mews";
+  /** COW-158 merchandising fields resolved from the canonical extras row. */
+  sortOrder?: number | null;
+  quantityCap?: number | null;
+  enableQuantity?: boolean | null;
+  locationIds?: string[];
 }

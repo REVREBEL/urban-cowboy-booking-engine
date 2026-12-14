@@ -77,6 +77,11 @@ export function AddonCard({
               {lineTotal !== product.price ? `${money(lineTotal, product.currency)} stay total` : ""}
             </p>
           )}
+          {preference?.requestedUnits && preference.requestedUnits > 1 ? (
+            <p className="mt-1 font-body text-[11px] text-smoke-fade">
+              {preference.requestedUnits} units requested · extra units billed by the front desk
+            </p>
+          ) : null}
         </div>
       </div>
 

@@ -12,6 +12,12 @@ export interface AddonSchedulePreference {
   cardMessage?: string;
   itemCustomization?: string;
   dietaryNote?: string;
+  /**
+   * COW-158 request-only quantity, 1..cap per room per stay. Mews still books
+   * and prices one unit; extra units are an operations request billed by the
+   * front desk.
+   */
+  requestedUnits?: number;
 }
 
 export interface AddonStayCriteria {

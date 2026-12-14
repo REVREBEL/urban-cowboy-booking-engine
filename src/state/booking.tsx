@@ -780,7 +780,19 @@ export function BookingProvider({ children }: { children: ReactNode }) {
       rate: selectedRate
         ? { rateId: selectedRate.rateId, name: selectedRate.name, totalGross: selectedRate.totalGross }
         : null,
-      products: selectedProducts.map((p) => ({ id: p.id, name: p.name, price: p.price, currency: p.currency })),
+      products: selectedProducts.map((p) => {
+        const displayId = selectedAddOnDisplayByProduct[p.id];
+        const requested = displayId ? addonPreferences[displayId]?.requestedUnits : undefined;
+        // COW-158 request-only quantity: cart analytics record the guest's
+        // request (booking_cart_extras.quantity), never a Mews booking count.
+        return {
+          id: p.id,
+          name: p.name,
+          price: p.price,
+          currency: p.currency,
+          quantity: requested && requested > 1 ? requested : 1,
+        };
+      }),
       // Extra hors Mews : intérêt « transfert aéroport » (booléen) → n8n déclenche la relance.
       airportTransfer: state.airportTransfer,
       totals: { room: roomTotal, products: productsTotal, grand: grandTotal, currency },
@@ -811,6 +823,8 @@ export function BookingProvider({ children }: { children: ReactNode }) {
       selectedRoom,
       selectedRate,
       selectedProducts,
+      selectedAddOnDisplayByProduct,
+      addonPreferences,
       roomTotal,
       productsTotal,
       grandTotal,

@@ -265,14 +265,18 @@ export function addOnPreferenceSummary(
   preference?: AddonSchedulePreference,
 ): string {
   if (!preference) return "Ready upon arrival";
+  const units =
+    preference.requestedUnits && preference.requestedUnits > 1
+      ? ` ×${preference.requestedUnits}`
+      : "";
   if (preference.isGift) {
-    return `Gift surprise${preference.giftRecipient ? ` for ${preference.giftRecipient}` : ""}`;
+    return `Gift surprise${preference.giftRecipient ? ` for ${preference.giftRecipient}` : ""}${units}`;
   }
-  if (preference.itemCustomization) return preference.itemCustomization;
+  if (preference.itemCustomization) return `${preference.itemCustomization}${units}`;
   if (preference.selectedDate) {
-    return preference.selectedDate.split("(")[0].trim();
+    return `${preference.selectedDate.split("(")[0].trim()}${units}`;
   }
-  return preference.selectedTime || "Ready upon arrival";
+  return `${preference.selectedTime || "Ready upon arrival"}${units}`;
 }
 
 export function formatAddOnPreferenceNote(
@@ -286,6 +290,11 @@ export function formatAddOnPreferenceNote(
   if (preference.selectedTime) details.push(`time: ${preference.selectedTime}`);
   if (preference.itemCustomization) details.push(`request: ${preference.itemCustomization}`);
   if (preference.dietaryNote) details.push(`notes: ${preference.dietaryNote}`);
+  if (preference.requestedUnits && preference.requestedUnits > 1) {
+    details.push(
+      `quantity requested: ${preference.requestedUnits} (extra units billed by the front desk)`,
+    );
+  }
   if (preference.isGift) details.push("gift: yes");
   if (preference.giftRecipient) details.push(`recipient: ${preference.giftRecipient}`);
   if (preference.includeCard) details.push("handwritten card: yes");

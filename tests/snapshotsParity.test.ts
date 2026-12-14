@@ -46,7 +46,8 @@ function makeDb() {
   db.exec(`
     CREATE TABLE extras AS SELECT id,tenant_id,name,description AS long_description,
       mews_product_id,icon_media_asset_id,quantity_cap,sort_order,status,
-      created_at,updated_at FROM add_ons;
+      created_at,updated_at, NULL AS item_name, NULL AS short_description,
+      NULL AS slug, NULL AS enable_quantity FROM add_ons;
     CREATE TABLE location_extras (tenant_id TEXT NOT NULL, location_id TEXT NOT NULL, extra_id TEXT NOT NULL);
   `);
   // Promote pre-redesign fixture values to the canonical amenities columns.

@@ -9,8 +9,9 @@ import {
   normalizeAddOnPreference,
   WINE_PREFERENCES,
 } from './addon-smart-logic';
-import { X, Check, Clock, Heart, Gift, Wine, Dog, Sparkles } from 'lucide-react';
+import { X, Check, Clock, Heart, Gift, Wine, Dog, Sparkles, Minus, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
+import { clampRequestedUnits, normalizeExtraQuantity } from '@/lib/extrasMerchandising';
 
 interface AddonCustomizerModalProps {
   isOpen: boolean;
@@ -63,6 +64,19 @@ export const AddonCustomizerModal: React.FC<AddonCustomizerModalProps> = ({
     smartPreference.itemCustomization ?? '',
   );
   const [dietaryNote, setDietaryNote] = useState(smartPreference.dietaryNote ?? '');
+  // COW-158 request-only quantity: the cap is per room per stay and never a
+  // Mews booking quantity. Mews prices one unit; extra units are an ops note.
+  const quantityPolicy = useMemo(
+    () =>
+      normalizeExtraQuantity({
+        enableQuantity: addon.enableQuantity ?? null,
+        quantityCap: addon.quantityCap ?? null,
+      }),
+    [addon.enableQuantity, addon.quantityCap],
+  );
+  const [requestedUnits, setRequestedUnits] = useState(
+    clampRequestedUnits(quantityPolicy, smartPreference.requestedUnits),
+  );
 
   const dialogRef = useRef<HTMLDivElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
@@ -81,7 +95,8 @@ export const AddonCustomizerModal: React.FC<AddonCustomizerModalProps> = ({
     setCardMessage(smartPreference.cardMessage ?? '');
     setItemCustomization(smartPreference.itemCustomization ?? '');
     setDietaryNote(smartPreference.dietaryNote ?? '');
-  }, [isOpen, smartPreference, arrivalDateInfo.isoDate]);
+    setRequestedUnits(clampRequestedUnits(quantityPolicy, smartPreference.requestedUnits));
+  }, [isOpen, smartPreference, arrivalDateInfo.isoDate, quantityPolicy]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -150,7 +165,10 @@ export const AddonCustomizerModal: React.FC<AddonCustomizerModalProps> = ({
       includeCard,
       cardMessage: includeCard ? cardMessage : undefined,
       itemCustomization,
-      dietaryNote
+      dietaryNote,
+      ...(quantityPolicy.enabled
+        ? { requestedUnits: clampRequestedUnits(quantityPolicy, requestedUnits) }
+        : {}),
     };
 
     onSave(finalPreference);
@@ -290,6 +308,50 @@ export const AddonCustomizerModal: React.FC<AddonCustomizerModalProps> = ({
           {/* RIGHT PANE: Conversational Questions (Spacious, Roomy, Scaled on Widescreen) */}
           {/* Mobile: Comfortable padding | Desktop: p-8 | Widescreen: p-12-p-14 with 2xl:text-scale */}
           <div className="flex-1 p-5 sm:p-8 lg:p-10 2xl:p-14 space-y-6 sm:space-y-8 2xl:space-y-12 bg-paper">
+
+            {/* ================= 0. COW-158 REQUEST-ONLY QUANTITY ================= */}
+            {quantityPolicy.enabled && (
+              <div className="space-y-3 2xl:space-y-4">
+                <div>
+                  <h4 className="font-heading text-xl sm:text-2xl lg:text-3xl 2xl:text-4xl text-smoke tracking-tight">
+                    How many would you like?
+                  </h4>
+                  <p className="font-body text-xs sm:text-sm 2xl:text-base text-alpine-linen-900 mt-1.5 leading-relaxed">
+                    Up to {quantityPolicy.cap} per room, per stay. Mews prices one
+                    unit at checkout; extra units are a request for the front
+                    desk and are billed separately.
+                  </p>
+                </div>
+                <div className="inline-flex items-center gap-4 rounded-full border-2 border-cowboy-umber/20 bg-paper px-3 py-2">
+                  <button
+                    type="button"
+                    aria-label="Fewer units"
+                    disabled={requestedUnits <= 1}
+                    onClick={() => setRequestedUnits((units) => Math.max(1, units - 1))}
+                    className="w-9 h-9 rounded-full bg-alpine-linen text-cowboy-umber flex items-center justify-center disabled:opacity-40 hover:bg-alpine-linen-fade transition"
+                  >
+                    <Minus className="w-4 h-4" />
+                  </button>
+                  <span
+                    aria-live="polite"
+                    className="min-w-8 text-center font-numbers text-lg 2xl:text-xl font-bold text-smoke"
+                  >
+                    {requestedUnits}
+                  </span>
+                  <button
+                    type="button"
+                    aria-label="More units"
+                    disabled={requestedUnits >= quantityPolicy.cap}
+                    onClick={() =>
+                      setRequestedUnits((units) => Math.min(quantityPolicy.cap, units + 1))
+                    }
+                    className="w-9 h-9 rounded-full bg-alpine-linen text-cowboy-umber flex items-center justify-center disabled:opacity-40 hover:bg-alpine-linen-fade transition"
+                  >
+                    <Plus className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            )}
 
             {/* ================= 1. FLOWERS SPECIAL QUESTION: "JUST FOR YOU" VS "A GIFT" ================= */}
             {addonKind === 'fresh-cut-flowers' && (
@@ -649,6 +711,7 @@ export const AddonCustomizerModal: React.FC<AddonCustomizerModalProps> = ({
               <span>
                 {isOneNightStay ? arrivalDateInfo.dayName : selectedDateObj.dayName} · {selectedTime}
                 {includeCard && cardMessage ? ' · With letterpress note' : ''}
+                {quantityPolicy.enabled && requestedUnits > 1 ? ` · ${requestedUnits} requested` : ''}
               </span>
             )}
           </div>

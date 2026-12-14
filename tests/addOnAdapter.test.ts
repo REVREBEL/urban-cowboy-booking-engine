@@ -26,6 +26,27 @@ function makeDb() {
     "migration-history/0001-0031/0005_media_registry.sql",
     "tests/fixtures/d1-contracts-fixture.sql",
   ]) db.exec(read(file));
+  // COW-158 canonical extras surface used by the guest add-on enrichment.
+  db.exec(`
+    CREATE TABLE extras (
+      id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, name TEXT NOT NULL,
+      item_name TEXT, short_description TEXT, long_description TEXT, slug TEXT,
+      mews_product_id TEXT, icon_media_asset_id TEXT, quantity_cap INTEGER,
+      enable_quantity INTEGER, sort_order INTEGER NOT NULL DEFAULT 0,
+      status TEXT NOT NULL DEFAULT 'draft', created_at TEXT, updated_at TEXT
+    );
+    CREATE TABLE location_extras (
+      tenant_id TEXT NOT NULL, location_id TEXT NOT NULL, extra_id TEXT NOT NULL
+    );
+    CREATE TABLE editorial_entity_links (
+      tenant_id TEXT NOT NULL, content_item_id TEXT NOT NULL, kind TEXT NOT NULL,
+      group_location_id TEXT, location_id TEXT, building_id TEXT, room_type_id TEXT,
+      room_type_group_id TEXT, amenity_id TEXT, policy_definition_id TEXT, rate_id TEXT,
+      extra_id TEXT, outlet_id TEXT, event_id TEXT, upgrade_id TEXT, icon_id TEXT,
+      rate_theme_id TEXT, setting_id TEXT, copy_id TEXT, updated_at TEXT,
+      PRIMARY KEY (tenant_id, content_item_id)
+    );
+  `);
   return db;
 }
 
@@ -140,6 +161,41 @@ test("a complete published CMS collection preserves every distinct display field
       mewsProductId: "mews-product-1",
       imageUrl: "https://cdn.example.com/extra.png",
     }]);
+  } finally {
+    db.close();
+  }
+});
+
+test("a linked canonical extras row supplies order, quantity and assignments without replacing revision copy", async () => {
+  const db = makeDb();
+  try {
+    seedMarker(db, 1);
+    seedContent(db, { id: "add-on-1", kind: "add_on", slug: "wf-extra", payload: addOnPayload() });
+    db.prepare(
+      `INSERT INTO extras (id, tenant_id, name, item_name, short_description, long_description,
+         mews_product_id, quantity_cap, enable_quantity, sort_order, status, created_at, updated_at)
+       VALUES ('canonical-extra', ?1, 'Canonical name', 'Canonical menu', 'Canonical short',
+         'Canonical long', 'mews-canonical', 4, 1, 7, 'published', 'now', 'now')`,
+    ).run(TENANT);
+    db.prepare("INSERT INTO location_extras (tenant_id, location_id, extra_id) VALUES (?1, ?2, ?3)")
+      .run(TENANT, LOCATION, "canonical-extra");
+    db.prepare(
+      `INSERT INTO editorial_entity_links (tenant_id, content_item_id, kind, extra_id, updated_at)
+       VALUES (?1, ?2, 'add_on', ?3, '2026-01-01 00:00:00')`,
+    ).run(TENANT, "add-on-1", "canonical-extra");
+
+    const result = await loadAddOnsFromD1(d1(db) as D1Database, scope);
+    assert.equal(result?.length, 1);
+    const item = result![0]!;
+    // Revision copy stays authoritative for guest-facing text.
+    assert.equal(item.itemName, "Distinct item name");
+    assert.equal(item.longDescription, "Longer description that differs from short copy");
+    // Canonical structure is filled in.
+    assert.equal(item.mewsProductId, "mews-canonical");
+    assert.equal(item.sortOrder, 7);
+    assert.equal(item.quantityCap, 4);
+    assert.equal(item.enableQuantity, true);
+    assert.deepEqual(item.locationIds, [LOCATION]);
   } finally {
     db.close();
   }

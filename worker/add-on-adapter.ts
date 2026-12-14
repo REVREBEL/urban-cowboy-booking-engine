@@ -3,7 +3,14 @@
 import type { AddOnCmsItem } from "../src/types/add-on-cms.ts";
 import type { Env } from "./mews/_lib.ts";
 import { dbForContent } from "./content-provider.ts";
-import { listScopedContentItems, publishedRevisionPayload, type TenantScope } from "./d1.ts";
+import {
+  listEntityLinks,
+  listScopedAddOns,
+  listScopedContentItems,
+  listScopedExtraAssignments,
+  publishedRevisionPayload,
+  type TenantScope,
+} from "./d1.ts";
 import { routeContentSource } from "./content-source.ts";
 import { diffParity } from "./shadow-read.ts";
 import { latestParityReport, recordParityReport } from "./published-snapshots.ts";
@@ -40,6 +47,38 @@ function nullableString(value: unknown): string | null | undefined {
 }
 
 /**
+ * COW-158 merchandising fields are optional in a published payload. When a
+ * field is present it must be well-typed; a malformed value rejects the whole
+ * item so a partial document never reaches the guest flow.
+ */
+function optionalMerchandising(
+  payload: Record<string, unknown>,
+): Pick<AddOnCmsItem, "sortOrder" | "quantityCap" | "enableQuantity" | "locationIds"> | null {
+  const out: Pick<AddOnCmsItem, "sortOrder" | "quantityCap" | "enableQuantity" | "locationIds"> = {};
+
+  if (payload.sortOrder !== undefined) {
+    if (payload.sortOrder !== null && !Number.isInteger(payload.sortOrder)) return null;
+    out.sortOrder = payload.sortOrder as number | null;
+  }
+  if (payload.quantityCap !== undefined) {
+    const cap = payload.quantityCap;
+    if (cap !== null && (typeof cap !== "number" || !Number.isInteger(cap) || cap < 0)) return null;
+    out.quantityCap = cap as number | null;
+  }
+  if (payload.enableQuantity !== undefined) {
+    const enabled = payload.enableQuantity;
+    if (enabled !== null && enabled !== 0 && enabled !== 1 && typeof enabled !== "boolean") return null;
+    out.enableQuantity = enabled === null ? null : Boolean(enabled);
+  }
+  if (payload.locationIds !== undefined) {
+    const ids = payload.locationIds;
+    if (!Array.isArray(ids) || ids.some((value) => typeof value !== "string" || !value.trim())) return null;
+    out.locationIds = ids as string[];
+  }
+  return out;
+}
+
+/**
  * Parses one published CMS-shaped payload. Unlike the flat add_ons table, a
  * published revision carries every display field separately, so itemName, short
  * and long descriptions and the image URL are preserved exactly as authored.
@@ -65,7 +104,18 @@ function parseAddOn(raw: string): AddOnCmsItem | null {
   if ([itemName, shortDescription, longDescription, mewsProductId, imageUrl].some((v) => v === undefined)) {
     return null;
   }
-  return { id, name, itemName: itemName!, shortDescription: shortDescription!, longDescription: longDescription!, mewsProductId: mewsProductId!, imageUrl: imageUrl! };
+  const merchandising = optionalMerchandising(payload);
+  if (!merchandising) return null;
+  return {
+    id,
+    name,
+    itemName: itemName!,
+    shortDescription: shortDescription!,
+    longDescription: longDescription!,
+    mewsProductId: mewsProductId!,
+    imageUrl: imageUrl!,
+    ...merchandising,
+  };
 }
 
 /**
@@ -104,7 +154,66 @@ export async function loadAddOnsFromD1(
     const raw = await publishedRevisionPayload(db, scope, item.id);
     return raw ? parseAddOn(raw) : null;
   }));
-  return parsed.some((item) => item === null) ? null : parsed as AddOnCmsItem[];
+  if (parsed.some((item) => item === null)) return null;
+
+  // COW-158: resolve each published add-on to its canonical extras row through
+  // editorial_entity_links. The revision stays the guest copy source; the
+  // canonical row supplies structural merchandising only (Mews reference,
+  // ordering, quantity request, property assignments). An unlinked add-on is
+  // unchanged legacy content. Enrichment is optional: a database without the
+  // canonical tables still serves the published revision.
+  let extras: Awaited<ReturnType<typeof listScopedAddOns>> = [];
+  let assignments: Awaited<ReturnType<typeof listScopedExtraAssignments>> = [];
+  let links: Awaited<ReturnType<typeof listEntityLinks>> = [];
+  try {
+    [extras, assignments, links] = await Promise.all([
+      listScopedAddOns(db, scope),
+      listScopedExtraAssignments(db, scope),
+      listEntityLinks(db, scope.tenantId, "add_on"),
+    ]);
+  } catch (error) {
+    console.warn(
+      "[content-migration] add-on merchandising enrichment unavailable",
+      JSON.stringify({
+        tenantId: scope.tenantId,
+        locationId: scope.locationId ?? null,
+        error: error instanceof Error ? error.message : String(error),
+      }),
+    );
+    return parsed as AddOnCmsItem[];
+  }
+  const extrasById = new Map(extras.map((extra) => [extra.id, extra]));
+  const locationsByExtra = new Map<string, string[]>();
+  for (const assignment of assignments) {
+    const list = locationsByExtra.get(assignment.extraId) ?? [];
+    list.push(assignment.locationId);
+    locationsByExtra.set(assignment.extraId, list);
+  }
+  const extraIdByContentItem = new Map(
+    links
+      .filter((link) => link.extraId)
+      .map((link) => [link.contentItemId, link.extraId!] as const),
+  );
+
+  return items.map((contentItem, index) => {
+    const item = parsed[index] as AddOnCmsItem;
+    const extraId = extraIdByContentItem.get(contentItem.id);
+    const extra = extraId ? extrasById.get(extraId) : undefined;
+    if (!extra) return item;
+    return {
+      ...item,
+      // Authored revision copy wins; canonical values fill gaps.
+      itemName: item.itemName ?? extra.itemName,
+      shortDescription: item.shortDescription ?? extra.shortDescription,
+      longDescription: item.longDescription ?? extra.description,
+      // Structural fields come from the canonical row.
+      mewsProductId: extra.mewsProductId ?? item.mewsProductId,
+      sortOrder: extra.sortOrder,
+      quantityCap: extra.quantityCap,
+      enableQuantity: extra.enableQuantity,
+      locationIds: [...new Set(locationsByExtra.get(extra.id) ?? [])],
+    };
+  });
 }
 
 /** Per-field parity so missing descriptions or images are visible in shadow mode. */

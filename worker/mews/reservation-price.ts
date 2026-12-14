@@ -50,8 +50,10 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
       ? b.currencyCode
       : "EUR";
 
+  // ProductIds is a set: one unit per Mews product. The approved COW-158
+  // quantity contract is request-only, so duplicates are never a quantity.
   const productIds = Array.isArray(b.productIds)
-    ? b.productIds.filter((x): x is string => typeof x === "string")
+    ? [...new Set(b.productIds.filter((x): x is string => typeof x === "string"))]
     : [];
 
   const res = await mewsJson<any>(env, "reservations/price", {

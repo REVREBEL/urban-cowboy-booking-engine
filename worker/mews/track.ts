@@ -55,6 +55,9 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, waitUnti
           name: str(p?.name, 200),
           price: num(p?.price),
           currency: str(p?.currency, 3),
+          // COW-158 request-only quantity for cart analytics
+          // (booking_cart_extras.quantity). Never a Mews booking count.
+          quantity: Math.max(1, Math.min(Math.trunc(num(p?.quantity) ?? 1), 999)),
         }))
       : [],
     totals:

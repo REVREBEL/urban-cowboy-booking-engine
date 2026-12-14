@@ -115,3 +115,19 @@ test("reservation note formatter preserves operational smart-form instructions",
   assert.match(line ?? "", /recipient: Alex/);
   assert.match(line ?? "", /See you by the fire/);
 });
+
+test("requested quantity is an operations note, never a price line", () => {
+  const line = formatAddOnPreferenceNote("Chocolate Truffles", {
+    selectedDate: "Friday, 10/16",
+    requestedUnits: 3,
+  });
+  assert.match(line ?? "", /quantity requested: 3/);
+  assert.match(line ?? "", /billed by the front desk/);
+  assert.doesNotMatch(line ?? "", /\$/);
+
+  // A single unit adds no noise.
+  assert.doesNotMatch(
+    formatAddOnPreferenceNote("Chocolate Truffles", { selectedDate: "Friday, 10/16", requestedUnits: 1 }) ?? "",
+    /quantity requested/,
+  );
+});

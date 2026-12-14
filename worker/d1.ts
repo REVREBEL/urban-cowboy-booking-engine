@@ -13,6 +13,7 @@ import {
   contentProvenanceRowSchema,
   editorialEntityLinkRowSchema,
   eventRowSchema,
+  locationExtraAssignmentRowSchema,
   locationPublicationRowSchema,
   locationRowSchema,
   mewsReferenceSyncRowSchema,
@@ -22,6 +23,7 @@ import {
   roomTypeRowSchema,
   roomGalleryRowSchema,
   roomAmenityAssignmentRowSchema,
+  upgradeRowSchema,
   type AddOnContract,
   type AmenityContract,
   type AmenityEditorialContract,
@@ -32,6 +34,7 @@ import {
   type EditorialStatus,
   type EventContract,
   type LocationContract,
+  type LocationExtraAssignmentContract,
   type LocationPublicationContract,
   type MediaAliasContract,
   type MediaAssetContract,
@@ -42,6 +45,7 @@ import {
   type RoomTypePublicationContract,
   type RoomGalleryRow,
   type RoomAmenityAssignmentRow,
+  type UpgradeContract,
 } from "../src/types/d1-contracts.ts";
 import { EDITOR_KIND_OWNER_COLUMN } from "../src/types/editor-contracts.ts";
 import type { EditorialEntityLinkInput } from "../src/types/editor-contracts.ts";
@@ -346,7 +350,7 @@ const BUILDINGS_SELECT =
 const AMENITIES_SELECT = (scope: TenantScope, editorial = false) =>
   `SELECT id, tenant_id, name, image_name, ${editorial ? "image_path" : `COALESCE(CASE WHEN icon_id IS NOT NULL THEN 'api/icons/' || icon_id || '.svg'${scope.locationId != null ? " || '?location=' || ?2" : ""} END, image_path)`} AS image_path, sort_order, created_at FROM amenities_features`;
 const ADD_ONS_SELECT =
-  "SELECT e.id, e.tenant_id, NULL AS location_id, e.name, e.long_description AS description, e.mews_product_id, e.icon_media_asset_id, e.quantity_cap, e.sort_order, e.status, e.created_at, e.updated_at FROM extras e";
+  "SELECT e.id, e.tenant_id, NULL AS location_id, e.name, e.item_name, e.short_description, e.long_description AS description, e.slug, e.mews_product_id, e.icon_media_asset_id, e.quantity_cap, e.enable_quantity, e.sort_order, e.status, e.created_at, e.updated_at FROM extras e";
 
 /** Tenant-wide or location-scoped reads for the structured editorial tables. */
 export function listScopedRoomTypes(db: D1Database, scope: TenantScope): Promise<RoomTypeContract[]> {
@@ -555,6 +559,45 @@ export function listScopedAddOns(db: D1Database, scope: TenantScope): Promise<Ad
       : `${ADD_ONS_SELECT} WHERE e.tenant_id = ?1 AND e.status = 'published' ORDER BY e.sort_order, e.id`,
     scope.locationId != null ? [scope.tenantId, scope.locationId] : [scope.tenantId],
     addOnRowSchema,
+  );
+}
+
+/**
+ * COW-158 property assignments for extras. An extra with no assignment row is
+ * tenant-wide; an extra with rows is available only at those properties. This
+ * is editorial scoping, never Mews availability.
+ */
+export function listScopedExtraAssignments(
+  db: D1Database,
+  scope: TenantScope,
+): Promise<LocationExtraAssignmentContract[]> {
+  return allScoped(
+    db,
+    scope.locationId != null
+      ? "SELECT tenant_id, location_id, extra_id FROM location_extras WHERE tenant_id = ?1 AND location_id = ?2 ORDER BY location_id, extra_id"
+      : "SELECT tenant_id, location_id, extra_id FROM location_extras WHERE tenant_id = ?1 ORDER BY location_id, extra_id",
+    scope.locationId != null ? [scope.tenantId, scope.locationId] : [scope.tenantId],
+    locationExtraAssignmentRowSchema,
+  );
+}
+
+const UPGRADES_SELECT =
+  "SELECT id, tenant_id, location_id, name, description, priority, audience_rule, room_rule, media_asset_id, status, created_at, updated_at FROM upgrades";
+
+/** COW-158 scoped upgrade merchandising read; Mews owns any live upsell price. */
+export function listScopedUpgrades(db: D1Database, scope: TenantScope): Promise<UpgradeContract[]> {
+  return allScoped(
+    db,
+    scope.locationId != null
+      ? `${UPGRADES_SELECT} WHERE tenant_id = ?1 AND status = 'published'
+         AND (location_id IS NULL OR EXISTS (SELECT 1 FROM locations l WHERE l.id=upgrades.location_id AND l.tenant_id=upgrades.tenant_id))
+         AND (location_id = ?2 OR location_id IS NULL)
+         ORDER BY priority DESC, name, id`
+      : `${UPGRADES_SELECT} WHERE tenant_id = ?1 AND status = 'published'
+         AND (location_id IS NULL OR EXISTS (SELECT 1 FROM locations l WHERE l.id=upgrades.location_id AND l.tenant_id=upgrades.tenant_id))
+         ORDER BY priority DESC, name, id`,
+    scope.locationId != null ? [scope.tenantId, scope.locationId] : [scope.tenantId],
+    upgradeRowSchema,
   );
 }
 
