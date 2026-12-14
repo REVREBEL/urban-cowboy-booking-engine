@@ -1,0 +1,118 @@
+name = "book-staging-urbancowboy"
+main = "worker/index.ts"
+compatibility_date = "2025-05-01"
+workers_dev = true
+
+# Dedicated staging hostname. Wrangler attaches this custom domain when the
+# staging Worker is deployed; production aliases remain on the production Worker.
+[[routes]]
+pattern = "book-staging.urbancowboy.revrebel.io"
+custom_domain = true
+
+# fetch() is global on the Workers runtime — no need for nodejs_compat.
+
+# Static Assets: the built frontend (dist/) is served by the ASSETS binding.
+# not_found_handling = SPA → /confirmation and other client routes return index.html.
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+
+# Staging template. Render with:
+# node scripts/deploy-worker.mjs --config wrangler.staging.toml --render-only
+# A real staging deployment must use a separate .env.staging file.
+# NEVER deploy this template directly or put credentials into [vars].
+[vars]
+MEWS_CLIENT = "__ENV_MEWS_CLIENT__"
+MEWS_BASE_URL = "__ENV_MEWS_BASE_URL__"
+MEWS_APP_BASE_URL = "__ENV_MEWS_APP_BASE_URL__"
+MEWS_HOTEL_ID = "__ENV_MEWS_HOTEL_ID__"
+MEWS_CONFIG_ID = "__ENV_MEWS_CONFIG_ID__"
+MEWS_ADULT_AGE_CATEGORY_ID = "__ENV_MEWS_ADULT_AGE_CATEGORY_ID__"
+MEWS_CHILD_AGE_CATEGORY_ID = "__ENV_MEWS_CHILD_AGE_CATEGORY_ID__"
+WEBFLOW_SITE_ID = "__ENV_WEBFLOW_SITE_ID__"
+WEBFLOW_RATE_CARD_COLLECTION_ID = "__ENV_WEBFLOW_RATE_CARD_COLLECTION_ID__"
+WEBFLOW_CONTENT_SETTINGS_COLLECTION_ID = "__ENV_WEBFLOW_CONTENT_SETTINGS_COLLECTION_ID__"
+WEBFLOW_POLICY_LANGUAGE_ITEM_ID = "__ENV_WEBFLOW_POLICY_LANGUAGE_ITEM_ID__"
+WEBFLOW_ADD_ON_COLLECTION_ID = "__ENV_WEBFLOW_ADD_ON_COLLECTION_ID__"
+WEBFLOW_ROOM_TYPE_COLLECTION_ID = "__ENV_WEBFLOW_ROOM_TYPE_COLLECTION_ID__"
+WEBFLOW_LOCATION_COLLECTION_ID = "__ENV_WEBFLOW_LOCATION_COLLECTION_ID__"
+WEBFLOW_BUILDING_COLLECTION_ID = "__ENV_WEBFLOW_BUILDING_COLLECTION_ID__"
+WEBFLOW_AMENITY_COLLECTION_ID = "__ENV_WEBFLOW_AMENITY_COLLECTION_ID__"
+WEBFLOW_PHOTO_HOTSPOT_COLLECTION_ID = "__ENV_WEBFLOW_PHOTO_HOTSPOT_COLLECTION_ID__"
+WEBFLOW_LOCATION_ITEM_ID = "__ENV_WEBFLOW_LOCATION_ITEM_ID__"
+WEBHOOK_EVENTS = "__ENV_WEBHOOK_EVENTS__"
+
+# Cloudflare Access app that protects the private admin routes. Non-secret
+# identifiers; the JWT itself is verified against the team's Access JWKS.
+CF_ACCESS_TEAM_DOMAIN = "__ENV_CF_ACCESS_TEAM_DOMAIN__"
+CF_ACCESS_AUD = "__ENV_CF_ACCESS_AUD__"
+ADMIN_EMAILS = "__ENV_ADMIN_EMAILS__"
+ADMIN_GROUPS = "__ENV_ADMIN_GROUPS__"
+PORTFOLIO_ADMIN_EMAILS = "__ENV_PORTFOLIO_ADMIN_EMAILS__"
+PORTFOLIO_ADMIN_GROUPS = "__ENV_PORTFOLIO_ADMIN_GROUPS__"
+PROPERTY_GRANTS = "__ENV_PROPERTY_GRANTS__"
+
+# COW-114 local D1 preview gate. Literal on purpose: the deploy script only
+# rewrites templated env placeholders, so a deployed Worker always gets "0".
+# Local .dev.vars overrides this to "1" for the seeded-D1 admin preview.
+LOCAL_DEV_PREVIEW = "0"
+
+# Tenant served by the private analytics/recovery routes. Queries bind this
+# value; a caller's ?tenant= is rejected when it differs.
+TENANT_ID = "__ENV_TENANT_ID__"
+# Per-route CMS migration flags. webflow (default), shadow or d1.
+CONTENT_SOURCE = "__ENV_CONTENT_SOURCE__"
+CONTENT_SOURCE_POLICY_LANGUAGE = "__ENV_CONTENT_SOURCE_POLICY_LANGUAGE__"
+CONTENT_SOURCE_SITE_SETTINGS = "__ENV_CONTENT_SOURCE_SITE_SETTINGS__"
+CONTENT_SOURCE_ADD_ONS = "__ENV_CONTENT_SOURCE_ADD_ONS__"
+CONTENT_SOURCE_ROOM_GALLERIES = "__ENV_CONTENT_SOURCE_ROOM_GALLERIES__"
+# COW-82 guest hotspot cutover: webflow (default) | d1.
+PHOTO_HOTSPOT_SOURCE = "__ENV_PHOTO_HOTSPOT_SOURCE__"
+
+# Secret binding names are declared here; their values are loaded from .env
+# and passed to Wrangler through --secrets-file, never as plaintext vars.
+[secrets]
+required = ["ADMIN_TOKEN"]
+
+# Tracking is intentionally disabled until Urban Cowboy provisions its own endpoint.
+
+
+# Staging intentionally has no scheduled triggers.
+
+# Staging-only calendar snapshot cache. This namespace is isolated from production.
+#
+[[kv_namespaces]]
+binding = "CALENDAR_CACHE"
+id = "c94ac8389aa84282991859c8935e0df8"
+
+# ...
+[observability.logs]
+enabled = true
+head_sampling_rate = 1
+invocation_logs = true
+persist = true
+
+[observability.traces]
+enabled = true
+head_sampling_rate = 1
+persist = true
+
+# ...
+
+# Optional shared cache for slow-changing Webflow editorial content.
+# Staging uses its own KV namespace; production on Webflow Cloud should provision a Key Value Store with this
+# binding name. Leave commented locally until a namespace/store is provisioned.
+#
+# [[kv_namespaces]]
+# binding = "WEBFLOW_CONTENT_CACHE"
+# id = "<webflow-content-cache-namespace-id>"
+
+# D1 database: owns editorial content, settings, publishing revisions, stable
+# media IDs, merchandising, guest recovery state and reporting read models.
+# Provisioned in REVREBEL Cloudflare account. Keep D1 cutover gated until validated.
+[[d1_databases]]
+binding = "DB"
+database_name = "urban-cowboy-content-staging"
+database_id = "201fa7ba-a04e-414d-95f6-67a18a1e599e"
+migrations_dir = "migrations"
