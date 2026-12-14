@@ -56,7 +56,8 @@
     "d1:migrate:plan": "node scripts/migrate-d1.mjs --plan",
     "d1:migrate:record": "node scripts/migrate-d1.mjs --record",
     "d1:migrate:remote": "node scripts/migrate-d1.mjs --remote",
-    "test:prototype": "vitest run --config vitest.prototype.config.ts"
+    "test:prototype": "vitest run --config vitest.prototype.config.ts",
+    "match:audit": "node scripts/audit-match-config.ts"
   },
   "dependencies": {
     "@fontsource/inter": "5.3.0",

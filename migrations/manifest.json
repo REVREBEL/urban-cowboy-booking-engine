@@ -60,6 +60,11 @@
       "id": 12,
       "file": "0012_cow150_instagram_handle_fix.sql",
       "sha256": "d86ed639ab0657e71e9f24efe77ae453e5825665725cbd3c8b26eee7bcd0fb9d"
+    },
+    {
+      "id": 13,
+      "file": "0013_room_match_configuration.sql",
+      "sha256": "813a17f375d26cfacc6742150b38ad4b4f45747a8f298a2f78c697cd52778f68"
     }
   ]
 }

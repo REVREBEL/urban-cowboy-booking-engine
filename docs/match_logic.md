@@ -291,3 +291,26 @@ That is the system I would build.
 [1]: https://www.urbancowboy.com/catskills/lodging/alpine/?utm_source=chatgpt.com "Alpine — Urban Cowboy"
 [2]: https://www.urbancowboy.com/catskills/lodging/walden "Walden — Urban Cowboy"
 [3]: https://www.urbancowboy.com/catskills/lodging/the-lodge/?utm_source=chatgpt.com "The Lodge — Urban Cowboy"
+
+---
+
+# 7. Matching configuration ownership
+
+The recommendation inputs have one owner each:
+
+| Layer | Owner | Table |
+| ----- | ----- | ----- |
+| Hard eligibility (dog, age) | Room Type match profile | `room_match_profiles.dog_policy`, `room_match_profiles.age_policy` |
+| Party preference | Room Type match profile | `room_match_party_scores` |
+| Interest preference | Room Type match profile | `room_match_interest_scores` |
+| Interest vocabulary | Reference lookup | `match_interests` |
+| Feature vocabulary | Reference lookup | `match_feature_definitions` |
+| Amenity-backed signal source | Reference mapping | `match_feature_amenities` |
+
+The feature vocabulary is closed to the ten signals the guest matcher can evaluate. `match_feature_definitions` owns each signal's name and evaluation mode, and `match_feature_amenities` records its amenity sources, but adding a feature requires an application change as well as a schema change.
+
+Hard constraints are eligibility, not ranking: an actual dog request and children on the reservation filter inventory before any score is computed. Party type and interests only reorder what remains. `room_match_features` stores verified feature facts, and `match_feature_amenities` maps amenity-backed signals to canonical `amenities_features` IDs, so the matching features do not become a competing amenity catalog.
+
+`src/lib/roomMatchConfiguration.ts` validates the configuration and `tests/roomMatchConfiguration.test.ts` checks the D1 seeds against the guest registry. Missing profile, party and interest records are reported per Room Type; feature-definition and amenity-mapping gaps are reported per feature.
+
+Audit with `pnpm match:audit --db <sqlite-file>` against a D1 snapshot, or `pnpm match:audit --remote` against the deployed D1 database (reads `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`, and targets the approved database unless `--database-id` is given). Add `--apply-mappings` after a content import to fill amenity mappings that did not exist when the schema migration ran; in remote mode the repair writes to the target D1 database. Remote writes should only run after the matching lookup migration is deployed.
