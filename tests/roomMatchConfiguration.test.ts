@@ -92,11 +92,20 @@ function readConfiguration(db: DatabaseSync): RoomMatchConfiguration {
     profiles: rows(db, "SELECT tenant_id AS tenantId,room_type_id AS roomTypeId,profile_key AS profileKey,dog_policy AS dogPolicy,age_policy AS agePolicy FROM room_match_profiles"),
     partyScores: rows(db, "SELECT tenant_id AS tenantId,room_type_id AS roomTypeId,party_type AS partyType,score FROM room_match_party_scores"),
     interests: rows(db, "SELECT tenant_id AS tenantId,id AS interestId,scoring_basis AS scoringBasis FROM match_interests"),
-    interestScores: rows(db, "SELECT tenant_id AS tenantId,room_type_id AS roomTypeId,interest_id AS interestId,score,priority FROM room_match_interest_scores"),
+    interestScores: rows(db, "SELECT tenant_id AS tenantId,room_type_id AS roomTypeId,interest_id AS interestId,score,priority,match_reason AS matchReason FROM room_match_interest_scores"),
     featureDefinitions: rows(db, "SELECT tenant_id AS tenantId,feature_key AS featureKey,evaluation_mode AS evaluationMode FROM match_feature_definitions"),
     features: rows(db, "SELECT tenant_id AS tenantId,room_type_id AS roomTypeId,feature_key AS featureKey,verified FROM room_match_features"),
     featureAmenities: rows(db, "SELECT tenant_id AS tenantId,feature_key AS featureKey,amenity_id AS amenityId FROM match_feature_amenities"),
     amenityIds: rows(db, "SELECT id FROM amenities_features WHERE tenant_id=?", TENANT).map((row) => row.id),
+    expectedFeatureAmenities: (() => {
+      const amenityByName = new Map(rows(db, "SELECT id,name FROM amenities_features WHERE tenant_id=?", TENANT).map((row) => [row.name, row.id]));
+      return MATCH_FEATURE_DEFINITIONS.flatMap((definition) =>
+        definition.amenityNames.flatMap((name) => {
+          const amenityId = amenityByName.get(name);
+          return amenityId ? [{ tenantId: TENANT, featureKey: definition.key, amenityId }] : [];
+        }),
+      );
+    })(),
   };
 }
 
@@ -239,6 +248,28 @@ test("missing seed records are reported per Room Type and signal", () => {
       features: [...config.features, config.features[0]],
     });
     assert.ok(duplicateFeature.some((issue) => issue.code === "duplicate_feature"));
+
+    // Losing one of several canonical sources is still reported.
+    const livingRoomMapping = config.featureAmenities.find((row) => row.featureKey === "separateLivingRoom")!;
+    const partialMapping = validateRoomMatchConfiguration({
+      ...config,
+      featureAmenities: config.featureAmenities.filter((row) => row !== livingRoomMapping),
+    });
+    assert.ok(partialMapping.some((issue) => issue.code === "missing_feature_amenity" && issue.subject === "separateLivingRoom"));
+
+    // Feature/group interests must not store a competing score.
+    const derivedScore = validateRoomMatchConfiguration({
+      ...config,
+      interestScores: [...config.interestScores, { tenantId: TENANT, roomTypeId: first.roomTypeId, interestId: "spaces-for-connection", score: 5, priority: null, matchReason: null }],
+    });
+    assert.ok(derivedScore.some((issue) => issue.code === "invalid_interest_score" && issue.subject === "spaces-for-connection"));
+
+    // Another tenant's configured interests never make this tenant's profiles look incomplete.
+    const crossTenant = validateRoomMatchConfiguration({
+      ...config,
+      interests: [...config.interests, { tenantId: "other-tenant", interestId: "other-interest", scoringBasis: "configured" }],
+    });
+    assert.equal(crossTenant.some((issue) => issue.code === "missing_interest_score" && issue.subject === "other-interest"), false);
 
     // Feature/group interests never demand a stored score row.
     const withoutComputed = validateRoomMatchConfiguration({

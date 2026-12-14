@@ -74,6 +74,8 @@ export type RoomMatchConfiguration = {
   featureAmenities: readonly MatchConfigFeatureAmenity[];
   /** When provided, amenity mappings must point at these canonical amenity IDs. */
   amenityIds?: readonly string[];
+  /** When provided, every expected feature/source pair must have a mapping. */
+  expectedFeatureAmenities?: readonly { tenantId: string; featureKey: string; amenityId: string }[];
 };
 
 export type RoomMatchConfigurationIssueCode =
@@ -263,6 +265,16 @@ export function validateRoomMatchConfiguration(
     }
     // The table CHECK requires at least one of score, priority or reason.
     const hasValue = row.score != null || row.priority != null || row.matchReason != null;
+    const interest = interestById.get(scopeKey(row.tenantId, row.interestId));
+    if (interest && interest.scoringBasis !== "configured" && hasValue) {
+      issues.push({
+        code: "invalid_interest_score",
+        tenantId: row.tenantId,
+        roomTypeId: row.roomTypeId,
+        subject: row.interestId,
+        message: `Interest "${row.interestId}" is ${interest.scoringBasis}-driven and must not store a score row for ${label}.`,
+      });
+    }
     if (!hasValue ||
         !validScore(row.score) ||
         (row.priority != null && (!Number.isInteger(row.priority) || row.priority < 0))) {
@@ -280,6 +292,7 @@ export function validateRoomMatchConfiguration(
   // setting; only configured interests need a stored score row.
   for (const profile of profileByRoom.values()) {
     for (const interest of configuredInterests) {
+      if (interest.tenantId !== profile.tenantId) continue;
       if (!interestScores.has(`${scopeKey(profile.tenantId, profile.roomTypeId)}\u0000${interest.interestId}`)) {
         issues.push({
           code: "missing_interest_score",
@@ -350,6 +363,20 @@ export function validateRoomMatchConfiguration(
         tenantId: mapping.tenantId,
         subject: mapping.amenityId,
         message: `Feature "${mapping.featureKey}" maps to missing amenity "${mapping.amenityId}".`,
+      });
+    }
+  }
+
+  const mappingKeys = new Set(
+    config.featureAmenities.map((mapping) => `${scopeKey(mapping.tenantId, mapping.featureKey)}\u0000${mapping.amenityId}`),
+  );
+  for (const expected of config.expectedFeatureAmenities ?? []) {
+    if (!mappingKeys.has(`${scopeKey(expected.tenantId, expected.featureKey)}\u0000${expected.amenityId}`)) {
+      issues.push({
+        code: "missing_feature_amenity",
+        tenantId: expected.tenantId,
+        subject: expected.featureKey,
+        message: `Amenity-backed feature "${expected.featureKey}" is missing its mapping to amenity "${expected.amenityId}".`,
       });
     }
   }

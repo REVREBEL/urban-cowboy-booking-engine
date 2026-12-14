@@ -71,59 +71,77 @@ UNION ALL SELECT 'urban-cowboy','separateLivingRoom','Separate living room','ame
 WHERE EXISTS(SELECT 1 FROM tenants WHERE id='urban-cowboy');
 
 -- Amenity-backed signals resolve through the canonical amenity registry.
--- Rows insert only when the registry already contains the source amenity;
--- the configuration audit flags amenity-mode features without a mapping.
+-- Rows insert only when the registry already contains the source amenity and
+-- that tenant has the matching definition; the configuration audit flags
+-- amenity-mode features without a mapping.
 INSERT OR IGNORE INTO match_feature_amenities(tenant_id,feature_key,amenity_id)
 SELECT a.tenant_id,'indoorTub',a.id FROM amenities_features a
-WHERE a.tenant_id='urban-cowboy' AND (a.id='6abc8c9161f3d6555e08dce3' OR lower(trim(a.name))='copper clawfoot soaking tub');
+WHERE (a.id='6abc8c9161f3d6555e08dce3' OR lower(trim(a.name))='copper clawfoot soaking tub')
+ AND EXISTS(SELECT 1 FROM match_feature_definitions d WHERE d.tenant_id=a.tenant_id AND d.feature_key='indoorTub');
 INSERT OR IGNORE INTO match_feature_amenities(tenant_id,feature_key,amenity_id)
 SELECT a.tenant_id,'outdoorSoak',a.id FROM amenities_features a
-WHERE a.tenant_id='urban-cowboy' AND (a.id='6abc8c906f99dc64d9a68e84' OR lower(trim(a.name))='outdoor cedar soaking tub');
+WHERE (a.id='6abc8c906f99dc64d9a68e84' OR lower(trim(a.name))='outdoor cedar soaking tub')
+ AND EXISTS(SELECT 1 FROM match_feature_definitions d WHERE d.tenant_id=a.tenant_id AND d.feature_key='outdoorSoak');
 INSERT OR IGNORE INTO match_feature_amenities(tenant_id,feature_key,amenity_id)
 SELECT a.tenant_id,'privateDeck',a.id FROM amenities_features a
-WHERE a.tenant_id='urban-cowboy' AND (a.id='6abc8c94b92ea32dd650409e' OR lower(trim(a.name))='private outdoor deck & porch');
+WHERE (a.id='6abc8c94b92ea32dd650409e' OR lower(trim(a.name))='private outdoor deck & porch')
+ AND EXISTS(SELECT 1 FROM match_feature_definitions d WHERE d.tenant_id=a.tenant_id AND d.feature_key='privateDeck');
 INSERT OR IGNORE INTO match_feature_amenities(tenant_id,feature_key,amenity_id)
 SELECT a.tenant_id,'privateDeck',a.id FROM amenities_features a
-WHERE a.tenant_id='urban-cowboy' AND (a.id='6acfadbc62dec1d97b6312d8' OR lower(trim(a.name))='walden private balcony');
+WHERE (a.id='6acfadbc62dec1d97b6312d8' OR lower(trim(a.name))='walden private balcony')
+ AND EXISTS(SELECT 1 FROM match_feature_definitions d WHERE d.tenant_id=a.tenant_id AND d.feature_key='privateDeck');
 INSERT OR IGNORE INTO match_feature_amenities(tenant_id,feature_key,amenity_id)
 SELECT a.tenant_id,'scenicView',a.id FROM amenities_features a
-WHERE a.tenant_id='urban-cowboy' AND (a.id='6acfadbc62dec1d97b6312d6' OR lower(trim(a.name))='mountain views');
+WHERE (a.id='6acfadbc62dec1d97b6312d6' OR lower(trim(a.name))='mountain views')
+ AND EXISTS(SELECT 1 FROM match_feature_definitions d WHERE d.tenant_id=a.tenant_id AND d.feature_key='scenicView');
 INSERT OR IGNORE INTO match_feature_amenities(tenant_id,feature_key,amenity_id)
 SELECT a.tenant_id,'heatedFloors',a.id FROM amenities_features a
-WHERE a.tenant_id='urban-cowboy' AND (a.id='6abc8c915b7d7b245be4b109' OR lower(trim(a.name))='radiant heated bathroom floors');
+WHERE (a.id='6abc8c915b7d7b245be4b109' OR lower(trim(a.name))='radiant heated bathroom floors')
+ AND EXISTS(SELECT 1 FROM match_feature_definitions d WHERE d.tenant_id=a.tenant_id AND d.feature_key='heatedFloors');
 INSERT OR IGNORE INTO match_feature_amenities(tenant_id,feature_key,amenity_id)
 SELECT a.tenant_id,'fireplace',a.id FROM amenities_features a
-WHERE a.tenant_id='urban-cowboy' AND (a.id='6abc8c92eb90b8f4d6d909f6' OR lower(trim(a.name))='enameled gas fireplace');
+WHERE (a.id='6abc8c92eb90b8f4d6d909f6' OR lower(trim(a.name))='enameled gas fireplace')
+ AND EXISTS(SELECT 1 FROM match_feature_definitions d WHERE d.tenant_id=a.tenant_id AND d.feature_key='fireplace');
 INSERT OR IGNORE INTO match_feature_amenities(tenant_id,feature_key,amenity_id)
 SELECT a.tenant_id,'fireplace',a.id FROM amenities_features a
-WHERE a.tenant_id='urban-cowboy' AND (a.id='6abc8c93eb90b8f4d6d90a14' OR lower(trim(a.name))='river stone hearth fireplace');
+WHERE (a.id='6abc8c93eb90b8f4d6d90a14' OR lower(trim(a.name))='river stone hearth fireplace')
+ AND EXISTS(SELECT 1 FROM match_feature_definitions d WHERE d.tenant_id=a.tenant_id AND d.feature_key='fireplace');
 INSERT OR IGNORE INTO match_feature_amenities(tenant_id,feature_key,amenity_id)
 SELECT a.tenant_id,'fireplace',a.id FROM amenities_features a
-WHERE a.tenant_id='urban-cowboy' AND (a.id='6abc8c9236cbcba74b8e290c' OR lower(trim(a.name))='cast iron wood stove');
+WHERE (a.id='6abc8c9236cbcba74b8e290c' OR lower(trim(a.name))='cast iron wood stove')
+ AND EXISTS(SELECT 1 FROM match_feature_definitions d WHERE d.tenant_id=a.tenant_id AND d.feature_key='fireplace');
 INSERT OR IGNORE INTO match_feature_amenities(tenant_id,feature_key,amenity_id)
 SELECT a.tenant_id,'fullKitchen',a.id FROM amenities_features a
-WHERE a.tenant_id='urban-cowboy' AND (a.id='6abc8c937ea0623643df2f2f' OR lower(trim(a.name))='full kitchen & dining area');
+WHERE (a.id='6abc8c937ea0623643df2f2f' OR lower(trim(a.name))='full kitchen & dining area')
+ AND EXISTS(SELECT 1 FROM match_feature_definitions d WHERE d.tenant_id=a.tenant_id AND d.feature_key='fullKitchen');
 INSERT OR IGNORE INTO match_feature_amenities(tenant_id,feature_key,amenity_id)
 SELECT a.tenant_id,'fullKitchen',a.id FROM amenities_features a
-WHERE a.tenant_id='urban-cowboy' AND (a.id='6acfadbc62dec1d97b6312b6' OR lower(trim(a.name))='chalet full kitchen');
+WHERE (a.id='6acfadbc62dec1d97b6312b6' OR lower(trim(a.name))='chalet full kitchen')
+ AND EXISTS(SELECT 1 FROM match_feature_definitions d WHERE d.tenant_id=a.tenant_id AND d.feature_key='fullKitchen');
 INSERT OR IGNORE INTO match_feature_amenities(tenant_id,feature_key,amenity_id)
 SELECT a.tenant_id,'fullKitchen',a.id FROM amenities_features a
-WHERE a.tenant_id='urban-cowboy' AND (a.id='6acfadbc62dec1d97b6312bc' OR lower(trim(a.name))='chalet kitchen with breakfast bar');
+WHERE (a.id='6acfadbc62dec1d97b6312bc' OR lower(trim(a.name))='chalet kitchen with breakfast bar')
+ AND EXISTS(SELECT 1 FROM match_feature_definitions d WHERE d.tenant_id=a.tenant_id AND d.feature_key='fullKitchen');
 INSERT OR IGNORE INTO match_feature_amenities(tenant_id,feature_key,amenity_id)
 SELECT a.tenant_id,'separateLivingRoom',a.id FROM amenities_features a
-WHERE a.tenant_id='urban-cowboy' AND (a.id='6acfadbc62dec1d97b6312ce' OR lower(trim(a.name))='separate living room');
+WHERE (a.id='6acfadbc62dec1d97b6312ce' OR lower(trim(a.name))='separate living room')
+ AND EXISTS(SELECT 1 FROM match_feature_definitions d WHERE d.tenant_id=a.tenant_id AND d.feature_key='separateLivingRoom');
 INSERT OR IGNORE INTO match_feature_amenities(tenant_id,feature_key,amenity_id)
 SELECT a.tenant_id,'separateLivingRoom',a.id FROM amenities_features a
-WHERE a.tenant_id='urban-cowboy' AND (a.id='6acfadbc62dec1d97b6312b8' OR lower(trim(a.name))='chalet living room');
+WHERE (a.id='6acfadbc62dec1d97b6312b8' OR lower(trim(a.name))='chalet living room')
+ AND EXISTS(SELECT 1 FROM match_feature_definitions d WHERE d.tenant_id=a.tenant_id AND d.feature_key='separateLivingRoom');
 INSERT OR IGNORE INTO match_feature_amenities(tenant_id,feature_key,amenity_id)
 SELECT a.tenant_id,'separateLivingRoom',a.id FROM amenities_features a
-WHERE a.tenant_id='urban-cowboy' AND (a.id='6acfaa2ef94e6428a3ad2661' OR lower(trim(a.name))='lodge penthouse living room');
+WHERE (a.id='6acfaa2ef94e6428a3ad2661' OR lower(trim(a.name))='lodge penthouse living room')
+ AND EXISTS(SELECT 1 FROM match_feature_definitions d WHERE d.tenant_id=a.tenant_id AND d.feature_key='separateLivingRoom');
 INSERT OR IGNORE INTO match_feature_amenities(tenant_id,feature_key,amenity_id)
 SELECT a.tenant_id,'separateLivingRoom',a.id FROM amenities_features a
-WHERE a.tenant_id='urban-cowboy' AND (a.id='6acfadbc62dec1d97b6312d2' OR lower(trim(a.name))='slide mountain downstairs living room');
+WHERE (a.id='6acfadbc62dec1d97b6312d2' OR lower(trim(a.name))='slide mountain downstairs living room')
+ AND EXISTS(SELECT 1 FROM match_feature_definitions d WHERE d.tenant_id=a.tenant_id AND d.feature_key='separateLivingRoom');
 INSERT OR IGNORE INTO match_feature_amenities(tenant_id,feature_key,amenity_id)
 SELECT a.tenant_id,'separateLivingRoom',a.id FROM amenities_features a
-WHERE a.tenant_id='urban-cowboy' AND (a.id='6acfadbc62dec1d97b6312d4' OR lower(trim(a.name))='slide mountain haus upstairs living room');
+WHERE (a.id='6acfadbc62dec1d97b6312d4' OR lower(trim(a.name))='slide mountain haus upstairs living room')
+ AND EXISTS(SELECT 1 FROM match_feature_definitions d WHERE d.tenant_id=a.tenant_id AND d.feature_key='separateLivingRoom');
 
 -- The lookup table, not a closed CHECK list, owns the feature vocabulary.
 CREATE TABLE room_match_features_next (
