@@ -1,10 +1,13 @@
 import type {
   BuildingCms,
+  BuildingCmsGroups,
   BuildingCmsMap,
   BuildingPolicyCms,
 } from "../../src/types/building-cms.ts";
 import type { RoomTypeGroupKey } from "../../src/types/accommodations.ts";
 import { json, type Env } from "../mews/_lib.ts";
+import { routeContentSource } from "../content-source.ts";
+import { z } from "zod";
 
 interface WebflowCollectionItem {
   id?: unknown;
@@ -20,6 +23,32 @@ interface WebflowItemsResponse {
 interface CachedBuildingPayload {
   fetchedAt: number;
   buildings: BuildingCmsMap;
+  buildingGroups: BuildingCmsGroups;
+}
+
+/** Group the full set of published buildings by guest-facing group key.
+ * `buildingGroups` preserves every D02 association; `buildings` keeps the
+ * legacy single-building-per-group shape (first by caller order, typically
+ * sort_order) for existing consumers. No association is silently dropped. */
+function groupBuildings(all: readonly BuildingCms[]): {
+  buildings: BuildingCmsMap;
+  buildingGroups: BuildingCmsGroups;
+} {
+  const buildingGroups: BuildingCmsGroups = {};
+  for (const building of all) {
+    const list = buildingGroups[building.groupKey] ?? [];
+    list.push(building);
+    buildingGroups[building.groupKey] = list;
+  }
+  const buildings: BuildingCmsMap = {};
+  for (const [groupKey, list] of Object.entries(buildingGroups) as [RoomTypeGroupKey, BuildingCms[]][]) {
+    if (!list.length) continue;
+    if (list.length > 1) {
+      console.warn(`[buildings] group ${groupKey} has ${list.length} buildings; legacy selector keeps ${list[0].id}, all are in buildingGroups`);
+    }
+    buildings[groupKey] = list[0];
+  }
+  return { buildings, buildingGroups };
 }
 
 const WEBFLOW_CONTENT_API = "https://api-cdn.webflow.com/v2";
@@ -45,8 +74,7 @@ const GROUP_BY_SLUG: Readonly<Record<string, RoomTypeGroupKey>> = {
 const text = (value: unknown): string =>
   typeof value === "string" ? value.trim() : "";
 
-const referenceIds = (value: unknown): string[] =>
-  Array.isArray(value) ? value.map(text).filter(Boolean) : [];
+const referenceIds = (value: unknown): string[] => (Array.isArray(value) ? value.map(text).filter(Boolean) : []);
 
 async function webflowGet<T>(env: Env, path: string): Promise<T> {
   const controller = new AbortController();
@@ -88,10 +116,10 @@ export function normalizeBuildingItem(
 ): BuildingCms | null {
   if (item.isArchived === true || item.isDraft === true) return null;
 
-  const id = text(item.id);
   const fields = item.fieldData ?? {};
-  const name = text(fields.name);
+  const id = text(item.id);
   const slug = text(fields.slug);
+  const name = text(fields.name);
   const groupKey = GROUP_BY_SLUG[slug];
   if (!id || !name || !slug || !groupKey) return null;
 
@@ -120,14 +148,21 @@ export function normalizeBuildings(
   buildingItems: readonly WebflowCollectionItem[],
   policyItems: readonly WebflowCollectionItem[],
 ): BuildingCmsMap {
+  return normalizeBuildingsWithGroups(buildingItems, policyItems).buildings;
+}
+
+export function normalizeBuildingsWithGroups(
+  buildingItems: readonly WebflowCollectionItem[],
+  policyItems: readonly WebflowCollectionItem[],
+): { buildings: BuildingCmsMap; buildingGroups: BuildingCmsGroups } {
   const policiesById = normalizePolicyItems(policyItems);
-  const buildings: BuildingCmsMap = {};
+  const all: BuildingCms[] = [];
 
   for (const item of buildingItems) {
     const building = normalizeBuildingItem(item, policiesById);
-    if (building) buildings[building.groupKey] = building;
+    if (building) all.push(building);
   }
-  return buildings;
+  return groupBuildings(all);
 }
 
 async function fetchPublishedBuildings(
@@ -146,12 +181,14 @@ async function fetchPublishedBuildings(
     ),
   ]);
 
+  const grouped = normalizeBuildingsWithGroups(
+    buildingResponse.items ?? [],
+    policyResponse.items ?? [],
+  );
   return {
     fetchedAt: Date.now(),
-    buildings: normalizeBuildings(
-      buildingResponse.items ?? [],
-      policyResponse.items ?? [],
-    ),
+    buildings: grouped.buildings,
+    buildingGroups: grouped.buildingGroups,
   };
 }
 
@@ -207,12 +244,191 @@ function response(payload: CachedBuildingPayload, stale: boolean): Response {
   return json(
     {
       buildings: payload.buildings,
+      buildingGroups: payload.buildingGroups ?? {},
       generatedAt: new Date(payload.fetchedAt).toISOString(),
       stale,
     },
     200,
     "public, max-age=300",
   );
+}
+
+/** COW-150: D1 adapter for /api/content/buildings behind CONTENT_SOURCE_BUILDINGS=d1.
+ * Published-only (`buildings.status='published'`). The guest-facing group key is
+ * resolved junction-first from `room_type_group_buildings.group_id` (the
+ * `room_type_groups.id` value, validated against the known group keys), falling
+ * back to the legacy slug map with a warning — never silently dropped without a
+ * log. `policy[]` resolves through room types in the building
+ * (`room_types.building_id` → `room_type_policies` → `policies`); building-level
+ * policy assignments are never read or written (BUILD-01, exception E-B3).
+ * On any error — or when D1 has no published buildings yet — falls back to Webflow.
+ */
+
+const GROUP_KEYS = new Set<string>(Object.values(GROUP_BY_SLUG));
+
+const publishedBuildingRowSchema = z.object({
+  id: z.string().min(1),
+  slug: z.string().nullable(),
+  name: z.string(),
+  subheadline: z.string().nullable(),
+  short_description: z.string().nullable(),
+  long_description: z.string().nullable(),
+  feature_benefits: z.string().nullable(),
+});
+
+const buildingGroupRowSchema = z.object({
+  building_id: z.string().min(1),
+  group_id: z.string().min(1),
+});
+
+const buildingPolicyRowSchema = z.object({
+  building_id: z.string().min(1),
+  policy_id: z.string().min(1),
+  name: z.string().min(1),
+  slug_name: z.string().nullable(),
+});
+
+async function buildingsD1Handler({
+  env,
+}: {
+  env: Env;
+}): Promise<Response | null> {
+  if (!env.DB) {
+    console.warn("[buildings D1] DB binding missing");
+    return null;
+  }
+  try {
+    const tenantId = env.TENANT_ID?.trim() || "urban-cowboy";
+    const db = env.DB;
+
+    const buildingsResult = await db.prepare(
+      `SELECT id, slug, name, subheadline, short_description, long_description, feature_benefits
+         FROM buildings
+        WHERE tenant_id = ?1 AND status = 'published'
+        ORDER BY sort_order, name, id`,
+    ).bind(tenantId).all();
+    const publishedBuildings = (buildingsResult.results ?? []).flatMap((row) => {
+      const parsed = publishedBuildingRowSchema.safeParse(row);
+      if (!parsed.success) {
+        console.warn("[buildings D1] skipping malformed building row");
+        return [];
+      }
+      return [parsed.data];
+    });
+    if (publishedBuildings.length === 0) {
+      console.warn("[buildings D1] no published buildings in D1; falling back to Webflow");
+      return null;
+    }
+
+    const junctionResult = await db.prepare(
+      `SELECT building_id, group_id
+         FROM room_type_group_buildings
+        WHERE tenant_id = ?1
+        ORDER BY building_id, group_id`,
+    ).bind(tenantId).all();
+    // A building may be linked to several groups (D02 multiplicity): keep the
+    // full set per building instead of collapsing to one group key.
+    const groupKeysByBuilding = new Map<string, Set<RoomTypeGroupKey>>();
+    for (const row of junctionResult.results ?? []) {
+      const parsed = buildingGroupRowSchema.safeParse(row);
+      if (!parsed.success) continue;
+      if (GROUP_KEYS.has(parsed.data.group_id)) {
+        const keys = groupKeysByBuilding.get(parsed.data.building_id) ?? new Set<RoomTypeGroupKey>();
+        keys.add(parsed.data.group_id as RoomTypeGroupKey);
+        groupKeysByBuilding.set(parsed.data.building_id, keys);
+      } else {
+        console.warn(`[buildings D1] unknown group id "${parsed.data.group_id}" for building ${parsed.data.building_id}`);
+      }
+    }
+
+    const policiesResult = await db.prepare(
+      `SELECT rt.building_id AS building_id, p.id AS policy_id, p.name, p.slug_name
+         FROM room_types rt
+         JOIN room_type_publications rpub
+           ON rpub.tenant_id = rt.tenant_id AND rpub.room_type_id = rt.id
+          AND rpub.status = 'published'
+         JOIN room_type_policies rtp
+           ON rtp.tenant_id = rt.tenant_id AND rtp.room_type_id = rt.id
+         JOIN policies p
+           ON p.tenant_id = rtp.tenant_id AND p.id = rtp.policy_id
+        WHERE rt.tenant_id = ?1 AND rt.building_id IS NOT NULL AND p.active = 1
+        ORDER BY rt.building_id, rtp.display_order, p.name, p.id`,
+    ).bind(tenantId).all();
+    const policiesByBuilding = new Map<string, BuildingPolicyCms[]>();
+    for (const row of policiesResult.results ?? []) {
+      const parsed = buildingPolicyRowSchema.safeParse(row);
+      if (!parsed.success) continue;
+      const list = policiesByBuilding.get(parsed.data.building_id) ?? [];
+      if (!list.some((policy) => policy.id === parsed.data.policy_id)) {
+        list.push({
+          id: parsed.data.policy_id,
+          name: parsed.data.name,
+          slug: parsed.data.slug_name || null,
+        });
+        policiesByBuilding.set(parsed.data.building_id, list);
+      }
+    }
+
+    const allBuildings: BuildingCms[] = [];
+    for (const building of publishedBuildings) {
+      const slug = text(building.slug);
+      const name = text(building.name);
+      let groupKeys = groupKeysByBuilding.get(building.id);
+      if ((!groupKeys || groupKeys.size === 0) && slug) {
+        const slugKey = GROUP_BY_SLUG[slug];
+        if (slugKey) {
+          console.warn(`[buildings D1] building ${building.id} resolved via slug fallback (no valid junction row)`);
+          groupKeys = new Set([slugKey]);
+        }
+      }
+      if (!name || !slug || !groupKeys || groupKeys.size === 0) {
+        console.warn(`[buildings D1] skipping building ${building.id}: missing name=${!name} slug=${!slug} groupKey=${!groupKeys || groupKeys.size === 0}`);
+        continue;
+      }
+
+      const featureBenefits = text(building.feature_benefits);
+      const longDescription = text(building.long_description);
+      const fallbackDescription = featureBenefits && longDescription.endsWith(featureBenefits)
+        ? longDescription.slice(0, -featureBenefits.length).trim()
+        : longDescription;
+
+      // A building linked to several groups is emitted under every group key.
+      // Grouping below preserves all D02 associations; the legacy `buildings`
+      // map keeps the first by sort_order for existing consumers.
+      for (const groupKey of [...groupKeys].sort()) {
+        allBuildings.push({
+          id: building.id,
+          groupKey,
+          name,
+          slug,
+          subheading: text(building.subheadline) || null,
+          shortDescription: text(building.short_description) || fallbackDescription || null,
+          featureBenefits: featureBenefits || null,
+          policy: policiesByBuilding.get(building.id) ?? [],
+        });
+      }
+    }
+
+    const { buildings, buildingGroups } = groupBuildings(allBuildings);
+    if (Object.keys(buildings).length === 0) {
+      console.warn("[buildings D1] no published buildings resolved to a group key; falling back to Webflow");
+      return null;
+    }
+
+    return json(
+      {
+        buildings,
+        buildingGroups,
+        generatedAt: new Date().toISOString(),
+        stale: false,
+      },
+      200,
+      "public, max-age=300",
+    );
+  } catch (error) {
+    console.warn("[buildings D1 read failed]", error instanceof Error ? error.message : "unknown");
+    return null; // fall through to Webflow handler
+  }
 }
 
 export async function onRequestGet({
@@ -225,12 +441,22 @@ export async function onRequestGet({
   const buildingCollectionId = env.WEBFLOW_BUILDING_COLLECTION_ID;
   const amenityCollectionId = env.WEBFLOW_AMENITY_COLLECTION_ID;
 
+  // D1 mode is attempted before the Webflow credential guard so a valid D1
+  // database serves published buildings even when Webflow credentials are
+  // absent; credentials are required only for the Webflow fallback path.
+  const source = routeContentSource(env, "buildings");
+  if (source === "d1") {
+    const d1Result = await buildingsD1Handler({ env });
+    if (d1Result) return d1Result;
+  }
+
   if (!env.WEBFLOW_CMS_API_TOKEN || !buildingCollectionId || !amenityCollectionId) {
-    return json({ buildings: {}, generatedAt: null, stale: false }, 200, "no-store");
+    return json({ buildings: {}, buildingGroups: {}, generatedAt: null, stale: false }, 200, "no-store");
   }
 
   const key = cacheKey(buildingCollectionId, amenityCollectionId);
   const cached = await readCache(env, key);
+
   if (cached) {
     const stale = cached.fetchedAt + CACHE_FRESH_MS <= Date.now();
     if (stale && waitUntil) {
@@ -245,7 +471,8 @@ export async function onRequestGet({
     return response(await refresh(env, buildingCollectionId, amenityCollectionId, key), false);
   } catch (error) {
     console.warn("[webflow buildings] content fetch failed", error instanceof Error ? error.message : "unknown");
+
     if (cached) return response(cached, true);
-    return json({ buildings: {}, generatedAt: null, stale: false }, 200, "no-store");
+    return json({ buildings: {}, buildingGroups: {}, generatedAt: null, stale: false }, 200, "no-store");
   }
 }

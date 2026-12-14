@@ -1,6 +1,7 @@
 // COW-154: room matching configuration, reference lookups and seed completeness.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
 import { DatabaseSync } from "node:sqlite";
 import { auditRoomMatchConfiguration } from "../scripts/audit-match-config.ts";
@@ -29,7 +30,11 @@ function rows(db: DatabaseSync, sql: string, ...params: any[]): Row[] {
 
 function apply(db: DatabaseSync, from: number, to: number) {
   for (const migration of manifest.migrations.filter((entry) => entry.id >= from && entry.id <= to)) {
-    db.exec(read(`migrations/${migration.file}`));
+    try {
+      db.exec(read(`migrations/${migration.file}`));
+    } catch (error) {
+      throw new Error(`${migration.file} failed: ${error instanceof Error ? error.message : String(error)}`);
+    }
   }
 }
 
@@ -83,7 +88,7 @@ function buildDatabase(): Fixture {
     }
   }
 
-  apply(db, 7, 11);
+  apply(db, 7, manifest.migrations.length);
   return { db, amenityIdByName };
 }
 
@@ -390,7 +395,8 @@ test("every mapped amenity ID and name exists in the source amenity seed", () =>
   )) {
     source.set(match[1], match[2]);
   }
-  const pairs = [...read("migrations/0011_room_match_configuration.sql").matchAll(
+  const migration = manifest.migrations.find((entry) => entry.file.endsWith("room_match_configuration.sql"))!;
+  const pairs = [...read(`migrations/${migration.file}`).matchAll(
     /a\.id='([^']+)' OR lower\(trim\(a\.name\)\)='([^']+)'/g,
   )];
   assert.ok(pairs.length > 0);
@@ -450,4 +456,15 @@ test("the database rejects score rows for computed interests", () => {
   } finally {
     db.close();
   }
+});
+
+test("audit command separates database errors from configuration findings", () => {
+  const missing = "/var/folders/k5/9wscg16x0f7dp7bfc047bgb40000gn/T/opencode/does-not-exist-cow154.sqlite";
+  const result = spawnSync(process.execPath, ["scripts/audit-match-config.ts", "--db", missing, "--apply-mappings"], {
+    cwd: new URL("../", import.meta.url),
+    encoding: "utf8",
+  });
+  assert.equal(result.status, 2, result.stderr);
+  assert.match(result.stderr, /Database not found/);
+  assert.equal(existsSync(missing), false, "a typo'd path must not create an empty database");
 });

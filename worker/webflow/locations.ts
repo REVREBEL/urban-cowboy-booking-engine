@@ -5,8 +5,9 @@ import type {
 } from "../../src/types/location-cms.ts";
 import { json, propertiesForEnv, type Env } from "../mews/_lib.ts";
 import {
-  SITE_SETTINGS_SLUG, parseSiteSettings, siteSettingsFromWebflow, type SiteSettings,
+  DEFAULT_SITE_SETTINGS, SITE_SETTINGS_SLUG, parseSiteSettings, siteSettingsFromWebflow, type SiteSettings,
 } from "../../src/types/site-settings.ts";
+import { z } from "zod";
 import { listScopedContentItems, publishedRevisionPayload } from "../d1.ts";
 import { routeContentSource } from "../content-source.ts";
 
@@ -274,6 +275,17 @@ async function fetchPublishedLocations(
   };
 }
 
+async function refreshLocations(
+  env: Env,
+  collectionId: string,
+  bindings: readonly { key: string; locationCmsItemId: string | null }[],
+  key: string,
+): Promise<CachedLocationPayload> {
+  const payload = await fetchPublishedLocations(env, collectionId, bindings);
+  await writeCachedLocations(env, key, payload);
+  return payload;
+}
+
 async function readCachedLocations(
   env: Env,
   key: string,
@@ -326,17 +338,6 @@ async function writeCachedLocations(
   }
 }
 
-async function refreshLocations(
-  env: Env,
-  collectionId: string,
-  bindings: readonly { key: string; locationCmsItemId: string | null }[],
-  key: string,
-): Promise<CachedLocationPayload> {
-  const payload = await fetchPublishedLocations(env, collectionId, bindings);
-  await writeCachedLocations(env, key, payload);
-  return payload;
-}
-
 function response(payload: CachedLocationPayload, stale: boolean): Response {
   return json(
     {
@@ -347,6 +348,244 @@ function response(payload: CachedLocationPayload, stale: boolean): Response {
     200,
     "public, max-age=60",
   );
+}
+
+/** COW-150: D1 adapter for /api/content/locations behind CONTENT_SOURCE_LOCATIONS=d1.
+ * Published-only: `locations` joined to `location_publications(status='published')`.
+ * Settings come from each property's published `site_settings` revision
+ * (guest-safe defaults when absent/incomplete, mirroring the Webflow normalizer).
+ * Feature copy comes from published `location_feature` items; feature icons from
+ * ordered `icon` media placements with URLs preserved verbatim from the current
+ * media version. The Webflow guest contract has no hero field, so hero placements
+ * are not exposed here (parity with `normalizeLocationItem`). On any error — or
+ * when D1 has no published locations yet — falls back to the Webflow path.
+ */
+
+const publishedLocationRowSchema = z.object({
+  id: z.string().min(1),
+  slug: z.string().min(1),
+  name: z.string(),
+  full_name: z.string().nullable(),
+  city: z.string().nullable(),
+  state: z.string().nullable(),
+  privacy_policy: z.string().nullable(),
+  terms_conditions: z.string().nullable(),
+  accessibility: z.string().nullable(),
+});
+
+const iconPlacementRowSchema = z.object({
+  target_id: z.string().min(1),
+  source_url: z.string().nullable(),
+});
+
+async function locationsD1Handler({
+  env,
+}: {
+  env: Env;
+}): Promise<Response | null> {
+  if (!env.DB) {
+    console.warn("[locations D1] DB binding missing");
+    return null;
+  }
+  try {
+    const tenantId = env.TENANT_ID?.trim() || "urban-cowboy";
+    const db = env.DB;
+
+    const locResult = await db.prepare(
+      `SELECT l.id, l.slug, l.name, l.full_name, l.city, l.state,
+              l.privacy_policy, l.terms_conditions, l.accessibility
+         FROM locations l
+         JOIN location_publications lp
+           ON lp.tenant_id = l.tenant_id AND lp.location_id = l.id
+        WHERE l.tenant_id = ?1 AND lp.status = 'published'
+        ORDER BY l.slug, l.id`,
+    ).bind(tenantId).all();
+    const publishedLocations = (locResult.results ?? []).flatMap((row) => {
+      const parsed = publishedLocationRowSchema.safeParse(row);
+      if (!parsed.success) {
+        console.warn("[locations D1] skipping malformed location row");
+        return [];
+      }
+      return [parsed.data];
+    });
+    if (publishedLocations.length === 0) {
+      console.warn("[locations D1] no published locations in D1; falling back to Webflow");
+      return null;
+    }
+
+    // Feature-icon placements (ordered); source URLs preserved verbatim.
+    const placementsResult = await db.prepare(
+      `SELECT p.target_id,
+              COALESCE(v.squarespace_url, a.squarespace_url) AS source_url
+         FROM media_placements p
+         JOIN media_assets a
+           ON a.id = p.media_asset_id AND a.tenant_id = p.tenant_id AND a.kind = 'image'
+         LEFT JOIN media_assets_metadata md
+           ON md.media_asset_id = a.id AND md.tenant_id = a.tenant_id
+         LEFT JOIN media_versions v ON v.id = md.current_version_id
+        WHERE p.tenant_id = ?1 AND p.target_table = 'locations' AND p.placement_type = 'icon'
+        ORDER BY p.target_id, p.display_order`,
+    ).bind(tenantId).all();
+    const iconsByLocation = new Map<string, (string | null)[]>();
+    for (const row of placementsResult.results ?? []) {
+      const parsed = iconPlacementRowSchema.safeParse(row);
+      if (!parsed.success) continue;
+      const list = iconsByLocation.get(parsed.data.target_id) ?? [];
+      list.push(safeUrl(parsed.data.source_url));
+      iconsByLocation.set(parsed.data.target_id, list);
+    }
+
+    const bindings = propertiesForEnv(env);
+    const locationsMap: BookingLocationCmsMap = {};
+
+    for (const loc of publishedLocations) {
+      const fullLocationName = text(loc.full_name) || text(loc.name);
+      if (!fullLocationName) continue;
+
+      // Parity with the Webflow path (normalizeConfiguredLocations): only
+      // property-bound locations are emitted, keyed by the binding key.
+      // An unbound published location under its raw slug could collide with
+      // a binding key and silently overwrite that property's entry.
+      const binding = bindings.find((candidate) => candidate.locationCmsItemId === loc.id);
+      if (!binding) {
+        console.warn(`[locations D1] skipping published location ${loc.id} with no property binding`);
+        continue;
+      }
+
+      const scope = { tenantId, locationId: loc.id };
+
+      let settings: SiteSettings = DEFAULT_SITE_SETTINGS;
+      let settingsItemId: string | null = null;
+      try {
+        const settingItems = await listScopedContentItems(db, scope, "site_settings");
+        const settingItem = settingItems.find((candidate) => candidate.slug === SITE_SETTINGS_SLUG);
+        if (settingItem) {
+          settingsItemId = settingItem.id;
+          const payload = await publishedRevisionPayload(db, scope, settingItem.id);
+          const parsed = payload ? parseSiteSettings(JSON.parse(payload)) : null;
+          if (parsed) settings = parsed;
+        }
+      } catch {
+        // Guest-safe defaults stand; settings failures never block locations.
+      }
+
+      const featuresByPosition = new Map<number, BookingLocationFeatureCms>();
+      try {
+        // COPY-03: feature items are not selected by kind alone. The property's
+        // site_settings item owns a content_sections row via settings_content_id,
+        // and only items explicitly linked through content_section_items belong
+        // to that section. Unlinked location_feature items must stay hidden.
+        const linkedIds = new Set<string>();
+        if (settingsItemId) {
+          const linkedResult = await db.prepare(
+            `SELECT csi.content_item_id
+               FROM content_sections cs
+               JOIN content_section_items csi
+                 ON csi.tenant_id = cs.tenant_id
+                AND csi.location_id = cs.location_id
+                AND csi.section_id = cs.id
+              WHERE cs.tenant_id = ?1 AND cs.location_id = ?2
+                AND cs.settings_content_id = ?3
+                AND cs.settings_kind = 'site_settings'`,
+          ).bind(tenantId, loc.id, settingsItemId).all();
+          for (const row of linkedResult.results ?? []) {
+            const id = (row as { content_item_id?: unknown }).content_item_id;
+            if (typeof id === "string" && id) linkedIds.add(id);
+          }
+        }
+        const featureItems = await listScopedContentItems(db, scope, "location_feature");
+        const publishedFeatures = featureItems
+          .filter((item) => item.status === "published" && linkedIds.has(item.id))
+          .sort((a, b) => a.slug.localeCompare(b.slug));
+        for (const item of publishedFeatures) {
+          // Parse per item: one malformed revision must not abort feature
+          // loading for the rest of the location.
+          try {
+            const payload = await publishedRevisionPayload(db, scope, item.id);
+            if (!payload) continue;
+            const data = JSON.parse(payload) as Record<string, unknown> | null;
+            if (!data || typeof data !== "object") continue;
+            const slugPosition = Number(item.slug.replace("feature-", ""));
+            const declared = typeof data.displayOrder === "number" && Number.isInteger(data.displayOrder)
+              ? data.displayOrder
+              : null;
+            const position = declared !== null
+              ? declared
+              : Number.isInteger(slugPosition) && slugPosition >= 1 && slugPosition <= 3
+                ? slugPosition
+                : featuresByPosition.size + 1;
+            if (position < 1 || position > 3 || featuresByPosition.has(position)) continue;
+            featuresByPosition.set(position, {
+              iconUrl: null,
+              headline: text(data.headline),
+              paragraph: text(data.paragraph),
+            });
+          } catch (featureError) {
+            console.warn(
+              "[locations D1] skipping malformed location_feature revision",
+              featureError instanceof Error ? featureError.message : "unknown",
+            );
+            continue;
+          }
+        }
+      } catch {
+        // Feature copy is additive; icon-only slots below still apply.
+      }
+
+      const iconUrls = iconsByLocation.get(loc.id) ?? [];
+      for (let index = 0; index < Math.min(3, iconUrls.length); index += 1) {
+        const position = index + 1;
+        const existing = featuresByPosition.get(position);
+        if (existing) {
+          existing.iconUrl = iconUrls[index];
+        } else if (iconUrls[index]) {
+          // Icon-only slot: parity with the Webflow featureStory (an icon alone
+          // yields a feature entry with empty copy fields).
+          featuresByPosition.set(position, { iconUrl: iconUrls[index], headline: "", paragraph: "" });
+        }
+      }
+
+      const features = [...featuresByPosition.entries()]
+        .sort(([a], [b]) => a - b)
+        .map(([, feature]) => feature);
+
+      const cms: BookingLocationCms = {
+        id: loc.id,
+        fullLocationName,
+        productionLayout: settings.productionLayout,
+        demoLayout: settings.demoLayout,
+        enableDemoEngine: settings.enableDemoEngine,
+        enableEventDatesQuickSelection: settings.enableEventDatesQuickSelection,
+        featureSectionEnabled: settings.enableFeatureSection,
+        features,
+        city: text(loc.city) || null,
+        state: text(loc.state) || null,
+        privacyPolicyUrl: safeUrl(loc.privacy_policy),
+        termsConditionsUrl: safeUrl(loc.terms_conditions),
+        accessibilityUrl: safeUrl(loc.accessibility),
+      };
+
+      locationsMap[binding.key] = cms;
+    }
+
+    if (Object.keys(locationsMap).length === 0) {
+      console.warn("[locations D1] no published locations resolved to a property binding; falling back to Webflow");
+      return null;
+    }
+
+    return json(
+      {
+        locations: locationsMap,
+        generatedAt: new Date().toISOString(),
+        stale: false,
+      },
+      200,
+      "public, max-age=60",
+    );
+  } catch (error) {
+    console.warn("[locations D1 read failed]", error instanceof Error ? error.message : "unknown");
+    return null; // fall through to Webflow handler
+  }
 }
 
 export async function onRequestGet({
@@ -361,6 +600,15 @@ export async function onRequestGet({
     key: property.key,
     locationCmsItemId: property.locationCmsItemId,
   }));
+
+  // D1 mode is attempted before the Webflow credential guard so a valid D1
+  // database serves published locations even when Webflow credentials are
+  // absent; credentials are required only for the Webflow fallback path.
+  const source = routeContentSource(env, "locations");
+  if (source === "d1") {
+    const d1Result = await locationsD1Handler({ env });
+    if (d1Result) return d1Result;
+  }
 
   if (!env.WEBFLOW_CMS_API_TOKEN || !collectionId) {
     return json({ locations: {}, generatedAt: null, stale: false }, 200, "no-store");
@@ -404,9 +652,6 @@ export async function onRequestGet({
   }
 }
 
-/** Live, fail-closed CMS check for property-scoped Studio access.
- * Deliberately bypasses the long-lived public Locations cache.
- */
 /** Published Webflow property settings for the configured location binding. */
 export async function loadPublishedSiteSettings(
   env: Env,
@@ -428,6 +673,7 @@ export async function loadPublishedSiteSettings(
   }
 }
 
+/** COW-68: stub – the React admin is a separate Vite entry (dashboard.html). */
 export async function onRequestStudioConfig({ env, request }: { env: Env; request: Request }): Promise<Response> {
   const url = new URL(request.url);
   const key = url.searchParams.get("property") || "hotel";
@@ -448,10 +694,10 @@ export async function onRequestStudioConfig({ env, request }: { env: Env; reques
   if (routeContentSource(env, "siteSettings") === "d1" && env.DB) {
     try {
       const scope = { tenantId: env.TENANT_ID?.trim() || "urban-cowboy" };
-      const items = await listScopedContentItems(env.DB, scope, "site_settings");
-      const matches = items.filter((row) => row.slug === SITE_SETTINGS_SLUG);
+      const items = await listScopedContentItems(env.DB as any, scope, "site_settings");
+      const matches = items.filter((row: any) => row.slug === SITE_SETTINGS_SLUG);
       if (matches.length === 1) {
-        const payload = await publishedRevisionPayload(env.DB, scope, matches[0].id);
+        const payload = await publishedRevisionPayload(env.DB as any, scope, matches[0].id);
         const settings = payload ? parseSiteSettings(JSON.parse(payload)) : null;
         if (settings) {
           if (!settings.enableDemoEngine) return denied("cms_switch_off");

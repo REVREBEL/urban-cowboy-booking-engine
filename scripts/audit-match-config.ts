@@ -10,6 +10,7 @@
  *
  * Exit codes: 0 complete, 1 configuration issues, 2 usage or database error.
  */
+import { existsSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { pathToFileURL } from "node:url";
 import { MATCH_FEATURE_DEFINITIONS } from "../src/data/roomMatchFeatures.ts";
@@ -114,7 +115,23 @@ async function main(): Promise<void> {
   const applyMappings = args.includes("--apply-mappings");
   const asJson = args.includes("--json");
 
-  const db = new DatabaseSync(args[dbFlag + 1], { readOnly: !applyMappings });
+  const dbPath = args[dbFlag + 1];
+  // Opening a missing path would otherwise create an empty database in write mode.
+  if (!existsSync(dbPath)) {
+    console.error(`Database not found: ${dbPath}`);
+    process.exitCode = 2;
+    return;
+  }
+
+  let db: DatabaseSync;
+  try {
+    db = new DatabaseSync(dbPath, { readOnly: !applyMappings });
+  } catch (error) {
+    console.error(`Cannot open ${dbPath}: ${error instanceof Error ? error.message : String(error)}`);
+    process.exitCode = 2;
+    return;
+  }
+
   try {
     const { applied, issues } = auditRoomMatchConfiguration(db, { applyMappings });
     if (asJson) {
@@ -125,6 +142,10 @@ async function main(): Promise<void> {
       else for (const issue of issues) console.error(`${issue.code}: ${issue.message}`);
     }
     process.exitCode = issues.length ? 1 : 0;
+  } catch (error) {
+    // Database/read failures stay distinct from configuration findings (exit 1).
+    console.error(`Room matching audit failed: ${error instanceof Error ? error.message : String(error)}`);
+    process.exitCode = 2;
   } finally {
     db.close();
   }

@@ -377,7 +377,7 @@ export function listScopedAmenities(db: D1Database, scope: TenantScope, editoria
     scope.locationId != null
       ? `${AMENITIES_SELECT(scope, editorial)} WHERE tenant_id = ?1 AND active = 1 AND (is_global = 1 OR EXISTS
           (SELECT 1 FROM amenity_feature_locations afl WHERE afl.tenant_id = ?1
-           AND afl.amenities_features_id = amenities_features.id AND afl.location_id = ?2 AND afl.enabled=1))
+           AND afl.amenity_feature_id = amenities_features.id AND afl.location_id = ?2 AND afl.enabled=1))
          ORDER BY sort_order, id`
       : `${AMENITIES_SELECT(scope, editorial)} WHERE tenant_id = ?1 AND active = 1${editorial ? "" : " AND is_global = 1"} ORDER BY sort_order, id`,
     scope.locationId != null ? [scope.tenantId,scope.locationId] : [scope.tenantId],
@@ -489,7 +489,7 @@ export function listRoomAmenityAssignmentsForTenant(
   publishedOnly = false,
 ): Promise<RoomAmenityAssignmentRow[]> {
   const activeClause = publishedOnly
-    ? " AND (a.active IS NULL OR a.active = 1) AND (a.is_global=1 OR EXISTS (SELECT 1 FROM amenity_feature_locations afl WHERE afl.tenant_id=a.tenant_id AND afl.amenities_features_id=a.id AND afl.location_id=rt.location_id AND afl.enabled=1))"
+    ? " AND (a.active IS NULL OR a.active = 1) AND (a.is_global=1 OR EXISTS (SELECT 1 FROM amenity_feature_locations afl WHERE afl.tenant_id=a.tenant_id AND afl.amenity_feature_id=a.id AND afl.location_id=rt.location_id AND afl.enabled=1))"
     : "";
   return allScoped(
     db,
@@ -523,7 +523,7 @@ export function listRoomAmenityAssignments(
   publishedOnly = false,
 ): Promise<RoomAmenityAssignmentRow[]> {
   const activeClause = publishedOnly
-    ? " AND (a.active IS NULL OR a.active = 1) AND (a.is_global=1 OR EXISTS (SELECT 1 FROM amenity_feature_locations afl WHERE afl.tenant_id=a.tenant_id AND afl.amenities_features_id=a.id AND afl.location_id=rt.location_id AND afl.enabled=1))"
+    ? " AND (a.active IS NULL OR a.active = 1) AND (a.is_global=1 OR EXISTS (SELECT 1 FROM amenity_feature_locations afl WHERE afl.tenant_id=a.tenant_id AND afl.amenity_feature_id=a.id AND afl.location_id=rt.location_id AND afl.enabled=1))"
     : "";
   return allScoped(
     db,
@@ -582,7 +582,7 @@ async function publishedEditorialIds(
   db: D1Database,
   scope: TenantScope,
   sourceTable: "room_types" | "locations",
-  publicationTable: "room_type_publication" | "location_publication",
+  publicationTable: "room_type_publications" | "location_publications",
   publicationIdColumn: "room_type_id" | "location_id",
   scopeColumn: "location_id" | "id",
 ): Promise<Set<string>> {
@@ -604,13 +604,13 @@ async function publishedEditorialIds(
 
 export function publishedRoomTypeIds(db: D1Database, scope: TenantScope): Promise<Set<string>> {
   return publishedEditorialIds(
-    db, scope, "room_types", "room_type_publication", "room_type_id", "location_id",
+    db, scope, "room_types", "room_type_publications", "room_type_id", "location_id",
   );
 }
 
 export function publishedLocationIds(db: D1Database, scope: TenantScope): Promise<Set<string>> {
   return publishedEditorialIds(
-    db, scope, "locations", "location_publication", "location_id", "id",
+    db, scope, "locations", "location_publications", "location_id", "id",
   );
 }
 
@@ -639,7 +639,7 @@ export function listRoomTypePublications(
   return allScoped(
     db,
     `SELECT p.tenant_id, p.room_type_id, p.status, p.state_source, p.source_snapshot_date, p.updated_at
-       FROM room_type_publication p
+       FROM room_type_publications p
        JOIN room_types rt ON rt.id = p.room_type_id AND rt.tenant_id = p.tenant_id
       WHERE p.tenant_id = ?1 AND (?2 IS NULL OR rt.location_id = ?2)`,
     [scope.tenantId, scope.locationId ?? null],
@@ -654,7 +654,7 @@ export function listLocationPublications(
   return allScoped(
     db,
     `SELECT p.tenant_id, p.location_id, p.status, p.state_source, p.source_snapshot_date, p.updated_at
-       FROM location_publication p
+       FROM location_publications p
        JOIN locations l ON l.id = p.location_id AND l.tenant_id = p.tenant_id
       WHERE p.tenant_id = ?1 AND (?2 IS NULL OR p.location_id = ?2)`,
     [scope.tenantId, scope.locationId ?? null],
@@ -693,7 +693,7 @@ export async function setRoomTypePublication(
   sourceSnapshotDate: string | null = null,
 ): Promise<RoomTypePublicationContract> {
   await db.prepare(
-    `INSERT INTO room_type_publication
+    `INSERT INTO room_type_publications
        (tenant_id, room_type_id, status, state_source, source_snapshot_date)
      VALUES (?1, ?2, ?3, 'editor', ?4)
      ON CONFLICT (tenant_id, room_type_id) DO UPDATE SET
@@ -716,7 +716,7 @@ export async function setLocationPublication(
   sourceSnapshotDate: string | null = null,
 ): Promise<LocationPublicationContract> {
   await db.prepare(
-    `INSERT INTO location_publication
+    `INSERT INTO location_publications
        (tenant_id, location_id, status, state_source, source_snapshot_date)
      VALUES (?1, ?2, ?3, 'editor', ?4)
      ON CONFLICT (tenant_id, location_id) DO UPDATE SET

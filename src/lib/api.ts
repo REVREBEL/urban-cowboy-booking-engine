@@ -28,7 +28,7 @@ import type {
   RoomTypeCmsGalleryMap,
 } from "../types/room-type-cms";
 import type { BookingLocationCmsMap } from "../types/location-cms";
-import type { BuildingCmsMap } from "../types/building-cms";
+import type { BuildingCmsGroups, BuildingCmsMap } from "../types/building-cms";
 import type {
   RoomTypeCmsAmenityMap,
   CmsPhotoHotspotMap,
@@ -269,6 +269,21 @@ export const api = {
     })
       .then((response) => response.buildings)
       .catch((): BuildingCmsMap => ({})),
+
+  // D02: every building associated with each guest-facing group. Additive —
+  // the legacy `buildings()` selector above is unchanged.
+  buildingGroups: () =>
+    contentCall<{
+      buildings: BuildingCmsMap;
+      buildingGroups?: BuildingCmsGroups;
+      generatedAt?: string | null;
+      stale?: boolean;
+    }>("buildings", {
+      label: "Building group associations",
+      why: "Loads every physical building linked to each room-type group for D02 multi-building groups.",
+    })
+      .then((response) => response.buildingGroups ?? {})
+      .catch((): BuildingCmsGroups => ({})),
 
   hotel: () =>
     call<HotelConfig>(`hotel?lang=${getLang()}`, undefined, {

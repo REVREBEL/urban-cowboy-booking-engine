@@ -7,6 +7,10 @@ export const EDITOR_KINDS = [
   "amenity_content", "room_amenities",
   // COW-84: ordered room gallery document (link/unlink, order, metadata, flags).
   "room_gallery",
+  // COW-150: versioned property profile and building editorial documents;
+  // published payloads materialize the structured `locations` / `buildings`
+  // columns (and publication state) via write-through.
+  "location_profile", "building_content",
 ] as const;
 export type EditorKind = (typeof EDITOR_KINDS)[number];
 
@@ -66,6 +70,71 @@ export const roomAmenitiesPayloadSchema = z.object({
 });
 export type RoomAmenitiesPayload = z.infer<typeof roomAmenitiesPayloadSchema>;
 
+export const LOCATION_PROFILE_KIND = "location_profile" as const;
+export const BUILDING_CONTENT_KIND = "building_content" as const;
+
+/** Public business contact is not guest PII (source-system-audit §4); it is
+ * exposed only through the property's published state. Text fields are trimmed
+ * and bounded; URL/link fields must be http(s) when present (mirrors the
+ * Webflow `safeUrl` rule) — source values are preserved verbatim, never
+ * normalised beyond trimming. */
+const profileText = (max: number) => z.string().trim().max(max).nullable().default(null);
+const profileUrl = z.string().trim().max(2000)
+  .refine((value) => value === "" || /^https?:\/\//i.test(value), "url must be http(s)")
+  .nullable().default(null);
+const profileEmail = z.string().trim().max(254)
+  .refine((value) => value === "" || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value), "must be an email address")
+  .nullable().default(null);
+
+/** Property profile document (COW-150 §1.1); slug is the canonical location id
+ * via the entity link. Direct `locations` columns (migration 0006). Legal links
+ * are external URLs only — page contents are never copied into D1. */
+export const locationProfilePayloadSchema = z.object({
+  fullName: profileText(300),
+  shortName: profileText(300),
+  addressLine1: profileText(300),
+  addressLine2: profileText(300),
+  city: profileText(200),
+  state: profileText(100),
+  postalCode: profileText(50),
+  primaryPhone: profileText(100),
+  frontDeskOperationsEmails: profileEmail,
+  reservationsEmail: profileEmail,
+  salesEmail: profileEmail,
+  generalEmail: profileEmail,
+  website: profileUrl,
+  instagram: profileUrl,
+  instagramHandle: profileText(200),
+  facebook: profileUrl,
+  tripadvisorUrl: profileUrl,
+  youtube: profileUrl,
+  googleMapsUrl: profileUrl,
+  privacyPolicy: profileUrl,
+  termsConditions: profileUrl,
+  accessibility: profileUrl,
+  shortDescription: profileText(4000),
+  longDescription: profileText(20000),
+  locationDetails: profileText(20000),
+});
+export type LocationProfilePayload = z.infer<typeof locationProfilePayloadSchema>;
+
+/** Building editorial document (COW-150 §1.2, BUILD-01 approved fields).
+ * Deliberately excludes building-level policy assignments: source `policy-2`
+ * references are reconciled through room types (COW-157), never here. */
+export const buildingContentPayloadSchema = z.object({
+  name: z.string().trim().min(1).max(300),
+  slug: z.string().trim().min(1).max(300),
+  subheadline: profileText(1000),
+  shortDescription: profileText(4000),
+  longDescription: profileText(20000),
+  featureBenefits: profileText(4000),
+  // Optional (no default): omitted means "leave canonical sort_order
+  // unchanged" at publish (COALESCE), distinct from an explicit 0.
+  sortOrder: z.number().int().min(0).max(10_000).optional(),
+  status: z.enum(["draft", "published", "archived"]).default("draft"),
+});
+export type BuildingContentPayload = z.infer<typeof buildingContentPayloadSchema>;
+
 const FORBIDDEN_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 const MAX_PAYLOAD_BYTES = 200_000;
 
@@ -91,6 +160,8 @@ export const EDITOR_KIND_OWNER_COLUMN: Record<string, string> = {
   site_settings: "settingId",
   instagram: "settingId",
   offer: "settingId",
+  location_profile: "locationId",
+  building_content: "buildingId",
 };
 
 /** Exactly one concrete entity owner per editor item (mirrors the D1 CHECK).

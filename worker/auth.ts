@@ -332,6 +332,49 @@ export async function verifyLocationAuthorized(
   return null;
 }
 
+/** Verify that a principal is authorized for the given building id.
+ * `authorizedProperties` holds location ids, so the building is resolved to
+ * its `location_id` (within the principal's tenant) and that location is
+ * checked. A missing/"all" building id is a portfolio request: allowed only
+ * for portfolio principals, mirroring verifyLocationAuthorized. Unknown or
+ * cross-tenant buildings fail closed with 403. Returns null when authorized,
+ * or a Response on failure. */
+export async function verifyBuildingAuthorized(
+  principal: Principal,
+  buildingId: string | null | undefined,
+  db?: { prepare: (sql: string) => { bind: (...args: any[]) => { first: () => Promise<any> } } } | null,
+): Promise<Response | null> {
+  const normalized = buildingId?.trim();
+  const isPortfolioRequest = !normalized || normalized === "all";
+
+  if (isPortfolioRequest) {
+    return principal.authorizedProperties === "all" ? null : deny(403, "forbidden");
+  }
+
+  let buildingLocationId: string | null = null;
+  if (db) {
+    const building = await db
+      .prepare("SELECT location_id FROM buildings WHERE tenant_id = ?1 AND id = ?2")
+      .bind(principal.tenantId, normalized)
+      .first();
+    if (!building) return deny(403, "forbidden");
+    buildingLocationId =
+      typeof building.location_id === "string" ? building.location_id : null;
+    if (!buildingLocationId) return deny(403, "forbidden");
+  } else if (principal.authorizedProperties !== "all") {
+    // Without the DB a restricted principal's building cannot be resolved to
+    // an authorized location; fail closed rather than trusting the raw id.
+    return deny(403, "forbidden");
+  }
+
+  if (principal.authorizedProperties === "all") return null;
+  return Array.isArray(principal.authorizedProperties) &&
+    buildingLocationId !== null &&
+    principal.authorizedProperties.includes(buildingLocationId.trim())
+    ? null
+    : deny(403, "forbidden");
+}
+
 /** Scope parsing is shared; conflicting aliases and empty explicit values are invalid. */
 export function requestedProperty(request: Request): string | null | Response {
   const params = new URL(request.url).searchParams;

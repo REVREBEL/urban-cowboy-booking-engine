@@ -66,7 +66,11 @@ function makeDb() {
   db.exec("ALTER TABLE amenities RENAME TO amenities_features");
   db.exec("ALTER TABLE amenities_features ADD COLUMN is_global INTEGER NOT NULL DEFAULT 1");
   db.exec("ALTER TABLE amenities_features ADD COLUMN icon_id TEXT");
-  db.exec("CREATE TABLE amenity_feature_locations(tenant_id TEXT,amenities_features_id TEXT,location_id TEXT,enabled INTEGER DEFAULT 1)");
+  db.exec("CREATE TABLE amenity_feature_locations(tenant_id TEXT,amenity_feature_id TEXT,location_id TEXT,enabled INTEGER DEFAULT 1)");
+  // COW-151: the Worker targets the production (migrations/) plural publication
+  // table names; the legacy 0012 fixture used singular names.
+  db.exec("ALTER TABLE room_type_publication RENAME TO room_type_publications");
+  db.exec("ALTER TABLE location_publication RENAME TO location_publications");
   return db;
 }
 
