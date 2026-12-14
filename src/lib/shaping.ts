@@ -174,7 +174,10 @@ export function buildRooms(avail: AvailabilityResponse, hotel: HotelConfig | nul
     // On ne propose QUE des tarifs payables EN LIGNE : règlement `Automatic`
     // (→ Mews renvoie un PaymentRequestId → redirection carte). Les tarifs en
     // règlement `Manual` (« paiement à l'arrivée ») sont exclus : pas de résa sans paiement.
+    // (COW-157 geo targeting is enforced server-side in the Worker routing
+    // layer before this payload reaches the guest UI.)
     const payableRates = rates.filter((r) => r.settlement.isAutomatic);
+
     if (!payableRates.length) continue; // aucun tarif payable en ligne → chambre non proposée
 
     payableRates.sort((a, b) => (a.totalGross ?? Infinity) - (b.totalGross ?? Infinity));

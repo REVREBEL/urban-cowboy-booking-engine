@@ -5,6 +5,7 @@ import {
   type CollectionScope,
 } from "../../../components/DashboardPanelHost.tsx";
 import { BlueprintSectionView } from "../../../components/admin-shell/blueprint-section-view.tsx";
+import { LocationPolicyPanel } from "../../../components/policies/LocationPolicyPanel.tsx";
 import { can, getAdminSession } from "../../../lib/session.ts";
 import {
   ROUTE_CAPABILITY,
@@ -143,7 +144,17 @@ export default async function SectionPage({
       );
     }
 
-    if (blueprintPage.slug === "locations" || blueprintPage.slug === "buildings") {
+    // Locations keeps its editorial panel (COW-150) and additionally owns
+    // property-level policy assignments (COW-157).
+    if (blueprintPage.slug === "locations") {
+      return (
+        <div className="flex flex-col gap-6">
+          <PropertyEditorialPanel entity="locations" />
+          <LocationPolicyPanel />
+        </div>
+      );
+    }
+    if (blueprintPage.slug === "buildings") {
       return <PropertyEditorialPanel entity={blueprintPage.slug} />;
     }
 

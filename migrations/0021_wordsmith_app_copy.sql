@@ -18,7 +18,7 @@
 -- PRAGMA defer_foreign_keys keeps editorial_entity_links.copy_id valid while
 -- the parent table is replaced inside this transaction.
 --
--- Rollback: scripts/d1-rollback/0020_wordsmith_app_copy_down.sql
+-- Rollback: scripts/d1-rollback/0021_wordsmith_app_copy_down.sql
 
 PRAGMA defer_foreign_keys = ON;
 
@@ -216,10 +216,11 @@ SELECT
   s.copy_key, s.group_name, s.portal_name, s.description,
   s.default_text, s.default_icon_path, s.value_type, s.is_global, s.sort_order,
   a.id AS copy_id,
-  CASE WHEN a.custom_text IS NOT NULL THEN a.custom_text ELSE s.default_text END AS effective_text,
+  -- Blank text inherits: it must not mask a lower-precedence override.
+  CASE WHEN trim(a.custom_text) <> '' THEN a.custom_text ELSE s.default_text END AS effective_text,
   a.icon_id,
   CASE
-    WHEN a.custom_text IS NOT NULL OR a.icon_id IS NOT NULL THEN 'tenant'
+    WHEN trim(a.custom_text) <> '' OR a.icon_id IS NOT NULL THEN 'tenant'
     ELSE 'system'
   END AS source
 FROM tenants t
@@ -233,10 +234,10 @@ SELECT
   e.copy_key, e.group_name, e.portal_name, e.description,
   e.default_text, e.default_icon_path, e.value_type, e.is_global, e.sort_order,
   e.copy_id,
-  COALESCE(o.custom_text, e.effective_text) AS effective_text,
+  CASE WHEN trim(o.custom_text) <> '' THEN o.custom_text ELSE e.effective_text END AS effective_text,
   COALESCE(o.icon_id, e.icon_id) AS icon_id,
   CASE
-    WHEN o.custom_text IS NOT NULL OR o.icon_id IS NOT NULL THEN 'property'
+    WHEN trim(o.custom_text) <> '' OR o.icon_id IS NOT NULL THEN 'property'
     ELSE e.source
   END AS source
 FROM locations l

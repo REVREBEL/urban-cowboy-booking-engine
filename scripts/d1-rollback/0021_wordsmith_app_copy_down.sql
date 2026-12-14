@@ -1,8 +1,16 @@
--- Rollback for migrations/0020_wordsmith_app_copy.sql.
+-- Rollback for migrations/0021_wordsmith_app_copy.sql.
 -- Restores the pre-COW-159 app_copy shape and removes the system copy catalog.
--- Tenant/property override values for text and icon are carried back into the
--- single legacy app_copy row; property overrides have no legacy home and are
--- intentionally not merged into tenant values.
+-- Tenant override values for text and icon are carried back into the single
+-- legacy app_copy row. Property overrides have no legacy home, so they are
+-- preserved losslessly in app_copy_property_overrides_backup (keyed by
+-- tenant/copy_key/location) before app_copy_locations is dropped. To recover
+-- after re-running the forward migration:
+--   INSERT INTO app_copy_locations (tenant_id, copy_id, location_id, global_flag, value_type, custom_text, icon_id)
+--   SELECT b.tenant_id, a.id, b.location_id, 0, b.value_type, b.custom_text, b.icon_id
+--     FROM app_copy_property_overrides_backup b
+--     JOIN app_copy a ON a.tenant_id = b.tenant_id AND a.copy_key = b.copy_key
+--   ON CONFLICT(tenant_id, copy_id, location_id) DO UPDATE SET
+--     custom_text = excluded.custom_text, icon_id = excluded.icon_id, updated_at = datetime('now');
 
 PRAGMA defer_foreign_keys = ON;
 
@@ -14,6 +22,23 @@ DROP TRIGGER IF EXISTS app_copy_typed_value_update;
 DROP TRIGGER IF EXISTS app_copy_icon_link_delete;
 DROP TRIGGER IF EXISTS app_copy_icon_link_insert;
 DROP TRIGGER IF EXISTS app_copy_icon_link_update;
+
+CREATE TABLE IF NOT EXISTS app_copy_property_overrides_backup (
+  tenant_id TEXT NOT NULL,
+  copy_key TEXT NOT NULL,
+  location_id TEXT NOT NULL,
+  value_type TEXT NOT NULL,
+  custom_text TEXT,
+  icon_id TEXT,
+  backed_up_at TEXT NOT NULL DEFAULT(datetime('now')),
+  PRIMARY KEY(tenant_id, copy_key, location_id)
+);
+
+INSERT OR REPLACE INTO app_copy_property_overrides_backup
+  (tenant_id, copy_key, location_id, value_type, custom_text, icon_id)
+SELECT o.tenant_id, a.copy_key, o.location_id, o.value_type, o.custom_text, o.icon_id
+FROM app_copy_locations o
+JOIN app_copy a ON a.tenant_id = o.tenant_id AND a.id = o.copy_id;
 
 DROP TABLE IF EXISTS app_copy_locations;
 

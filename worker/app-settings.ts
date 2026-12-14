@@ -21,7 +21,7 @@ const settingInput = z.object({
   targetId: z.string().trim().min(1).max(200).nullable(),
   locationIds: z.array(z.string().min(1).max(200)).max(100),
 }).strict().superRefine((value, ctx) => {
-  if (["booking.visual_rate_product_card", "booking.rate_geo_targeting", "booking.configurable_rate_cards", "booking.member_rates"].includes(value.settingKey) &&
+  if (["booking.visual_rate_product_card", "booking.configurable_rate_cards", "booking.member_rates"].includes(value.settingKey) &&
       (!value.isGlobal || value.valueType !== "boolean" || value.targetTable !== null)) {
     ctx.addIssue({ code: "custom", message: "rate_card_global_boolean_required" });
   }

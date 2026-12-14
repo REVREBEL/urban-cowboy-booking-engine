@@ -9,7 +9,7 @@
 // - Bed Configurations & Classes: room_classes, room_type_classes, bed_types, room_type_bed_configurations
 // - Room Photos: media_placements with ordering and overrides
 // - Amenities: room_type_amenities with display order and exclusion
-// - Policies: room_type_policies with display order
+// - Policies: policy_assignments (room_type level) with order and priority
 // - Reviews: room_type_reviews with review_sources validation
 // - Recommendation / Matching: room_match_profiles, party scores, interest scores, verified features
 // - Publication: room_type_publications (draft, published, archived)
@@ -23,6 +23,7 @@ import {
   type Principal,
 } from "./auth.ts";
 import { getDb } from "./d1.ts";
+import { validatePolicyAssignment } from "../src/shared/policy-targeting.ts";
 
 export interface RoomsAdminCtx {
   request: Request;
@@ -558,20 +559,31 @@ export async function getAdminRoomDetail(
     .all();
   const amenities = amenRes.results ?? [];
 
-  // 9. Policies
+  // 9. Policies (M4 assignment table; definitions stay in policies)
   const polRes = await db
     .prepare(
       `SELECT
          rp.room_type_id,
          rp.policy_id,
          rp.display_order,
+         rp.enabled,
+         rp.member_only,
+         rp.override_priority,
+         rp.booking_start_date,
+         rp.booking_start_time,
+         rp.booking_end_date,
+         rp.booking_end_time,
+         rp.stay_start_date,
+         rp.stay_start_time,
+         rp.stay_end_date,
+         rp.stay_end_time,
          p.name,
          p.short_description AS summary_text,
          p.short_description,
          p.type_id
-       FROM room_type_policies rp
+       FROM policy_assignments rp
        JOIN policies p ON p.tenant_id = rp.tenant_id AND p.id = rp.policy_id
-       WHERE rp.tenant_id = ?1 AND rp.room_type_id = ?2
+       WHERE rp.tenant_id = ?1 AND rp.room_type_id = ?2 AND rp.policy_type_id = 'room_type'
        ORDER BY rp.display_order, p.name`,
     )
     .bind(scope, roomId)
@@ -1191,7 +1203,41 @@ export async function updateAdminRoomPolicies(
   const items = rawItems.map((item: any) => ({
     policy_id: item.policy_id || item.policyId,
     display_order: item.display_order ?? item.displayOrder,
+    enabled: item.enabled === undefined || item.enabled === null ? undefined : item.enabled ? 1 : 0,
+    member_only: item.member_only ?? item.memberOnly,
+    override_priority: item.override_priority ?? item.overridePriority,
+    booking_start_date: item.booking_start_date ?? item.bookingStartDate,
+    booking_start_time: item.booking_start_time ?? item.bookingStartTime,
+    booking_end_date: item.booking_end_date ?? item.bookingEndDate,
+    booking_end_time: item.booking_end_time ?? item.bookingEndTime,
+    stay_start_date: item.stay_start_date ?? item.stayStartDate,
+    stay_start_time: item.stay_start_time ?? item.stayStartTime,
+    stay_end_date: item.stay_end_date ?? item.stayEndDate,
+    stay_end_time: item.stay_end_time ?? item.stayEndTime,
   }));
+
+  // The simple editor sends only policy id and order. Keep every other stored
+  // assignment field instead of silently resetting it to a default.
+  const existingAssignments = (await db
+    .prepare("SELECT * FROM policy_assignments WHERE tenant_id=?1 AND room_type_id=?2 AND policy_type_id='room_type'")
+    .bind(scope, roomId)
+    .all()) as { results?: any[] };
+  const existingByPolicy = new Map((existingAssignments.results ?? []).map((row: any) => [row.policy_id, row]));
+  items.forEach((item: any, index: number) => {
+    const previous = existingByPolicy.get(item.policy_id);
+    item.display_order = item.display_order ?? previous?.display_order ?? index;
+    item.enabled = item.enabled ?? previous?.enabled ?? 1;
+    item.member_only = item.member_only ?? previous?.member_only ?? 0;
+    item.override_priority = item.override_priority ?? previous?.override_priority ?? 0;
+    item.booking_start_date = item.booking_start_date ?? previous?.booking_start_date ?? null;
+    item.booking_start_time = item.booking_start_time ?? previous?.booking_start_time ?? null;
+    item.booking_end_date = item.booking_end_date ?? previous?.booking_end_date ?? null;
+    item.booking_end_time = item.booking_end_time ?? previous?.booking_end_time ?? null;
+    item.stay_start_date = item.stay_start_date ?? previous?.stay_start_date ?? null;
+    item.stay_start_time = item.stay_start_time ?? previous?.stay_start_time ?? null;
+    item.stay_end_date = item.stay_end_date ?? previous?.stay_end_date ?? null;
+    item.stay_end_time = item.stay_end_time ?? previous?.stay_end_time ?? null;
+  });
 
   // Disallow duplicate policies in replacement set
   const seenPolicyIds = new Set<string>();
@@ -1205,11 +1251,49 @@ export async function updateAdminRoomPolicies(
 
   for (const item of items) {
     if (!item.policy_id) continue;
-    const exists = await db
-      .prepare("SELECT id FROM policies WHERE tenant_id = ?1 AND id = ?2 AND type_id = 'room_type'")
+    const issues = validatePolicyAssignment("room_type", {
+      targetType: "room_type",
+      targetId: roomId,
+      enabled: item.enabled === 1,
+      memberOnly: item.member_only === 1,
+      displayOrder: item.display_order,
+      overridePriority: item.override_priority,
+      bookingStartDate: item.booking_start_date,
+      bookingStartTime: item.booking_start_time,
+      bookingEndDate: item.booking_end_date,
+      bookingEndTime: item.booking_end_time,
+      stayStartDate: item.stay_start_date,
+      stayStartTime: item.stay_start_time,
+      stayEndDate: item.stay_end_date,
+      stayEndTime: item.stay_end_time,
+    });
+    if (issues.length) return json({ error: "invalid_policy_assignment", policyId: item.policy_id, issues }, 400);
+  }
+
+  // Reject ambiguous equal-priority windows inside the replacement set.
+  for (let i = 0; i < items.length; i++) {
+    for (let j = i + 1; j < items.length; j++) {
+      const a = items[i];
+      const b = items[j];
+      if (!a.policy_id || !b.policy_id || a.override_priority !== b.override_priority) continue;
+      const overlap =
+        (!a.booking_start_date || !b.booking_end_date || a.booking_start_date <= b.booking_end_date) &&
+        (!b.booking_start_date || !a.booking_end_date || b.booking_start_date <= a.booking_end_date) &&
+        (!a.stay_start_date || !b.stay_end_date || a.stay_start_date <= b.stay_end_date) &&
+        (!b.stay_start_date || !a.stay_end_date || b.stay_start_date <= a.stay_end_date);
+      if (overlap) {
+        return json({ error: "ambiguous_policy_priority", policyIds: [a.policy_id, b.policy_id] }, 409);
+      }
+    }
+  }
+
+  for (const item of items) {
+    if (!item.policy_id) continue;
+    const definition = (await db
+      .prepare("SELECT id,type_id,availability_scope FROM policies WHERE tenant_id = ?1 AND id = ?2 AND type_id = 'room_type'")
       .bind(scope, item.policy_id)
-      .first();
-    if (!exists) {
+      .first()) as { id: string; type_id: string; availability_scope: string } | null;
+    if (!definition) {
       return json(
         {
           error: "invalid_policy_id",
@@ -1218,30 +1302,57 @@ export async function updateAdminRoomPolicies(
         400,
       );
     }
+    if (definition.availability_scope === "location") {
+      const available = await db
+        .prepare("SELECT 1 AS n FROM policy_availability_locations WHERE tenant_id=?1 AND policy_id=?2 AND location_id=?3 AND enabled=1")
+        .bind(scope, item.policy_id, room.location_id)
+        .first();
+      if (!available) {
+        return json({ error: "policy_not_available_at_target_property", policyId: item.policy_id }, 409);
+      }
+    }
   }
+
+  const existingByPolicyId = new Map((existingAssignments.results ?? []).map((row: any) => [row.policy_id, row.id]));
 
   const statements: any[] = [
     db
-      .prepare("DELETE FROM room_type_policies WHERE tenant_id = ?1 AND room_type_id = ?2")
+      .prepare("DELETE FROM policy_assignments WHERE tenant_id = ?1 AND room_type_id = ?2 AND policy_type_id = 'room_type'")
       .bind(scope, roomId),
   ];
 
-  let order = 0;
   for (const item of items) {
     if (!item.policy_id) continue;
-    const displayOrder = item.display_order !== undefined ? Number(item.display_order) : order;
     statements.push(
       db
         .prepare(
-          `INSERT INTO room_type_policies(tenant_id, room_type_id, policy_id, policy_type, display_order)
-           VALUES(?1, ?2, ?3, 'room_type', ?4)`,
+          `INSERT INTO policy_assignments
+            (id,tenant_id,policy_id,policy_type_id,room_type_id,is_global,enabled,member_only,display_order,override_priority,
+             booking_start_date,booking_start_time,booking_end_date,booking_end_time,
+             stay_start_date,stay_start_time,stay_end_date,stay_end_time)
+           VALUES(?1,?2,?3,'room_type',?4,0,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16)`,
         )
-        .bind(scope, roomId, item.policy_id, displayOrder),
+        .bind(
+          existingByPolicyId.get(item.policy_id) ?? crypto.randomUUID(),
+          scope, item.policy_id, roomId, item.enabled, item.member_only,
+          item.display_order, item.override_priority,
+          item.booking_start_date, item.booking_start_time,
+          item.booking_end_date, item.booking_end_time,
+          item.stay_start_date, item.stay_start_time,
+          item.stay_end_date, item.stay_end_time,
+        ),
     );
-    order++;
   }
 
-  await db.batch(statements);
+  try {
+    await db.batch(statements);
+  } catch (error) {
+    const message = String(error);
+    if (/ambiguous_policy_priority|policy_not_available_at_target_property|invalid_policy_assignment_window/.test(message)) {
+      return json({ error: message.replace(/.*: */, "") }, 409);
+    }
+    throw error;
+  }
 
   return json({ success: true, count: items.length }, 200);
 }

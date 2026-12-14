@@ -47,7 +47,7 @@ export interface EngineOptionsPayload {
 const headers = { "Content-Type": "application/json", "Cache-Control": "no-store, private" };
 const respond = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers });
 
-/** Deployed migrations pin these three keys to global booleans; v10 keeps them property-capable. */
+/** Deployed migrations pin these keys to global booleans until COW-157 migrates the geo setting. */
 const LEGACY_GLOBAL_KEYS = new Set([
   CONFIGURABLE_RATE_CARDS_KEY,
   "booking.rate_geo_targeting",
@@ -57,19 +57,23 @@ const LEGACY_GLOBAL_KEYS = new Set([
 interface SchemaInfo {
   candidate: boolean;
   hasLocationValue: boolean;
+  /** COW-157 migration present: Rate Geo Targeting is property-scoped again. */
+  policyTargetingMigrated: boolean;
   tenantColumns: Set<string>;
 }
 
 async function schemaInfo(db: D1Database): Promise<SchemaInfo> {
-  const [sys, locationColumns, tenantColumns] = await Promise.all([
+  const [sys, locationColumns, tenantColumns, policyTargeting] = await Promise.all([
     db.prepare("SELECT 1 AS present FROM sqlite_master WHERE type='table' AND name='sys_app_settings'").first(),
     db.prepare("PRAGMA table_info(app_settings_locations)").all(),
     db.prepare("PRAGMA table_info(app_settings)").all(),
+    db.prepare("SELECT 1 AS present FROM sqlite_master WHERE type='table' AND name='sys_geo_regions'").first(),
   ]);
   const locationNames = new Set((locationColumns.results ?? []).map((column: any) => String(column.name)));
   return {
     candidate: Boolean(sys) && locationNames.has("value"),
     hasLocationValue: locationNames.has("value"),
+    policyTargetingMigrated: Boolean(policyTargeting),
     tenantColumns: new Set((tenantColumns.results ?? []).map((column: any) => String(column.name))),
   };
 }
@@ -219,7 +223,11 @@ export async function saveEngineOption(
     .bind(principal.tenantId, definition.settingKey).first() as any | null;
   const parentId = existing?.id ?? crypto.randomUUID();
   // Deployed migrations require three v10 property settings to remain global booleans.
-  const physicalGlobal = !info.candidate && LEGACY_GLOBAL_KEYS.has(definition.settingKey) ? 1 : (definition.isGlobal ? 1 : 0);
+  // COW-157 restores Rate Geo Targeting to its property-capable definition.
+  const legacyGlobal =
+    LEGACY_GLOBAL_KEYS.has(definition.settingKey) &&
+    !(definition.settingKey === "booking.rate_geo_targeting" && info.policyTargetingMigrated);
+  const physicalGlobal = !info.candidate && legacyGlobal ? 1 : (definition.isGlobal ? 1 : 0);
   const statements: D1PreparedStatement[] = [];
 
   // A property-only save must never rewrite an existing parent: that would

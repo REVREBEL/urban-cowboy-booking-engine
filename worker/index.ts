@@ -1,4 +1,5 @@
 import { listAuthorizedProperties, listAdminReferences } from "./property-access.ts";
+import { countryToGeoRegion, filterAvailabilityByGeoTargeting } from "./rate-geo.ts";
 import { getPropertyEditorRecord } from "./property-editor.ts";
 // Worker entrypoint (modèle Workers + Static Assets).
 //
@@ -120,6 +121,23 @@ import {
   publishAdminRoom,
 } from "./rooms-admin.ts";
 import { getRoomAmenities, listAdminAmenities } from "./room-amenities.ts";
+import {
+  createAdminPolicy,
+  createPolicyAssignment,
+  deleteAdminPolicy,
+  deletePolicyAssignment,
+  getAdminPolicy,
+  getPolicyLookups,
+  getRateGeoTargeting,
+  getTargetPolicyAssignments,
+  listAdminPolicies,
+  listPolicyAssignments,
+  replaceTargetPolicyAssignments,
+  setPolicyAvailability,
+  updateAdminPolicy,
+  updatePolicyAssignment,
+  updateRateGeoTargeting,
+} from "./policies-admin.ts";
 import {
   applyHotspotReplacement,
   createRoomHotspot,
@@ -645,6 +663,79 @@ async function handleRequest(request: Request, env: Env, ctx: ExecutionContext):
       if (request.method === "PATCH") return updateAdminRoomDetails(adminCtx, roomId);
       return json({ error: "not_found" }, 404);
     }
+    // COW-157 policy definitions, availability, assignments and rate geo targeting.
+    if (url.pathname.match(/^\/api\/admin\/policies\/lookups\/?$/)) {
+      if (request.method !== "GET") return json({ error: "not_found" }, 404);
+      return getPolicyLookups(adminCtx);
+    }
+    const policyAssignmentItem = url.pathname.match(/^\/api\/admin\/policies\/([^/]+)\/assignments\/([^/]+)\/?$/);
+    if (policyAssignmentItem) {
+      let policyId: string;
+      let assignmentId: string;
+      try {
+        policyId = decodeURIComponent(policyAssignmentItem[1]);
+        assignmentId = decodeURIComponent(policyAssignmentItem[2]);
+      } catch { return json({ error: "invalid_id" }, 400); }
+      if (!policyId || !assignmentId) return json({ error: "invalid_id" }, 400);
+      if (request.method === "PATCH") return updatePolicyAssignment(adminCtx, policyId, assignmentId);
+      if (request.method === "DELETE") return deletePolicyAssignment(adminCtx, policyId, assignmentId);
+      return json({ error: "not_found" }, 404);
+    }
+    const policyAssignments = url.pathname.match(/^\/api\/admin\/policies\/([^/]+)\/assignments\/?$/);
+    if (policyAssignments) {
+      let policyId: string;
+      try { policyId = decodeURIComponent(policyAssignments[1]); }
+      catch { return json({ error: "invalid_policy_id" }, 400); }
+      if (!policyId) return json({ error: "invalid_policy_id" }, 400);
+      if (request.method === "GET") return listPolicyAssignments(adminCtx, policyId);
+      if (request.method === "POST") return createPolicyAssignment(adminCtx, policyId);
+      return json({ error: "not_found" }, 404);
+    }
+    const policyAvailability = url.pathname.match(/^\/api\/admin\/policies\/([^/]+)\/availability\/?$/);
+    if (policyAvailability) {
+      let policyId: string;
+      try { policyId = decodeURIComponent(policyAvailability[1]); }
+      catch { return json({ error: "invalid_policy_id" }, 400); }
+      if (!policyId) return json({ error: "invalid_policy_id" }, 400);
+      if (request.method === "PUT") return setPolicyAvailability(adminCtx, policyId);
+      return json({ error: "not_found" }, 404);
+    }
+    const policyItem = url.pathname.match(/^\/api\/admin\/policies\/([^/]+)\/?$/);
+    if (policyItem) {
+      let policyId: string;
+      try { policyId = decodeURIComponent(policyItem[1]); }
+      catch { return json({ error: "invalid_policy_id" }, 400); }
+      if (!policyId) return json({ error: "invalid_policy_id" }, 400);
+      if (request.method === "GET") return getAdminPolicy(adminCtx, policyId);
+      if (request.method === "PATCH" || request.method === "PUT") return updateAdminPolicy(adminCtx, policyId);
+      if (request.method === "DELETE") return deleteAdminPolicy(adminCtx, policyId);
+      return json({ error: "not_found" }, 404);
+    }
+    if (url.pathname.match(/^\/api\/admin\/policies\/?$/)) {
+      if (request.method === "GET") return listAdminPolicies(adminCtx);
+      if (request.method === "POST") return createAdminPolicy(adminCtx);
+      return json({ error: "not_found" }, 404);
+    }
+    const targetAssignments = url.pathname.match(/^\/api\/admin\/policy-targets\/([^/]+)\/([^/]+)\/assignments\/?$/);
+    if (targetAssignments) {
+      let targetId: string;
+      try { targetId = decodeURIComponent(targetAssignments[2]); }
+      catch { return json({ error: "invalid_target_id" }, 400); }
+      if (!targetId) return json({ error: "invalid_target_id" }, 400);
+      if (request.method === "GET") return getTargetPolicyAssignments(adminCtx, targetAssignments[1], targetId);
+      if (request.method === "PUT") return replaceTargetPolicyAssignments(adminCtx, targetAssignments[1], targetId);
+      return json({ error: "not_found" }, 404);
+    }
+    const rateGeoTargeting = url.pathname.match(/^\/api\/admin\/rates\/([^/]+)\/geo-targeting\/?$/);
+    if (rateGeoTargeting) {
+      let rateId: string;
+      try { rateId = decodeURIComponent(rateGeoTargeting[1]); }
+      catch { return json({ error: "invalid_rate_id" }, 400); }
+      if (!rateId) return json({ error: "invalid_rate_id" }, 400);
+      if (request.method === "GET") return getRateGeoTargeting(adminCtx, rateId);
+      if (request.method === "PUT") return updateRateGeoTargeting(adminCtx, rateId);
+      return json({ error: "not_found" }, 404);
+    }
     // Specific paths first: /snapshots/rollback must not be read as a collection.
     if (url.pathname.match(/^\/api\/content\/snapshots\/rollback\/?$/)) {
       if (request.method !== "POST") return json({ error: "not_found" }, 404);
@@ -711,7 +802,27 @@ async function handleRequest(request: Request, env: Env, ctx: ExecutionContext):
       }
       const handler = ROUTES[match[1]]?.[request.method.toUpperCase()];
       if (!handler) return json({ error: "not_found" }, 404);
-      return handler({ request, env, waitUntil: (p) => ctx.waitUntil(p) });
+      const handlerCtx = { request, env, waitUntil: (p: Promise<unknown>) => ctx.waitUntil(p) };
+      if (match[1] !== "availability" || request.method.toUpperCase() !== "POST") {
+        return handler(handlerCtx);
+      }
+      // COW-157 guest rate geo targeting: the Mews handler stays D1-free (Mews
+      // remains the ARI authority); this routing layer filters the merged
+      // availability payload by ref_geo_rules for the guest's region.
+      const response = await handler(handlerCtx);
+      if (response.status !== 200 || !env.DB) return response;
+      const guestRegion = countryToGeoRegion((request as { cf?: { country?: string } }).cf?.country);
+      if (!guestRegion) return response;
+      try {
+        const payload = await response.clone().json() as Record<string, any>;
+        const tenantId = env.TENANT_ID?.trim() || "urban-cowboy";
+        const filtered = await filterAvailabilityByGeoTargeting(env.DB, tenantId, payload, guestRegion);
+        return new Response(JSON.stringify(filtered), { status: response.status, headers: response.headers });
+      } catch (error) {
+        // Geo targeting must never break booking: serve the unfiltered Mews payload.
+        console.warn("[rate-geo] availability filtering failed; serving unfiltered rates", error);
+        return response;
+      }
     }
     // Front statique + fallback SPA (géré par le binding ASSETS).
     return env.ASSETS.fetch(request);

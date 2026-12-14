@@ -18,6 +18,8 @@ import { WordsmithPanel } from "../../src/dashboard/WordsmithPanel.tsx";
 import { MediaLibraryPanel } from "./media/MediaLibraryPanel.tsx";
 import { ThemesAndTypographyPanel } from "./themes/ThemesAndTypographyPanel.tsx";
 import { RoomsEditorPanel } from "./rooms/RoomsEditorPanel.tsx";
+import { PoliciesPanel } from "./policies/PoliciesPanel.tsx";
+import { RateTargetingPanel } from "./policies/RateTargetingPanel.tsx";
 import { AdminResourcePanel } from "./AdminResourcePanel.tsx";
 import { RESOURCE_SECTIONS } from "../lib/resource-fields.ts";
 import { createAdminDashboardApi } from "../lib/dashboard-api.ts";
@@ -42,6 +44,18 @@ const REUSED_PANELS: Partial<Record<DashboardRouteId, PanelComponent>> = {
   media: MediaLibraryPanel,
   wordsmith: WordsmithPanel,
   themes: ({ api }) => <ThemesAndTypographyPanel api={api} />,
+  rates: ({ api }) => (
+    <div className="space-y-6">
+      <AdminResourcePanel api={api} section="rates" />
+      <RateTargetingPanel api={api} />
+    </div>
+  ),
+  policies: ({ api }) => (
+    <div className="space-y-6">
+      <PoliciesPanel api={api} />
+      <AdminResourcePanel api={api} section="policies" />
+    </div>
+  ),
   events: EventsCalendarPanel,
   settings: ({ api }) => (
     <div className="space-y-6">
