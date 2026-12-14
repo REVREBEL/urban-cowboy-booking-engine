@@ -207,7 +207,7 @@ export async function loadAddOnsFromD1(
   const enriched = items
     .map((contentItem, index) => {
       const item = parsed[index] as AddOnCmsItem;
-      console.log("DEBUG add-on-adapter: contentItem.id =", contentItem.id, "item.id =", item.id);
+      const extraId = extraIdByContentItem.get(contentItem.id);
       if (!extraId) {
         return item;
       }

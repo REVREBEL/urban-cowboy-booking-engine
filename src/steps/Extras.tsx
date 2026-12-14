@@ -132,9 +132,9 @@ export function Extras({ photoMode = false }: { photoMode?: boolean } = {}) {
     // COW-158: per-product quantity ceiling. When switching aliases for the
     // same Mews product, clamp the new alias's requestedUnits to its cap and
     // clear the previous alias's requestedUnits for the same product.
-    const mewsProductId = product.mewsProductId;
+    const mewsProductId = product.id;
     const sameProductAliases = mewsProductId
-      ? visibleProducts.filter((p) => p.mewsProductId === mewsProductId)
+      ? visibleProducts.filter((p) => p.id === mewsProductId)
       : [];
     const newAliasCap = product.enableQuantity && product.quantityCap
       ? product.quantityCap
