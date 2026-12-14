@@ -8,7 +8,7 @@ import { ProductionRateTray } from "@/components/rates/ProductionBasicRateTray";
 import type { RateCardConfig } from "@/types/rate-card";
 import type { PolicyLanguage } from "@/types/policy-language";
 import { useBooking } from "../state/booking";
-import { api, d1LocationIdForProperty } from "../lib/api";
+import { api } from "../lib/api";
 import { toPhotoTourRoom } from "@/data/photoTourRooms";
 import { photoGalleryForRoom } from "@/data/photoGalleries";
 
@@ -17,15 +17,14 @@ export function PhotoRateStep() {
   const [configs, setConfigs] = useState<RateCardConfig[]>([]);
   const [policyLanguage, setPolicyLanguage] = useState<Partial<PolicyLanguage>>({});
 
-  // Property-scoped Wordsmith policy copy, refetched on property change.
+  // Property-scoped Wordsmith policy copy, refetched on property change;
+  // the Worker resolves the Mews property key to its canonical D1 location.
   const policyProperty = booking.selectedRoom?.property ?? booking.properties?.[0];
   useEffect(() => {
     let active = true;
-    void (async () => {
-      const locationId = await d1LocationIdForProperty(policyProperty);
-      const labels = await api.policyLanguage(locationId);
+    void api.policyLanguage(policyProperty).then((labels) => {
       if (active) setPolicyLanguage(labels);
-    })();
+    });
     return () => { active = false; };
   }, [policyProperty]);
 

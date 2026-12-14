@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { ProductionRateTray } from "@/components/rates/ProductionBasicRateTray";
 import type { RateCardConfig } from "@/types/rate-card";
 import type { PolicyLanguage } from "@/types/policy-language";
-import { api, d1LocationIdForProperty } from "../lib/api";
+import { api } from "../lib/api";
 import { useBooking } from "../state/booking";
 
 export function Rates() {
@@ -20,16 +20,14 @@ export function Rates() {
   const [rateCardConfigs, setRateCardConfigs] = useState<RateCardConfig[]>([]);
   const [policyLanguage, setPolicyLanguage] = useState<Partial<PolicyLanguage>>({});
 
-  // Property-scoped Wordsmith policy copy: resolve the selected room's Mews
-  // property to its D1 location and refetch whenever the property changes.
+  // Property-scoped Wordsmith policy copy: the Worker resolves the selected
+  // room's Mews property to its canonical D1 location; refetch on change.
   const policyProperty = selectedRoom?.property ?? properties?.[0];
   useEffect(() => {
     let active = true;
-    void (async () => {
-      const locationId = await d1LocationIdForProperty(policyProperty);
-      const labels = await api.policyLanguage(locationId);
+    void api.policyLanguage(policyProperty).then((labels) => {
       if (active) setPolicyLanguage(labels);
-    })();
+    });
     return () => { active = false; };
   }, [policyProperty]);
 

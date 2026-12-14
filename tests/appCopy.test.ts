@@ -13,7 +13,7 @@ import {
 } from "../worker/app-copy.ts";
 import { policyLanguageRead } from "../worker/content-adapters.ts";
 import { featureSectionStories } from "../src/types/app-copy.ts";
-import { locationIdForProperty } from "../src/types/location-cms.ts";
+import { resolvePropertyLocationId } from "../worker/app-copy.ts";
 
 const root = new URL("../", import.meta.url);
 const read = (path: string) => readFileSync(new URL(path, root), "utf8");
@@ -31,10 +31,10 @@ function makeDb() {
     INSERT INTO tenants (id, slug, name) VALUES
       ('${TENANT}','urban-cowboy','Urban Cowboy'),
       ('${OTHER}','other','Other Tenant');
-    INSERT INTO locations (id, tenant_id, slug, name) VALUES
-      ('${CATS}','${TENANT}','catskills','Catskills'),
-      ('${DENVER}','${TENANT}','denver','Denver'),
-      ('foreign-location','${OTHER}','foreign','Foreign Place');
+    INSERT INTO locations (id, tenant_id, slug, name, mews_hotel_id) VALUES
+      ('${CATS}','${TENANT}','catskills','Catskills','mews-config-hotel'),
+      ('${DENVER}','${TENANT}','denver','Denver','mews-config-denver'),
+      ('foreign-location','${OTHER}','foreign','Foreign Place',NULL);
     INSERT INTO icons
       (id, tenant_id, name, slug, category, svg_content, svg_hash, normalized_svg_hash, is_global, status)
     VALUES
@@ -336,11 +336,6 @@ test("clearing tenant override preserves the parent referenced by editorial link
 });
 
 test("guest consumers resolve property scope and build Feature Section stories", () => {
-  const locations = { hotel: { id: "loc-hotel" }, creole: { id: "loc-creole" } } as any;
-  assert.equal(locationIdForProperty(locations, "hotel"), "loc-hotel");
-  assert.equal(locationIdForProperty(locations, "missing"), undefined);
-  assert.equal(locationIdForProperty(locations, null), undefined);
-  assert.equal(locationIdForProperty(locations, undefined), undefined);
 
   const item = (copyKey: string, text: string | null, iconPath: string | null = null) => ({
     copyKey, groupName: "Feature Section", portalName: copyKey, valueType: text === null && iconPath ? "icon" as const : "text" as const, text, iconPath,
@@ -366,17 +361,17 @@ test("guest consumers resolve property scope and build Feature Section stories",
 test("actual guest screens request property-scoped copy and refetch on property change", () => {
   for (const file of ["steps/Rates.tsx", "journey/PhotoRateStep.tsx"]) {
     const source = read(`src/${file}`);
-    assert.match(source, /d1LocationIdForProperty\(policyProperty\)/, file);
-    assert.match(source, /api\.policyLanguage\(locationId\)/, file);
+    assert.match(source, /api\.policyLanguage\(policyProperty\)/, file);
     assert.match(source, /\}, \[policyProperty\]\);/, file);
+    assert.doesNotMatch(source, /d1LocationIdForProperty|locationIdForProperty/, file);
   }
   const arrival = read("src/journey/PhotoArrival.tsx");
-  assert.match(arrival, /api\.appCopy\(locationContent\.id\)/);
+  assert.match(arrival, /api\.appCopy\("hotel"\)/);
   assert.match(arrival, /featureSectionStories\(/);
   assert.match(arrival, /enableFeatureSection/);
   const apiSource = read("src/lib/api.ts");
-  assert.match(apiSource, /policyLanguage: \(locationId\?: string\)/);
-  assert.match(apiSource, /appCopy: \(locationId\?: string\)/);
+  assert.match(apiSource, /policyLanguage: \(propertyKey\?: string \| null\)/);
+  assert.match(apiSource, /appCopy: \(propertyKey\?: string \| null\)/);
 });
 
 function makeLegacyDb() {
@@ -447,4 +442,107 @@ test("populated legacy copy, editorial links and icon links survive forward and 
     assert.equal(backup.custom_text, "Legacy property refund");
     assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);
   } finally { db.close(); }
+});
+
+function propertyEnv(db: DatabaseSync, source: string) {
+  return {
+    DB: d1(db), TENANT_ID: TENANT,
+    MEWS_CONFIG_ID: "mews-config-hotel",
+    WEBFLOW_LOCATION_ITEM_ID: "webflow-item-hotel",
+    WEBFLOW_SITE_ID: "site", WEBFLOW_CMS_API_TOKEN: "token",
+    WEBFLOW_CONTENT_SETTINGS_COLLECTION_ID: "settings",
+    WEBFLOW_POLICY_LANGUAGE_ITEM_ID: "policy-item",
+    CONTENT_SOURCE_POLICY_LANGUAGE: source,
+  } as any;
+}
+
+function stubWebflowPolicy() {
+  globalThis.fetch = (async (input: unknown) => {
+    if (!String(input).includes("/items/policy-item/live")) return new Response("not found", { status: 404 });
+    return new Response(JSON.stringify({
+      id: "policy-item", isDraft: false, isArchived: false,
+      fieldData: { "refundable-language": "Webflow refund", "next-due-date": "Webflow final" },
+    }), { status: 200, headers: { "content-type": "application/json" } });
+  }) as typeof fetch;
+}
+
+test("Worker resolves Mews property to canonical D1 location independent of CMS ids", async () => {
+  const db = makeDb();
+  const originalFetch = globalThis.fetch;
+  try {
+    const env = propertyEnv(db, "webflow");
+    assert.equal(await resolvePropertyLocationId(d1(db), env, TENANT, "hotel"), CATS);
+    assert.equal(await resolvePropertyLocationId(d1(db), env, TENANT, "unknown-property"), null);
+
+    await saveAppCopyOverride(ctx(db, { scope: "tenant", text: "Tenant refund" }), POLICY_KEY, admin);
+    await saveAppCopyOverride(ctx(db, { scope: "property", locationId: CATS, text: "Cats refund" }), POLICY_KEY, admin);
+    await saveAppCopyOverride(ctx(db, { scope: "property", locationId: DENVER, text: "Denver refund" }), POLICY_KEY, admin);
+
+    stubWebflowPolicy();
+    const readPolicy = async (query: string) => bodyOf(await policyLanguageRead({
+      request: new Request(`https://example.test/api/content/policy-language${query}`),
+      env, waitUntil: () => undefined,
+    }));
+    // Webflow mode: the CMS payload id differs from the D1 location id, yet
+    // ?property=hotel resolves canonically to the Catskills override.
+    assert.equal((await readPolicy("?property=hotel")).language.refundableLanguage, "Cats refund");
+    assert.equal((await readPolicy("?property=hotel")).language.nextDueDate, "Webflow final");
+    // Unmapped property: tenant fallback, never another property's override.
+    assert.equal((await readPolicy("?property=unknown-property")).language.refundableLanguage, "Tenant refund");
+    assert.equal((await readPolicy("")).language.refundableLanguage, "Tenant refund");
+
+    const guestText = async (query: string) => {
+      const body = await bodyOf(await guestAppCopy(ctx(db, undefined, `https://example.test/api/content/app-copy${query}`)));
+      return body.items.find((entry: any) => entry.copyKey === POLICY_KEY).text;
+    };
+    // guestAppCopy needs the same env bindings for resolution.
+    const scopedGuest = async (query: string) => bodyOf(await guestAppCopy({
+      request: new Request(`https://example.test/api/content/app-copy${query}`),
+      env,
+    }));
+    assert.equal((await scopedGuest("?property=hotel")).items.find((e: any) => e.copyKey === POLICY_KEY).text, "Cats refund");
+    assert.equal((await scopedGuest("?property=unknown-property")).items.find((e: any) => e.copyKey === POLICY_KEY).text, "Tenant refund");
+    assert.equal(await guestText("?location=catskills"), "Cats refund");
+  } finally {
+    globalThis.fetch = originalFetch;
+    db.close();
+  }
+});
+
+test("D1 mode resolves property scope canonically and never leaks sibling property copy", async () => {
+  const db = makeDb();
+  const originalFetch = globalThis.fetch;
+  try {
+    const payload = {
+      "refundable-language": "D1 refund", "refundable-language-sub-title": "D1 refund sub",
+      "partially-refundable-language": "D1 partial", "partially-refundable-language-sub-title": "D1 partial sub",
+      "non-refundable-language": "D1 none", "non-refundable-language-sub-title": "D1 none sub",
+      "at-time-of-booking": "D1 today", "at-time-of-booking-sub-title": "D1 today sub",
+      "next-due-date": "D1 final", "next-due-date-sub-title": "D1 final sub",
+    };
+    db.prepare(
+      "INSERT INTO content_items (id, tenant_id, location_id, kind, slug, status, current_revision_id) VALUES ('policy-d1', ?, ?, 'policy', 'policy-language', 'published', 'policy-d1-rev')",
+    ).run(TENANT, CATS);
+    db.prepare(
+      "INSERT INTO content_revisions (id, content_item_id, revision, payload_json, created_by) VALUES ('policy-d1-rev', 'policy-d1', 1, ?, 'test')",
+    ).run(JSON.stringify(payload));
+
+    await saveAppCopyOverride(ctx(db, { scope: "tenant", text: "Tenant refund" }), POLICY_KEY, admin);
+    await saveAppCopyOverride(ctx(db, { scope: "property", locationId: CATS, text: "Cats refund" }), POLICY_KEY, admin);
+    await saveAppCopyOverride(ctx(db, { scope: "property", locationId: DENVER, text: "Denver refund" }), POLICY_KEY, admin);
+
+    stubWebflowPolicy();
+    const readPolicy = async (query: string) => bodyOf(await policyLanguageRead({
+      request: new Request(`https://example.test/api/content/policy-language${query}`),
+      env: propertyEnv(db, "d1"), waitUntil: () => undefined,
+    }));
+    const scoped = await readPolicy("?property=hotel");
+    assert.equal(scoped.language.refundableLanguage, "Cats refund");
+    assert.equal(scoped.language.nextDueDate, "D1 final");
+    const unmapped = await readPolicy("?property=unknown-property");
+    assert.equal(unmapped.language.refundableLanguage, "Tenant refund");
+  } finally {
+    globalThis.fetch = originalFetch;
+    db.close();
+  }
 });

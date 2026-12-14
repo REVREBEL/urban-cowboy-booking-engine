@@ -14,12 +14,31 @@ import { diffParity } from "./shadow-read.ts";
 import { normalizePolicyLanguage, POLICY_LANGUAGE_FIELDS, type PolicySourceItem } from "./policy-language.ts";
 import { latestParityReport, recordParityReport } from "./published-snapshots.ts";
 import { onRequestGet as webflowPolicyLanguage } from "./webflow/policy-language.ts";
-import { loadPolicyLanguageOverrides } from "./app-copy.ts";
+import { loadPolicyLanguageOverrides, resolvePropertyLocationId } from "./app-copy.ts";
 
 type Ctx = { request: Request; env: Env; waitUntil: (promise: Promise<unknown>) => void };
 
 const POLICY_ITEM_SLUG = "policy-language";
 const CACHE_HEADERS = "public, max-age=60, s-maxage=300";
+
+/**
+ * Request scope with canonical property resolution: an explicit ?location=
+ * (D1 id) wins; otherwise ?property=<mewsKey> resolves through the Worker
+ * property binding to the verified D1 location, independent of whether the
+ * active content source is Webflow or D1. Unmapped properties stay tenant-wide.
+ */
+async function resolvedScope(ctx: Ctx): Promise<TenantScope> {
+  const scope = scopeFor(ctx.request, ctx.env);
+  if (scope.locationId) return scope;
+  const property = new URL(ctx.request.url).searchParams.get("property")?.trim();
+  if (!property) return scope;
+  try {
+    const locationId = await resolvePropertyLocationId(dbForContent(ctx.env), ctx.env, scope.tenantId, property);
+    return locationId ? { ...scope, locationId } : scope;
+  } catch {
+    return scope;
+  }
+}
 
 function scopeFor(request: Request, env: Env): TenantScope {
   return {
@@ -87,7 +106,7 @@ export function policyLanguageParity(
 async function withPolicyOverrides(response: Response, ctx: Ctx): Promise<Response> {
   if (!response.ok) return response;
   try {
-    const scope = scopeFor(ctx.request, ctx.env);
+    const scope = await resolvedScope(ctx);
     const overrides = await loadPolicyLanguageOverrides(dbForContent(ctx.env), scope.tenantId, scope.locationId);
     if (!Object.keys(overrides).length) return response;
     const body = (await response.clone().json().catch(() => null)) as { language?: Partial<PolicyLanguage> } | null;
@@ -117,7 +136,7 @@ export async function policyLanguageRead(ctx: Ctx): Promise<Response> {
     ctx.waitUntil((async () => {
       try {
         const db = dbForContent(ctx.env);
-        const scope = scopeFor(ctx.request, ctx.env);
+        const scope = await resolvedScope(ctx);
         const d1 = await loadPolicyLanguageFromD1(db, scope);
         const summary = policyLanguageParity(webflow.language ?? {}, d1?.language ?? {});
         // Persist only changes. Shadow runs on guest requests, so writing on
@@ -136,7 +155,7 @@ export async function policyLanguageRead(ctx: Ctx): Promise<Response> {
 
   // d1 mode: published D1 data only, with Webflow as a safe fallback.
   try {
-    const payload = await loadPolicyLanguageFromD1(dbForContent(ctx.env), scopeFor(ctx.request, ctx.env));
+    const payload = await loadPolicyLanguageFromD1(dbForContent(ctx.env), await resolvedScope(ctx));
     if (payload) {
       return withPolicyOverrides(new Response(JSON.stringify({ language: payload.language }), {
         status: 200,

@@ -105,8 +105,10 @@ export function PhotoArrival() {
       // Wordsmith Feature Section (six text + three icon fields) is the live
       // authority when published copy resolves for this property; legacy CMS
       // features and the bundled pillars remain fallbacks in that order.
-      // locationContent.id is the D1 location id in D1-sourced payloads.
-      const wordsmithStories = featureSectionStories(await api.appCopy(locationContent.id));
+      // The Worker resolves the "hotel" Mews property binding to the canonical
+      // D1 location independently of the active content source; unresolved
+      // properties fall back to tenant copy, then the legacy chains below.
+      const wordsmithStories = featureSectionStories(await api.appCopy("hotel"));
       if (!active) return;
       setStories(wordsmithStories.length ? wordsmithStories : cmsStories.length ? cmsStories : FALLBACK_PILLARS);
     }).catch(() => {

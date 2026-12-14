@@ -8,7 +8,7 @@ import {
   requestedProperty,
   verifyLocationAuthorized,
 } from "./auth.ts";
-import type { Env } from "./mews/_lib.ts";
+import { propertyByKey, type Env } from "./mews/_lib.ts";
 import type { PolicyLanguage } from "../src/types/policy-language.ts";
 import {
   POLICY_LANGUAGE_COPY_FIELDS,
@@ -351,13 +351,59 @@ export async function saveAppCopyOverride(
   return json({ ok: true, copyKey, scope: input.scope, locationId });
 }
 
+/**
+ * Resolve a Mews property key (e.g. "hotel") to the canonical tenant-scoped
+ * D1 location id through the Worker property binding, independent of the
+ * active content source. The binding's Mews config id is matched against
+ * locations.mews_hotel_id first, then its CMS item id against locations.id.
+ * Returns null for unmapped properties or when no D1 location matches, so
+ * callers fall back to tenant scope and never leak another property's copy.
+ */
+export async function resolvePropertyLocationId(
+  db: D1Database,
+  env: Env,
+  tenantId: string,
+  propertyKey: string,
+): Promise<string | null> {
+  const binding = propertyByKey(env, propertyKey);
+  if (!binding) return null;
+  try {
+    if (binding.configId) {
+      const byConfig = await db.prepare(
+        "SELECT id FROM locations WHERE tenant_id = ?1 AND mews_hotel_id = ?2 LIMIT 1",
+      ).bind(tenantId, binding.configId).first();
+      if (byConfig) return String(byConfig.id);
+    }
+    if (binding.locationCmsItemId) {
+      const byCmsId = await db.prepare(
+        "SELECT id FROM locations WHERE tenant_id = ?1 AND id = ?2 LIMIT 1",
+      ).bind(tenantId, binding.locationCmsItemId).first();
+      if (byCmsId) return String(byCmsId.id);
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
 /** Guest read: effective copy only, never drafts or admin metadata. */
 export async function guestAppCopy(ctx: AppCopyCtx): Promise<Response> {
   const db = ctx.env.DB;
   if (!db) return json({ error: "D1 not configured" }, 503);
   const tenantId = ctx.env.TENANT_ID?.trim() || "urban-cowboy";
-  const location = requestedProperty(ctx.request);
+  let location = requestedProperty(ctx.request);
   if (location instanceof Response) return json({ error: "invalid_location" }, 400);
+  if (!location) {
+    const properties = new URL(ctx.request.url).searchParams.getAll("property");
+    if (properties.length > 1 || (properties.length === 1 && (!properties[0] || properties[0] !== properties[0].trim()))) {
+      return json({ error: "invalid_property" }, 400);
+    }
+    if (properties.length === 1) {
+      // Canonical Worker-side resolution; unmapped properties fall back to
+      // tenant scope rather than guessing an id from a CMS payload.
+      location = await resolvePropertyLocationId(db, ctx.env, tenantId, properties[0]);
+    }
+  }
   if (location && !(await ownedLocation(db, tenantId, location))) {
     return json({ error: "invalid_location" }, 400);
   }

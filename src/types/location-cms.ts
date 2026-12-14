@@ -23,17 +23,3 @@ export interface BookingLocationCms {
 }
 
 export type BookingLocationCmsMap = Record<string, BookingLocationCms>;
-
-/**
- * Resolve a Mews property key (e.g. "hotel") to the D1 location id carried by
- * the locations payload. In Webflow-sourced payloads the id is a Webflow item
- * id, not a D1 location; scoped guest routes simply find no D1 location for
- * it and callers degrade to unscoped/legacy content.
- */
-export function locationIdForProperty(
-  locations: BookingLocationCmsMap,
-  propertyKey: string | null | undefined,
-): string | undefined {
-  if (!propertyKey) return undefined;
-  return locations[propertyKey]?.id || undefined;
-}
