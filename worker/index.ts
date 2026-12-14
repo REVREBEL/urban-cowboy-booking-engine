@@ -1,4 +1,5 @@
 import { listAuthorizedProperties, listAdminReferences } from "./property-access.ts";
+import { countryToGeoRegion, filterAvailabilityByGeoTargeting } from "./rate-geo.ts";
 import { getPropertyEditorRecord } from "./property-editor.ts";
 // Worker entrypoint (modèle Workers + Static Assets).
 //
@@ -112,7 +113,6 @@ import {
   getAdminPolicy,
   getPolicyLookups,
   getRateGeoTargeting,
-  getAllRateGeoTargeting,
   getTargetPolicyAssignments,
   listAdminPolicies,
   listPolicyAssignments,
@@ -666,11 +666,6 @@ async function handleRequest(request: Request, env: Env, ctx: ExecutionContext):
       if (request.method === "PUT") return updateRateGeoTargeting(adminCtx, rateId);
       return json({ error: "not_found" }, 404);
     }
-    // COW-157: fetch all rate geo targeting rules for guest-facing eligibility
-    if (url.pathname.match(/^\/api\/admin\/rates\/geo-targeting\/?$/)) {
-      if (request.method !== "GET") return json({ error: "not_found" }, 404);
-      return getAllRateGeoTargeting(adminCtx);
-    }
     // Specific paths first: /snapshots/rollback must not be read as a collection.
     if (url.pathname.match(/^\/api\/content\/snapshots\/rollback\/?$/)) {
       if (request.method !== "POST") return json({ error: "not_found" }, 404);
@@ -737,7 +732,27 @@ async function handleRequest(request: Request, env: Env, ctx: ExecutionContext):
       }
       const handler = ROUTES[match[1]]?.[request.method.toUpperCase()];
       if (!handler) return json({ error: "not_found" }, 404);
-      return handler({ request, env, waitUntil: (p) => ctx.waitUntil(p) });
+      const handlerCtx = { request, env, waitUntil: (p: Promise<unknown>) => ctx.waitUntil(p) };
+      if (match[1] !== "availability" || request.method.toUpperCase() !== "POST") {
+        return handler(handlerCtx);
+      }
+      // COW-157 guest rate geo targeting: the Mews handler stays D1-free (Mews
+      // remains the ARI authority); this routing layer filters the merged
+      // availability payload by ref_geo_rules for the guest's region.
+      const response = await handler(handlerCtx);
+      if (response.status !== 200 || !env.DB) return response;
+      const guestRegion = countryToGeoRegion((request as { cf?: { country?: string } }).cf?.country);
+      if (!guestRegion) return response;
+      try {
+        const payload = await response.clone().json() as Record<string, any>;
+        const tenantId = env.TENANT_ID?.trim() || "urban-cowboy";
+        const filtered = await filterAvailabilityByGeoTargeting(env.DB, tenantId, payload, guestRegion);
+        return new Response(JSON.stringify(filtered), { status: response.status, headers: response.headers });
+      } catch (error) {
+        // Geo targeting must never break booking: serve the unfiltered Mews payload.
+        console.warn("[rate-geo] availability filtering failed; serving unfiltered rates", error);
+        return response;
+      }
     }
     // Front statique + fallback SPA (géré par le binding ASSETS).
     return env.ASSETS.fetch(request);

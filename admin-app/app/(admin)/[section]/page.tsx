@@ -144,12 +144,12 @@ export default async function SectionPage({
       );
     }
 
-    // Locations owns property-level policy assignments in addition to its
-    // blueprint reference view (COW-157).
+    // Locations keeps its editorial panel (COW-150) and additionally owns
+    // property-level policy assignments (COW-157).
     if (blueprintPage.slug === "locations") {
       return (
         <div className="flex flex-col gap-6">
-          <BlueprintSectionView page={blueprintPage} />
+          <PropertyEditorialPanel entity="locations" />
           <LocationPolicyPanel />
         </div>
       );

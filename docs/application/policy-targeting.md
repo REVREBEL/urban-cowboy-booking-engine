@@ -1,6 +1,6 @@
 # Policy definitions, assignments and rate geo targeting (COW-157)
 
-Migration `0014_policy_and_geo_targeting.sql` implements the policy/targeting part of the
+Migration `0018_policy_and_geo_targeting.sql` implements the policy/targeting part of the
 owner-approved M4 contract (D04, D07). It is a forward migration: the eight original
 migrations stay immutable.
 

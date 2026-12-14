@@ -3,9 +3,11 @@
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import test from "node:test";
+import { register } from "node:module";
 import { DatabaseSync } from "node:sqlite";
 import type { Principal } from "../worker/auth.ts";
 import type { PoliciesAdminCtx } from "../worker/policies-admin.ts";
+import { countryToGeoRegion, filterAvailabilityByGeoTargeting } from "../worker/rate-geo.ts";
 import {
   createAdminPolicy,
   createPolicyAssignment,
@@ -30,13 +32,29 @@ import {
   validateWindow,
 } from "../src/shared/policy-targeting.ts";
 
+// worker/index.ts imports Mews handlers extensionlessly; register the same
+// resolve hook as tests/mewsAriAuthority.test.ts so the entrypoint can be
+// imported for the guest availability integration test.
+register(`data:text/javascript,${encodeURIComponent(`
+export async function resolve(specifier, context, nextResolve) {
+  try { return await nextResolve(specifier, context); }
+  catch (err) {
+    if (err && /^\\.{1,2}\\//.test(specifier) &&
+        (err.code === "ERR_MODULE_NOT_FOUND" || err.code === "ERR_UNSUPPORTED_DIR_IMPORT")) {
+      return nextResolve(specifier + ".ts", context);
+    }
+    throw err;
+  }
+}
+`)}`);
+
 const root = new URL("../", import.meta.url);
 const read = (path: string) => readFileSync(new URL(path, root), "utf8");
 const TENANT = "urban-cowboy";
 const OTHER = "other-tenant";
 const CATS = "catskills";
 const DENVER = "denver";
-const MIGRATION = "migrations/0014_policy_and_geo_targeting.sql";
+const MIGRATION = "migrations/0018_policy_and_geo_targeting.sql";
 
 function allMigrations(): string[] {
   return readdirSync(new URL("../migrations/", import.meta.url))
@@ -46,7 +64,7 @@ function allMigrations(): string[] {
 
 function apply(db: DatabaseSync, file: string) {
   const sql = read(`migrations/${file}`);
-  if (file === "0014_policy_and_geo_targeting.sql") {
+  if (file === "0018_policy_and_geo_targeting.sql") {
     db.exec("BEGIN");
     try {
       db.exec(sql);
@@ -60,7 +78,7 @@ function apply(db: DatabaseSync, file: string) {
   }
 }
 
-function migratedDb(upTo = "0014_policy_and_geo_targeting.sql"): DatabaseSync {
+function migratedDb(upTo = "0018_policy_and_geo_targeting.sql"): DatabaseSync {
   const db = new DatabaseSync(":memory:");
   db.exec("PRAGMA foreign_keys = ON");
   for (const file of allMigrations()) {
@@ -252,10 +270,10 @@ function seedLegacyPolicyData(db: DatabaseSync) {
   `);
 }
 
-test("0014 preserves every policy target, window and editorial link", () => {
-  const db = migratedDb("0013_room_match_configuration.sql");
+test("0018 preserves every policy target, window and editorial link", () => {
+  const db = migratedDb("0017_cow150_publication_and_media_audit_guards.sql");
   seedLegacyPolicyData(db);
-  apply(db, "0014_policy_and_geo_targeting.sql");
+  apply(db, "0018_policy_and_geo_targeting.sql");
 
   const assignments = db.prepare(
     `SELECT policy_id, policy_type_id, location_id, room_type_id, rate_id, is_global, enabled,
@@ -282,10 +300,10 @@ test("0014 preserves every policy target, window and editorial link", () => {
   db.close();
 });
 
-test("0014 preserves rate geo modes and regions and retires per-rate settings", () => {
-  const db = migratedDb("0013_room_match_configuration.sql");
+test("0018 preserves rate geo modes and regions and retires per-rate settings", () => {
+  const db = migratedDb("0017_cow150_publication_and_media_audit_guards.sql");
   seedLegacyPolicyData(db);
-  apply(db, "0014_policy_and_geo_targeting.sql");
+  apply(db, "0018_policy_and_geo_targeting.sql");
 
   assert.deepEqual(
     (db.prepare("SELECT rate_id, mode FROM ref_geo_rules ORDER BY rate_id").all() as any[]).map((row) => ({ ...row })),
@@ -307,18 +325,18 @@ test("0014 preserves rate geo modes and regions and retires per-rate settings", 
   db.close();
 });
 
-test("0014 aborts on conflicting duplicate assignments instead of choosing silently", () => {
-  const db = migratedDb("0013_room_match_configuration.sql");
+test("0018 aborts on conflicting duplicate assignments instead of choosing silently", () => {
+  const db = migratedDb("0017_cow150_publication_and_media_audit_guards.sql");
   seedLegacyPolicyData(db);
   db.exec(`
     INSERT INTO policies (id, tenant_id, type_id, name, active, target_table, target_id, policy_id, display_order)
       VALUES ('policy-room-copy', '${TENANT}', 'room_type', 'Room Policy', 1, 'room_types', 'room-a', 'policy-room', 3);
   `);
-  assert.throws(() => apply(db, "0014_policy_and_geo_targeting.sql"), /constraint failed/);
+  assert.throws(() => apply(db, "0018_policy_and_geo_targeting.sql"), /constraint failed/);
   db.close();
 });
 
-test("0014 keeps Rate Geo Targeting a typed Boolean but allows property scope", () => {
+test("0018 keeps Rate Geo Targeting a typed Boolean but allows property scope", () => {
   const db = migratedDb();
   seedScope(db);
   assert.doesNotThrow(() => db.exec("UPDATE app_settings SET is_global=0 WHERE setting_key='booking.rate_geo_targeting'"));
@@ -601,4 +619,278 @@ test("rate geo targeting reads and writes exact modes and regions", async () => 
   assert.equal(excluded.body.mode, "exclude_us");
   assert.deepEqual(excluded.body.regionIds, []);
   db.close();
+});
+
+test("direct assignment update/delete by ID authorize the existing target (other property and global)", async () => {
+  const db = apiDb();
+  db.exec(`INSERT INTO policy_assignments (id,tenant_id,policy_id,policy_type_id,rate_id,override_priority)
+    VALUES ('a-denver','${TENANT}','policy-rate','rate','rate-b',1)`);
+  db.exec(`INSERT INTO policy_assignments (id,tenant_id,policy_id,policy_type_id,is_global,override_priority)
+    VALUES ('a-global','${TENANT}','policy-prop','property',1,9)`);
+
+  const restricted = authorize([CATS]);
+  // Another property's assignment cannot be deleted or moved by direct ID.
+  assert.equal((await call(deletePolicyAssignment(makeCtx(db), "policy-rate", "a-denver", restricted))).status, 403);
+  const moved = await call(updatePolicyAssignment(
+    makeCtx(db, { targetType: "rate", targetId: "rate-a" }, "https://x/api/admin/policies/policy-rate/assignments/a-denver", "PATCH"),
+    "policy-rate", "a-denver", restricted,
+  ));
+  assert.equal(moved.status, 403, "moving an unauthorized assignment into an authorized property is refused");
+  assert.equal(db.prepare("SELECT rate_id FROM policy_assignments WHERE id='a-denver'").get()!.rate_id, "rate-b");
+  // Global assignments require portfolio access even by direct ID.
+  assert.equal((await call(deletePolicyAssignment(makeCtx(db), "policy-prop", "a-global", restricted))).status, 403);
+  const globalUpdate = await call(updatePolicyAssignment(
+    makeCtx(db, { overridePriority: 1 }, "https://x/api/admin/policies/policy-prop/assignments/a-global", "PATCH"),
+    "policy-prop", "a-global", restricted,
+  ));
+  assert.equal(globalUpdate.status, 403);
+  // Portfolio admin retains full control.
+  assert.equal((await call(deletePolicyAssignment(makeCtx(db), "policy-rate", "a-denver", authorize()))).status, 200);
+  db.close();
+});
+
+test("shared definitions require portfolio access; property-only definitions stay editable by scoped admins", async () => {
+  const db = apiDb();
+  // Tenant-wide definition: scoped admin may not rename or deactivate it.
+  db.exec(`UPDATE policies SET availability_scope='tenant' WHERE id='policy-rate'`);
+  const tenantWide = await call(updateAdminPolicy(
+    makeCtx(db, { name: "Renamed by scoped admin" }, "https://x/api/admin/policies/policy-rate", "PATCH"),
+    "policy-rate", authorize([CATS]),
+  ));
+  assert.equal(tenantWide.status, 403);
+  assert.equal(tenantWide.body.error, "portfolio_scope_required");
+  const deactivated = await call(updateAdminPolicy(
+    makeCtx(db, { active: false }, "https://x/api/admin/policies/policy-rate", "PATCH"),
+    "policy-rate", authorize([CATS]),
+  ));
+  assert.equal(deactivated.status, 403);
+  assert.equal((await call(updateAdminPolicy(
+    makeCtx(db, { name: "Renamed by portfolio" }, "https://x/api/admin/policies/policy-rate", "PATCH"),
+    "policy-rate", authorize(),
+  ))).status, 200);
+
+  // Definition assigned only in Denver: scoped Catskills admin is refused.
+  db.exec(`INSERT INTO policy_assignments (id,tenant_id,policy_id,policy_type_id,rate_id,override_priority)
+    VALUES ('a-denver-2','${TENANT}','policy-rate-2','rate','rate-b',1)`);
+  assert.equal((await call(updateAdminPolicy(
+    makeCtx(db, { name: "Denver policy rename" }, "https://x/api/admin/policies/policy-rate-2", "PATCH"),
+    "policy-rate-2", authorize([CATS]),
+  ))).status, 403);
+
+  // Definition assigned only in Catskills: scoped admin may edit it.
+  db.exec(`INSERT INTO policy_assignments (id,tenant_id,policy_id,policy_type_id,room_type_id,override_priority)
+    VALUES ('a-cats','${TENANT}','policy-room','room_type','room-a',1)`);
+  const ownEdit = await call(updateAdminPolicy(
+    makeCtx(db, { name: "Catskills room policy" }, "https://x/api/admin/policies/policy-room", "PATCH"),
+    "policy-room", authorize([CATS]),
+  ));
+  assert.equal(ownEdit.status, 200, JSON.stringify(ownEdit.body));
+
+  // Creating a tenant-wide definition also requires portfolio access.
+  const createTenantWide = await call(createAdminPolicy(
+    makeCtx(db, { typeId: "rate", name: "Wide policy", availabilityScope: "tenant" }), authorize([CATS]),
+  ));
+  assert.equal(createTenantWide.status, 403);
+  db.close();
+});
+
+test("setPolicyAvailability preserves unauthorized rows and blocks scope escapes for scoped admins", async () => {
+  const db = apiDb();
+  db.exec(`UPDATE policies SET availability_scope='location' WHERE id='policy-room'`);
+  db.exec(`INSERT INTO policy_availability_locations (tenant_id,policy_id,location_id)
+    VALUES ('${TENANT}','policy-room','${CATS}'),('${TENANT}','policy-room','${DENVER}')`);
+
+  const restricted = authorize([CATS]);
+  const narrowed = await call(setPolicyAvailability(
+    makeCtx(db, { availabilityScope: "location", locationIds: [CATS] }, "https://x/api/admin/policies/policy-room/availability", "PUT"),
+    "policy-room", restricted,
+  ));
+  assert.equal(narrowed.status, 200, JSON.stringify(narrowed.body));
+  const remaining = (db.prepare("SELECT location_id FROM policy_availability_locations WHERE policy_id='policy-room' ORDER BY location_id").all() as any[])
+    .map((row) => row.location_id);
+  assert.deepEqual(remaining, [CATS, DENVER], "unauthorized Denver availability row is preserved");
+
+  const toTenant = await call(setPolicyAvailability(
+    makeCtx(db, { availabilityScope: "tenant", locationIds: [] }, "https://x/api/admin/policies/policy-room/availability", "PUT"),
+    "policy-room", restricted,
+  ));
+  assert.equal(toTenant.status, 403);
+  const toUnknown = await call(setPolicyAvailability(
+    makeCtx(db, { availabilityScope: "unknown", locationIds: [] }, "https://x/api/admin/policies/policy-room/availability", "PUT"),
+    "policy-room", restricted,
+  ));
+  assert.equal(toUnknown.status, 403);
+  assert.equal(db.prepare("SELECT availability_scope FROM policies WHERE id='policy-room'").get()!.availability_scope, "location");
+
+  // Portfolio admin can widen to tenant scope.
+  const widened = await call(setPolicyAvailability(
+    makeCtx(db, { availabilityScope: "tenant", locationIds: [] }, "https://x/api/admin/policies/policy-room/availability", "PUT"),
+    "policy-room", authorize(),
+  ));
+  assert.equal(widened.status, 200, JSON.stringify(widened.body));
+  assert.equal(db.prepare("SELECT availability_scope FROM policies WHERE id='policy-room'").get()!.availability_scope, "tenant");
+  db.close();
+});
+
+// ============================================================================
+// Guest rate geo eligibility (COW-157 P1: real guest path, not admin config)
+// ============================================================================
+
+const GEO_MEWS_IDS = [
+  "mews-none",
+  "mews-exclude-us",
+  "mews-exclude-na",
+  "mews-intl-all",
+  "mews-selected-eu",
+  "mews-selected-us",
+  "mews-norule",
+] as const;
+
+function seedGuestGeo(db: DatabaseSync) {
+  db.exec(`
+    INSERT INTO rates (id, tenant_id, location_id, name, rate_product_id) VALUES
+      ('geo-none', '${TENANT}', '${CATS}', 'None', 'mews-none'),
+      ('geo-exclude-us', '${TENANT}', '${CATS}', 'Exclude US', 'mews-exclude-us'),
+      ('geo-exclude-na', '${TENANT}', '${CATS}', 'Exclude NA', 'mews-exclude-na'),
+      ('geo-intl-all', '${TENANT}', '${CATS}', 'Intl All', 'mews-intl-all'),
+      ('geo-selected-eu', '${TENANT}', '${CATS}', 'Selected EU', 'mews-selected-eu'),
+      ('geo-selected-us', '${TENANT}', '${CATS}', 'Selected US', 'mews-selected-us');
+    INSERT INTO ref_geo_rules (tenant_id, rate_id, mode) VALUES
+      ('${TENANT}', 'geo-none', 'none'),
+      ('${TENANT}', 'geo-exclude-us', 'exclude_us'),
+      ('${TENANT}', 'geo-exclude-na', 'exclude_north_america'),
+      ('${TENANT}', 'geo-intl-all', 'international_all'),
+      ('${TENANT}', 'geo-selected-eu', 'international_selected'),
+      ('${TENANT}', 'geo-selected-us', 'international_selected');
+    INSERT INTO ref_geo_rule_regions (tenant_id, rate_id, region_id, mode) VALUES
+      ('${TENANT}', 'geo-selected-eu', 'europe', 'international_selected'),
+      ('${TENANT}', 'geo-selected-us', 'united_states', 'international_selected');
+    UPDATE app_settings SET value='true', enabled=1
+     WHERE tenant_id='${TENANT}' AND setting_key='booking.rate_geo_targeting';
+  `);
+}
+
+function guestAvailabilityPayload() {
+  return {
+    RateGroups: [{ Id: "group-1" }],
+    Rates: GEO_MEWS_IDS.map((id) => ({ Id: id, Name: id })),
+    RoomCategoryAvailabilities: [
+      {
+        RoomCategoryId: "rc-1",
+        RoomOccupancyAvailabilities: [
+          { Pricing: GEO_MEWS_IDS.map((rateId) => ({ RateId: rateId, Price: { TotalAmount: { USD: { GrossValue: 100 } } } })) },
+        ],
+      },
+    ],
+    ViolatedRestrictions: [],
+  };
+}
+
+const eligibleIds = (payload: ReturnType<typeof guestAvailabilityPayload>) =>
+  payload.Rates.map((rate) => rate.Id).sort();
+
+test("guest geo resolver filters every mode by the effective property flag", async () => {
+  const db = apiDb();
+  seedGuestGeo(db);
+  const adapter = d1(db);
+
+  assert.equal(countryToGeoRegion("US"), "united_states");
+  assert.equal(countryToGeoRegion("de"), "europe");
+  assert.equal(countryToGeoRegion("CA"), "canada");
+  assert.equal(countryToGeoRegion("MX"), "mexico");
+  assert.equal(countryToGeoRegion("JP"), "asia");
+  assert.equal(countryToGeoRegion("BR"), null);
+  assert.equal(countryToGeoRegion(undefined), null);
+
+  const us = await filterAvailabilityByGeoTargeting(adapter, TENANT, guestAvailabilityPayload(), "united_states");
+  assert.deepEqual(eligibleIds(us), ["mews-none", "mews-norule", "mews-selected-us"]);
+  assert.deepEqual(
+    us.RoomCategoryAvailabilities[0].RoomOccupancyAvailabilities[0].Pricing.map((p: any) => p.RateId).sort(),
+    ["mews-none", "mews-norule", "mews-selected-us"],
+    "pricing entries for ineligible rates are stripped too",
+  );
+
+  const europe = await filterAvailabilityByGeoTargeting(adapter, TENANT, guestAvailabilityPayload(), "europe");
+  assert.deepEqual(eligibleIds(europe), [
+    "mews-exclude-na", "mews-exclude-us", "mews-intl-all", "mews-none", "mews-norule", "mews-selected-eu",
+  ]);
+
+  const canada = await filterAvailabilityByGeoTargeting(adapter, TENANT, guestAvailabilityPayload(), "canada");
+  assert.deepEqual(eligibleIds(canada), ["mews-exclude-us", "mews-intl-all", "mews-none", "mews-norule"]);
+
+  // Flag off: every rate stays eligible regardless of mode/region.
+  db.exec(`UPDATE app_settings SET value='false' WHERE tenant_id='${TENANT}' AND setting_key='booking.rate_geo_targeting'`);
+  const off = await filterAvailabilityByGeoTargeting(adapter, TENANT, guestAvailabilityPayload(), "united_states");
+  assert.deepEqual(eligibleIds(off), [...GEO_MEWS_IDS].sort());
+
+  // Unknown guest region fails open (no eligibility change).
+  db.exec(`UPDATE app_settings SET value='true' WHERE tenant_id='${TENANT}' AND setting_key='booking.rate_geo_targeting'`);
+  const unknown = await filterAvailabilityByGeoTargeting(adapter, TENANT, guestAvailabilityPayload(), null);
+  assert.deepEqual(eligibleIds(unknown), [...GEO_MEWS_IDS].sort());
+  db.close();
+});
+
+test("guest /api/mews/availability is filtered by ref_geo_rules with the property flag (Worker fetch)", async () => {
+  const db = apiDb();
+  seedGuestGeo(db);
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = (async (input: unknown) => {
+    const url = String(input);
+    assert.ok(url.includes("hotels/getAvailability"), url);
+    return new Response(JSON.stringify(guestAvailabilityPayload()), {
+      status: 200,
+      headers: { "content-type": "application/json" },
+    });
+  }) as typeof fetch;
+  try {
+    const worker = (await import("../worker/index.ts")).default as any;
+    const env = {
+      DB: d1(db),
+      TENANT_ID: TENANT,
+      ASSETS: { fetch: async () => new Response("spa") },
+      MEWS_BASE_URL: "https://mews.test",
+      MEWS_APP_BASE_URL: "https://pay.mews.test",
+      MEWS_CLIENT: "unit-test-client",
+      MEWS_HOTEL_ID: "hotel-1",
+      MEWS_CONFIG_ID: "config-1",
+      MEWS_ADULT_AGE_CATEGORY_ID: "adult-cat",
+      MEWS_CHILD_AGE_CATEGORY_ID: "child-cat",
+    };
+    const ctx = { waitUntil: () => {}, passThroughOnException: () => {} };
+    const callAs = async (country: string) => {
+      const request = new Request("https://guest.test/api/mews/availability", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          startUtc: "2026-12-01T00:00:00Z",
+          endUtc: "2026-12-03T00:00:00Z",
+          adults: 2,
+          properties: ["hotel"],
+        }),
+      });
+      (request as any).cf = { country };
+      const response = await worker.fetch(request, env, ctx);
+      assert.equal(response.status, 200);
+      return response.json();
+    };
+
+    const usBody = await callAs("US");
+    assert.deepEqual(usBody.Rates.map((r: any) => r.Id).sort(), ["mews-none", "mews-norule", "mews-selected-us"]);
+    assert.deepEqual(
+      usBody.RoomCategoryAvailabilities[0].RoomOccupancyAvailabilities[0].Pricing.map((p: any) => p.RateId).sort(),
+      ["mews-none", "mews-norule", "mews-selected-us"],
+    );
+
+    const deBody = await callAs("DE");
+    assert.deepEqual(deBody.Rates.map((r: any) => r.Id).sort(), [
+      "mews-exclude-na", "mews-exclude-us", "mews-intl-all", "mews-none", "mews-norule", "mews-selected-eu",
+    ]);
+
+    db.exec(`UPDATE app_settings SET value='false' WHERE tenant_id='${TENANT}' AND setting_key='booking.rate_geo_targeting'`);
+    const offBody = await callAs("US");
+    assert.deepEqual(offBody.Rates.map((r: any) => r.Id).sort(), [...GEO_MEWS_IDS].sort());
+  } finally {
+    globalThis.fetch = originalFetch;
+    db.close();
+  }
 });

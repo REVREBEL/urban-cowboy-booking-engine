@@ -387,6 +387,11 @@ async function buildingsD1Handler({
       mediaByBuilding.set(value.target_id, media);
     }
 
+    // Context-free building display: there are no booking or stay dates on a
+    // building card, so only guest-safe assignments are projected. The booking
+    // window is evaluated at display time (date + time boundaries); the stay
+    // window is deliberately NOT filtered here — stay applicability is
+    // enforced in the booking flow with the guest's actual dates.
     const policiesResult = await db.prepare(
       `SELECT rt.building_id AS building_id, p.id AS policy_id, p.name, p.slug
          FROM room_types rt
@@ -401,10 +406,8 @@ async function buildingsD1Handler({
         WHERE rt.tenant_id = ?1 AND rt.building_id IS NOT NULL AND p.active = 1
           AND rtp.enabled = 1
           AND rtp.member_only = 0
-          AND (rtp.booking_start_date IS NULL OR rtp.booking_start_date <= date('''now'''))
-          AND (rtp.booking_end_date IS NULL OR rtp.booking_end_date >= date('''now'''))
-          AND (rtp.stay_start_date IS NULL OR rtp.stay_start_date <= date('''now'''))
-          AND (rtp.stay_end_date IS NULL OR rtp.stay_end_date >= date('''now'''))
+          AND (rtp.booking_start_date IS NULL OR datetime('now') >= datetime(rtp.booking_start_date, COALESCE(rtp.booking_start_time, '00:00')))
+          AND (rtp.booking_end_date IS NULL OR datetime('now') <= datetime(rtp.booking_end_date, COALESCE(rtp.booking_end_time, '23:59')))
         ORDER BY rt.building_id, rtp.display_order, p.name, p.id`,
     ).bind(tenantId).all();
     const policiesByBuilding = new Map<string, BuildingPolicyCms[]>();

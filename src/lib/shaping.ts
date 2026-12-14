@@ -17,7 +17,6 @@ import type {
   ShapedRoom,
 } from "../types/mews";
 import { loc } from "./format.ts";
-import { rateRegionEligible } from "../shared/policy-targeting.ts";
 import { getLang } from "./lang.ts";
 import { resolveRoomMerchandising } from "./roomMerchandising.ts";
 import { isSystemFeeProductId, knownAddOnKey, knownRateGroupKey } from "./catskillsMewsIds.ts";
@@ -73,15 +72,7 @@ function taxeSejourGross(source: MewsAmount | null): number | null {
 const EXCLUDED_RATE = /\bcse\b|partenaire|\bcos\b/i;
 export const isBookingExcludedRate = (name: string): boolean => EXCLUDED_RATE.test(name);
 
-export interface GeoTargetingRule {
-  rateId: string;
-  mode: string;
-  regionIds: string[];
-}
-export interface GeoTargetingRules {
-  [rateId: string]: GeoTargetingRule;
-}
-export function buildRooms(avail: AvailabilityResponse, hotel: HotelConfig | null, lang = "fr-FR", geoRules?: GeoTargetingRules, guestRegion?: string): ShapedRoom[] {
+export function buildRooms(avail: AvailabilityResponse, hotel: HotelConfig | null, lang = "fr-FR"): ShapedRoom[] {
   const rateById = new Map(avail.Rates.map((r) => [r.Id, r]));
   const groupById = new Map<string, RateGroup>(avail.RateGroups.map((g) => [g.Id, g]));
   const categoryById = new Map((hotel?.RoomCategories ?? []).map((c) => [c.Id, c]));
@@ -183,20 +174,9 @@ export function buildRooms(avail: AvailabilityResponse, hotel: HotelConfig | nul
     // On ne propose QUE des tarifs payables EN LIGNE : règlement `Automatic`
     // (→ Mews renvoie un PaymentRequestId → redirection carte). Les tarifs en
     // règlement `Manual` (« paiement à l'arrivée ») sont exclus : pas de résa sans paiement.
-        // Apply geo targeting rules if provided
-    let geoFilteredRates = rates;
-    if (geoRules && guestRegion) {
-      geoFilteredRates = rates.filter((rate) => {
-        const rule = geoRules[rate.rateId];
-        if (!rule) return true; // No rule = allow
-        return rateRegionEligible(rule.mode as any, guestRegion, rule.regionIds);
-      });
-    }
-
-    // On ne propose QUE des tarifs payables EN LIGNE : règlement `Automatic`
-    // (→ Mews renvoie un PaymentRequestId → redirection carte). Les tarifs en
-    // règlement `Manual` ("paiement à l'arrivée") sont exclus : pas de résa sans paiement.
-    const payableRates = geoFilteredRates.filter((r) => r.settlement.isAutomatic);
+    // (COW-157 geo targeting is enforced server-side in the Worker routing
+    // layer before this payload reaches the guest UI.)
+    const payableRates = rates.filter((r) => r.settlement.isAutomatic);
 
     if (!payableRates.length) continue; // aucun tarif payable en ligne → chambre non proposée
 

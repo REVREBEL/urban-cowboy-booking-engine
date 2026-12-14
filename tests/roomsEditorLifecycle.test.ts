@@ -70,7 +70,11 @@ function makeDb() {
     "migrations/0011_cow150_editorial_kinds.sql",
     "migrations/0012_cow150_instagram_handle_fix.sql",
     "migrations/0013_room_match_configuration.sql",
-    "migrations/0014_policy_and_geo_targeting.sql",
+    "migrations/0014_cow150_integrity_and_media_scope.sql",
+    "migrations/0015_cow150_editorial_item_kind_parity.sql",
+    "migrations/0016_cow150_published_owner_required.sql",
+    "migrations/0017_cow150_publication_and_media_audit_guards.sql",
+    "migrations/0018_policy_and_geo_targeting.sql",
   ]) {
     db.exec(read(file));
   }

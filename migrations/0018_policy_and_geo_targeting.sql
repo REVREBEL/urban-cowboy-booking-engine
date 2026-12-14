@@ -27,9 +27,17 @@
 -- 1. Preserve editorial links across the policies rebuild.
 -- ---------------------------------------------------------------------------
 -- SQLite validates every trigger when DDL touches the schema, so triggers on
--- other tables that read editorial_entity_links must be parked first.
-DROP TRIGGER trg_content_item_location_scope_update;
-DROP TRIGGER trg_building_location_scope_update;
+-- other tables that read editorial_entity_links must be parked first. Triggers
+-- ON editorial_entity_links drop with the table; park only the other-table
+-- triggers that reference it (0011 + COW-150 0014-0016), then recreate every
+-- trigger verbatim after the rebuild (section 8).
+DROP TRIGGER IF EXISTS trg_content_item_location_scope_update;
+DROP TRIGGER IF EXISTS trg_building_location_scope_update;
+DROP TRIGGER IF EXISTS trg_cow150_content_item_scope_update;
+DROP TRIGGER IF EXISTS trg_cow150_building_scope_update;
+DROP TRIGGER IF EXISTS trg_cow150_content_item_kind_update;
+DROP TRIGGER IF EXISTS trg_cow150_content_item_owner_required_insert;
+DROP TRIGGER IF EXISTS trg_cow150_content_item_owner_required_publish;
 CREATE TABLE _cow157_editorial_links AS SELECT * FROM editorial_entity_links;
 DROP TABLE editorial_entity_links;
 
@@ -337,13 +345,13 @@ SELECT CASE WHEN EXISTS (
 DROP TABLE _cow157_assertions;
 
 -- Triggers on other tables still name the legacy policy columns.
-DROP TRIGGER rates_policy_target_delete;
-DROP TRIGGER rates_policy_target_identity_update;
-DROP TRIGGER room_types_policy_target_delete;
-DROP TRIGGER room_types_policy_target_identity_update;
-DROP TRIGGER locations_policy_target_delete;
-DROP TRIGGER locations_policy_target_identity_update;
-DROP TRIGGER trg_policy_types_after_tenant;
+DROP TRIGGER IF EXISTS rates_policy_target_delete;
+DROP TRIGGER IF EXISTS rates_policy_target_identity_update;
+DROP TRIGGER IF EXISTS room_types_policy_target_delete;
+DROP TRIGGER IF EXISTS room_types_policy_target_identity_update;
+DROP TRIGGER IF EXISTS locations_policy_target_delete;
+DROP TRIGGER IF EXISTS locations_policy_target_identity_update;
+DROP TRIGGER IF EXISTS trg_policy_types_after_tenant;
 
 DROP TABLE location_policies;
 DROP TABLE room_type_policies;
@@ -689,7 +697,7 @@ CREATE UNIQUE INDEX idx_eel_location_profile_owner ON editorial_entity_links (te
 CREATE UNIQUE INDEX idx_eel_building_content_owner ON editorial_entity_links (tenant_id, building_id)
   WHERE kind='building_content' AND building_id IS NOT NULL;
 
-CREATE TRIGGER trg_eel_profile_scope_insert
+CREATE TRIGGER IF NOT EXISTS trg_eel_profile_scope_insert
 BEFORE INSERT ON editorial_entity_links
 WHEN NEW.kind = 'location_profile' AND NEW.location_id IS NOT NULL
 BEGIN
@@ -701,7 +709,7 @@ BEGIN
   );
 END;
 
-CREATE TRIGGER trg_eel_profile_scope_update
+CREATE TRIGGER IF NOT EXISTS trg_eel_profile_scope_update
 BEFORE UPDATE OF kind, location_id, content_item_id, tenant_id ON editorial_entity_links
 WHEN NEW.kind = 'location_profile' AND NEW.location_id IS NOT NULL
 BEGIN
@@ -713,7 +721,7 @@ BEGIN
   );
 END;
 
-CREATE TRIGGER trg_eel_building_scope_insert
+CREATE TRIGGER IF NOT EXISTS trg_eel_building_scope_insert
 BEFORE INSERT ON editorial_entity_links
 WHEN NEW.kind = 'building_content' AND NEW.building_id IS NOT NULL
 BEGIN
@@ -726,7 +734,7 @@ BEGIN
   );
 END;
 
-CREATE TRIGGER trg_eel_building_scope_update
+CREATE TRIGGER IF NOT EXISTS trg_eel_building_scope_update
 BEFORE UPDATE OF kind, building_id, content_item_id, tenant_id ON editorial_entity_links
 WHEN NEW.kind = 'building_content' AND NEW.building_id IS NOT NULL
 BEGIN
@@ -739,7 +747,7 @@ BEGIN
   );
 END;
 
-CREATE TRIGGER trg_content_item_location_scope_update
+CREATE TRIGGER IF NOT EXISTS trg_content_item_location_scope_update
 BEFORE UPDATE OF location_id ON content_items
 BEGIN
   SELECT RAISE(ABORT, 'location_profile_scope_mismatch')
@@ -759,7 +767,7 @@ BEGIN
   );
 END;
 
-CREATE TRIGGER trg_building_location_scope_update
+CREATE TRIGGER IF NOT EXISTS trg_building_location_scope_update
 BEFORE UPDATE OF location_id, tenant_id ON buildings
 BEGIN
   SELECT RAISE(ABORT, 'building_content_scope_mismatch')
@@ -771,6 +779,240 @@ BEGIN
       AND eel.kind = 'building_content'
       AND ci.location_id IS NOT NULL
       AND (ci.location_id IS NOT NEW.location_id OR NEW.tenant_id IS NOT OLD.tenant_id)
+  );
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_cow150_eel_validate_insert
+BEFORE INSERT ON editorial_entity_links
+WHEN NEW.kind IN ('location_profile', 'building_content')
+BEGIN
+  SELECT RAISE(ABORT, 'editorial_kind_owner_mismatch')
+  WHERE (NEW.kind = 'location_profile' AND NEW.location_id IS NULL)
+     OR (NEW.kind = 'building_content' AND NEW.building_id IS NULL);
+
+  SELECT RAISE(ABORT, 'location_profile_scope_mismatch')
+  WHERE NEW.kind = 'location_profile'
+    AND NOT EXISTS (
+      SELECT 1
+        FROM content_items ci
+        JOIN locations l
+          ON l.id = NEW.location_id AND l.tenant_id = NEW.tenant_id
+       WHERE ci.id = NEW.content_item_id
+         AND ci.tenant_id = NEW.tenant_id
+         AND ci.location_id IS l.id
+    );
+
+  SELECT RAISE(ABORT, 'building_content_scope_mismatch')
+  WHERE NEW.kind = 'building_content'
+    AND NOT EXISTS (
+      SELECT 1
+        FROM content_items ci
+        JOIN buildings b
+          ON b.id = NEW.building_id AND b.tenant_id = NEW.tenant_id
+       WHERE ci.id = NEW.content_item_id
+         AND ci.tenant_id = NEW.tenant_id
+         AND b.location_id IS NOT NULL
+         AND ci.location_id IS b.location_id
+    );
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_cow150_eel_validate_update
+BEFORE UPDATE ON editorial_entity_links
+WHEN NEW.kind IN ('location_profile', 'building_content')
+BEGIN
+  SELECT RAISE(ABORT, 'editorial_kind_owner_mismatch')
+  WHERE (NEW.kind = 'location_profile' AND NEW.location_id IS NULL)
+     OR (NEW.kind = 'building_content' AND NEW.building_id IS NULL);
+
+  SELECT RAISE(ABORT, 'location_profile_scope_mismatch')
+  WHERE NEW.kind = 'location_profile'
+    AND NOT EXISTS (
+      SELECT 1
+        FROM content_items ci
+        JOIN locations l
+          ON l.id = NEW.location_id AND l.tenant_id = NEW.tenant_id
+       WHERE ci.id = NEW.content_item_id
+         AND ci.tenant_id = NEW.tenant_id
+         AND ci.location_id IS l.id
+    );
+
+  SELECT RAISE(ABORT, 'building_content_scope_mismatch')
+  WHERE NEW.kind = 'building_content'
+    AND NOT EXISTS (
+      SELECT 1
+        FROM content_items ci
+        JOIN buildings b
+          ON b.id = NEW.building_id AND b.tenant_id = NEW.tenant_id
+       WHERE ci.id = NEW.content_item_id
+         AND ci.tenant_id = NEW.tenant_id
+         AND b.location_id IS NOT NULL
+         AND ci.location_id IS b.location_id
+    );
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_cow150_content_item_scope_update
+BEFORE UPDATE OF location_id, tenant_id ON content_items
+BEGIN
+  SELECT RAISE(ABORT, 'location_profile_scope_mismatch')
+  WHERE EXISTS (
+    SELECT 1
+      FROM editorial_entity_links eel
+     WHERE eel.content_item_id = OLD.id
+       AND eel.tenant_id = OLD.tenant_id
+       AND eel.kind = 'location_profile'
+       AND (
+         NEW.tenant_id IS NOT eel.tenant_id
+         OR NEW.location_id IS NOT eel.location_id
+       )
+  );
+
+  SELECT RAISE(ABORT, 'building_content_scope_mismatch')
+  WHERE EXISTS (
+    SELECT 1
+      FROM editorial_entity_links eel
+      JOIN buildings b
+        ON b.id = eel.building_id AND b.tenant_id = eel.tenant_id
+     WHERE eel.content_item_id = OLD.id
+       AND eel.tenant_id = OLD.tenant_id
+       AND eel.kind = 'building_content'
+       AND (
+         NEW.tenant_id IS NOT eel.tenant_id
+         OR b.location_id IS NULL
+         OR NEW.location_id IS NOT b.location_id
+       )
+  );
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_cow150_building_scope_update
+BEFORE UPDATE OF location_id, tenant_id ON buildings
+BEGIN
+  SELECT RAISE(ABORT, 'building_content_scope_mismatch')
+  WHERE EXISTS (
+    SELECT 1
+      FROM editorial_entity_links eel
+      JOIN content_items ci
+        ON ci.id = eel.content_item_id AND ci.tenant_id = eel.tenant_id
+     WHERE eel.building_id = OLD.id
+       AND eel.tenant_id = OLD.tenant_id
+       AND eel.kind = 'building_content'
+       AND (
+         NEW.tenant_id IS NOT OLD.tenant_id
+         OR NEW.location_id IS NULL
+         OR ci.location_id IS NOT NEW.location_id
+       )
+  );
+
+  SELECT RAISE(ABORT, 'media_placement_scope_mismatch')
+  WHERE EXISTS (
+    SELECT 1
+      FROM media_placements p
+      JOIN media_assets a
+        ON a.id = p.media_asset_id AND a.tenant_id = p.tenant_id
+     WHERE p.tenant_id = OLD.tenant_id
+       AND p.target_table = 'buildings'
+       AND p.target_id = OLD.id
+       AND (
+         NEW.tenant_id IS NOT OLD.tenant_id
+         OR NEW.location_id IS NULL
+         OR a.kind <> 'image'
+         OR (a.location_id IS NOT NULL AND a.location_id IS NOT NEW.location_id)
+       )
+  );
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_cow150_eel_item_kind_insert
+BEFORE INSERT ON editorial_entity_links
+WHEN NEW.kind IN ('location_profile', 'building_content')
+BEGIN
+  SELECT RAISE(ABORT, 'editorial_kind_item_mismatch')
+  WHERE NOT EXISTS (
+    SELECT 1
+      FROM content_items ci
+     WHERE ci.id = NEW.content_item_id
+       AND ci.tenant_id = NEW.tenant_id
+       AND ci.kind IS NEW.kind
+  );
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_cow150_eel_item_kind_update
+BEFORE UPDATE OF kind, content_item_id, tenant_id ON editorial_entity_links
+WHEN OLD.kind IN ('location_profile', 'building_content')
+  OR NEW.kind IN ('location_profile', 'building_content')
+BEGIN
+  SELECT RAISE(ABORT, 'editorial_kind_item_mismatch')
+  WHERE NOT EXISTS (
+    SELECT 1
+      FROM content_items ci
+     WHERE ci.id = NEW.content_item_id
+       AND ci.tenant_id = NEW.tenant_id
+       AND ci.kind IS NEW.kind
+  );
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_cow150_content_item_kind_update
+BEFORE UPDATE OF kind ON content_items
+BEGIN
+  SELECT RAISE(ABORT, 'editorial_kind_item_mismatch')
+  WHERE EXISTS (
+    SELECT 1
+      FROM editorial_entity_links eel
+     WHERE eel.content_item_id = OLD.id
+       AND eel.tenant_id = OLD.tenant_id
+       AND NEW.kind IS NOT eel.kind
+  );
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_cow150_content_item_owner_required_insert
+BEFORE INSERT ON content_items
+WHEN NEW.status = 'published'
+  AND NEW.kind IN ('location_profile', 'building_content')
+BEGIN
+  SELECT RAISE(ABORT, 'editorial_owner_required')
+  WHERE NOT EXISTS (
+    SELECT 1
+      FROM editorial_entity_links eel
+     WHERE eel.content_item_id = NEW.id
+       AND eel.tenant_id = NEW.tenant_id
+       AND eel.kind = NEW.kind
+       AND (
+         (NEW.kind = 'location_profile' AND eel.location_id IS NOT NULL AND eel.building_id IS NULL)
+         OR
+         (NEW.kind = 'building_content' AND eel.building_id IS NOT NULL AND eel.location_id IS NULL)
+       )
+  );
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_cow150_content_item_owner_required_publish
+BEFORE UPDATE OF status, kind ON content_items
+WHEN NEW.status = 'published'
+  AND NEW.kind IN ('location_profile', 'building_content')
+BEGIN
+  SELECT RAISE(ABORT, 'editorial_owner_required')
+  WHERE NOT EXISTS (
+    SELECT 1
+      FROM editorial_entity_links eel
+     WHERE eel.content_item_id = NEW.id
+       AND eel.tenant_id = NEW.tenant_id
+       AND eel.kind = NEW.kind
+       AND (
+         (NEW.kind = 'location_profile' AND eel.location_id IS NOT NULL AND eel.building_id IS NULL)
+         OR
+         (NEW.kind = 'building_content' AND eel.building_id IS NOT NULL AND eel.location_id IS NULL)
+       )
+  );
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_cow150_published_owner_link_delete
+BEFORE DELETE ON editorial_entity_links
+WHEN OLD.kind IN ('location_profile', 'building_content')
+BEGIN
+  SELECT RAISE(ABORT, 'editorial_owner_required')
+  WHERE EXISTS (
+    SELECT 1 FROM content_items ci
+     WHERE ci.id = OLD.content_item_id
+       AND ci.tenant_id = OLD.tenant_id
+       AND ci.status = 'published'
+       AND ci.kind = OLD.kind
   );
 END;
 
@@ -890,16 +1132,16 @@ CREATE TABLE rate_geo_target_lineage (
 INSERT INTO rate_geo_target_lineage
 SELECT tenant_id,slug_name,geo_group,is_domestic,is_north_america,is_international,app_setting_id,portal_name
 FROM rate_geo_targets;
-DROP TRIGGER rate_geo_target_setting_insert;
-DROP TRIGGER rate_geo_target_setting_update;
+DROP TRIGGER IF EXISTS rate_geo_target_setting_insert;
+DROP TRIGGER IF EXISTS rate_geo_target_setting_update;
 DROP TABLE rate_geo_targets;
 
 -- Rate Geo Targeting is property-scoped in the approved M4 contract. The
 -- deployed 0003 trigger pinned it to a global Boolean; replace that with the
 -- same typed-Boolean requirement while allowing the definition's real scope.
-DROP TRIGGER rate_geo_global_setting_insert;
-DROP TRIGGER rate_geo_global_setting_update;
-DROP TRIGGER tenant_rate_geo_defaults;
+DROP TRIGGER IF EXISTS rate_geo_global_setting_insert;
+DROP TRIGGER IF EXISTS rate_geo_global_setting_update;
+DROP TRIGGER IF EXISTS tenant_rate_geo_defaults;
 
 UPDATE app_settings SET is_global=0 WHERE setting_key='booking.rate_geo_targeting' AND is_global<>0;
 
