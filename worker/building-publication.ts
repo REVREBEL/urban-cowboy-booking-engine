@@ -24,6 +24,7 @@ import {
   getSnapshotPointer,
   saveSnapshot,
 } from "./published-snapshots.ts";
+import { observedGuardBinds, observedGuardClause, type ObservedGuardParams } from "./editor-cas.ts";
 
 export type WriteThroughResult =
   | { statements: D1PreparedStatement[] }
@@ -53,6 +54,7 @@ export async function buildingWriteThrough(
   tenantId: string,
   slug: string,
   payloadJson: string,
+  guard?: ObservedGuardParams,
 ): Promise<WriteThroughResult> {
   const payload = parsePayload(payloadJson);
   if (!payload) return fail("invalid_payload");
@@ -83,7 +85,8 @@ export async function buildingWriteThrough(
          feature_benefits = COALESCE(?6, feature_benefits),
          sort_order = COALESCE(?7, sort_order),
          status = ?8
-       WHERE tenant_id = ?9 AND id = ?10`,
+       WHERE tenant_id = ?9 AND id = ?10
+         ${guard ? `AND ${observedGuardClause(10)}` : ""}`,
     ).bind(
       value.name,
       value.slug,
@@ -95,6 +98,7 @@ export async function buildingWriteThrough(
       "published",
       tenantId,
       slug,
+      ...(guard ? observedGuardBinds(guard) : []),
     ),
   );
 

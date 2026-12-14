@@ -22,6 +22,7 @@ import {
   getSnapshotPointer,
   saveSnapshot,
 } from "./published-snapshots.ts";
+import { observedGuardBinds, observedGuardClause, type ObservedGuardParams } from "./editor-cas.ts";
 
 export type WriteThroughResult =
   | { statements: D1PreparedStatement[] }
@@ -47,6 +48,7 @@ export async function locationWriteThrough(
   tenantId: string,
   slug: string,
   payloadJson: string,
+  guard?: ObservedGuardParams,
 ): Promise<WriteThroughResult> {
   const payload = parsePayload(payloadJson);
   if (!payload) return fail("invalid_payload");
@@ -91,7 +93,8 @@ export async function locationWriteThrough(
          short_description = COALESCE(?23, short_description),
          long_description = COALESCE(?24, long_description),
          location_details = COALESCE(?25, location_details)
-       WHERE tenant_id = ?26 AND id = ?27`,
+       WHERE tenant_id = ?26 AND id = ?27
+         ${guard ? `AND ${observedGuardClause(27)}` : ""}`,
     ).bind(
       value.fullName ?? null,
       value.shortName ?? null,
@@ -120,6 +123,7 @@ export async function locationWriteThrough(
       value.locationDetails ?? null,
       tenantId,
       slug,
+      ...(guard ? observedGuardBinds(guard) : []),
     ),
   );
 
@@ -128,13 +132,14 @@ export async function locationWriteThrough(
     db.prepare(
       `INSERT INTO location_publications
          (tenant_id, location_id, status, state_source, source_snapshot_date)
-       VALUES (?1, ?2, 'published', 'editor', datetime('now'))
+       SELECT ?1, ?2, 'published', 'editor', datetime('now')
+       ${guard ? `WHERE ${observedGuardClause(2)}` : ""}
        ON CONFLICT (tenant_id, location_id) DO UPDATE SET
          status = excluded.status,
          state_source = 'editor',
          source_snapshot_date = excluded.source_snapshot_date,
          updated_at = datetime('now')`,
-    ).bind(tenantId, slug),
+    ).bind(tenantId, slug, ...(guard ? observedGuardBinds(guard) : [])),
   );
 
   return { statements };
