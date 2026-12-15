@@ -16,9 +16,9 @@
     "deploy": "node scripts/deploy-worker.mjs",
     "deploy:render": "node scripts/deploy-worker.mjs --render-only",
     "deploy:check": "node scripts/deploy-worker.mjs --dry-run",
-    "deploy:staging": "node scripts/deploy-worker.mjs --config wrangler.staging.toml --env-file .env.staging",
-    "deploy:staging:check": "node scripts/deploy-worker.mjs --config wrangler.staging.toml --dry-run",
-    "deploy:staging:render": "node scripts/deploy-worker.mjs --config wrangler.staging.toml --render-only",
+    "deploy:staging": "node scripts/deploy-worker.mjs --env staging --env-file .env.staging",
+    "deploy:staging:check": "node scripts/deploy-worker.mjs --env staging --dry-run",
+    "deploy:staging:render": "node scripts/deploy-worker.mjs --env staging --render-only",
 
     "mews:smoke": "bash scripts/test-mews-booking-api.sh",
     "test:docs:runtime": "node --test tests/docsRuntime.test.mjs tests/docsLiveVerifierIntegration.test.mjs",

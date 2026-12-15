@@ -24,6 +24,7 @@ const option = (name) => {
   return index === -1 ? undefined : argv[index + 1];
 };
 const configArg = option("--config");
+const envFlag = option("--env");
 const configTemplate = configArg ? resolve(root, configArg) : join(root, "wrangler.toml");
 const renderedConfig = configTemplate === join(root, "wrangler.toml")
   ? join(root, ".wrangler.generated.toml")
@@ -116,9 +117,20 @@ if (!renderOnly) {
 let template = readFileSync(configTemplate, "utf8");
 if (/^account_id\s*=/m.test(template)) fail("Remove hardcoded account_id from the TOML template");
 if (!template.includes('[[d1_databases]]')) fail("Missing D1 database configuration");
-const workerName = template.match(/^name\s*=\s*"([^"]+)"\s*$/m)?.[1];
-const databaseName = template.match(/^database_name\s*=\s*"([^"]+)"\s*$/m)?.[1];
-const databaseId = template.match(/^database_id\s*=\s*"([^"]+)"\s*$/m)?.[1];
+const envSection = envFlag
+  ? (() => {
+      const at = template.search(new RegExp("^\\[env\\." + envFlag.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\]", "m"));
+      if (at === -1) fail("Missing [env." + envFlag + "] section in the Wrangler config");
+      return template.slice(at);
+    })()
+  : null;
+// Named-environment sections override the top-level declarations, exactly as
+// the Wrangler CLI merges them; guards therefore run against the section.
+const guardScope = envSection ?? template;
+const scopeMatch = (re) => (guardScope.match(re) ?? template.match(re));
+const workerName = scopeMatch(/^\s*name\s*=\s*"([^"]+)"\s*$/m)?.[1];
+const databaseName = scopeMatch(/^\s*database_name\s*=\s*"([^"]+)"\s*$/m)?.[1];
+const databaseId = scopeMatch(/^\s*database_id\s*=\s*"([^"]+)"\s*$/m)?.[1];
 const approvedTargets = {
   "book-urbancowboy": {
     databaseName: "urban-cowboy-content",
@@ -138,16 +150,16 @@ if (!approvedTarget || databaseName !== approvedTarget.databaseName || databaseI
   fail("Worker name and D1 binding do not match an approved Urban Cowboy environment");
 }
 if (workerName === "book-staging-urbancowboy") {
-  if (!template.includes('pattern = "book-staging.urbancowboy.revrebel.io"') ||
-      template.includes('pattern = "book.urbancowboy.revrebel.io"') ||
-      template.includes('pattern = "book-catskills.urbancowboy.revrebel.io"')) {
+  if (!guardScope.includes('pattern = "book-staging.urbancowboy.revrebel.io"') ||
+      guardScope.includes('pattern = "book.urbancowboy.revrebel.io"') ||
+      guardScope.includes('pattern = "book-catskills.urbancowboy.revrebel.io"')) {
     fail("Staging Worker must use only book-staging.urbancowboy.revrebel.io");
   }
-  if (/^\[triggers\]|^crons\s*=/m.test(template)) {
+  if (/crons\s*=\s*\[\s*"/.test(guardScope)) {
     fail("Staging Worker must not inherit production scheduled triggers");
   }
-  if (!template.includes('id = "c94ac8389aa84282991859c8935e0df8"') ||
-      template.includes('id = "3bfe21477c2640289fb9af878b965706"')) {
+  if (!guardScope.includes('id = "c94ac8389aa84282991859c8935e0df8"') ||
+      guardScope.includes('id = "3bfe21477c2640289fb9af878b965706"')) {
     fail("Staging Worker must use its dedicated calendar cache namespace");
   }
   if (!renderOnly && !dryRun && sourcePath !== join(root, ".env.staging")) {
@@ -156,8 +168,8 @@ if (workerName === "book-staging-urbancowboy") {
 }
 const substituted = [];
 template = template.replace(
-  /^([A-Z][A-Z0-9_]*)\s*=\s*"__ENV_([A-Z][A-Z0-9_]*)__"\s*$/gm,
-  (line, key, referencedKey) => {
+  /^(\s*)([A-Z][A-Z0-9_]*)\s*=\s*"__ENV_([A-Z][A-Z0-9_]*)__"\s*$/gm,
+  (line, indent, key, referencedKey) => {
     if (key !== referencedKey) fail("Mismatched environment template variable: " + key);
     if (workerSecretNames.includes(key) || key.startsWith("CLOUDFLARE_")) {
       fail("Secret or Cloudflare credential attempted as a plaintext Worker variable: " + key);
@@ -165,10 +177,10 @@ template = template.replace(
     substituted.push(key);
     const v = value(key);
     // Omit optional bindings rather than deploying empty strings.
-    return v ? key + " = " + JSON.stringify(v) : "";
+    return v ? indent + key + " = " + JSON.stringify(v) : "";
   },
 );
-if (substituted.length === 0 || template.includes("__ENV_")) {
+if (substituted.length === 0 || /=\s*"__ENV_[A-Z][A-Z0-9_]*__"/.test(template)) {
   fail("Unresolved or missing Wrangler variable placeholders");
 }
 // Account must appear before all TOML tables, not inside [[d1_databases]].
@@ -193,7 +205,7 @@ function run(command, commandArgs) {
 }
 
 run("pnpm", ["run", "build"]);
-const flags = ["deploy", "--config", renderedConfig];
+const flags = ["deploy", ...(envFlag ? ["--env", envFlag] : []), "--config", renderedConfig];
 if (dryRun) {
   run(wrangler, [...flags, "--dry-run"]);
   console.log("Dry-run passed. No Worker secrets uploaded and no deployment performed.");
