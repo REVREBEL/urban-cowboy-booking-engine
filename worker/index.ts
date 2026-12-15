@@ -80,6 +80,26 @@ import {
 } from "./content-editor.ts";
 import { eventsList, addOnsList, offersList, upgradesList } from "./d1-modules";
 import { recoveryList } from "./d1-recovery";
+import {
+  captureGuestContactAndConsent,
+  deleteBookingCart,
+  deleteRecoveryCampaign,
+  dispatchRecoveryDelivery,
+  getBookingCart,
+  getRecoveryCampaign,
+  issueCartRecoveryToken,
+  listBookingCarts,
+  listEmailDeliveries,
+  listRecoveryCampaigns,
+  queueRecoveryDelivery,
+  recordGuestConsentEvent,
+  redeemRecoveryToken,
+  revalidateBookingCart,
+  revokeCartRecoveryToken,
+  saveBookingCart,
+  saveCartReservationLink,
+  saveRecoveryCampaign,
+} from "./booking-recovery.ts";
 import { analyticsSummary } from "./d1-analytics";
 import { listRoomGallery, listRooms } from "./room-media.ts";
 import {
@@ -874,6 +894,96 @@ async function handleRequest(request: Request, env: Env, ctx: ExecutionContext):
     if (url.pathname.match(/^\/api\/recovery\/?$/)) {
       if (request.method !== "GET") return json({ error: "not_found" }, 404);
       return recoveryList({ request, env });
+    }
+    if (url.pathname.match(/^\/api\/admin\/recovery\/campaigns\/?$/)) {
+      if (request.method === "GET") return listRecoveryCampaigns(request, env);
+      if (request.method === "POST") return saveRecoveryCampaign(request, env);
+      return json({ error: "not_found" }, 404);
+    }
+    const recoveryCampaignMatch = url.pathname.match(/^\/api\/admin\/recovery\/campaigns\/([^/]+)\/?$/);
+    if (recoveryCampaignMatch) {
+      let campaignId: string;
+      try { campaignId = decodeURIComponent(recoveryCampaignMatch[1]); }
+      catch { return json({ error: "invalid_id" }, 400); }
+      if (request.method === "GET") return getRecoveryCampaign(request, env, campaignId);
+      if (request.method === "PUT" || request.method === "PATCH") return saveRecoveryCampaign(request, env, campaignId);
+      if (request.method === "DELETE") return deleteRecoveryCampaign(request, env, campaignId);
+      return json({ error: "not_found" }, 404);
+    }
+    if (url.pathname.match(/^\/api\/admin\/recovery\/carts\/?$/)) {
+      if (request.method === "GET") return listBookingCarts(request, env);
+      if (request.method === "POST") return saveBookingCart(request, env);
+      return json({ error: "not_found" }, 404);
+    }
+    const cartTokenRevokeMatch = url.pathname.match(/^\/api\/admin\/recovery\/carts\/([^/]+)\/tokens\/([^/]+)\/?$/);
+    if (cartTokenRevokeMatch) {
+      let cartId: string;
+      let tokenId: string;
+      try {
+        cartId = decodeURIComponent(cartTokenRevokeMatch[1]);
+        tokenId = decodeURIComponent(cartTokenRevokeMatch[2]);
+      } catch { return json({ error: "invalid_id" }, 400); }
+      if (request.method === "DELETE") return revokeCartRecoveryToken(request, env, cartId, tokenId);
+      return json({ error: "not_found" }, 404);
+    }
+    const cartTokensMatch = url.pathname.match(/^\/api\/admin\/recovery\/carts\/([^/]+)\/tokens\/?$/);
+    if (cartTokensMatch) {
+      let cartId: string;
+      try { cartId = decodeURIComponent(cartTokensMatch[1]); }
+      catch { return json({ error: "invalid_id" }, 400); }
+      if (request.method === "POST") return issueCartRecoveryToken(request, env, cartId);
+      return json({ error: "not_found" }, 404);
+    }
+    const cartReservationLinkMatch = url.pathname.match(/^\/api\/admin\/recovery\/carts\/([^/]+)\/reservation-link\/?$/);
+    if (cartReservationLinkMatch) {
+      let cartId: string;
+      try { cartId = decodeURIComponent(cartReservationLinkMatch[1]); }
+      catch { return json({ error: "invalid_id" }, 400); }
+      if (request.method === "POST" || request.method === "PUT") return saveCartReservationLink(request, env, cartId);
+      return json({ error: "not_found" }, 404);
+    }
+    const cartRevalidateMatch = url.pathname.match(/^\/api\/admin\/recovery\/carts\/([^/]+)\/revalidate\/?$/);
+    if (cartRevalidateMatch) {
+      let cartId: string;
+      try { cartId = decodeURIComponent(cartRevalidateMatch[1]); }
+      catch { return json({ error: "invalid_id" }, 400); }
+      if (request.method === "POST") return revalidateBookingCart(request, env, cartId);
+      return json({ error: "not_found" }, 404);
+    }
+    const cartItemMatch = url.pathname.match(/^\/api\/admin\/recovery\/carts\/([^/]+)\/?$/);
+    if (cartItemMatch) {
+      let cartId: string;
+      try { cartId = decodeURIComponent(cartItemMatch[1]); }
+      catch { return json({ error: "invalid_id" }, 400); }
+      if (request.method === "GET") return getBookingCart(request, env, cartId);
+      if (request.method === "PUT" || request.method === "PATCH") return saveBookingCart(request, env, cartId);
+      if (request.method === "DELETE") return deleteBookingCart(request, env, cartId);
+      return json({ error: "not_found" }, 404);
+    }
+    if (url.pathname.match(/^\/api\/admin\/recovery\/contacts\/?$/)) {
+      if (request.method === "POST") return captureGuestContactAndConsent(request, env);
+      return json({ error: "not_found" }, 404);
+    }
+    if (url.pathname.match(/^\/api\/admin\/recovery\/consent\/?$/)) {
+      if (request.method === "POST") return recordGuestConsentEvent(request, env);
+      return json({ error: "not_found" }, 404);
+    }
+    if (url.pathname.match(/^\/api\/admin\/recovery\/deliveries\/?$/)) {
+      if (request.method === "GET") return listEmailDeliveries(request, env);
+      if (request.method === "POST") return queueRecoveryDelivery(request, env);
+      return json({ error: "not_found" }, 404);
+    }
+    const deliveryDispatchMatch = url.pathname.match(/^\/api\/admin\/recovery\/deliveries\/([^/]+)\/dispatch\/?$/);
+    if (deliveryDispatchMatch) {
+      let deliveryId: string;
+      try { deliveryId = decodeURIComponent(deliveryDispatchMatch[1]); }
+      catch { return json({ error: "invalid_id" }, 400); }
+      if (request.method === "POST") return dispatchRecoveryDelivery(request, env, deliveryId);
+      return json({ error: "not_found" }, 404);
+    }
+    if (url.pathname.match(/^\/api\/admin\/recovery\/redeem\/?$/)) {
+      if (request.method === "POST") return redeemRecoveryToken(request, env);
+      return json({ error: "not_found" }, 404);
     }
     if (url.pathname.match(/^\/api\/analytics\/summary\/?$/)) {
       if (request.method !== "GET") return json({ error: "not_found" }, 404);

@@ -110,6 +110,11 @@
       "id": 22,
       "file": "0022_cow161_outlets_events_activities.sql",
       "sha256": "dc9dd723142f435966a78628eb9df6b333f09e5a84ea811f80714008961cd5b7"
+    },
+    {
+      "id": 23,
+      "file": "0023_cow164_messaging_and_booking_recovery.sql",
+      "sha256": "bcde610ef759308463a03e56a52ecf58bd684d32b957e5691bf5eb89ece9fe62"
     }
   ]
 }

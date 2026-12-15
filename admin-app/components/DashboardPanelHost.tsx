@@ -21,6 +21,7 @@ import { RoomsEditorPanel } from "./rooms/RoomsEditorPanel.tsx";
 import { PoliciesPanel } from "./policies/PoliciesPanel.tsx";
 import { RateTargetingPanel } from "./policies/RateTargetingPanel.tsx";
 import { EventsAdminPanel } from "./outlets-events/OutletsEventsInsightsPanels.tsx";
+import { BookingRecoveryAdminPanel } from "./recovery/BookingRecoveryAdminPanel.tsx";
 import { AdminResourcePanel } from "./AdminResourcePanel.tsx";
 import { RESOURCE_SECTIONS } from "../lib/resource-fields.ts";
 import { createAdminDashboardApi } from "../lib/dashboard-api.ts";
@@ -62,6 +63,12 @@ const REUSED_PANELS: Partial<Record<DashboardRouteId, PanelComponent>> = {
       <EventsCalendarPanel api={api} />
       <EventsAdminPanel api={api} />
       <AdminResourcePanel api={api} section="events" />
+    </div>
+  ),
+  recovery: ({ api }) => (
+    <div className="space-y-6">
+      <BookingRecoveryAdminPanel api={api} />
+      <AdminResourcePanel api={api} section="recovery" />
     </div>
   ),
   settings: ({ api }) => (
