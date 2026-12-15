@@ -67,6 +67,9 @@ function fixture() {
     CREATE TABLE analytics_daily (location_id TEXT, tenant_id TEXT NOT NULL, day TEXT NOT NULL, metric TEXT NOT NULL, value REAL NOT NULL);
     CREATE TABLE guest_sessions (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, location_id TEXT);
     CREATE TABLE cart_abandonments (id TEXT PRIMARY KEY, session_id TEXT NOT NULL, created_at TEXT NOT NULL);
+    CREATE TABLE users (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, auth_provider TEXT NOT NULL DEFAULT 'cloudflare_access', external_subject TEXT NOT NULL, email TEXT NOT NULL COLLATE NOCASE, display_name TEXT, role TEXT NOT NULL DEFAULT 'viewer', status TEXT NOT NULL DEFAULT 'invited', is_global INTEGER NOT NULL DEFAULT 0, last_sign_in_at TEXT, created_at TEXT DEFAULT (datetime('now')), updated_at TEXT DEFAULT (datetime('now')));
+    CREATE TABLE user_locations (tenant_id TEXT NOT NULL, user_id TEXT NOT NULL, location_id TEXT NOT NULL, PRIMARY KEY (tenant_id, user_id, location_id));
+    CREATE TABLE audit_logs (id TEXT PRIMARY KEY, tenant_id TEXT, actor TEXT, action TEXT NOT NULL, target_type TEXT, target_id TEXT, metadata_json TEXT, created_at TEXT DEFAULT (datetime('now')));
   `);
   db.prepare("INSERT INTO analytics_daily (tenant_id, day, metric, value) VALUES (?1, ?2, ?3, ?4)")
     .run(TENANT, "2026-11-17", "revenue", 100);
@@ -84,16 +87,42 @@ function fixture() {
   const d1 = {
     prepare(sql: string) {
       queries.push(sql);
-      return {
+      let params: unknown[] = [];
+      const stmt = {
+        get sql() {
+          return sql;
+        },
+        get params() {
+          return params;
+        },
         bind(...values: unknown[]) {
+          params = values;
           bindings.push(values);
-          return {
-            async all() {
-              return { results: db.prepare(sql).all(...values), success: true };
-            },
-          };
+          return stmt;
+        },
+        async all() {
+          return { results: db.prepare(sql).all(...params), success: true };
+        },
+        async first() {
+          return db.prepare(sql).get(...params) ?? null;
+        },
+        async run() {
+          db.prepare(sql).run(...params);
+          return { success: true };
         },
       };
+      return stmt;
+    },
+    async batch(statements: Array<{ sql: string; params: unknown[] }>) {
+      db.exec("BEGIN");
+      try {
+        for (const s of statements) db.prepare(s.sql).run(...s.params);
+        db.exec("COMMIT");
+        return [];
+      } catch (err) {
+        db.exec("ROLLBACK");
+        throw err;
+      }
     },
   };
   const env = {
@@ -128,7 +157,10 @@ test("analytics binds the configured tenant and accepts a matching caller value"
     assert.equal(response.status, 200);
     const body = await response.json() as { items: Array<{ tenant_id: string }> };
     assert.deepEqual(body.items.map((row) => row.tenant_id), [TENANT]);
-    assert.deepEqual(f.bindings, [[TENANT]]);
+    // COW-163: the directory overlay reads/writes users rows (multi-value
+    // binds) before the analytics read. The guest/analytics data itself must
+    // bind only the configured tenant, exactly once.
+    assert.deepEqual(f.bindings.filter((b) => b.length === 1), [[TENANT]]);
   } finally {
     f.db.close();
   }
@@ -156,7 +188,7 @@ test("recovery binds the configured tenant for an admin", async () => {
     assert.equal(response.status, 200);
     const body = await response.json() as { items: Array<{ id: string }> };
     assert.deepEqual(body.items.map((row) => row.id), ["cart-own"]);
-    assert.deepEqual(f.bindings, [[TENANT]]);
+    assert.deepEqual(f.bindings.filter((b) => b.length === 1), [[TENANT]]);
   } finally {
     f.db.close();
   }
@@ -181,7 +213,14 @@ test("a viewer cannot reach recovery at any tenant", async () => {
   try {
     const response = await recoveryList({ request: request("/api/recovery", viewerJwt), env: f.env });
     assert.equal(response.status, 403);
-    assert.equal(f.queries.length, 0);
+    // COW-163: a directory lookup (users table only) may run before the role
+    // check so directory grants/kill-switches apply. Guest data is still
+    // never read for a denied caller.
+    assert.equal(
+      f.queries.filter((q) => /guest_sessions|cart_abandonments/.test(q)).length,
+      0,
+      "denied viewers never touch guest recovery data",
+    );
   } finally {
     f.db.close();
   }

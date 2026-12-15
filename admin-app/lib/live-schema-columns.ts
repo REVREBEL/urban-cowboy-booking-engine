@@ -443,6 +443,7 @@ export const LIVE_SCHEMA_COLUMNS: Readonly<Record<string, readonly LiveColumn[]>
     {"column":"last_sign_in_at","sqlType":"TEXT","required":false},
     {"column":"created_at","sqlType":"TEXT","required":true,"defaultValue":"datetime('now')"},
     {"column":"updated_at","sqlType":"TEXT","required":true,"defaultValue":"datetime('now')"},
+    {"column":"created_by","sqlType":"TEXT","required":false},
   ],
   "ref_colors": [
     {"column":"updated_at","sqlType":"TEXT","required":true,"defaultValue":"(datetime('now'))"},
