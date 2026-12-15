@@ -26,9 +26,9 @@ global row must be `admin` and carries no location rows (enforced by the
 | Endpoint | Gate | Behavior |
 | --- | --- | --- |
 | `GET /api/admin/users` | admin | scoped directory; portfolio sees the tenant, scoped admins see shared-location users plus themselves |
-| `POST /api/admin/users` | admin | invite (`status='invited'`, placeholder subject) |
-| `PATCH /api/admin/users/:id` | admin | role / status / `isGlobal` / displayName changes |
-| `PUT /api/admin/users/:id/locations` | admin | full `user_locations` replacement |
+| `POST /api/admin/users` | admin | invite (`status='invited'`, random `invite:<uuid>` placeholder subject); `reason` required |
+| `PATCH /api/admin/users/:id` | admin | role / status / `isGlobal` / displayName changes; `reason` required for permission fields |
+| `PUT /api/admin/users/:id/locations` | admin | replacement of the caller's scope over the grant set; out-of-scope grants are preserved for scoped callers; `reason` required |
 | `GET /api/admin/users/audit` | admin | access-action audit feed, filtered by the caller's visibility |
 
 All responses are `no-store`. Errors are stable machine codes

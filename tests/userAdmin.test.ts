@@ -497,6 +497,40 @@ test("portfolio audit feed covers access actions; scoped feed is filtered", asyn
   assert.equal(badAction.status, 400);
 });
 
+test("audit action filter applies; scoped replacement preserves out-of-scope grants", async () => {
+  const f = createFixture();
+  await inviteUser(req("/api/admin/users", JWT.portfolio, "POST", { email: "listed@example.com", role: "editor", locationIds: ["catskills"], reason: "audit filter fixture" }), f.env);
+  await updateUser(req("/api/admin/users/u-editor", JWT.portfolio, "PATCH", { role: "admin", reason: "audit filter fixture" }), f.env, "u-editor");
+  const invitedOnly = await listAccessAudit(req("/api/admin/users/audit?action=user_invited", JWT.portfolio), f.env);
+  assert.equal(invitedOnly.status, 200);
+  const items = (await invitedOnly.json()).items;
+  assert.ok(items.length >= 1);
+  assert.deepEqual([...new Set(items.map((e: { action: string }) => e.action))], ["user_invited"]);
+
+  // u-dual shares catskills with the scoped admin and also holds nashville.
+  f.user("u-dual", "dual-sub", "dual@example.com", "editor", "active", 0);
+  f.grant("u-dual", "catskills");
+  f.grant("u-dual", "nashville");
+  const replaced = await replaceUserLocations(req("/api/admin/users/u-dual/locations", JWT.scoped, "PUT", { locationIds: [], reason: "leave-only-nashville" }), f.env, "u-dual");
+  assert.equal(replaced.status, 200);
+  const grants = (f.db.prepare("SELECT location_id FROM user_locations WHERE user_id = 'u-dual'").all() as Array<{ location_id: string }>).map((g) => g.location_id).sort();
+  assert.deepEqual(grants, ["nashville"], "out-of-scope grants are preserved, never silently dropped");
+  const audit = f.auditRows().filter((a) => a.action === "user_locations_changed").slice(-1)[0]!;
+  const meta = JSON.parse(audit.metadata_json);
+  assert.deepEqual(meta.after.locations, ["nashville"]);
+});
+
+test("invite and location writes require an audit reason", async () => {
+  const f = createFixture();
+  const inviteNoReason = await inviteUser(req("/api/admin/users", JWT.portfolio, "POST", { email: "noreason@example.com" }), f.env);
+  assert.equal(inviteNoReason.status, 400);
+  assert.equal((await inviteNoReason.json()).error, "invalid_body");
+
+  const putNoReason = await replaceUserLocations(req("/api/admin/users/u-editor/locations", JWT.portfolio, "PUT", { locationIds: ["catskills"] }), f.env, "u-editor");
+  assert.equal(putNoReason.status, 400);
+  assert.equal((await putNoReason.json()).error, "invalid_body");
+});
+
 test("cross-tenant user ids resolve to 404, not to another tenant's rows", async () => {
   const f = createFixture();
   const response = await updateUser(req("/api/admin/users/u-other-tenant", JWT.portfolio, "PATCH", { role: "viewer", reason: "r" }), f.env, "u-other-tenant");

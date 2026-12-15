@@ -39,6 +39,9 @@ export const optionalDisplayName = z
   .nullish()
   .transform((value) => (value === null || value === "" ? null : value));
 
+/** Non-empty audit reason for every access change (COW-163 evidence rule). */
+const requiredReason = z.string().trim().min(1).max(500);
+
 /** POST /api/admin/users — invite a directory account. */
 export const inviteUserSchema = z.object({
   email: z
@@ -51,7 +54,7 @@ export const inviteUserSchema = z.object({
   displayName: optionalDisplayName,
   role: z.enum(USER_ROLES).default("viewer"),
   locationIds: z.array(locationIdSchema).max(64).default([]),
-  reason: optionalReason,
+  reason: requiredReason,
 });
 export type InviteUserInput = z.infer<typeof inviteUserSchema>;
 
@@ -77,7 +80,7 @@ export type UpdateUserInput = z.infer<typeof updateUserSchema>;
 /** PUT /api/admin/users/:id/locations — full replacement of user_locations. */
 export const replaceUserLocationsSchema = z.object({
   locationIds: z.array(locationIdSchema).max(64),
-  reason: optionalReason,
+  reason: requiredReason,
 });
 export type ReplaceUserLocationsInput = z.infer<typeof replaceUserLocationsSchema>;
 
@@ -135,7 +138,7 @@ export const accessAuditEntrySchema = z.object({
 });
 export type AccessAuditEntry = z.infer<typeof accessAuditEntrySchema>;
 
-/** GET /api/admin/access-audit response envelope. */
+/** GET /api/admin/users/audit response envelope. */
 export const accessAuditPageSchema = z.object({
   tenantId: z.string(),
   items: z.array(accessAuditEntrySchema),

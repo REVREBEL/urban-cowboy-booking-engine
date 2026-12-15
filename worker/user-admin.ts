@@ -548,8 +548,8 @@ async function replaceUserLocationsImpl(request: Request, env: EnvWithDb, userId
   if (target.is_global === 1) return fail(409, "global_user_locations_locked");
 
   const wanted = [...new Set(parsed.data.locationIds)];
+  const scope = new Set(scopeArray(principal));
   if (!isPortfolio(principal)) {
-    const scope = new Set(scopeArray(principal));
     const outside = wanted.filter((id) => !scope.has(id));
     if (outside.length) return fail(403, "location_out_of_caller_scope", { locations: outside });
   }
@@ -557,17 +557,21 @@ async function replaceUserLocationsImpl(request: Request, env: EnvWithDb, userId
   if (unknown.length) return fail(404, "unknown_location", { locations: unknown });
 
   const before = (targetLocations.get(target.id) ?? []).map((l) => l.id).sort();
-  const after = [...wanted].sort();
+  // A scoped caller replaces only the in-scope part of the grant set;
+  // out-of-scope grants (which they cannot manage) are preserved, never
+  // silently dropped by the full-replacement DELETE.
+  const retained = isPortfolio(principal) ? [] : before.filter((id) => !scope.has(id));
+  const final = [...new Set([...retained, ...wanted])].sort();
   try {
     await db.batch([
       db.prepare("DELETE FROM user_locations WHERE tenant_id = ?1 AND user_id = ?2").bind(tenantId, target.id),
-      ...wanted.map((locationId) =>
+      ...final.map((locationId) =>
         db.prepare("INSERT INTO user_locations (tenant_id, user_id, location_id) VALUES (?1, ?2, ?3)").bind(tenantId, target.id, locationId),
       ),
       db.prepare("UPDATE users SET updated_at = datetime('now') WHERE tenant_id = ?1 AND id = ?2").bind(tenantId, target.id),
       auditStatement(db, principal, target.id, "user_locations_changed", {
         before: { locations: before },
-        after: { locations: after },
+        after: { locations: final },
         reason: parsed.data.reason,
       }),
     ]);
@@ -604,6 +608,10 @@ async function listAccessAuditImpl(request: Request, env: EnvWithDb): Promise<Re
   if (userId) {
     binds.push(userId);
     where.push(`a.target_id = ?${binds.length}`);
+  }
+  if (action) {
+    binds.push(action);
+    where.push(`a.action = ?${binds.length}`);
   }
   if (!isPortfolio(principal)) {
     const scope = scopeArray(principal);

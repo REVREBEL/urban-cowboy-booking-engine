@@ -139,6 +139,7 @@ export function UsersAccessPanel({ canManage }: { canManage: boolean }) {
   const [draftRole, setDraftRole] = useState<Record<string, string>>({});
   const [locationsUser, setLocationsUser] = useState<DirectoryUser | null>(null);
   const [locationsDraft, setLocationsDraft] = useState<string[]>([]);
+  const [locationsForeign, setLocationsForeign] = useState<DirectoryLocation[]>([]);
   const [changeReason, setChangeReason] = useState("");
 
   const loadAll = useCallback(async () => {
@@ -201,7 +202,7 @@ export function UsersAccessPanel({ canManage }: { canManage: boolean }) {
           displayName: inviteName || null,
           role: inviteRole,
           locationIds: inviteLocations,
-          reason: inviteReason || null,
+          reason: inviteReason.trim(),
         }),
       `Invited ${inviteEmail}.`,
     );
@@ -222,10 +223,21 @@ export function UsersAccessPanel({ canManage }: { canManage: boolean }) {
         !window.confirm(`Grant the admin role to ${user.email}? Admins can manage other users' access.`)) {
       return;
     }
-    if (!window.confirm(`Change ${user.email} from ${user.role} to ${role}?`)) return;
+    // Demoting a portfolio admin below admin must also drop the global flag,
+    // or the Worker rejects the impossible global-non-admin tier.
+    const dropsGlobal = user.isGlobal && role !== "admin";
+    const label = dropsGlobal
+      ? `Demote ${user.email} from portfolio admin to ${role}? Portfolio (all-property) scope is removed in the same change.`
+      : `Change ${user.email} from ${user.role} to ${role}?`;
+    if (!window.confirm(label)) return;
+    const body: Record<string, unknown> = {
+      role,
+      reason: changeReason || `role set to ${role} from the Users & Access panel`,
+    };
+    if (dropsGlobal) body.isGlobal = false;
     void runMutation(
       `role-${user.id}`,
-      () => api.patch(`/api/admin/users/${user.id}`, { role, reason: changeReason || `role set to ${role} from the Users & Access panel` }),
+      () => api.patch(`/api/admin/users/${user.id}`, body),
       `Role updated for ${user.email}.`,
     ).then((ok) => {
       if (ok) {
@@ -241,16 +253,26 @@ export function UsersAccessPanel({ canManage }: { canManage: boolean }) {
 
   const changeStatus = (user: DirectoryUser, status: string, label: string) => {
     if (!window.confirm(`${label} ${user.email}?`)) return;
+    // A dedicated reason per action: never inherit the role draft's reason,
+    // which was typed for a different change.
+    const reason = window.prompt(`${label} ${user.email} — audit reason (required):`, "");
+    if (reason === null) return;
+    if (!reason.trim()) {
+      setError("An audit reason is required for access changes.");
+      return;
+    }
     void runMutation(
       `status-${user.id}`,
-      () => api.patch(`/api/admin/users/${user.id}`, { status, reason: changeReason || `${status} from the Users & Access panel` }),
+      () => api.patch(`/api/admin/users/${user.id}`, { status, reason: reason.trim() }),
       `${label} ${user.email}.`,
     );
   };
 
   const openLocations = (user: DirectoryUser) => {
+    const allowed = new Set(selectableLocations.map((loc) => loc.id));
+    setLocationsDraft(user.locations.map((loc) => loc.id).filter((id) => allowed.has(id)));
+    setLocationsForeign(user.locations.filter((loc) => !allowed.has(loc.id)));
     setLocationsUser(user);
-    setLocationsDraft(user.locations.map((l) => l.id));
     setChangeReason("");
   };
 
@@ -428,9 +450,11 @@ export function UsersAccessPanel({ canManage }: { canManage: boolean }) {
                               Save role
                             </Button>
                           )}
-                          <Button variant="outline" size="sm" onClick={() => openLocations(user)} disabled={busy !== null}>
-                            Locations
-                          </Button>
+                          {!user.isGlobal && (
+                            <Button variant="outline" size="sm" onClick={() => openLocations(user)} disabled={busy !== null}>
+                              Locations
+                            </Button>
+                          )}
                           {user.status === "active" && (
                             <Button variant="outline" size="sm" onClick={() => changeStatus(user, "suspended", "Suspend")} disabled={busy !== null}>
                               Suspend
@@ -599,8 +623,10 @@ export function UsersAccessPanel({ canManage }: { canManage: boolean }) {
           <DialogHeader>
             <DialogTitle>Location access — {locationsUser?.email}</DialogTitle>
             <DialogDescription>
-              Replaces every user_locations grant for this account. The change is audited with
-              before/after values; removing all locations removes scoped admin access.
+              Replaces this account's location grants. Grants outside your
+              scope are kept unchanged; removing every in-scope grant strips
+              your side of their access. The change is audited with
+              before/after values.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3 py-2">
@@ -623,6 +649,12 @@ export function UsersAccessPanel({ canManage }: { canManage: boolean }) {
                 </label>
               ))}
             </div>
+            {locationsForeign.length > 0 && (
+              <p className="text-[11px] text-muted-foreground">
+                Kept unchanged (outside your scope):{" "}
+                {locationsForeign.map((loc) => loc.name || loc.id).join(", ")}
+              </p>
+            )}
             <div>
               <label htmlFor="loc-reason" className="text-xs font-medium text-foreground">Reason (audited)</label>
               <input

@@ -240,12 +240,11 @@ function localPreviewPrincipal(env: AuthEnv): Principal {
  *   • no row → self-register the verified user (audited once), so the
  *     directory reflects the real team.
  *
- * A D1 read failure fails OPEN to the env-derived principal: admin availability
- * during a D1 incident outranks the kill-switch for that single request (the
- * ledger records nothing for the skipped check; documented in
- * docs/application/users-access-administration.md). Registration, binding and
- * sign-in bookkeeping are all best-effort writes. The local preview identity
- * never passes through here.
+ * A D1 lookup or grant-lookup failure fails CLOSED with 503
+ * `directory_unavailable`: a written suspension must never be silently
+ * bypassed by an outage (private admin routes depend on D1 anyway).
+ * Registration, binding and sign-in bookkeeping are best-effort writes. The
+ * local preview identity never passes through here.
  */
 interface DirectoryStatement {
   bind(...values: unknown[]): DirectoryStatement;
