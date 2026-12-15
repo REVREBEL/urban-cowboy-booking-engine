@@ -2,7 +2,7 @@
  * Zod contracts for Messaging and Booking Recovery (COW-164).
  * Covers purpose-specific consent, encrypted contacts, recovery campaigns,
  * booking carts, rooms, extras, hashed recovery tokens, encrypted reservation links,
- * and idempotent email deliveries.
+ * saved room matches, and idempotent email deliveries.
  */
 import { z } from "zod";
 
@@ -43,6 +43,14 @@ export const DELIVERY_STATUSES = [
   "cancelled",
 ] as const;
 export type DeliveryStatus = (typeof DELIVERY_STATUSES)[number];
+
+export const SAVED_MATCH_PARTY_TYPES = [
+  "partner",
+  "friends",
+  "family",
+  "solo",
+] as const;
+export type SavedMatchPartyType = (typeof SAVED_MATCH_PARTY_TYPES)[number];
 
 const isoDate = z
   .string()
@@ -96,6 +104,54 @@ export const guestConsentEventSchema = z.object({
   expiresAt: isoDateTime.nullable().optional(),
 });
 export type GuestConsentEventPayload = z.infer<typeof guestConsentEventSchema>;
+
+export const guestSelfConsentPayloadSchema = z.object({
+  sessionId: z.string().trim().min(1).max(200).optional(),
+  sessionToken: z.string().trim().min(16).max(512).optional(),
+  recoveryToken: z.string().trim().min(16).max(512).optional(),
+  purpose: z.enum(CONSENT_PURPOSES),
+  decision: z.enum(CONSENT_DECISIONS),
+  noticeVersion: z.string().trim().min(1).max(100).default("v1"),
+  source: z.string().trim().min(1).max(200).default("guest_portal"),
+  expiresAt: isoDateTime.nullable().optional(),
+});
+export type GuestSelfConsentPayload = z.infer<typeof guestSelfConsentPayloadSchema>;
+
+export const guestSavedMatchPayloadSchema = z
+  .object({
+    id: z.string().trim().min(1).max(200).optional(),
+    sessionId: z.string().trim().min(1).max(200),
+    locationId: z.string().trim().min(1).max(200),
+    anonymousId: z.string().trim().min(1).max(200).default("anon"),
+    email: z.string().trim().email().max(320),
+    roomCategoryId: z.string().trim().min(1).max(200),
+    checkIn: isoDate,
+    checkOut: isoDate,
+    adults: z.number().int().min(1).max(20).default(2),
+    children: z.number().int().min(0).max(20).default(0),
+    partyType: z.enum(SAVED_MATCH_PARTY_TYPES).default("partner"),
+    dog: z.boolean().default(false),
+    algorithmVersion: z.string().trim().max(100).nullable().optional(),
+    expiresAt: isoDateTime.optional(),
+    consent: z
+      .object({
+        decision: z.enum(CONSENT_DECISIONS).default("granted"),
+        noticeVersion: z.string().trim().min(1).max(100).default("v1"),
+        source: z.string().trim().min(1).max(200).default("room_match_save"),
+        expiresAt: isoDateTime.nullable().optional(),
+      })
+      .optional(),
+  })
+  .superRefine((data, ctx) => {
+    if (data.checkOut <= data.checkIn) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["checkOut"],
+        message: "checkOut must be after checkIn",
+      });
+    }
+  });
+export type GuestSavedMatchPayload = z.infer<typeof guestSavedMatchPayloadSchema>;
 
 export const bookingCartRoomSchema = z.object({
   position: z.number().int().min(1),
@@ -154,7 +210,7 @@ export const issueRecoveryTokenSchema = z.object({
 
 export const saveReservationLinkSchema = z.object({
   reservationGroupId: z.string().trim().min(1).max(300),
-  keyVersion: z.string().trim().min(1).max(100).default("recovery-v1"),
+  keyVersion: z.string().trim().min(1).max(100).optional(),
   expiresAt: isoDateTime.optional(),
 });
 
@@ -180,7 +236,9 @@ export const queueDeliveryPayloadSchema = z
   });
 export type QueueDeliveryPayload = z.infer<typeof queueDeliveryPayloadSchema>;
 
-export const redeemRecoveryTokenSchema = z.object({
-  token: z.string().trim().min(16).max(512),
-  now: isoDateTime.optional(),
-});
+export const redeemRecoveryTokenSchema = z
+  .object({
+    token: z.string().trim().min(16).max(512),
+  })
+  .strict();
+export type RedeemRecoveryTokenPayload = z.infer<typeof redeemRecoveryTokenSchema>;

@@ -142,7 +142,6 @@ export const LIVE_SCHEMA_COLUMNS: Readonly<Record<string, readonly LiveColumn[]>
     {"column":"tenant_id","sqlType":"TEXT","required":true,"relationshipTable":"tenants"},
     {"column":"location_id","sqlType":"TEXT","required":false,"relationshipTable":"locations"},
     {"column":"anonymous_id","sqlType":"TEXT","required":true},
-    {"column":"known_email","sqlType":"TEXT","required":false},
     {"column":"consent_status","sqlType":"TEXT","required":true,"defaultValue":"'unknown'"},
     {"column":"contact_id","sqlType":"TEXT","required":false,"relationshipTable":"guest_contacts"},
     {"column":"created_at","sqlType":"TEXT","required":true,"defaultValue":"datetime('now')"},
