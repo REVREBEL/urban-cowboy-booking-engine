@@ -1,4 +1,4 @@
-// Execution-only compatibility for immutable migration 0013. Wrangler retains
+// Execution-only compatibility for immutable migrations. Wrangler retains
 // the original filename in its ledger; the source and manifest never change.
 import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
@@ -8,6 +8,14 @@ const FILE = "0013_room_match_configuration.sql";
 const SOURCE_SHA = "813a17f375d26cfacc6742150b38ad4b4f45747a8f298a2f78c697cd52778f68";
 
 export function d1ExecutionSql({ file, sql }) {
+  if (file === "0021_wordsmith_app_copy.sql") {
+    if (createHash("sha256").update(sql).digest("hex") !== "a297878877ff030aa7f264820b03fdcea81eee1bf062d84761c50e4a13a6ee45") {
+      throw new Error("Unsupported migration 0021 source checksum");
+    }
+    // D1 disallows TEMP tables. The guard remains in the same atomic migration
+    // batch, uses the original CHECK constraints, and is dropped before commit.
+    return sql.replace("CREATE TEMP TABLE _cow159_guard (", "CREATE TABLE _cow159_guard (");
+  }
   if (file !== FILE) return sql;
   if (createHash("sha256").update(sql).digest("hex") !== SOURCE_SHA) {
     throw new Error("Unsupported migration 0013 source checksum");
