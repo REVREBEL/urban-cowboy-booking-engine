@@ -842,7 +842,7 @@ test("race: shared grant removed after read → scoped write cannot act on lost 
   assert.equal(f.userById("u-invited").role, "viewer");
 });
 
-test("race: concurrent grant at another property survives a scoped replacement", async () => {
+test("race: concurrent grant at another property aborts a scoped replacement without clobbering it", async () => {
   const f = createFixture();
   // u-invited holds catskills (single property) → manageable by the scoped admin.
   raceBeforeBatch(f, /DELETE FROM user_locations/, () => {
@@ -850,12 +850,51 @@ test("race: concurrent grant at another property survives a scoped replacement",
     f.db.prepare("INSERT INTO user_locations (tenant_id, user_id, location_id) VALUES (?1, 'u-invited', 'nashville')").run(TENANT);
   });
   const response = await replaceUserLocations(req("/api/admin/users/u-invited/locations", JWT.scoped, "PUT", { locationIds: ["catskills"], reason: "re-confirm catskills" }), f.env, "u-invited");
-  assert.equal(response.status, 200);
+  assert.equal(response.status, 409);
+  assert.equal((await response.json()).error, "concurrent_modification");
   const grants = (f.db.prepare("SELECT location_id FROM user_locations WHERE user_id = 'u-invited'").all() as Array<{ location_id: string }>).map((g) => g.location_id).sort();
-  assert.deepEqual(grants, ["catskills", "nashville"], "scoped DELETE never clobbers the concurrent unrelated grant");
-  const audit = f.auditRows().filter((a) => a.action === "user_locations_changed").slice(-1)[0]!;
-  const meta = JSON.parse(audit.metadata_json);
-  assert.deepEqual(meta.after.locations, ["catskills", "nashville"], "audit records the live post-write set");
+  assert.deepEqual(grants, ["catskills", "nashville"], "the concurrent unrelated grant is never clobbered");
+  assert.equal(f.auditRows().filter((a) => a.action === "user_locations_changed").length, 0, "no audit for the aborted replacement");
+});
+
+test("race: scoped caller losing a property grant cannot grant that property", async () => {
+  const f = createFixture();
+  f.grant("u-scoped", "nashville");
+  raceBeforeBatch(f, /INSERT OR IGNORE INTO user_locations/, () => {
+    f.db.prepare("DELETE FROM user_locations WHERE user_id = 'u-scoped' AND location_id = 'nashville'").run();
+  });
+  const response = await replaceUserLocations(req("/api/admin/users/u-invited/locations", JWT.scoped, "PUT", { locationIds: ["nashville"], reason: "move to nashville" }), f.env, "u-invited");
+  assert.equal(response.status, 409);
+  assert.equal((await response.json()).error, "concurrent_modification");
+  const grants = (f.db.prepare("SELECT location_id FROM user_locations WHERE user_id = 'u-invited'").all() as Array<{ location_id: string }>).map((g) => g.location_id).sort();
+  assert.deepEqual(grants, ["catskills"], "revoked property was not granted");
+  assert.equal(f.auditRows().filter((a) => a.action === "user_locations_changed").length, 0);
+});
+
+test("race: guarded locations no-op never returns false 200 for an empty replacement", async () => {
+  const f = createFixture();
+  raceBeforeBatch(f, /DELETE FROM user_locations/, () => {
+    f.db.prepare("UPDATE users SET status = 'suspended' WHERE id = 'u-scoped'").run();
+  });
+  const response = await replaceUserLocations(req("/api/admin/users/u-invited/locations", JWT.scoped, "PUT", { locationIds: [], reason: "remove all" }), f.env, "u-invited");
+  assert.equal(response.status, 409);
+  assert.equal((await response.json()).error, "concurrent_modification");
+  const grants = (f.db.prepare("SELECT location_id FROM user_locations WHERE user_id = 'u-invited'").all() as Array<{ location_id: string }>).map((g) => g.location_id).sort();
+  assert.deepEqual(grants, ["catskills"], "guarded no-op left grants intact");
+  assert.equal(f.auditRows().filter((a) => a.action === "user_locations_changed").length, 0);
+});
+
+test("race: guarded locations no-op never returns false 200 when the wanted set is already present", async () => {
+  const f = createFixture();
+  raceBeforeBatch(f, /INSERT OR IGNORE INTO user_locations/, () => {
+    f.db.prepare("UPDATE users SET status = 'suspended' WHERE id = 'u-scoped'").run();
+  });
+  const response = await replaceUserLocations(req("/api/admin/users/u-invited/locations", JWT.scoped, "PUT", { locationIds: ["catskills"], reason: "re-confirm catskills" }), f.env, "u-invited");
+  assert.equal(response.status, 409);
+  assert.equal((await response.json()).error, "concurrent_modification");
+  const grants = (f.db.prepare("SELECT location_id FROM user_locations WHERE user_id = 'u-invited'").all() as Array<{ location_id: string }>).map((g) => g.location_id).sort();
+  assert.deepEqual(grants, ["catskills"], "guarded no-op left grants intact");
+  assert.equal(f.auditRows().filter((a) => a.action === "user_locations_changed").length, 0);
 });
 
 test("race: invite claimed by another subject first → late caller denied, no double activation", async () => {

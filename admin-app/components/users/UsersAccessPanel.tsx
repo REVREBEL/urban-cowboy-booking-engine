@@ -181,6 +181,7 @@ export function UsersAccessPanel({ canManage }: { canManage: boolean }) {
     const allowed = new Set(directory?.caller.authorizedLocations ?? []);
     return properties.items.filter((item) => allowed.has(item.id));
   }, [properties, directory]);
+  const scopeUnavailable = properties === null;
 
   const runMutation = useCallback(
     async (key: string, fn: () => Promise<unknown>, successMessage: string) => {
@@ -288,14 +289,29 @@ export function UsersAccessPanel({ canManage }: { canManage: boolean }) {
 
   const saveLocations = () => {
     if (!locationsUser) return;
+    if (scopeUnavailable) {
+      setError("Location scope is unavailable; refresh before editing location grants.");
+      return;
+    }
+    const portfolio = directory?.caller.authorizedLocations === null;
+    const authorized = new Set(directory?.caller.authorizedLocations ?? []);
+    // Preserve every foreign grant the dialog promises to keep: portfolio
+    // callers can send all of them; scoped callers can only send the ones
+    // inside their live scope (the Worker preserves out-of-scope grants).
+    const foreignPayloadIds = locationsForeign
+      .filter((loc) => portfolio || authorized.has(loc.id))
+      .map((loc) => loc.id);
+    const payloadIds = Array.from(new Set([...locationsDraft, ...foreignPayloadIds]));
+    const keptIds = locationsForeign.map((loc) => loc.id);
+    const resultingIds = Array.from(new Set([...locationsDraft, ...keptIds]));
     const previous = locationsUser.locations.map((l) => l.id).sort().join(",");
-    const next = [...locationsDraft].sort().join(",");
+    const next = resultingIds.sort().join(",");
     if (!window.confirm(`Replace location access for ${locationsUser.email}${next ? ` with: ${next}` : " with no locations (access is removed)"}?`)) return;
     void runMutation(
       `locations-${locationsUser.id}`,
       () =>
         api.put(`/api/admin/users/${locationsUser.id}/locations`, {
-          locationIds: locationsDraft,
+          locationIds: payloadIds,
           reason: changeReason || `location grants edited from the Users & Access panel`,
         }),
       `Location access updated for ${locationsUser.email}.`,
@@ -654,13 +670,19 @@ export function UsersAccessPanel({ canManage }: { canManage: boolean }) {
           <DialogHeader>
             <DialogTitle>Location access — {locationsUser?.email}</DialogTitle>
             <DialogDescription>
-              Replaces this account's location grants. Grants outside your
-              scope are kept unchanged; removing every in-scope grant strips
-              your side of their access. The change is audited with
-              before/after values.
+              Replaces this account's selectable location grants. Grants
+              outside your selectable scope are kept unchanged; removing every
+              in-scope grant strips your side of their access. The change is
+              audited with before/after values.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3 py-2">
+            {scopeUnavailable && (
+              <p className="rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-400">
+                Location scope could not be loaded. Refresh before editing
+                location grants.
+              </p>
+            )}
             <div className="grid gap-1.5 rounded-md border border-border p-3 sm:grid-cols-2">
               {selectableLocations.length === 0 && (
                 <p className="text-xs text-muted-foreground">No selectable locations.</p>
@@ -682,7 +704,7 @@ export function UsersAccessPanel({ canManage }: { canManage: boolean }) {
             </div>
             {locationsForeign.length > 0 && (
               <p className="text-[11px] text-muted-foreground">
-                Kept unchanged (outside your scope):{" "}
+                Kept unchanged (outside your selectable scope):{" "}
                 {locationsForeign.map((loc) => loc.name || loc.id).join(", ")}
               </p>
             )}
@@ -700,7 +722,7 @@ export function UsersAccessPanel({ canManage }: { canManage: boolean }) {
             <Button variant="outline" size="sm" onClick={() => setLocationsUser(null)}>
               Cancel
             </Button>
-            <Button size="sm" onClick={saveLocations} disabled={busy !== null}>
+            <Button size="sm" onClick={saveLocations} disabled={busy !== null || scopeUnavailable}>
               {busy === `locations-${locationsUser?.id}` ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : null}
               Replace grants
             </Button>

@@ -648,44 +648,51 @@ async function replaceUserLocationsImpl(request: Request, env: EnvWithDb, userId
   if (unknown.length) return fail(404, "unknown_location", { locations: unknown });
 
   const before = [...targetLocIds].sort();
+  const sortedWanted = [...wanted].sort();
+  const wantedJson = JSON.stringify(wanted);
 
-  // Commit-time CAS: every write re-asserts the exact conditions the
-  // authorization decision relied on (target permission state unchanged,
-  // actor still active, scoped actors still fully cover the target). A
-  // concurrent promotion, suspension, or scope loss makes the writes no-ops;
-  // the audit INSERTs are conditioned on the writes having landed, and the
-  // response re-reads authoritative state and answers 409 on drift.
+  // Commit-time CAS: every statement in the batch re-asserts the full
+  // authorization decision (target permission state unchanged, actor still
+  // active, and for scoped actors a still-shared location with the target,
+  // no target grant outside the actor's live grants, and every wanted grant
+  // still inside those live grants). Statements run in an order that keeps
+  // those pre-state facts true: wanted grants are inserted first, the audit
+  // is written while the pre-state is still visible, and the caller-managed
+  // removals run last. The response then verifies the audit row landed and
+  // re-reads authoritative state, answering 409 unless the post-state equals
+  // the intended replacement.
   // A scoped caller's DELETE is additionally restricted to their own LIVE
   // grants (user_locations), so a grant another admin added at a different
-  // property after this request's read survives instead of being clobbered.
+  // property after this request's read is never clobbered; the coverage gate
+  // aborts the whole replacement instead.
   const scopedCaller = !isPortfolio(principal) && Boolean(self?.id);
   const callerRowId = self?.id ?? null;
   const statements: Stmt[] = [];
 
   const runGate = (p: (v: unknown) => string): string => {
+    const tenant = p(tenantId);
+    const targetId = p(target.id);
     const bits = [
-      `EXISTS (SELECT 1 FROM users u WHERE u.tenant_id = ${p(tenantId)} AND u.id = ${p(target.id)} AND u.role = ${p(target.role)} AND u.status = ${p(target.status)} AND u.is_global = ${p(target.is_global)} AND u.is_global = 0)`,
+      `EXISTS (SELECT 1 FROM users u WHERE u.tenant_id = ${tenant} AND u.id = ${targetId} AND u.role = ${p(target.role)} AND u.status = ${p(target.status)} AND u.is_global = ${p(target.is_global)} AND u.is_global = 0)`,
     ];
-    if (callerRowId) {
-      bits.push(`EXISTS (SELECT 1 FROM users c WHERE c.tenant_id = ${p(tenantId)} AND c.id = ${p(callerRowId)} AND c.status = 'active')`);
+    const caller = callerRowId ? p(callerRowId) : "";
+    if (caller) {
+      bits.push(`EXISTS (SELECT 1 FROM users c WHERE c.tenant_id = ${tenant} AND c.id = ${caller} AND c.status = 'active')`);
+    }
+    if (scopedCaller) {
+      bits.push(
+        `EXISTS (SELECT 1 FROM user_locations t JOIN user_locations c ON c.tenant_id = t.tenant_id AND c.location_id = t.location_id WHERE t.tenant_id = ${tenant} AND t.user_id = ${targetId} AND c.tenant_id = ${tenant} AND c.user_id = ${caller})`,
+      );
+      bits.push(
+        `NOT EXISTS (SELECT 1 FROM user_locations t WHERE t.tenant_id = ${tenant} AND t.user_id = ${targetId} AND NOT EXISTS (SELECT 1 FROM user_locations c WHERE c.tenant_id = t.tenant_id AND c.user_id = ${caller} AND c.location_id = t.location_id))`,
+      );
+      bits.push(
+        `NOT EXISTS (SELECT 1 FROM json_each(${p(wantedJson)}) w WHERE NOT EXISTS (SELECT 1 FROM user_locations c WHERE c.tenant_id = ${tenant} AND c.user_id = ${caller} AND c.location_id = w.value))`,
+      );
     }
     return bits.join(" AND ");
   };
 
-  {
-    const vals: unknown[] = [];
-    const p = (v: unknown) => {
-      vals.push(v);
-      return `?${vals.length}`;
-    };
-    const scopeFilter = scopedCaller
-      ? `AND location_id IN (SELECT c.location_id FROM user_locations c WHERE c.tenant_id = ${p(tenantId)} AND c.user_id = ${p(callerRowId!)} AND c.tenant_id = ${p(tenantId)})`
-      : "";
-    const guard = runGate(p);
-    statements.push(
-      db.prepare(`DELETE FROM user_locations WHERE tenant_id = ${p(tenantId)} AND user_id = ${p(target.id)} ${scopeFilter} AND ${guard}`).bind(...vals),
-    );
-  }
   for (const locationId of wanted) {
     const vals: unknown[] = [];
     const p = (v: unknown) => {
@@ -710,11 +717,12 @@ async function replaceUserLocationsImpl(request: Request, env: EnvWithDb, userId
       db.prepare(`UPDATE users SET updated_at = datetime('now') WHERE tenant_id = ${p(tenantId)} AND id = ${p(target.id)} AND ${guard}`).bind(...vals),
     );
   }
+  const auditId = crypto.randomUUID();
   {
-    // Audit: same commit-time guard, and the effective post-write grant set
-    // is read live so `after` reflects what actually landed.
+    // Audit: same commit-time guard. `after` is the intended replacement,
+    // which the post-batch verification below requires to have landed.
     const aVals: unknown[] = [
-      crypto.randomUUID(),
+      auditId,
       tenantId,
       principal.email || principal.sub || "unknown",
       target.id,
@@ -722,6 +730,7 @@ async function replaceUserLocationsImpl(request: Request, env: EnvWithDb, userId
       parsed.data.reason,
       principal.email || null,
       principal.sub || null,
+      JSON.stringify(sortedWanted),
     ];
     const ap = (v: unknown) => {
       aVals.push(v);
@@ -734,11 +743,34 @@ async function replaceUserLocationsImpl(request: Request, env: EnvWithDb, userId
           `INSERT INTO audit_logs (id, tenant_id, actor, action, target_type, target_id, metadata_json)
            SELECT ?1, ?2, ?3, 'user_locations_changed', 'user', ?4,
                   json_object('before', json(?5), 'after',
-                    json_object('locations', json((SELECT json_group_array(z.location_id) FROM (SELECT location_id FROM user_locations WHERE tenant_id = ?2 AND user_id = ?4 ORDER BY location_id) z))),
+                    json_object('locations', json(?9)),
                     'reason', ?6, 'actor_email', ?7, 'actor_sub', ?8)
            WHERE ${guard}`,
         )
         .bind(...aVals),
+    );
+  }
+  {
+    const vals: unknown[] = [];
+    const p = (v: unknown) => {
+      vals.push(v);
+      return `?${vals.length}`;
+    };
+    const guard = runGate(p);
+    const tenant = p(tenantId);
+    const targetId = p(target.id);
+    const scopeFilter = scopedCaller
+      ? `AND location_id IN (SELECT c.location_id FROM user_locations c WHERE c.tenant_id = ${tenant} AND c.user_id = ${p(callerRowId!)})`
+      : "";
+    const excludeWanted = wanted.length
+      ? `AND location_id NOT IN (${wanted.map((id) => p(id)).join(", ")})`
+      : "";
+    statements.push(
+      db
+        .prepare(
+          `DELETE FROM user_locations WHERE tenant_id = ${tenant} AND user_id = ${targetId} ${scopeFilter} ${excludeWanted} AND ${guard}`,
+        )
+        .bind(...vals),
     );
   }
 
@@ -751,17 +783,25 @@ async function replaceUserLocationsImpl(request: Request, env: EnvWithDb, userId
     throw error;
   }
 
-  // Re-read authoritative state: a fully applied replacement must contain
-  // every wanted grant and still see the authorized target state.
+  // Re-read authoritative state: the audit row must have landed and the
+  // post-state must equal the intended replacement exactly (including an
+  // empty grant set). A guard no-op or concurrent drift answers 409 instead
+  // of reporting a false success for writes that never happened.
   const row = await db.prepare("SELECT * FROM users WHERE tenant_id = ?1 AND id = ?2").bind(tenantId, target.id).first<UserRow>();
   if (!row) return fail(503, "directory_write_unconfirmed");
+  const audit = await db
+    .prepare("SELECT id FROM audit_logs WHERE tenant_id = ?1 AND id = ?2")
+    .bind(tenantId, auditId)
+    .first<{ id: string }>();
   const afterMap = await locationsByUser(db, tenantId, [target.id]);
-  const afterIds = new Set((afterMap.get(target.id) ?? []).map((l) => l.id));
+  const afterIds = (afterMap.get(target.id) ?? []).map((l) => l.id).sort();
   const drift =
     row.role !== target.role ||
     row.status !== target.status ||
     row.is_global !== target.is_global ||
-    wanted.some((id) => !afterIds.has(id));
+    !audit ||
+    afterIds.length !== sortedWanted.length ||
+    afterIds.some((id, index) => id !== sortedWanted[index]);
   if (drift) {
     return json({ error: "concurrent_modification", user: await toDto(db, principal, callerRowId, row, env) }, 409);
   }

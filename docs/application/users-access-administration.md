@@ -94,14 +94,16 @@ rejected before any D1 work; cross-tenant row ids resolve to 404.
 Authorization is re-asserted inside the write batch, not only during reads.
 Every mutation carries a WHERE-gate requiring: target `role`/`status`/
 `is_global` unchanged since the decision, the actor's directory row still
-`active`, and (property admins) a still-shared location with the target plus
-no target grant outside the actor's live grants. A concurrent promotion,
-suspension, or scope loss turns the write into a no-op; the audit INSERTs are
-conditioned on the new state having landed; the response re-reads
-authoritative state and answers `409 concurrent_modification` on drift.
-Grant replacement deletes only the caller's own live grants, so a concurrent
-grant added at another property survives instead of being clobbered from a
-stale set.
+`active`, and (property admins) a still-shared location with the target, no
+target grant outside the actor's live grants, and every wanted grant still
+inside those live grants. A concurrent promotion, suspension, target grant
+change outside scope, or scope loss turns the writes into no-ops. Grant
+replacement deletes only the caller's own live grants, so an unrelated grant
+added at another property is never clobbered: a concurrent grant outside the
+caller's scope aborts the whole replacement with `409 concurrent_modification`.
+The response verifies the audit row landed and re-reads authoritative state,
+answering `409 concurrent_modification` unless the post-state equals the
+intended replacement (including an empty grant set).
 
 ### Invite binding races
 
