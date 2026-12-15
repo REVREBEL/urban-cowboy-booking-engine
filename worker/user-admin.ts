@@ -122,16 +122,24 @@ function canGrantCaller(principal: Principal): boolean {
 }
 
 /**
- * Commit-time actor authority re-assertion (PR #584 round 3). The hydrated
- * principal is only as fresh as the gate read; this EXISTS re-checks the
- * caller's MANAGED row inside the write batch: still present, active, admin
- * tier, and portfolio when the decision used portfolio authority. A caller
- * without a directory row is env bootstrap (break-glass, not expressible in
- * SQL) and is intentionally not gated here; the local-preview identity never
- * reaches this surface's writes with a row.
+ * Commit-time actor authority re-assertion (PR #584 rounds 3–4). When the
+ * directory overlay authorized the caller (a row existed at hydration,
+ * `directoryRole` set), the write batch must find that SAME row still
+ * active, admin tier, and portfolio-consistent. A managed identity whose
+ * row vanished between hydration and commit (deletion race) fails CLOSED.
+ * Only genuinely unmanaged callers — env bootstrap before first
+ * registration, and the local-preview identity, which bypasses the
+ * overlay architecturally inside `verifiedPrincipal` — have no row to
+ * verify and rest on the env/preview trust already enforced at the gate.
  */
-function actorAuthorityGate(p: (v: unknown) => string, tenantId: string, callerRowId: string | null, decisionWasPortfolio: boolean): string {
-  if (!callerRowId) return "1 = 1";
+function actorAuthorityGate(
+  p: (v: unknown) => string,
+  tenantId: string,
+  caller: Principal,
+  callerRowId: string | null,
+  decisionWasPortfolio: boolean,
+): string {
+  if (!callerRowId) return caller.directoryRole == null ? "1 = 1" : "1 = 0";
   return (
     `EXISTS (SELECT 1 FROM users c WHERE c.tenant_id = ${p(tenantId)} AND c.id = ${p(callerRowId)} AND c.status = 'active' AND c.role = 'admin'` +
     (decisionWasPortfolio ? " AND c.is_global = 1)" : ")")
@@ -146,7 +154,7 @@ function actorAuthorityGate(p: (v: unknown) => string, tenantId: string, callerR
 async function callerRow(db: Db, tenantId: string, principal: Principal): Promise<UserRow | null> {
   if (principal.sub) {
     const bySub = await db
-      .prepare("SELECT * FROM users WHERE tenant_id = ?1 AND external_subject = ?2")
+      .prepare("SELECT * FROM users WHERE tenant_id = ?1 AND auth_provider = 'cloudflare_access' AND external_subject = ?2")
       .bind(tenantId, principal.sub)
       .first<UserRow>();
     if (bySub && (!principal.email || String(bySub.email ?? "").toLowerCase() === principal.email.toLowerCase())) {
@@ -156,7 +164,7 @@ async function callerRow(db: Db, tenantId: string, principal: Principal): Promis
   if (principal.email) {
     return db
       .prepare(
-        "SELECT * FROM users WHERE tenant_id = ?1 AND lower(email) = lower(?2) AND (external_subject LIKE 'invite:%' OR external_subject = 'subject:' || ?2 OR external_subject = ?3)",
+        "SELECT * FROM users WHERE tenant_id = ?1 AND lower(email) = lower(?2) AND auth_provider = 'cloudflare_access' AND (external_subject LIKE 'invite:%' OR external_subject = 'subject:' || ?2 OR external_subject = ?3)",
       )
       .bind(tenantId, principal.email, principal.sub || "\u0000none")
       .first<UserRow>();
@@ -405,31 +413,38 @@ async function inviteUserImpl(request: Request, env: EnvWithDb): Promise<Respons
     claimVals.push(v);
     return `?${claimVals.length}`;
   };
-  const claimGates = [actorAuthorityGate(cp, tenantId, self?.id ?? null, isPortfolio(principal))];
+  const claimGates = [actorAuthorityGate(cp, tenantId, principal, self?.id ?? null, isPortfolio(principal))];
   if (!isPortfolio(principal) && self?.id && uniqueLocations.length) {
     claimGates.push(
       `NOT EXISTS (SELECT 1 FROM json_each(${cp(JSON.stringify(uniqueLocations))}) w WHERE NOT EXISTS (SELECT 1 FROM user_locations c WHERE c.tenant_id = ${cp(tenantId)} AND c.user_id = ${cp(self.id)} AND c.location_id = w.value))`,
     );
   }
   const claimSql = `INSERT INTO audit_logs (id, tenant_id, actor, action, target_type, target_id, metadata_json) SELECT ?1, ?2, ?3, 'user_invited', 'user', ?4, ?5 WHERE ${claimGates.join(" AND ")}`;
-  const claimExists = `EXISTS (SELECT 1 FROM audit_logs WHERE tenant_id = ?1 AND id = ?2)`;
+  const claimExists = (t: string, i: string): string => `EXISTS (SELECT 1 FROM audit_logs WHERE tenant_id = ${t} AND id = ${i})`;
+  const inviteSubject = `invite:${crypto.randomUUID()}`;
+
+  const uVals: unknown[] = [userId, tenantId, inviteSubject, email, displayName, role, self?.id ?? null];
+  const up2 = (v: unknown) => {
+    uVals.push(v);
+    return `?${uVals.length}`;
+  };
+  const userSql =
+    "INSERT INTO users (id, tenant_id, auth_provider, external_subject, email, display_name, role, status, is_global, created_by) " +
+    `SELECT ?1, ?2, 'cloudflare_access', ?3, ?4, ?5, ?6, 'invited', 0, ?7 WHERE ${claimExists(up2(tenantId), up2(claimAuditId))}`;
 
   const statements: Stmt[] = [
     db.prepare(claimSql).bind(...claimVals),
-    db
-      .prepare(
-        "INSERT INTO users (id, tenant_id, auth_provider, external_subject, email, display_name, role, status, is_global, created_by) " +
-          "SELECT ?1, ?2, 'cloudflare_access', ?3, ?4, ?5, ?6, 'invited', 0, ?7 " +
-          `WHERE ${claimExists.replace("?1", "?8").replace("?2", "?9")}`,
-      )
-      .bind(userId, tenantId, `invite:${crypto.randomUUID()}`, email, displayName, role, self?.id ?? null, tenantId, claimAuditId),
-    ...uniqueLocations.map((locationId) =>
-      db
-        .prepare(
-          `INSERT OR IGNORE INTO user_locations (tenant_id, user_id, location_id) SELECT ?1, ?2, ?3 WHERE ${claimExists.replace("?1", "?4").replace("?2", "?5")}`,
-        )
-        .bind(tenantId, userId, locationId, tenantId, claimAuditId),
-    ),
+    db.prepare(userSql).bind(...uVals),
+    ...uniqueLocations.map((locationId) => {
+      const lVals: unknown[] = [tenantId, userId, locationId];
+      const lp = (v: unknown) => {
+        lVals.push(v);
+        return `?${lVals.length}`;
+      };
+      return db
+        .prepare(`INSERT OR IGNORE INTO user_locations (tenant_id, user_id, location_id) SELECT ?1, ?2, ?3 WHERE ${claimExists(lp(tenantId), lp(claimAuditId))}`)
+        .bind(...lVals);
+    }),
   ];
   try {
     await db.batch(statements);
@@ -550,9 +565,6 @@ async function updateUserImpl(request: Request, env: EnvWithDb, userId: string):
     `status = ${up(target.status)}`,
     `is_global = ${up(target.is_global)}`,
   ];
-  if (self?.id) {
-    whereBits.push(`EXISTS (SELECT 1 FROM users c WHERE c.tenant_id = ${up(tenantId)} AND c.id = ${up(self.id)} AND c.status = 'active')`);
-  }
   if (scopedActor) {
     whereBits.push(
       `EXISTS (SELECT 1 FROM user_locations t JOIN user_locations c ON c.tenant_id = t.tenant_id AND c.location_id = t.location_id WHERE t.tenant_id = ${up(tenantId)} AND t.user_id = ${uTarget} AND c.tenant_id = ${up(tenantId)} AND c.user_id = ${up(self!.id)})`,
@@ -591,7 +603,7 @@ async function updateUserImpl(request: Request, env: EnvWithDb, userId: string):
   const decisionGates = (p: (v: unknown) => string, withClaim: boolean): string[] => {
     const bits = [
       `EXISTS (SELECT 1 FROM users u WHERE u.tenant_id = ${p(tenantId)} AND u.id = ${p(target.id)} AND u.role = ${p(target.role)} AND u.status = ${p(target.status)} AND u.is_global = ${p(target.is_global)})`,
-      actorAuthorityGate(p, tenantId, self?.id ?? null, isPortfolio(principal)),
+      actorAuthorityGate(p, tenantId, principal, self?.id ?? null, isPortfolio(principal)),
     ];
     if (withClaim) {
       bits.push(`EXISTS (SELECT 1 FROM audit_logs al WHERE al.tenant_id = ${p(tenantId)} AND al.id = ${p(claimAuditId)})`);
@@ -632,7 +644,7 @@ async function updateUserImpl(request: Request, env: EnvWithDb, userId: string):
     if (hasClaim) {
       extraBits.push(`EXISTS (SELECT 1 FROM audit_logs al WHERE al.tenant_id = ${up(tenantId)} AND al.id = ${up(claimAuditId)})`);
     }
-    extraBits.push(actorAuthorityGate(up, tenantId, self?.id ?? null, isPortfolio(principal)));
+    extraBits.push(actorAuthorityGate(up, tenantId, principal, self?.id ?? null, isPortfolio(principal)));
     if (scopedActor) {
       extraBits.push(
         `EXISTS (SELECT 1 FROM user_locations t JOIN user_locations c ON c.tenant_id = t.tenant_id AND c.location_id = t.location_id WHERE t.tenant_id = ${up(tenantId)} AND t.user_id = ${up(target.id)} AND c.user_id = ${up(self!.id)})`,
@@ -739,15 +751,15 @@ async function replaceUserLocationsImpl(request: Request, env: EnvWithDb, userId
   const scopedCaller = !isPortfolio(principal) && Boolean(self?.id);
   const callerRowId = self?.id ?? null;
   const auditId = crypto.randomUUID();
-  const beforeConcat = before.join(",");
+  const beforeConcat = before.join(","); // location ids are ASCII slugs; SQLite BINARY order matches JS sort
   const statements: Stmt[] = [];
 
   const decisionGates = (p: (v: unknown) => string): string[] => {
     const tenant = p(tenantId);
     const targetId = p(target.id);
     const bits = [
-      `EXISTS (SELECT 1 FROM users u WHERE u.tenant_id = ${tenant} AND u.id = ${targetId} AND u.role = ${p(target.role)} AND u.status = ${p(target.status)} AND u.is_global = ${p(target.is_global)} AND u.is_global = 0)`,
-      actorAuthorityGate(p, tenantId, callerRowId, isPortfolio(principal)),
+      `EXISTS (SELECT 1 FROM users u WHERE u.tenant_id = ${tenant} AND u.id = ${targetId} AND u.role = ${p(target.role)} AND u.status = ${p(target.status)} AND u.is_global = ${p(target.is_global)})`,
+      actorAuthorityGate(p, tenantId, principal, callerRowId, isPortfolio(principal)),
       `(SELECT IFNULL(group_concat(g.location_id), '') FROM (SELECT location_id FROM user_locations WHERE tenant_id = ${tenant} AND user_id = ${targetId} ORDER BY location_id) g) = ${p(beforeConcat)}`,
     ];
     if (scopedCaller) {
@@ -764,8 +776,10 @@ async function replaceUserLocationsImpl(request: Request, env: EnvWithDb, userId
     }
     return bits;
   };
-  const claimGate = (p: (v: unknown) => string): string =>
-    `EXISTS (SELECT 1 FROM audit_logs al WHERE al.tenant_id = ${p(tenantId)} AND al.id = ${p(auditId)})`;
+  // All claim-gated mutations bind tenantId as ?1 already; claimGate reuses
+  // that placeholder and adds only the audit-id binding.
+  const claimGate = (p: (v: unknown) => string, tenantRef = "?1"): string =>
+    `EXISTS (SELECT 1 FROM audit_logs al WHERE al.tenant_id = ${tenantRef} AND al.id = ${p(auditId)})`;
 
   {
     // Claim audit: the only statement evaluating the decision gates.

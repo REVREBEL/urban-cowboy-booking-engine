@@ -375,10 +375,16 @@ export async function applyDirectory(principal: Principal, db: DirectoryDb): Pro
     // this identity — env grants never resurrect or override it (§ policy:
     // bootstrap applies only to genuinely unregistered users).
     if (principal.email) {
-      const clash = await db
-        .prepare("SELECT id FROM users WHERE tenant_id = ?1 AND lower(email) = lower(?2) AND external_subject <> ?3")
-        .bind(tenantId, principal.email, principal.sub || "\u0000sub")
-        .first<{ id: string }>();
+      let clash: { id: string } | null;
+      try {
+        clash = await db
+          .prepare("SELECT id FROM users WHERE tenant_id = ?1 AND lower(email) = lower(?2) AND external_subject <> ?3")
+          .bind(tenantId, principal.email, principal.sub || "\u0000sub")
+          .first<{ id: string }>();
+      } catch (error) {
+        console.warn("[directory] conflict lookup failed; denying to keep the kill-switch authoritative", error);
+        return deny(503, "directory_unavailable");
+      }
       if (clash) return deny(403, "identity_conflict");
     }
     // Bootstrap path: self-registration mirrors the Access-derived state so
@@ -416,14 +422,26 @@ export async function applyDirectory(principal: Principal, db: DirectoryDb): Pro
       // row). A managed EMAIL conflict was already denied above.
       console.warn("[directory] self-registration raced", error);
       let fresh: DirectoryUserRow | null;
+      let message = "";
       try {
         fresh = await findDirectoryRow(db, tenantId, principal);
       } catch {
         return deny(503, "directory_unavailable");
       }
+      message = String((error as Error)?.message ?? "");
       if (fresh && fresh.external_subject === principal.sub) {
         row = fresh;
+      } else if (/UNIQUE constraint failed: users\.tenant_id, users\.email/.test(message)) {
+        // A row for this managed email was committed concurrently under a
+        // different subject (the pre-INSERT check raced): deny — env
+        // bootstrap must never resurrect or override a managed identity.
+        return deny(403, "identity_conflict");
       } else {
+        // Either the SUBJECT uniqueness raced (synthetic/duplicate subject
+        // tokens — keep this identity on its own env bootstrap, never the
+        // other row) or the write failed transiently with no evidence of an
+        // identity conflict. Both fall back to the env-derived principal;
+        // managed-write paths still fail closed without a live row.
         return principal;
       }
     }

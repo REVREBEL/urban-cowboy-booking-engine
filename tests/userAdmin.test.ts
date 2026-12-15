@@ -793,6 +793,46 @@ test("a directory row never governs a different identity sharing its subject", a
     "registration collided on the shared subject and failed safe to env (viewer)");
 });
 
+test("managed-email conflict lookup fails closed with directory_unavailable", async () => {
+  const { applyDirectory } = await import("../worker/auth.ts");
+  // The managed-email conflict SELECT (the only query containing
+  // `external_subject <> ?3`) fails; the overlay must answer the stable
+  // fail-closed code instead of escaping as an unhandled error.
+  const principal = {
+    sub: "brand-new-sub",
+    email: "brand-new@example.com",
+    groups: [],
+    roles: ["viewer"] as ("viewer" | "admin")[],
+    tenantId: TENANT,
+    authorizedProperties: [] as string[],
+  };
+  const result = await applyDirectory(principal as never, {
+    prepare: (sql: string) => {
+      const isConflict = sql.includes("external_subject <> ?3");
+      const stmt = {
+        bind(..._v: unknown[]) {
+          return stmt;
+        },
+        async all() {
+          if (isConflict) throw new Error("D1 unavailable");
+          return { results: [] };
+        },
+        async first() {
+          if (isConflict) throw new Error("D1 unavailable");
+          return null;
+        },
+      };
+      return stmt;
+    },
+    async batch() {
+      return [];
+    },
+  } as never);
+  assert.ok(result instanceof Response);
+  assert.equal(result.status, 503);
+  assert.equal((await result.json()).error, "directory_unavailable");
+});
+
 test("no directory row leaves the Access-derived principal untouched", async () => {
   const f = createFixture();
   const env = { ...f.env, DB: undefined } as never;
@@ -1069,4 +1109,118 @@ test("bootstrap cannot override a managed email on identity collision", async ()
   assert.equal(response.status, 403);
   assert.equal((await response.json()).error, "identity_conflict");
   assert.equal(f.db.prepare("SELECT COUNT(*) n FROM users WHERE external_subject = 'fresh-sub'").get()?.n, 0, "no bootstrap row over the managed email");
+});
+
+// ---------------------------------------------------------------------------
+// PR #584 round 4: fail-closed actor gate for managed identities whose row
+// disappears, and managed-email registration races.
+// ---------------------------------------------------------------------------
+
+test("race: managed identity deleted between hydration and commit fails closed", async () => {
+  const f = createFixture();
+  f.user("u-protector", "protector-sub", "protector@example.com", "admin", "active", 1);
+  // The hydration sign-in bookkeeping batch is the last point before the
+  // handler reads callerRow: deleting the actor row here produces exactly
+  // the TOCTOU state (directoryRole set, row gone at commit).
+  raceBeforeBatch(f, /UPDATE users SET last_sign_in_at/, () => {
+    f.db.prepare("DELETE FROM user_locations WHERE user_id = 'u-portfolio'").run();
+    f.db.prepare("DELETE FROM users WHERE id = 'u-portfolio'").run();
+  });
+  const response = await updateUser(req("/api/admin/users/u-editor", JWT.portfolio, "PATCH", { role: "admin", reason: "ghost admin" }), f.env, "u-editor");
+  assert.equal(response.status, 409);
+  assert.equal((await response.json()).error, "concurrent_modification");
+  assert.equal(f.userById("u-editor").role, "editor", "no write through a vanished managed identity");
+  assert.equal(f.auditRows().filter((a) => a.action === "user_role_changed").length, 0);
+});
+
+test("registration losing a managed-EMAIL uniqueness race is denied, not bootstrapped", async () => {
+  const { applyDirectory } = await import("../worker/auth.ts");
+  const stub = {
+    prepare(sql: string) {
+      const stmt = {
+        bind() {
+          return stmt;
+        },
+        async first() {
+          if (sql.includes("external_subject = ?2") || sql.includes("lower(email) = lower(?2)")) return null;
+          throw new Error(`unexpected select: ${sql}`);
+        },
+        async all() {
+          return { results: [] };
+        },
+      };
+      return stmt;
+    },
+    async batch() {
+      throw new Error("UNIQUE constraint failed: users.tenant_id, users.email");
+    },
+  };
+  const principal = {
+    sub: "racer-sub",
+    email: "managed-now@example.com",
+    groups: [],
+    roles: ["admin"] as ("viewer" | "admin")[],
+    tenantId: TENANT,
+    authorizedProperties: "all" as const,
+    directoryRole: null,
+    canManageUsers: true,
+    canGrantAdmin: true,
+  };
+  const result = await applyDirectory(principal as never, stub as never);
+  assert.ok(result instanceof Response);
+  assert.equal(result.status, 403);
+  assert.equal((await result.json()).error, "identity_conflict");
+});
+
+test("registration losing a SUBJECT uniqueness race keeps env bootstrap for this identity", async () => {
+  const { applyDirectory } = await import("../worker/auth.ts");
+  const otherRow = { id: "other", external_subject: "shared-sub", email: "persona-a@example.com", role: "viewer", status: "active", is_global: 0, last_sign_in_at: null };
+  const stub = {
+    prepare(sql: string) {
+      const stmt = {
+        bind() {
+          return stmt;
+        },
+        async first() {
+          if (sql.includes("external_subject = ?2")) return { ...otherRow };
+          if (sql.includes("lower(email) = lower(?2)")) return null;
+          throw new Error(`unexpected select: ${sql}`);
+        },
+        async all() {
+          return { results: [] };
+        },
+      };
+      return stmt;
+    },
+    async batch() {
+      throw new Error("UNIQUE constraint failed: users.tenant_id, users.auth_provider, users.external_subject");
+    },
+  };
+  const principal = {
+    sub: "shared-sub",
+    email: "persona-b@example.com",
+    groups: [],
+    roles: ["viewer", "admin"] as ("viewer" | "admin")[],
+    tenantId: TENANT,
+    authorizedProperties: "all" as const,
+    directoryRole: null,
+    canManageUsers: true,
+    canGrantAdmin: true,
+  };
+  const result = await applyDirectory(principal as never, stub as never);
+  assert.ok(!(result instanceof Response), "stays the env principal");
+  assert.equal((result as typeof principal).email, "persona-b@example.com");
+  assert.equal((result as typeof principal).directoryRole, null, "never borrows persona-a's row");
+});
+
+test("race: portfolio inviter losing global scope at commit cannot invite", async () => {
+  const f = createFixture();
+  f.user("u-protector", "protector-sub", "protector@example.com", "admin", "active", 1);
+  raceBeforeBatch(f, /INSERT INTO audit_logs/, () => {
+    f.db.prepare("UPDATE users SET is_global = 0 WHERE id = 'u-portfolio'").run();
+  });
+  const response = await inviteUser(req("/api/admin/users", JWT.portfolio, "POST", { email: "lateadmin@example.com", role: "admin", reason: "after scope loss" }), f.env);
+  assert.equal(response.status, 409);
+  assert.equal(f.db.prepare("SELECT COUNT(*) n FROM users WHERE email = 'lateadmin@example.com'").get()?.n, 0);
+  assert.equal(f.auditRows().filter((a) => a.action === "user_invited").length, 0);
 });

@@ -100,7 +100,11 @@ active, admin tier, and portfolio when portfolio authority was used**, and
 grants inside the live scope. For grant replacement the target's **live
 grant set must still equal the authorization snapshot**, so a stale view can
 neither silently erase a concurrent grant nor falsify `before`/`after`
-evidence. Every subsequent statement (remaining audits, field UPDATE, grant
+evidence. A **managed identity** whose row vanished after hydration
+(`directoryRole` set but no live row) fails **closed**; only genuinely
+unmanaged callers — pre-registration env bootstrap and the
+architecturally-exempt local-preview identity — rest on env trust. Every
+subsequent statement (remaining audits, field UPDATE, grant
 INSERT/DELETE) gates on that claim row existing, so a stale decision makes
 the whole batch a no-op. The response verifies the claim landed and
 re-reads authoritative state, answering `409 concurrent_modification` unless
@@ -164,7 +168,7 @@ accounts. The Worker remains the boundary; UI hiding is never the gate.
 | `node --test tests/d1ModulesAuth.test.ts` | 14/14 (subject-collision personas stay env-scoped) |
 | `node --test tests/tenantScope.test.ts` | 7/7 (tenant binds single-value; cross-tenant denied pre-D1) |
 | `npm test` full suite | 1161/1161 (incl. Playwright admin browser E2E) |
-| `pnpm run typecheck` / `pnpm run admin:typecheck` | pass |
+| `pnpm run typecheck` / `pnpm run typecheck:admin` | pass |
 | `pnpm run lint:controls` | pass — no new control overrides |
 | migrations | 0001–0023 continuous; `test:migrate` 15/15; `d1:migrate:check` clean |
 
