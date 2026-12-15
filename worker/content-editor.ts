@@ -18,6 +18,8 @@ import {
   LOCATION_PROFILE_KIND,
   BUILDING_CONTENT_KIND,
   LOCATION_FEATURE_KIND,
+  OUTLET_KIND,
+  EVENT_KIND,
   locationFeaturePayloadSchema,
   locationProfilePayloadSchema,
   amenityContentPayloadSchema,
@@ -44,6 +46,8 @@ import { gallerySnapshotCollections, galleryWriteThrough } from "./gallery-publi
 import { assertOwnerInTenant, getEntityLink, linkContentItemToEntity, unlinkContentItemEntity } from "./d1.ts";
 import { locationWriteThrough, locationSnapshotCollections, refreshLocationSnapshots } from "./location-publication.ts";
 import { buildingWriteThrough, buildingSnapshotCollections, refreshBuildingSnapshots } from "./building-publication.ts";
+import { outletWriteThrough } from "./outlet-publication.ts";
+import { eventWriteThrough, eventSnapshotCollections, refreshEventSnapshots } from "./event-publication.ts";
 import { observedGuardBinds, observedGuardClause, type ObservedGuardParams, type ObservedGuardState } from "./editor-cas.ts";
 import { locationFeatureSectionWriteThrough } from "./location-features.ts";
 export type EditorCtx = { request: Request; env: Env; waitUntil: (promise: Promise<unknown>) => void };
@@ -116,7 +120,11 @@ function writeThroughFor(
         ? buildingWriteThrough(db, tenantId, targetId, payloadJson, guard)
         : kind === LOCATION_FEATURE_KIND
           ? { statements: [] }
-          : amenityWriteThrough(db, tenantId, kind, targetId, payloadJson, guard);
+          : kind === OUTLET_KIND
+            ? outletWriteThrough(db, tenantId, targetId, payloadJson, guard)
+            : kind === EVENT_KIND
+              ? eventWriteThrough(db, tenantId, targetId, payloadJson, guard)
+              : amenityWriteThrough(db, tenantId, kind, targetId, payloadJson, guard);
 }
 
 /** Resolve the canonical write-through target id from the entity link, falling
@@ -209,6 +217,18 @@ function archiveWriteThroughStatements(
         "UPDATE buildings SET status = 'archived' WHERE id = ?1 AND tenant_id = ?2 AND " + gate,
       ).bind(canonicalId, tenantId, itemId),
     );
+  } else if (kind === OUTLET_KIND) {
+    statements.push(
+      db.prepare(
+        "UPDATE outlets SET status = 'archived', updated_at = datetime('now') WHERE id = ?1 AND tenant_id = ?2 AND " + gate,
+      ).bind(canonicalId, tenantId, itemId),
+    );
+  } else if (kind === EVENT_KIND) {
+    statements.push(
+      db.prepare(
+        "UPDATE events SET status = 'archived', updated_at = datetime('now') WHERE id = ?1 AND tenant_id = ?2 AND " + gate,
+      ).bind(canonicalId, tenantId, itemId),
+    );
   }
   return statements;
 }
@@ -245,7 +265,13 @@ export function archiveBatchStatements(
 }
 
 function snapshotsFor(kind: string): ContentCollection[] {
-  return [...amenitySnapshotCollections(kind), ...gallerySnapshotCollections(kind), ...locationSnapshotCollections(kind), ...buildingSnapshotCollections(kind)];
+  return [
+    ...amenitySnapshotCollections(kind),
+    ...gallerySnapshotCollections(kind),
+    ...locationSnapshotCollections(kind),
+    ...buildingSnapshotCollections(kind),
+    ...eventSnapshotCollections(kind),
+  ];
 }
 
 async function readBody<T>(request: Request, schema: { parse(value: unknown): T }): Promise<T | Response> {
@@ -274,7 +300,13 @@ async function scopedAdmin(ctx: EditorCtx, authorize: Authorize): Promise<Princi
  * per-property grant check. */
 function denyRestrictedKind(principal: Principal, kind: string): Response | null {
   if (principal.authorizedProperties === "all") return null;
-  if (kind === LOCATION_PROFILE_KIND || kind === BUILDING_CONTENT_KIND || kind === LOCATION_FEATURE_KIND) return null;
+  if (
+    kind === LOCATION_PROFILE_KIND ||
+    kind === BUILDING_CONTENT_KIND ||
+    kind === LOCATION_FEATURE_KIND ||
+    kind === OUTLET_KIND ||
+    kind === EVENT_KIND
+  ) return null;
   return json({ error: "forbidden" }, 403);
 }
 
@@ -343,6 +375,36 @@ async function verifyEditorItemAuthorized(
         return json({ error: "forbidden" }, 403);
       }
       return verifyLocationAuthorized(principal, link.locationId, db);
+    }
+  }
+
+  if (item.kind === OUTLET_KIND) {
+    const link = await getEntityLink(db, principal.tenantId, item.id);
+    if (link?.outletId) {
+      const outlet = (await db.prepare(
+        "SELECT location_id FROM outlets WHERE tenant_id = ?1 AND id = ?2",
+      ).bind(principal.tenantId, link.outletId).first()) as { location_id: string | null } | null;
+      if (outlet?.location_id) {
+        if (item.location_id && item.location_id !== outlet.location_id) {
+          return json({ error: "forbidden" }, 403);
+        }
+        return verifyLocationAuthorized(principal, outlet.location_id, db);
+      }
+    }
+  }
+
+  if (item.kind === EVENT_KIND) {
+    const link = await getEntityLink(db, principal.tenantId, item.id);
+    if (link?.eventId) {
+      const event = (await db.prepare(
+        "SELECT location_id FROM events WHERE tenant_id = ?1 AND id = ?2",
+      ).bind(principal.tenantId, link.eventId).first()) as { location_id: string | null } | null;
+      if (event?.location_id) {
+        if (item.location_id && item.location_id !== event.location_id) {
+          return json({ error: "forbidden" }, 403);
+        }
+        return verifyLocationAuthorized(principal, event.location_id, db);
+      }
     }
   }
 

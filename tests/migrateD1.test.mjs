@@ -289,7 +289,7 @@ test("0013 D1 execution preserves immutable history and seeded results", async (
   assert.notEqual(compatible, original.sql);
   assert.equal((compatible.match(/UNION ALL/g) ?? []).length, 0);
   assert.throws(() => d1ExecutionSql({ ...original, sql: original.sql + "-- edit" }), /Unsupported migration 0013 source checksum/);
-  for (const m of migrations.filter(m => m.id !== 13)) assert.equal(d1ExecutionSql(m), m.sql);
+  for (const m of migrations.filter(m => m.id !== 13 && m.id !== 21)) assert.equal(d1ExecutionSql(m), m.sql);
   const snapshots = [];
   for (const seed of [false, true]) {
     for (const sql of [original.sql, compatible]) {
@@ -345,4 +345,27 @@ test("same-millisecond backups never share an export destination", () => {
     paths.forEach((path, index) => writeFileSync(path, String(index), { flag: "wx" }));
     paths.forEach((path, index) => assert.equal(readFileSync(path, "utf8"), String(index)));
   } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("0021 D1 compatibility preserves the guard and immutable checksum", async () => {
+  const { DatabaseSync } = await import("node:sqlite");
+  const m = committed.migrations.find(m => m.id === 21);
+  const sql = readFileSync(join(root, "migrations", m.file), "utf8");
+  const compatible = d1ExecutionSql({ ...m, sql });
+  assert.equal(createHash("sha256").update(sql).digest("hex"), m.sha256);
+  assert.equal(compatible, sql.replace("CREATE TEMP TABLE _cow159_guard (", "CREATE TABLE _cow159_guard ("));
+  assert.throws(() => d1ExecutionSql({ ...m, sql: sql + "-- drift" }), /Unsupported migration 0021 source checksum/);
+  const db = new DatabaseSync(":memory:");
+  try {
+    db.exec("PRAGMA foreign_keys=ON");
+    for (const migration of committed.migrations.filter(m => m.id < 21)) {
+      db.exec(readFileSync(join(root, "migrations", migration.file), "utf8"));
+    }
+    db.exec("BEGIN");
+    db.exec(compatible);
+    db.exec("COMMIT");
+    assert.equal(db.prepare("SELECT count(*) AS n FROM sys_app_copy").get().n, 19);
+    assert.equal(db.prepare("SELECT count(*) AS n FROM sqlite_schema WHERE name='_cow159_guard'").get().n, 0);
+    assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);
+  } finally { db.close(); }
 });

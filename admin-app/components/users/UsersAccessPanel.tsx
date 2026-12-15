@@ -41,13 +41,16 @@ interface DirectoryUser {
   isSelf: boolean;
   manageable: boolean;
   blockedReason: string | null;
+  envListed: { admin: boolean; portfolio: boolean; grants: string[] };
 }
 
 interface DirectoryResponse {
   scope: "portfolio" | "locations";
   caller: {
     email: string;
+    canManageUsers: boolean;
     canGrantAdmin: boolean;
+    directoryRole: "viewer" | "editor" | "admin" | null;
     authorizedLocations: string[] | null;
   };
   items: DirectoryUser[];
@@ -126,6 +129,7 @@ export function UsersAccessPanel({ canManage }: { canManage: boolean }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+  const [tierDenied, setTierDenied] = useState(false);
 
   // Invite dialog state
   const [inviteOpen, setInviteOpen] = useState(false);
@@ -145,6 +149,7 @@ export function UsersAccessPanel({ canManage }: { canManage: boolean }) {
   const loadAll = useCallback(async () => {
     setLoading(true);
     setError(null);
+    setTierDenied(false);
     try {
       const [dir, scope, auditPage] = await Promise.all([
         api.get<DirectoryResponse>("/api/admin/users"),
@@ -155,7 +160,12 @@ export function UsersAccessPanel({ canManage }: { canManage: boolean }) {
       setProperties(scope);
       setAudit(auditPage.items ?? []);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load the directory.");
+      if ((err as { code?: string | null })?.code === "user_admin_requires_admin") {
+        // Directory capability separation: editors are content admins only.
+        setTierDenied(true);
+      } else {
+        setError(err instanceof Error ? err.message : "Failed to load the directory.");
+      }
     } finally {
       setLoading(false);
     }
@@ -301,6 +311,7 @@ export function UsersAccessPanel({ canManage }: { canManage: boolean }) {
     target_admin: "Only portfolio admins can manage admins.",
     outside_scope: "This user is outside your location scope.",
     target_immutable: "Archived users are managed by portfolio admins.",
+    multi_property: "This user spans properties outside your scope; portfolio authority is required.",
   };
 
   return (
@@ -330,6 +341,16 @@ export function UsersAccessPanel({ canManage }: { canManage: boolean }) {
         )}
       </div>
 
+      {tierDenied ? (
+        <Card>
+          <CardContent className="py-8 text-center text-sm text-muted-foreground">
+            Your directory tier has content administration, not user
+            administration. Users &amp; Access is managed by property and
+            portfolio admins.
+          </CardContent>
+        </Card>
+      ) : (
+        <>
       {error && (
         <div role="alert" className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
@@ -393,6 +414,14 @@ export function UsersAccessPanel({ canManage }: { canManage: boolean }) {
                         <span className="rounded-full border border-border px-2 py-0.5 font-medium uppercase tracking-wider text-muted-foreground">
                           {user.isGlobal ? "portfolio" : user.role}
                         </span>
+                        {(user.envListed.admin || user.envListed.portfolio || user.envListed.grants.length > 0) && (
+                          <span
+                            className="rounded-full border border-amber-500/40 px-2 py-0.5 font-medium text-amber-600 dark:text-amber-400"
+                            title="This email also appears in the server-side Access env allowlists (bootstrap). The directory row is authoritative while it exists; removing the row alone never grants access, and env grants apply only before first registration."
+                          >
+                            env allowlist
+                          </span>
+                        )}
                       </div>
                     </div>
 
@@ -517,6 +546,8 @@ export function UsersAccessPanel({ canManage }: { canManage: boolean }) {
           )}
         </TabsContent>
       </Tabs>
+        </>
+      )}
 
       {/* Invite dialog */}
       <Dialog open={inviteOpen} onOpenChange={setInviteOpen}>

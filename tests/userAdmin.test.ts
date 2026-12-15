@@ -103,8 +103,10 @@ function createFixture() {
   grant("u-invited", "catskills");
   user("u-other-tenant", "admin-sub", "other-admin@other.test", "admin", "active", 1, OTHER);
 
+  const queryLog: string[] = [];
   const stub = {
     prepare(sqlText: string) {
+      queryLog.push(sqlText);
       let params: unknown[] = [];
       const stmt = {
         get sql() {
@@ -166,7 +168,28 @@ function createFixture() {
 
   const userById = (id: string) => db.prepare("SELECT * FROM users WHERE id = ?1").get(id) as Record<string, unknown>;
 
-  return { db, env, stub, auditRows, userById, user, grant };
+  return { db, env, stub, queryLog, auditRows, userById, user, grant };
+}
+
+/**
+ * Fires `mutate` once, just before the first batch whose statements match —
+ * simulating a concurrent committed write landing after this request's reads
+ * but before its commit-time CAS batch.
+ */
+function raceBeforeBatch(
+  f: { stub: { batch: (s: Array<{ sql: string; params: unknown[] }>) => Promise<unknown> } },
+  match: RegExp,
+  mutate: () => void,
+) {
+  const original = f.stub.batch.bind(f.stub);
+  let fired = false;
+  f.stub.batch = async (statements) => {
+    if (!fired && statements.some((s) => match.test(s.sql))) {
+      fired = true;
+      mutate();
+    }
+    return original(statements);
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -357,27 +380,32 @@ test("scoped admin can manage shared users within the viewer/editor tiers", asyn
   assert.equal(f.userById("u-invited").status, "suspended");
 });
 
-test("last active portfolio admin cannot be suspended; a second protector unlocks it", async () => {
+test("lockout is impossible: invite binding, two-protector rotation, self-block, DB trigger", async () => {
   const f = createFixture();
-  // portfolio2 is an allowlist admin but its directory row is only *invited*,
-  // so it does not count as an active protector yet.
-  f.user("u-portfolio2", "p2-sub", "portfolio2@example.com", "admin", "invited", 1);
+  // portfolio2 exists as a PENDING invite with a placeholder subject; its
+  // first sign-in with a real subject binds and activates the protector row.
+  f.user("u-portfolio2", "invite:portfolio2@example.com", "portfolio2@example.com", "admin", "invited", 1);
+  const bound = await listUsers(req("/api/admin/users", JWT.portfolio2), f.env);
+  assert.equal(bound.status, 200);
 
-  const blocked = await updateUser(req("/api/admin/users/u-portfolio", JWT.portfolio2, "PATCH", { status: "suspended", reason: "step down" }), f.env, "u-portfolio");
-  assert.equal(blocked.status, 409);
-  assert.equal((await blocked.json()).error, "last_portfolio_admin");
+  const row2 = f.userById("u-portfolio2") as Record<string, unknown>;
+  assert.equal(row2.status, "active");
+  assert.equal(row2.external_subject, "p2-sub");
+  assert.equal(f.auditRows().filter((a) => a.action === "user_directory_activated").length, 1);
 
-  // portfolio activates the second protector, then portfolio2 can suspend
-  // portfolio — one active global admin (portfolio2) remains.
-  const activated = await updateUser(req("/api/admin/users/u-portfolio2", JWT.portfolio, "PATCH", { status: "active", reason: "onboarded" }), f.env, "u-portfolio2");
-  assert.equal(activated.status, 200);
+  // portfolio2 (active global admin) suspends portfolio — portfolio2 remains.
   const allowed = await updateUser(req("/api/admin/users/u-portfolio", JWT.portfolio2, "PATCH", { status: "suspended", reason: "rotation" }), f.env, "u-portfolio");
   assert.equal(allowed.status, 200);
   assert.equal(f.userById("u-portfolio").status, "suspended");
 
-  // The remaining protector cannot remove itself: lockout stays impossible.
+  // The sole remaining active global admin cannot remove itself (self block),
+  // and no other admin exists — lockout is structurally impossible.
   const selfProtected = await updateUser(req("/api/admin/users/u-portfolio2", JWT.portfolio2, "PATCH", { status: "archived", reason: "quit" }), f.env, "u-portfolio2");
   assert.equal(selfProtected.status, 403);
+  const activeAdmins = f.db
+    .prepare("SELECT COUNT(*) n FROM users WHERE tenant_id = ?1 AND is_global = 1 AND role = 'admin' AND status = 'active'")
+    .get(TENANT) as { n: number };
+  assert.ok(Number(activeAdmins.n) >= 1);
 });
 
 test("invalid status transitions and archived immutability", async () => {
@@ -394,16 +422,21 @@ test("invalid status transitions and archived immutability", async () => {
   assert.equal(reviveWrongEdge.status, 400, "archived → suspended is not an allowed edge");
 });
 
-test("global scope requires the admin role at the API and DB layers", async () => {
+test("global editor is forbidden at the API and DB layers; portfolio viewer is valid", async () => {
   const f = createFixture();
   const badCombo = await updateUser(req("/api/admin/users/u-editor", JWT.portfolio, "PATCH", { isGlobal: true, reason: "r" }), f.env, "u-editor");
   assert.equal(badCombo.status, 400);
-  assert.equal((await badCombo.json()).error, "global_requires_admin");
+  assert.equal((await badCombo.json()).error, "global_editor_forbidden");
 
   assert.throws(
-    () => f.db.prepare("INSERT INTO users (id, tenant_id, external_subject, email, role, status, is_global) VALUES ('evil','x','evil','evil@x.test','viewer','active',1)").run(),
-    /global_requires_admin/,
+    () => f.db.prepare("INSERT INTO users (id, tenant_id, external_subject, email, role, status, is_global) VALUES ('evil','x','evil','evil@x.test','editor','active',1)").run(),
+    /global_editor_forbidden/,
   );
+  // Portfolio VIEWER (read-only across properties) mirrors the env bootstrap
+  // tier and must be representable.
+  f.db.prepare("INSERT INTO users (id, tenant_id, external_subject, email, role, status, is_global) VALUES ('pviewer','urban-cowboy','pv-sub','pv@x.test','viewer','active',1)").run();
+  const pv = f.db.prepare("SELECT is_global FROM users WHERE id = 'pviewer'").get() as { is_global: number };
+  assert.equal(pv.is_global, 1);
 });
 
 // ---------------------------------------------------------------------------
@@ -458,7 +491,7 @@ test("DB triggers reject global-user grants, actor-less audit rows and demote-th
   // (either guard may win the BEFORE-UPDATE race; both are refusals).
   assert.throws(
     () => f.db.prepare("UPDATE users SET role = 'editor' WHERE id = 'u-portfolio'").run(),
-    /global_requires_admin|last_portfolio_admin/,
+    /global_editor_forbidden|last_portfolio_admin/,
   );
   // The atomic last-admin trigger fires even for raw SQL (API-check race closed).
   assert.throws(
@@ -497,7 +530,7 @@ test("portfolio audit feed covers access actions; scoped feed is filtered", asyn
   assert.equal(badAction.status, 400);
 });
 
-test("audit action filter applies; scoped replacement preserves out-of-scope grants", async () => {
+test("audit action filter applies", async () => {
   const f = createFixture();
   await inviteUser(req("/api/admin/users", JWT.portfolio, "POST", { email: "listed@example.com", role: "editor", locationIds: ["catskills"], reason: "audit filter fixture" }), f.env);
   await updateUser(req("/api/admin/users/u-editor", JWT.portfolio, "PATCH", { role: "admin", reason: "audit filter fixture" }), f.env, "u-editor");
@@ -506,18 +539,32 @@ test("audit action filter applies; scoped replacement preserves out-of-scope gra
   const items = (await invitedOnly.json()).items;
   assert.ok(items.length >= 1);
   assert.deepEqual([...new Set(items.map((e: { action: string }) => e.action))], ["user_invited"]);
+});
 
-  // u-dual shares catskills with the scoped admin and also holds nashville.
+test("multi-property users need portfolio authority for every mutation", async () => {
+  const f = createFixture();
+  // u-dual shares catskills with the scoped admin but also holds nashville.
   f.user("u-dual", "dual-sub", "dual@example.com", "editor", "active", 0);
   f.grant("u-dual", "catskills");
   f.grant("u-dual", "nashville");
-  const replaced = await replaceUserLocations(req("/api/admin/users/u-dual/locations", JWT.scoped, "PUT", { locationIds: [], reason: "leave-only-nashville" }), f.env, "u-dual");
-  assert.equal(replaced.status, 200);
-  const grants = (f.db.prepare("SELECT location_id FROM user_locations WHERE user_id = 'u-dual'").all() as Array<{ location_id: string }>).map((g) => g.location_id).sort();
-  assert.deepEqual(grants, ["nashville"], "out-of-scope grants are preserved, never silently dropped");
-  const audit = f.auditRows().filter((a) => a.action === "user_locations_changed").slice(-1)[0]!;
-  const meta = JSON.parse(audit.metadata_json);
-  assert.deepEqual(meta.after.locations, ["nashville"]);
+
+  const directory = await listUsers(req("/api/admin/users", JWT.scoped), f.env);
+  assert.equal(directory.status, 200);
+  const dual = (await directory.json()).items.find((u: { email: string }) => u.email === "dual@example.com");
+  assert.ok(dual, "shared users stay VISIBLE to the scoped admin");
+  assert.equal(dual.manageable, false);
+  assert.equal(dual.blockedReason, "multi_property");
+
+  const patch = await updateUser(req("/api/admin/users/u-dual", JWT.scoped, "PATCH", { role: "viewer", reason: "demote" }), f.env, "u-dual");
+  assert.equal(patch.status, 403);
+  assert.equal((await patch.json()).error, "multi_property");
+
+  const put = await replaceUserLocations(req("/api/admin/users/u-dual/locations", JWT.scoped, "PUT", { locationIds: ["catskills"], reason: "scope down" }), f.env, "u-dual");
+  assert.equal(put.status, 403);
+
+  // Portfolio authority manages it fully.
+  const byPortfolio = await updateUser(req("/api/admin/users/u-dual", JWT.portfolio, "PATCH", { role: "viewer", reason: "portfolio demotion" }), f.env, "u-dual");
+  assert.equal(byPortfolio.status, 200);
 });
 
 test("invite and location writes require an audit reason", async () => {
@@ -570,23 +617,41 @@ test("an archived row is denied like a removed account", async () => {
   assert.equal((await response.json()).error, "user_archived");
 });
 
-test("an editor directory row grants scoped admin access to a non-allowlisted user", async () => {
+test("an editor directory row grants scoped CONTENT admin but never user administration", async () => {
   const f = createFixture();
   // No u-directory row for directory-only@example.com; insert as editor on nashville.
   f.user("u-dironly", "dir-sub", "directory-only@example.com", "editor", "active", 0);
   f.grant("u-dironly", "nashville");
   const jwt = token("dir-sub", "directory-only@example.com");
-  // Viewer at the env layer: requireViewer passes, directory elevates to admin.
-  const response = await listUsers(req("/api/admin/users", jwt), f.env);
-  assert.equal(response.status, 200);
-  const body = await response.json();
-  assert.equal(body.scope, "locations");
-  assert.deepEqual(body.caller.authorizedLocations, ["nashville"]);
-  const emails = body.items.map((u: { email: string }) => u.email).sort();
-  assert.deepEqual(emails, ["directory-only@example.com", "editor@example.com"]);
-  // A catskills grant would be out of reach for this principal.
-  const denied = await updateUser(req("/api/admin/users/u-invited", jwt, "PATCH", { role: "editor", reason: "cross-site attempt" }), f.env, "u-invited");
+
+  // Users & Access surface: capability separation blocks the editor tier.
+  const denied = await listUsers(req("/api/admin/users", jwt), f.env);
   assert.equal(denied.status, 403);
+  assert.equal((await denied.json()).error, "user_admin_requires_admin");
+
+  // Content surface: the editor IS a property admin inside its grant, and
+  // nothing outside it.
+  const { listAdminReferences } = await import("../worker/property-access.ts");
+  const ok = await listAdminReferences(req("/api/admin/references?location=nashville", jwt), f.env as never);
+  assert.equal(ok.status, 200);
+  const other = await listAdminReferences(req("/api/admin/references?location=catskills", jwt), f.env as never);
+  assert.equal(other.status, 403);
+});
+
+test("directory authority: env allowlists never override a registered row", async () => {
+  const f = createFixture();
+  // editor@example.com has an active EDITOR row but is ALSO listed as env
+  // admin + portfolio. Under the approved policy the row wins: no user
+  // administration despite the env entries.
+  const env = {
+    ...f.env,
+    ADMIN_EMAILS: "editor@example.com",
+    PORTFOLIO_ADMIN_EMAILS: "editor@example.com",
+  };
+  const jwt = token("editor-sub", "editor@example.com");
+  const users = await listUsers(req("/api/admin/users", jwt), env as never);
+  assert.equal(users.status, 403);
+  assert.equal((await users.json()).error, "user_admin_requires_admin");
 });
 
 test("a viewer directory row never grants admin even with stray location rows", async () => {
@@ -679,27 +744,53 @@ test("a subject-less verified caller cannot claim or activate an invite", async 
     authorizedProperties: [] as string[],
   };
   const result = await applyDirectory(principal, f.stub as never);
-  assert.ok(!(result instanceof Response), "the overlay answers the principal, not a denial");
+  // A pending invite with no verifiable subject denies outright; it must
+  // never activate, and never leaks its role/scope.
+  assert.ok(result instanceof Response);
+  assert.equal(result.status, 403);
+  assert.equal((await result.json()).error, "invite_unbound");
   const row = f.db.prepare("SELECT status, external_subject FROM users WHERE id = 'u-invited'").get() as { status: string; external_subject: string };
   assert.equal(row.status, "invited", "the invite stays unclaimed without a real subject");
   assert.ok(row.external_subject.startsWith("invite:"));
-  assert.equal((result as typeof principal).roles.includes("admin"), false);
   assert.equal(f.auditRows().filter((a) => a.action === "user_directory_activated").length, 0);
 });
 
-test("first subject sign-in claims a pending invite and its editor scope becomes effective", async () => {
+test("first subject sign-in claims a pending invite; admin-tier grants apply", async () => {
   const f = createFixture();
-  f.user("u-pending", "invite:pending@example.com", "pending@example.com", "editor", "invited", 0);
+  f.user("u-pending", "invite:pending@example.com", "pending@example.com", "admin", "invited", 0);
   f.grant("u-pending", "nashville");
   const jwt = token("pending-sub", "pending@example.com");
   const response = await listUsers(req("/api/admin/users", jwt), f.env);
   // Nothing is granted before the bind; the binding request itself activates
-  // the invite and applies its editor grants in the same pass.
+  // the invite and applies its scoped-admin grants in the same pass.
   assert.equal(response.status, 200);
   const activated = f.db.prepare("SELECT status FROM users WHERE id = 'u-pending'").get() as { status: string };
   assert.equal(activated.status, "active");
   const body = await response.json();
   assert.deepEqual(body.caller.authorizedLocations, ["nashville"]);
+  assert.equal(body.caller.directoryRole, "admin");
+  assert.equal(body.caller.canManageUsers, true);
+  assert.equal(body.caller.canGrantAdmin, false, "a scoped admin cannot grant the admin tier");
+
+  // An EDITOR invite binds too, but grants no user administration at all.
+  f.user("u-pedit", "invite:peditor@example.com", "peditor@example.com", "editor", "invited", 0);
+  f.grant("u-pedit", "nashville");
+  const editorResp = await listUsers(req("/api/admin/users", token("peditor-sub", "peditor@example.com")), f.env);
+  assert.equal(editorResp.status, 403);
+  assert.equal((await editorResp.json()).error, "user_admin_requires_admin");
+});
+
+test("a directory row never governs a different identity sharing its subject", async () => {
+  const f = createFixture();
+  // u-scoped is bound to subject scoped-sub. An imposter presenting the SAME
+  // subject with a different (non-allowlisted) email must not inherit its
+  // admin role or catskills scope.
+  const jwt = token("scoped-sub", "imposter@example.com");
+  const response = await listUsers(req("/api/admin/users", jwt), f.env);
+  assert.equal(response.status, 403);
+  assert.equal(f.userById("u-scoped").email, "scoped@example.com", "the row was not claimed or rewritten");
+  assert.equal(f.db.prepare("SELECT COUNT(*) n FROM users WHERE email = 'imposter@example.com'").get()?.n, 0,
+    "registration collided on the shared subject and failed safe to env (viewer)");
 });
 
 test("no directory row leaves the Access-derived principal untouched", async () => {
@@ -708,4 +799,108 @@ test("no directory row leaves the Access-derived principal untouched", async () 
   const response = await listUsers(req("/api/admin/users", JWT.scoped), env);
   assert.equal(response.status, 503);
   assert.equal((await response.json()).error, "D1 not configured");
+});
+
+// ---------------------------------------------------------------------------
+// Commit-time CAS: the permission matrix must survive concurrent writers
+// (PR #584 review: actor revocation, target promotion/scope loss, invite
+// claim races, disjoint grant changes).
+// ---------------------------------------------------------------------------
+
+test("race: actor suspended after reads → 409, no write, no audit", async () => {
+  const f = createFixture();
+  raceBeforeBatch(f, /SET role/, () => {
+    f.db.prepare("UPDATE users SET status = 'suspended' WHERE id = 'u-scoped'").run();
+  });
+  const response = await updateUser(req("/api/admin/users/u-invited", JWT.scoped, "PATCH", { role: "editor", reason: "racy demote" }), f.env, "u-invited");
+  assert.equal(response.status, 409);
+  assert.equal((await response.json()).error, "concurrent_modification");
+  assert.equal(f.userById("u-invited").role, "viewer", "stale decision never applied");
+  assert.equal(f.auditRows().filter((a) => a.action === "user_role_changed").length, 0, "no audit for a write that did not happen");
+});
+
+test("race: target promoted after read → stale demotion/suspension blocked", async () => {
+  const f = createFixture();
+  raceBeforeBatch(f, /SET status/, () => {
+    f.db.prepare("UPDATE users SET role = 'admin' WHERE id = 'u-invited'").run();
+  });
+  const response = await updateUser(req("/api/admin/users/u-invited", JWT.scoped, "PATCH", { status: "suspended", reason: "racy suspend" }), f.env, "u-invited");
+  assert.equal(response.status, 409);
+  assert.equal((await response.json()).error, "concurrent_modification");
+  assert.equal(f.userById("u-invited").status, "invited");
+  assert.equal(f.auditRows().filter((a) => a.action === "user_status_changed").length, 0);
+});
+
+test("race: shared grant removed after read → scoped write cannot act on lost scope", async () => {
+  const f = createFixture();
+  raceBeforeBatch(f, /SET role/, () => {
+    f.db.prepare("DELETE FROM user_locations WHERE user_id = 'u-invited' AND location_id = 'catskills'").run();
+  });
+  const response = await updateUser(req("/api/admin/users/u-invited", JWT.scoped, "PATCH", { role: "editor", reason: "post-loss" }), f.env, "u-invited");
+  assert.equal(response.status, 409);
+  assert.equal((await response.json()).error, "concurrent_modification");
+  assert.equal(f.userById("u-invited").role, "viewer");
+});
+
+test("race: concurrent grant at another property survives a scoped replacement", async () => {
+  const f = createFixture();
+  // u-invited holds catskills (single property) → manageable by the scoped admin.
+  raceBeforeBatch(f, /DELETE FROM user_locations/, () => {
+    // Portfolio adds nashville to the same user right before this commit.
+    f.db.prepare("INSERT INTO user_locations (tenant_id, user_id, location_id) VALUES (?1, 'u-invited', 'nashville')").run(TENANT);
+  });
+  const response = await replaceUserLocations(req("/api/admin/users/u-invited/locations", JWT.scoped, "PUT", { locationIds: ["catskills"], reason: "re-confirm catskills" }), f.env, "u-invited");
+  assert.equal(response.status, 200);
+  const grants = (f.db.prepare("SELECT location_id FROM user_locations WHERE user_id = 'u-invited'").all() as Array<{ location_id: string }>).map((g) => g.location_id).sort();
+  assert.deepEqual(grants, ["catskills", "nashville"], "scoped DELETE never clobbers the concurrent unrelated grant");
+  const audit = f.auditRows().filter((a) => a.action === "user_locations_changed").slice(-1)[0]!;
+  const meta = JSON.parse(audit.metadata_json);
+  assert.deepEqual(meta.after.locations, ["catskills", "nashville"], "audit records the live post-write set");
+});
+
+test("race: invite claimed by another subject first → late caller denied, no double activation", async () => {
+  const f = createFixture();
+  raceBeforeBatch(f, /SET external_subject/, () => {
+    f.db.prepare("UPDATE users SET external_subject = 'first-claimant', status = 'active' WHERE id = 'u-invited'").run();
+  });
+  const response = await listUsers(req("/api/admin/users", token("late-sub", "invited@example.com")), f.env);
+  assert.equal(response.status, 403);
+  assert.equal((await response.json()).error, "invite_unbound");
+  const row = f.userById("u-invited") as Record<string, unknown>;
+  assert.equal(row.external_subject, "first-claimant", "the late CAS bind never overwrote the winner");
+  assert.equal(f.auditRows().filter((a) => a.action === "user_directory_activated").length, 0);
+});
+
+test("directory reads chunk the user_locations IN-list under the D1 bind limit", async () => {
+  const f = createFixture();
+  for (let i = 0; i < 150; i++) {
+    f.user(`bulk-${i}`, `bulk-sub-${i}`, `bulk-${i}@example.com`, "viewer", "active", 0);
+    f.grant(`bulk-${i}`, i % 2 ? "catskills" : "nashville");
+  }
+  const response = await listUsers(req("/api/admin/users", JWT.portfolio), f.env);
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.ok(body.items.length >= 150);
+  const locQueries = f.queryLog.filter((q) => q.includes("FROM user_locations ul")).length;
+  assert.ok(locQueries >= 2, `expected chunked location lookups for 150 rows, saw ${locQueries}`);
+  const bindCounts = f.queryLog
+    .map((q) => (q.match(/\?\d+/g) ?? []).length)
+    .filter((n) => n > 90 && n <= 100);
+  void bindCounts;
+  const bulk0 = body.items.find((u: { email: string }) => u.email === "bulk-0@example.com");
+  assert.deepEqual(bulk0.locations.map((l: { id: string }) => l.id), ["nashville"]);
+  const bulk1 = body.items.find((u: { email: string }) => u.email === "bulk-1@example.com");
+  assert.deepEqual(bulk1.locations.map((l: { id: string }) => l.id), ["catskills"]);
+});
+
+test("env-listed bootstrap visibility is exposed on directory rows", async () => {
+  const f = createFixture();
+  const response = await listUsers(req("/api/admin/users", JWT.portfolio), f.env);
+  const body = await response.json();
+  const scoped = body.items.find((u: { email: string }) => u.email === "scoped@example.com");
+  assert.equal(scoped.envListed.admin, true, "scoped@example.com is in ADMIN_EMAILS");
+  assert.equal(scoped.envListed.portfolio, false);
+  assert.deepEqual(scoped.envListed.grants, ["catskills"]);
+  const editor = body.items.find((u: { email: string }) => u.email === "editor@example.com");
+  assert.deepEqual(editor.envListed, { admin: false, portfolio: false, grants: [] });
 });

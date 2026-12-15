@@ -25,7 +25,12 @@ import {
   ACCESS_AUDIT_ACTIONS,
   type AdminUserDto,
 } from "../src/types/user-admin-contracts.ts";
-import { authorizeScopedRequest, type AuthEnv, type Principal } from "./auth.ts";
+import {
+  authorizeScopedRequest,
+  envAccessSummary,
+  type AuthEnv,
+  type Principal,
+} from "./auth.ts";
 
 type EnvWithDb = AuthEnv & { DB?: D1Database };
 
@@ -102,24 +107,41 @@ async function adminGate(
 ): Promise<{ principal: Principal; db: Db } | Response> {
   const principal = await authorizeScopedRequest(request, env, "admin");
   if (principal instanceof Response) return principal;
+  // COW-163 capability separation: a directory `editor` is content-admin only.
+  // The users-administration surface requires the directory `admin` tier
+  // (env-bootstrap admins keep it; undefined = legacy/env principal).
+  if (principal.canManageUsers === false) return fail(403, "user_admin_requires_admin");
   const db = env.DB as Db | undefined;
   if (!db) return fail(503, "D1 not configured");
   return { principal, db };
 }
 
-/** The directory row this verified principal maps to (sub first, then email). */
+/** True when this caller may grant the admin tier or portfolio scope. */
+function canGrantCaller(principal: Principal): boolean {
+  return principal.canGrantAdmin ?? isPortfolio(principal);
+}
+
+/**
+ * The directory row this verified principal maps to. Email fallback matches
+ * only unclaimed placeholder rows, mirroring worker/auth.ts: a row bound to
+ * another subject never lends its identity to a different verified subject.
+ */
 async function callerRow(db: Db, tenantId: string, principal: Principal): Promise<UserRow | null> {
   if (principal.sub) {
     const bySub = await db
       .prepare("SELECT * FROM users WHERE tenant_id = ?1 AND external_subject = ?2")
       .bind(tenantId, principal.sub)
       .first<UserRow>();
-    if (bySub) return bySub;
+    if (bySub && (!principal.email || String(bySub.email ?? "").toLowerCase() === principal.email.toLowerCase())) {
+      return bySub;
+    }
   }
   if (principal.email) {
     return db
-      .prepare("SELECT * FROM users WHERE tenant_id = ?1 AND lower(email) = lower(?2)")
-      .bind(tenantId, principal.email)
+      .prepare(
+        "SELECT * FROM users WHERE tenant_id = ?1 AND lower(email) = lower(?2) AND (external_subject LIKE 'invite:%' OR external_subject = 'subject:' || ?2 OR external_subject = ?3)",
+      )
+      .bind(tenantId, principal.email, principal.sub || "\u0000none")
       .first<UserRow>();
   }
   return null;
@@ -127,49 +149,51 @@ async function callerRow(db: Db, tenantId: string, principal: Principal): Promis
 
 async function locationsByUser(db: Db, tenantId: string, userIds: string[]): Promise<Map<string, { id: string; name: string | null }[]>> {
   const map = new Map<string, { id: string; name: string | null }[]>();
-  if (!userIds.length) return map;
-  const placeholders = userIds.map((_, i) => `?${i + 2}`).join(", ");
-  const result = await db
-    .prepare(
-      "SELECT ul.user_id AS user_id, l.id AS id, l.name AS name FROM user_locations ul " +
-        "JOIN locations l ON l.tenant_id = ul.tenant_id AND l.id = ul.location_id " +
-        `WHERE ul.tenant_id = ?1 AND ul.user_id IN (${placeholders}) ORDER BY l.name, l.id`,
-    )
-    .bind(tenantId, ...userIds)
-    .all<{ user_id: string; id: string; name: string | null }>();
-  for (const row of result.results ?? []) {
-    const list = map.get(row.user_id) ?? [];
-    list.push({ id: row.id, name: row.name ?? null });
-    map.set(row.user_id, list);
+  // D1 caps a statement at 100 bind parameters; chunk well below that.
+  const CHUNK = 90;
+  for (let offset = 0; offset < userIds.length; offset += CHUNK) {
+    const chunk = userIds.slice(offset, offset + CHUNK);
+    const placeholders = chunk.map((_, i) => `?${i + 2}`).join(", ");
+    const result = await db
+      .prepare(
+        "SELECT ul.user_id AS user_id, l.id AS id, l.name AS name FROM user_locations ul " +
+          "JOIN locations l ON l.tenant_id = ul.tenant_id AND l.id = ul.location_id " +
+          `WHERE ul.tenant_id = ?1 AND ul.user_id IN (${placeholders}) ORDER BY l.name, l.id`,
+      )
+      .bind(tenantId, ...chunk)
+      .all<{ user_id: string; id: string; name: string | null }>();
+    for (const row of result.results ?? []) {
+      const list = map.get(row.user_id) ?? [];
+      list.push({ id: row.id, name: row.name ?? null });
+      map.set(row.user_id, list);
+    }
   }
   return map;
 }
 
 /**
  * Server-side manageability. UI never decides this alone; every write repeats
- * the check against current rows. `blockedReason` explains a false.
+ * the check against current rows and re-gates it atomically at commit time.
+ * Per the owner-approved matrix, a property admin may manage ONLY users whose
+ * every grant sits inside that admin's own scope (multi-property users need
+ * portfolio authority — a role/status edit is tenant-wide).
  */
 function manageability(
   caller: Principal,
   selfRowId: string | null,
   target: UserRow,
-  sharesLocation: boolean,
+  targetLocations: string[],
 ): { manageable: boolean; blockedReason: AdminUserDto["blockedReason"] } {
   if (selfRowId && target.id === selfRowId) return { manageable: false, blockedReason: "self" };
   if (isPortfolio(caller)) return { manageable: true, blockedReason: null };
   // Property-scoped caller from here on.
-  if (!sharesLocation) return { manageable: false, blockedReason: "outside_scope" };
+  const scope = new Set(scopeArray(caller));
+  if (!targetLocations.some((id) => scope.has(id))) return { manageable: false, blockedReason: "outside_scope" };
   if (target.is_global === 1) return { manageable: false, blockedReason: "target_portfolio" };
   if (target.role === "admin") return { manageable: false, blockedReason: "target_admin" };
+  if (targetLocations.some((id) => !scope.has(id))) return { manageable: false, blockedReason: "multi_property" };
   if (target.status === "archived") return { manageable: false, blockedReason: "target_immutable" };
   return { manageable: true, blockedReason: null };
-}
-
-/** True when the target's grants intersect the caller's authorized scope. */
-function sharesWithCaller(caller: Principal, targetLocations: string[]): boolean {
-  if (isPortfolio(caller)) return true;
-  const scope = new Set(scopeArray(caller));
-  return targetLocations.some((id) => scope.has(id));
 }
 
 async function toDto(
@@ -177,6 +201,7 @@ async function toDto(
   caller: Principal,
   selfRowId: string | null,
   row: UserRow,
+  env: AuthEnv,
 ): Promise<AdminUserDto> {
   const locationsMap = await locationsByUser(db, row.tenant_id, [row.id]);
   const locations = locationsMap.get(row.id) ?? [];
@@ -185,7 +210,7 @@ async function toDto(
     caller,
     selfRowId,
     row,
-    sharesWithCaller(caller, locations.map((l) => l.id)),
+    locations.map((l) => l.id),
   );
   return {
     id: row.id,
@@ -202,6 +227,7 @@ async function toDto(
     // Self may still edit displayName; the PATCH handler allows that subset.
     manageable,
     blockedReason,
+    envListed: envAccessSummary(row.email, env),
   };
 }
 
@@ -293,7 +319,7 @@ async function listUsersImpl(request: Request, env: EnvWithDb): Promise<Response
   const items: AdminUserDto[] = rows.map((row) => {
     const locations = locationsMap.get(row.id) ?? [];
     const isSelf = Boolean(self && row.id === self.id);
-    const { manageable, blockedReason } = manageability(principal, self?.id ?? null, row, sharesWithCaller(principal, locations.map((l) => l.id)));
+    const { manageable, blockedReason } = manageability(principal, self?.id ?? null, row, locations.map((l) => l.id));
     return {
       id: row.id,
       email: row.email,
@@ -308,6 +334,7 @@ async function listUsersImpl(request: Request, env: EnvWithDb): Promise<Response
       isSelf,
       manageable,
       blockedReason,
+      envListed: envAccessSummary(row.email, env),
     };
   });
 
@@ -317,7 +344,9 @@ async function listUsersImpl(request: Request, env: EnvWithDb): Promise<Response
       scope: isPortfolio(principal) ? "portfolio" : "locations",
       caller: {
         email: principal.email,
-        canGrantAdmin: isPortfolio(principal),
+        canManageUsers: principal.canManageUsers !== false,
+        canGrantAdmin: canGrantCaller(principal),
+        directoryRole: principal.directoryRole ?? null,
         authorizedLocations: isPortfolio(principal) ? null : scopeArray(principal),
       },
       items,
@@ -342,7 +371,7 @@ async function inviteUserImpl(request: Request, env: EnvWithDb): Promise<Respons
   const tenantId = principal.tenantId;
   const { email, displayName, role, locationIds, reason } = parsed.data;
 
-  if (role === "admin" && !isPortfolio(principal)) return fail(403, "admin_grant_requires_portfolio");
+  if (role === "admin" && !canGrantCaller(principal)) return fail(403, "admin_grant_requires_portfolio");
 
   const uniqueLocations = [...new Set(locationIds)];
   if (!isPortfolio(principal)) {
@@ -381,7 +410,7 @@ async function inviteUserImpl(request: Request, env: EnvWithDb): Promise<Respons
     await db.batch(statements);
   } catch (error) {
     const message = String((error as Error)?.message ?? "");
-    if (message.includes("global_requires_admin")) return fail(400, "global_requires_admin");
+    if (message.includes("global_editor_forbidden")) return fail(400, "global_editor_forbidden");
     // A racing invite for the same tenant+email loses on the unique index.
     if (message.includes("UNIQUE constraint failed")) return fail(409, "user_exists");
     throw error;
@@ -389,7 +418,7 @@ async function inviteUserImpl(request: Request, env: EnvWithDb): Promise<Respons
 
   const row = await db.prepare("SELECT * FROM users WHERE tenant_id = ?1 AND id = ?2").bind(tenantId, userId).first<UserRow>();
   if (!row) return fail(503, "directory_write_unconfirmed");
-  return json({ user: await toDto(db, principal, self?.id ?? null, row) }, 201);
+  return json({ user: await toDto(db, principal, self?.id ?? null, row, env) }, 201);
 }
 
 // ---------------------------------------------------------------------------
@@ -409,14 +438,15 @@ async function updateUserImpl(request: Request, env: EnvWithDb, userId: string):
   if (!target) return fail(404, "user_not_found");
 
   const self = await callerRow(db, tenantId, principal);
+  const targetLocations = await locationsByUser(db, tenantId, [target.id]);
+  const targetLocIds = (targetLocations.get(target.id) ?? []).map((l) => l.id);
+
   if (self && target.id === self.id) {
     const permissionFields =
       parsed.data.role !== undefined || parsed.data.status !== undefined || parsed.data.isGlobal !== undefined;
     if (permissionFields) return fail(403, "self_modification_forbidden");
   } else {
-    const targetLocations = await locationsByUser(db, tenantId, [target.id]);
-    const shares = sharesWithCaller(principal, (targetLocations.get(target.id) ?? []).map((l) => l.id));
-    const { manageable, blockedReason } = manageability(principal, self?.id ?? null, target, shares);
+    const { manageable, blockedReason } = manageability(principal, self?.id ?? null, target, targetLocIds);
     if (!manageable) return fail(403, blockedReason ?? "forbidden");
   }
 
@@ -424,14 +454,14 @@ async function updateUserImpl(request: Request, env: EnvWithDb, userId: string):
   const touchesPermissions = role !== undefined || status !== undefined || isGlobal !== undefined;
   if (touchesPermissions && !reason) return fail(400, "reason_required");
 
-  if (!isPortfolio(principal) && (role === "admin" || isGlobal === true)) {
+  if (!canGrantCaller(principal) && (role === "admin" || isGlobal === true)) {
     return fail(403, "admin_grant_requires_portfolio");
   }
   if (target.is_global === 1 && !isPortfolio(principal) && touchesPermissions) return fail(403, "target_portfolio");
 
   const nextRole = role ?? target.role;
   const nextGlobal = isGlobal ?? target.is_global === 1;
-  if (nextGlobal && nextRole !== "admin") return fail(400, "global_requires_admin");
+  if (nextGlobal && nextRole === "editor") return fail(400, "global_editor_forbidden");
 
   const nextStatus = status ?? target.status;
   if (status && status !== target.status) {
@@ -441,7 +471,8 @@ async function updateUserImpl(request: Request, env: EnvWithDb, userId: string):
   }
 
   // Last active global admin guard: the tenant must keep one break-glass
-  // portfolio admin after any demotion, suspension or archive.
+  // portfolio admin after any demotion, suspension or archive. (The same
+  // invariant is enforced atomically by trg_cow163_keep_last_global_admin.)
   const wasProtectedAdmin = target.is_global === 1 && target.role === "admin" && target.status === "active";
   const stopsProtected = nextGlobal !== true || nextRole !== "admin" || nextStatus !== "active";
   if (wasProtectedAdmin && stopsProtected) {
@@ -454,77 +485,136 @@ async function updateUserImpl(request: Request, env: EnvWithDb, userId: string):
     if (!others || Number(others.n) <= 0) return fail(409, "last_portfolio_admin");
   }
 
-  const sets: string[] = [];
-  const values: unknown[] = [];
-  const after: Record<string, unknown> = {};
-  const audits: Stmt[] = [];
-  if (role !== undefined && role !== target.role) {
-    sets.push("role = ?");
-    values.push(role);
-    after.role = role;
-    audits.push(
-      auditStatement(db, principal, target.id, "user_role_changed", {
-        before: { role: target.role },
-        after: { role },
-        reason,
-      }),
+  // --- commit-time CAS write -------------------------------------------------
+  // The UPDATE re-asserts everything the authorization decision depended on:
+  //   • target permission state unchanged since the read (role/status/is_global),
+  //   • the actor's directory row is still active,
+  //   • for scoped actors: a shared location still exists and the target has
+  //     no grant outside the actor's CURRENT directory grants.
+  // A drift in any of these makes the UPDATE a no-op; the audit INSERTs are
+  // each conditioned on the target actually carrying the intended new state,
+  // so nothing is ledgerred for a write that did not happen.
+  const scopedActor = !isPortfolio(principal) && Boolean(self?.id);
+  const uVals: unknown[] = [];
+  const up = (v: unknown) => {
+    uVals.push(v);
+    return `?${uVals.length}`;
+  };
+  const setBits: string[] = [];
+  if (role !== undefined && role !== target.role) setBits.push(`role = ${up(role)}`);
+  if (status !== undefined && status !== target.status) setBits.push(`status = ${up(status)}`);
+  if (isGlobal !== undefined && isGlobal !== (target.is_global === 1)) setBits.push(`is_global = ${up(isGlobal ? 1 : 0)}`);
+  if (displayName !== undefined && displayName !== target.display_name) setBits.push(`display_name = ${up(displayName)}`);
+
+  if (!setBits.length) {
+    // Nothing effective changed: no write, no audit.
+    return json({ user: await toDto(db, principal, self?.id ?? null, target, env) }, 200);
+  }
+
+  const uTenant = up(tenantId);
+  const uTarget = up(target.id);
+  const whereBits = [
+    `tenant_id = ${uTenant}`,
+    `id = ${uTarget}`,
+    `role = ${up(target.role)}`,
+    `status = ${up(target.status)}`,
+    `is_global = ${up(target.is_global)}`,
+  ];
+  if (self?.id) {
+    whereBits.push(`EXISTS (SELECT 1 FROM users c WHERE c.tenant_id = ${up(tenantId)} AND c.id = ${up(self.id)} AND c.status = 'active')`);
+  }
+  if (scopedActor) {
+    whereBits.push(
+      `EXISTS (SELECT 1 FROM user_locations t JOIN user_locations c ON c.tenant_id = t.tenant_id AND c.location_id = t.location_id WHERE t.tenant_id = ${up(tenantId)} AND t.user_id = ${uTarget} AND c.tenant_id = ${up(tenantId)} AND c.user_id = ${up(self!.id)})`,
     );
+    whereBits.push(
+      `NOT EXISTS (SELECT 1 FROM user_locations t WHERE t.tenant_id = ${up(tenantId)} AND t.user_id = ${uTarget} AND NOT EXISTS (SELECT 1 FROM user_locations c WHERE c.tenant_id = t.tenant_id AND c.user_id = ${up(self!.id)} AND c.location_id = t.location_id))`,
+    );
+  }
+  setBits.push("updated_at = datetime('now')");
+
+  // Audit statements: each checks its own new-state gate (per-statement bind).
+  const auditStmts: Stmt[] = [];
+  const pushAudit = (action: string, checks: Array<[string, unknown]>, metadata: Record<string, unknown>) => {
+    const aVals: unknown[] = [crypto.randomUUID(), tenantId, principal.email || principal.sub || "unknown", target.id, JSON.stringify(metadata)];
+    const checkSql = checks
+      .map(([column, value]) => {
+        aVals.push(value);
+        return `u.${column} = ?${aVals.length}`;
+      })
+      .join(" AND ");
+    auditStmts.push(
+      db
+        .prepare(
+          `INSERT INTO audit_logs (id, tenant_id, actor, action, target_type, target_id, metadata_json)
+           SELECT ?1, ?2, ?3, '${action}', 'user', ?4, ?5
+           WHERE EXISTS (SELECT 1 FROM users u WHERE u.tenant_id = ?2 AND u.id = ?4 AND ${checkSql})`,
+        )
+        .bind(...aVals),
+    );
+  };
+  if (role !== undefined && role !== target.role) {
+    pushAudit("user_role_changed", [["role", role]], {
+      before: { role: target.role },
+      after: { role },
+      reason,
+      actor_email: principal.email || null,
+      actor_sub: principal.sub || null,
+    });
   }
   if (status !== undefined && status !== target.status) {
-    sets.push("status = ?");
-    values.push(status);
-    after.status = status;
-    audits.push(
-      auditStatement(db, principal, target.id, "user_status_changed", {
-        before: { status: target.status },
-        after: { status },
-        reason,
-      }),
-    );
+    pushAudit("user_status_changed", [["status", status]], {
+      before: { status: target.status },
+      after: { status },
+      reason,
+      actor_email: principal.email || null,
+      actor_sub: principal.sub || null,
+    });
   }
   if (isGlobal !== undefined && isGlobal !== (target.is_global === 1)) {
-    sets.push("is_global = ?");
-    values.push(isGlobal ? 1 : 0);
-    after.isGlobal = isGlobal;
-    audits.push(
-      auditStatement(db, principal, target.id, "user_global_changed", {
-        before: { isGlobal: target.is_global === 1 },
-        after: { isGlobal },
-        reason,
-      }),
-    );
-  }
-  if (displayName !== undefined && displayName !== target.display_name) {
-    sets.push("display_name = ?");
-    values.push(displayName);
-    after.displayName = displayName;
+    pushAudit("user_global_changed", [["is_global", isGlobal ? 1 : 0]], {
+      before: { isGlobal: target.is_global === 1 },
+      after: { isGlobal },
+      reason,
+      actor_email: principal.email || null,
+      actor_sub: principal.sub || null,
+    });
   }
 
-  if (!sets.length && !audits.length) {
-    // displayName-only no-op or same values: nothing changed, nothing audited.
-    return json({ user: await toDto(db, principal, self?.id ?? null, target) }, 200);
-  }
-
-  sets.push("updated_at = datetime('now')");
   try {
     await db.batch([
-      db.prepare(`UPDATE users SET ${sets.join(", ")} WHERE tenant_id = ?${values.length + 1} AND id = ?${values.length + 2}`).bind(...values, tenantId, target.id),
-      ...audits,
+      db.prepare(`UPDATE users SET ${setBits.join(", ")} WHERE ${whereBits.join(" AND ")}`).bind(...uVals),
+      ...auditStmts,
     ]);
   } catch (error) {
     const message = String((error as Error)?.message ?? "");
-    if (message.includes("global_requires_admin")) return fail(400, "global_requires_admin");
+    if (message.includes("global_editor_forbidden")) return fail(400, "global_editor_forbidden");
     if (message.includes("last_portfolio_admin")) return fail(409, "last_portfolio_admin");
     throw error;
   }
 
+  // Re-read authoritative state; a no-op CAS means the decision input drifted.
   const row = await db.prepare("SELECT * FROM users WHERE tenant_id = ?1 AND id = ?2").bind(tenantId, target.id).first<UserRow>();
   if (!row) return fail(503, "directory_write_unconfirmed");
-  return json({ user: await toDto(db, principal, self?.id ?? null, row) }, 200);
+  const intendedApplied =
+    row.role === nextRole &&
+    row.status === nextStatus &&
+    row.is_global === (nextGlobal ? 1 : 0) &&
+    (displayName === undefined || row.display_name === displayName);
+  if (!intendedApplied) {
+    return json(
+      {
+        error: "concurrent_modification",
+        user: await toDto(db, principal, self?.id ?? null, row, env),
+      },
+      409,
+    );
+  }
+  return json({ user: await toDto(db, principal, self?.id ?? null, row, env) }, 200);
 }
 
 // ---------------------------------------------------------------------------
-// PUT /api/admin/users/:id/locations — replace user_locations
+// PUT /api/admin/users/:id/locations — replace the caller-managed grants
 // ---------------------------------------------------------------------------
 async function replaceUserLocationsImpl(request: Request, env: EnvWithDb, userId: string): Promise<Response> {
   const gate = await adminGate(request, env);
@@ -541,11 +631,12 @@ async function replaceUserLocationsImpl(request: Request, env: EnvWithDb, userId
 
   const self = await callerRow(db, tenantId, principal);
   if (self && target.id === self.id) return fail(403, "self_modification_forbidden");
-  const targetLocations = await locationsByUser(db, tenantId, [target.id]);
-  const shares = sharesWithCaller(principal, (targetLocations.get(target.id) ?? []).map((l) => l.id));
-  const { manageable, blockedReason } = manageability(principal, self?.id ?? null, target, shares);
-  if (!manageable) return fail(403, blockedReason ?? "forbidden");
   if (target.is_global === 1) return fail(409, "global_user_locations_locked");
+
+  const targetLocations = await locationsByUser(db, tenantId, [target.id]);
+  const targetLocIds = (targetLocations.get(target.id) ?? []).map((l) => l.id);
+  const { manageable, blockedReason } = manageability(principal, self?.id ?? null, target, targetLocIds);
+  if (!manageable) return fail(403, blockedReason ?? "forbidden");
 
   const wanted = [...new Set(parsed.data.locationIds)];
   const scope = new Set(scopeArray(principal));
@@ -556,35 +647,125 @@ async function replaceUserLocationsImpl(request: Request, env: EnvWithDb, userId
   const unknown = await unknownLocations(db, tenantId, wanted);
   if (unknown.length) return fail(404, "unknown_location", { locations: unknown });
 
-  const before = (targetLocations.get(target.id) ?? []).map((l) => l.id).sort();
-  // A scoped caller replaces only the in-scope part of the grant set;
-  // out-of-scope grants (which they cannot manage) are preserved, never
-  // silently dropped by the full-replacement DELETE.
-  const retained = isPortfolio(principal) ? [] : before.filter((id) => !scope.has(id));
-  const final = [...new Set([...retained, ...wanted])].sort();
-  try {
-    await db.batch([
-      db.prepare("DELETE FROM user_locations WHERE tenant_id = ?1 AND user_id = ?2").bind(tenantId, target.id),
-      ...final.map((locationId) =>
-        db.prepare("INSERT INTO user_locations (tenant_id, user_id, location_id) VALUES (?1, ?2, ?3)").bind(tenantId, target.id, locationId),
-      ),
-      db.prepare("UPDATE users SET updated_at = datetime('now') WHERE tenant_id = ?1 AND id = ?2").bind(tenantId, target.id),
-      auditStatement(db, principal, target.id, "user_locations_changed", {
-        before: { locations: before },
-        after: { locations: final },
-        reason: parsed.data.reason,
-      }),
-    ]);
-  } catch (error) {
-    if (String((error as Error)?.message ?? "").includes("global_user_cannot_have_locations")) {
-      return fail(409, "global_user_locations_locked");
+  const before = [...targetLocIds].sort();
+
+  // Commit-time CAS: every write re-asserts the exact conditions the
+  // authorization decision relied on (target permission state unchanged,
+  // actor still active, scoped actors still fully cover the target). A
+  // concurrent promotion, suspension, or scope loss makes the writes no-ops;
+  // the audit INSERTs are conditioned on the writes having landed, and the
+  // response re-reads authoritative state and answers 409 on drift.
+  // A scoped caller's DELETE is additionally restricted to their own LIVE
+  // grants (user_locations), so a grant another admin added at a different
+  // property after this request's read survives instead of being clobbered.
+  const scopedCaller = !isPortfolio(principal) && Boolean(self?.id);
+  const callerRowId = self?.id ?? null;
+  const statements: Stmt[] = [];
+
+  const runGate = (p: (v: unknown) => string): string => {
+    const bits = [
+      `EXISTS (SELECT 1 FROM users u WHERE u.tenant_id = ${p(tenantId)} AND u.id = ${p(target.id)} AND u.role = ${p(target.role)} AND u.status = ${p(target.status)} AND u.is_global = ${p(target.is_global)} AND u.is_global = 0)`,
+    ];
+    if (callerRowId) {
+      bits.push(`EXISTS (SELECT 1 FROM users c WHERE c.tenant_id = ${p(tenantId)} AND c.id = ${p(callerRowId)} AND c.status = 'active')`);
     }
+    return bits.join(" AND ");
+  };
+
+  {
+    const vals: unknown[] = [];
+    const p = (v: unknown) => {
+      vals.push(v);
+      return `?${vals.length}`;
+    };
+    const scopeFilter = scopedCaller
+      ? `AND location_id IN (SELECT c.location_id FROM user_locations c WHERE c.tenant_id = ${p(tenantId)} AND c.user_id = ${p(callerRowId!)} AND c.tenant_id = ${p(tenantId)})`
+      : "";
+    const guard = runGate(p);
+    statements.push(
+      db.prepare(`DELETE FROM user_locations WHERE tenant_id = ${p(tenantId)} AND user_id = ${p(target.id)} ${scopeFilter} AND ${guard}`).bind(...vals),
+    );
+  }
+  for (const locationId of wanted) {
+    const vals: unknown[] = [];
+    const p = (v: unknown) => {
+      vals.push(v);
+      return `?${vals.length}`;
+    };
+    const guard = runGate(p);
+    statements.push(
+      db
+        .prepare(`INSERT OR IGNORE INTO user_locations (tenant_id, user_id, location_id) SELECT ${p(tenantId)}, ${p(target.id)}, ${p(locationId)} WHERE ${guard}`)
+        .bind(...vals),
+    );
+  }
+  {
+    const vals: unknown[] = [];
+    const p = (v: unknown) => {
+      vals.push(v);
+      return `?${vals.length}`;
+    };
+    const guard = runGate(p);
+    statements.push(
+      db.prepare(`UPDATE users SET updated_at = datetime('now') WHERE tenant_id = ${p(tenantId)} AND id = ${p(target.id)} AND ${guard}`).bind(...vals),
+    );
+  }
+  {
+    // Audit: same commit-time guard, and the effective post-write grant set
+    // is read live so `after` reflects what actually landed.
+    const aVals: unknown[] = [
+      crypto.randomUUID(),
+      tenantId,
+      principal.email || principal.sub || "unknown",
+      target.id,
+      JSON.stringify({ locations: before }),
+      parsed.data.reason,
+      principal.email || null,
+      principal.sub || null,
+    ];
+    const ap = (v: unknown) => {
+      aVals.push(v);
+      return `?${aVals.length}`;
+    };
+    const guard = runGate(ap);
+    statements.push(
+      db
+        .prepare(
+          `INSERT INTO audit_logs (id, tenant_id, actor, action, target_type, target_id, metadata_json)
+           SELECT ?1, ?2, ?3, 'user_locations_changed', 'user', ?4,
+                  json_object('before', json(?5), 'after',
+                    json_object('locations', json((SELECT json_group_array(z.location_id) FROM (SELECT location_id FROM user_locations WHERE tenant_id = ?2 AND user_id = ?4 ORDER BY location_id) z))),
+                    'reason', ?6, 'actor_email', ?7, 'actor_sub', ?8)
+           WHERE ${guard}`,
+        )
+        .bind(...aVals),
+    );
+  }
+
+  try {
+    await db.batch(statements);
+  } catch (error) {
+    const message = String((error as Error)?.message ?? "");
+    if (message.includes("global_user_cannot_have_locations")) return fail(409, "global_user_locations_locked");
+    if (message.includes("last_portfolio_admin")) return fail(409, "last_portfolio_admin");
     throw error;
   }
 
+  // Re-read authoritative state: a fully applied replacement must contain
+  // every wanted grant and still see the authorized target state.
   const row = await db.prepare("SELECT * FROM users WHERE tenant_id = ?1 AND id = ?2").bind(tenantId, target.id).first<UserRow>();
   if (!row) return fail(503, "directory_write_unconfirmed");
-  return json({ user: await toDto(db, principal, self?.id ?? null, row) }, 200);
+  const afterMap = await locationsByUser(db, tenantId, [target.id]);
+  const afterIds = new Set((afterMap.get(target.id) ?? []).map((l) => l.id));
+  const drift =
+    row.role !== target.role ||
+    row.status !== target.status ||
+    row.is_global !== target.is_global ||
+    wanted.some((id) => !afterIds.has(id));
+  if (drift) {
+    return json({ error: "concurrent_modification", user: await toDto(db, principal, callerRowId, row, env) }, 409);
+  }
+  return json({ user: await toDto(db, principal, callerRowId, row, env) }, 200);
 }
 
 // ---------------------------------------------------------------------------

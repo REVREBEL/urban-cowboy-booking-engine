@@ -108,8 +108,19 @@ export const adminUserDtoSchema = z.object({
   manageable: z.boolean(),
   /** Machine reason when manageable is false (never secret material). */
   blockedReason: z
-    .enum(["self", "target_portfolio", "target_admin", "outside_scope", "target_immutable"])
+    .enum(["self", "target_portfolio", "target_admin", "outside_scope", "target_immutable", "multi_property"])
     .nullable(),
+  /**
+   * Bootstrap visibility (COW-163 review): the email also appears in the
+   * server-side Access env allowlists. The directory row is authoritative for
+   * effective permissions; this only warns admins which accounts would regain
+   * bootstrap access if the row were deleted.
+   */
+  envListed: z.object({
+    admin: z.boolean(),
+    portfolio: z.boolean(),
+    grants: z.array(z.string()),
+  }),
 });
 export type AdminUserDto = z.infer<typeof adminUserDtoSchema>;
 
@@ -119,7 +130,10 @@ export const userDirectorySchema = z.object({
   scope: z.enum(["portfolio", "locations"]),
   caller: z.object({
     email: z.string(),
+    /** Effective application authority after the COW-163 directory overlay. */
+    canManageUsers: z.boolean(),
     canGrantAdmin: z.boolean(),
+    directoryRole: z.enum(USER_ROLES).nullable(),
     authorizedLocations: z.array(z.string()).nullable(),
   }),
   items: z.array(adminUserDtoSchema),
@@ -168,6 +182,8 @@ export const USER_ADMIN_ERRORS = {
   globalLocationsLocked: 409,
   selfModification: 403,
   adminGrantRequiresPortfolio: 403,
+  userAdminRequiresAdmin: 403,
+  concurrentModification: 409,
   unknownLocation: 404,
   userNotFound: 404,
   directoryUnavailable: 503,

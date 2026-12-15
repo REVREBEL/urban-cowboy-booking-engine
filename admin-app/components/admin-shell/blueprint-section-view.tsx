@@ -19,6 +19,10 @@ import { getNavIcon } from "./icons.tsx";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "../ui/tabs.tsx";
 import { RateCardsPanel } from "../rate-cards/RateCardsPanel.tsx";
 import {
+  OutletsAdminPanel,
+  LocalInsightsAdminPanel,
+} from "../outlets-events/OutletsEventsInsightsPanels.tsx";
+import {
   Card,
   CardHeader,
   CardTitle,
@@ -269,6 +273,8 @@ export function BlueprintSectionView({ page }: { page: BlueprintPage }) {
         {/* Tab 1: Overview */}
         <TabsContent value="overview" className="mt-4 space-y-4">
           {page.slug === "rate-cards" && <RateCardsPanel />}
+          {page.slug === "outlets" && <OutletsAdminPanel />}
+          {page.slug === "local-insights" && <LocalInsightsAdminPanel />}
 
           {page.slug === "design-layout" && (
             <div className="space-y-4">

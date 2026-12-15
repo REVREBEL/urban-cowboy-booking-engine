@@ -7,10 +7,9 @@
 --  1. `users.created_by` records which directory row invited a user
 --     (NULL for self-registration and pre-COW-163 rows). Provenance only;
 --     authorization never reads it for a grant.
---  2. A portfolio (global) row must carry the admin role. editor/viewer are
---     location-scoped by definition, so a global non-admin would be an
---     unrepresented privilege tier. Enforced at insert and on the columns
---     that can change it.
+--  2. A global (portfolio) EDITOR is rejected: the editor tier is
+--     property-scoped by definition. Portfolio viewer (read-only everywhere)
+--     and portfolio admin remain valid, mirroring the env bootstrap model.
 --  3. Access-management audit entries must carry an actor: an audit event
 --     without an actor is not evidence. Scoped to the COW-163 action
 --     taxonomy so existing audit writers are untouched.
@@ -20,18 +19,18 @@
 
 ALTER TABLE users ADD COLUMN created_by TEXT;
 
-CREATE TRIGGER IF NOT EXISTS trg_cow163_global_requires_admin_insert
+CREATE TRIGGER IF NOT EXISTS trg_cow163_global_editor_insert
 BEFORE INSERT ON users
-WHEN NEW.is_global = 1 AND NEW.role <> 'admin'
+WHEN NEW.is_global = 1 AND NEW.role = 'editor'
 BEGIN
-  SELECT RAISE(ABORT, 'global_requires_admin');
+  SELECT RAISE(ABORT, 'global_editor_forbidden');
 END;
 
-CREATE TRIGGER IF NOT EXISTS trg_cow163_global_requires_admin_update
+CREATE TRIGGER IF NOT EXISTS trg_cow163_global_editor_update
 BEFORE UPDATE OF is_global, role ON users
-WHEN NEW.is_global = 1 AND NEW.role <> 'admin'
+WHEN NEW.is_global = 1 AND NEW.role = 'editor'
 BEGIN
-  SELECT RAISE(ABORT, 'global_requires_admin');
+  SELECT RAISE(ABORT, 'global_editor_forbidden');
 END;
 
 CREATE TRIGGER IF NOT EXISTS trg_cow163_access_audit_actor_required

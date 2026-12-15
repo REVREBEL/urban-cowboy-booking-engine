@@ -37,6 +37,15 @@ export interface Principal {
   roles: Role[];
   tenantId: string;
   authorizedProperties: string[] | "all";
+  /**
+   * COW-163 — effective application authority after the directory overlay.
+   * `directoryRole` is null for env-bootstrap principals without a row.
+   * The users-administration surface requires `canManageUsers`; granting the
+   * admin tier or portfolio scope requires `canGrantAdmin` (portfolio only).
+   */
+  directoryRole?: "viewer" | "editor" | "admin" | null;
+  canManageUsers?: boolean;
+  canGrantAdmin?: boolean;
 }
 
 function allowlist(value: string | undefined): string[] {
@@ -44,6 +53,17 @@ function allowlist(value: string | undefined): string[] {
     .split(",")
     .map((entry) => entry.trim().toLowerCase())
     .filter(Boolean);
+}
+
+/** COW-163: which env allowlist entries reference a given email (bootstrap visibility only). */
+export function envAccessSummary(email: string | null | undefined, env: AuthEnv): { admin: boolean; portfolio: boolean; grants: string[] } {
+  const lower = (email ?? "").toLowerCase();
+  const grants = lower ? parseGrants(env.PROPERTY_GRANTS, lower, []) : [];
+  return {
+    admin: Boolean(lower) && allowlist(env.ADMIN_EMAILS).includes(lower),
+    portfolio: Boolean(lower) && allowlist(env.PORTFOLIO_ADMIN_EMAILS).includes(lower),
+    grants,
+  };
 }
 
 function parseGrants(grantsStr: string | undefined, email: string, groups: string[]): string[] {
@@ -173,6 +193,11 @@ export function principalFromClaims(claims: AccessClaims, env: AuthEnv): Princip
     roles,
     tenantId: env.TENANT_ID?.trim() ?? "",
     authorizedProperties,
+    // Env bootstrap defaults; applyDirectory replaces these with the row's
+    // authoritative values once a directory record exists.
+    directoryRole: null,
+    canManageUsers: roles.includes("admin"),
+    canGrantAdmin: authorizedProperties === "all",
   };
 }
 
@@ -219,26 +244,41 @@ function localPreviewPrincipal(env: AuthEnv): Principal {
     roles: ["viewer", "admin"],
     tenantId,
     authorizedProperties: "all",
+    directoryRole: null,
+    canManageUsers: true,
+    canGrantAdmin: true,
   };
 }
 
 /**
  * COW-163 — D1 users-directory enforcement overlay.
  *
- * The Access allowlists/claims in `principalFromClaims` remain the identity
- * bootstrap; the directory row (when one exists) then applies on top:
+ * Cloudflare Access (worker/access.ts) remains the identity provider; the env
+ * allowlists/claims in `principalFromClaims` are the bootstrap. Authority
+ * policy (owner-approved on the #584 review):
  *
- *   • status suspended/archived → deny. The kill-switch works even for
- *     allowlisted emails, so an authorized access change takes effect on the
- *     next request without an env redeploy.
- *   • row role editor/admin → grants the app-level admin role, scoped to the
- *     union of env/claim grants and the row's user_locations. "editor" is
- *     location-scoped by definition (the DB rejects a global editor).
- *   • is_global admin row → portfolio scope.
- *   • invited row whose subject is still the invite placeholder → bound to
- *     the verified subject and activated (audited) on first sign-in.
- *   • no row → self-register the verified user (audited once), so the
- *     directory reflects the real team.
+ *   • UNREGISTERED verified users → env bootstrap; they self-register a
+ *     directory row mirroring their current grants (audited once).
+ *   • REGISTERED users → the directory row is authoritative. Role, status and
+ *     `user_locations` come exclusively from the row; env-derived
+ *     permissions never override an existing row (no additive exceptions).
+ *     A demotion or grant removal therefore takes effect on the next
+ *     authenticated request.
+ *   • `editor` = property-scoped content administration only: it satisfies
+ *     the app-level admin role for content routes but `canManageUsers` is
+ *     false, so the users-administration surface is unreachable at the
+ *     Worker and hidden in the UI.
+ *   • `admin` + `is_global` = portfolio authority (`canGrantAdmin`);
+ *     scoped `admin` = property authority (`canManageUsers`, within scope).
+ *   • The last active global admin is protected (API + atomic DB trigger).
+ *   • Invited rows bind to the verified subject via compare-and-set
+ *     (invited status + exact placeholder) on first sign-in; the activation
+ *     audit writes only when the CAS actually landed. A lost bind re-reads
+ *     authoritative state and denies elevation — pending invites never
+ *     grant access.
+ *   • Email fallback lookups match ONLY unbound placeholder rows
+ *     (`invite:%` / `subject:%`); a row already bound to a different subject
+ *     can never lend its role or scope to another identity.
  *
  * A D1 lookup or grant-lookup failure fails CLOSED with 503
  * `directory_unavailable`: a written suspension must never be silently
@@ -266,6 +306,14 @@ interface DirectoryUserRow {
   last_sign_in_at: string | null;
 }
 
+const DIRECTORY_ROW_COLUMNS =
+  "id, external_subject, email, role, status, is_global, last_sign_in_at";
+
+/**
+ * Identity → directory row. Subject match is authoritative. The email
+ * fallback NEVER matches a row already bound to a different subject; it only
+ * finds unclaimed placeholder rows so an invite can be bound (§ above).
+ */
 async function findDirectoryRow(
   db: DirectoryDb,
   tenantId: string,
@@ -273,15 +321,24 @@ async function findDirectoryRow(
 ): Promise<DirectoryUserRow | null> {
   if (principal.sub) {
     const bySub = await db
-      .prepare("SELECT id, external_subject, email, role, status, is_global, last_sign_in_at FROM users WHERE tenant_id = ?1 AND auth_provider = 'cloudflare_access' AND external_subject = ?2")
+      .prepare(`SELECT ${DIRECTORY_ROW_COLUMNS} FROM users WHERE tenant_id = ?1 AND auth_provider = 'cloudflare_access' AND external_subject = ?2`)
       .bind(tenantId, principal.sub)
       .first<DirectoryUserRow>();
-    if (bySub) return bySub;
+    if (bySub) {
+      // A row governs its identity only when BOTH subject and email agree.
+      // Same subject with a different email is an identity anomaly (never
+      // legitimate Access): the row must not lend its role/scope, and the
+      // other identity's pending invite (if any) can still be claimed by
+      // email below.
+      const emailMatches =
+        !principal.email || !bySub.email || bySub.email.toLowerCase() === principal.email.toLowerCase();
+      if (emailMatches) return bySub;
+    }
   }
   if (principal.email) {
     return db
-      .prepare("SELECT id, external_subject, email, role, status, is_global, last_sign_in_at FROM users WHERE tenant_id = ?1 AND lower(email) = lower(?2) AND auth_provider = 'cloudflare_access'")
-      .bind(tenantId, principal.email)
+      .prepare(`SELECT ${DIRECTORY_ROW_COLUMNS} FROM users WHERE tenant_id = ?1 AND lower(email) = lower(?2) AND auth_provider = 'cloudflare_access' AND (external_subject LIKE 'invite:%' OR external_subject = 'subject:' || ?2${principal.sub ? " OR external_subject = ?3" : ""})`)
+      .bind(tenantId, principal.email, ...(principal.sub ? [principal.sub] : []))
       .first<DirectoryUserRow>();
   }
   return null;
@@ -308,28 +365,37 @@ export async function applyDirectory(principal: Principal, db: DirectoryDb): Pro
   try {
     row = await findDirectoryRow(db, tenantId, principal);
   } catch (error) {
-    // Fail closed: a D1 outage must not silently bypass a suspension written
-    // through the audited API. Private admin routes depend on D1 anyway.
     console.warn("[directory] lookup failed; denying to keep the kill-switch authoritative", error);
     return deny(503, "directory_unavailable");
   }
 
   if (!row) {
-    // Self-registration is best-effort: a missing tenants row or a racing
-    // insert must never lock the admin surface.
+    // Bootstrap path: self-registration mirrors the Access-derived state so
+    // the next request is directory-authoritative. Best-effort: a racing
+    // insert or a missing tenants row must never lock the admin surface.
     try {
       const id = crypto.randomUUID();
-      const role: "viewer" | "admin" = principal.roles.includes("admin") ? "admin" : "viewer";
-      const isGlobal = role === "admin" && principal.authorizedProperties === "all" ? 1 : 0;
-      await db.batch([
+      const role: "viewer" | "editor" | "admin" = principal.roles.includes("admin")
+        ? (principal.directoryRole === "editor" ? "editor" : "admin")
+        : "viewer";
+      // The row mirrors the bootstrap state: portfolio principals (env or
+      // claims "all") register global; a global principal that is not an
+      // admin becomes a portfolio VIEWER (read-only), never an editor.
+      const isGlobal = principal.authorizedProperties === "all" ? 1 : 0;
+      const envGrants = Array.isArray(principal.authorizedProperties) ? principal.authorizedProperties : [];
+      const statements: DirectoryStatement[] = [
         db
           .prepare("INSERT INTO users (id, tenant_id, auth_provider, external_subject, email, role, status, is_global, last_sign_in_at) VALUES (?1, ?2, 'cloudflare_access', ?3, ?4, ?5, 'active', ?6, datetime('now'))")
           .bind(id, tenantId, principal.sub || `subject:${principal.email}`, principal.email, role, isGlobal),
+        ...envGrants.map((locationId) =>
+          db.prepare("INSERT OR IGNORE INTO user_locations (tenant_id, user_id, location_id) VALUES (?1, ?2, ?3)").bind(tenantId, id, locationId),
+        ),
         auditStatement(db, tenantId, principal.email || principal.sub || "unknown", id, "user_self_registered", {
           email: principal.email,
-          after: { role, status: "active", isGlobal: isGlobal === 1 },
+          after: { role, status: "active", isGlobal: isGlobal === 1, locations: envGrants },
         }),
-      ]);
+      ];
+      await db.batch(statements);
     } catch (error) {
       console.warn("[directory] self-registration skipped", error);
     }
@@ -340,25 +406,48 @@ export async function applyDirectory(principal: Principal, db: DirectoryDb): Pro
   if (row.status === "archived") return deny(403, "user_archived");
 
   const actor = principal.email || principal.sub || "unknown";
-  let next: Principal = { ...principal, roles: [...principal.roles], authorizedProperties: principal.authorizedProperties };
+  let effective: DirectoryUserRow = row;
 
-  if (row.status === "invited" && row.external_subject.startsWith("invite:") && principal.sub) {
-    try {
-      await db.batch([
-        db
-          .prepare("UPDATE users SET external_subject = ?1, status = 'active', last_sign_in_at = datetime('now'), updated_at = datetime('now') WHERE tenant_id = ?2 AND id = ?3")
-          .bind(principal.sub, tenantId, row.id),
-        auditStatement(db, tenantId, actor, row.id, "user_directory_activated", {
-          email: principal.email,
-          before: { status: "invited" },
-          after: { status: "active" },
-        }),
-      ]);
-      row = { ...row, status: "active" };
-    } catch (error) {
-      console.warn("[directory] invite binding failed", error);
+  if (row.status === "invited") {
+    // Compare-and-set bind: invited status + the exact placeholder subject
+    // must still hold. The audit INSERT is conditioned on the bind landing,
+    // so a lost race writes nothing.
+    if (principal.sub) {
+      try {
+        await db.batch([
+          db
+            .prepare("UPDATE users SET external_subject = ?1, status = 'active', last_sign_in_at = datetime('now'), updated_at = datetime('now') WHERE tenant_id = ?2 AND id = ?3 AND status = 'invited' AND external_subject = ?4")
+            .bind(principal.sub, tenantId, row.id, row.external_subject),
+          db
+            .prepare("INSERT INTO audit_logs (id, tenant_id, actor, action, target_type, target_id, metadata_json) SELECT ?1, ?2, ?3, 'user_directory_activated', 'user', ?4, ?5 WHERE (SELECT status FROM users WHERE tenant_id = ?2 AND id = ?4) = 'active' AND (SELECT external_subject FROM users WHERE tenant_id = ?2 AND id = ?4) = ?6")
+            .bind(
+              crypto.randomUUID(),
+              tenantId,
+              actor,
+              row.id,
+              JSON.stringify({ email: principal.email, before: { status: "invited" }, after: { status: "active" }, actor_email: principal.email || null, actor_sub: principal.sub || null }),
+              principal.sub,
+            ),
+        ]);
+      } catch (error) {
+        console.warn("[directory] invite binding failed", error);
+      }
+      try {
+        const refreshed = await db
+          .prepare(`SELECT ${DIRECTORY_ROW_COLUMNS} FROM users WHERE tenant_id = ?1 AND external_subject = ?2`)
+          .bind(tenantId, principal.sub)
+          .first<DirectoryUserRow>();
+        if (refreshed && refreshed.status !== "invited") effective = refreshed;
+      } catch {
+        return deny(503, "directory_unavailable");
+      }
     }
-  } else if (row.status !== "invited") {
+    if (effective === row) {
+      // Pending invite not bound by this subject: deny elevation entirely.
+      // A concurrent claim or suspension must never grant stale privileges.
+      return deny(403, "invite_unbound");
+    }
+  } else {
     const stale = !row.last_sign_in_at ||
       Date.now() / 1000 - Date.parse(`${row.last_sign_in_at.replace(" ", "T")}Z`) / 1000 > 15 * 60;
     if (stale) {
@@ -372,29 +461,26 @@ export async function applyDirectory(principal: Principal, db: DirectoryDb): Pro
     }
   }
 
-  // A pending invite grants nothing until its subject binds (§4 of the COW-163
-  // matrix); activation above flips the in-memory row when binding succeeds.
-  if (row.status !== "invited" && (row.role === "admin" || row.role === "editor")) {
-    if (!next.roles.includes("admin")) next.roles.push("admin");
-    if (row.is_global === 1) {
-      next.authorizedProperties = "all";
-    } else {
-      let grants: string[];
-      try {
-        grants = await directoryLocations(db, tenantId, row.id);
-      } catch (error) {
-        console.warn("[directory] grant lookup failed; denying to keep scope authoritative", error);
-        return deny(503, "directory_unavailable");
-      }
-      if (next.authorizedProperties !== "all") {
-        const existing = Array.isArray(next.authorizedProperties) ? next.authorizedProperties : [];
-        next.authorizedProperties = [...new Set([...existing, ...grants])];
-      }
+  // Directory-authoritative application permissions (env never adds here).
+  let grants: string[] = [];
+  if (effective.is_global !== 1) {
+    try {
+      grants = await directoryLocations(db, tenantId, effective.id);
+    } catch (error) {
+      console.warn("[directory] grant lookup failed; denying to keep scope authoritative", error);
+      return deny(503, "directory_unavailable");
     }
   }
-  return next;
-}
 
+  return {
+    ...principal,
+    roles: effective.role === "viewer" ? ["viewer"] : ["viewer", "admin"],
+    authorizedProperties: effective.is_global === 1 ? "all" : [...new Set(grants)],
+    directoryRole: effective.role,
+    canManageUsers: effective.role === "admin",
+    canGrantAdmin: effective.role === "admin" && effective.is_global === 1,
+  };
+}
 async function verifiedPrincipal(
   request: Request,
   env: AuthEnv,

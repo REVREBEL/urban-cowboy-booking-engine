@@ -108,8 +108,13 @@
     },
     {
       "id": 22,
-      "file": "0022_cow163_users_access_guards.sql",
-      "sha256": "68a07cfd2dc46eac3a4fb97c98bc3011d24dc5cd6a92bf63d770521a89efe884"
+      "file": "0022_cow161_outlets_events_activities.sql",
+      "sha256": "dc9dd723142f435966a78628eb9df6b333f09e5a84ea811f80714008961cd5b7"
+    },
+    {
+      "id": 23,
+      "file": "0023_cow163_users_access_guards.sql",
+      "sha256": "b5a75685ffb80314e253c8bab1de05f2b2a449ea949eb4be8d21db38d9778956"
     }
   ]
 }

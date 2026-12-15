@@ -47,9 +47,32 @@ function d1(db: DatabaseSync): any {
       let params: unknown[] = [];
       return {
         bind(...v: unknown[]) { params = v; return this; },
-        async all() { return { results: db.prepare(sql).all(...params) }; },
-        async first() { return db.prepare(sql).get(...params) ?? null; },
-        async run() { db.prepare(sql).run(...params); return { success: true, meta: { changes: 1 } }; },
+        async all() {
+          if (/\?\d+/.test(sql)) {
+            const obj: Record<string, unknown> = {};
+            params.forEach((val, idx) => { obj[`?${idx + 1}`] = val; });
+            return { results: db.prepare(sql).all(obj) };
+          }
+          return { results: db.prepare(sql).all(...params) };
+        },
+        async first() {
+          if (/\?\d+/.test(sql)) {
+            const obj: Record<string, unknown> = {};
+            params.forEach((val, idx) => { obj[`?${idx + 1}`] = val; });
+            return db.prepare(sql).get(obj) ?? null;
+          }
+          return db.prepare(sql).get(...params) ?? null;
+        },
+        async run() {
+          if (/\?\d+/.test(sql)) {
+            const obj: Record<string, unknown> = {};
+            params.forEach((val, idx) => { obj[`?${idx + 1}`] = val; });
+            db.prepare(sql).run(obj);
+          } else {
+            db.prepare(sql).run(...params);
+          }
+          return { success: true, meta: { changes: 1 } };
+        },
       };
     },
   };

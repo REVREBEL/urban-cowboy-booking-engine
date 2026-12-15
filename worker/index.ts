@@ -40,7 +40,27 @@ import {
   snapshotsRefresh,
   snapshotsRollback,
 } from "./content-routes.ts";
-import { eventOccurrences, eventPreview, eventVenues } from "./events.ts";
+import {
+  eventOccurrences,
+  eventPreview,
+  eventVenues,
+  listAdminEvents,
+  getAdminEvent,
+  saveAdminEvent,
+  deleteAdminEvent,
+} from "./events.ts";
+import {
+  listAdminOutletTypes,
+  listAdminOutlets,
+  getAdminOutlet,
+  saveAdminOutlet,
+  deleteAdminOutlet,
+  listAdminActivities,
+  getAdminActivity,
+  saveAdminActivity,
+  deleteAdminActivity,
+  saveActivityLocationAssignment,
+} from "./outlets-admin.ts";
 import { adminSiteSettingsRead, siteSettingsRead } from "./property-settings.ts";
 import { listAppSettings, saveAppSetting } from "./app-settings.ts";
 import { engineOptionFlagsResponse, listEngineOptions, rateCardsRouteDecision, rateCardsRuntimeState, saveEngineOption } from "./engine-options.ts";
@@ -500,6 +520,75 @@ async function handleRequest(request: Request, env: Env, ctx: ExecutionContext):
     if (url.pathname.match(/^\/api\/admin\/rates\/?$/)) {
       if (request.method === "GET") return listAdminRates(adminCtx);
       if (request.method === "POST") return createAdminRate(adminCtx);
+      return json({ error: "not_found" }, 404);
+    }
+    // COW-161 Outlets, Events & Local Insights admin API
+    if (url.pathname.match(/^\/api\/admin\/outlet-types\/?$/)) {
+      if (request.method !== "GET") return json({ error: "not_found" }, 404);
+      return listAdminOutletTypes(request, env);
+    }
+    const adminOutletItem = url.pathname.match(/^\/api\/admin\/outlets\/([^/]+)\/?$/);
+    if (adminOutletItem) {
+      let outletId: string;
+      try { outletId = decodeURIComponent(adminOutletItem[1]); }
+      catch { return json({ error: "invalid_outlet_id" }, 400); }
+      if (request.method === "GET") return getAdminOutlet(request, env, outletId);
+      if (request.method === "PUT" || request.method === "POST" || request.method === "PATCH") {
+        return saveAdminOutlet(request, env, outletId);
+      }
+      if (request.method === "DELETE") return deleteAdminOutlet(request, env, outletId);
+      return json({ error: "not_found" }, 404);
+    }
+    if (url.pathname.match(/^\/api\/admin\/outlets\/?$/)) {
+      if (request.method === "GET") return listAdminOutlets(request, env);
+      if (request.method === "POST") return saveAdminOutlet(request, env);
+      return json({ error: "not_found" }, 404);
+    }
+    const adminActivityLoc = url.pathname.match(/^\/api\/admin\/activities\/([^/]+)\/locations\/([^/]+)\/?$/);
+    if (adminActivityLoc) {
+      let activityId: string;
+      let locationId: string;
+      try {
+        activityId = decodeURIComponent(adminActivityLoc[1]);
+        locationId = decodeURIComponent(adminActivityLoc[2]);
+      } catch { return json({ error: "invalid_id" }, 400); }
+      if (request.method === "PUT" || request.method === "POST") {
+        return saveActivityLocationAssignment(request, env, activityId, locationId);
+      }
+      return json({ error: "not_found" }, 404);
+    }
+    const adminActivityItem = url.pathname.match(/^\/api\/admin\/activities\/([^/]+)\/?$/);
+    if (adminActivityItem) {
+      let activityId: string;
+      try { activityId = decodeURIComponent(adminActivityItem[1]); }
+      catch { return json({ error: "invalid_activity_id" }, 400); }
+      if (request.method === "GET") return getAdminActivity(request, env, activityId);
+      if (request.method === "PUT" || request.method === "POST" || request.method === "PATCH") {
+        return saveAdminActivity(request, env, activityId);
+      }
+      if (request.method === "DELETE") return deleteAdminActivity(request, env, activityId);
+      return json({ error: "not_found" }, 404);
+    }
+    if (url.pathname.match(/^\/api\/admin\/activities\/?$/)) {
+      if (request.method === "GET") return listAdminActivities(request, env);
+      if (request.method === "POST") return saveAdminActivity(request, env);
+      return json({ error: "not_found" }, 404);
+    }
+    const adminEventItem = url.pathname.match(/^\/api\/admin\/events\/([^/]+)\/?$/);
+    if (adminEventItem) {
+      let eventId: string;
+      try { eventId = decodeURIComponent(adminEventItem[1]); }
+      catch { return json({ error: "invalid_event_id" }, 400); }
+      if (request.method === "GET") return getAdminEvent(request, env, eventId);
+      if (request.method === "PUT" || request.method === "POST" || request.method === "PATCH") {
+        return saveAdminEvent(request, env, eventId);
+      }
+      if (request.method === "DELETE") return deleteAdminEvent(request, env, eventId);
+      return json({ error: "not_found" }, 404);
+    }
+    if (url.pathname.match(/^\/api\/admin\/events\/?$/)) {
+      if (request.method === "GET") return listAdminEvents(request, env);
+      if (request.method === "POST") return saveAdminEvent(request, env);
       return json({ error: "not_found" }, 404);
     }
     // COW-73 amenity admin reads (writes use the admin-only content editor above).
