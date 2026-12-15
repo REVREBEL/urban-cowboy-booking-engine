@@ -24,11 +24,11 @@ test("admin app is a pnpm workspace with delegation scripts", () => {
   const workspaces = read("pnpm-workspace.yaml");
   const scripts = rootPkg.scripts as Record<string, string>;
   assert.ok(/^[ \t]+- admin-app$/m.test(workspaces));
-  for (const script of ["admin:dev", "admin:build", "admin:typecheck"]) {
+  for (const script of ["dev:admin", "build:admin", "typecheck:admin"]) {
     assert.match(scripts[script], /--filter admin-app run/);
   }
-  assert.equal(scripts["admin:deploy"], "node scripts/deploy-admin.mjs");
-  assert.equal(scripts["admin:deploy:check"], "node scripts/deploy-admin.mjs --check");
+  assert.equal(scripts["deploy:admin"], "node scripts/deploy-admin.mjs");
+  assert.equal(scripts["deploy:admin:check"], "node scripts/deploy-admin.mjs --check");
 });
 
 test("admin app dependencies are pinned, not floating on latest", () => {
@@ -111,7 +111,8 @@ test("booking Worker exposes the production aliases on one Wrangler deployment",
   assert.match(config, /^name = "book-urbancowboy"$/m);
   assert.match(config, /pattern = "book\.urbancowboy\.revrebel\.io"\s+custom_domain = true/);
   assert.match(config, /pattern = "book-catskills\.urbancowboy\.revrebel\.io"\s+custom_domain = true/);
-  assert.equal((config.match(/custom_domain = true/g) ?? []).length, 2);
+  const production = config.split(/^\[env\.staging\]/m)[0];
+  assert.equal((production.match(/custom_domain = true/g) ?? []).length, 2);
 });
 
 test("admin route group owns error, loading and not-found boundaries", () => {
