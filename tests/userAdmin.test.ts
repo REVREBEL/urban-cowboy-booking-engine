@@ -932,8 +932,7 @@ test("directory reads chunk the user_locations IN-list under the D1 bind limit",
   assert.deepEqual(bulk1.locations.map((l: { id: string }) => l.id), ["catskills"]);
 });
 
-test("env-listed bootstrap visibility is exposed on directory rows", async () => {
-  const f = createFixture();
+test("env-listed bootstrap visibility is exposed on directory rows", async () => {  const f = createFixture();
   const response = await listUsers(req("/api/admin/users", JWT.portfolio), f.env);
   const body = await response.json();
   const scoped = body.items.find((u: { email: string }) => u.email === "scoped@example.com");
@@ -942,4 +941,131 @@ test("env-listed bootstrap visibility is exposed on directory rows", async () =>
   assert.deepEqual(scoped.envListed.grants, ["catskills"]);
   const editor = body.items.find((u: { email: string }) => u.email === "editor@example.com");
   assert.deepEqual(editor.envListed, { admin: false, portfolio: false, grants: [] });
+});
+
+// ---------------------------------------------------------------------------
+// PR #584 round 3 acceptance: commit-time actor authority, claim-bound audits
+// and grant snapshots, invite claim lifecycle, bootstrap collision denial.
+// ---------------------------------------------------------------------------
+
+test("race: actor demoted below admin at commit cannot PATCH, PUT, or invite", async () => {
+  const patch = createFixture();
+  // A second protector keeps the last-admin trigger out of the way, so the
+  // raw demotion succeeds and the PATCH must still fail on the actor gate.
+  patch.user("u-protector", "protector-sub", "protector@example.com", "admin", "active", 1);
+  raceBeforeBatch(patch, /INSERT INTO audit_logs/, () => {
+    patch.db.prepare("UPDATE users SET role = 'viewer' WHERE id = 'u-portfolio'").run();
+  });
+  const patchResp = await updateUser(req("/api/admin/users/u-editor", JWT.portfolio, "PATCH", { role: "admin", reason: "post-demotion" }), patch.env, "u-editor");
+  assert.equal(patchResp.status, 409, "PATCH");
+  assert.equal((await patchResp.json()).error, "concurrent_modification");
+  assert.equal(patch.userById("u-editor").role, "editor");
+  assert.equal(patch.auditRows().filter((a) => a.action === "user_role_changed").length, 0);
+
+  const put = createFixture();
+  put.user("u-protector", "protector-sub", "protector@example.com", "admin", "active", 1);
+  raceBeforeBatch(put, /INSERT INTO audit_logs/, () => {
+    put.db.prepare("UPDATE users SET role = 'viewer' WHERE id = 'u-portfolio'").run();
+  });
+  const putResp = await replaceUserLocations(req("/api/admin/users/u-editor/locations", JWT.portfolio, "PUT", { locationIds: ["catskills"], reason: "post-demotion" }), put.env, "u-editor");
+  assert.equal(putResp.status, 409, "PUT");
+  assert.deepEqual((put.db.prepare("SELECT location_id FROM user_locations WHERE user_id='u-editor'").all() as Array<{ location_id: string }>).map((g) => g.location_id), ["nashville"]);
+  assert.equal(put.auditRows().filter((a) => a.action === "user_locations_changed").length, 0);
+
+  const post = createFixture();
+  post.user("u-protector", "protector-sub", "protector@example.com", "admin", "active", 1);
+  raceBeforeBatch(post, /INSERT INTO audit_logs/, () => {
+    post.db.prepare("UPDATE users SET role = 'viewer' WHERE id = 'u-portfolio'").run();
+  });
+  const postResp = await inviteUser(req("/api/admin/users", JWT.portfolio, "POST", { email: "ghosty@example.com", role: "editor", reason: "post-demotion" }), post.env);
+  assert.equal(postResp.status, 409, "POST");
+  assert.equal(post.db.prepare("SELECT COUNT(*) n FROM users WHERE email = 'ghosty@example.com'").get()?.n, 0, "no invite row survives a lost authority");
+  assert.equal(post.auditRows().filter((a) => a.action === "user_invited").length, 0);
+});
+
+test("race: portfolio actor losing global scope at commit is blocked on PUT", async () => {
+  const f = createFixture();
+  f.user("u-protector", "protector-sub", "protector@example.com", "admin", "active", 1);
+  raceBeforeBatch(f, /INSERT INTO audit_logs/, () => {
+    f.db.prepare("UPDATE users SET is_global = 0 WHERE id = 'u-portfolio'").run();
+  });
+  const response = await replaceUserLocations(req("/api/admin/users/u-editor/locations", JWT.portfolio, "PUT", { locationIds: ["catskills"], reason: "after scope loss" }), f.env, "u-editor");
+  assert.equal(response.status, 409);
+  assert.equal((await response.json()).error, "concurrent_modification");
+  const grants = (f.db.prepare("SELECT location_id FROM user_locations WHERE user_id='u-editor'").all() as Array<{ location_id: string }>).map((g) => g.location_id);
+  assert.deepEqual(grants, ["nashville"], "grants untouched");
+  assert.equal(f.auditRows().filter((a) => a.action === "user_locations_changed").length, 0);
+});
+
+test("race: scoped inviter losing the granted property at commit cannot create the invite", async () => {
+  const f = createFixture();
+  raceBeforeBatch(f, /INSERT INTO audit_logs/, () => {
+    f.db.prepare("DELETE FROM user_locations WHERE user_id = 'u-scoped' AND location_id = 'catskills'").run();
+  });
+  const response = await inviteUser(req("/api/admin/users", JWT.scoped, "POST", { email: "teamlead@example.com", role: "editor", locationIds: ["catskills"], reason: "lost scope" }), f.env);
+  assert.equal(response.status, 409);
+  assert.equal(f.db.prepare("SELECT COUNT(*) n FROM users WHERE email = 'teamlead@example.com'").get()?.n, 0);
+  assert.equal(f.auditRows().filter((a) => a.action === "user_invited").length, 0);
+});
+
+test("race: same-destination concurrent PATCH yields no false audit or success", async () => {
+  const f = createFixture();
+  raceBeforeBatch(f, /INSERT INTO audit_logs/, () => {
+    // Another admin already applied the exact same value.
+    f.db.prepare("UPDATE users SET role = 'admin' WHERE id = 'u-editor'").run();
+  });
+  const response = await updateUser(req("/api/admin/users/u-editor", JWT.portfolio, "PATCH", { role: "admin", reason: "duplicate write" }), f.env, "u-editor");
+  assert.equal(response.status, 409, "the claim cannot land on an already-changed pre-state");
+  const audits = f.auditRows().filter((a) => a.action === "user_role_changed");
+  assert.equal(audits.length, 0, "this attempt owns no audit row");
+});
+
+test("race: portfolio replacement against a stale grant snapshot aborts without clobbering", async () => {
+  const f = createFixture();
+  raceBeforeBatch(f, /INSERT INTO audit_logs/, () => {
+    // u-editor held only nashville at read time; a concurrent admin adds catskills.
+    f.db.prepare("INSERT INTO user_locations (tenant_id, user_id, location_id) VALUES (?1, 'u-editor', 'catskills')").run(TENANT);
+  });
+  const response = await replaceUserLocations(req("/api/admin/users/u-editor/locations", JWT.portfolio, "PUT", { locationIds: ["nashville"], reason: "keep nashville only" }), f.env, "u-editor");
+  assert.equal(response.status, 409);
+  const grants = (f.db.prepare("SELECT location_id FROM user_locations WHERE user_id='u-editor'").all() as Array<{ location_id: string }>).map((g) => g.location_id).sort();
+  assert.deepEqual(grants, ["catskills", "nashville"], "the concurrent grant survives; nothing was silently erased");
+  assert.equal(f.auditRows().filter((a) => a.action === "user_locations_changed").length, 0, "no falsified before/after evidence");
+});
+
+test("invite: same subject claiming twice writes exactly one activation event", async () => {
+  const f = createFixture();
+  const jwt = token("first-login-sub", "invited@example.com");
+  await listUsers(req("/api/admin/users", jwt), f.env);
+  await listUsers(req("/api/admin/users", jwt), f.env);
+  const activations = f.auditRows().filter((a) => a.action === "user_directory_activated");
+  assert.equal(activations.length, 1);
+  assert.equal(f.userById("u-invited").external_subject, "first-login-sub");
+});
+
+test("invite: claim followed by concurrent suspension denies privileges", async () => {
+  const f = createFixture();
+  raceBeforeBatch(f, /INSERT INTO audit_logs/, () => {
+    // Between the identity read and the bind batch another admin claims the
+    // invite and immediately suspends it.
+    f.db.prepare("UPDATE users SET external_subject = 'other-sub', status = 'suspended' WHERE id = 'u-invited'").run();
+  });
+  const response = await listUsers(req("/api/admin/users", token("late-sub", "invited@example.com")), f.env);
+  assert.equal(response.status, 403);
+  assert.equal((await response.json()).error, "user_suspended");
+  assert.equal(f.auditRows().filter((a) => a.action === "user_directory_activated").length, 0);
+});
+
+test("bootstrap cannot override a managed email on identity collision", async () => {
+  const f = createFixture();
+  // The managed account for editor@example.com is suspended, but the email
+  // also sits in the env allowlists. A different verified subject claiming
+  // that email must be denied, never bootstrapped to admin.
+  f.db.prepare("UPDATE users SET status = 'suspended' WHERE id = 'u-editor'").run();
+  const env = { ...f.env, ADMIN_EMAILS: "editor@example.com", PORTFOLIO_ADMIN_EMAILS: "editor@example.com" };
+  const jwt = token("fresh-sub", "editor@example.com");
+  const response = await listUsers(req("/api/admin/users", jwt), env as never);
+  assert.equal(response.status, 403);
+  assert.equal((await response.json()).error, "identity_conflict");
+  assert.equal(f.db.prepare("SELECT COUNT(*) n FROM users WHERE external_subject = 'fresh-sub'").get()?.n, 0, "no bootstrap row over the managed email");
 });

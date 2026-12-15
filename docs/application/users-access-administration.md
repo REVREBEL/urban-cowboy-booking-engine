@@ -63,7 +63,7 @@ All responses are `no-store`. Errors are stable machine codes
 `admin_grant_requires_portfolio`, `location_out_of_caller_scope`,
 `last_portfolio_admin`, `global_user_locations_locked`,
 `invalid_status_transition`, `reason_required`, `global_editor_forbidden`,
-`multi_property`, `concurrent_modification`, `invite_unbound`,
+`multi_property`, `concurrent_modification`, `invite_unbound`, `identity_conflict`,
 `user_admin_requires_admin`, `directory_unavailable`). `?tenant=` spoofing is
 rejected before any D1 work; cross-tenant row ids resolve to 404.
 
@@ -89,38 +89,53 @@ rejected before any D1 work; cross-tenant row ids resolve to 404.
 6. **Atomic evidence.** Row writes, grant replacement and audit inserts share
    one D1 batch; audits are conditioned on the writes actually landing.
 
-### Commit-time compare-and-set
+### Commit-time CAS and claim-audits
 
 Authorization is re-asserted inside the write batch, not only during reads.
-Every mutation carries a WHERE-gate requiring: target `role`/`status`/
-`is_global` unchanged since the decision, the actor's directory row still
-`active`, and (property admins) a still-shared location with the target, no
-target grant outside the actor's live grants, and every wanted grant still
-inside those live grants. A concurrent promotion, suspension, target grant
-change outside scope, or scope loss turns the writes into no-ops. Grant
-replacement deletes only the caller's own live grants, so an unrelated grant
-added at another property is never clobbered: a concurrent grant outside the
-caller's scope aborts the whole replacement with `409 concurrent_modification`.
-The response verifies the audit row landed and re-reads authoritative state,
-answering `409 concurrent_modification` unless the post-state equals the
-intended replacement (including an empty grant set).
+The **permission audit row is written first and doubles as the claim**: it
+lands only while every input the decision relied on is still true — target
+`role`/`status`/`is_global` unchanged, the **actor's managed row still
+active, admin tier, and portfolio when portfolio authority was used**, and
+(property admins) a still-shared, fully-covered target with all wanted
+grants inside the live scope. For grant replacement the target's **live
+grant set must still equal the authorization snapshot**, so a stale view can
+neither silently erase a concurrent grant nor falsify `before`/`after`
+evidence. Every subsequent statement (remaining audits, field UPDATE, grant
+INSERT/DELETE) gates on that claim row existing, so a stale decision makes
+the whole batch a no-op. The response verifies the claim landed and
+re-reads authoritative state, answering `409 concurrent_modification` unless
+the post-state equals the intended replacement (including an empty grant
+set). A concurrent same-destination write therefore produces no audit
+attributed to the loser and no false 200. A displayName-only edit carries
+the same pre-state + actor gates but is intentionally not claim-audited
+(cosmetic equivalence is safe).
 
 ### Invite binding races
 
-Invited rows activate on the first request whose subject matches and binds
-via compare-and-set (`status='invited' AND external_subject=<placeholder>`).
-The activation audit writes only when the CAS landed. A subject-less caller,
-a lost claim race, or a concurrent suspension yields `403 invite_unbound` —
-pending invites never grant role or scope, and never overwrite the winner.
+Invited rows activate on the first request whose subject matches, via a
+claim-audit CAS (`status='invited' AND external_subject=<exact placeholder>`
+read under the verified identity): the activation audit is written first,
+gated on that pre-state, so a duplicate or racy claim produces exactly one
+activation event. Privileges then apply only from a refreshed row matching
+provider, subject, email AND `active` status. A subject-less caller, a lost
+claim, or a row that ended up suspended/archived yields
+`403 invite_unbound` / `user_suspended` / `user_archived` — pending invites
+never grant role or scope, and never overwrite the winner.
 
-### Identity matching
+### Identity matching and bootstrap collision
 
 A directory row governs a principal only when subject AND email agree. Same
 subject with a different email is an identity anomaly: the row is ignored
-(never lent), and registration fails safe on the unique subject so the
-anomaly falls back to bootstrap rather than merging identities. Email lookups
-match only unclaimed placeholder rows (`invite:%` / `subject:%`); an
-already-bound row is never claimable by another email login.
+(never lent); registration then falls back to that identity's own bootstrap,
+never the row's authority. Email lookups match only unclaimed placeholder
+rows (`invite:%` / `subject:%`); an already-bound row is never claimable by
+another email login. **Before bootstrap self-registration the managed-email
+table is checked: an existing row bound to a different subject — e.g. a
+suspended managed account whose email also sits in an env allowlist — is
+denied `403 identity_conflict` instead of resurrecting env access over it.**
+Bootstrap applies only to genuinely unregistered identities, and a
+registration race re-reads authoritative state rather than returning stale
+access.
 
 ## 5. Bootstrap visibility (`envListed`)
 
@@ -145,7 +160,7 @@ accounts. The Worker remains the boundary; UI hiding is never the gate.
 
 | Check | Result |
 | --- | --- |
-| `node --test tests/userAdmin.test.ts` | 44/44 (matrix, capability separation, races, identity, triggers, chunking) |
+| `node --test tests/userAdmin.test.ts` | 55/55 (matrix, capability separation, commit-time actor/snapshot races, identity lifecycle, triggers, chunking) |
 | `node --test tests/d1ModulesAuth.test.ts` | 14/14 (subject-collision personas stay env-scoped) |
 | `node --test tests/tenantScope.test.ts` | 7/7 (tenant binds single-value; cross-tenant denied pre-D1) |
 | `npm test` full suite | 1161/1161 (incl. Playwright admin browser E2E) |

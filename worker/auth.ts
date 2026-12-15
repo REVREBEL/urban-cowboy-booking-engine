@@ -370,9 +370,20 @@ export async function applyDirectory(principal: Principal, db: DirectoryDb): Pro
   }
 
   if (!row) {
+    // Managed-email conflict check BEFORE bootstrap: an existing row bound
+    // to a different subject (e.g. a suspended managed account) must deny
+    // this identity — env grants never resurrect or override it (§ policy:
+    // bootstrap applies only to genuinely unregistered users).
+    if (principal.email) {
+      const clash = await db
+        .prepare("SELECT id FROM users WHERE tenant_id = ?1 AND lower(email) = lower(?2) AND external_subject <> ?3")
+        .bind(tenantId, principal.email, principal.sub || "\u0000sub")
+        .first<{ id: string }>();
+      if (clash) return deny(403, "identity_conflict");
+    }
     // Bootstrap path: self-registration mirrors the Access-derived state so
-    // the next request is directory-authoritative. Best-effort: a racing
-    // insert or a missing tenants row must never lock the admin surface.
+    // the next request is directory-authoritative. On a registration race we
+    // re-read authoritative state — never stale bootstrap access.
     try {
       const id = crypto.randomUUID();
       const role: "viewer" | "editor" | "admin" = principal.roles.includes("admin")
@@ -396,10 +407,26 @@ export async function applyDirectory(principal: Principal, db: DirectoryDb): Pro
         }),
       ];
       await db.batch(statements);
+      return principal;
     } catch (error) {
-      console.warn("[directory] self-registration skipped", error);
+      // Registration collided. Re-read: a row now matching THIS identity
+      // (same subject double-submit) applies; otherwise this is the
+      // synthetic same-subject/different-email case, which must not borrow
+      // the other identity's row — it keeps its env bootstrap (never the
+      // row). A managed EMAIL conflict was already denied above.
+      console.warn("[directory] self-registration raced", error);
+      let fresh: DirectoryUserRow | null;
+      try {
+        fresh = await findDirectoryRow(db, tenantId, principal);
+      } catch {
+        return deny(503, "directory_unavailable");
+      }
+      if (fresh && fresh.external_subject === principal.sub) {
+        row = fresh;
+      } else {
+        return principal;
+      }
     }
-    return principal;
   }
 
   if (row.status === "suspended") return deny(403, "user_suspended");
@@ -409,42 +436,51 @@ export async function applyDirectory(principal: Principal, db: DirectoryDb): Pro
   let effective: DirectoryUserRow = row;
 
   if (row.status === "invited") {
-    // Compare-and-set bind: invited status + the exact placeholder subject
-    // must still hold. The audit INSERT is conditioned on the bind landing,
-    // so a lost race writes nothing.
+    // Claim-audit bind: the activation audit is written FIRST, gated on the
+    // exact pre-state (invited status + the placeholder subject read under
+    // this verified identity). The UPDATE applies under the same gate, so a
+    // duplicate or racy claim writes no second activation event. Privileges
+    // then apply only from a refreshed row matching provider, subject, email
+    // and active status; suspended/archived or foreign-bound rows are denied.
     if (principal.sub) {
       try {
         await db.batch([
           db
-            .prepare("UPDATE users SET external_subject = ?1, status = 'active', last_sign_in_at = datetime('now'), updated_at = datetime('now') WHERE tenant_id = ?2 AND id = ?3 AND status = 'invited' AND external_subject = ?4")
-            .bind(principal.sub, tenantId, row.id, row.external_subject),
-          db
-            .prepare("INSERT INTO audit_logs (id, tenant_id, actor, action, target_type, target_id, metadata_json) SELECT ?1, ?2, ?3, 'user_directory_activated', 'user', ?4, ?5 WHERE (SELECT status FROM users WHERE tenant_id = ?2 AND id = ?4) = 'active' AND (SELECT external_subject FROM users WHERE tenant_id = ?2 AND id = ?4) = ?6")
+            .prepare("INSERT INTO audit_logs (id, tenant_id, actor, action, target_type, target_id, metadata_json) SELECT ?1, ?2, ?3, 'user_directory_activated', 'user', ?4, ?5 WHERE (SELECT status FROM users WHERE tenant_id = ?2 AND id = ?4) = 'invited' AND (SELECT external_subject FROM users WHERE tenant_id = ?2 AND id = ?4) = ?6")
             .bind(
               crypto.randomUUID(),
               tenantId,
               actor,
               row.id,
               JSON.stringify({ email: principal.email, before: { status: "invited" }, after: { status: "active" }, actor_email: principal.email || null, actor_sub: principal.sub || null }),
-              principal.sub,
+              row.external_subject,
             ),
+          db
+            .prepare("UPDATE users SET external_subject = ?1, status = 'active', last_sign_in_at = datetime('now'), updated_at = datetime('now') WHERE tenant_id = ?2 AND id = ?3 AND status = 'invited' AND external_subject = ?4")
+            .bind(principal.sub, tenantId, row.id, row.external_subject),
         ]);
       } catch (error) {
         console.warn("[directory] invite binding failed", error);
       }
       try {
         const refreshed = await db
-          .prepare(`SELECT ${DIRECTORY_ROW_COLUMNS} FROM users WHERE tenant_id = ?1 AND external_subject = ?2`)
-          .bind(tenantId, principal.sub)
+          .prepare(`SELECT ${DIRECTORY_ROW_COLUMNS} FROM users WHERE tenant_id = ?1 AND id = ?2`)
+          .bind(tenantId, row.id)
           .first<DirectoryUserRow>();
-        if (refreshed && refreshed.status !== "invited") effective = refreshed;
+        if (!refreshed) return deny(403, "invite_unbound");
+        if (refreshed.status === "suspended") return deny(403, "user_suspended");
+        if (refreshed.status === "archived") return deny(403, "user_archived");
+        const identityMatches =
+          refreshed.status === "active" &&
+          refreshed.external_subject === principal.sub &&
+          (!principal.email || String(refreshed.email ?? "").toLowerCase() === principal.email.toLowerCase());
+        if (identityMatches) effective = refreshed;
       } catch {
         return deny(503, "directory_unavailable");
       }
     }
     if (effective === row) {
-      // Pending invite not bound by this subject: deny elevation entirely.
-      // A concurrent claim or suspension must never grant stale privileges.
+      // Pending invite not bound by this exact identity: deny elevation.
       return deny(403, "invite_unbound");
     }
   } else {
