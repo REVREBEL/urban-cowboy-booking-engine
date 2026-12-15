@@ -950,16 +950,17 @@ test("env-listed bootstrap visibility is exposed on directory rows", async () =>
 
 test("race: actor demoted below admin at commit cannot PATCH, PUT, or invite", async () => {
   const patch = createFixture();
-  // A second protector keeps the last-admin trigger out of the way, so the
-  // raw demotion succeeds and the PATCH must still fail on the actor gate.
+  // Second protector so the raw demotion itself is legal; the PATCH target
+  // is u-scoped (not a protected global admin), so the ONLY thing that can
+  // block the write is the actor-authority claim gate.
   patch.user("u-protector", "protector-sub", "protector@example.com", "admin", "active", 1);
   raceBeforeBatch(patch, /INSERT INTO audit_logs/, () => {
     patch.db.prepare("UPDATE users SET role = 'viewer' WHERE id = 'u-portfolio'").run();
   });
-  const patchResp = await updateUser(req("/api/admin/users/u-editor", JWT.portfolio, "PATCH", { role: "admin", reason: "post-demotion" }), patch.env, "u-editor");
+  const patchResp = await updateUser(req("/api/admin/users/u-scoped", JWT.portfolio, "PATCH", { role: "editor", reason: "post-demotion" }), patch.env, "u-scoped");
   assert.equal(patchResp.status, 409, "PATCH");
   assert.equal((await patchResp.json()).error, "concurrent_modification");
-  assert.equal(patch.userById("u-editor").role, "editor");
+  assert.equal(patch.userById("u-scoped").role, "admin");
   assert.equal(patch.auditRows().filter((a) => a.action === "user_role_changed").length, 0);
 
   const put = createFixture();
