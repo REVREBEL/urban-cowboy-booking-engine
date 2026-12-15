@@ -155,14 +155,60 @@ export const RESOURCE_SECTIONS: Readonly<Record<string, ResourceSectionConfig>> 
     ],
   },
   outlets: {
-    path: "/api/d1/outlets",
+    path: "/api/admin/outlets",
     label: "outlets",
+    unwrap: "outlets",
     primaryTitleCandidates: ["name", "slug"],
     referenceFields: [{fieldName:"location_id",domain:"locations"}],
     fields: [
       { key: "location_id", label: "Property" },
       { key: "name", label: "Name" },
       { key: "slug", label: "Slug" },
+      { key: "status", label: "Status" },
+      { key: "outletTypeId", label: "Outlet type" },
+      { key: "shortDescription", label: "Short description" },
+      { key: "hoursOfOperation", label: "Hours" },
+      { key: "addressLine1", label: "Address" },
+      { key: "city", label: "City" },
+      { key: "state", label: "State" },
+      { key: "postalCode", label: "Postal code" },
+      { key: "latitude", label: "Latitude" },
+      { key: "longitude", label: "Longitude" },
+      { key: "id", label: "ID" },
+    ],
+  },
+  events: {
+    path: "/api/admin/events",
+    label: "events",
+    unwrap: "events",
+    primaryTitleCandidates: ["title", "slug"],
+    referenceFields: [{fieldName:"location_id",domain:"locations"}],
+    fields: [
+      { key: "location_id", label: "Property" },
+      { key: "title", label: "Title" },
+      { key: "slug", label: "Slug" },
+      { key: "status", label: "Status" },
+      { key: "venueType", label: "Venue type" },
+      { key: "venueName", label: "Venue" },
+      { key: "venueAddress", label: "Venue address" },
+      { key: "startsAt", label: "Starts" },
+      { key: "recurrenceType", label: "Recurrence" },
+      { key: "weekdays", label: "Weekdays" },
+      { key: "id", label: "ID" },
+    ],
+  },
+  "local-insights": {
+    path: "/api/admin/activities",
+    label: "local insights",
+    unwrap: "activities",
+    primaryTitleCandidates: ["name", "slug"],
+    referenceFields: [{fieldName:"locationIds",domain:"locations"}],
+    fields: [
+      { key: "name", label: "Name" },
+      { key: "slug", label: "Slug" },
+      { key: "shortDescription", label: "Description" },
+      { key: "sortOrder", label: "Sort order" },
+      { key: "locationIds", label: "Property assignments" },
       { key: "id", label: "ID" },
     ],
   },
@@ -175,11 +221,11 @@ function isRecord(value: unknown): value is RecordValue {
 }
 
 function camelToSnake(key: string): string {
-  return key.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`);
+  return key.replace(/([A-Z]|\d+)/g, (match) => `_${match.toLowerCase()}`);
 }
 
 function snakeToCamel(key: string): string {
-  return key.replace(/_([a-z])/g, (_, letter: string) => letter.toUpperCase());
+  return key.replace(/_([a-z0-9])/g, (_, letter: string) => letter.toUpperCase());
 }
 
 /** Normalise the endpoint envelopes ({items}, wrapped payload, object) to rows. */

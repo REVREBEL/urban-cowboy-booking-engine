@@ -105,6 +105,11 @@
       "id": 21,
       "file": "0021_wordsmith_app_copy.sql",
       "sha256": "a297878877ff030aa7f264820b03fdcea81eee1bf062d84761c50e4a13a6ee45"
+    },
+    {
+      "id": 22,
+      "file": "0022_cow161_outlets_events_activities.sql",
+      "sha256": "dc9dd723142f435966a78628eb9df6b333f09e5a84ea811f80714008961cd5b7"
     }
   ]
 }
