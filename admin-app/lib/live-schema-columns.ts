@@ -140,13 +140,12 @@ export const LIVE_SCHEMA_COLUMNS: Readonly<Record<string, readonly LiveColumn[]>
   "guest_sessions": [
     {"column":"id","sqlType":"TEXT","required":true,"primaryKeyPosition":1},
     {"column":"tenant_id","sqlType":"TEXT","required":true,"relationshipTable":"tenants"},
-    {"column":"location_id","sqlType":"TEXT","required":false,"relationshipTable":"locations"},
+    {"column":"location_id","sqlType":"TEXT","required":false},
     {"column":"anonymous_id","sqlType":"TEXT","required":true},
+    {"column":"known_email","sqlType":"TEXT","required":false},
     {"column":"consent_status","sqlType":"TEXT","required":true,"defaultValue":"'unknown'"},
-    {"column":"contact_id","sqlType":"TEXT","required":false,"relationshipTable":"guest_contacts"},
     {"column":"created_at","sqlType":"TEXT","required":true,"defaultValue":"datetime('now')"},
     {"column":"updated_at","sqlType":"TEXT","required":true,"defaultValue":"datetime('now')"},
-    {"column":"expires_at","sqlType":"TEXT","required":true,"defaultValue":"datetime('now', '+30 days')"},
   ],
   "icons": [
     {"column":"id","sqlType":"TEXT","required":true,"primaryKeyPosition":1},
@@ -397,11 +396,9 @@ export const LIVE_SCHEMA_COLUMNS: Readonly<Record<string, readonly LiveColumn[]>
     {"column":"sort_order","sqlType":"INTEGER","required":false},
   ],
   "recovery_campaigns": [
-    {"column":"updated_at","sqlType":"TEXT","required":true,"defaultValue":"datetime('now')"},
     {"column":"id","sqlType":"TEXT","required":true,"primaryKeyPosition":1},
     {"column":"tenant_id","sqlType":"TEXT","required":true,"relationshipTable":"tenants"},
     {"column":"template_key","sqlType":"TEXT","required":true},
-    {"column":"purpose","sqlType":"TEXT","required":true,"defaultValue":"'booking_recovery'"},
     {"column":"status","sqlType":"TEXT","required":true,"defaultValue":"'draft'"},
     {"column":"created_at","sqlType":"TEXT","required":true,"defaultValue":"datetime('now')"},
   ],

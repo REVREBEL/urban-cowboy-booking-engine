@@ -23,13 +23,13 @@ catalog:
 strictPeerDependencies: false
 enablePrePostScripts: true
 
-allowBuilds:
-  "@swc/core": true
-  "@tailwindcss/oxide": true
-  esbuild: true
-  fsevents: true
-  sharp: true
-  tree-sitter: true
-  tree-sitter-javascript: true
-  tree-sitter-typescript: true
-  workerd: true
+onlyBuiltDependencies:
+  - "@swc/core"
+  - "@tailwindcss/oxide"
+  - "esbuild"
+  - "fsevents"
+  - "sharp"
+  - "tree-sitter"
+  - "tree-sitter-javascript"
+  - "tree-sitter-typescript"
+  - "workerd"
