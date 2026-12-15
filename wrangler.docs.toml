@@ -1,27 +1,44 @@
-name = "book-staging-urbancowboy"
-main = "worker/index.ts"
-compatibility_date = "2025-05-01"
-workers_dev = true
+# wrangler.admin.toml
 
-# Dedicated staging hostname. Wrangler attaches this custom domain when the
-# staging Worker is deployed; production aliases remain on the production Worker.
+name = "be-docs-urbancowboy"
+main = "docs-app/app/[[...slug]]/page.tsx"
+workers_dev = false
+
+
+#######################################
+# For Cloudflare for SaaS custom hostnames you need a route with zone_name pointing at your SaaS zone:
+# zone_name tells Wrangler which zone the pattern belongs to — it can't infer it, since the pattern's hostname isn't a zone in your account. 
+# (Note: zone_name requires Account scope on API tokens, unlike zone_id.)
+# [[routes]]
+# pattern = "be-docs.urbancowboy.com/*"
+# zone_name = "revrebel.io"
+#######################################
+
 [[routes]]
-pattern = "book-staging.urbancowboy.revrebel.io"
+pattern = "be-docs.urbancowboy.com/*"
+zone_name = "revrebel.io"
+
+# Used as a fallback URL and must be defined as a Worker Custom Domain to auto-generates 
+# an Advanced Certificate which includes a multi-level subdomains, with no ACM subscription.
+
+[[routes]]
+pattern = "be-docs.urbancowboy.revrebel.io"
 custom_domain = true
 
 # fetch() is global on the Workers runtime — no need for nodejs_compat.
 
 # Static Assets: the built frontend (dist/) is served by the ASSETS binding.
 # not_found_handling = SPA → /confirmation and other client routes return index.html.
+
 [assets]
-directory = "./dist"
+directory = "./docs-app/dist"
 binding = "ASSETS"
 not_found_handling = "single-page-application"
 
-# Staging template. Render with:
-# node scripts/deploy-worker.mjs --config wrangler.staging.toml --render-only
-# A real staging deployment must use a separate .env.staging file.
+# Template only. scripts/deploy-worker.mjs reads the shared .env and renders
+# these placeholders into .wrangler.generated.toml before deployment.
 # NEVER deploy this template directly or put credentials into [vars].
+
 [vars]
 MEWS_CLIENT = "__ENV_MEWS_CLIENT__"
 MEWS_BASE_URL = "__ENV_MEWS_BASE_URL__"
@@ -45,6 +62,7 @@ WEBHOOK_EVENTS = "__ENV_WEBHOOK_EVENTS__"
 
 # Cloudflare Access app that protects the private admin routes. Non-secret
 # identifiers; the JWT itself is verified against the team's Access JWKS.
+
 CF_ACCESS_TEAM_DOMAIN = "__ENV_CF_ACCESS_TEAM_DOMAIN__"
 CF_ACCESS_AUD = "__ENV_CF_ACCESS_AUD__"
 ADMIN_EMAILS = "__ENV_ADMIN_EMAILS__"
@@ -56,35 +74,48 @@ PROPERTY_GRANTS = "__ENV_PROPERTY_GRANTS__"
 # COW-114 local D1 preview gate. Literal on purpose: the deploy script only
 # rewrites templated env placeholders, so a deployed Worker always gets "0".
 # Local .dev.vars overrides this to "1" for the seeded-D1 admin preview.
+
 LOCAL_DEV_PREVIEW = "0"
 
 # Tenant served by the private analytics/recovery routes. Queries bind this
 # value; a caller's ?tenant= is rejected when it differs.
+
 TENANT_ID = "__ENV_TENANT_ID__"
+
 # Per-route CMS migration flags. webflow (default), shadow or d1.
+
 CONTENT_SOURCE = "__ENV_CONTENT_SOURCE__"
 CONTENT_SOURCE_POLICY_LANGUAGE = "__ENV_CONTENT_SOURCE_POLICY_LANGUAGE__"
 CONTENT_SOURCE_SITE_SETTINGS = "__ENV_CONTENT_SOURCE_SITE_SETTINGS__"
 CONTENT_SOURCE_ADD_ONS = "__ENV_CONTENT_SOURCE_ADD_ONS__"
 CONTENT_SOURCE_ROOM_GALLERIES = "__ENV_CONTENT_SOURCE_ROOM_GALLERIES__"
+
 # COW-82 guest hotspot cutover: webflow (default) | d1.
+
 PHOTO_HOTSPOT_SOURCE = "__ENV_PHOTO_HOTSPOT_SOURCE__"
 
 # Secret binding names are declared here; their values are loaded from .env
 # and passed to Wrangler through --secrets-file, never as plaintext vars.
+
 [secrets]
 required = ["ADMIN_TOKEN"]
 
 # Tracking is intentionally disabled until Urban Cowboy provisions its own endpoint.
 
 
-# Staging intentionally has no scheduled triggers.
+# Calendar snapshot refresh scheduler. The Worker itself enforces America/New_York
+# cadence: every 30 minutes during the revenue-management day and hourly 8 PM–7 AM.
 
-# Staging-only calendar snapshot cache. This namespace is isolated from production.
-#
+[triggers]
+crons = ["*/15 * * * *"]
+
+# Preferred production calendar snapshot store. Create the namespace first, then
+# uncomment and insert the namespace ID. Until then the Worker falls back to
+# Cloudflare's Cache API.
+
 [[kv_namespaces]]
 binding = "CALENDAR_CACHE"
-id = "c94ac8389aa84282991859c8935e0df8"
+id = "3bfe21477c2640289fb9af878b965706"
 
 # ...
 [observability.logs]
@@ -98,12 +129,14 @@ enabled = true
 head_sampling_rate = 1
 persist = true
 
+[observability.issue_detection]
+enabled = true
 # ...
 
 # Optional shared cache for slow-changing Webflow editorial content.
-# Staging uses its own KV namespace; production on Webflow Cloud should provision a Key Value Store with this
+# Production on Webflow Cloud should provision a Key Value Store with this
 # binding name. Leave commented locally until a namespace/store is provisioned.
-#
+
 # [[kv_namespaces]]
 # binding = "WEBFLOW_CONTENT_CACHE"
 # id = "<webflow-content-cache-namespace-id>"
@@ -111,8 +144,9 @@ persist = true
 # D1 database: owns editorial content, settings, publishing revisions, stable
 # media IDs, merchandising, guest recovery state and reporting read models.
 # Provisioned in REVREBEL Cloudflare account. Keep D1 cutover gated until validated.
+
 [[d1_databases]]
 binding = "DB"
-database_name = "urban-cowboy-content-staging"
-database_id = "201fa7ba-a04e-414d-95f6-67a18a1e599e"
+database_name = "urban-cowboy-content"
+database_id = "0d09ca5a-74fe-4e83-a058-b8aa5fb21562"
 migrations_dir = "migrations"

@@ -124,6 +124,10 @@ const approvedTargets = {
     databaseName: "urban-cowboy-content",
     databaseId: "0d09ca5a-74fe-4e83-a058-b8aa5fb21562",
   },
+  "book-catskills-urbancowboy": {
+    databaseName: "urban-cowboy-content",
+    databaseId: "0d09ca5a-74fe-4e83-a058-b8aa5fb21562",
+  },
   "book-staging-urbancowboy": {
     databaseName: "urban-cowboy-content-staging",
     databaseId: "201fa7ba-a04e-414d-95f6-67a18a1e599e",
