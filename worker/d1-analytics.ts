@@ -18,8 +18,9 @@ import {
   type AnalyticsSeriesPoint,
   type AnalyticsFunnelStep,
   analyticsDaysBetween,
+  MS_PER_DAY,
 } from "../src/shared/analytics.ts";
-import { authorizePortfolioFilteredRequest, requestedProperty } from "./auth";
+import { authorizePortfolioFilteredRequest, requestedProperty } from "./auth.ts";
 
 type Ctx = { request: Request; env: Env };
 
@@ -32,6 +33,7 @@ export async function analyticsSummary(ctx: Ctx): Promise<Response> {
   // 2. Check DB availability — 503 if no DB.
   const db = ctx.env.DB;
   if (!db) {
+    console.error("[analytics] D1 binding missing — check wrangler.toml [d1_databases]");
     return new Response(JSON.stringify({ error: "D1 not configured" }), {
       status: 503,
       headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
@@ -54,7 +56,7 @@ export async function analyticsSummary(ctx: Ctx): Promise<Response> {
   const rawFrom = url.searchParams.get("from") || defaultFrom;
   const rawTo = url.searchParams.get("to") || defaultTo;
   const rawCurrency = url.searchParams.get("currency") || DEFAULT_ANALYTICS_CURRENCY;
-  const rawMetric = url.searchParams.get("metric");
+  const rawMetric = url.searchParams.get("metric") || "revenue";
 
   // Validate with schema; 400 invalid_query on failure.
   const parsed = analyticsQuerySchema.safeParse({
@@ -82,11 +84,11 @@ export async function analyticsSummary(ctx: Ctx): Promise<Response> {
   const cutoffDate = new Date(today);
   cutoffDate.setUTCDate(today.getUTCDate() - ANALYTICS_RETENTION_DAYS);
   const cutoffString = formatDate(cutoffDate);
-  const effectiveFrom = from > cutoffString ? from : cutoffString;
+  const eventsCutoff = from > cutoffString ? from : cutoffString; // only applies to analytics_events query; daily aggregates have no retention cutoff
 
   // 6. Query analytics_daily: tenant_id = bound tenant, day BETWEEN from/to,
   // optional location_id, group by tenant_id,location_id,day,metric,currency,
-  // ORDER BY day ASC LIMIT 5000. Never SUM across currencies. Bind all values.
+  // ORDER BY day ASC LIMIT 100000. Never SUM across currencies. Bind all values.
   const dailyConditions: string[] = [
     "tenant_id = ?1",
     "day BETWEEN ?2 AND ?3",
@@ -103,7 +105,7 @@ export async function analyticsSummary(ctx: Ctx): Promise<Response> {
     FROM analytics_daily
     WHERE ${dailyConditions.join(" AND ")}
     GROUP BY tenant_id, location_id, day, metric, currency
-    ORDER BY day ASC LIMIT 5000
+    ORDER BY day ASC LIMIT 100000
   `;
 
   const dailyResult = await db.prepare(dailyQuery).bind(...dailyBinds).all();
@@ -143,7 +145,7 @@ export async function analyticsSummary(ctx: Ctx): Promise<Response> {
     eventBinds.push(locationId);
   }
 
-  // Retention cutoff: events older than ANALYTICS_RETENTION_DAYS are expired.
+  // Retention cutoff: events older than ANALYTICS_RETENTION_DAYS are expired (eventsCutoff).
   eventConditions.push("created_at >= ?5");
   eventBinds.push(cutoffString);
 
@@ -151,6 +153,7 @@ export async function analyticsSummary(ctx: Ctx): Promise<Response> {
   const eventTypePlaceholders = ANALYTICS_FUNNEL_EVENT_TYPES.map(
     (_, i) => `?${eventBinds.length + 1 + i}`
   ).join(",");
+  eventConditions.push(`event_type IN (${eventTypePlaceholders})`);
   for (const et of ANALYTICS_FUNNEL_EVENT_TYPES) {
     eventBinds.push(et);
   }
@@ -285,7 +288,7 @@ export async function analyticsSummary(ctx: Ctx): Promise<Response> {
   const series: AnalyticsSeriesPoint[] = [];
   const totalDays = analyticsDaysBetween(from, to);
   for (let i = 0; i < totalDays; i++) {
-    const day = new Date(Date.parse(`${from}T00:00:00Z`) + i * 86_400_000);
+    const day = new Date(Date.parse(`${from}T00:00:00Z`) + i * MS_PER_DAY);
     const dayStr = day.toISOString().split("T")[0];
     const value = dailyAggregates[dayStr]?.[metric];
     series.push({

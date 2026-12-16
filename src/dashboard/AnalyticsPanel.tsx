@@ -54,7 +54,8 @@ import {
   type AnalyticsSummaryResponse,
 } from "../shared/analytics.ts";
 
-const CURRENCY_OPTIONS = ["USD", "EUR", "GBP"] as const;
+// Default suggestions; users can type any valid ISO 4217 code.
+const CURRENCY_SUGGESTIONS = ["USD", "EUR", "GBP"] as const;
 const HEADLINE_METRICS: readonly AnalyticsMetricId[] = [
   "revenue",
   "bookings",
@@ -85,8 +86,11 @@ function formatValue(value: number, unit: AnalyticsMetricUnit, currency: string)
       }).format(value);
     }
     return new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 }).format(value);
-  } catch {
-    return `${currency} ${value.toFixed(2)}`;
+  } catch (e) {
+    if (e instanceof RangeError) {
+      return `${currency} ${value.toFixed(2)}`;
+    }
+    throw e;
   }
 }
 
@@ -171,21 +175,26 @@ export function AnalyticsPanel({ api }: { api: DashboardApi }) {
             className="rounded-md border border-input bg-background px-2 py-1.5 text-sm"
             value={range.to}
             min={range.from}
+            max={isoDay(new Date())}
             onChange={(event) => setRange((current) => ({ ...current, to: event.target.value }))}
           />
         </label>
         <label className="flex flex-col gap-1 text-xs font-medium">
           Currency
-          <Select value={currency} onValueChange={setCurrency}>
-            <SelectTrigger className="w-32" aria-label="Report currency">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {CURRENCY_OPTIONS.map((code) => (
-                <SelectItem key={code} value={code}>{code}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <input
+            type="text"
+            list="currency-suggestions"
+            className="rounded-md border border-input bg-background px-2 py-1.5 text-sm w-24 uppercase"
+            value={currency}
+            onChange={(e) => setCurrency(e.target.value.toUpperCase())}
+            pattern="[A-Z]{3}"
+            title="ISO 4217 currency code (e.g., USD, EUR, GBP)"
+          />
+          <datalist id="currency-suggestions">
+            {CURRENCY_SUGGESTIONS.map((code) => (
+              <option key={code} value={code} />
+            ))}
+          </datalist>
         </label>
         <label className="flex flex-col gap-1 text-xs font-medium">
           Trend metric

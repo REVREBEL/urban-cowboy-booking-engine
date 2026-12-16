@@ -15,6 +15,8 @@ import { z } from "zod";
 export const ANALYTICS_RETENTION_DAYS = 90;
 /** Upper bound on a single report request so a chart cannot scan unbounded D1. */
 export const MAX_ANALYTICS_RANGE_DAYS = 92;
+/** Milliseconds per day (UTC). */
+export const MS_PER_DAY = 86_400_000;
 /** Currency used when the caller does not choose one. */
 export const DEFAULT_ANALYTICS_CURRENCY = "USD";
 
@@ -137,7 +139,7 @@ export function analyticsDaysBetween(from: string, to: string): number {
   const start = Date.parse(`${from}T00:00:00Z`);
   const end = Date.parse(`${to}T00:00:00Z`);
   if (!Number.isFinite(start) || !Number.isFinite(end)) return Number.NaN;
-  return Math.round((end - start) / 86_400_000) + 1;
+  return Math.round((end - start) / MS_PER_DAY) + 1;
 }
 
 export const analyticsQuerySchema = z

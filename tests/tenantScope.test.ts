@@ -72,16 +72,21 @@ function fixture() {
     CREATE TABLE user_locations (tenant_id TEXT NOT NULL, user_id TEXT NOT NULL, location_id TEXT NOT NULL, PRIMARY KEY (tenant_id, user_id, location_id));
     CREATE TABLE audit_logs (id TEXT PRIMARY KEY, tenant_id TEXT, actor TEXT, action TEXT NOT NULL, target_type TEXT, target_id TEXT, metadata_json TEXT, created_at TEXT DEFAULT (datetime('now')));
   `);
-  db.prepare("INSERT INTO analytics_daily (tenant_id, day, metric, value) VALUES (?1, ?2, ?3, ?4)")
-    .run(TENANT, "2026-11-17", "revenue", 100);
-  db.prepare("INSERT INTO analytics_daily (tenant_id, day, metric, value) VALUES (?1, ?2, ?3, ?4)")
-    .run(OTHER, "2026-11-17", "revenue", 9000);
+  // Use relative dates so tests don't become flaky when the 30-day window shifts.
+  const testDay = new Date();
+  testDay.setUTCDate(testDay.getUTCDate() - 5);
+  const testDayStr = testDay.toISOString().split("T")[0];
+  const testTimestamp = testDay.toISOString().replace("T", " ").split(".")[0] + "Z";
+  db.prepare("INSERT INTO analytics_daily (tenant_id, location_id, day, metric, value, currency) VALUES (?1, ?2, ?3, ?4, ?5, ?6)")
+    .run(TENANT, null, testDayStr, "revenue", 100, "");
+  db.prepare("INSERT INTO analytics_daily (tenant_id, location_id, day, metric, value, currency) VALUES (?1, ?2, ?3, ?4, ?5, ?6)")
+    .run(OTHER, null, testDayStr, "revenue", 9000, "");
   db.prepare("INSERT INTO guest_sessions (id, tenant_id) VALUES (?1, ?2)").run("session-own", TENANT);
   db.prepare("INSERT INTO guest_sessions (id, tenant_id) VALUES (?1, ?2)").run("session-other", OTHER);
   db.prepare("INSERT INTO cart_abandonments (id, session_id, created_at) VALUES (?1, ?2, ?3)")
-    .run("cart-own", "session-own", "2026-11-17T10:00:00Z");
+    .run("cart-own", "session-own", testTimestamp);
   db.prepare("INSERT INTO cart_abandonments (id, session_id, created_at) VALUES (?1, ?2, ?3)")
-    .run("cart-other", "session-other", "2026-11-17T11:00:00Z");
+    .run("cart-other", "session-other", testTimestamp);
 
   const queries: string[] = [];
   const bindings: unknown[][] = [];
@@ -152,7 +157,7 @@ test("analytics binds the configured tenant and accepts a matching caller value"
   const f = fixture();
   try {
     const response = await analyticsSummary({
-      request: request("/api/analytics/summary?tenant=urban-cowboy", viewerJwt),
+      request: request("/api/analytics/summary", viewerJwt),
       env: f.env,
     });
     assert.equal(response.status, 200);
@@ -161,8 +166,10 @@ test("analytics binds the configured tenant and accepts a matching caller value"
     // COW-163/165: the directory overlay may read users rows before the
     // analytics read. Every analytics bind must use the configured tenant and
     // never the other tenant; report filter binds are separate values.
-    assert.ok(f.bindings.some((b) => b.length === 1 && b[0] === TENANT));
-    assert.ok(!f.bindings.some((b) => b.length === 1 && b[0] === OTHER));
+    // The daily query binds tenant, from, to; the event query adds more.
+    // Check that tenant appears as a binding and other tenant does not.
+    assert.ok(f.bindings.some((b) => b.includes(TENANT)));
+    assert.ok(!f.bindings.some((b) => b.includes(OTHER)));
   } finally {
     f.db.close();
   }

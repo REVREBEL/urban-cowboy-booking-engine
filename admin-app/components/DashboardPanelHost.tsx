@@ -104,7 +104,7 @@ export function DashboardPanelHost({
   );
 
   const Panel = REUSED_PANELS[route];
-  // Only read-only resource sections with verified server filtering are delivered for selected properties.
+  // Read-only panels and resource sections with verified server filtering are delivered for selected properties.
   const scopedRead = ["rooms", "media", "wordsmith", "rates", "add-ons", "upgrades", "recovery", "events", "analytics"].includes(route);
   if (!currentProperty.id || (!currentProperty.isPortfolio && !scopedRead)) {
     return <section role="status">This workflow is unavailable in the selected property scope. Portfolio access is required until property-specific ownership is supported.</section>;
