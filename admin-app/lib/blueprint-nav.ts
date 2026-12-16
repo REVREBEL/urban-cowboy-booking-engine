@@ -31,7 +31,7 @@ export interface BlueprintPage {
   readonly description: string;
   readonly isDelivered: boolean;
   readonly deliveredRouteId?: DashboardRouteId;
-  readonly deliveredBlueprintRouteId?: "locations" | "buildings" | "users-access" | "social-feed";
+  readonly deliveredBlueprintRouteId?: "locations" | "buildings" | "users-access" | "social-feed" | "data-sync" | "audit-log";
   readonly filterCategories?: readonly string[];
   readonly featureFlag?: string;
   readonly integrationIssue?: string;
@@ -465,11 +465,12 @@ export const BLUEPRINT_PAGES: readonly BlueprintPage[] = [
     path: "/data-sync",
     group: "Controls",
     classification: "backend-only",
-    repoRoute: null,
+    repoRoute: "/data-sync",
     issue: "COW-166",
     iconName: "RefreshCw",
     description: "PMS sync health, D1 migration states, Webflow CMS webhooks, and cache invalidation.",
-    isDelivered: false,
+    isDelivered: true,
+    deliveredBlueprintRouteId: "data-sync",
   },
   {
     name: "Audit Log",
@@ -478,11 +479,12 @@ export const BLUEPRINT_PAGES: readonly BlueprintPage[] = [
     path: "/audit-log",
     group: "Controls",
     classification: "system",
-    repoRoute: null,
+    repoRoute: "/audit-log",
     issue: "COW-166",
     iconName: "History",
     description: "Immutable administrative ledger, policy alterations, user sessions, and D1 write logs.",
-    isDelivered: false,
+    isDelivered: true,
+    deliveredBlueprintRouteId: "audit-log",
   },
 ];
 

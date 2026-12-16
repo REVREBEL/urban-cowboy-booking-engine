@@ -23,6 +23,8 @@ import {
   LocalInsightsAdminPanel,
 } from "../outlets-events/OutletsEventsInsightsPanels.tsx";
 import { BookingRecoveryAdminPanel } from "../recovery/BookingRecoveryAdminPanel.tsx";
+import { AuditLogPanel } from "../audit-sync/AuditLogPanel.tsx";
+import { DataSyncPanel } from "../audit-sync/DataSyncPanel.tsx";
 import {
   Card,
   CardHeader,
@@ -277,6 +279,8 @@ export function BlueprintSectionView({ page }: { page: BlueprintPage }) {
           {page.slug === "outlets" && <OutletsAdminPanel />}
           {page.slug === "local-insights" && <LocalInsightsAdminPanel />}
           {page.slug === "messaging" && <BookingRecoveryAdminPanel />}
+          {page.slug === "audit-log" && <AuditLogPanel />}
+          {page.slug === "data-sync" && <DataSyncPanel />}
 
           {page.slug === "design-layout" && (
             <div className="space-y-4">

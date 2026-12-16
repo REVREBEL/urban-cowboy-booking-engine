@@ -15,6 +15,8 @@ import {
 import { DASHBOARD_NAV } from "../../../../src/dashboard/navigation.ts";
 import { PropertyEditorialPanel } from "../../../components/property/PropertyEditorialPanel.tsx";
 import { UsersAccessPanel } from "../../../components/users/UsersAccessPanel.tsx";
+import { AuditLogPanel } from "../../../components/audit-sync/AuditLogPanel.tsx";
+import { DataSyncPanel } from "../../../components/audit-sync/DataSyncPanel.tsx";
 import { InstagramFeedPanel } from "../../../components/social-feed/InstagramFeedPanel.tsx";
 
 export const dynamic = "force-dynamic";
@@ -163,6 +165,13 @@ export default async function SectionPage({
     // authorization boundary and this gate only hides controls.
     if (blueprintPage.slug === "users-access") {
       return <UsersAccessPanel canManage={can(session, "settings")} />;
+    }
+    // COW-166 delivers the read-only Audit Log and Mews reference Data Sync consoles.
+    if (blueprintPage.slug === "audit-log") {
+      return <AuditLogPanel />;
+    }
+    if (blueprintPage.slug === "data-sync") {
+      return <DataSyncPanel canTriggerProp={can(session, "settings")} />;
     }
 
     // COW-160 delivers the curated Instagram feed editor. Slug/shortcode

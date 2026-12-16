@@ -1,5 +1,6 @@
 import { listAuthorizedProperties, listAdminReferences } from "./property-access.ts";
 import { inviteUser, listAccessAudit, listUsers, replaceUserLocations, updateUser } from "./user-admin.ts";
+import { getDataSyncStatus, listAuditLogs, triggerMewsReferenceSync } from "./audit-sync.ts";
 import { countryToGeoRegion, filterAvailabilityByGeoTargeting } from "./rate-geo.ts";
 import { getPropertyEditorRecord } from "./property-editor.ts";
 // Worker entrypoint (modèle Workers + Static Assets).
@@ -254,6 +255,17 @@ async function handleRequest(request: Request, env: Env, ctx: ExecutionContext):
     if (url.pathname.match(/^\/api\/admin\/users\/?$/)) {
       if (request.method === "GET") return listUsers(request, env);
       if (request.method === "POST") return inviteUser(request, env);
+      return json({ error: "not_found" }, 404);
+    }
+    // COW-166 — Audit Log (read-only) and Data Sync (Mews reference sync status & authorized controls).
+    if (url.pathname.match(/^\/api\/admin\/audit-logs\/?$/)) {
+      return listAuditLogs(request, env);
+    }
+    if (url.pathname.match(/^\/api\/admin\/data-sync\/mews-references\/?$/)) {
+      return triggerMewsReferenceSync(request, env);
+    }
+    if (url.pathname.match(/^\/api\/admin\/data-sync\/?$/)) {
+      if (request.method === "GET") return getDataSyncStatus(request, env);
       return json({ error: "not_found" }, 404);
     }
     const locationPublishBundle = url.pathname.match(/^\/api\/admin\/property-editor\/locations\/([^/]+)\/publish\/?$/);
