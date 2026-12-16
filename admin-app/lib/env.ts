@@ -14,7 +14,7 @@ export interface AdminRuntimeConfig {
 }
 
 const DEFAULT_TIMEOUT_MS = 8_000;
-export const BOOKING_API_ORIGIN = "https://book-urbancowboy.revrebel.workers.dev";
+export const BOOKING_API_ORIGIN = "https://book.urbancowboy.revrebel.io";
 const TRUSTED_API_ORIGINS = new Set([BOOKING_API_ORIGIN, "http://localhost:8787"]);
 
 export function getAdminRuntimeConfig(): AdminRuntimeConfig {

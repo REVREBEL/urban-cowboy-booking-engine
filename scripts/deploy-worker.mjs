@@ -68,6 +68,12 @@ function fail(message) {
   console.error("Deploy configuration error: " + message);
   process.exit(1);
 }
+function requireStagingEnvFile() {
+  if (sourcePath !== join(root, ".env.staging")) {
+    fail("Staging deployment requires a separate .env.staging file; production .env cannot be used to render, check or deploy staging");
+  }
+}
+if (envFlag === "staging") requireStagingEnvFile();
 if (!existsSync(sourcePath)) fail("Shared environment file missing: " + sourcePath);
 if (!existsSync(configTemplate)) fail("Missing Wrangler config: " + configTemplate);
 const envText = readFileSync(sourcePath, "utf8");
@@ -155,16 +161,16 @@ if (workerName === "book-staging-urbancowboy") {
       guardScope.includes('pattern = "book-catskills.urbancowboy.revrebel.io"')) {
     fail("Staging Worker must use only book-staging.urbancowboy.revrebel.io");
   }
-  if (/crons\s*=\s*\[\s*"/.test(guardScope)) {
-    fail("Staging Worker must not inherit production scheduled triggers");
+  const triggersHeader = envSection ? "env\\.staging\\.triggers" : "triggers";
+  const emptyStagingCrons = new RegExp("^\\s*\\[" + triggersHeader + "\\]\\s*(?:#[^\\n]*)?\\n[ \\t]*crons[ \\t]*=[ \\t]*\\[[ \\t]*\\][ \\t]*(?:#[^\\n]*)?$", "m");
+  if (!emptyStagingCrons.test(guardScope) || /crons\s*=\s*\[\s*"/.test(guardScope)) {
+    fail("Staging Worker must explicitly disable production scheduled triggers with crons = []");
   }
   if (!guardScope.includes('id = "c94ac8389aa84282991859c8935e0df8"') ||
       guardScope.includes('id = "3bfe21477c2640289fb9af878b965706"')) {
     fail("Staging Worker must use its dedicated calendar cache namespace");
   }
-  if (!renderOnly && !dryRun && sourcePath !== join(root, ".env.staging")) {
-    fail("Staging deployment requires a separate .env.staging file; production .env cannot be deployed to staging");
-  }
+  requireStagingEnvFile();
 }
 const substituted = [];
 template = template.replace(

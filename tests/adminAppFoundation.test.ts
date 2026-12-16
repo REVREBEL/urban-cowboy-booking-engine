@@ -54,6 +54,7 @@ test("admin runtime config fails closed on malformed environment", () => {
     });
   });
 
+  assert.equal(BOOKING_API_ORIGIN, "https://book.urbancowboy.revrebel.io");
   withEnv("API_BASE_URL", `${BOOKING_API_ORIGIN}///`, () => {
     assert.equal(getAdminRuntimeConfig().apiBaseUrl, BOOKING_API_ORIGIN);
   });
@@ -69,6 +70,8 @@ test("admin runtime config fails closed on malformed environment", () => {
     `${BOOKING_API_ORIGIN}/#fragment`,
     "ftp://api.example.com",
     "https://unrelated.example",
+    "https://book-urbancowboy.revrebel.workers.dev",
+    "https://be-admin.urbancowboy.revrebel.io",
   ]) {
     assert.throws(
       () => withEnv("API_BASE_URL", invalid, () => getAdminRuntimeConfig()),

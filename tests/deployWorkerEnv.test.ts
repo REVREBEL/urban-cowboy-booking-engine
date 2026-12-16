@@ -193,9 +193,13 @@ test("staging renderer binds the dedicated Worker, D1 database and KV cache with
     writeFileSync(join(root, "package.json"), '{"type":"module"}\n');
     writeFileSync(join(root, ".env"), baselineEnvLines.join("\n") + "\n", { mode: 0o600 });
 
+    writeFileSync(join(root, ".env.staging"), baselineEnvLines.map((line) =>
+      line.startsWith("MEWS_HOTEL_ID=") ? "MEWS_HOTEL_ID=staging-hotel-id" : line,
+    ).join("\n") + "\n", { mode: 0o600 });
+
     const result = spawnSync(process.execPath, [
       join(root, "scripts", "deploy-worker.mjs"),
-      "--env", "staging",
+      "--env", "staging", "--env-file", ".env.staging",
       "--render-only",
     ], { cwd: root, encoding: "utf8", env: { PATH: process.env.PATH } });
     assert.equal(result.status, 0, result.stderr);
@@ -208,6 +212,9 @@ test("staging renderer binds the dedicated Worker, D1 database and KV cache with
     assert.match(staging, /^\s*database_id = "201fa7ba-a04e-414d-95f6-67a18a1e599e"$/m);
     assert.match(staging, /^\s*id = "c94ac8389aa84282991859c8935e0df8"$/m);
     assert.doesNotMatch(staging, /book\.urbancowboy\.revrebel\.io|book-catskills\.urbancowboy\.revrebel\.io/);
+    assert.match(staging, /^\s*\[env\.staging\.triggers\]\s*\n\s*crons = \[\]$/m);
+    assert.match(staging, /^\s*MEWS_HOTEL_ID = "staging-hotel-id"$/m);
+    assert.doesNotMatch(staging, /test-hotel-id/);
     assert.doesNotMatch(staging, /crons\s*=\s*\[\s*"/);
     assert.doesNotMatch(staging, /0d09ca5a-74fe-4e83-a058-b8aa5fb21562|3bfe21477c2640289fb9af878b965706/);
     assert.doesNotMatch(rendered, /__ENV_|private-/);
@@ -216,22 +223,60 @@ test("staging renderer binds the dedicated Worker, D1 database and KV cache with
   }
 });
 
-test("staging deployment refuses to reuse the production environment file", () => {
+test("all staging commands refuse production or missing staging files", () => {
   const root = mkdtempSync(join(tmpdir(), "urban-cowboy-staging-env-guard-"));
   try {
     mkdirSync(join(root, "scripts"));
     cpSync(join(repo, "wrangler.toml"), join(root, "wrangler.toml"));
     cpSync(join(repo, "scripts", "deploy-worker.mjs"), join(root, "scripts", "deploy-worker.mjs"));
-    writeFileSync(join(root, "package.json"), '{"type":"module"}\n');
     writeFileSync(join(root, ".env"), baselineEnvLines.join("\n") + "\n", { mode: 0o600 });
-
-    const result = spawnSync(process.execPath, [
-      join(root, "scripts", "deploy-worker.mjs"),
-      "--env", "staging",
-    ], { cwd: root, encoding: "utf8", env: { PATH: process.env.PATH } });
-    assert.notEqual(result.status, 0);
-    assert.match(result.stderr, /Staging deployment requires a separate \.env\.staging file/);
+    for (const mode of [[], ["--render-only"], ["--dry-run"]]) {
+      for (const file of [[], ["--env-file", ".env"]]) {
+        const result = spawnSync(process.execPath, [
+          join(root, "scripts", "deploy-worker.mjs"), "--env", "staging", ...file, ...mode,
+        ], { cwd: root, encoding: "utf8", env: { PATH: process.env.PATH } });
+        assert.equal(result.status, 1, result.stderr);
+        assert.match(result.stderr, /Staging deployment requires a separate \.env\.staging file/);
+      }
+      const result = spawnSync(process.execPath, [
+        join(root, "scripts", "deploy-worker.mjs"), "--env", "staging", "--env-file", ".env.staging", ...mode,
+      ], { cwd: root, encoding: "utf8", env: { PATH: process.env.PATH } });
+      assert.notEqual(result.status, 0, result.stderr);
+      // Node 24 may reject a missing --env-file itself before the script runs.
+      assert.match(result.stderr, /Shared environment file missing:.*\.env\.staging|\.env\.staging: not found/);
+    }
+    assert.throws(() => readFileSync(join(root, ".wrangler.generated.toml")), /ENOENT/);
   } finally {
     rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("staging renderer refuses missing or nonempty scheduled-trigger override", () => {
+  const root = mkdtempSync(join(tmpdir(), "urban-cowboy-staging-cron-guard-"));
+  try {
+    mkdirSync(join(root, "scripts"));
+    cpSync(join(repo, "scripts", "deploy-worker.mjs"), join(root, "scripts", "deploy-worker.mjs"));
+    writeFileSync(join(root, ".env.staging"), baselineEnvLines.join("\n") + "\n", { mode: 0o600 });
+    const original = readFileSync(join(repo, "wrangler.toml"), "utf8");
+    const override = /^\s*\[env\.staging\.triggers\]\s*\n\s*crons = \[\]/m;
+    assert.match(original, override);
+    for (const replacement of ["", '\n  [env.staging.triggers]\n  crons = ["*/15 * * * *"]']) {
+      writeFileSync(join(root, "wrangler.toml"), original.replace(override, replacement));
+      const result = spawnSync(process.execPath, [
+        join(root, "scripts", "deploy-worker.mjs"), "--env", "staging",
+        "--env-file", ".env.staging", "--render-only",
+      ], { cwd: root, encoding: "utf8", env: { PATH: process.env.PATH } });
+      assert.equal(result.status, 1, result.stderr);
+      assert.match(result.stderr, /must explicitly disable production scheduled triggers/);
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("all staging package scripts select the staging environment file", () => {
+  const { scripts } = JSON.parse(readFileSync(join(repo, "package.json"), "utf8"));
+  for (const name of ["deploy:staging", "deploy:staging:check", "deploy:staging:render"]) {
+    assert.match(scripts[name], /--env staging --env-file \.env\.staging(?: |$)/);
   }
 });

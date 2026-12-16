@@ -1,6 +1,6 @@
 # Urban Cowboy Worker deployment
 
-The shared project `.env` at the repository root is the **single source of values** for Worker runtime configuration. The committed `wrangler.toml` is a template, **not a production deployment config**. Do not run `wrangler deploy` directly.
+The shared project `.env` at the repository root is the source of production Worker runtime values; staging requires its own `.env.staging`. The committed `wrangler.toml` is a template, **not a production deployment config**. Do not run `wrangler deploy` directly.
 
 ## Workflow
 
@@ -20,6 +20,8 @@ pnpm run deploy         # builds, uploads permitted secrets and deploys
 5. Loads **only** `WEBFLOW_CMS_API_TOKEN` (when present) and `ADMIN_TOKEN` from the same `.env` into a temporary 0600 `--secrets-file`. That file is deleted when the command exits. It never sends `CLOUDFLARE_API_TOKEN` or other project-wide secrets to Worker bindings.
 
 Cloudflare authentication is provided via `CLOUDFLARE_API_TOKEN` (from the process environment when defined, otherwise from `.env`), and `CLOUDFLARE_ACCOUNT_ID`. Neither is a runtime binding. `CLOUDFLARE_ZONE_ID` is not required as an application runtime binding; configure routes/domains separately when appropriate.
+
+For staging, use `pnpm run deploy:staging:render`, `pnpm run deploy:staging:check`, and `pnpm run deploy:staging`. All three require the dedicated `.env.staging` file and the explicit empty staging cron override. They select the named staging environment, not production.
 
 ## Runtime values
 
@@ -75,8 +77,8 @@ pnpm run deploy:d1
 The Admin Portal deploys as a separate Worker through the guarded root wrapper:
 
 ```bash
-pnpm run admin:deploy:check
-pnpm run admin:deploy
+pnpm run deploy:admin:check
+pnpm run deploy:admin
 ```
 
 The check reads the shared `.env`, validates the REVREBEL account and exits without a build,
@@ -87,7 +89,7 @@ deployment and is never an admin Worker binding.
 
 Dashboard browsers call the admin origin. The admin Worker verifies the Access session and
 forwards allowed API requests to `API_BASE_URL` with the verified assertion. The deployment
-wrapper pins the production booking Worker origin and the current admin Access AUD. The booking
+wrapper pins `https://book.urbancowboy.revrebel.io` as the production booking Worker API origin and the current admin Access AUD. The booking
 Worker must use the same AUD and remain outside a different Access application. Do not configure
 the admin API base as the admin Worker origin itself. The admin Worker enables
 `global_fetch_strictly_public` so this server-side fetch can reach the public booking Worker on
