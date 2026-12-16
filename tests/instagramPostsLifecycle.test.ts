@@ -37,9 +37,11 @@ function makeDb() {
   db.exec(`
     INSERT INTO locations (id, tenant_id, slug, name) VALUES
       ('loc-catskills', '${TENANT_A}', 'catskills', 'The Catskills'),
-      ('loc-nashville', '${TENANT_A}', 'nashville', 'Nashville');
+      ('loc-nashville', '${TENANT_A}', 'nashville', 'Nashville'),
+      ('loc-other-tenant', '${TENANT_B}', 'other', 'Other Property');
     INSERT INTO media_assets (id, tenant_id, location_id, kind, squarespace_url) VALUES
       ('asset-uc', '${TENANT_A}', 'loc-catskills', 'image', 'https://images.example.com/uc.jpg'),
+      ('asset-nashville', '${TENANT_A}', 'loc-nashville', 'image', 'https://images.example.com/nashville.jpg'),
       ('asset-other', '${TENANT_B}', NULL, 'image', 'https://images.example.com/other.jpg');
   `);
   return db;
@@ -122,10 +124,10 @@ test("COW-160 create, scoped duplicates, media identity and sanitization", async
   );
   assert.equal(created.status, 201);
   const createdBody = await created.json() as any;
-  assert.equal(createdBody.status, "draft");
-  assert.equal(createdBody.slug, "instagram-01");
-  assert.ok(!createdBody.captionRichText.includes("script"));
-  assert.ok(!createdBody.captionRichText.includes("onclick"));
+  assert.equal(createdBody.post.status, "draft");
+  assert.equal(createdBody.post.slug, "instagram-01");
+  assert.ok(!createdBody.post.captionRichText.includes("script"));
+  assert.ok(!createdBody.post.captionRichText.includes("onclick"));
 
   const withAsset = await saveAdminInstagramPost(
     jsonRequest("/api/admin/instagram-posts/post-1", {
@@ -134,7 +136,7 @@ test("COW-160 create, scoped duplicates, media identity and sanitization", async
     env, "post-1", auth(portfolioAdmin),
   );
   assert.equal(withAsset.status, 200);
-  assert.equal((await withAsset.json() as any).imageAssetId, "asset-uc");
+  assert.equal((await withAsset.json() as any).post.imageAssetId, "asset-uc");
 
   const clearedAsset = await saveAdminInstagramPost(
     jsonRequest("/api/admin/instagram-posts/post-1", {
@@ -143,7 +145,7 @@ test("COW-160 create, scoped duplicates, media identity and sanitization", async
     env, "post-1", auth(portfolioAdmin),
   );
   assert.equal(clearedAsset.status, 200);
-  assert.equal((await clearedAsset.json() as any).imageAssetId, null);
+  assert.equal((await clearedAsset.json() as any).post.imageAssetId, null);
 
   const dupSlug = await saveAdminInstagramPost(
     jsonRequest("/api/admin/instagram-posts", {
@@ -227,8 +229,8 @@ test("COW-160 publication lifecycle and guest output are published-only and sani
   );
   assert.equal(published.status, 200);
   const publishedBody = await published.json() as any;
-  assert.equal(publishedBody.status, "published");
-  assert.ok(publishedBody.published_at && !Number.isNaN(Date.parse(publishedBody.published_at)));
+  assert.equal(publishedBody.post.status, "published");
+  assert.ok(publishedBody.post.publishedAt && !Number.isNaN(Date.parse(publishedBody.post.publishedAt)));
 
   const guestAfter = await listGuestInstagramPosts(
     new Request("https://guest.test/api/content/instagram-posts?location=loc-catskills"),
@@ -269,7 +271,8 @@ test("COW-160 publication lifecycle and guest output are published-only and sani
     auth(portfolioAdmin),
   );
   assert.equal(get.status, 200);
-  assert.equal((await get.json() as any).post.status, "draft");
+  const getBody = await get.json() as any;
+  assert.equal(getBody.post.status, "draft");
 
   const removed = await deleteAdminInstagramPost(
     jsonRequest("/api/admin/instagram-posts/post-1", {}, "DELETE"),
@@ -278,4 +281,68 @@ test("COW-160 publication lifecycle and guest output are published-only and sani
     auth(portfolioAdmin),
   );
   assert.equal(removed.status, 200);
+});
+
+
+test("COW-160 review: composite FKs and publication invariant are enforced in SQLite", () => {
+  const db = makeDb();
+  const base = postBody();
+  const insert = (status: string, publishedAt: string | null, id: string) =>
+    db.prepare(`INSERT INTO instagram_posts
+      (id, tenant_id, location_id, name, slug, media_type, instagram_url, shortcode,
+       instagram_username, sort_order, status, published_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+      id, TENANT_A, "loc-catskills", base.name, `db-${id}`, base.mediaType,
+      base.instagramUrl, `DB${id}`, base.instagramUsername, 0, status, publishedAt,
+    );
+
+  // Published without published_at, and draft/archived with a timestamp, must both fail.
+  assert.throws(() => insert("published", null, "bad-published"), /CHECK constraint failed/);
+  assert.throws(() => insert("draft", "2026-01-01 00:00:00", "bad-draft"), /CHECK constraint failed/);
+  assert.throws(() => insert("archived", "2026-01-01 00:00:00", "bad-archived"), /CHECK constraint failed/);
+
+  // Tenant-scoped composite FKs reject a location or asset from another tenant.
+  assert.throws(
+    () => db.prepare(`INSERT INTO instagram_posts
+      (id, tenant_id, location_id, name, slug, media_type, instagram_url, shortcode, instagram_username, sort_order, status)
+      VALUES ('bad-location', ?, ?, 'x', 'bad-location', 'post', ?, 'BadLocation', 'uc', 0, 'draft')`)
+      .run(TENANT_A, "loc-other-tenant", base.instagramUrl),
+    /FOREIGN KEY constraint failed/,
+  );
+  assert.throws(
+    () => db.prepare(`INSERT INTO instagram_posts
+      (id, tenant_id, location_id, name, slug, media_type, instagram_url, shortcode, instagram_username, sort_order, status, image_asset_id)
+      VALUES ('bad-asset', ?, ?, 'x', 'bad-asset', 'post', ?, 'BadAsset', 'uc', 0, 'draft', ?)`)
+      .run(TENANT_A, "loc-catskills", base.instagramUrl, "asset-other"),
+    /FOREIGN KEY constraint failed/,
+  );
+});
+
+test("COW-160 review: cross-property media, cross-tenant scope and guest property scoping", async () => {
+  const db = makeDb();
+  const env: any = { DB: makeD1Adapter(db), TENANT_ID: TENANT_A };
+
+  const crossProperty = await saveAdminInstagramPost(
+    jsonRequest("/api/admin/instagram-posts", {
+      ...postBody(), locationId: "loc-catskills", imageAssetId: "asset-nashville",
+    }),
+    env, undefined, auth(portfolioAdmin),
+  );
+  assert.equal(crossProperty.status, 400);
+  assert.equal((await crossProperty.json() as any).error, "image_asset_cross_property");
+
+  const crossTenantLocation = await saveAdminInstagramPost(
+    jsonRequest("/api/admin/instagram-posts", {
+      ...postBody(), id: "post-cross-tenant", locationId: "loc-other-tenant",
+    }),
+    env, undefined, auth(portfolioAdmin),
+  );
+  assert.equal(crossTenantLocation.status, 403);
+
+  const guestNoScope = await listGuestInstagramPosts(
+    new Request("https://guest.test/api/content/instagram-posts"),
+    env,
+  );
+  assert.equal(guestNoScope.status, 400);
+  assert.equal((await guestNoScope.json() as any).error, "location_required");
 });

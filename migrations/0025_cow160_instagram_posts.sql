@@ -27,8 +27,8 @@ CREATE TABLE IF NOT EXISTS instagram_posts (
   UNIQUE(tenant_id, id),
   UNIQUE(tenant_id, location_id, slug),
   UNIQUE(tenant_id, location_id, shortcode),
-  FOREIGN KEY(location_id) REFERENCES locations(id),
-  FOREIGN KEY(image_asset_id) REFERENCES media_assets(id),
+  FOREIGN KEY(tenant_id, location_id) REFERENCES locations(tenant_id, id),
+  FOREIGN KEY(tenant_id, image_asset_id) REFERENCES media_assets(tenant_id, id),
   CHECK(published_at IS NULL OR julianday(published_at) IS NOT NULL),
   -- Bi-directional published_at <-> status invariant:
   -- 1. If published, must have a valid published_at timestamp
