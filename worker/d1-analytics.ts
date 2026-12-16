@@ -25,18 +25,44 @@ import { authorizePortfolioFilteredRequest, requestedProperty } from "./auth.ts"
 
 type Ctx = { request: Request; env: Env };
 
-/** Normalize D1 datetime to ISO-like string for consistent comparisons. */
-function normalizeDateTime(input: string): string {
-  // Accept both "YYYY-MM-DD HH:MM:SS" and "YYYY-MM-DDTHH:MM:SSZ"
-  return input.replace(" ", "T") + (input.includes("T") ? "" : "Z");
-}
-
-/** Build an exclusive upper bound for created_at comparisons. */
+/** Build an exclusive upper bound for created_at comparisons (space-separated format). */
 function toExclusiveUpperBound(isoDay: string): string {
-  // isoDay is "YYYY-MM-DD"; return next day start
+  // isoDay is "YYYY-MM-DD"; return next day start in space-separated format
   const d = new Date(`${isoDay}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + 1);
-  return d.toISOString();
+  return d.toISOString().replace("T", " ").replace("Z", "");
+}
+
+/** Build daily derived metrics from daily aggregates. */
+function computeDailyDerived(
+  dailyAgg: Record<string, Record<string, number>>,
+  dailyAggByCurr: Record<string, Record<string, Record<string, number>>>,
+  currency: string,
+): Record<string, Record<string, number | null>> {
+  // Returns: day -> { metric: value }
+  const result: Record<string, Record<string, number | null>> = {};
+  for (const day of Object.keys(dailyAgg)) {
+    const dayFree = dailyAggByCurr[day][""] || {};
+    const dayCurr = dailyAggByCurr[day][currency] || {};
+    result[day] = {};
+    for (const metric of ANALYTICS_METRIC_IDS) {
+      const def = ANALYTICS_METRIC_BY_ID[metric];
+      if (!def.currencyBearing) {
+        result[day][metric] = dailyAgg[day][metric] ?? null;
+      } else if (metric === "adr") {
+        const rev = dayCurr["revenue"] ?? 0;
+        const rn = dayFree["room_nights"] ?? 0;
+        result[day][metric] = rn > 0 ? rev / rn : null;
+      } else if (metric === "conversion_rate") {
+        const bk = dayFree["bookings"] ?? 0;
+        const lk = dayFree["lookups"] ?? 0;
+        result[day][metric] = lk > 0 ? bk / lk : null;
+      } else {
+        result[day][metric] = dayCurr[metric] ?? null;
+      }
+    }
+  }
+  return result;
 }
 
 export async function analyticsSummary(ctx: Ctx): Promise<Response> {
@@ -142,7 +168,7 @@ export async function analyticsSummary(ctx: Ctx): Promise<Response> {
   );
 
   // 8. Query analytics_events for funnel:
-  // tenant_id, created_at within [eventsCutoff T00:00:00Z, to T23:59:59.999Z) (exclusive upper bound),
+  // tenant_id, created_at within [eventsCutoff 00:00:00, toExclusiveUpperBound(to)) (exclusive upper bound),
   // optional location_id, location ownership enforced, event_type IN ANALYTICS_FUNNEL_EVENT_TYPES,
   // GROUP BY event_type, COUNT(DISTINCT session_id).
   // Also enforce ANALYTICS_RETENTION_DAYS cutoff (eventsCutoff).
@@ -156,7 +182,7 @@ export async function analyticsSummary(ctx: Ctx): Promise<Response> {
   const eventBinds: unknown[] = [
     principal.tenantId,
     `${eventsCutoff} 00:00:00`,
-    toExclusiveUpperBound(to).replace("T", " ").replace("Z", ""),
+    toExclusiveUpperBound(to),
   ];
 
   // Restore baseline location-ownership predicate for events.
@@ -188,8 +214,6 @@ export async function analyticsSummary(ctx: Ctx): Promise<Response> {
   // Build a map of event_type -> sessions from query results.
   const eventMap: Record<string, number> = {};
   for (const row of eventResult.results ?? []) {
-    // row.event_type is a whitelisted AnalyticsFunnelEventType; cast for index.
-    // row.sessions is unknown from sqlite row-level types; cast to number.
     eventMap[row.event_type as AnalyticsFunnelEventType] = Number(row.sessions);
   }
 
@@ -209,7 +233,6 @@ export async function analyticsSummary(ctx: Ctx): Promise<Response> {
   );
 
   // 9. Aggregate daily values by metric for series and metrics computation.
-  // Key: day string, Value: Record of metric -> summed value.
   // Separate aggregation for currency-free and currency-bearing metrics.
   const dailyAggregates: Record<string, Record<string, number>> = {};
   const dailyAggregatesByCurrency: Record<string, Record<string, Record<string, number>>> = {};
@@ -241,10 +264,13 @@ export async function analyticsSummary(ctx: Ctx): Promise<Response> {
     dailyAggregatesByCurrency[day][curr][row.metric] += row.value;
   }
 
+  // Pre-compute daily derived metrics for trend series and headline KPIs.
+  const dailyDerived = computeDailyDerived(dailyAggregates, dailyAggregatesByCurrency, currency);
+
   // 10. Compute ANALYTICS_METRICS from summed values.
   // - counts from currency-free rows (currency '')
   // - revenue from currency-bearing rows matching selected currency
-  // - derived adr = revenue/room_nights (both in selected currency)
+  // - derived adr = revenue/room_nights (revenue in selected currency, room_nights from currency-free bucket)
   // - conversion_rate = bookings/lookups (currency-free)
   // - Null + reason when denominator is 0
   // - Ratios from summed numerators/denominators, not averages
@@ -266,8 +292,7 @@ export async function analyticsSummary(ctx: Ctx): Promise<Response> {
 
       // Currency-bearing metrics
       if (def.id === "adr") {
-        // adr = revenue / room_nights (revenue in selected currency, room_nights is currency-free)
-        // Sum revenue in selected currency across all days, room_nights from currency-free bucket
+        // adr = revenue / room_nights (revenue in selected currency, room_nights from currency-free bucket)
         let revenueSum = 0;
         let roomNightsSum = 0;
         for (const day of Object.keys(dailyAggregatesByCurrency)) {
@@ -321,6 +346,7 @@ export async function analyticsSummary(ctx: Ctx): Promise<Response> {
   );
 
   // 11. Build series for the selected metric over every day in [eventsCutoff,to] with null for missing days.
+  // Use dailyDerived for derived metrics (ADR, conversion_rate).
   const series: AnalyticsSeriesPoint[] = [];
   const totalDays = analyticsDaysBetween(eventsCutoff, to);
   for (let i = 0; i < totalDays; i++) {
@@ -333,7 +359,7 @@ export async function analyticsSummary(ctx: Ctx): Promise<Response> {
     if (!metricDef.currencyBearing) {
       value = dailyAggregates[dayStr]?.[metric] ?? null;
     } else {
-      value = dailyAggregatesByCurrency[dayStr]?.[currency]?.[metric] ?? null;
+      value = dailyDerived[dayStr]?.[metric] ?? null;
     }
 
     series.push({

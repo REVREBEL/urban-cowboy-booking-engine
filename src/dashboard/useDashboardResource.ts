@@ -8,7 +8,7 @@ export interface DashboardResource<T> {
   reload: () => void;
 }
 
-export function useDashboardResource<T>(load: () => Promise<T>): DashboardResource<T> {
+export function useDashboardResource<T>(load: () => Promise<T>, filterKey?: string): DashboardResource<T> {
   const [data, setData] = useState<T | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -36,7 +36,14 @@ export function useDashboardResource<T>(load: () => Promise<T>): DashboardResour
     return () => {
       requestId.current += 1;
     };
-  }, [reload]);
+  }, [reload, filterKey]);
+
+  // Reset data when filterKey changes to avoid showing stale data
+  useEffect(() => {
+    if (filterKey !== undefined) {
+      setData(null);
+    }
+  }, [filterKey]);
 
   return { data, loading, error, reload };
 }

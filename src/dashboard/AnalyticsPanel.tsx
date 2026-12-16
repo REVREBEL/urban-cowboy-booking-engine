@@ -121,6 +121,9 @@ export function AnalyticsPanel({ api }: { api: DashboardApi }) {
   const [currency, setCurrency] = useState<string>(DEFAULT_ANALYTICS_CURRENCY);
   const [metric, setMetric] = useState<AnalyticsMetricId>("revenue");
 
+  // Key changes when filters change, forcing useDashboardResource to reset and fetch fresh data
+  const filterKey = `${currency}|${metric}|${range.from}|${range.to}`;
+
   const load = useCallback(
     () =>
       api.get<AnalyticsSummaryResponse>("/api/analytics/summary", {
@@ -131,7 +134,7 @@ export function AnalyticsPanel({ api }: { api: DashboardApi }) {
       }),
     [api, range.from, range.to, currency, metric],
   );
-  const resource = useDashboardResource(load);
+  const resource = useDashboardResource(load, filterKey);
   const data = resource.data;
 
   const headline = useMemo(
@@ -231,7 +234,7 @@ export function AnalyticsPanel({ api }: { api: DashboardApi }) {
         <EmptyPanel message="No analytics facts have been ingested for this property, period or currency." />
       )}
 
-      {data && (
+      {data && data.filters.currency === currency && data.seriesMetric === metric && (
         <Tabs defaultValue="performance">
           <TabsList aria-label="Analytics views">
             <TabsTrigger value="performance">Performance Insights</TabsTrigger>
