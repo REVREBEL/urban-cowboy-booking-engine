@@ -67,10 +67,11 @@ if (!config.startsWith('account_id = "' + accountId + '"\n') ||
     !config.includes('database_id = "' + D1_TARGET.databaseId + '"')) {
   fail("Rendered Wrangler config does not match approved Cloudflare account/D1 database");
 }
-// This legacy Webflow seed targets offers/add_ons/amenity_editorial. Once
-// canonical consolidation is applied, only use the guarded migration runner.
-// Stop before backing up or importing anything into an incompatible schema.
-const schemaCheck = await client.query("SELECT type FROM sqlite_master WHERE name='rates'");
+// This legacy Webflow seed targets the pre-canonical schema. Refuse to apply
+// it to the canonical schema, but execute its idempotent SQL through D1's SQL
+// endpoint rather than the bulk database-import endpoint (which requires an
+// empty database and cannot safely update an existing deployment).
+const schemaCheck = await client.query("SELECT type FROM sqlite_schema WHERE name='rates'");
 if (schemaCheck.some(row => row.type === "table")) {
   fail("Canonical rates table detected; legacy deploy:d1 seed is incompatible. Use d1:migrate:remote and the canonical CMS ingestion workflow.");
 }
@@ -97,7 +98,7 @@ if (!existsSync(backup) || statSync(backup).size < 1000) {
 console.log("Backup saved locally at " + backup + " (never commit backup data).");
 
 console.log("Applying reviewed idempotent seed.sql to remote D1...");
-await client.importSql(seedPath);
+await client.executeSql(seed);
 
 // D1 exposes JSON for machine-readable SQL assertions. Never assume successful
 // import alone proves record counts, foreign-key linkage or timezone correctness.

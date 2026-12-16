@@ -25,8 +25,8 @@ export function createD1Client(target, token, { fetchImpl = fetch, sleep = wait 
   }
   async function poll(result, next) {
     for (let attempt = 0; attempt < 900; attempt++) {
-      if (result.status === "complete" && result.success === true) return result;
-      if (result.status !== "active" || result.success !== true || !result.at_bookmark) {
+      if (result.status === "complete") return result;
+      if (result.status !== "active" || typeof result.at_bookmark !== "string" || !result.at_bookmark) {
         throw new Error("D1 operation did not complete successfully");
       }
       await sleep(1000);
@@ -63,6 +63,15 @@ export function createD1Client(target, token, { fetchImpl = fetch, sleep = wait 
       } finally {
         rmSync(part, { force: true });
       }
+    },
+    async executeSql(sql) {
+      if (typeof sql !== "string" || !sql.trim()) throw new Error("D1 SQL input is empty");
+      const result = await request("query", { sql });
+      if (!Array.isArray(result) || result.length === 0 ||
+          result.some(set => set.success !== true)) {
+        throw new Error("D1 SQL execution returned an unsuccessful or invalid result");
+      }
+      return result;
     },
     async importSql(file) {
       const sql = readFileSync(file);

@@ -98,6 +98,8 @@ test("all dispatches every guarded Worker in order and stops on the first failur
 test("the static docs deployment builds at root, checks assets, and only deploys on explicit live invocation", () => {
   fixture("uc-deploy-docs-", (root) => {
     cpSync(join(repo, "scripts/deploy-docs.mjs"), join(root, "scripts/deploy-docs.mjs"));
+    mkdirSync(join(root, "scripts/lib"), { recursive: true });
+    cpSync(join(repo, "scripts/lib/deploy-output-lock.mjs"), join(root, "scripts/lib/deploy-output-lock.mjs"));
     mkdirSync(join(root, "scripts/fumadocs"));
     cpSync(join(repo, "scripts/fumadocs/build-docs.mjs"), join(root, "scripts/fumadocs/build-docs.mjs"));
     const log = join(root, "calls.jsonl");
@@ -112,7 +114,11 @@ fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify({
 }) + "\\n");
 `, { mode: 0o700 });
     const account = "4c154709ffe87621073f9ecfa86a57dd";
-    const env = { PATH: bin + ":" + process.env.PATH, DOCS_BASE_PATH: "/old-pages-path" };
+    const env = {
+      PATH: bin + ":" + process.env.PATH,
+      DOCS_BASE_PATH: "/old-pages-path",
+      UC_CF_DEPLOY_LOCK_PATH: join(root, ".test-deploy-lock"),
+    };
     const run = (args: string[], extra: Record<string, string> = {}) => {
       rmSync(log, { force: true });
       return spawnSync(process.execPath, [join(root, "scripts/deploy-docs.mjs"), ...args],

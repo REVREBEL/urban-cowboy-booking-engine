@@ -8,8 +8,8 @@ import { createD1Client } from "../scripts/lib/d1-rest.mjs";
 import { D1_TARGET, D1_STAGING_TARGET } from "../scripts/lib/d1-target.mjs";
 
 const response = result => Response.json({ success: true, result });
-const completed = { status: "complete", success: true };
-const active = { status: "active", success: true, at_bookmark: "bookmark" };
+const completed = { status: "complete" };
+const active = { status: "active", at_bookmark: "bookmark" };
 
 test("D1 client pins the approved database UUID and refuses other targets", async () => {
   assert.throws(() => createD1Client({ ...D1_TARGET, databaseId: "other" }, "token"), /approved/);
@@ -33,7 +33,11 @@ test("D1 export polls to completion and writes a private backup without forwardi
   const calls = [];
   const client = createD1Client(D1_TARGET, "token", { sleep: async () => {}, fetchImpl: async (url, init) => {
     calls.push([String(url), init]);
-    if (calls.length === 1) return response(active);
+    if (calls.length === 1) {
+      assert.match(String(url), /\/d1\/database\/[^/]+\/export$/);
+      assert.deepEqual(JSON.parse(init.body), { output_format: "polling" });
+      return response(active);
+    }
     if (calls.length === 2) return response({ ...completed, result: { signed_url: "https://example.test/export" } });
     assert.equal(init.headers, undefined);
     return new Response(sql);
@@ -44,6 +48,19 @@ test("D1 export polls to completion and writes a private backup without forwardi
     assert.equal(statSync(destination).mode & 0o777, 0o600);
     assert.deepEqual(JSON.parse(calls[1][1].body), { output_format: "polling", current_bookmark: "bookmark" });
   } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("D1 seed SQL executes through the query endpoint as a multi-statement batch", async () => {
+  let observed;
+  const client = createD1Client(D1_TARGET, "token", { fetchImpl: async (url, init) => {
+    observed = [String(url), JSON.parse(init.body), init.headers.Authorization];
+    return response([{ success: true, results: [] }, { success: true, results: [] }]);
+  }});
+  const sql = "INSERT INTO locations(id) VALUES ('a');\nINSERT INTO locations(id) VALUES ('b');";
+  await client.executeSql(sql);
+  assert.match(observed[0], /\/d1\/database\/[^/]+\/query$/);
+  assert.deepEqual(observed[1], { sql });
+  assert.equal(observed[2], "Bearer token");
 });
 
 test("D1 import refuses a failed checksum before initiating ingestion", async () => {

@@ -235,6 +235,7 @@ test("all staging commands refuse production or missing staging files", () => {
     mkdirSync(join(root, "scripts"));
     cpSync(join(repo, "wrangler.toml"), join(root, "wrangler.toml"));
     cpSync(join(repo, "scripts", "deploy-worker.mjs"), join(root, "scripts", "deploy-worker.mjs"));
+    cpSync(join(repo, "scripts", "lib", "deploy-output-lock.mjs"), join(root, "scripts", "lib", "deploy-output-lock.mjs"));
     writeFileSync(join(root, ".env"), baselineEnvLines.join("\n") + "\n", { mode: 0o600 });
     for (const mode of [[], ["--render-only"], ["--dry-run"]]) {
       for (const file of [[], ["--env-file", ".env"]]) {
@@ -359,18 +360,23 @@ test("renderer fails closed on noncanonical unresolved placeholder syntax", () =
 test("CF deploy and dry-run explicitly select the validated mode", () => {
   const root = realpathSync(mkdtempSync(join(tmpdir(), "urban-cowboy-deploy-env-")));
   try {
-    mkdirSync(join(root, "scripts"));
+    mkdirSync(join(root, "scripts", "lib"), { recursive: true });
     mkdirSync(join(root, "node_modules", ".bin"), { recursive: true });
     mkdirSync(join(root, "bin"));
     cpSync(join(repo, "wrangler.toml"), join(root, "wrangler.toml"));
     cpSync(join(repo, "scripts", "deploy-worker.mjs"), join(root, "scripts", "deploy-worker.mjs"));
+    cpSync(join(repo, "scripts", "lib", "deploy-output-lock.mjs"), join(root, "scripts", "lib", "deploy-output-lock.mjs"));
     writeFileSync(join(root, ".env"), baselineEnvLines.join("\n") + "\n", { mode: 0o600 });
     writeFileSync(join(root, ".env.staging"), baselineEnvLines.join("\n") + "\n", { mode: 0o600 });
     // Stub both commands: exercise the real deploy handler without network or writes to Cloudflare.
     writeFileSync(join(root, "bin", "pnpm"), `#!/usr/bin/env node
 const fs = require("node:fs");
+const args = process.argv.slice(2);
 const mode = process.env.UC_CF_BOOKING_MODE;
 const staging = mode === "staging";
+if (JSON.stringify(args.slice(0, 4)) !== JSON.stringify(["exec", "vite", "build", "--mode"]) || args[4] !== mode) {
+  throw new Error("deploy handler must invoke vite build --mode " + mode);
+}
 const output = ".cloudflare/output/v1";
 fs.mkdirSync(output + "/workers/default", { recursive: true });
 fs.writeFileSync(output + "/config.json", JSON.stringify({

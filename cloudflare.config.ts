@@ -48,7 +48,7 @@ export default defineConfig(({ mode }) => {
         compatibilityDate: "2025-05-01",
         workersDev: false,
         domains: ["be-docs.urbancowboy.revrebel.io"],
-        triggers: [triggers.fetch({ pattern: "be-docs.urbancowboy.com/*", zone: "revrebel.io" })],
+        triggers: [triggers.fetch({ pattern: "be-docs.urbancowboy.com/*", zone: "urbancowboy.com" })],
         assets: { htmlHandling: "auto-trailing-slash", notFoundHandling: "404-page" },
       },
     };
@@ -62,7 +62,7 @@ export default defineConfig(({ mode }) => {
   if (!local && process.env.UC_CF_BOOKING_MODE !== mode) {
     throw new Error("Use the guarded pnpm deploy command for the selected mode");
   }
-  const selected = JSON.parse(local ? "{}" : process.env.UC_CF_BOOKING_VARS || "{}") as Record<string, string>;
+  const selected = JSON.parse(process.env.UC_CF_BOOKING_VARS || "{}") as Record<string, string>;
   const text = Object.fromEntries(keys.flatMap(key => {
     const value = selected[key];
     return value ? [[key, bindings.text(value)]] : [];
@@ -80,7 +80,7 @@ export default defineConfig(({ mode }) => {
       workersDev: false,
       domains: local ? [] : domains,
       triggers: local ? [] : [
-        ...routes.map(pattern => triggers.fetch({ pattern, zone: "revrebel.io" })),
+        ...routes.map(pattern => triggers.fetch({ pattern, zone: "urbancowboy.com" })),
         ...(staging ? [] : [triggers.scheduled({ schedule: "*/15 * * * *" })]),
       ],
       assets: { notFoundHandling: "single-page-application" },
@@ -92,7 +92,7 @@ export default defineConfig(({ mode }) => {
       unsafe: { metadata: { observability: { logs: { enabled: true, head_sampling_rate: 1, invocation_logs: true, persist: true }, traces: { enabled: true, head_sampling_rate: 1, persist: true }, issue_detection: { enabled: true } } } },
       env: {
         ...text,
-        LOCAL_DEV_PREVIEW: bindings.text("0"),
+        LOCAL_DEV_PREVIEW: bindings.text(local ? (process.env.UC_CF_LOCAL_DEV_PREVIEW === "1" ? "1" : "0") : "0"),
         ADMIN_TOKEN: bindings.secret(),
         ...(process.env.UC_CF_HAS_WEBFLOW_SECRET === "1" ? { WEBFLOW_CMS_API_TOKEN: bindings.secret() } : {}),
         DB: bindings.d1({ name: target.dbName, id: target.databaseId }),

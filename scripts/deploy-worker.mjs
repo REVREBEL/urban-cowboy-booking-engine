@@ -9,12 +9,13 @@
  *
  * The committed wrangler.toml is a template. Never deploy it directly.
  */
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 import { parseEnv } from "node:util";
+
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const argv = process.argv.slice(2);
@@ -243,13 +244,8 @@ function run(command, commandArgs) {
 
 // The prebuilt output directory is shared by the two booking modes. Do not
 // allow a competing build to replace the artifact between build and deploy.
-const lock = join(root, ".cf-deploy-output.lock");
-try { mkdirSync(lock, { mode: 0o700 }); }
-catch (error) {
-  if (error.code === "EEXIST") fail("Cloudflare deployment already running; inspect the output lock");
-  throw error;
-}
-const releaseLock = () => rmSync(lock, { recursive: true, force: true });
+const { acquireDeployOutputLock } = await import("./lib/deploy-output-lock.mjs");
+const releaseLock = acquireDeployOutputLock();
 process.once("exit", releaseLock);
 try {
   run("pnpm", ["exec", "vite", "build", "--mode", mode]);

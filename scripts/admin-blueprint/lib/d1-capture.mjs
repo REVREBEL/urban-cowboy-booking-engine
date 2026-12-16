@@ -211,6 +211,34 @@ export function publishReportSet(dir, family, filesOrFactory, stamp) {
   }
 }
 
+/** Async variant keeps remote capture inside the same publication lock. */
+export async function publishReportSetAsync(dir, family, filesOrFactory, stamp) {
+  const familyDir = join(dir, "reports", family);
+  const lockPath = join(familyDir, ".publish.lock");
+  mkdirSync(familyDir, { recursive: true });
+  acquireLock(lockPath);
+  let next;
+  try {
+    const files = typeof filesOrFactory === "function" ? await filesOrFactory() : filesOrFactory;
+    const publicationStamp = stamp || new Date().toISOString().replace(/[:.]/g, "-") + "-" + process.pid;
+    const target = join(familyDir, publicationStamp);
+    next = join(familyDir, "." + publicationStamp + "." + process.pid + ".tmp");
+    rmSync(next, { recursive: true, force: true });
+    mkdirSync(next, { recursive: true });
+    for (const [name, body] of Object.entries(files)) {
+      const file = join(next, name);
+      mkdirSync(dirname(file), { recursive: true });
+      writeFileSync(file, body);
+    }
+    renameSync(next, target);
+    linkPointer(familyDir, publicationStamp);
+    return target;
+  } finally {
+    if (next) rmSync(next, { recursive: true, force: true });
+    releaseLock(lockPath);
+  }
+}
+
 function linkPointer(reportsDir, stamp) {
   const pointer = join(reportsDir, "current");
   const temp = `${pointer}.${process.pid}.tmp`;

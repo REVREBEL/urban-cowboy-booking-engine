@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 import { test } from "node:test";
 import { createHash } from "node:crypto";
-import { allocateD1Backup, d1ExecutionSql, writeD1ExecutionConfig } from "../scripts/lib/d1-migration-compat.mjs";
+import { allocateD1Backup, d1ExecutionSql, writeD1ExecutionMigrations } from "../scripts/lib/d1-migration-compat.mjs";
 import { D1_TARGET, D1_STAGING_TARGET } from "../scripts/lib/d1-target.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
@@ -317,17 +317,15 @@ test("0013 D1 execution preserves immutable history and seeded results", async (
   assert.deepEqual(snapshots[2], snapshots[3]);
 });
 
-test("Wrangler execution config isolates approved targets and retains migration filenames", () => {
+test("CF execution migration directory preserves compatible SQL and immutable filenames", () => {
   const dir = mkdtempSync(join(tmpdir(), "d1-compat-test-"));
   const migrations = committed.migrations.map(m => ({ ...m, sql: readFileSync(join(root, "migrations", m.file), "utf8") }));
   try {
     for (const target of [D1_TARGET, D1_STAGING_TARGET]) {
       const targetDir = join(dir, target.dbName);
       mkdirSync(targetDir);
-      const configPath = writeD1ExecutionConfig(targetDir, migrations, target);
-      const config = JSON.parse(readFileSync(configPath, "utf8"));
-      assert.equal(config.account_id, target.accountId);
-      assert.deepEqual(config.d1_databases, [{ binding: "DB", database_name: target.dbName, database_id: target.databaseId, migrations_dir: "migrations" }]);
+      const migrationDir = writeD1ExecutionMigrations(targetDir, migrations);
+      assert.equal(migrationDir, join(targetDir, "migrations"));
       for (const m of migrations) {
         assert.equal(readFileSync(join(targetDir, "migrations", m.file), "utf8"), d1ExecutionSql(m));
         assert.equal(readFileSync(join(root, "migrations", m.file), "utf8"), m.sql);

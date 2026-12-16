@@ -11,7 +11,7 @@ import {
   buildSchemaSnapshotSql,
   captureReadOnly,
   parseSchemaSnapshotRows,
-  publishReportSet,
+  publishReportSetAsync,
 } from "./lib/d1-capture.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -19,8 +19,8 @@ const version = "v2.9";
 const dir = join(root, "docs", "admin-blueprint", version);
 mkdirSync(join(dir, "reports"), { recursive: true });
 
-const capturedRows = await captureReadOnly(buildSchemaSnapshotSql());
-publishReportSet(dir, "schema-reference", () => {
+await publishReportSetAsync(dir, "schema-reference", async () => {
+  const capturedRows = await captureReadOnly(buildSchemaSnapshotSql());
   const snapshot = parseSchemaSnapshotRows(capturedRows);
   const objects = snapshot.objects;
   const columnRows = snapshot.columns;

@@ -20,7 +20,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 import { DatabaseSync } from "node:sqlite";
-import { allocateD1Backup, d1ExecutionSql, writeD1ExecutionConfig } from "./lib/d1-migration-compat.mjs";
+import { allocateD1Backup, d1ExecutionSql, writeD1ExecutionMigrations } from "./lib/d1-migration-compat.mjs";
 import { createD1Client } from "./lib/d1-rest.mjs";
 import { assertApprovedTarget, D1_TARGET, D1_STAGING_TARGET } from "./lib/d1-target.mjs";
 
@@ -187,10 +187,10 @@ function printPlan(migrations, manifest) {
   }
 }
 
-function executionConfig(migrations, target) {
+function executionMigrationsDirectory(migrations) {
   const directory = mkdtempSync(join(tmpdir(), "urban-cowboy-d1-"));
   process.once("exit", () => rmSync(directory, { recursive: true, force: true }));
-  return writeD1ExecutionConfig(directory, migrations, target);
+  return writeD1ExecutionMigrations(directory, migrations);
 }
 
 async function remoteApply(migrations, manifest, staging = false, verifyOnly = false) {
@@ -199,15 +199,17 @@ async function remoteApply(migrations, manifest, staging = false, verifyOnly = f
   const { accountId, token } = assertApprovedTarget(envPath);
   if (!existsSync(cli)) fail("Install dependencies before applying remote migrations");
   const target = staging ? D1_STAGING_TARGET : D1_TARGET;
-  // A migration-only config contains no Worker or Mews credentials. The
-  // account guard and fixed database identifiers are still authoritative.
-  const configPath = executionConfig(migrations, target);
+  // Materialize checksum-verified compatibility SQL in a private temporary
+  // migration directory. CF CLI reads account/project configuration from
+  // cloudflare.config.ts; no unused Wrangler config is generated.
+  const migrationDirectory = executionMigrationsDirectory(migrations);
 
   const env = {
     ...process.env,
     CLOUDFLARE_API_TOKEN: token,
     CLOUDFLARE_ACCOUNT_ID: accountId,
-    CI: "1", // skip Wrangler's interactive confirmation in automation
+    UC_CF_BOOKING_MODE: staging ? "staging" : "production",
+    CI: "1", // skip interactive confirmation in automation
   };
   // Production is an existing, baselined database. Never replay a baseline
   // or an archived migration history against its application tables.
@@ -245,7 +247,8 @@ async function remoteApply(migrations, manifest, staging = false, verifyOnly = f
     console.log("Migration 0013: applying checksum-verified D1-compatible execution SQL (original ledger filename retained).");
   }
   console.log("Applying pending migrations to remote D1 via CF...");
-  run(cli, ["d1", "migrations", "apply", target.databaseId, "--dir", join(dirname(configPath), "migrations"), "--table", "d1_migrations"], { env });
+  run(cli, ["d1", "migrations", "apply", target.databaseId, "--mode", staging ? "staging" : "production",
+    "--dir", migrationDirectory, "--table", "d1_migrations"], { env });
   const finalLedger = (await query("SELECT name FROM d1_migrations ORDER BY id")).map(row => row.name);
   if (JSON.stringify(finalLedger) !== JSON.stringify(expected)) fail("Remote migration ledger incomplete after apply");
   console.log("Remote migration apply completed. Verify with: pnpm run d1:migrate:verify:" + (staging ? "staging" : "production"));
@@ -269,9 +272,9 @@ if (mode === "--record") {
 } else if (mode === "--local") {
   assertManifest(migrations, manifest);
   if (dirArg) fail("Local apply only supports the active migrations directory");
-  const configPath = executionConfig(migrations, D1_TARGET);
-  run(cli, ["d1", "migrations", "apply", D1_TARGET.databaseId, "--local",
-    "--dir", join(dirname(configPath), "migrations"), "--table", "d1_migrations"]);
+  const migrationDirectory = executionMigrationsDirectory(migrations);
+  run(cli, ["d1", "migrations", "apply", D1_TARGET.databaseId, "--mode", "development", "--local",
+    "--dir", migrationDirectory, "--table", "d1_migrations"]);
 } else {
   await remoteApply(migrations, manifest, mode === "--remote-staging" || mode === "--verify-staging", mode.startsWith("--verify-"));
 }
