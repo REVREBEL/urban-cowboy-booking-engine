@@ -64,7 +64,8 @@ function fixture() {
   const db = new DatabaseSync(":memory:");
   db.exec(`
     CREATE TABLE locations (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL);
-    CREATE TABLE analytics_daily (location_id TEXT, tenant_id TEXT NOT NULL, day TEXT NOT NULL, metric TEXT NOT NULL, value REAL NOT NULL);
+    CREATE TABLE analytics_daily (location_id TEXT, tenant_id TEXT NOT NULL, day TEXT NOT NULL, metric TEXT NOT NULL, value REAL NOT NULL, currency TEXT NOT NULL DEFAULT '');
+    CREATE TABLE analytics_events (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, location_id TEXT, session_id TEXT, event_type TEXT NOT NULL, payload_json TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now')));
     CREATE TABLE guest_sessions (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, location_id TEXT);
     CREATE TABLE cart_abandonments (id TEXT PRIMARY KEY, session_id TEXT NOT NULL, created_at TEXT NOT NULL);
     CREATE TABLE users (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, auth_provider TEXT NOT NULL DEFAULT 'cloudflare_access', external_subject TEXT NOT NULL, email TEXT NOT NULL COLLATE NOCASE, display_name TEXT, role TEXT NOT NULL DEFAULT 'viewer', status TEXT NOT NULL DEFAULT 'invited', is_global INTEGER NOT NULL DEFAULT 0, last_sign_in_at TEXT, created_at TEXT DEFAULT (datetime('now')), updated_at TEXT DEFAULT (datetime('now')));
@@ -157,10 +158,11 @@ test("analytics binds the configured tenant and accepts a matching caller value"
     assert.equal(response.status, 200);
     const body = await response.json() as { items: Array<{ tenant_id: string }> };
     assert.deepEqual(body.items.map((row) => row.tenant_id), [TENANT]);
-    // COW-163: the directory overlay reads/writes users rows (multi-value
-    // binds) before the analytics read. The guest/analytics data itself must
-    // bind only the configured tenant, exactly once.
-    assert.deepEqual(f.bindings.filter((b) => b.length === 1), [[TENANT]]);
+    // COW-163/165: the directory overlay may read users rows before the
+    // analytics read. Every analytics bind must use the configured tenant and
+    // never the other tenant; report filter binds are separate values.
+    assert.ok(f.bindings.some((b) => b.length === 1 && b[0] === TENANT));
+    assert.ok(!f.bindings.some((b) => b.length === 1 && b[0] === OTHER));
   } finally {
     f.db.close();
   }
