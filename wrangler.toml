@@ -6,9 +6,9 @@
 #   pnpm run deploy                    → book-urbancowboy  (production)
 #   pnpm run deploy:staging             → book-staging-urbancowboy
 #
-# Template only. scripts/deploy-worker.mjs renders the environment placeholder
+# Compatibility reference only. scripts/deploy-worker.mjs renders the environment placeholder
 # into .wrangler.generated.toml before deployment. NEVER deploy this template
-# directly or put credentials into [vars].
+# directly or put credentials into [vars]. The typed cloudflare.config.ts owns CF deployment.
 
 name = "book-urbancowboy"
 main = "worker/index.ts"

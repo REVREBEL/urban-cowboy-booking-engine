@@ -5,6 +5,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildDocs, runDocsCommand, withDocsBuildLock } from "./fumadocs/build-docs.mjs";
 import { parseArgs, parseEnv } from "node:util";
+import { acquireDeployOutputLock } from "./lib/deploy-output-lock.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const expectedAccountId = "4c154709ffe87621073f9ecfa86a57dd";
@@ -60,7 +61,11 @@ try {
     }
     const deploymentEnv = { ...buildEnv, CLOUDFLARE_ACCOUNT_ID: expectedAccountId };
     if (token && !dryRun) deploymentEnv.CLOUDFLARE_API_TOKEN = token;
-    runDocsCommand(root, ["exec", "wrangler", "deploy", "--config", "wrangler.docs.toml", ...(dryRun ? ["--dry-run"] : [])], deploymentEnv);
+    // Static CF deployment also writes the root Build Output directory.
+    const releaseDeployLock = acquireDeployOutputLock();
+    try {
+      runDocsCommand(root, ["exec", "cf", "deploy", "docs-app/out", "--mode", "docs", "--no-provision", ...(dryRun ? ["--dry-run"] : [])], deploymentEnv);
+    } finally { releaseDeployLock(); }
   });
 } catch (error) {
   fail(error.message);

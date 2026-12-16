@@ -227,3 +227,18 @@ test("report publication keeps the prior complete pair when a staged generation 
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+
+test("async report publication serializes capture and keeps one complete generation", async () => {
+  const { publishReportSetAsync } = await import(new URL("../scripts/admin-blueprint/lib/d1-capture.mjs", import.meta.url));
+  const dir = mkdtempSync(join(tmpdir(), "cow141-async-publication-"));
+  const current = join(dir, "reports", "schema-reference", "current");
+  try {
+    await publishReportSetAsync(dir, "schema-reference", async () => {
+      assert.ok(existsSync(join(dir, "reports", "schema-reference", ".publish.lock")));
+      await Promise.resolve();
+      return { "schema-reference.md": "captured while locked", "evidence/deployed-schema.json": "{}" };
+    }, "async-generation");
+    assert.equal(readFileSync(join(current, "schema-reference.md"), "utf8"), "captured while locked");
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});

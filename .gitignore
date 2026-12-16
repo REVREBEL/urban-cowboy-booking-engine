@@ -66,3 +66,8 @@ webflow_cms_export/
 
 # Shared lock for documentation export builds and Worker packaging
 .docs-build.lock/
+
+# Cloudflare build output and local resource state
+.cloudflare/
+
+.cf-deploy-output.lock/
