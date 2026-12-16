@@ -33,23 +33,46 @@ try {
 }
 const { values, positionals } = parsed;
 if (values.help) {
-  console.log("Usage: pnpm run deploy [prod|staging|admin|docs] [--dry-run|--render-only]");
-  console.log("Admin dry-run validates deployment configuration only; admin render-only is unsupported.");
+  console.log("Usage: pnpm run deploy [prod|staging|admin|docs|all] [--dry-run|--render-only]");
+  console.log("Admin dry-run validates deployment configuration only; admin/all render-only is unsupported.");
   process.exit(0);
 }
 if (positionals.length > 1) fail("Select exactly one deployment target");
 const name = positionals[0] ?? "prod";
-if (!Object.hasOwn(targets, name)) fail("Unknown target " + JSON.stringify(name) + ". Options: " + Object.keys(targets).join(", "));
+if (name !== "all" && !Object.hasOwn(targets, name)) fail("Unknown target " + JSON.stringify(name) + ". Options: " + [...Object.keys(targets), "all"].join(", "));
 if (values["render-only"] && values["dry-run"]) fail("Choose either --render-only or --dry-run");
-const target = targets[name];
-if (values["render-only"] && target.render === false) fail("Admin render-only is unsupported; use --dry-run to validate its configuration");
-const args = [...target.args];
-if (values["render-only"]) args.push("--render-only");
-if (values["dry-run"]) args.push(target.check ?? "--dry-run");
+const selected = name === "all" ? Object.keys(targets) : [name];
+// Validate the whole selection before starting any handlers.
+if (values["render-only"] && selected.some((key) => targets[key].render === false)) {
+  fail("Admin render-only is unsupported; use --dry-run to validate its configuration");
+}
 
-const result = spawnSync(process.execPath, [join(root, "scripts", target.script), ...args], {
-  cwd: root,
-  stdio: "inherit",
-});
-if (result.error) fail("Could not start " + name + " deployment: " + result.error.message);
-process.exit(result.status ?? 1);
+function runTarget(key) {
+  const target = targets[key];
+  const args = [...target.args];
+  if (values["render-only"]) args.push("--render-only");
+  if (values["dry-run"]) args.push(target.check ?? "--dry-run");
+
+  const result = spawnSync(process.execPath, [join(root, "scripts", target.script), ...args], {
+    cwd: root,
+    stdio: "inherit",
+  });
+  if (result.error) console.error("Deploy: Could not start " + key + " deployment: " + result.error.message);
+  return result.status ?? 1;
+}
+
+if (name !== "all") process.exit(runTarget(name));
+
+const completed = [];
+const mode = values["dry-run"] ? "check" : "deployment";
+for (const [index, key] of selected.entries()) {
+  console.error(`Deploy: starting ${key} ${mode}`);
+  const status = runTarget(key);
+  if (status !== 0) {
+    console.error(`Deploy: ${key} failed (exit ${status}); completed: ${completed.join(", ") || "none"}; skipped: ${selected.slice(index + 1).join(", ") || "none"}`);
+    process.exit(status);
+  }
+  completed.push(key);
+  console.error(`Deploy: ${key} completed`);
+}
+console.error(`Deploy: all ${mode}s completed: ${completed.join(", ")}`);
