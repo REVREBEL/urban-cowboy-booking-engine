@@ -53,3 +53,39 @@ test("icon generation preserves nested PascalCase components, currentColor, expo
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+
+test("duplicate public export names fail before replacing the generated tree", () => {
+  const root = mkdtempSync(join(tmpdir(), "uc-icon-export-collision-"));
+  try {
+    const source = join(root, "public/assets/icons/nested");
+    const output = join(root, "src/components/icons/generated/nested");
+    mkdirSync(source, { recursive: true });
+    mkdirSync(output, { recursive: true });
+    writeFileSync(join(source, "2-beds.svg"), svg);
+    writeFileSync(join(source, "svg-2-beds.svg"), svg);
+    writeFileSync(join(output, "preserved.tsx"), "existing generation");
+    const result = spawnSync(process.execPath, [script], { cwd: root, encoding: "utf8" });
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /Conflicting icon export name Svg2Beds/);
+    assert.equal(readFileSync(join(output, "preserved.tsx"), "utf8"), "existing generation");
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test("clean works without installed SVG generator dependencies", () => {
+  const root = mkdtempSync(join(tmpdir(), "uc-icon-clean-no-deps-"));
+  try {
+    const scripts = join(root, "scripts");
+    const output = join(root, "src/components/icons/generated");
+    mkdirSync(scripts, { recursive: true });
+    mkdirSync(output, { recursive: true });
+    writeFileSync(join(output, "old.tsx"), "old");
+    const lockSource = fileURLToPath(new URL("../scripts/lib-icon-generation-lock.mjs", import.meta.url));
+    writeFileSync(join(scripts, "lib-icon-generation-lock.mjs"), readFileSync(lockSource, "utf8"));
+    const cleanScript = join(scripts, "build-icons.mjs");
+    writeFileSync(cleanScript, readFileSync(script, "utf8"));
+    const result = spawnSync(process.execPath, [cleanScript, "--clean"], { cwd: root, encoding: "utf8" });
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(existsSync(output), false);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
