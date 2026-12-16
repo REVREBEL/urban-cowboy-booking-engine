@@ -9,7 +9,7 @@ export async function listAuthorizedProperties(request: Request, env: AuthEnv & 
   const rows = await env.DB.prepare("SELECT id, name, slug FROM locations WHERE tenant_id = ?1 ORDER BY name, id").bind(principal.tenantId).all();
   const items = (rows.results ?? []).filter(row => typeof row.id === "string" && row.id !== "all" && isPropertyAuthorized(principal, row.id));
   if (principal.authorizedProperties !== "all" && !items.length) return json({ error: "forbidden" }, 403, "no-store");
-  return new Response(JSON.stringify({ tenantId: principal.tenantId, portfolio: principal.authorizedProperties === "all", items }), {
+  return new Response(JSON.stringify({ tenantId: principal.tenantId, portfolio: principal.authorizedProperties === "all", roles: principal.roles, directoryRole: principal.directoryRole ?? null, canManageUsers: principal.canManageUsers === true, canGrantAdmin: principal.canGrantAdmin === true, items }), {
     headers: { "Content-Type": "application/json", "Cache-Control": "no-store, private" },
   });
 }

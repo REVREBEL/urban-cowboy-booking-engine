@@ -3,6 +3,7 @@
  * Identity still originates from the Worker's verified Cloudflare Access JWT;
  * this module only derives roles and capabilities from verified claims.
  */
+import { PORTFOLIO_PROPERTIES, type PropertyScope } from "./blueprint-nav.ts";
 import type { AccessClaims } from "../../worker/access.ts";
 import { principalFromClaims, type Principal, type Role } from "../../worker/auth.ts";
 
@@ -39,6 +40,8 @@ export interface AdminAuthEnv {
 export interface AdminSession extends Principal {
   /** Access token expiry in epoch seconds; null only for injected fixtures. */
   expiresAt: number | null;
+  /** Verified booking-Worker scope, never populated from browser input. */
+  propertyOptions?: readonly PropertyScope[];
 }
 
 export function authEnvFromProcess(): AdminAuthEnv {
@@ -59,6 +62,41 @@ export function sessionFromClaims(claims: AccessClaims, env: AdminAuthEnv): Admi
   return {
     ...principal,
     expiresAt: typeof claims.exp === "number" && Number.isFinite(claims.exp) ? claims.exp : null,
+  };
+}
+
+/** The authenticated booking Worker applies the authoritative D1 directory.
+ * Bootstrap claims prove identity, but cannot add or remove managed grants.
+ */
+export function sessionFromVerifiedScope(session: AdminSession, data: unknown): AdminSession {
+  const denied: AdminSession = {
+    ...session, roles: [], authorizedProperties: [], directoryRole: null,
+    canManageUsers: false, canGrantAdmin: false, propertyOptions: [],
+  };
+  if (!data || typeof data !== "object") return denied;
+  const scope = data as Record<string, unknown>;
+  if (!session.tenantId || scope.tenantId !== session.tenantId ||
+      typeof scope.portfolio !== "boolean" || !Array.isArray(scope.items) ||
+      !Array.isArray(scope.roles) || !scope.roles.includes("viewer") ||
+      scope.roles.some(role => role !== "viewer" && role !== "admin")) return denied;
+  const locations: PropertyScope[] = [];
+  const ids = new Set<string>();
+  for (const row of scope.items) {
+    if (!row || typeof row.id !== "string" || !row.id || row.id === "all" ||
+        ids.has(row.id) || typeof row.name !== "string" || typeof row.slug !== "string") return denied;
+    ids.add(row.id);
+    locations.push({ id: row.id, name: row.name, shortName: row.name, location: row.slug });
+  }
+  if (!scope.portfolio && !locations.length) return denied;
+  const roles: Role[] = scope.roles.includes("admin") ? ["viewer", "admin"] : ["viewer"];
+  const directoryRole = scope.directoryRole === "admin" || scope.directoryRole === "editor" ||
+    scope.directoryRole === "viewer" ? scope.directoryRole : null;
+  return {
+    ...session, roles, directoryRole,
+    authorizedProperties: scope.portfolio ? "all" : [...ids],
+    canManageUsers: roles.includes("admin") && scope.canManageUsers === true,
+    canGrantAdmin: roles.includes("admin") && scope.portfolio && scope.canGrantAdmin === true,
+    propertyOptions: [...(scope.portfolio ? [PORTFOLIO_PROPERTIES[0]] : []), ...locations],
   };
 }
 
