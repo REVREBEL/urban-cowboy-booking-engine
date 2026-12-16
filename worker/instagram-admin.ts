@@ -400,7 +400,12 @@ export async function saveAdminInstagramPost(
   const db = env.DB;
   if (!db) return json({ error: "D1 not configured" }, 503);
 
-  const rawBody: any = await request.json().catch(() => ({}));
+  let rawBody: any;
+  try {
+    rawBody = await request.json();
+  } catch {
+    return json({ error: "invalid_json", message: "Request body must be valid JSON" }, 400);
+  }
 
   // Normalize: camelCase keys matching Zod schema
   const normalized = normalizeInstagramInput(rawBody);
@@ -633,7 +638,7 @@ export async function saveAdminInstagramPost(
 
   // Check if the update actually affected rows (CAS gate)
   if ((updateRes.meta?.changes ?? 0) === 0) {
-    // Could be concurrent scope change or the post was deleted/modified
+    // Could be concurrent scope change, deletion, or modification
     const current = await db.prepare(
       "SELECT location_id FROM instagram_posts WHERE tenant_id = ?1 AND id = ?2",
     ).bind(principal.tenantId, id).first() as { location_id: string | null } | null;
@@ -641,6 +646,18 @@ export async function saveAdminInstagramPost(
     if (!current) {
       return json({ error: "post_not_found" }, 404);
     }
+    // Check if location_id actually changed (concurrent scope change)
+    if (current.location_id !== existing.location_id) {
+      if (current.location_id) {
+        if (!isPropertyAuthorized(principal, current.location_id)) {
+          return json({ error: "forbidden" }, 403);
+        }
+      } else if (principal.authorizedProperties !== "all") {
+        return json({ error: "forbidden" }, 403);
+      }
+      return json({ error: "conflict", message: "Instagram post location_id changed concurrently" }, 409);
+    }
+    // Row exists, location_id unchanged -> concurrent modification
     if (current.location_id) {
       if (!isPropertyAuthorized(principal, current.location_id)) {
         return json({ error: "forbidden" }, 403);
@@ -648,7 +665,7 @@ export async function saveAdminInstagramPost(
     } else if (principal.authorizedProperties !== "all") {
       return json({ error: "forbidden" }, 403);
     }
-    return json({ error: "conflict", message: "Instagram post scope changed concurrently" }, 409);
+    return json({ error: "conflict", message: "Instagram post modified concurrently, please reload" }, 409);
   }
 
   const saved = await db.prepare(
@@ -716,6 +733,18 @@ export async function deleteAdminInstagramPost(
     if (!current) {
       return json({ error: "post_not_found" }, 404);
     }
+    // Check if location_id actually changed (concurrent scope change)
+    if (current.location_id !== existing.location_id) {
+      if (current.location_id) {
+        if (!isPropertyAuthorized(principal, current.location_id)) {
+          return json({ error: "forbidden" }, 403);
+        }
+      } else if (principal.authorizedProperties !== "all") {
+        return json({ error: "forbidden" }, 403);
+      }
+      return json({ error: "conflict", message: "Instagram post location_id changed concurrently" }, 409);
+    }
+    // Row exists, location_id unchanged -> concurrent modification
     if (current.location_id) {
       if (!isPropertyAuthorized(principal, current.location_id)) {
         return json({ error: "forbidden" }, 403);
@@ -723,7 +752,7 @@ export async function deleteAdminInstagramPost(
     } else if (principal.authorizedProperties !== "all") {
       return json({ error: "forbidden" }, 403);
     }
-    return json({ error: "conflict", message: "Instagram post scope changed concurrently" }, 409);
+    return json({ error: "conflict", message: "Instagram post modified concurrently, please reload" }, 409);
   }
 
   return json({ success: true, id: id });
@@ -796,6 +825,18 @@ export async function setAdminInstagramPostStatus(
     if (!current) {
       return json({ error: "post_not_found" }, 404);
     }
+    // Check if location_id actually changed (concurrent scope change)
+    if (current.location_id !== existing.location_id) {
+      if (current.location_id) {
+        if (!isPropertyAuthorized(principal, current.location_id)) {
+          return json({ error: "forbidden" }, 403);
+        }
+      } else if (principal.authorizedProperties !== "all") {
+        return json({ error: "forbidden" }, 403);
+      }
+      return json({ error: "conflict", message: "Instagram post location_id changed concurrently" }, 409);
+    }
+    // Row exists, location_id unchanged -> concurrent modification
     if (current.location_id) {
       if (!isPropertyAuthorized(principal, current.location_id)) {
         return json({ error: "forbidden" }, 403);
@@ -803,7 +844,7 @@ export async function setAdminInstagramPostStatus(
     } else if (principal.authorizedProperties !== "all") {
       return json({ error: "forbidden" }, 403);
     }
-    return json({ error: "conflict", message: "Instagram post scope changed concurrently" }, 409);
+    return json({ error: "conflict", message: "Instagram post modified concurrently, please reload" }, 409);
   }
 
   const saved = await db.prepare(
