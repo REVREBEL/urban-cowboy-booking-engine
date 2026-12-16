@@ -64,15 +64,21 @@ function runTarget(key) {
 if (name !== "all") process.exit(runTarget(name));
 
 const completed = [];
+const failed = [];
 const mode = values["dry-run"] ? "check" : "deployment";
-for (const [index, key] of selected.entries()) {
+for (const key of selected) {
   console.error(`Deploy: starting ${key} ${mode}`);
   const status = runTarget(key);
   if (status !== 0) {
-    console.error(`Deploy: ${key} failed (exit ${status}); completed: ${completed.join(", ") || "none"}; skipped: ${selected.slice(index + 1).join(", ") || "none"}`);
-    process.exit(status);
+    failed.push({ key, status });
+    console.error(`Deploy: ${key} failed (exit ${status}); continuing remaining targets`);
+    continue;
   }
   completed.push(key);
   console.error(`Deploy: ${key} completed`);
+}
+if (failed.length > 0) {
+  console.error(`Deploy: ${mode}s finished; completed: ${completed.join(", ") || "none"}; failed: ${failed.map(({ key, status }) => `${key} (exit ${status})`).join(", ")}`);
+  process.exit(failed[0].status);
 }
 console.error(`Deploy: all ${mode}s completed: ${completed.join(", ")}`);

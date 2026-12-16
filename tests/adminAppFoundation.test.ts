@@ -89,6 +89,7 @@ test("Cloudflare worker config stays cache-free and keeps proxy ahead of assets"
   const config = read("admin-app/cloudflare.config.ts");
   assert.match(config, /name: "be-admin-urbancowboy"/);
   assert.match(config, /domains: \["be-admin\.urbancowboy\.revrebel\.io"\]/);
+  assert.match(config, /triggers\.fetch\(\{ pattern: "be-admin\.urbancowboy\.com\/\*", zone: "revrebel\.io" \}\)/);
   assert.match(config, /compatibilityFlags: \["nodejs_compat", "global_fetch_strictly_public"\]/);
   assert.match(config, /runWorkerFirst: \["\/\*", "!\/_next\/static\/\*", "!\/\*\/_next\/static\/\*"\]/);
   for (const name of [

@@ -27,7 +27,7 @@ For staging, use `pnpm run deploy staging --render-only`, `pnpm run deploy:stagi
 
 ```bash
 pnpm run deploy:all:check  # validate all targets without remote writes
-pnpm run deploy:all        # deploy all four Workers sequentially
+pnpm run deploy:all        # attempt all four Workers sequentially; report any failures
 ```
 
 The dispatcher runs production booking, staging booking, admin, then docs, using each target's existing guarded handler and environment. The aggregate check uses Wrangler dry-runs for booking and docs; the admin check validates configuration only. It requires the usual production and staging configuration, including `.env.staging`. Each target's result is reported; on failure, the dispatcher preserves the nonzero exit status and skips remaining targets. Earlier successful deployments are not rolled back. Aggregate render-only is unsupported because the admin handler cannot render. D1 imports and migrations remain separate.

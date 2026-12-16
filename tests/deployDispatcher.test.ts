@@ -57,7 +57,7 @@ test("dispatcher selects exactly one guarded handler with the expected flags", (
   });
 });
 
-test("all dispatches every guarded Worker in order and stops on the first failure", () => {
+test("all dispatches every guarded Worker in order and reports failures after attempting all targets", () => {
   fixture("uc-deploy-all-", (root) => {
     cpSync(join(repo, "scripts/deploy.mjs"), join(root, "scripts/deploy.mjs"));
     writeFileSync(join(root, ".env.staging"), "TEST_FIXTURE=staging\n");
@@ -89,9 +89,15 @@ test("all dispatches every guarded Worker in order and stops on the first failur
     for (const flags of [[], ["--dry-run"]]) {
       const failed = run(flags);
       assert.equal(failed.status, 23);
-      assert.equal(calls(failed.stdout).length, 2, "docs must not run after admin fails");
-      assert.match(failed.stderr, /admin failed \(exit 23\); completed: prod, staging; skipped: docs/);
+      assert.deepEqual(calls(failed.stdout).map((call) => call.script), ["deploy-worker.mjs", "deploy-worker.mjs", "deploy-docs.mjs"]);
+      assert.match(failed.stderr, /admin failed \(exit 23\); continuing remaining targets/);
+      assert.match(failed.stderr, /completed: prod, staging, docs; failed: admin \(exit 23\)/);
     }
+    writeFileSync(join(root, "scripts/deploy-worker.mjs"), "process.exit(process.argv.includes('staging') ? 0 : 17);");
+    const multiple = run([]);
+    assert.equal(multiple.status, 17, "the first failure is returned even when another target fails");
+    assert.match(multiple.stderr, /completed: staging, docs; failed: prod \(exit 17\), admin \(exit 23\)/);
+    assert.match(multiple.stderr, /Deploy: docs completed/);
   });
 });
 
