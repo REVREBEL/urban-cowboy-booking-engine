@@ -1,6 +1,6 @@
 # Urban Cowboy Worker deployment
 
-The shared project `.env` at the repository root is the **single source of values** for Worker runtime configuration. The committed `wrangler.toml` is a template, **not a production deployment config**. Do not run `wrangler deploy` directly.
+The shared project `.env` at the repository root is the source of production Worker runtime values; staging requires its own `.env.staging`. The committed `wrangler.toml` is a template, **not a production deployment config**. Do not run `wrangler deploy` directly.
 
 ## Workflow
 
@@ -11,7 +11,7 @@ pnpm run deploy:check   # builds and runs Wrangler's dry-run; no remote changes
 pnpm run deploy         # builds, uploads permitted secrets and deploys
 ```
 
-`pnpm run deploy` invokes `scripts/deploy-worker.mjs`. It:
+`pnpm run deploy` invokes `scripts/deploy.mjs`, the single deployment dispatcher. It defaults to the production booking Worker and accepts the explicit targets `prod`, `staging`, `admin`, and `docs`. Catskills is a separate production hostname on the booking Worker, not a separate deployment target. The booking handler (`scripts/deploy-worker.mjs`):
 
 1. Reads `.env` using Node's dotenv-compatible parser, including quoted values. It **does not select `.dev.vars`**. A different file can be selected explicitly with `node scripts/deploy-worker.mjs --env-file /absolute/path/to/.env`.
 2. Substitutes the `__ENV_...` placeholders declared under `[vars]` in `wrangler.toml`. Required Worker identifiers must exist; optional missing values are omitted. Inserts `CLOUDFLARE_ACCOUNT_ID` as a **top-level** `account_id`.
@@ -20,6 +20,8 @@ pnpm run deploy         # builds, uploads permitted secrets and deploys
 5. Loads **only** `WEBFLOW_CMS_API_TOKEN` (when present) and `ADMIN_TOKEN` from the same `.env` into a temporary 0600 `--secrets-file`. That file is deleted when the command exits. It never sends `CLOUDFLARE_API_TOKEN` or other project-wide secrets to Worker bindings.
 
 Cloudflare authentication is provided via `CLOUDFLARE_API_TOKEN` (from the process environment when defined, otherwise from `.env`), and `CLOUDFLARE_ACCOUNT_ID`. Neither is a runtime binding. `CLOUDFLARE_ZONE_ID` is not required as an application runtime binding; configure routes/domains separately when appropriate.
+
+For staging, use `pnpm run deploy staging --render-only`, `pnpm run deploy:staging:check`, and `pnpm run deploy:staging`. All three require the dedicated `.env.staging` file and the explicit empty staging cron override. They select the named staging environment, not production, and render to the separate ignored `.wrangler.staging.generated.toml`.
 
 ## Runtime values
 
@@ -72,14 +74,14 @@ pnpm run deploy:d1
 
 ## Admin Portal deployment
 
-The Admin Portal deploys as a separate Worker through the guarded root wrapper:
+The Admin Portal deploys as a separate Worker through the guarded root wrapper, using its Vinext source configuration at `admin-app/cloudflare.config.ts` (not a Wrangler template):
 
 ```bash
-pnpm run admin:deploy:check
-pnpm run admin:deploy
+pnpm run deploy:admin:check
+pnpm run deploy:admin
 ```
 
-The check reads the shared `.env`, validates the REVREBEL account and exits without a build,
+`pnpm run deploy admin --dry-run` (or `deploy:admin:check`) reads the shared `.env`, validates the REVREBEL account and exits without a build,
 upload or deployment. The deploy passes only these nonsecret runtime bindings:
 `CF_ACCESS_TEAM_DOMAIN`, `CF_ACCESS_AUD`, `ADMIN_EMAILS`, optional `ADMIN_GROUPS`, `TENANT_ID`,
 `API_BASE_URL` and optional `API_REQUEST_TIMEOUT_MS`. `CLOUDFLARE_API_TOKEN` authenticates the
@@ -87,11 +89,23 @@ deployment and is never an admin Worker binding.
 
 Dashboard browsers call the admin origin. The admin Worker verifies the Access session and
 forwards allowed API requests to `API_BASE_URL` with the verified assertion. The deployment
-wrapper pins the production booking Worker origin and the current admin Access AUD. The booking
+wrapper pins `https://book.urbancowboy.revrebel.io` as the production booking Worker API origin and the current admin Access AUD. The booking
 Worker must use the same AUD and remain outside a different Access application. Do not configure
 the admin API base as the admin Worker origin itself. The admin Worker enables
 `global_fetch_strictly_public` so this server-side fetch can reach the public booking Worker on
 the same zone; without it Cloudflare returns error `1042` before the proxy runs.
+
+## Documentation Worker deployment
+
+The documentation app is a static Next.js export. Deploy it with the same dispatcher:
+
+```bash
+pnpm run deploy docs --render-only # build and smoke-test the root export
+pnpm run deploy docs --dry-run     # also validate packaging with Wrangler
+pnpm run deploy docs               # deploy the dedicated documentation Worker
+```
+
+The handler sets `DOCS_BASE_PATH=/` for the custom-domain root and serves `docs-app/out` using `wrangler.docs.toml`. No booking API, D1, KV, cron or admin bindings belong on this static Worker. Actual deployment requires the approved Cloudflare account ID and token from the shared `.env` or shell; validation performs no remote writes. Documentation builds share an exclusive `.docs-build.lock` so the Pages build cannot overwrite the export while the Worker is packaging or uploading it. If an interrupted process leaves a stale lock, remove it only after confirming no documentation build is active. The existing optional GitHub Pages workflow remains independent.
 
 ## Apply D1 schema migrations
 

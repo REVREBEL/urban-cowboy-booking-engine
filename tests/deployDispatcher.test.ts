@@ -1,0 +1,161 @@
+import assert from "node:assert/strict";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { spawnSync } from "node:child_process";
+import test from "node:test";
+
+const repo = fileURLToPath(new URL("../", import.meta.url));
+function fixture(prefix: string, run: (root: string) => void) {
+  const root = mkdtempSync(join(tmpdir(), prefix));
+  try {
+    mkdirSync(join(root, "scripts"));
+    run(root);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+
+test("dispatcher selects exactly one guarded handler with the expected flags", () => {
+  fixture("uc-deploy-dispatch-", (root) => {
+    cpSync(join(repo, "scripts/deploy.mjs"), join(root, "scripts/deploy.mjs"));
+    writeFileSync(join(root, ".env.staging"), "TEST_FIXTURE=staging\n");
+    for (const script of ["deploy-worker.mjs", "deploy-admin.mjs", "deploy-docs.mjs"]) {
+      writeFileSync(join(root, "scripts", script),
+        `console.log(JSON.stringify({script: ${JSON.stringify(script)}, args: process.argv.slice(2), cwd: process.cwd()}));`);
+    }
+    const cases: [string[], string, string[]][] = [
+      [[], "deploy-worker.mjs", []],
+      [["prod", "--render-only"], "deploy-worker.mjs", ["--render-only"]],
+      [["--dry-run"], "deploy-worker.mjs", ["--dry-run"]],
+      [["staging"], "deploy-worker.mjs", ["--env", "staging", "--env-file", ".env.staging"]],
+      [["staging", "--dry-run"], "deploy-worker.mjs", ["--env", "staging", "--env-file", ".env.staging", "--dry-run"]],
+      [["staging", "--render-only"], "deploy-worker.mjs", ["--env", "staging", "--env-file", ".env.staging", "--render-only"]],
+      [["admin"], "deploy-admin.mjs", []],
+      [["admin", "--dry-run"], "deploy-admin.mjs", ["--check"]],
+      [["docs"], "deploy-docs.mjs", []],
+      [["docs", "--dry-run"], "deploy-docs.mjs", ["--dry-run"]],
+      [["docs", "--render-only"], "deploy-docs.mjs", ["--render-only"]],
+    ];
+    for (const [flags, script, args] of cases) {
+      const r = spawnSync(process.execPath, [join(root, "scripts/deploy.mjs"), ...flags],
+        { cwd: tmpdir(), encoding: "utf8" });
+      assert.equal(r.status, 0, r.stderr);
+      assert.deepEqual(JSON.parse(r.stdout), { script, args, cwd: root });
+    }
+    for (const flags of [
+      ["catskills"], ["toString"], ["staging", "prod"], ["--env", "staging"],
+      ["admin", "--render-only"], ["--dry-run", "--render-only"], ["--dry-rn"],
+    ]) {
+      const r = spawnSync(process.execPath, [join(root, "scripts/deploy.mjs"), ...flags], { encoding: "utf8" });
+      assert.equal(r.status, 1, flags.join(" "));
+      assert.equal(r.stdout, "", "no child handler may start for invalid input");
+    }
+    writeFileSync(join(root, "scripts/deploy-worker.mjs"), "process.exit(23);");
+    assert.equal(spawnSync(process.execPath, [join(root, "scripts/deploy.mjs")]).status, 23);
+  });
+});
+
+test("the static docs deployment builds at root, checks assets, and only deploys on explicit live invocation", () => {
+  fixture("uc-deploy-docs-", (root) => {
+    cpSync(join(repo, "scripts/deploy-docs.mjs"), join(root, "scripts/deploy-docs.mjs"));
+    mkdirSync(join(root, "scripts/fumadocs"));
+    cpSync(join(repo, "scripts/fumadocs/build-docs.mjs"), join(root, "scripts/fumadocs/build-docs.mjs"));
+    const log = join(root, "calls.jsonl");
+    const bin = join(root, "bin");
+    mkdirSync(bin);
+    writeFileSync(join(bin, "pnpm"), `#!${process.execPath}
+const fs = require("node:fs");
+fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify({
+  args: process.argv.slice(2), base: process.env.DOCS_BASE_PATH,
+  account: process.env.CLOUDFLARE_ACCOUNT_ID ?? null,
+  token: Boolean(process.env.CLOUDFLARE_API_TOKEN),
+}) + "\\n");
+`, { mode: 0o700 });
+    const account = "4c154709ffe87621073f9ecfa86a57dd";
+    const env = { PATH: bin + ":" + process.env.PATH, DOCS_BASE_PATH: "/old-pages-path" };
+    const run = (args: string[], extra: Record<string, string> = {}) => {
+      rmSync(log, { force: true });
+      return spawnSync(process.execPath, [join(root, "scripts/deploy-docs.mjs"), ...args],
+        { cwd: root, encoding: "utf8", env: { ...env, ...extra } });
+    };
+    const calls = () => readFileSync(log, "utf8").trim().split("\n").map((line) => JSON.parse(line));
+    const build = [
+      { args: ["run", "docs:prepare"], base: "/", account: null, token: false },
+      { args: ["--filter", "@urban-cowboy/docs", "run", "build"], base: "/", account: null, token: false },
+      { args: ["exec", "node", "scripts/fumadocs/finalize-docs-assets.mjs", "docs-app/out"], base: "/", account: null, token: false },
+      { args: ["exec", "node", "scripts/fumadocs/generate-legacy-doc-redirects.mjs", "docs-app/out"], base: "/", account: null, token: false },
+      { args: ["run", "docs:smoke"], base: "/", account: null, token: false },
+    ];
+    assert.equal(run(["--render-only"]).status, 0);
+    assert.deepEqual(calls(), build);
+    assert.equal(run(["--dry-run"], { CLOUDFLARE_API_TOKEN: "fake-token" }).status, 0);
+    assert.deepEqual(calls(), [...build, {
+      args: ["exec", "wrangler", "deploy", "--config", "wrangler.docs.toml", "--dry-run"],
+      base: "/", account, token: false,
+    }]);
+    assert.equal(run([], { CLOUDFLARE_ACCOUNT_ID: account, CLOUDFLARE_API_TOKEN: "fake-token" }).status, 0);
+    assert.deepEqual(calls(), [...build, {
+      args: ["exec", "wrangler", "deploy", "--config", "wrangler.docs.toml"],
+      base: "/", account, token: true,
+    }]);
+    for (const [flags, extra] of [
+      [[], {}],
+      [["--dry-run"], { CLOUDFLARE_ACCOUNT_ID: "a".repeat(32) }],
+      [["--render-only", "--dry-run"], {}],
+      [["--dry-rn"], {}],
+    ] as [string[], Record<string, string>][]) {
+      assert.equal(run(flags, extra).status, 1);
+      assert.equal(existsSync(log), false);
+    }
+    const lock = join(root, ".docs-build.lock");
+    assert.equal(existsSync(lock), false);
+    mkdirSync(lock);
+    const blocked = run(["--dry-run"]);
+    assert.equal(blocked.status, 1, blocked.stderr);
+    assert.match(blocked.stderr, /Documentation build already running/);
+    assert.equal(existsSync(log), false);
+    assert.equal(existsSync(lock), true, "a competing deployment cannot remove the lock");
+    const blockedPages = spawnSync(process.execPath, [join(root, "scripts/fumadocs/build-docs.mjs")],
+      { cwd: root, encoding: "utf8", env });
+    assert.equal(blockedPages.status, 1);
+    assert.match(blockedPages.stderr, /Documentation build already running/);
+    rmSync(lock, { recursive: true });
+
+    for (const duplicate of [
+      "CLOUDFLARE_ACCOUNT_ID=" + account,
+      "CLOUDFLARE_API_TOKEN=fake-token",
+    ]) {
+      writeFileSync(join(root, ".env"), "CLOUDFLARE_ACCOUNT_ID=" + account + "\nCLOUDFLARE_API_TOKEN=fake-token\n" + duplicate + "\n");
+      const rejected = run(["--dry-run"]);
+      assert.equal(rejected.status, 1);
+      assert.match(rejected.stderr, /Duplicate \.env key CLOUDFLARE_/);
+      assert.equal(existsSync(log), false);
+    }
+    writeFileSync(join(root, ".env"), "CLOUDFLARE_ACCOUNT_ID=" + account + "\nCLOUDFLARE_API_TOKEN=fake-token\n");
+    assert.equal(run([]).status, 0);
+    assert.deepEqual(calls(), [...build, {
+      args: ["exec", "wrangler", "deploy", "--config", "wrangler.docs.toml"],
+      base: "/", account, token: true,
+    }]);
+  });
+});
+
+test("docs config serves static export without production booking bindings", () => {
+  const config = readFileSync(join(repo, "wrangler.docs.toml"), "utf8");
+  assert.match(config, /^name = "be-docs-urbancowboy"$/m);
+  assert.match(config, /pattern = "be-docs\.urbancowboy\.revrebel\.io"\s+custom_domain = true/);
+  assert.match(config, /^directory = "\.\/docs-app\/out"$/m);
+  assert.match(config, /^not_found_handling = "404-page"$/m);
+  assert.doesNotMatch(config, /^main\s*=|\[\[?(?:vars|secrets|d1_databases|kv_namespaces|triggers)\b/m);
+  const scripts = JSON.parse(readFileSync(join(repo, "package.json"), "utf8")).scripts;
+  assert.equal(scripts.deploy, "node scripts/deploy.mjs");
+  assert.equal(scripts["deploy:check"], "node scripts/deploy.mjs --dry-run");
+  assert.equal(scripts["deploy:render"], "node scripts/deploy.mjs --render-only");
+  assert.equal(scripts["deploy:d1"], "node scripts/deploy-d1.mjs");
+  assert.equal(scripts["docs:build"], "node scripts/fumadocs/build-docs.mjs");
+  const admin = JSON.parse(readFileSync(join(repo, "admin-app/package.json"), "utf8")).scripts;
+  assert.equal(admin.deploy, "node ../scripts/deploy.mjs admin");
+  assert.match(readFileSync(join(repo, "scripts/deploy-admin.mjs"), "utf8"), /\["--filter", "admin-app", "exec", "vinext-cloudflare", "deploy"\]/);
+});

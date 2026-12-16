@@ -27,7 +27,7 @@ function setEnv(values: Record<string, string | undefined>) {
 const previewEnv = {
   NODE_ENV: "development",
   [LOCAL_PREVIEW_ENV]: "1",
-  API_BASE_URL: "https://book-urbancowboy.revrebel.workers.dev",
+  API_BASE_URL: "https://book.urbancowboy.revrebel.io",
 };
 
 test("preview requires both an explicit opt-in and a local dev runtime", () => {
@@ -170,7 +170,7 @@ test("with preview disabled, the real proxy path and assertion are preserved", a
   );
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), { items: [{ id: "real" }] });
-  assert.equal(target?.origin, "https://book-urbancowboy.revrebel.workers.dev");
+  assert.equal(target?.origin, "https://book.urbancowboy.revrebel.io");
   assert.equal(forwarded?.get("cf-access-jwt-assertion"), "real-assertion");
   assert.equal(forwarded?.get(LOCAL_PREVIEW_HEADER), null);
 });

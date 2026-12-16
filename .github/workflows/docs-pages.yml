@@ -62,6 +62,14 @@ jobs:
       - name: Browser smoke under Pages base path
         run: pnpm run test:docs:runtime
 
+      - name: Validate Cloudflare documentation Worker package
+        run: pnpm run deploy docs --dry-run
+
+      - name: Browser smoke under custom domain root
+        env:
+          DOCS_BASE_PATH: /
+        run: pnpm run test:docs:runtime
+
   deploy:
     needs: validate
     if: github.ref == 'refs/heads/main' && vars.DOCS_PAGES_ENABLED == 'true'

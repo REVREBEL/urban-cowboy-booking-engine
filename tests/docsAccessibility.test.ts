@@ -28,11 +28,14 @@ test("docs tables align left, story blocks keep a 2rem rhythm and share one left
 test("docs export publishes and prefixes root-relative component icons", () => {
   const prepare = read("../scripts/fumadocs/prepare-docs-assets.mjs");
   const finalize = read("../scripts/fumadocs/finalize-docs-assets.mjs");
-  const build = read("../package.json");
+  const pkg = JSON.parse(read("../package.json"));
+  const build = read("../scripts/fumadocs/build-docs.mjs");
   assert.match(prepare, /assets\/icons\/detailed\/dog_friendly\.svg/);
   assert.match(prepare, /assets\/icons\/badges\/features\/dog_friendly\.svg/);
   assert.match(finalize, /basePath/);
   assert.match(finalize, /\/assets\//);
-  assert.match(build, /prepare-docs-assets\.mjs/);
+  assert.match(pkg.scripts["docs:prepare"], /prepare-docs-assets\.mjs/);
+  assert.equal(pkg.scripts["docs:build"], "node scripts/fumadocs/build-docs.mjs");
+  assert.match(build, /\["run", "docs:prepare"\]/);
   assert.match(build, /finalize-docs-assets\.mjs/);
 });
