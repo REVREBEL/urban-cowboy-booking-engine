@@ -261,7 +261,11 @@ function makeReq(pathStr: string, jwt?: string, init?: RequestInit): Request {
 // ============================================================================
 
 test("1. redactAuditMetadata recursively strips secrets, tokens, crypto material, and PII while preserving safe fields", () => {
-  const sampleJwt = "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTYifQ.c2lnbmF0dXJl";
+  const sampleJwt = [
+    b64u('{"alg":"RS256","typ":"JWT"}'),
+    b64u('{"sub":"123456"}'),
+    b64u("signature-bytes"),
+  ].join(".");
   const raw = JSON.stringify({
     reason: "Updated property permissions",
     revisionId: "rev-42",
@@ -500,6 +504,112 @@ test("3. /api/admin/audit-logs enforces read-only GET, authentication, role, ten
   assert.equal(page2.nextCursor, null);
 });
 
+test("3b. /api/admin/audit-logs paginates sparse/interleaved property history across multiple scan batches without truncation", async () => {
+  const { db, env } = createFixture();
+
+  // Insert 3 Catskills events separated by 140 Nashville events so a single
+  // internal batchSize (50) cannot reach all Catskills events in one SQL query.
+  const insertStmt = db.prepare(
+    "INSERT INTO audit_logs (id, tenant_id, actor, action, target_type, target_id, metadata_json, created_at) VALUES (?1, ?2, ?3, 'draft_saved', 'content_item', ?4, ?5, ?6)",
+  );
+
+  // Oldest Catskills event
+  insertStmt.run(
+    "cat-sparse-1",
+    TENANT_A,
+    "catskills-admin@urbancowboy.com",
+    "ci-catskills-profile",
+    '{"seq":1}',
+    "2026-12-15T01:00:00.000Z",
+  );
+
+  // 70 Nashville events between cat-sparse-1 and cat-sparse-2
+  for (let i = 1; i <= 70; i++) {
+    const ts = new Date(Date.parse("2026-12-15T01:00:00.000Z") + i * 1000).toISOString();
+    insertStmt.run(
+      `nash-batch1-${String(i).padStart(3, "0")}`,
+      TENANT_A,
+      "portfolio-admin@urbancowboy.com",
+      "ci-nashville-profile",
+      `{"seq":${i}}`,
+      ts,
+    );
+  }
+
+  // Middle Catskills event
+  insertStmt.run(
+    "cat-sparse-2",
+    TENANT_A,
+    "catskills-admin@urbancowboy.com",
+    "ci-catskills-profile",
+    '{"seq":2}',
+    "2026-12-15T02:00:00.000Z",
+  );
+
+  // 70 more Nashville events between cat-sparse-2 and cat-sparse-3
+  for (let i = 1; i <= 70; i++) {
+    const ts = new Date(Date.parse("2026-12-15T02:00:00.000Z") + i * 1000).toISOString();
+    insertStmt.run(
+      `nash-batch2-${String(i).padStart(3, "0")}`,
+      TENANT_A,
+      "portfolio-admin@urbancowboy.com",
+      "ci-nashville-profile",
+      `{"seq":${i}}`,
+      ts,
+    );
+  }
+
+  // Newest Catskills event
+  insertStmt.run(
+    "cat-sparse-3",
+    TENANT_A,
+    "catskills-admin@urbancowboy.com",
+    "ci-catskills-profile",
+    '{"seq":3}',
+    "2026-12-15T03:00:00.000Z",
+  );
+
+  // Paginate with limit=1 as Catskills property admin
+  const p1 = await (
+    await listAuditLogs(makeReq("/api/admin/audit-logs?limit=1", catskillsAdminJwt), env)
+  ).json();
+  assert.deepEqual(
+    p1.items.map((i: any) => i.id),
+    ["cat-sparse-3"],
+  );
+  assert.equal(p1.nextCursor, "2026-12-15T03:00:00.000Z|cat-sparse-3");
+
+  const p2 = await (
+    await listAuditLogs(
+      makeReq(
+        `/api/admin/audit-logs?limit=1&cursor=${encodeURIComponent(p1.nextCursor)}`,
+        catskillsAdminJwt,
+      ),
+      env,
+    )
+  ).json();
+  assert.deepEqual(
+    p2.items.map((i: any) => i.id),
+    ["cat-sparse-2"],
+  );
+  assert.equal(p2.nextCursor, "2026-12-15T02:00:00.000Z|cat-sparse-2");
+
+  const p3 = await (
+    await listAuditLogs(
+      makeReq(
+        `/api/admin/audit-logs?limit=1&cursor=${encodeURIComponent(p2.nextCursor)}`,
+        catskillsAdminJwt,
+      ),
+      env,
+    )
+  ).json();
+  assert.deepEqual(
+    p3.items.map((i: any) => i.id),
+    ["cat-sparse-1"],
+  );
+  assert.equal(p3.nextCursor, null);
+});
+
 // ============================================================================
 // 3. Data Sync Status, Stale/Failure Visibility & Idempotent Reference Sync
 // ============================================================================
@@ -567,6 +677,67 @@ test("4. /api/admin/data-sync surfaces stale references, stale mappings, unsynce
   assert.equal(body.summary.staleMappingsCount, 1);
   assert.equal(body.recentSyncEvents.length, 1);
   assert.equal(body.recentSyncEvents[0].action, "mews_reference_sync_failed");
+});
+
+test("4b. /api/admin/data-sync deduplicates paired row/audit failures, isolates stale mappings by type and property, and scans past other-property sync events", async () => {
+  const { db, env } = createFixture();
+  const recentIso = new Date(Date.now() - 5 * 60_000).toISOString();
+
+  // Seed synced references for all Catskills canonical entities, with one row
+  // carrying syncError AND a matching mews_reference_sync_failed audit event.
+  db.exec(`
+    INSERT INTO mews_reference_sync (id, tenant_id, location_id, reference_type, reference_id, payload_json, source_system, synced_at, reconciled_at) VALUES
+      ('sync-cat-hotel', '${TENANT_A}', 'loc-catskills', 'hotel', 'mews-hotel-catskills', '{"name":"Catskills"}', 'mews', '${recentIso}', '${recentIso}'),
+      ('sync-cat-alpine', '${TENANT_A}', 'loc-catskills', 'room_category', 'mews-cat-alpine', '{"name":"Alpine","syncError":"mews_upstream_failed","errorCode":"mews_upstream_failed"}', 'mews', '${recentIso}', '${recentIso}'),
+      ('sync-cat-rate', '${TENANT_A}', 'loc-catskills', 'rate_group', 'mews-rg-flex', '{"name":"Flex Rate"}', 'mews', '${recentIso}', '${recentIso}'),
+      ('sync-cat-extra', '${TENANT_A}', 'loc-catskills', 'product', 'mews-prod-firewood', '{"name":"Firewood"}', 'mews', '${recentIso}', '${recentIso}');
+
+    -- Same-ID cross-type stale mapping in loc-catskills (room_type sharing mews_id with hotel)
+    -- and same-ID cross-property stale mapping in loc-nashville (rate sharing mews_id with Catskills rate).
+    INSERT INTO mews_mappings (id, tenant_id, location_id, type, mews_id, mews_name, internal_id, internal_name, mapping_status) VALUES
+      ('map-cross-type', '${TENANT_A}', 'loc-catskills', 'room_type', 'mews-hotel-catskills', 'Wrong Type Collision', 'rt-alpine', 'Alpine Suite', 'stale'),
+      ('map-cross-prop', '${TENANT_A}', 'loc-nashville', 'rate', 'mews-rg-flex', 'Wrong Property Collision', 'rate-nash', 'Music City Rate', 'stale');
+
+    -- Paired failure audit event for loc-catskills
+    INSERT INTO audit_logs (id, tenant_id, actor, action, target_type, target_id, metadata_json, created_at) VALUES
+      ('aud-cat-fail-1', '${TENANT_A}', 'catskills-admin@urbancowboy.com', 'mews_reference_sync_failed', 'mews_reference_sync', 'loc-catskills',
+       '{"locationId":"loc-catskills","errorCode":"mews_upstream_failed"}', '2026-12-15T01:00:00.000Z');
+  `);
+
+  // Insert 65 newer Nashville sync audit events so a naive LIMIT 50 before
+  // property filtering would miss aud-cat-fail-1.
+  const auditStmt = db.prepare(
+    "INSERT INTO audit_logs (id, tenant_id, actor, action, target_type, target_id, metadata_json, created_at) VALUES (?1, ?2, ?3, 'mews_reference_synced', 'mews_reference_sync', 'loc-nashville', ?4, ?5)",
+  );
+  for (let i = 1; i <= 65; i++) {
+    const ts = new Date(Date.parse("2026-12-15T02:00:00.000Z") + i * 1000).toISOString();
+    auditStmt.run(
+      `aud-nash-sync-${String(i).padStart(3, "0")}`,
+      TENANT_A,
+      "portfolio-admin@urbancowboy.com",
+      '{"locationId":"loc-nashville"}',
+      ts,
+    );
+  }
+
+  // Portfolio admin filtering by location=loc-catskills
+  const res = await getDataSyncStatus(
+    makeReq("/api/admin/data-sync?location=loc-catskills", portfolioAdminJwt),
+    env,
+  );
+  assert.equal(res.status, 200);
+  const body = (await res.json()) as any;
+
+  // 1) Paired failure (sync row + audit event) is counted once, not twice
+  assert.equal(body.summary.failedCount, 1);
+
+  // 2) Batched scan-cursor finds aud-cat-fail-1 past the 65 newer Nashville events
+  assert.equal(body.recentSyncEvents.length, 1);
+  assert.equal(body.recentSyncEvents[0].id, "aud-cat-fail-1");
+  assert.equal(body.summary.lastFailureCode, "mews_upstream_failed");
+
+  // 3) Same-ID cross-type and cross-property stale mappings do not false-positive unsyncedCanonical
+  assert.deepEqual(body.unsyncedCanonical, []);
 });
 
 test("5. POST /api/admin/data-sync/mews-references enforces role/scope, rejects transactional ARI types, records failures, and executes idempotently", async () => {
@@ -802,6 +973,120 @@ test("5. POST /api/admin/data-sync/mews-references enforces role/scope, rejects 
     db.prepare("SELECT COUNT(*) AS n FROM mews_reference_sync").get() as any
   ).n;
   assert.equal(syncRowCountAfter, syncRowCountBefore);
+});
+
+test("5b. POST /api/admin/data-sync/mews-references rejects incomplete upstream payloads without retiring valid references and enforces mapping-type correspondence", async () => {
+  const { db, env } = createFixture();
+  const recentIso = new Date().toISOString();
+
+  db.exec(`
+    INSERT INTO mews_reference_sync (id, tenant_id, location_id, reference_type, reference_id, payload_json, source_system, synced_at, reconciled_at) VALUES
+      ('sync-cat-hotel', '${TENANT_A}', 'loc-catskills', 'hotel', 'mews-hotel-catskills', '{"name":"Catskills"}', 'mews', '${recentIso}', '${recentIso}'),
+      ('sync-cat-room', '${TENANT_A}', 'loc-catskills', 'room_category', 'mews-cat-alpine', '{"name":"Alpine Suite"}', 'mews', '${recentIso}', '${recentIso}'),
+      ('sync-nash-hotel', '${TENANT_A}', 'loc-nashville', 'hotel', 'mews-hotel-nashville', '{"name":"Nashville"}', 'mews', '${recentIso}', '${recentIso}');
+
+    -- Same-ID collision: a stale room_type mapping whose mews_id collides with the hotel reference ID,
+    -- plus a valid mapped room_type mapping for mews-cat-alpine.
+    INSERT INTO mews_mappings (id, tenant_id, location_id, type, mews_id, mews_name, internal_id, internal_name, mapping_status) VALUES
+      ('map-collision-room', '${TENANT_A}', 'loc-catskills', 'room_type', 'mews-hotel-catskills', 'Collision Room', 'rt-alpine', 'Alpine Suite', 'stale'),
+      ('map-valid-alpine', '${TENANT_A}', 'loc-catskills', 'room_type', 'mews-cat-alpine', 'Alpine Suite', 'rt-alpine', 'Alpine Suite', 'mapped');
+  `);
+
+  // Case A: Upstream returns 200 OK with empty object `{}`
+  mockMewsResponse = { status: 200, body: {} };
+  const emptyRes = await triggerMewsReferenceSync(
+    makeReq("/api/admin/data-sync/mews-references", catskillsAdminJwt, {
+      method: "POST",
+      body: JSON.stringify({ locationId: "loc-catskills" }),
+    }),
+    env,
+  );
+  assert.equal(emptyRes.status, 502);
+  const emptyBody = (await emptyRes.json()) as any;
+  assert.equal(emptyBody.error, "mews_incomplete_response");
+  assert.equal(emptyBody.reason, "missing_configurations");
+
+  // Verify existing references and mappings are completely untouched (not retired or marked stale)
+  const roomAfterEmpty = db
+    .prepare("SELECT payload_json, reconciled_at FROM mews_reference_sync WHERE id = 'sync-cat-room'")
+    .get() as any;
+  assert.equal(JSON.parse(roomAfterEmpty.payload_json).status, undefined);
+  assert.ok(roomAfterEmpty.reconciled_at);
+  assert.equal(
+    (db.prepare("SELECT mapping_status FROM mews_mappings WHERE id = 'map-valid-alpine'").get() as any)
+      .mapping_status,
+    "mapped",
+  );
+
+  // Case B: Upstream returns partial collections (Categories present, Products & RateGroups missing)
+  mockMewsResponse = {
+    status: 200,
+    body: {
+      Configurations: [
+        {
+          Id: "cfg-catskills",
+          Enterprise: {
+            Id: "mews-hotel-catskills",
+            Name: { "en-US": "Urban Cowboy Catskills" },
+            Categories: [{ Id: "mews-cat-alpine", Name: { "en-US": "Alpine Suite" } }],
+          },
+        },
+      ],
+    },
+  };
+  const partialRes = await triggerMewsReferenceSync(
+    makeReq("/api/admin/data-sync/mews-references", catskillsAdminJwt, {
+      method: "POST",
+      body: JSON.stringify({ locationId: "loc-catskills" }),
+    }),
+    env,
+  );
+  assert.equal(partialRes.status, 502);
+  const partialBody = (await partialRes.json()) as any;
+  assert.equal(partialBody.error, "mews_incomplete_response");
+  assert.equal(partialBody.reason, "incomplete_reference_collections");
+  assert.deepEqual(partialBody.missingCollections, ["product", "rate_group"]);
+
+  // Case C: Missing requested-property configuration (requesting loc-nashville when only Catskills is in upstream)
+  const missingPropRes = await triggerMewsReferenceSync(
+    makeReq("/api/admin/data-sync/mews-references", portfolioAdminJwt, {
+      method: "POST",
+      body: JSON.stringify({
+        locationId: "loc-nashville",
+        referenceTypes: ["hotel", "room_category"],
+      }),
+    }),
+    env,
+  );
+  assert.equal(missingPropRes.status, 502);
+  const missingPropBody = (await missingPropRes.json()) as any;
+  assert.equal(missingPropBody.error, "mews_incomplete_response");
+  assert.equal(missingPropBody.reason, "missing_requested_property_configuration");
+
+  // Verify loc-nashville's existing reference was NOT retired
+  const nashHotel = db
+    .prepare("SELECT payload_json, reconciled_at FROM mews_reference_sync WHERE id = 'sync-nash-hotel'")
+    .get() as any;
+  assert.equal(JSON.parse(nashHotel.payload_json).status, undefined);
+  assert.ok(nashHotel.reconciled_at);
+
+  // Case D: Valid sync for ["hotel"] does NOT mark the colliding room_type mapping as mapped
+  const hotelOnlySync = await triggerMewsReferenceSync(
+    makeReq("/api/admin/data-sync/mews-references", catskillsAdminJwt, {
+      method: "POST",
+      body: JSON.stringify({
+        locationId: "loc-catskills",
+        referenceTypes: ["hotel"],
+      }),
+    }),
+    env,
+  );
+  assert.equal(hotelOnlySync.status, 200);
+  const collisionMappingAfter = db
+    .prepare("SELECT mapping_status, mews_name FROM mews_mappings WHERE id = 'map-collision-room'")
+    .get() as any;
+  assert.equal(collisionMappingAfter.mapping_status, "stale");
+  assert.equal(collisionMappingAfter.mews_name, "Collision Room");
 });
 
 test("6. Candidate v10/v12 mews_reference_sync schema compatibility", async () => {

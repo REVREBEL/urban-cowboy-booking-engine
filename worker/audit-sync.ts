@@ -746,6 +746,96 @@ function isAuditEntryInPropertyScope(
   return false;
 }
 
+const MAPPING_TYPE_TO_REF_TYPE: Readonly<Record<string, MewsReferenceType>> = {
+  location: "hotel",
+  room_type: "room_category",
+  extra: "product",
+  rate: "rate_group",
+};
+
+function doesMappingTypeMatchReferenceType(
+  mappingType: string,
+  referenceType: string,
+): boolean {
+  const primary = MAPPING_TYPE_TO_REF_TYPE[mappingType];
+  if (primary === referenceType) return true;
+  // Explicit alias: a D1 rate mapping may reference a Mews product or rate
+  if (mappingType === "rate" && (referenceType === "product" || referenceType === "rate")) {
+    return true;
+  }
+  return false;
+}
+
+async function scanScopedAuditLogs(opts: {
+  db: Db;
+  baseWhere: string[];
+  baseBinds: unknown[];
+  initialCursor: { createdAt: string; id: string } | null;
+  targetCount: number;
+  batchSize: number;
+  lookups: TenantLookupContext;
+  allowedLocationSet: Set<string> | null;
+}): Promise<AuditLogEntryDto[]> {
+  const {
+    db,
+    baseWhere,
+    baseBinds,
+    initialCursor,
+    targetCount,
+    batchSize,
+    lookups,
+    allowedLocationSet,
+  } = opts;
+  const matched: AuditLogEntryDto[] = [];
+  let scanCursor = initialCursor;
+
+  while (matched.length < targetCount) {
+    const iterWhere = [...baseWhere];
+    const iterBinds = [...baseBinds];
+    if (scanCursor) {
+      iterBinds.push(scanCursor.createdAt, scanCursor.id);
+      const tIdx = `?${iterBinds.length - 1}`;
+      const idIdx = `?${iterBinds.length}`;
+      iterWhere.push(`(a.created_at < ${tIdx} OR (a.created_at = ${tIdx} AND a.id < ${idIdx}))`);
+    }
+    iterBinds.push(batchSize);
+    const limitIdx = `?${iterBinds.length}`;
+
+    const rowsRes = await db
+      .prepare(
+        `SELECT a.id, a.tenant_id, a.actor, a.action, a.target_type, a.target_id, a.metadata_json, a.created_at
+           FROM audit_logs a
+          WHERE ${iterWhere.join(" AND ")}
+          ORDER BY a.created_at DESC, a.id DESC
+          LIMIT ${limitIdx}`,
+      )
+      .bind(...iterBinds)
+      .all<RawAuditRow>();
+
+    const rows = rowsRes.results ?? [];
+    if (rows.length === 0) break;
+
+    for (const row of rows) {
+      const { dto, candidateLocationIds } = toAuditLogDto(row, lookups);
+      if (allowedLocationSet !== null) {
+        if (!isAuditEntryInPropertyScope(dto, candidateLocationIds, allowedLocationSet)) {
+          continue;
+        }
+      }
+      matched.push(dto);
+      if (matched.length >= targetCount) break;
+    }
+
+    if (rows.length < batchSize || matched.length >= targetCount) {
+      break;
+    }
+    const lastScanned = rows[rows.length - 1];
+    scanCursor = { createdAt: lastScanned.created_at, id: lastScanned.id };
+  }
+
+  return matched;
+}
+
 // ---------------------------------------------------------------------------
 // 1. GET /api/admin/audit-logs (Read-Only Scoped Audit Ledger)
 // ---------------------------------------------------------------------------
@@ -836,33 +926,17 @@ async function listAuditLogsImpl(request: Request, env: EnvWithDb): Promise<Resp
       `(lower(a.action) LIKE ${pIdx} OR lower(COALESCE(a.actor, '')) LIKE ${pIdx} OR lower(COALESCE(a.target_type, '')) LIKE ${pIdx} OR lower(COALESCE(a.target_id, '')) LIKE ${pIdx})`,
     );
   }
+  let initialCursor: { createdAt: string; id: string } | null = null;
   if (cursor) {
     const sep = cursor.lastIndexOf("|");
     if (sep <= 0 || sep === cursor.length - 1) {
       return fail(400, "invalid_cursor");
     }
-    const cursorTime = cursor.slice(0, sep);
-    const cursorId = cursor.slice(sep + 1);
-    binds.push(cursorTime, cursorId);
-    const tIdx = `?${binds.length - 1}`;
-    const idIdx = `?${binds.length}`;
-    where.push(`(a.created_at < ${tIdx} OR (a.created_at = ${tIdx} AND a.id < ${idIdx}))`);
+    initialCursor = {
+      createdAt: cursor.slice(0, sep),
+      id: cursor.slice(sep + 1),
+    };
   }
-
-  // Fetch rows ordered deterministically; apply property scope filter in memory
-  // with full entity graph resolution so historical and composite references are exact.
-  const scanLimit = Math.min(limit * 4 + 20, 600);
-  binds.push(scanLimit);
-  const rowsRes = await db
-    .prepare(
-      `SELECT a.id, a.tenant_id, a.actor, a.action, a.target_type, a.target_id, a.metadata_json, a.created_at
-         FROM audit_logs a
-        WHERE ${where.join(" AND ")}
-        ORDER BY a.created_at DESC, a.id DESC
-        LIMIT ?${binds.length}`,
-    )
-    .bind(...binds)
-    .all<RawAuditRow>();
 
   const allowedLocationSet: Set<string> | null = requestedLoc
     ? new Set([requestedLoc])
@@ -870,17 +944,19 @@ async function listAuditLogsImpl(request: Request, env: EnvWithDb): Promise<Resp
       ? null
       : new Set(scopeArray(principal));
 
-  const matched: AuditLogEntryDto[] = [];
-  for (const row of rowsRes.results ?? []) {
-    const { dto, candidateLocationIds } = toAuditLogDto(row, lookups);
-    if (allowedLocationSet !== null) {
-      if (!isAuditEntryInPropertyScope(dto, candidateLocationIds, allowedLocationSet)) {
-        continue;
-      }
-    }
-    matched.push(dto);
-    if (matched.length > limit) break;
-  }
+  // Scan ordered batches advancing an internal scan cursor until limit + 1
+  // property-scoped matches are found or the audit_logs table is exhausted.
+  const batchSize = Math.min(Math.max(limit * 2, 50), 200);
+  const matched = await scanScopedAuditLogs({
+    db,
+    baseWhere: where,
+    baseBinds: binds,
+    initialCursor,
+    targetCount: limit + 1,
+    batchSize,
+    lookups,
+    allowedLocationSet,
+  });
 
   const hasMore = matched.length > limit;
   const pageItems = hasMore ? matched.slice(0, limit) : matched;
@@ -1012,7 +1088,18 @@ function resolveCanonicalBindingForReference(
         rate.rateProductId === referenceId &&
         (!locationId || !rate.locationId || rate.locationId === locationId)
       ) {
-        return { table: "rates", id: rate.id, name: rate.name, mappingStale: false };
+        const m = mappings.find(
+          (row) =>
+            row.type === "rate" &&
+            row.mews_id === referenceId &&
+            (!locationId || row.location_id === locationId),
+        );
+        return {
+          table: "rates",
+          id: rate.id,
+          name: rate.name,
+          mappingStale: m?.mapping_status === "stale",
+        };
       }
     }
   }
@@ -1039,7 +1126,10 @@ function resolveCanonicalBindingForReference(
   }
 
   const fallbackMapping = mappings.find(
-    (row) => row.mews_id === referenceId && (!locationId || row.location_id === locationId),
+    (row) =>
+      row.mews_id === referenceId &&
+      doesMappingTypeMatchReferenceType(row.type, referenceType) &&
+      (!locationId || row.location_id === locationId),
   );
   if (fallbackMapping) {
     return {
@@ -1142,6 +1232,7 @@ async function getDataSyncStatusImpl(request: Request, env: EnvWithDb): Promise<
   let staleCount = 0;
   let unreconciledCount = 0;
   let failedCount = 0;
+  const rowFailureKeys = new Set<string>();
   let lastSyncedMs: number | null = null;
   let lastSyncedAt: string | null = null;
   let lastReconciledMs: number | null = null;
@@ -1214,6 +1305,18 @@ async function getDataSyncStatusImpl(request: Request, env: EnvWithDb): Promise<
     if (safePayload.syncError) {
       healthState = "failed";
       failedCount++;
+      const locKey = row.location_id ?? "portfolio";
+      const errCode =
+        typeof safePayload.errorCode === "string"
+          ? safePayload.errorCode
+          : typeof safePayload.syncError === "string"
+            ? safePayload.syncError
+            : "sync_error";
+      rowFailureKeys.add(`loc-code:${locKey}|${errCode}`);
+      rowFailureKeys.add(`loc-time:${locKey}|${row.synced_at}`);
+      if (typeof safePayload.auditId === "string") {
+        rowFailureKeys.add(`audit:${safePayload.auditId}`);
+      }
     } else if (
       staleReasons.includes("retired_in_source") ||
       staleReasons.includes("sync_age_exceeded") ||
@@ -1273,6 +1376,7 @@ async function getDataSyncStatusImpl(request: Request, env: EnvWithDb): Promise<
     locId: string | null,
     refType: MewsReferenceType,
     mewsId: string | null,
+    entityLocationIds?: readonly string[],
   ) => {
     if (!mewsId || !mewsId.trim()) return;
     if (referenceTypeFilter && refType !== referenceTypeFilter) return;
@@ -1280,10 +1384,23 @@ async function getDataSyncStatusImpl(request: Request, env: EnvWithDb): Promise<
       if (!locId || !allowedLocationSet.has(locId)) return;
     }
     const matchedItem = items.find(
-      (i) => i.referenceType === refType && i.referenceId === mewsId,
+      (i) =>
+        i.referenceType === refType &&
+        i.referenceId === mewsId &&
+        (!locId || !i.locationId || i.locationId === locId),
     );
+    const candidateLocs =
+      entityLocationIds && entityLocationIds.length > 0
+        ? entityLocationIds
+        : locId
+          ? [locId]
+          : [];
     const staleMap = rawMappings.find(
-      (m) => m.mews_id === mewsId && m.mapping_status === "stale",
+      (m) =>
+        m.mews_id === mewsId &&
+        m.mapping_status === "stale" &&
+        doesMappingTypeMatchReferenceType(m.type, refType) &&
+        (candidateLocs.length === 0 || candidateLocs.includes(m.location_id)),
     );
     const locName = locId ? (lookups.locationsById.get(locId)?.name ?? null) : null;
     if (!matchedItem) {
@@ -1348,12 +1465,21 @@ async function getDataSyncStatusImpl(request: Request, env: EnvWithDb): Promise<
   }
   for (const extra of lookups.extrasById.values()) {
     if (extra.status === "archived") continue;
-    const primaryLoc =
-      extra.locationIds.find((id) => allowedLocationSet === null || allowedLocationSet.has(id)) ??
-      extra.locationIds[0] ??
-      null;
-    if (allowedLocationSet !== null && extra.locationIds.length === 0) continue;
-    checkCanonical("extras", extra.id, extra.name, primaryLoc, "product", extra.mewsProductId);
+    const scopedExtraLocs =
+      allowedLocationSet === null
+        ? extra.locationIds
+        : extra.locationIds.filter((id) => allowedLocationSet.has(id));
+    const primaryLoc = scopedExtraLocs[0] ?? extra.locationIds[0] ?? null;
+    if (allowedLocationSet !== null && scopedExtraLocs.length === 0) continue;
+    checkCanonical(
+      "extras",
+      extra.id,
+      extra.name,
+      primaryLoc,
+      "product",
+      extra.mewsProductId,
+      scopedExtraLocs,
+    );
   }
 
   const mappingsDto: MewsMappingItemDto[] = rawMappings.map((m) => ({
@@ -1373,32 +1499,26 @@ async function getDataSyncStatusImpl(request: Request, env: EnvWithDb): Promise<
 
   const staleMappingsCount = mappingsDto.filter((m) => m.mappingStatus === "stale").length;
 
-  // Load recent sync audit logs in scope
-  const recentSyncEvents: AuditLogEntryDto[] = [];
+  // Load recent sync audit logs in scope using batched scan cursor so other
+  // properties' sync volume never truncates this property's sync history.
+  let recentSyncEvents: AuditLogEntryDto[] = [];
   let lastFailureAt: string | null = null;
   let lastFailureCode: string | null = null;
 
   if (schema.tables.has("audit_logs")) {
     const syncActionList = SYNC_AUDIT_ACTIONS.map((a) => `'${a}'`).join(", ");
-    const auditRes = await db
-      .prepare(
-        `SELECT id, tenant_id, actor, action, target_type, target_id, metadata_json, created_at
-           FROM audit_logs
-          WHERE tenant_id = ?1 AND action IN (${syncActionList})
-          ORDER BY created_at DESC, id DESC
-          LIMIT 50`,
-      )
-      .bind(tenantId)
-      .all<RawAuditRow>()
-      .catch(() => ({ results: [] as RawAuditRow[] }));
+    recentSyncEvents = await scanScopedAuditLogs({
+      db,
+      baseWhere: ["a.tenant_id = ?1", `a.action IN (${syncActionList})`],
+      baseBinds: [tenantId],
+      initialCursor: null,
+      targetCount: 25,
+      batchSize: 50,
+      lookups,
+      allowedLocationSet,
+    });
 
-    for (const row of auditRes.results ?? []) {
-      const { dto, candidateLocationIds } = toAuditLogDto(row, lookups);
-      if (allowedLocationSet !== null) {
-        if (!isAuditEntryInPropertyScope(dto, candidateLocationIds, allowedLocationSet)) {
-          continue;
-        }
-      }
+    for (const dto of recentSyncEvents) {
       if (
         (dto.action === "mews_reference_sync_failed" || dto.action === "snapshot_refresh_failed") &&
         !lastFailureAt
@@ -1412,10 +1532,24 @@ async function getDataSyncStatusImpl(request: Request, env: EnvWithDb): Promise<
               : dto.action;
       }
       if (dto.action === "mews_reference_sync_failed") {
-        failedCount++;
+        const locKey = dto.locationId ?? "portfolio";
+        const errCode =
+          typeof dto.metadata.errorCode === "string"
+            ? dto.metadata.errorCode
+            : typeof dto.metadata.error === "string"
+              ? dto.metadata.error
+              : "sync_error";
+        const alreadyCounted =
+          rowFailureKeys.has(`audit:${dto.id}`) ||
+          rowFailureKeys.has(`loc-code:${locKey}|${errCode}`) ||
+          rowFailureKeys.has(`loc-time:${locKey}|${dto.createdAt}`);
+        if (!alreadyCounted) {
+          failedCount++;
+          rowFailureKeys.add(`audit:${dto.id}`);
+          rowFailureKeys.add(`loc-code:${locKey}|${errCode}`);
+          rowFailureKeys.add(`loc-time:${locKey}|${dto.createdAt}`);
+        }
       }
-      recentSyncEvents.push(dto);
-      if (recentSyncEvents.length >= 25) break;
     }
   }
 
@@ -1480,30 +1614,41 @@ function resolveConfigLocationId(
         : null;
   const configId = typeof cfg.Id === "string" ? cfg.Id.trim() : null;
 
-  // 1. Direct match by locations.mews_hotel_id
+  // 1. Direct match by locations.mews_hotel_id against this configuration's IDs
   for (const loc of lookups.locationsById.values()) {
     if (
       loc.mewsHotelId &&
-      (loc.mewsHotelId === enterpriseId ||
-        loc.mewsHotelId === configId ||
-        (env.MEWS_HOTEL_ID && loc.mewsHotelId === env.MEWS_HOTEL_ID))
+      (loc.mewsHotelId === enterpriseId || loc.mewsHotelId === configId)
     ) {
       return loc.id;
     }
   }
 
+  // If the configuration carries an explicit enterpriseId that did not match any
+  // location with a configured mews_hotel_id, only fall back when the target
+  // location has no conflicting mews_hotel_id.
+  const canBindToLocation = (locId: string): boolean => {
+    const loc = lookups.locationsById.get(locId);
+    if (!loc) return false;
+    if (!loc.mewsHotelId) return true;
+    if (enterpriseId) return loc.mewsHotelId === enterpriseId;
+    if (configId && loc.mewsHotelId === configId) return true;
+    return Boolean(env.MEWS_HOTEL_ID && loc.mewsHotelId === env.MEWS_HOTEL_ID);
+  };
+
   // 2. Match via propertiesForEnv
   if (configId && env.MEWS_CONFIG_ID) {
     const prop = propertyByConfig(env as Env, configId);
     if (prop) {
-      if (prop.locationCmsItemId && lookups.locationsById.has(prop.locationCmsItemId)) {
+      if (prop.locationCmsItemId && canBindToLocation(prop.locationCmsItemId)) {
         return prop.locationCmsItemId;
       }
       for (const loc of lookups.locationsById.values()) {
         const labelLower = prop.label.toLowerCase();
         if (
-          labelLower.includes(loc.slug.toLowerCase()) ||
-          labelLower.includes(loc.name.toLowerCase())
+          (labelLower.includes(loc.slug.toLowerCase()) ||
+            labelLower.includes(loc.name.toLowerCase())) &&
+          canBindToLocation(loc.id)
         ) {
           return loc.id;
         }
@@ -1511,52 +1656,143 @@ function resolveConfigLocationId(
     }
   }
 
-  // 3. Explicit requested locationId (already verified to belong to tenant)
-  if (requestedLocationId && lookups.locationsById.has(requestedLocationId)) {
+  // 3. Explicit requested locationId if it has no conflicting mews_hotel_id
+  if (requestedLocationId && canBindToLocation(requestedLocationId)) {
     return requestedLocationId;
   }
 
-  // 4. Single-location tenant fallback
+  // 4. Single-location tenant fallback if compatible
   if (lookups.locationsById.size === 1) {
-    return [...lookups.locationsById.keys()][0];
+    const soleId = [...lookups.locationsById.keys()][0];
+    if (canBindToLocation(soleId)) return soleId;
   }
 
-  return requestedLocationId;
+  return null;
 }
 
-function extractStableReferencesFromConfig(
+type ValidatedExtractionResult =
+  | {
+      ok: true;
+      references: ExtractedMewsReference[];
+      syncedLocationIds: Set<string>;
+    }
+  | {
+      ok: false;
+      reason: string;
+      missingCollections: string[];
+    };
+
+function validateAndExtractMewsReferences(
   data: Record<string, any>,
   env: EnvWithDb,
   lookups: TenantLookupContext,
   requestedLocationId: string | null,
   allowedTypes: Set<MewsReferenceType>,
-): ExtractedMewsReference[] {
-  const out = new Map<string, ExtractedMewsReference>();
-  const configs: Record<string, any>[] = Array.isArray(data.Configurations)
-    ? data.Configurations
-    : [data];
+): ValidatedExtractionResult {
+  if (!Array.isArray(data.Configurations) || data.Configurations.length === 0) {
+    return {
+      ok: false,
+      reason: "missing_configurations",
+      missingCollections: ["Configurations"],
+    };
+  }
 
+  const matchedConfigs: Array<{ cfg: Record<string, any>; locationId: string | null }> = [];
+  for (const rawCfg of data.Configurations) {
+    if (!rawCfg || typeof rawCfg !== "object" || Array.isArray(rawCfg)) continue;
+    const locId = resolveConfigLocationId(rawCfg, env, lookups, requestedLocationId);
+    if (requestedLocationId) {
+      if (locId !== requestedLocationId) continue;
+      matchedConfigs.push({ cfg: rawCfg, locationId: requestedLocationId });
+    } else {
+      matchedConfigs.push({ cfg: rawCfg, locationId: locId });
+    }
+  }
+
+  if (matchedConfigs.length === 0) {
+    return {
+      ok: false,
+      reason: requestedLocationId
+        ? "missing_requested_property_configuration"
+        : "missing_configurations",
+      missingCollections: [requestedLocationId ?? "Configurations"],
+    };
+  }
+
+  // Validate that every matched configuration provides the required collections
+  // for all requested reference types before extracting or retiring anything.
+  const missingCollections = new Set<string>();
+  for (const { cfg } of matchedConfigs) {
+    const ent =
+      cfg.Enterprise && typeof cfg.Enterprise === "object" && !Array.isArray(cfg.Enterprise)
+        ? (cfg.Enterprise as Record<string, any>)
+        : null;
+    if (!ent) {
+      missingCollections.add("Enterprise");
+      continue;
+    }
+
+    if (allowedTypes.has("hotel")) {
+      const hotelId =
+        (typeof ent.Id === "string" && ent.Id.trim()) ||
+        (typeof cfg.EnterpriseId === "string" && cfg.EnterpriseId.trim()) ||
+        null;
+      if (!hotelId) missingCollections.add("hotel");
+    }
+    if (allowedTypes.has("room_category")) {
+      if (!Array.isArray(ent.Categories) && !Array.isArray(cfg.RoomCategories)) {
+        missingCollections.add("room_category");
+      }
+    }
+    if (allowedTypes.has("product")) {
+      if (!Array.isArray(ent.Products) && !Array.isArray(cfg.Products)) {
+        missingCollections.add("product");
+      }
+    }
+    if (allowedTypes.has("rate_group")) {
+      if (
+        !Array.isArray(ent.RateGroups) &&
+        !Array.isArray(cfg.RateGroups) &&
+        !Array.isArray(ent.Rates) &&
+        !Array.isArray(cfg.Rates)
+      ) {
+        missingCollections.add("rate_group");
+      }
+    }
+    if (allowedTypes.has("age_category")) {
+      const hasAgeArray =
+        Array.isArray(ent.AgeCategories) || Array.isArray(cfg.AgeCategories);
+      const hasEnvFallback = Boolean(
+        env.MEWS_CONFIG_ID && (env.MEWS_ADULT_AGE_CATEGORY_ID || env.MEWS_CHILD_AGE_CATEGORY_ID),
+      );
+      if (!hasAgeArray && !hasEnvFallback) {
+        missingCollections.add("age_category");
+      }
+    }
+  }
+
+  if (missingCollections.size > 0) {
+    return {
+      ok: false,
+      reason: "incomplete_reference_collections",
+      missingCollections: [...missingCollections],
+    };
+  }
+
+  const out = new Map<string, ExtractedMewsReference>();
+  const syncedLocationIds = new Set<string>();
   const defaultCurrency =
     typeof data.CurrencyCode === "string" && data.CurrencyCode ? data.CurrencyCode : "USD";
 
-  for (const cfg of configs) {
-    if (!cfg || typeof cfg !== "object") continue;
-    const locId = resolveConfigLocationId(cfg, env, lookups, requestedLocationId);
-    if (requestedLocationId && locId && locId !== requestedLocationId) {
-      continue;
-    }
-    const effectiveLocId = requestedLocationId ?? locId ?? null;
-    const ent = (cfg.Enterprise && typeof cfg.Enterprise === "object" ? cfg.Enterprise : cfg) as Record<
-      string,
-      any
-    >;
+  for (const { cfg, locationId: effectiveLocId } of matchedConfigs) {
+    if (effectiveLocId) syncedLocationIds.add(effectiveLocId);
+    const ent = cfg.Enterprise as Record<string, any>;
 
     // 1. hotel
     if (allowedTypes.has("hotel")) {
       const hotelId =
         (typeof ent.Id === "string" && ent.Id.trim()) ||
         (typeof cfg.EnterpriseId === "string" && cfg.EnterpriseId.trim()) ||
-        (typeof env.MEWS_HOTEL_ID === "string" && env.MEWS_HOTEL_ID.trim()) ||
         null;
       if (hotelId) {
         const name =
@@ -1738,7 +1974,11 @@ function extractStableReferencesFromConfig(
     }
   }
 
-  return [...out.values()];
+  return {
+    ok: true,
+    references: [...out.values()],
+    syncedLocationIds,
+  };
 }
 
 async function triggerMewsReferenceSyncImpl(
@@ -1919,13 +2159,48 @@ async function triggerMewsReferenceSyncImpl(
   }
 
   const lookups = await loadTenantLookups(db, tenantId, schema);
-  const extracted = extractStableReferencesFromConfig(
+  const validated = validateAndExtractMewsReferences(
     mewsRes.data,
     env,
     lookups,
     effectiveLocationId,
     selectedTypesSet,
   );
+
+  if (!validated.ok) {
+    const failAuditId = crypto.randomUUID();
+    if (schema.tables.has("audit_logs")) {
+      const failMeta = {
+        locationId: effectiveLocationId,
+        referenceTypes: selectedTypes,
+        errorCode: "mews_incomplete_response",
+        reason: validated.reason,
+        missingCollections: validated.missingCollections,
+      };
+      await db
+        .prepare(
+          "INSERT INTO audit_logs (id, tenant_id, actor, action, target_type, target_id, metadata_json, created_at) VALUES (?1, ?2, ?3, 'mews_reference_sync_failed', 'mews_reference_sync', ?4, ?5, ?6)",
+        )
+        .bind(
+          failAuditId,
+          tenantId,
+          actor,
+          effectiveLocationId ?? "portfolio",
+          JSON.stringify(failMeta),
+          nowIso,
+        )
+        .run()
+        .catch(() => undefined);
+    }
+    return fail(502, "mews_incomplete_response", {
+      reason: validated.reason,
+      missingCollections: validated.missingCollections,
+      auditId: failAuditId,
+    });
+  }
+
+  const extracted = validated.references;
+  const syncedLocationIds = validated.syncedLocationIds;
 
   // Load existing mews_reference_sync rows for tenant
   const selectCols = schema.isCandidateSyncSchema
@@ -2074,11 +2349,13 @@ async function triggerMewsReferenceSyncImpl(
       );
     }
 
-    // Reconcile matching mews_mappings rows if enabled
+    // Reconcile matching mews_mappings rows if enabled (enforcing reference-type correspondence)
     if (parsedInput.data.reconcileMappings && existingMappings.length > 0) {
       for (const m of existingMappings) {
         if (
           m.mews_id === ref.referenceId &&
+          doesMappingTypeMatchReferenceType(m.type, ref.referenceType) &&
+          (!resolvedLocationId || m.location_id === resolvedLocationId) &&
           (!effectiveLocationId || m.location_id === effectiveLocationId)
         ) {
           const nextName = ref.referenceName || m.mews_name;
@@ -2094,10 +2371,16 @@ async function triggerMewsReferenceSyncImpl(
     }
   }
 
+  const isLocationInSyncedScope = (locId: string | null | undefined): boolean => {
+    if (effectiveLocationId) return locId === effectiveLocationId;
+    if (!locId) return true;
+    return syncedLocationIds.size === 0 || syncedLocationIds.has(locId);
+  };
+
   // Mark previously synced rows in the synced scope & types that were absent from upstream as retired/stale
   for (const existing of existingSyncRes.results ?? []) {
     if (!selectedTypesSet.has(existing.reference_type as MewsReferenceType)) continue;
-    if (effectiveLocationId && existing.location_id !== effectiveLocationId) continue;
+    if (!isLocationInSyncedScope(existing.location_id)) continue;
     const key = `${existing.reference_type}:${existing.reference_id}`;
     if (seenKeys.has(key)) continue;
 
@@ -2131,15 +2414,9 @@ async function triggerMewsReferenceSyncImpl(
 
   // Mark mews_mappings in the synced scope whose Mews reference was absent as stale
   if (parsedInput.data.reconcileMappings && existingMappings.length > 0) {
-    const mappingTypeToRefType: Record<string, MewsReferenceType> = {
-      room_type: "room_category",
-      extra: "product",
-      rate: "rate_group",
-      location: "hotel",
-    };
     for (const m of existingMappings) {
-      if (effectiveLocationId && m.location_id !== effectiveLocationId) continue;
-      const correspondingRefType = mappingTypeToRefType[m.type];
+      if (!isLocationInSyncedScope(m.location_id)) continue;
+      const correspondingRefType = MAPPING_TYPE_TO_REF_TYPE[m.type];
       if (!correspondingRefType || !selectedTypesSet.has(correspondingRefType)) continue;
       const seenForType = seenMewsIdsByType.get(correspondingRefType);
       const alsoSeenInProduct =
