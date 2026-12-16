@@ -53,7 +53,7 @@ A **single Worker** (`worker/index.ts`):
 - **No CORS issues**: the browser only calls `/api/mews/*` on the same origin as the frontend.
 - Centralized 12-second timeout handling, errors, payment verification, and **response curation**
   such as reducing a raw `getPricing` response of approximately 380 KB to roughly 1 KB of EUR-specific data, and reducing reservations to lightweight JSON.
-- One repository, one deployment (`wrangler deploy`), compatible with **Cloudflare Workers Builds** through Git.
+- One repository, one guarded deployment (`pnpm run deploy`), compatible with **Cloudflare Workers Builds** through Git.
 
 ---
 
@@ -84,7 +84,7 @@ From the browser's perspective, everything is served from the same origin (`:517
 | `pnpm run dev` | Build frontend + Worker (`wrangler dev`, :8787) + Vite (HMR, :5173), with `/api` proxied. |
 | `pnpm run build` | Static frontend build → `dist/`. |
 | `pnpm run preview` | Build then run `wrangler dev` (:8787), testing the Worker, frontend, and `/api` from a single origin just like production. |
-| `pnpm run deploy` | Build then `wrangler deploy`, manually deploying the Worker + assets. |
+| `pnpm run deploy` | Render the production config, build, then deploy the Worker + assets with `--env=`. |
 | `pnpm run typecheck` | Run `tsc --noEmit` against `src/`. |
 
 ---
@@ -132,13 +132,13 @@ Using the CLI:
 
 The project uses the **Worker + Static Assets** model.
 
-`pnpm run build` produces the frontend (`dist/`), then `wrangler deploy` publishes the Worker (`worker/index.ts`) **and** uploads `dist/` as static assets.
+`pnpm run deploy` renders the approved production configuration, builds the frontend (`dist/`), and explicitly selects the top-level Wrangler environment to publish the Worker (`worker/index.ts`) and its static assets.
 
 1. Push to GitHub, already completed.
 2. Cloudflare Dashboard → **Workers & Pages → Create → Workers → Import a repository** → select the repository.
 3. Configure **Build & deploy settings**:
    - **Build command**: `pnpm run build`
-   - **Deploy command**: `pnpm exec wrangler deploy`
+   - **Deploy command**: `pnpm run deploy` (requires the approved root `.env` to be securely provisioned in the build environment)
    - **Non-production branch deploy command**: `pnpm exec wrangler versions upload`, providing preview URLs for PRs
    - **API token**: leave blank because Cloudflare creates one
 4. Use the shared `.env` and `pnpm run deploy`; `MEWS_CLIENT` is a text variable declared in `wrangler.toml [vars]`.
@@ -150,13 +150,12 @@ The project uses the **Worker + Static Assets** model.
 **Manual deployment via CLI:**
 
 ```bash
-pnpm run build && pnpm exec wrangler deploy
-# secret: pnpm exec wrangler secret put MEWS_CLIENT
+pnpm run deploy
 ```
 
 > ℹ️ This project does **not** use the “Pages Functions” model (`functions/`).
 > It uses **Workers + Static Assets**: one Worker routes `/api/*` and serves the frontend.
-> This is the default workflow offered by the current Cloudflare dashboard under “Workers Builds,” using `wrangler deploy`.
+> Use the guarded deployment command rather than deploying the committed Wrangler template directly.
 
 ---
 
