@@ -122,8 +122,15 @@ export function BookingRecoveryAdminPanel({
     setMessage(null);
     setError(null);
     try {
-      await api.post(`/api/admin/recovery/deliveries/${deliveryId}/dispatch`, {});
-      setMessage(`Dispatched delivery ${deliveryId}.`);
+      const res = await api.post<{ simulated?: boolean; delivery?: any }>(
+        `/api/admin/recovery/deliveries/${deliveryId}/dispatch`,
+        {},
+      );
+      setMessage(
+        res?.simulated
+          ? `Simulated delivery ${deliveryId} (dry-run only; no email sent).`
+          : `Dispatched delivery ${deliveryId}.`,
+      );
       await loadAll();
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));

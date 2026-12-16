@@ -162,6 +162,15 @@ const catskillsAdmin: Principal = {
   tenantId: TENANT_A,
 };
 
+const nashvilleAdmin: Principal = {
+  sub: "admin-nashville",
+  email: "nashville@urbancowboy.com",
+  groups: ["admin"],
+  roles: ["viewer", "admin"],
+  authorizedProperties: ["loc-nashville"],
+  tenantId: TENANT_A,
+};
+
 const auth = (principal: Principal) => async () => principal;
 
 test("1. Encrypted guest contacts, deterministic HMAC lookup, and zero raw secret/PII exposure", async () => {
@@ -504,6 +513,99 @@ test("2. Purpose-specific consent isolation, expiration, and withdrawal cancella
   );
   assert.equal(dispatchRes.status, 409);
   assert.equal(providerCalled, false);
+
+  // Scoped admin cannot record consent without a session -> 403 with no write
+  const countBeforeNoSess = (
+    db.prepare("SELECT COUNT(*) AS cnt FROM guest_consent_events WHERE contact_id = ?").get(contact.id) as any
+  ).cnt;
+  const noSessConsent = await recordGuestConsentEvent(
+    new Request("https://admin.test/api/admin/recovery/consent", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        contactId: contact.id,
+        purpose: "booking_recovery",
+        decision: "granted",
+        noticeVersion: "v3",
+        source: "admin_override",
+      }),
+    }),
+    env,
+    auth(catskillsAdmin),
+  );
+  assert.equal(noSessConsent.status, 403);
+  const countAfterNoSess = (
+    db.prepare("SELECT COUNT(*) AS cnt FROM guest_consent_events WHERE contact_id = ?").get(contact.id) as any
+  ).cnt;
+  assert.equal(countAfterNoSess, countBeforeNoSess);
+
+  // Scoped admin for another property supplying their own unrelated session cannot change consent -> 403 with no write
+  db.exec(`
+    INSERT INTO guest_sessions (id, tenant_id, location_id, anonymous_id, expires_at)
+    VALUES ('sess-nash-unrelated', '${TENANT_A}', 'loc-nashville', 'anon-nash', '2099-01-01T00:00:00.000Z');
+  `);
+  const unrelatedSessConsent = await recordGuestConsentEvent(
+    new Request("https://admin.test/api/admin/recovery/consent", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        contactId: contact.id,
+        sessionId: "sess-nash-unrelated",
+        purpose: "booking_recovery",
+        decision: "granted",
+        noticeVersion: "v3",
+        source: "admin_override",
+      }),
+    }),
+    env,
+    auth(nashvilleAdmin),
+  );
+  assert.equal(unrelatedSessConsent.status, 403);
+  const countAfterUnrelated = (
+    db.prepare("SELECT COUNT(*) AS cnt FROM guest_consent_events WHERE contact_id = ?").get(contact.id) as any
+  ).cnt;
+  assert.equal(countAfterUnrelated, countBeforeNoSess);
+
+  // Scoped admin cannot adopt an existing NULL-location session or mutate contact on session mismatch
+  db.exec(`
+    INSERT INTO guest_sessions (id, tenant_id, location_id, anonymous_id, expires_at)
+    VALUES ('sess-null-loc', '${TENANT_A}', NULL, 'anon-null', '2099-01-01T00:00:00.000Z');
+  `);
+  const adoptNullRes = await captureGuestContactAndConsent(
+    new Request("https://admin.test/api/admin/recovery/contacts", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        sessionId: "sess-null-loc",
+        locationId: "loc-catskills",
+        email: "null-adopt@example.com",
+      }),
+    }),
+    env,
+    auth(catskillsAdmin),
+  );
+  assert.equal(adoptNullRes.status, 403);
+  const nullLocSess = db.prepare("SELECT location_id, contact_id FROM guest_sessions WHERE id = 'sess-null-loc'").get() as any;
+  assert.equal(nullLocSess.location_id, null);
+  assert.equal(nullLocSess.contact_id, null);
+
+  const mismatchSessRes = await captureGuestContactAndConsent(
+    new Request("https://admin.test/api/admin/recovery/contacts", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        contactId: "should-not-write-contact",
+        sessionId: "sess-nash-unrelated",
+        locationId: "loc-catskills",
+        email: "mismatch-sess@example.com",
+      }),
+    }),
+    env,
+    auth(portfolioAdmin),
+  );
+  assert.equal(mismatchSessRes.status, 400);
+  const notWrittenContact = db.prepare("SELECT id FROM guest_contacts WHERE id = 'should-not-write-contact'").get();
+  assert.equal(notWrittenContact, undefined);
 });
 
 test("3. Recovery campaigns CRUD, portfolio authorization, and pause/archive cancellation", async () => {
@@ -1078,6 +1180,175 @@ test("5. Idempotent delivery queueing, safe bounded retries, and zero real netwo
   const d3Body = (await d3Res.json()) as any;
   assert.equal(d3Body.alreadySent, true);
   assert.equal(sentCalls.length, 2, "Provider must not be invoked again once delivery is sent");
+
+  // 6. Default simulated dispatch persists status='simulated', sent_at=null, and replay/list report simulated=true
+  await queueRecoveryDelivery(
+    new Request("https://admin.test/api/admin/recovery/deliveries", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        id: "del-sim-default",
+        contactId: contact.id,
+        campaignId: "camp-retry",
+        cartId: "cart-retry",
+        idempotencyKey: "idem-sim-default",
+      }),
+    }),
+    env,
+    auth(catskillsAdmin),
+  );
+  const simDisp1 = await dispatchRecoveryDelivery(
+    new Request("https://admin.test/api/admin/recovery/deliveries/del-sim-default/dispatch", {
+      method: "POST",
+    }),
+    env,
+    "del-sim-default",
+    auth(catskillsAdmin),
+  );
+  assert.equal(simDisp1.status, 200);
+  const simDisp1Body = (await simDisp1.json()) as any;
+  assert.equal(simDisp1Body.simulated, true);
+  assert.equal(simDisp1Body.alreadySent, false);
+  assert.equal(simDisp1Body.delivery.status, "simulated");
+  assert.equal(simDisp1Body.delivery.sent_at, null);
+  assert.equal(simDisp1Body.delivery.simulated, true);
+
+  const simReplay = await dispatchRecoveryDelivery(
+    new Request("https://admin.test/api/admin/recovery/deliveries/del-sim-default/dispatch", {
+      method: "POST",
+    }),
+    env,
+    "del-sim-default",
+    auth(catskillsAdmin),
+  );
+  assert.equal(simReplay.status, 200);
+  const simReplayBody = (await simReplay.json()) as any;
+  assert.equal(simReplayBody.simulated, true);
+  assert.equal(simReplayBody.alreadySent, false);
+  assert.equal(simReplayBody.alreadySimulated, true);
+  assert.equal(simReplayBody.delivery.status, "simulated");
+
+  const listDelRes = await listEmailDeliveries(
+    new Request("https://admin.test/api/admin/recovery/deliveries"),
+    env,
+    auth(catskillsAdmin),
+  );
+  const listDelBody = (await listDelRes.json()) as any;
+  const listedSim = listDelBody.deliveries.find((d: any) => d.id === "del-sim-default");
+  assert.ok(listedSim);
+  assert.equal(listedSim.status, "simulated");
+  assert.equal(listedSim.sent_at, null);
+  assert.equal(listedSim.simulated, true);
+
+  // 7. Atomic claim guard blocks provider when consent is withdrawn between consent read and claim UPDATE
+  await queueRecoveryDelivery(
+    new Request("https://admin.test/api/admin/recovery/deliveries", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        id: "del-race-consent",
+        contactId: contact.id,
+        campaignId: "camp-retry",
+        cartId: "cart-retry",
+        idempotencyKey: "idem-race-consent",
+      }),
+    }),
+    env,
+    auth(catskillsAdmin),
+  );
+  // First attempt fails so status = 'failed'
+  await dispatchRecoveryDelivery(
+    new Request("https://admin.test/api/admin/recovery/deliveries/del-race-consent/dispatch", {
+      method: "POST",
+    }),
+    env,
+    "del-race-consent",
+    auth(catskillsAdmin),
+    async () => ({ ok: false, error: "temp_error" }),
+  );
+
+  let consentWithdrawInjected = false;
+  let raceProviderCalled = false;
+  const raceConsentEnv: any = {
+    ...env,
+    DB: {
+      ...d1,
+      prepare(sql: string) {
+        const stmt = d1.prepare(sql);
+        return {
+          ...stmt,
+          bind(...args: unknown[]) {
+            stmt.bind(...args);
+            return this;
+          },
+          async first(col?: string) {
+            const res = await stmt.first(col);
+            if (!consentWithdrawInjected && /FROM guest_consent_events/i.test(sql)) {
+              consentWithdrawInjected = true;
+              db.prepare(
+                `INSERT INTO guest_consent_events (
+                   id, tenant_id, contact_id, session_id, purpose, decision, notice_version, source, occurred_at
+                 ) VALUES ('gce-race-withdraw', '${TENANT_A}', ?, 'sess-retry', 'booking_recovery', 'withdrawn', 'v2', 'race_unsubscribe', '2099-01-01T00:00:00.000Z')`,
+              ).run(contact.id);
+            }
+            return res;
+          },
+        };
+      },
+    },
+  };
+
+  const raceDispRes = await dispatchRecoveryDelivery(
+    new Request("https://admin.test/api/admin/recovery/deliveries/del-race-consent/dispatch", {
+      method: "POST",
+    }),
+    raceConsentEnv,
+    "del-race-consent",
+    auth(catskillsAdmin),
+    async () => {
+      raceProviderCalled = true;
+      return { ok: true, providerMessageId: "should-not-send" };
+    },
+  );
+  assert.equal(raceDispRes.status, 403);
+  assert.equal(raceProviderCalled, false, "Provider must not be invoked when consent is withdrawn before claim");
+
+  // Re-grant consent and verify that reassigning the cart's session contact after queueing blocks dispatch
+  db.prepare("DELETE FROM guest_consent_events WHERE id = 'gce-race-withdraw'").run();
+  await queueRecoveryDelivery(
+    new Request("https://admin.test/api/admin/recovery/deliveries", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        id: "del-reassigned-recipient",
+        contactId: contact.id,
+        campaignId: "camp-retry",
+        cartId: "cart-retry",
+        idempotencyKey: "idem-reassigned-recipient",
+      }),
+    }),
+    env,
+    auth(catskillsAdmin),
+  );
+  // Reassign sess-retry to another contact after queueing
+  db.prepare("UPDATE guest_sessions SET contact_id = ? WHERE id = 'sess-retry'").run(unrelatedContact.id);
+  let reassignedProviderCalled = false;
+  const reassignedDispRes = await dispatchRecoveryDelivery(
+    new Request("https://admin.test/api/admin/recovery/deliveries/del-reassigned-recipient/dispatch", {
+      method: "POST",
+    }),
+    env,
+    "del-reassigned-recipient",
+    auth(catskillsAdmin),
+    async () => {
+      reassignedProviderCalled = true;
+      return { ok: true };
+    },
+  );
+  assert.equal(reassignedDispRes.status, 403);
+  const reassignedDispBody = (await reassignedDispRes.json()) as any;
+  assert.equal(reassignedDispBody.error, "contact_not_associated_with_cart");
+  assert.equal(reassignedProviderCalled, false);
 });
 
 test("6. Hashed recovery tokens, encrypted reservation links, expiry, revocation, and Mews live revalidation", async () => {
@@ -1264,10 +1535,144 @@ test("6. Hashed recovery tokens, encrypted reservation links, expiry, revocation
   assert.equal(redeemSoldOut.status, 409);
   const soldOutBody = (await redeemSoldOut.json()) as any;
   assert.equal(soldOutBody.redeemed, false);
+  assert.equal(soldOutBody.revalidation.authority, "mews_live");
   assert.equal(soldOutBody.revalidation.valid, false);
   assert.equal(soldOutBody.revalidation.unavailableItems[0].reason, "sold_out_for_dates");
 
-  // Redeeming when Mews live validator confirms availability -> 200, token marked used, cart status = 'recovered'
+  // Upstream failure (validator throws) -> authority: "unverified", valid: false, recovery blocked (409)
+  const redeemUpstreamErr = await redeemRecoveryToken(
+    new Request("https://admin.test/api/admin/recovery/redeem", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ token: activeTokenRaw }),
+    }),
+    env,
+    auth(catskillsAdmin),
+    async () => {
+      throw new Error("mews_connector_timeout");
+    },
+  );
+  assert.equal(redeemUpstreamErr.status, 409);
+  const upstreamErrBody = (await redeemUpstreamErr.json()) as any;
+  assert.equal(upstreamErrBody.redeemed, false);
+  assert.equal(upstreamErrBody.revalidation.authority, "unverified");
+  assert.equal(upstreamErrBody.revalidation.valid, false);
+  assert.equal(upstreamErrBody.revalidation.unavailableItems[0].reason, "mews_validation_error");
+
+  // Zero-room (empty) cart with validator passed -> 0 validator calls, authority: "unverified", valid: false, recovery blocked (409)
+  await saveBookingCart(
+    new Request("https://admin.test/api/admin/recovery/carts", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        id: "cart-empty-rooms",
+        locationId: "loc-catskills",
+        sessionId: "sess-empty-rooms",
+        status: "abandoned",
+        checkIn: "2027-09-10",
+        checkOut: "2027-09-12",
+        adults: 2,
+        rooms: [],
+      }),
+    }),
+    env,
+    undefined,
+    auth(catskillsAdmin),
+  );
+  const emptyTokRes = await issueCartRecoveryToken(
+    new Request("https://admin.test/api/admin/recovery/carts/cart-empty-rooms/tokens", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({}),
+    }),
+    env,
+    "cart-empty-rooms",
+    auth(catskillsAdmin),
+  );
+  const emptyTokBody = (await emptyTokRes.json()) as any;
+  let emptyValidatorCalls = 0;
+  const redeemEmptyCart = await redeemRecoveryToken(
+    new Request("https://admin.test/api/admin/recovery/redeem", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ token: emptyTokBody.recoveryToken }),
+    }),
+    env,
+    auth(catskillsAdmin),
+    async () => {
+      emptyValidatorCalls += 1;
+      return { available: true };
+    },
+  );
+  assert.equal(redeemEmptyCart.status, 409);
+  assert.equal(emptyValidatorCalls, 0);
+  const emptyCartBody = (await redeemEmptyCart.json()) as any;
+  assert.equal(emptyCartBody.revalidation.authority, "unverified");
+  assert.equal(emptyCartBody.revalidation.valid, false);
+  assert.equal(emptyCartBody.revalidation.unavailableItems[0].reason, "cart_has_no_rooms");
+
+  // All-or-nothing atomic redemption: concurrent cart completion right before batch leaves token, cart, and legacy row untouched
+  const raceCompleteEnv: any = {
+    ...env,
+    DB: {
+      ...d1,
+      async batch(stmts: any[]) {
+        db.prepare("UPDATE booking_carts SET status = 'completed' WHERE id = 'cart-reval'").run();
+        return d1.batch(stmts);
+      },
+    },
+  };
+  const redeemRaceComplete = await redeemRecoveryToken(
+    new Request("https://admin.test/api/admin/recovery/redeem", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ token: activeTokenRaw }),
+    }),
+    raceCompleteEnv,
+    auth(catskillsAdmin),
+    async () => ({ available: true, quotedAmountMinor: 92000, currency: "USD" }),
+  );
+  assert.equal(redeemRaceComplete.status, 409);
+  const tokAfterRaceComplete = db
+    .prepare("SELECT used_at, redemption_id FROM booking_recovery_tokens WHERE id = ?")
+    .get(tok2Body.token.id) as any;
+  assert.equal(tokAfterRaceComplete.used_at, null, "Token must NOT be consumed when cart completed concurrently");
+  assert.equal(tokAfterRaceComplete.redemption_id, null);
+  const legacyAfterRaceComplete = db
+    .prepare("SELECT status FROM cart_abandonments WHERE id = 'cart-reval'")
+    .get() as any;
+  assert.equal(legacyAfterRaceComplete.status, "open", "Legacy cart_abandonments must NOT be marked recovered when redemption failed");
+
+  // Restore cart-reval to abandoned and test concurrent token revocation right before batch
+  db.prepare("UPDATE booking_carts SET status = 'abandoned' WHERE id = 'cart-reval'").run();
+  const raceRevokeEnv: any = {
+    ...env,
+    DB: {
+      ...d1,
+      async batch(stmts: any[]) {
+        db.prepare("UPDATE booking_recovery_tokens SET revoked_at = '2026-12-15T00:00:00.000Z' WHERE id = ?").run(tok2Body.token.id);
+        return d1.batch(stmts);
+      },
+    },
+  };
+  const redeemRaceRevoke = await redeemRecoveryToken(
+    new Request("https://admin.test/api/admin/recovery/redeem", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ token: activeTokenRaw }),
+    }),
+    raceRevokeEnv,
+    auth(catskillsAdmin),
+    async () => ({ available: true, quotedAmountMinor: 92000, currency: "USD" }),
+  );
+  assert.equal(redeemRaceRevoke.status, 410);
+  const cartAfterRaceRevoke = db.prepare("SELECT status FROM booking_carts WHERE id = 'cart-reval'").get() as any;
+  assert.equal(cartAfterRaceRevoke.status, "abandoned", "Cart must NOT be marked recovered when token was concurrently revoked");
+  const legacyAfterRaceRevoke = db.prepare("SELECT status FROM cart_abandonments WHERE id = 'cart-reval'").get() as any;
+  assert.equal(legacyAfterRaceRevoke.status, "open");
+  db.prepare("UPDATE booking_recovery_tokens SET revoked_at = NULL WHERE id = ?").run(tok2Body.token.id);
+
+  // Redeeming when Mews live validator confirms availability -> 200, token marked used with redemption_id, cart status = 'recovered'
   const redeemOk = await redeemRecoveryToken(
     new Request("https://admin.test/api/admin/recovery/redeem", {
       method: "POST",
@@ -1281,9 +1686,19 @@ test("6. Hashed recovery tokens, encrypted reservation links, expiry, revocation
   assert.equal(redeemOk.status, 200);
   const redeemOkBody = (await redeemOk.json()) as any;
   assert.equal(redeemOkBody.redeemed, true);
+  assert.ok(redeemOkBody.redemptionId);
   assert.equal(redeemOkBody.cart.status, "recovered");
   assert.equal(redeemOkBody.revalidation.authority, "mews_live");
   assert.equal(redeemOkBody.revalidation.rooms[0].quotedAmountMinor, 92000);
+  const usedTokRow = db
+    .prepare("SELECT used_at, redemption_id FROM booking_recovery_tokens WHERE id = ?")
+    .get(tok2Body.token.id) as any;
+  assert.ok(usedTokRow.used_at);
+  assert.equal(usedTokRow.redemption_id, redeemOkBody.redemptionId);
+  const recoveredLegacyRow = db
+    .prepare("SELECT status FROM cart_abandonments WHERE id = 'cart-reval'")
+    .get() as any;
+  assert.equal(recoveredLegacyRow.status, "recovered");
 
   // Re-using the redeemed token -> 409 token_already_used
   const redeemReplay = await redeemRecoveryToken(
@@ -1316,11 +1731,21 @@ test("7. Predecessor migration preservation & rollback safety (0024 up and down)
   }
 
   db.exec(`
-    INSERT OR IGNORE INTO locations (id, tenant_id, slug, name)
-    VALUES ('loc-catskills', '${TENANT_A}', 'catskills', 'The Catskills');
+    INSERT OR IGNORE INTO tenants (id, slug, name)
+    VALUES ('other-tenant', 'other-tenant', 'Other Tenant');
 
-    INSERT INTO guest_sessions (id, tenant_id, location_id, anonymous_id, known_email)
-    VALUES ('legacy-sess-1', '${TENANT_A}', 'loc-catskills', 'anon-1', 'legacy@example.com');
+    INSERT OR IGNORE INTO locations (id, tenant_id, slug, name) VALUES
+      ('loc-catskills', '${TENANT_A}', 'catskills', 'The Catskills'),
+      ('loc-other-tenant', 'other-tenant', 'other-loc', 'Other Property');
+
+    INSERT INTO guest_sessions (id, tenant_id, location_id, anonymous_id, known_email) VALUES
+      ('legacy-sess-1', '${TENANT_A}', 'loc-catskills', 'anon-1', 'legacy@example.com'),
+      ('legacy-sess-cross', '${TENANT_A}', 'loc-other-tenant', 'anon-cross', NULL);
+
+    INSERT INTO saved_room_matches (id, session_id, room_category_id, check_in, check_out, adults, children) VALUES
+      ('legacy-srm-valid', 'legacy-sess-1', 'cat-1', '2027-06-10', '2027-06-14', 2, 0),
+      ('legacy-srm-baddates', 'legacy-sess-1', 'cat-1', '2027-06-10', '2027-06-05', 2, 0),
+      ('legacy-srm-cross', 'legacy-sess-cross', 'cat-1', '2027-06-10', '2027-06-14', 2, 0);
 
     INSERT INTO cart_abandonments (id, session_id, status, recovered_value)
     VALUES ('legacy-ca-1', 'legacy-sess-1', 'open', 450.0);
@@ -1333,6 +1758,29 @@ test("7. Predecessor migration preservation & rollback safety (0024 up and down)
   db.exec(read("migrations/0024_cow164_messaging_and_booking_recovery.sql"));
   assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);
 
+  // Verify cross-tenant session location was fenced (not violating composite FK) and left NULL on guest_sessions
+  const crossSess = db
+    .prepare("SELECT location_id FROM guest_sessions WHERE id = 'legacy-sess-cross'")
+    .get() as any;
+  assert.equal(crossSess.location_id, null);
+  const fencedCrossSess = db
+    .prepare("SELECT * FROM cow164_legacy_guest_reconciliation_queue WHERE legacy_table = 'guest_sessions' AND legacy_id = 'legacy-sess-cross'")
+    .get() as any;
+  assert.ok(fencedCrossSess);
+  assert.equal(fencedCrossSess.location_id, "loc-other-tenant");
+  assert.equal(fencedCrossSess.reconciliation_status, "unmapped_fenced");
+
+  // Verify only valid saved_room_matches entered active table; invalid-date and unmapped matches are fenced
+  const activeMatches = db.prepare("SELECT id, check_in, check_out FROM saved_room_matches").all() as any[];
+  assert.deepEqual(activeMatches.map((m) => m.id), ["legacy-srm-valid"]);
+  const fencedMatches = db
+    .prepare("SELECT legacy_id, reconciliation_status FROM cow164_legacy_guest_reconciliation_queue WHERE legacy_table = 'saved_room_matches' ORDER BY legacy_id")
+    .all() as any[];
+  assert.deepEqual(
+    fencedMatches.map((m) => m.legacy_id),
+    ["legacy-srm-baddates", "legacy-srm-cross"],
+  );
+
   const migratedCamp = db
     .prepare("SELECT * FROM recovery_campaigns WHERE id = 'legacy-camp-1'")
     .get() as any;
@@ -1344,7 +1792,24 @@ test("7. Predecessor migration preservation & rollback safety (0024 up and down)
     .get() as any;
   assert.equal(migratedCa.session_id, "legacy-sess-1");
 
-  // Apply 0024 rollback
+  // Seed encrypted contact, cart, and token on migrated DB
+  db.prepare(
+    `INSERT INTO guest_contacts (id, tenant_id, email_ciphertext, email_nonce, encryption_key_version, email_hmac, hmac_key_version, created_at, expires_at)
+     VALUES ('gc-rb-1', '${TENANT_A}', ?, ?, 'v1', ?, 'v1', '2026-01-01T00:00:00.000Z', '2029-01-01T00:00:00.000Z')`,
+  ).run(new Uint8Array(24), new Uint8Array(12), new Uint8Array(32));
+
+  // Rollback gate is closed by default (allow_rollback = 0) -> rollback is denied before destructive statements
+  const gateDefault = db.prepare("SELECT allow_rollback FROM cow164_rollback_control WHERE id = 1").get() as any;
+  assert.equal(gateDefault.allow_rollback, 0);
+  assert.throws(() => {
+    db.exec(read("scripts/d1-rollback/0024_cow164_messaging_and_booking_recovery_down.sql"));
+  }, /cow164_rollback_blocked_by_gate/);
+  // Verify guest_contacts was NOT dropped when gate blocked rollback
+  const contactStillIntact = db.prepare("SELECT id FROM guest_contacts WHERE id = 'gc-rb-1'").get() as any;
+  assert.equal(contactStillIntact.id, "gc-rb-1");
+
+  // Explicitly open rollback gate after verified backup, execute rollback, and re-apply 0024
+  db.exec("UPDATE cow164_rollback_control SET allow_rollback = 1 WHERE id = 1");
   db.exec(read("scripts/d1-rollback/0024_cow164_messaging_and_booking_recovery_down.sql"));
   assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);
 
@@ -1352,6 +1817,19 @@ test("7. Predecessor migration preservation & rollback safety (0024 up and down)
     .prepare("SELECT * FROM cart_abandonments WHERE id = 'legacy-ca-1'")
     .get() as any;
   assert.equal(rolledBackCa.session_id, "legacy-sess-1");
+
+  const rolledBackCrossSess = db
+    .prepare("SELECT location_id FROM guest_sessions WHERE id = 'legacy-sess-cross'")
+    .get() as any;
+  assert.equal(rolledBackCrossSess.location_id, "loc-other-tenant");
+
+  // Re-apply 0024 -> restores archived encrypted contact and resets gate to 0
+  db.exec(read("migrations/0024_cow164_messaging_and_booking_recovery.sql"));
+  assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);
+  const restoredContact = db.prepare("SELECT id FROM guest_contacts WHERE id = 'gc-rb-1'").get() as any;
+  assert.equal(restoredContact.id, "gc-rb-1");
+  const gateReset = db.prepare("SELECT allow_rollback FROM cow164_rollback_control WHERE id = 1").get() as any;
+  assert.equal(gateReset.allow_rollback, 0);
 });
 
 test("8. Admin UI round-trip for BookingRecoveryAdminPanel (campaigns, Mews revalidation, and delivery dispatch)", async () => {
@@ -1616,9 +2094,10 @@ test("8. Admin UI round-trip for BookingRecoveryAdminPanel (campaigns, Mews reva
     });
 
     const sentDelRow = db
-      .prepare("SELECT status, attempts FROM guest_email_deliveries WHERE id = ?")
+      .prepare("SELECT status, sent_at, attempts FROM guest_email_deliveries WHERE id = ?")
       .get(delRow.id) as any;
-    assert.equal(sentDelRow.status, "sent");
+    assert.equal(sentDelRow.status, "simulated");
+    assert.equal(sentDelRow.sent_at, null);
     assert.equal(sentDelRow.attempts, 1);
 
     view.unmount();

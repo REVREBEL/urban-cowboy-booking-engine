@@ -38,6 +38,7 @@ export type CartStatus = (typeof CART_STATUSES)[number];
 
 export const DELIVERY_STATUSES = [
   "queued",
+  "simulated",
   "sent",
   "failed",
   "cancelled",

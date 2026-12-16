@@ -5,9 +5,13 @@
 -- re-applying 0023 restores 100% of recovery state without data loss or plaintext exposure.
 
 CREATE TABLE IF NOT EXISTS cow164_rollback_gate_verifier (id INTEGER PRIMARY KEY);
-CREATE TRIGGER IF NOT EXISTS cow164_rollback_gate_check
+DROP TRIGGER IF EXISTS cow164_rollback_gate_check;
+CREATE TRIGGER cow164_rollback_gate_check
 BEFORE INSERT ON cow164_rollback_gate_verifier
-WHEN EXISTS (SELECT 1 FROM cow164_rollback_control WHERE allow_rollback = 0)
+WHEN NOT EXISTS (
+  SELECT 1 FROM cow164_rollback_control
+  WHERE id = 1 AND allow_rollback = 1
+)
 BEGIN
   SELECT RAISE(ABORT, 'cow164_rollback_blocked_by_gate');
 END;
@@ -110,7 +114,12 @@ INSERT INTO prev_guest_sessions (id, tenant_id, location_id, anonymous_id, known
 SELECT
   gs.id,
   gs.tenant_id,
-  gs.location_id,
+  COALESCE(
+    gs.location_id,
+    (SELECT json_extract(q.legacy_payload_json, '$.original_location_id')
+     FROM cow164_legacy_guest_reconciliation_queue q
+     WHERE q.legacy_table = 'guest_sessions' AND q.legacy_id = gs.id)
+  ),
   gs.anonymous_id,
   (SELECT q.fenced_email FROM cow164_legacy_guest_reconciliation_queue q WHERE q.legacy_table = 'guest_sessions' AND q.legacy_id = gs.id),
   gs.consent_status,

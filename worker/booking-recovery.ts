@@ -113,6 +113,9 @@ export function sanitizeRecoveryRecord<T extends Record<string, unknown>>(
     if (v instanceof Uint8Array || v instanceof ArrayBuffer) continue;
     clean[k] = v;
   }
+  if ("idempotency_key" in clean && "status" in clean) {
+    clean.simulated = clean.status === "simulated";
+  }
   return clean;
 }
 
@@ -410,6 +413,37 @@ export async function captureGuestContactAndConsent(
     secrets.encryptionSecret,
   );
 
+  // Validate existing session BEFORE mutating guest_contacts or guest_sessions
+  const existingSession = (await db
+    .prepare(
+      "SELECT id, location_id, contact_id FROM guest_sessions WHERE tenant_id = ?1 AND id = ?2",
+    )
+    .bind(principal.tenantId, input.sessionId)
+    .first()) as {
+    id: string;
+    location_id: string | null;
+    contact_id: string | null;
+  } | null;
+
+  if (existingSession) {
+    if (existingSession.location_id === null) {
+      if (principal.authorizedProperties !== "all") {
+        return json(
+          {
+            error: "forbidden",
+            message: "Portfolio authority required to adopt an unscoped session",
+          },
+          403,
+        );
+      }
+    } else if (existingSession.location_id !== input.locationId) {
+      if (!isPropertyAuthorized(principal, existingSession.location_id)) {
+        return json({ error: "forbidden" }, 403);
+      }
+      return json({ error: "session_location_mismatch" }, 400);
+    }
+  }
+
   // Check if contact with same (tenant_id, hmac_key_version, email_hmac) already exists
   const existingContact = (await db
     .prepare(
@@ -417,6 +451,42 @@ export async function captureGuestContactAndConsent(
     )
     .bind(principal.tenantId, emailHmac)
     .first()) as { id: string } | null;
+
+  if (input.contactId) {
+    if (existingContact && existingContact.id !== input.contactId) {
+      return json({ error: "contact_id_conflict" }, 409);
+    }
+    if (!existingContact) {
+      const idTaken = await db
+        .prepare("SELECT id FROM guest_contacts WHERE tenant_id = ?1 AND id = ?2")
+        .bind(principal.tenantId, input.contactId)
+        .first();
+      if (idTaken) {
+        return json({ error: "contact_id_conflict" }, 409);
+      }
+    }
+  }
+
+  if (existingContact && principal.authorizedProperties !== "all") {
+    const contactSessions = await db
+      .prepare(
+        "SELECT id, location_id FROM guest_sessions WHERE tenant_id = ?1 AND contact_id = ?2",
+      )
+      .bind(principal.tenantId, existingContact.id)
+      .all();
+    const rows = (contactSessions.results ?? []) as Array<{
+      id: string;
+      location_id: string | null;
+    }>;
+    if (rows.length > 0) {
+      const hasAuthorizedSession = rows.some(
+        (s) => s.location_id !== null && isPropertyAuthorized(principal, s.location_id),
+      );
+      if (!hasAuthorizedSession) {
+        return json({ error: "forbidden" }, 403);
+      }
+    }
+  }
 
   const contactId = existingContact?.id ?? input.contactId ?? `gc_${crypto.randomUUID()}`;
 
@@ -464,15 +534,7 @@ export async function captureGuestContactAndConsent(
   }
 
   // Upsert guest_sessions without storing plaintext email
-  const existingSession = (await db
-    .prepare("SELECT id, location_id FROM guest_sessions WHERE tenant_id = ?1 AND id = ?2")
-    .bind(principal.tenantId, input.sessionId)
-    .first()) as { id: string; location_id: string | null } | null;
-
   if (existingSession) {
-    if (existingSession.location_id && existingSession.location_id !== input.locationId) {
-      return json({ error: "session_location_mismatch" }, 400);
-    }
     await db
       .prepare(
         `UPDATE guest_sessions SET
@@ -585,6 +647,44 @@ export async function captureGuestContactAndConsent(
   );
 }
 
+async function isContactCurrentlyLinkedToSession(
+  db: D1Database,
+  tenantId: string,
+  sessionId: string | null | undefined,
+  expectedLocationId: string | null | undefined,
+  contactId: string,
+): Promise<boolean> {
+  if (!sessionId) return false;
+  const sess = (await db
+    .prepare(
+      "SELECT id, location_id, contact_id FROM guest_sessions WHERE tenant_id = ?1 AND id = ?2",
+    )
+    .bind(tenantId, sessionId)
+    .first()) as {
+    id: string;
+    location_id: string | null;
+    contact_id: string | null;
+  } | null;
+
+  if (!sess) return false;
+  if (expectedLocationId !== undefined && expectedLocationId !== null) {
+    if (sess.location_id !== expectedLocationId) return false;
+  }
+  if (sess.contact_id !== null) {
+    return sess.contact_id === contactId;
+  }
+  const latestCapture = (await db
+    .prepare(
+      `SELECT contact_id FROM email_captures
+       WHERE tenant_id = ?1 AND session_id = ?2 AND contact_id IS NOT NULL
+       ORDER BY julianday(created_at) DESC, created_at DESC, rowid DESC
+       LIMIT 1`,
+    )
+    .bind(tenantId, sessionId)
+    .first()) as { contact_id: string } | null;
+  return Boolean(latestCapture && latestCapture.contact_id === contactId);
+}
+
 async function cancelQueuedDeliveriesForPurpose(
   db: D1Database,
   tenantId: string,
@@ -597,7 +697,8 @@ async function cancelQueuedDeliveriesForPurpose(
        SET status = 'cancelled', updated_at = datetime('now')
        WHERE tenant_id = ?1
          AND contact_id = ?2
-         AND status = 'queued'
+         AND status IN ('queued', 'failed')
+         AND (claim_token IS NULL OR julianday(lease_expires_at) <= julianday('now'))
          AND campaign_id IN (
            SELECT id FROM recovery_campaigns WHERE tenant_id = ?1 AND purpose = ?3
          )`,
@@ -638,16 +739,46 @@ export async function recordGuestConsentEvent(
     return json({ error: "contact_not_found" }, 404);
   }
 
-  if (input.sessionId) {
+  if (!input.sessionId) {
+    if (principal.authorizedProperties !== "all") {
+      return json(
+        {
+          error: "forbidden",
+          message: "Portfolio authority required for unscoped consent operations",
+        },
+        403,
+      );
+    }
+  } else {
     const sess = (await db
-      .prepare("SELECT location_id FROM guest_sessions WHERE tenant_id = ?1 AND id = ?2")
+      .prepare(
+        "SELECT id, location_id, contact_id FROM guest_sessions WHERE tenant_id = ?1 AND id = ?2",
+      )
       .bind(principal.tenantId, input.sessionId)
-      .first()) as { location_id: string | null } | null;
+      .first()) as {
+      id: string;
+      location_id: string | null;
+      contact_id: string | null;
+    } | null;
     if (!sess) {
       return json({ error: "session_not_found" }, 404);
     }
-    if (sess.location_id && !isPropertyAuthorized(principal, sess.location_id)) {
+    if (!sess.location_id) {
+      if (principal.authorizedProperties !== "all") {
+        return json({ error: "forbidden" }, 403);
+      }
+    } else if (!isPropertyAuthorized(principal, sess.location_id)) {
       return json({ error: "forbidden" }, 403);
+    }
+    const linked = await isContactCurrentlyLinkedToSession(
+      db,
+      principal.tenantId,
+      input.sessionId,
+      sess.location_id,
+      input.contactId,
+    );
+    if (!linked) {
+      return json({ error: "contact_not_associated_with_session" }, 403);
     }
   }
 
@@ -869,7 +1000,10 @@ export async function saveRecoveryCampaign(
       .prepare(
         `UPDATE guest_email_deliveries
          SET status = 'cancelled', updated_at = datetime('now')
-         WHERE tenant_id = ?1 AND campaign_id = ?2 AND status = 'queued'`,
+         WHERE tenant_id = ?1
+           AND campaign_id = ?2
+           AND status IN ('queued', 'failed')
+           AND (claim_token IS NULL OR julianday(lease_expires_at) <= julianday('now'))`,
       )
       .bind(principal.tenantId, campaignId)
       .run();
@@ -1351,9 +1485,36 @@ export async function saveBookingCart(
     return json({ error: "forbidden" }, 403);
   }
 
+  const finalSessionId = value.sessionId || existing.session_id;
   const expiresAt = value.expiresAt ?? existing.expires_at;
   if (Date.parse(expiresAt) <= Date.parse(existing.created_at)) {
     return json({ error: "invalid_expiry", message: "expiresAt must be after createdAt" }, 400);
+  }
+
+  if (finalSessionId !== existing.session_id || finalLocationId !== existing.location_id) {
+    const sess = (await db
+      .prepare("SELECT location_id FROM guest_sessions WHERE tenant_id = ?1 AND id = ?2")
+      .bind(principal.tenantId, finalSessionId)
+      .first()) as { location_id: string | null } | null;
+    if (!sess) {
+      await db
+        .prepare(
+          `INSERT INTO guest_sessions (
+             id, tenant_id, location_id, anonymous_id, created_at, updated_at, expires_at
+           ) VALUES (?1, ?2, ?3, ?4, ?5, ?5, ?6)`,
+        )
+        .bind(
+          finalSessionId,
+          principal.tenantId,
+          finalLocationId,
+          `anon_${finalSessionId}`,
+          nowIso,
+          expiresAt,
+        )
+        .run();
+    } else if (sess.location_id !== finalLocationId) {
+      return json({ error: "session_location_mismatch" }, 400);
+    }
   }
 
   const updateCartStmt = db
@@ -1613,11 +1774,12 @@ export async function issueCartRecoveryToken(
   const nowIso = new Date().toISOString();
   if (
     cart.status === "completed" ||
+    cart.status === "recovered" ||
     cart.status === "expired" ||
     isExpiredAt(cart.expires_at, nowIso)
   ) {
     return json(
-      { error: "cart_not_recoverable", message: "Cannot issue token for completed or expired cart" },
+      { error: "cart_not_recoverable", message: "Cannot issue token for completed, recovered, or expired cart" },
       409,
     );
   }
@@ -1770,6 +1932,9 @@ export async function saveCartReservationLink(
     secrets.encryptionSecret,
   );
 
+  const keyVersion =
+    parsed.data.keyVersion ?? (env.RECOVERY_ENCRYPTION_KEY_VERSION?.trim() || "v1");
+
   await db
     .prepare(
       `INSERT INTO booking_reservation_links (
@@ -1788,7 +1953,7 @@ export async function saveCartReservationLink(
       cartId,
       ciphertext,
       nonce,
-      parsed.data.keyVersion,
+      keyVersion,
       expiresAt,
     )
     .run();
@@ -1798,7 +1963,7 @@ export async function saveCartReservationLink(
       reservationLink: {
         cartId,
         tenantId: principal.tenantId,
-        keyVersion: parsed.data.keyVersion,
+        keyVersion,
         createdAt: nowIso,
         expiresAt,
         hasReservationLink: true,
@@ -1943,13 +2108,16 @@ export async function queueRecoveryDelivery(
     );
   }
 
-  // 2. Verify contact exists
-  const contact = await db
-    .prepare("SELECT id FROM guest_contacts WHERE tenant_id = ?1 AND id = ?2")
+  // 2. Verify contact exists and is not expired
+  const contact = (await db
+    .prepare("SELECT id, expires_at FROM guest_contacts WHERE tenant_id = ?1 AND id = ?2")
     .bind(principal.tenantId, value.contactId)
-    .first();
+    .first()) as { id: string; expires_at: string } | null;
   if (!contact) {
     return json({ error: "contact_not_found" }, 404);
+  }
+  if (isExpiredAt(contact.expires_at, nowIso)) {
+    return json({ error: "contact_expired" }, 410);
   }
 
   // 3. Verify campaign exists and is active
@@ -1973,7 +2141,7 @@ export async function queueRecoveryDelivery(
     );
   }
 
-  // 4. Verify target cart or match scope, contact association, and expiry
+  // 4. Verify target cart or match scope, current contact association, and expiry
   if (value.cartId) {
     const cart = (await db
       .prepare(
@@ -1991,23 +2159,19 @@ export async function queueRecoveryDelivery(
     if (!isPropertyAuthorized(principal, cart.location_id)) {
       return json({ error: "forbidden" }, 403);
     }
-    if (cart.session_id) {
-      const sessionLink = await db
-        .prepare(
-          `SELECT 1 FROM guest_sessions gs
-           WHERE gs.tenant_id = ?1 AND gs.id = ?2 AND gs.contact_id = ?3
-           UNION
-           SELECT 1 FROM email_captures ec
-           WHERE ec.tenant_id = ?1 AND ec.session_id = ?2 AND ec.contact_id = ?3`,
-        )
-        .bind(principal.tenantId, cart.session_id, value.contactId)
-        .first();
-      if (!sessionLink) {
-        return json({ error: "contact_not_associated_with_cart" }, 403);
-      }
+    const linked = await isContactCurrentlyLinkedToSession(
+      db,
+      principal.tenantId,
+      cart.session_id,
+      cart.location_id,
+      value.contactId,
+    );
+    if (!linked) {
+      return json({ error: "contact_not_associated_with_cart" }, 403);
     }
     if (
       cart.status === "completed" ||
+      cart.status === "recovered" ||
       cart.status === "expired" ||
       isExpiredAt(cart.expires_at, nowIso)
     ) {
@@ -2029,23 +2193,22 @@ export async function queueRecoveryDelivery(
       session_id: string | null;
     } | null;
     if (!match) return json({ error: "match_not_found" }, 404);
-    if (match.location_id && !isPropertyAuthorized(principal, match.location_id)) {
+    if (!match.location_id) {
+      if (principal.authorizedProperties !== "all") {
+        return json({ error: "forbidden" }, 403);
+      }
+    } else if (!isPropertyAuthorized(principal, match.location_id)) {
       return json({ error: "forbidden" }, 403);
     }
-    if (match.session_id) {
-      const sessionLink = await db
-        .prepare(
-          `SELECT 1 FROM guest_sessions gs
-           WHERE gs.tenant_id = ?1 AND gs.id = ?2 AND gs.contact_id = ?3
-           UNION
-           SELECT 1 FROM email_captures ec
-           WHERE ec.tenant_id = ?1 AND ec.session_id = ?2 AND ec.contact_id = ?3`,
-        )
-        .bind(principal.tenantId, match.session_id, value.contactId)
-        .first();
-      if (!sessionLink) {
-        return json({ error: "contact_not_associated_with_match" }, 403);
-      }
+    const linked = await isContactCurrentlyLinkedToSession(
+      db,
+      principal.tenantId,
+      match.session_id,
+      match.location_id,
+      value.contactId,
+    );
+    if (!linked) {
+      return json({ error: "contact_not_associated_with_match" }, 403);
     }
     if (match.expires_at && isExpiredAt(match.expires_at, nowIso)) {
       return json({ error: "match_expired" }, 410);
@@ -2125,6 +2288,7 @@ export async function queueRecoveryDelivery(
 const defaultSimulatedProvider: EmailDispatchProvider = async (req) => ({
   ok: true,
   providerMessageId: `sim_msg_${req.deliveryId}_attempt`,
+  simulated: true,
 });
 
 export async function dispatchRecoveryDelivery(
@@ -2147,9 +2311,11 @@ export async function dispatchRecoveryDelivery(
          rc.purpose AS campaign_purpose,
          rc.status AS campaign_status,
          bc.location_id AS cart_location_id,
+         bc.session_id AS cart_session_id,
          bc.status AS cart_status,
          bc.expires_at AS cart_expires_at,
          sm.location_id AS match_location_id,
+         sm.session_id AS match_session_id,
          sm.expires_at AS match_expires_at
        FROM guest_email_deliveries d
        JOIN recovery_campaigns rc ON rc.tenant_id = d.tenant_id AND rc.id = d.campaign_id
@@ -2171,7 +2337,7 @@ export async function dispatchRecoveryDelivery(
     return json({ error: "forbidden" }, 403);
   }
 
-  // 1. Idempotent already-sent guard
+  // 1. Idempotent already-sent / already-simulated guards
   if (row.status === "sent") {
     return json({
       delivery: sanitizeRecoveryRecord(row),
@@ -2180,11 +2346,32 @@ export async function dispatchRecoveryDelivery(
     });
   }
 
+  if (row.status === "simulated" && provider === defaultSimulatedProvider) {
+    return json({
+      delivery: sanitizeRecoveryRecord(row),
+      alreadySent: false,
+      alreadySimulated: true,
+      simulated: true,
+    });
+  }
+
   if (row.status === "cancelled") {
     return json({ error: "delivery_cancelled", delivery: sanitizeRecoveryRecord(row) }, 409);
   }
 
   const nowIso = new Date().toISOString();
+
+  // Do not interfere with or release an active in-flight claim lease
+  if (row.claim_token && row.lease_expires_at && !isExpiredAt(row.lease_expires_at, nowIso)) {
+    return json(
+      {
+        error: "delivery_claim_conflict",
+        status: row.status,
+        attempts: Number(row.attempts),
+      },
+      409,
+    );
+  }
 
   // 1b. Scheduled time check
   if (row.scheduled_at && Date.parse(row.scheduled_at) > Date.parse(nowIso)) {
@@ -2202,14 +2389,21 @@ export async function dispatchRecoveryDelivery(
   if (
     isExpiredAt(row.expires_at, nowIso) ||
     (row.cart_id &&
-      (row.cart_status === "completed" ||
+      (!row.cart_location_id ||
+        row.cart_status === "completed" ||
+        row.cart_status === "recovered" ||
         row.cart_status === "expired" ||
         isExpiredAt(row.cart_expires_at, nowIso))) ||
-    (row.match_id && row.match_expires_at && isExpiredAt(row.match_expires_at, nowIso))
+    (row.match_id &&
+      (!row.match_location_id ||
+        (row.match_expires_at && isExpiredAt(row.match_expires_at, nowIso))))
   ) {
     await db
       .prepare(
-        "UPDATE guest_email_deliveries SET status = 'cancelled', updated_at = ?3 WHERE tenant_id = ?1 AND id = ?2",
+        `UPDATE guest_email_deliveries
+         SET status = 'cancelled', updated_at = ?3
+         WHERE tenant_id = ?1 AND id = ?2
+           AND (claim_token IS NULL OR julianday(lease_expires_at) <= julianday(?3))`,
       )
       .bind(principal.tenantId, deliveryId, nowIso)
       .run();
@@ -2221,6 +2415,69 @@ export async function dispatchRecoveryDelivery(
       { error: "delivery_expired", delivery: sanitizeRecoveryRecord(updated as any) },
       410,
     );
+  }
+
+  // 2b. Re-verify current cart/match recipient association at dispatch time
+  if (row.cart_id) {
+    const linked = await isContactCurrentlyLinkedToSession(
+      db,
+      principal.tenantId,
+      row.cart_session_id,
+      row.cart_location_id,
+      row.contact_id,
+    );
+    if (!linked) {
+      await db
+        .prepare(
+          `UPDATE guest_email_deliveries
+           SET status = 'cancelled', last_error_code = 'contact_not_associated_with_cart', updated_at = ?3
+           WHERE tenant_id = ?1 AND id = ?2
+             AND (claim_token IS NULL OR julianday(lease_expires_at) <= julianday(?3))`,
+        )
+        .bind(principal.tenantId, deliveryId, nowIso)
+        .run();
+      const updated = await db
+        .prepare("SELECT * FROM guest_email_deliveries WHERE tenant_id = ?1 AND id = ?2")
+        .bind(principal.tenantId, deliveryId)
+        .first();
+      return json(
+        {
+          error: "contact_not_associated_with_cart",
+          delivery: sanitizeRecoveryRecord(updated as any),
+        },
+        403,
+      );
+    }
+  } else if (row.match_id) {
+    const linked = await isContactCurrentlyLinkedToSession(
+      db,
+      principal.tenantId,
+      row.match_session_id,
+      row.match_location_id,
+      row.contact_id,
+    );
+    if (!linked) {
+      await db
+        .prepare(
+          `UPDATE guest_email_deliveries
+           SET status = 'cancelled', last_error_code = 'contact_not_associated_with_match', updated_at = ?3
+           WHERE tenant_id = ?1 AND id = ?2
+             AND (claim_token IS NULL OR julianday(lease_expires_at) <= julianday(?3))`,
+        )
+        .bind(principal.tenantId, deliveryId, nowIso)
+        .run();
+      const updated = await db
+        .prepare("SELECT * FROM guest_email_deliveries WHERE tenant_id = ?1 AND id = ?2")
+        .bind(principal.tenantId, deliveryId)
+        .first();
+      return json(
+        {
+          error: "contact_not_associated_with_match",
+          delivery: sanitizeRecoveryRecord(updated as any),
+        },
+        403,
+      );
+    }
   }
 
   // 3. Campaign active check
@@ -2242,7 +2499,10 @@ export async function dispatchRecoveryDelivery(
   if (!consent.allowed) {
     await db
       .prepare(
-        "UPDATE guest_email_deliveries SET status = 'cancelled', updated_at = ?3 WHERE tenant_id = ?1 AND id = ?2",
+        `UPDATE guest_email_deliveries
+         SET status = 'cancelled', updated_at = ?3
+         WHERE tenant_id = ?1 AND id = ?2
+           AND (claim_token IS NULL OR julianday(lease_expires_at) <= julianday(?3))`,
       )
       .bind(principal.tenantId, deliveryId, nowIso)
       .run();
@@ -2260,7 +2520,7 @@ export async function dispatchRecoveryDelivery(
     );
   }
 
-  // 5. Bounded retry guard & atomic claim before provider invocation
+  // 5. Bounded retry guard
   if (Number(row.attempts) >= MAX_DELIVERY_ATTEMPTS) {
     return json(
       {
@@ -2270,59 +2530,6 @@ export async function dispatchRecoveryDelivery(
       },
       409,
     );
-  }
-
-  const claimToken = `claim_${crypto.randomUUID()}`;
-  const leaseExpiresAt = new Date(Date.now() + 60_000).toISOString();
-  const claimRes = (await db
-    .prepare(
-      `UPDATE guest_email_deliveries
-       SET claim_token = ?3,
-           claimed_at = ?4,
-           lease_expires_at = ?5,
-           attempts = attempts + 1,
-           updated_at = ?4
-       WHERE tenant_id = ?1
-         AND id = ?2
-         AND status IN ('queued', 'failed')
-         AND attempts < ?6
-         AND (claim_token IS NULL OR lease_expires_at < ?4)`,
-    )
-    .bind(
-      principal.tenantId,
-      deliveryId,
-      claimToken,
-      nowIso,
-      leaseExpiresAt,
-      MAX_DELIVERY_ATTEMPTS,
-    )
-    .run()) as { meta?: { changes?: number } };
-
-  if ((claimRes.meta?.changes ?? 0) === 0) {
-    const current = await db
-      .prepare("SELECT * FROM guest_email_deliveries WHERE tenant_id = ?1 AND id = ?2")
-      .bind(principal.tenantId, deliveryId)
-      .first();
-    return json(
-      {
-        error: "delivery_claim_conflict",
-        status: (current as any)?.status,
-        attempts: (current as any)?.attempts,
-      },
-      409,
-    );
-  }
-
-  // 6. Decrypt recipient email strictly in-memory for the dispatch provider
-  const contactRow = (await db
-    .prepare(
-      "SELECT email_ciphertext, email_nonce FROM guest_contacts WHERE tenant_id = ?1 AND id = ?2",
-    )
-    .bind(principal.tenantId, row.contact_id)
-    .first()) as { email_ciphertext: Uint8Array; email_nonce: Uint8Array } | null;
-
-  if (!contactRow) {
-    return json({ error: "contact_not_found" }, 404);
   }
 
   let secrets: { encryptionSecret: string; hmacSecret: string };
@@ -2338,11 +2545,325 @@ export async function dispatchRecoveryDelivery(
     );
   }
 
-  const recipientEmail = await decryptSecretPayload(
-    contactRow.email_ciphertext,
-    contactRow.email_nonce,
-    secrets.encryptionSecret,
-  );
+  // 5b. Atomic claim reasserting live consent, active campaign, schedule/expiry, and target/recipient eligibility
+  const commitNowIso = new Date().toISOString();
+  const claimToken = `claim_${crypto.randomUUID()}`;
+  const leaseExpiresAt = new Date(Date.parse(commitNowIso) + 60_000).toISOString();
+  const claimRes = (await db
+    .prepare(
+      `UPDATE guest_email_deliveries
+       SET claim_token = ?3,
+           claimed_at = ?4,
+           lease_expires_at = ?5,
+           attempts = attempts + 1,
+           updated_at = ?4
+       WHERE tenant_id = ?1
+         AND id = ?2
+         AND status IN ('queued', 'failed', 'simulated')
+         AND attempts < ?6
+         AND (claim_token IS NULL OR julianday(lease_expires_at) <= julianday(?4))
+         AND julianday(scheduled_at) <= julianday(?4)
+         AND julianday(expires_at) > julianday(?4)
+         AND EXISTS (
+           SELECT 1 FROM recovery_campaigns rc
+           WHERE rc.tenant_id = guest_email_deliveries.tenant_id
+             AND rc.id = guest_email_deliveries.campaign_id
+             AND rc.status = 'active'
+         )
+         AND EXISTS (
+           SELECT 1 FROM guest_contacts gc
+           WHERE gc.tenant_id = guest_email_deliveries.tenant_id
+             AND gc.id = guest_email_deliveries.contact_id
+             AND julianday(gc.expires_at) > julianday(?4)
+         )
+         AND COALESCE((
+           SELECT gce.decision
+           FROM guest_consent_events gce
+           JOIN recovery_campaigns rc
+             ON rc.tenant_id = gce.tenant_id AND rc.id = guest_email_deliveries.campaign_id
+           WHERE gce.tenant_id = guest_email_deliveries.tenant_id
+             AND gce.contact_id = guest_email_deliveries.contact_id
+             AND gce.purpose = rc.purpose
+           ORDER BY julianday(gce.occurred_at) DESC, gce.occurred_at DESC, gce.rowid DESC
+           LIMIT 1
+         ), '') = 'granted'
+         AND COALESCE((
+           SELECT CASE
+             WHEN gce.expires_at IS NULL THEN 1
+             WHEN julianday(gce.expires_at) > julianday(?4) THEN 1
+             ELSE 0
+           END
+           FROM guest_consent_events gce
+           JOIN recovery_campaigns rc
+             ON rc.tenant_id = gce.tenant_id AND rc.id = guest_email_deliveries.campaign_id
+           WHERE gce.tenant_id = guest_email_deliveries.tenant_id
+             AND gce.contact_id = guest_email_deliveries.contact_id
+             AND gce.purpose = rc.purpose
+           ORDER BY julianday(gce.occurred_at) DESC, gce.occurred_at DESC, gce.rowid DESC
+           LIMIT 1
+         ), 0) = 1
+         AND (
+           guest_email_deliveries.cart_id IS NULL
+           OR EXISTS (
+             SELECT 1 FROM booking_carts bc
+             JOIN guest_sessions gs
+               ON gs.tenant_id = bc.tenant_id
+              AND gs.id = bc.session_id
+              AND gs.location_id = bc.location_id
+             WHERE bc.tenant_id = guest_email_deliveries.tenant_id
+               AND bc.id = guest_email_deliveries.cart_id
+               AND bc.location_id = ?7
+               AND bc.status IN ('open', 'abandoned')
+               AND julianday(bc.expires_at) > julianday(?4)
+               AND (
+                 gs.contact_id = guest_email_deliveries.contact_id
+                 OR (
+                   gs.contact_id IS NULL
+                   AND COALESCE((
+                     SELECT ec.contact_id FROM email_captures ec
+                     WHERE ec.tenant_id = bc.tenant_id
+                       AND ec.session_id = bc.session_id
+                       AND ec.contact_id IS NOT NULL
+                     ORDER BY julianday(ec.created_at) DESC, ec.created_at DESC, ec.rowid DESC
+                     LIMIT 1
+                   ), '') = guest_email_deliveries.contact_id
+                 )
+               )
+           )
+         )
+         AND (
+           guest_email_deliveries.match_id IS NULL
+           OR EXISTS (
+             SELECT 1 FROM saved_room_matches sm
+             JOIN guest_sessions gs
+               ON gs.tenant_id = sm.tenant_id
+              AND gs.id = sm.session_id
+              AND gs.location_id = sm.location_id
+             WHERE sm.tenant_id = guest_email_deliveries.tenant_id
+               AND sm.id = guest_email_deliveries.match_id
+               AND sm.location_id = ?7
+               AND (sm.expires_at IS NULL OR julianday(sm.expires_at) > julianday(?4))
+               AND (
+                 gs.contact_id = guest_email_deliveries.contact_id
+                 OR (
+                   gs.contact_id IS NULL
+                   AND COALESCE((
+                     SELECT ec.contact_id FROM email_captures ec
+                     WHERE ec.tenant_id = sm.tenant_id
+                       AND ec.session_id = sm.session_id
+                       AND ec.contact_id IS NOT NULL
+                     ORDER BY julianday(ec.created_at) DESC, ec.created_at DESC, ec.rowid DESC
+                     LIMIT 1
+                   ), '') = guest_email_deliveries.contact_id
+                 )
+               )
+           )
+         )`,
+    )
+    .bind(
+      principal.tenantId,
+      deliveryId,
+      claimToken,
+      commitNowIso,
+      leaseExpiresAt,
+      MAX_DELIVERY_ATTEMPTS,
+      targetLocationId,
+    )
+    .run()) as { meta?: { changes?: number } };
+
+  if ((claimRes.meta?.changes ?? 0) === 0) {
+    const current = (await db
+      .prepare(
+        `SELECT
+           d.*,
+           rc.purpose AS campaign_purpose,
+           rc.status AS campaign_status,
+           bc.location_id AS cart_location_id,
+           bc.session_id AS cart_session_id,
+           bc.status AS cart_status,
+           bc.expires_at AS cart_expires_at,
+           sm.location_id AS match_location_id,
+           sm.session_id AS match_session_id,
+           sm.expires_at AS match_expires_at
+         FROM guest_email_deliveries d
+         JOIN recovery_campaigns rc ON rc.tenant_id = d.tenant_id AND rc.id = d.campaign_id
+         LEFT JOIN booking_carts bc ON bc.tenant_id = d.tenant_id AND bc.id = d.cart_id
+         LEFT JOIN saved_room_matches sm ON sm.tenant_id = d.tenant_id AND sm.id = d.match_id
+         WHERE d.tenant_id = ?1 AND d.id = ?2`,
+      )
+      .bind(principal.tenantId, deliveryId)
+      .first()) as any;
+
+    if (!current) return json({ error: "delivery_not_found" }, 404);
+    if (current.status === "sent") {
+      return json({
+        delivery: sanitizeRecoveryRecord(current),
+        alreadySent: true,
+        simulated: false,
+      });
+    }
+    if (current.claim_token && current.lease_expires_at && !isExpiredAt(current.lease_expires_at, commitNowIso)) {
+      return json(
+        {
+          error: "delivery_claim_conflict",
+          status: current.status,
+          attempts: Number(current.attempts),
+        },
+        409,
+      );
+    }
+
+    const liveConsent = await evaluateContactConsent(
+      db,
+      principal.tenantId,
+      current.contact_id,
+      current.campaign_purpose as ConsentPurpose,
+      commitNowIso,
+    );
+    if (!liveConsent.allowed) {
+      await db
+        .prepare(
+          `UPDATE guest_email_deliveries
+           SET status = 'cancelled', updated_at = ?3
+           WHERE tenant_id = ?1 AND id = ?2
+             AND (claim_token IS NULL OR julianday(lease_expires_at) <= julianday(?3))`,
+        )
+        .bind(principal.tenantId, deliveryId, commitNowIso)
+        .run();
+      const cancelled = await db
+        .prepare("SELECT * FROM guest_email_deliveries WHERE tenant_id = ?1 AND id = ?2")
+        .bind(principal.tenantId, deliveryId)
+        .first();
+      return json(
+        {
+          error: "consent_revoked_or_expired",
+          reason: liveConsent.reason,
+          delivery: sanitizeRecoveryRecord(cancelled as any),
+        },
+        403,
+      );
+    }
+
+    if (current.campaign_status !== "active") {
+      return json(
+        { error: "campaign_not_active", status: current.campaign_status },
+        409,
+      );
+    }
+
+    if (current.cart_id) {
+      const linked = await isContactCurrentlyLinkedToSession(
+        db,
+        principal.tenantId,
+        current.cart_session_id,
+        current.cart_location_id,
+        current.contact_id,
+      );
+      if (!linked) {
+        return json({ error: "contact_not_associated_with_cart" }, 403);
+      }
+    } else if (current.match_id) {
+      const linked = await isContactCurrentlyLinkedToSession(
+        db,
+        principal.tenantId,
+        current.match_session_id,
+        current.match_location_id,
+        current.contact_id,
+      );
+      if (!linked) {
+        return json({ error: "contact_not_associated_with_match" }, 403);
+      }
+    }
+
+    if (
+      isExpiredAt(current.expires_at, commitNowIso) ||
+      (current.cart_id &&
+        (current.cart_status === "completed" ||
+          current.cart_status === "recovered" ||
+          current.cart_status === "expired" ||
+          isExpiredAt(current.cart_expires_at, commitNowIso))) ||
+      (current.match_id &&
+        current.match_expires_at &&
+        isExpiredAt(current.match_expires_at, commitNowIso))
+    ) {
+      return json({ error: "delivery_expired" }, 410);
+    }
+
+    if (Number(current.attempts) >= MAX_DELIVERY_ATTEMPTS) {
+      return json(
+        {
+          error: "max_attempts_exceeded",
+          attempts: Number(current.attempts),
+          maxAttempts: MAX_DELIVERY_ATTEMPTS,
+        },
+        409,
+      );
+    }
+
+    return json(
+      {
+        error: "delivery_claim_conflict",
+        status: current.status,
+        attempts: Number(current.attempts),
+      },
+      409,
+    );
+  }
+
+  // 6. Decrypt recipient email strictly in-memory for the dispatch provider
+  const contactRow = (await db
+    .prepare(
+      "SELECT email_ciphertext, email_nonce FROM guest_contacts WHERE tenant_id = ?1 AND id = ?2",
+    )
+    .bind(principal.tenantId, row.contact_id)
+    .first()) as { email_ciphertext: Uint8Array; email_nonce: Uint8Array } | null;
+
+  if (!contactRow) {
+    await db
+      .prepare(
+        `UPDATE guest_email_deliveries
+         SET status = 'failed',
+             last_error_code = 'contact_not_found',
+             claim_token = NULL,
+             claimed_at = NULL,
+             lease_expires_at = NULL,
+             updated_at = ?3
+         WHERE tenant_id = ?1 AND id = ?2 AND claim_token = ?4`,
+      )
+      .bind(principal.tenantId, deliveryId, commitNowIso, claimToken)
+      .run();
+    return json({ error: "contact_not_found" }, 404);
+  }
+
+  let recipientEmail: string;
+  try {
+    recipientEmail = await decryptSecretPayload(
+      contactRow.email_ciphertext,
+      contactRow.email_nonce,
+      secrets.encryptionSecret,
+    );
+  } catch (err) {
+    await db
+      .prepare(
+        `UPDATE guest_email_deliveries
+         SET status = 'failed',
+             last_error_code = 'decryption_failed',
+             claim_token = NULL,
+             claimed_at = NULL,
+             lease_expires_at = NULL,
+             updated_at = ?3
+         WHERE tenant_id = ?1 AND id = ?2 AND claim_token = ?4`,
+      )
+      .bind(principal.tenantId, deliveryId, commitNowIso, claimToken)
+      .run();
+    return json(
+      {
+        error: "configuration_error",
+        message: err instanceof Error ? err.message : "Failed to decrypt recipient contact",
+      },
+      500,
+    );
+  }
 
   let sendResult: { ok: boolean; providerMessageId?: string; error?: string; simulated?: boolean };
   try {
@@ -2380,7 +2901,7 @@ export async function dispatchRecoveryDelivery(
       .bind(
         principal.tenantId,
         deliveryId,
-        nowIso,
+        commitNowIso,
         sendResult.error ?? "provider_failure",
         claimToken,
       )
@@ -2399,31 +2920,52 @@ export async function dispatchRecoveryDelivery(
     );
   }
 
+  const isSimulated =
+    provider === defaultSimulatedProvider || Boolean((sendResult as any)?.simulated);
   const providerMessageId =
-    sendResult.providerMessageId ?? `msg_${deliveryId}_${Number(row.attempts) + 1}`;
-  await db
-    .prepare(
-      `UPDATE guest_email_deliveries
-       SET status = 'sent',
-           sent_at = ?3,
-           provider_message_id = ?4,
-           claim_token = NULL,
-           claimed_at = NULL,
-           lease_expires_at = NULL,
-           last_error_code = NULL,
-           updated_at = ?3
-       WHERE tenant_id = ?1 AND id = ?2 AND claim_token = ?5`,
-    )
-    .bind(principal.tenantId, deliveryId, nowIso, providerMessageId, claimToken)
-    .run();
+    sendResult.providerMessageId ??
+    (isSimulated
+      ? `sim_msg_${deliveryId}_${Number(row.attempts) + 1}`
+      : `msg_${deliveryId}_${Number(row.attempts) + 1}`);
+
+  if (isSimulated) {
+    await db
+      .prepare(
+        `UPDATE guest_email_deliveries
+         SET status = 'simulated',
+             sent_at = NULL,
+             provider_message_id = ?4,
+             claim_token = NULL,
+             claimed_at = NULL,
+             lease_expires_at = NULL,
+             last_error_code = 'simulated_dry_run',
+             updated_at = ?3
+         WHERE tenant_id = ?1 AND id = ?2 AND claim_token = ?5`,
+      )
+      .bind(principal.tenantId, deliveryId, commitNowIso, providerMessageId, claimToken)
+      .run();
+  } else {
+    await db
+      .prepare(
+        `UPDATE guest_email_deliveries
+         SET status = 'sent',
+             sent_at = ?3,
+             provider_message_id = ?4,
+             claim_token = NULL,
+             claimed_at = NULL,
+             lease_expires_at = NULL,
+             last_error_code = NULL,
+             updated_at = ?3
+         WHERE tenant_id = ?1 AND id = ?2 AND claim_token = ?5`,
+      )
+      .bind(principal.tenantId, deliveryId, commitNowIso, providerMessageId, claimToken)
+      .run();
+  }
 
   const updated = await db
     .prepare("SELECT * FROM guest_email_deliveries WHERE tenant_id = ?1 AND id = ?2")
     .bind(principal.tenantId, deliveryId)
     .first();
-
-  const isSimulated =
-    provider === defaultSimulatedProvider || Boolean((sendResult as any)?.simulated);
 
   return json({
     delivery: sanitizeRecoveryRecord(updated as any),
@@ -2462,6 +3004,17 @@ export async function evaluateCartMewsRevalidation(
   const roomResults: any[] = [];
   const extraResults: any[] = [];
   const unavailableItems: any[] = [];
+
+  let liveValidatedRoomCount = 0;
+  let hadValidationError = false;
+
+  if (rooms.length === 0) {
+    unavailableItems.push({
+      kind: "cart",
+      valid: false,
+      reason: "cart_has_no_rooms",
+    });
+  }
 
   for (const room of rooms) {
     const roomType = (await db
@@ -2527,6 +3080,23 @@ export async function evaluateCartMewsRevalidation(
           locationId: cart.location_id,
         });
 
+        if (!liveCheck || typeof liveCheck.available !== "boolean") {
+          hadValidationError = true;
+          const item = {
+            kind: "room",
+            position: room.position,
+            mewsRoomCategoryId: room.mews_room_category_id,
+            mewsRateId: room.mews_rate_id ?? null,
+            valid: false,
+            reason: "mews_validation_error",
+          };
+          roomResults.push(item);
+          unavailableItems.push(item);
+          continue;
+        }
+
+        liveValidatedRoomCount += 1;
+
         if (!liveCheck.available) {
           const item = {
             kind: "room",
@@ -2551,6 +3121,7 @@ export async function evaluateCartMewsRevalidation(
           currency: liveCheck.currency ?? "USD",
         });
       } catch (err) {
+        hadValidationError = true;
         const item = {
           kind: "room",
           position: room.position,
@@ -2643,7 +3214,11 @@ export async function evaluateCartMewsRevalidation(
     });
   }
 
-  const isMewsLive = Boolean(mewsValidator);
+  const isMewsLive =
+    Boolean(mewsValidator) &&
+    rooms.length > 0 &&
+    liveValidatedRoomCount === rooms.length &&
+    !hadValidationError;
 
   return {
     valid: isMewsLive && unavailableItems.length === 0,
@@ -2729,7 +3304,7 @@ export async function redeemRecoveryToken(
 
   const tokenRow = (await db
     .prepare(
-      "SELECT id, tenant_id, cart_id, created_at, expires_at, used_at, revoked_at FROM booking_recovery_tokens WHERE tenant_id = ?1 AND token_hash = ?2",
+      "SELECT id, tenant_id, cart_id, created_at, expires_at, used_at, revoked_at, redemption_id FROM booking_recovery_tokens WHERE tenant_id = ?1 AND token_hash = ?2",
     )
     .bind(principal.tenantId, tokenHash)
     .first()) as {
@@ -2740,6 +3315,7 @@ export async function redeemRecoveryToken(
     expires_at: string;
     used_at: string | null;
     revoked_at: string | null;
+    redemption_id: string | null;
   } | null;
 
   if (!tokenRow) {
@@ -2763,7 +3339,7 @@ export async function redeemRecoveryToken(
     return json({ error: "token_revoked" }, 410);
   }
 
-  if (tokenRow.used_at) {
+  if (tokenRow.used_at || tokenRow.redemption_id) {
     return json({ error: "token_already_used" }, 409);
   }
 
@@ -2782,7 +3358,7 @@ export async function redeemRecoveryToken(
   if (cart.status === "expired" || isExpiredAt(cart.expires_at, nowIso)) {
     await db
       .prepare(
-        "UPDATE booking_carts SET status = 'expired', updated_at = ?3 WHERE tenant_id = ?1 AND id = ?2",
+        "UPDATE booking_carts SET status = 'expired', updated_at = ?3 WHERE tenant_id = ?1 AND id = ?2 AND status IN ('open', 'abandoned')",
       )
       .bind(principal.tenantId, cart.id, nowIso)
       .run();
@@ -2808,35 +3384,115 @@ export async function redeemRecoveryToken(
     );
   }
 
-  // Atomically mark token used and transition cart to 'recovered' with CAS on mutation_version
+  // Atomically claim token with redemption_id and transition cart + legacy abandonment
+  // using fresh commit server time and mutual WHERE guards so all 3 statements succeed or none do.
+  const commitNowIso = new Date().toISOString();
   const redemptionId = `red_${crypto.randomUUID()}`;
+  const nextMutationVersion = crypto.randomUUID();
+
   const consumeStmt = db
     .prepare(
       `UPDATE booking_recovery_tokens
-       SET used_at = ?3, updated_at = ?3
-       WHERE tenant_id = ?1 AND id = ?2 AND used_at IS NULL AND revoked_at IS NULL`,
+       SET used_at = ?3,
+           redemption_id = ?4,
+           updated_at = ?3
+       WHERE tenant_id = ?1
+         AND id = ?2
+         AND cart_id = ?5
+         AND used_at IS NULL
+         AND revoked_at IS NULL
+         AND redemption_id IS NULL
+         AND julianday(expires_at) > julianday(?3)
+         AND EXISTS (
+           SELECT 1 FROM booking_carts bc
+           WHERE bc.tenant_id = booking_recovery_tokens.tenant_id
+             AND bc.id = booking_recovery_tokens.cart_id
+             AND bc.location_id = ?6
+             AND bc.mutation_version = ?7
+             AND bc.status IN ('open', 'abandoned')
+             AND julianday(bc.expires_at) > julianday(?3)
+         )`,
     )
-    .bind(principal.tenantId, tokenRow.id, nowIso);
+    .bind(
+      principal.tenantId,
+      tokenRow.id,
+      commitNowIso,
+      redemptionId,
+      cart.id,
+      cart.location_id,
+      cart.mutation_version,
+    );
 
   const updateCartStmt = db
     .prepare(
       `UPDATE booking_carts
-       SET status = 'recovered', last_seen_at = ?3, updated_at = ?3
-       WHERE tenant_id = ?1 AND id = ?2 AND mutation_version = ?4 AND status IN ('open', 'abandoned')`,
+       SET status = 'recovered',
+           last_seen_at = ?3,
+           updated_at = ?3,
+           mutation_version = ?8
+       WHERE tenant_id = ?1
+         AND id = ?2
+         AND location_id = ?5
+         AND mutation_version = ?6
+         AND status IN ('open', 'abandoned')
+         AND julianday(expires_at) > julianday(?3)
+         AND EXISTS (
+           SELECT 1 FROM booking_recovery_tokens brt
+           WHERE brt.tenant_id = booking_carts.tenant_id
+             AND brt.cart_id = booking_carts.id
+             AND brt.id = ?7
+             AND brt.redemption_id = ?4
+             AND brt.used_at = ?3
+             AND brt.revoked_at IS NULL
+         )`,
     )
-    .bind(principal.tenantId, cart.id, nowIso, cart.mutation_version);
+    .bind(
+      principal.tenantId,
+      cart.id,
+      commitNowIso,
+      redemptionId,
+      cart.location_id,
+      cart.mutation_version,
+      tokenRow.id,
+      nextMutationVersion,
+    );
 
   const updateLegacyStmt = db
     .prepare(
       `UPDATE cart_abandonments
-       SET status = 'recovered', updated_at = ?2
+       SET status = 'recovered',
+           updated_at = ?2
        WHERE id = ?1
+         AND session_id = ?7
          AND EXISTS (
-           SELECT 1 FROM guest_sessions gs
-           WHERE gs.id = cart_abandonments.session_id AND gs.tenant_id = ?3
+           SELECT 1 FROM booking_carts bc
+           JOIN booking_recovery_tokens brt
+             ON brt.tenant_id = bc.tenant_id
+            AND brt.cart_id = bc.id
+           JOIN guest_sessions gs
+             ON gs.tenant_id = bc.tenant_id
+            AND gs.location_id = bc.location_id
+            AND gs.id = bc.session_id
+           WHERE bc.tenant_id = ?3
+             AND bc.id = cart_abandonments.id
+             AND bc.session_id = cart_abandonments.session_id
+             AND bc.location_id = ?5
+             AND bc.status = 'recovered'
+             AND bc.mutation_version = ?6
+             AND brt.id = ?8
+             AND brt.redemption_id = ?4
          )`,
     )
-    .bind(cart.id, nowIso, principal.tenantId);
+    .bind(
+      cart.id,
+      commitNowIso,
+      principal.tenantId,
+      redemptionId,
+      cart.location_id,
+      nextMutationVersion,
+      cart.session_id,
+      tokenRow.id,
+    );
 
   const batchRes = (await db.batch([
     consumeStmt,
@@ -2845,6 +3501,33 @@ export async function redeemRecoveryToken(
   ])) as Array<{ meta?: { changes?: number } }>;
 
   if ((batchRes[0]?.meta?.changes ?? 0) === 0 || (batchRes[1]?.meta?.changes ?? 0) === 0) {
+    const [latestToken, latestCart] = (await Promise.all([
+      db
+        .prepare(
+          "SELECT used_at, revoked_at, expires_at, redemption_id FROM booking_recovery_tokens WHERE tenant_id = ?1 AND id = ?2",
+        )
+        .bind(principal.tenantId, tokenRow.id)
+        .first(),
+      db
+        .prepare(
+          "SELECT status, expires_at, location_id FROM booking_carts WHERE tenant_id = ?1 AND id = ?2",
+        )
+        .bind(principal.tenantId, cart.id)
+        .first(),
+    ])) as [any, any];
+
+    if (latestCart && !isPropertyAuthorized(principal, latestCart.location_id)) {
+      return json({ error: "forbidden" }, 403);
+    }
+    if (latestToken?.revoked_at) {
+      return json({ error: "token_revoked" }, 410);
+    }
+    if (latestToken && isExpiredAt(latestToken.expires_at, commitNowIso)) {
+      return json({ error: "token_expired" }, 410);
+    }
+    if (latestCart && (latestCart.status === "expired" || isExpiredAt(latestCart.expires_at, commitNowIso))) {
+      return json({ error: "cart_expired" }, 410);
+    }
     return json({ error: "token_redemption_conflict" }, 409);
   }
 

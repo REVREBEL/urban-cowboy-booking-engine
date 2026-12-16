@@ -9,13 +9,14 @@
 -- hashed booking_recovery_tokens with redemption_id, encrypted booking_reservation_links,
 -- and idempotent guest_email_deliveries with durable claim leases.
 
--- 0. Rollback control gate (allows operators to lock against accidental destructive rollback)
+-- 0. Rollback control gate (closed by default; requires explicit operator approval after verified encrypted backup)
 CREATE TABLE IF NOT EXISTS cow164_rollback_control (
   id INTEGER PRIMARY KEY CHECK(id = 1),
-  allow_rollback INTEGER NOT NULL DEFAULT 1 CHECK(allow_rollback IN (0, 1)),
+  allow_rollback INTEGER NOT NULL DEFAULT 0 CHECK(allow_rollback IN (0, 1)),
   updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
-INSERT OR IGNORE INTO cow164_rollback_control (id, allow_rollback) VALUES (1, 1);
+INSERT OR IGNORE INTO cow164_rollback_control (id, allow_rollback) VALUES (1, 0);
+UPDATE cow164_rollback_control SET allow_rollback = 0, updated_at = datetime('now') WHERE id = 1;
 
 -- 1. Encrypted Guest Contacts (no plaintext email persisted)
 CREATE TABLE IF NOT EXISTS guest_contacts (
@@ -58,24 +59,44 @@ CREATE TABLE IF NOT EXISTS cow164_legacy_guest_reconciliation_queue (
   UNIQUE(legacy_table, legacy_id)
 );
 
--- Fence legacy guest_sessions.known_email before removing plaintext column from guest_sessions
+-- Fence legacy guest_sessions rows with plaintext known_email or unmapped/cross-tenant location_id
 INSERT OR IGNORE INTO cow164_legacy_guest_reconciliation_queue (
   id, legacy_table, legacy_id, tenant_id, location_id, session_id,
-  fenced_email, source, reconciliation_status, created_at
+  fenced_email, source, legacy_payload_json, reconciliation_status, created_at
 )
 SELECT
-  'leg_gs_' || id,
+  'leg_gs_' || gs.id,
   'guest_sessions',
-  id,
-  tenant_id,
-  location_id,
-  id,
-  trim(lower(known_email)),
+  gs.id,
+  gs.tenant_id,
+  gs.location_id,
+  gs.id,
+  CASE
+    WHEN gs.known_email IS NOT NULL AND trim(gs.known_email) <> ''
+    THEN trim(lower(gs.known_email))
+    ELSE NULL
+  END,
   'legacy_guest_session',
-  'fenced_pending_encryption',
-  COALESCE(created_at, datetime('now'))
-FROM guest_sessions
-WHERE known_email IS NOT NULL AND trim(known_email) <> '';
+  json_object(
+    'original_location_id', gs.location_id,
+    'anonymous_id', gs.anonymous_id,
+    'consent_status', gs.consent_status
+  ),
+  CASE
+    WHEN gs.known_email IS NOT NULL AND trim(gs.known_email) <> ''
+    THEN 'fenced_pending_encryption'
+    ELSE 'unmapped_fenced'
+  END,
+  COALESCE(gs.created_at, datetime('now'))
+FROM guest_sessions gs
+WHERE (gs.known_email IS NOT NULL AND trim(gs.known_email) <> '')
+   OR (
+     gs.location_id IS NOT NULL
+     AND NOT EXISTS (
+       SELECT 1 FROM locations l
+       WHERE l.tenant_id = gs.tenant_id AND l.id = gs.location_id
+     )
+   );
 
 -- Fence legacy email_captures rows (backfilling tenant_id and location_id from guest_sessions)
 INSERT OR IGNORE INTO cow164_legacy_guest_reconciliation_queue (
@@ -98,7 +119,8 @@ FROM email_captures ec
 JOIN guest_sessions gs ON gs.id = ec.session_id
 WHERE ec.email IS NOT NULL AND trim(ec.email) <> '';
 
--- Fence any legacy saved_room_matches rows whose parent session lacks a property location_id
+-- Fence any legacy saved_room_matches rows whose parent session lacks a valid tenant-owned location_id
+-- or whose booking dates / guest counts are missing or invalid (never invent booking intent)
 INSERT OR IGNORE INTO cow164_legacy_guest_reconciliation_queue (
   id, legacy_table, legacy_id, tenant_id, location_id, session_id,
   legacy_payload_json, reconciliation_status, created_at
@@ -121,7 +143,20 @@ SELECT
   COALESCE(srm.created_at, datetime('now'))
 FROM saved_room_matches srm
 JOIN guest_sessions gs ON gs.id = srm.session_id
-WHERE gs.location_id IS NULL;
+WHERE gs.location_id IS NULL
+   OR NOT EXISTS (
+     SELECT 1 FROM locations l
+     WHERE l.tenant_id = gs.tenant_id AND l.id = gs.location_id
+   )
+   OR srm.check_in IS NULL
+   OR date(srm.check_in) IS NULL
+   OR srm.check_in <> date(srm.check_in)
+   OR srm.check_out IS NULL
+   OR date(srm.check_out) IS NULL
+   OR srm.check_out <> date(srm.check_out)
+   OR srm.check_out <= srm.check_in
+   OR (srm.adults IS NOT NULL AND srm.adults < 1)
+   OR (srm.children IS NOT NULL AND srm.children < 0);
 
 -- Park child tables before rebuilding guest_sessions, email_captures, and saved_room_matches
 CREATE TABLE IF NOT EXISTS cow164_cart_abandonments_parked AS SELECT * FROM cart_abandonments;
@@ -132,35 +167,28 @@ SELECT
   gs.location_id AS location_id,
   srm.session_id,
   srm.room_category_id,
-  COALESCE(
-    CASE WHEN date(srm.check_in) IS NOT NULL AND srm.check_in = date(srm.check_in) THEN srm.check_in END,
-    date(COALESCE(srm.created_at, 'now'), '+1 day')
-  ) AS check_in,
-  COALESCE(
-    CASE
-      WHEN date(srm.check_out) IS NOT NULL
-       AND srm.check_out = date(srm.check_out)
-       AND srm.check_out > COALESCE(
-         CASE WHEN date(srm.check_in) IS NOT NULL AND srm.check_in = date(srm.check_in) THEN srm.check_in END,
-         date(COALESCE(srm.created_at, 'now'), '+1 day')
-       )
-      THEN srm.check_out
-    END,
-    date(
-      COALESCE(
-        CASE WHEN date(srm.check_in) IS NOT NULL AND srm.check_in = date(srm.check_in) THEN srm.check_in END,
-        date(COALESCE(srm.created_at, 'now'), '+1 day')
-      ),
-      '+2 days'
-    )
-  ) AS check_out,
-  CASE WHEN srm.adults IS NOT NULL AND srm.adults >= 1 THEN srm.adults ELSE 2 END AS adults,
-  CASE WHEN srm.children IS NOT NULL AND srm.children >= 0 THEN srm.children ELSE 0 END AS children,
-  COALESCE(srm.created_at, datetime('now')) AS created_at,
-  datetime(COALESCE(srm.created_at, datetime('now')), '+30 days') AS expires_at
+  srm.check_in AS check_in,
+  srm.check_out AS check_out,
+  COALESCE(srm.adults, 2) AS adults,
+  COALESCE(srm.children, 0) AS children,
+  COALESCE(CASE WHEN julianday(srm.created_at) IS NOT NULL THEN srm.created_at END, datetime('now')) AS created_at,
+  datetime(COALESCE(CASE WHEN julianday(srm.created_at) IS NOT NULL THEN srm.created_at END, datetime('now')), '+30 days') AS expires_at
 FROM saved_room_matches srm
 JOIN guest_sessions gs ON gs.id = srm.session_id
-WHERE gs.location_id IS NOT NULL;
+WHERE gs.location_id IS NOT NULL
+  AND EXISTS (
+    SELECT 1 FROM locations l
+    WHERE l.tenant_id = gs.tenant_id AND l.id = gs.location_id
+  )
+  AND srm.check_in IS NOT NULL
+  AND date(srm.check_in) IS NOT NULL
+  AND srm.check_in = date(srm.check_in)
+  AND srm.check_out IS NOT NULL
+  AND date(srm.check_out) IS NOT NULL
+  AND srm.check_out = date(srm.check_out)
+  AND srm.check_out > srm.check_in
+  AND (srm.adults IS NULL OR srm.adults >= 1)
+  AND (srm.children IS NULL OR srm.children >= 0);
 
 DELETE FROM cart_abandonments;
 DROP TABLE email_captures;
@@ -190,16 +218,24 @@ INSERT INTO new_guest_sessions (
   contact_id, created_at, updated_at, expires_at
 )
 SELECT
-  id,
-  tenant_id,
-  location_id,
-  anonymous_id,
-  COALESCE(consent_status, 'unknown'),
+  gs.id,
+  gs.tenant_id,
+  CASE
+    WHEN gs.location_id IS NOT NULL
+     AND EXISTS (
+       SELECT 1 FROM locations l
+       WHERE l.tenant_id = gs.tenant_id AND l.id = gs.location_id
+     )
+    THEN gs.location_id
+    ELSE NULL
+  END,
+  gs.anonymous_id,
+  COALESCE(gs.consent_status, 'unknown'),
   NULL,
-  COALESCE(created_at, datetime('now')),
-  COALESCE(updated_at, datetime('now')),
-  datetime(COALESCE(created_at, datetime('now')), '+30 days')
-FROM guest_sessions;
+  COALESCE(CASE WHEN julianday(gs.created_at) IS NOT NULL THEN gs.created_at END, datetime('now')),
+  COALESCE(CASE WHEN julianday(gs.updated_at) IS NOT NULL THEN gs.updated_at END, datetime('now')),
+  datetime(COALESCE(CASE WHEN julianday(gs.created_at) IS NOT NULL THEN gs.created_at END, datetime('now')), '+30 days')
+FROM guest_sessions gs;
 
 DROP TABLE guest_sessions;
 ALTER TABLE new_guest_sessions RENAME TO guest_sessions;
@@ -426,7 +462,7 @@ CREATE TABLE IF NOT EXISTS guest_email_deliveries (
   campaign_id TEXT NOT NULL,
   match_id TEXT,
   cart_id TEXT,
-  status TEXT NOT NULL DEFAULT 'queued' CHECK(status IN ('queued', 'sent', 'failed', 'cancelled')),
+  status TEXT NOT NULL DEFAULT 'queued' CHECK(status IN ('queued', 'simulated', 'sent', 'failed', 'cancelled')),
   idempotency_key TEXT NOT NULL,
   scheduled_at TEXT NOT NULL,
   sent_at TEXT,
