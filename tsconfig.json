@@ -23,20 +23,11 @@
     "noUnusedParameters": false,
     "noFallthroughCasesInSwitch": true,
     "paths": {
-      "@/*": [
-        "./src/*"
-      ],
-      "@data/*": [
-        "./src/data/*"
-      ],
-      "@types/*": [
-        "./src/types/*"
-      ],
-      "@icons/*": [
-        "./public/assets/icons/*"
-      ]
-    }
-  },
+        "@/*":["./src/*"],
+        "@data/*":["./src/data/*"],
+        "@icons/*":["./public/assets/icons/*"]
+      }
+    },
   "include": ["src/**/*"],
   "exclude": [
     "src/components/booking/summary/ExtrasStep.tsx",
