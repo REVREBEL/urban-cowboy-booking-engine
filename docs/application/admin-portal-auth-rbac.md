@@ -46,6 +46,12 @@ Cloudflare Access (sign-in, MFA, session, logout)
 (`ADMIN_EMAILS`) or Access group (`ADMIN_GROUPS`). A caller-supplied `?tenant=` or client header
 cannot grant a role or change scope.
 
+Since COW-163 the D1 `users` directory applies on top of this bootstrap: an `editor`/`admin`
+directory row adds the `admin` role and union-scopes access through `user_locations`, while a
+`suspended`/`archived` row denies every private route — including allowlisted emails. See
+`docs/application/users-access-administration.md` for the full matrix, audit taxonomy and the
+management API.
+
 ## 4. Route protection
 
 - `admin-app/proxy.ts` performs a cheap UX redirect for page requests with no assertion. It

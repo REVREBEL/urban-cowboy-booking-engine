@@ -14,6 +14,7 @@ import {
 } from "../../../lib/routes.ts";
 import { DASHBOARD_NAV } from "../../../../src/dashboard/navigation.ts";
 import { PropertyEditorialPanel } from "../../../components/property/PropertyEditorialPanel.tsx";
+import { UsersAccessPanel } from "../../../components/users/UsersAccessPanel.tsx";
 
 export const dynamic = "force-dynamic";
 
@@ -156,6 +157,11 @@ export default async function SectionPage({
     }
     if (blueprintPage.slug === "buildings") {
       return <PropertyEditorialPanel entity={blueprintPage.slug} />;
+    }
+    // COW-163 delivers the real Users & Access console; the Worker remains the
+    // authorization boundary and this gate only hides controls.
+    if (blueprintPage.slug === "users-access") {
+      return <UsersAccessPanel canManage={can(session, "settings")} />;
     }
 
     return <BlueprintSectionView page={blueprintPage} />;
