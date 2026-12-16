@@ -197,6 +197,55 @@ export const activityLocationAssignmentSchema = z.object({
 });
 export type ActivityLocationAssignment = z.infer<typeof activityLocationAssignmentSchema>;
 
+// ---------------------------------------------------------------------------
+// COW-160 — Curated property-scoped Instagram feed (`instagram_posts`).
+// ---------------------------------------------------------------------------
+
+export const INSTAGRAM_POST_KIND = "instagram_post" as const;
+export const INSTAGRAM_MEDIA_TYPES = ["post", "reel", "unknown"] as const;
+export const INSTAGRAM_POST_STATUSES = ["draft", "published", "archived"] as const;
+
+/** Instagram permalink. Source URLs are preserved verbatim apart from trimming. */
+const instagramPermalink = z.string().trim().max(2000)
+  .refine((value) => {
+    try {
+      const url = new URL(value);
+      return (url.protocol === "https:" || url.protocol === "http:")
+        && /(^|\.)instagram\.com$/i.test(url.hostname)
+        && /\/(?:p|reel|tv|stories)\/[A-Za-z0-9_-]+(?:\/|$)/i.test(url.pathname);
+    } catch {
+      return false;
+    }
+  }, "must be an Instagram post, reel or TV permalink");
+
+const instagramSlug = z.string().trim().min(1).max(300)
+  .regex(/^[a-z0-9][a-z0-9_-]*$/, "slug must be lowercase letters, digits, hyphens or underscores");
+const instagramShortcode = z.string().trim().min(1).max(100)
+  .regex(/^[A-Za-z0-9_-]+$/, "shortcode may only contain letters, digits, hyphens and underscores");
+
+/** Canonical write payload for one curated Instagram post. The location is a
+ * separate, required scope supplied by the caller and validated against the
+ * caller's authorized properties; duplicate slug/shortcode checks are scoped
+ * to (tenant_id, location_id) both in the write layer and the D1 unique keys. */
+export const instagramPostSchema = z.object({
+  name: z.string().trim().min(1).max(300),
+  slug: instagramSlug,
+  mediaType: z.enum(INSTAGRAM_MEDIA_TYPES).default("unknown"),
+  caption: profileText(10_000),
+  /** Allowlisted rich text; sanitized before storage and again on guest read. */
+  captionRichText: z.string().max(20_000).nullable().optional(),
+  instagramUrl: instagramPermalink,
+  shortcode: instagramShortcode,
+  instagramUsername: z.string().trim().min(1).max(200),
+  /** Same-tenant media asset reference. Never fabricated from a source URL. */
+  imageAssetId: z.string().trim().min(1).max(200).nullable().optional(),
+  /** Original external Instagram Image URL — distinct provenance, not a hosted asset. */
+  imageUrl: profileUrl,
+  sortOrder: z.number().int().min(0).max(100_000).default(0),
+  status: z.enum(INSTAGRAM_POST_STATUSES).default("draft"),
+});
+export type InstagramPostPayload = z.infer<typeof instagramPostSchema>;
+
 /** A property-specific feature story; membership in the enabled site-settings section is a separate link. */
 export const locationFeaturePayloadSchema = z.object({
   headline: z.string().trim().max(200),
