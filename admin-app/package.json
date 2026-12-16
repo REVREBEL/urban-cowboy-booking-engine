@@ -7,7 +7,7 @@
     "dev": "vite dev",
     "build": "vite build",
     "start": "vite preview",
-    "deploy": "vinext-cloudflare deploy",
+    "deploy": "node ../scripts/deploy.mjs admin",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

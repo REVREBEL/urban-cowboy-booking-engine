@@ -60,6 +60,8 @@ test("dispatcher selects exactly one guarded handler with the expected flags", (
 test("the static docs deployment builds at root, checks assets, and only deploys on explicit live invocation", () => {
   fixture("uc-deploy-docs-", (root) => {
     cpSync(join(repo, "scripts/deploy-docs.mjs"), join(root, "scripts/deploy-docs.mjs"));
+    mkdirSync(join(root, "scripts/fumadocs"));
+    cpSync(join(repo, "scripts/fumadocs/build-docs.mjs"), join(root, "scripts/fumadocs/build-docs.mjs"));
     const log = join(root, "calls.jsonl");
     const bin = join(root, "bin");
     mkdirSync(bin);
@@ -80,7 +82,10 @@ fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify({
     };
     const calls = () => readFileSync(log, "utf8").trim().split("\n").map((line) => JSON.parse(line));
     const build = [
-      { args: ["run", "docs:build"], base: "/", account: null, token: false },
+      { args: ["run", "docs:prepare"], base: "/", account: null, token: false },
+      { args: ["--filter", "@urban-cowboy/docs", "run", "build"], base: "/", account: null, token: false },
+      { args: ["exec", "node", "scripts/fumadocs/finalize-docs-assets.mjs", "docs-app/out"], base: "/", account: null, token: false },
+      { args: ["exec", "node", "scripts/fumadocs/generate-legacy-doc-redirects.mjs", "docs-app/out"], base: "/", account: null, token: false },
       { args: ["run", "docs:smoke"], base: "/", account: null, token: false },
     ];
     assert.equal(run(["--render-only"]).status, 0);
@@ -104,6 +109,30 @@ fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify({
       assert.equal(run(flags, extra).status, 1);
       assert.equal(existsSync(log), false);
     }
+    const lock = join(root, ".docs-build.lock");
+    assert.equal(existsSync(lock), false);
+    mkdirSync(lock);
+    const blocked = run(["--dry-run"]);
+    assert.equal(blocked.status, 1, blocked.stderr);
+    assert.match(blocked.stderr, /Documentation build already running/);
+    assert.equal(existsSync(log), false);
+    assert.equal(existsSync(lock), true, "a competing deployment cannot remove the lock");
+    const blockedPages = spawnSync(process.execPath, [join(root, "scripts/fumadocs/build-docs.mjs")],
+      { cwd: root, encoding: "utf8", env });
+    assert.equal(blockedPages.status, 1);
+    assert.match(blockedPages.stderr, /Documentation build already running/);
+    rmSync(lock, { recursive: true });
+
+    for (const duplicate of [
+      "CLOUDFLARE_ACCOUNT_ID=" + account,
+      "CLOUDFLARE_API_TOKEN=fake-token",
+    ]) {
+      writeFileSync(join(root, ".env"), "CLOUDFLARE_ACCOUNT_ID=" + account + "\nCLOUDFLARE_API_TOKEN=fake-token\n" + duplicate + "\n");
+      const rejected = run(["--dry-run"]);
+      assert.equal(rejected.status, 1);
+      assert.match(rejected.stderr, /Duplicate \.env key CLOUDFLARE_/);
+      assert.equal(existsSync(log), false);
+    }
     writeFileSync(join(root, ".env"), "CLOUDFLARE_ACCOUNT_ID=" + account + "\nCLOUDFLARE_API_TOKEN=fake-token\n");
     assert.equal(run([]).status, 0);
     assert.deepEqual(calls(), [...build, {
@@ -125,4 +154,8 @@ test("docs config serves static export without production booking bindings", () 
   assert.equal(scripts["deploy:check"], "node scripts/deploy.mjs --dry-run");
   assert.equal(scripts["deploy:render"], "node scripts/deploy.mjs --render-only");
   assert.equal(scripts["deploy:d1"], "node scripts/deploy-d1.mjs");
+  assert.equal(scripts["docs:build"], "node scripts/fumadocs/build-docs.mjs");
+  const admin = JSON.parse(readFileSync(join(repo, "admin-app/package.json"), "utf8")).scripts;
+  assert.equal(admin.deploy, "node ../scripts/deploy.mjs admin");
+  assert.match(readFileSync(join(repo, "scripts/deploy-admin.mjs"), "utf8"), /\["--filter", "admin-app", "exec", "vinext-cloudflare", "deploy"\]/);
 });

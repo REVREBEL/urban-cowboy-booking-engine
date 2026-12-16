@@ -45,7 +45,7 @@
     "docs:tokens:check": "node scripts/fumadocs/generate-design-tokens.mjs --check",
     "docs:prepare": "node scripts/fumadocs/generate-design-tokens.mjs && node scripts/fumadocs/prepare-docs-assets.mjs && node scripts/fumadocs/build-search-index.mjs",
     "docs:dev": "node scripts/fumadocs/dev-docs.mjs",
-    "docs:build": "pnpm run docs:prepare && pnpm --filter @urban-cowboy/docs run build && node scripts/fumadocs/finalize-docs-assets.mjs docs-app/out && node scripts/fumadocs/generate-legacy-doc-redirects.mjs docs-app/out",
+    "docs:build": "node scripts/fumadocs/build-docs.mjs",
     "docs:smoke": "node scripts/fumadocs/smoke-docs.mjs docs-app/out",
     "test": "node --test tests/*.test.ts",
     "test:seed": "node --test tests/seedD1.test.mjs",

@@ -109,10 +109,11 @@ if (checkOnly) {
   process.exit(0);
 }
 
-const result = spawnSync("pnpm", ["--filter", "admin-app", "run", "deploy"], {
+const result = spawnSync("pnpm", ["--filter", "admin-app", "exec", "vinext-cloudflare", "deploy"], {
   cwd: root,
   env: childEnv,
   stdio: "inherit",
+  shell: process.platform === "win32",
 });
 if (result.error) fail("Could not start admin deploy: " + result.error.message);
 if (result.status !== 0) fail("Admin deploy failed with exit code " + (result.status ?? "unknown"));

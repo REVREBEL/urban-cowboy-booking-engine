@@ -105,7 +105,7 @@ pnpm run deploy docs --dry-run     # also validate packaging with Wrangler
 pnpm run deploy docs               # deploy the dedicated documentation Worker
 ```
 
-The handler sets `DOCS_BASE_PATH=/` for the custom-domain root and serves `docs-app/out` using `wrangler.docs.toml`. No booking API, D1, KV, cron or admin bindings belong on this static Worker. Actual deployment requires the approved Cloudflare account ID and token from the shared `.env` or shell; validation performs no remote writes. The existing optional GitHub Pages workflow remains independent.
+The handler sets `DOCS_BASE_PATH=/` for the custom-domain root and serves `docs-app/out` using `wrangler.docs.toml`. No booking API, D1, KV, cron or admin bindings belong on this static Worker. Actual deployment requires the approved Cloudflare account ID and token from the shared `.env` or shell; validation performs no remote writes. Documentation builds share an exclusive `.docs-build.lock` so the Pages build cannot overwrite the export while the Worker is packaging or uploading it. If an interrupted process leaves a stale lock, remove it only after confirming no documentation build is active. The existing optional GitHub Pages workflow remains independent.
 
 ## Apply D1 schema migrations
 
