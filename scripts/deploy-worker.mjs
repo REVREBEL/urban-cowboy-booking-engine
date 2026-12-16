@@ -9,7 +9,7 @@
  *
  * The committed wrangler.toml is a template. Never deploy it directly.
  */
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -21,14 +21,19 @@ const argv = process.argv.slice(2);
 const args = new Set(argv);
 const option = (name) => {
   const index = argv.indexOf(name);
-  return index === -1 ? undefined : argv[index + 1];
+  if (index === -1) return undefined;
+  const value = argv[index + 1];
+  if (!value || value.startsWith("--")) fail("Missing value for " + name);
+  if (argv.lastIndexOf(name) !== index) fail("Duplicate option " + name);
+  return value;
 };
 const configArg = option("--config");
 const envFlag = option("--env");
+if (envFlag && envFlag !== "staging") fail("Unsupported Wrangler environment: " + envFlag);
 const configTemplate = configArg ? resolve(root, configArg) : join(root, "wrangler.toml");
 const renderedConfig = configTemplate === join(root, "wrangler.toml")
-  ? join(root, ".wrangler.generated.toml")
-  : join(root, "." + configTemplate.split("/").at(-1).replace(/\.toml$/, ".generated.toml"));
+  ? join(root, envFlag === "staging" ? ".wrangler.staging.generated.toml" : ".wrangler.generated.toml")
+  : join(root, "." + configTemplate.split("/").at(-1).replace(/\.toml$/, envFlag === "staging" ? ".staging.generated.toml" : ".generated.toml"));
 const renderOnly = args.has("--render-only");
 const dryRun = args.has("--dry-run");
 const envArg = option("--env-file");
@@ -68,12 +73,25 @@ function fail(message) {
   console.error("Deploy configuration error: " + message);
   process.exit(1);
 }
+const productionEnvPath = join(root, ".env");
+const stagingEnvPath = join(root, ".env.staging");
+function sameEnvFile(first, second) {
+  if (!existsSync(first) || !existsSync(second)) return false;
+  const a = statSync(first);
+  const b = statSync(second);
+  return a.dev === b.dev && a.ino === b.ino;
+}
 function requireStagingEnvFile() {
-  if (sourcePath !== join(root, ".env.staging")) {
+  if (sourcePath !== stagingEnvPath) {
     fail("Staging deployment requires a separate .env.staging file; production .env cannot be used to render, check or deploy staging");
   }
 }
-if (envFlag === "staging") requireStagingEnvFile();
+if (envFlag === "staging") {
+  requireStagingEnvFile();
+  if (sameEnvFile(sourcePath, productionEnvPath)) fail("Staging environment file must not reference production .env");
+} else if (sourcePath === stagingEnvPath || sameEnvFile(sourcePath, stagingEnvPath)) {
+  fail("Staging environment file requires --env staging");
+}
 if (!existsSync(sourcePath)) fail("Shared environment file missing: " + sourcePath);
 if (!existsSync(configTemplate)) fail("Missing Wrangler config: " + configTemplate);
 const envText = readFileSync(sourcePath, "utf8");
@@ -133,7 +151,7 @@ const envSection = envFlag
 // Named-environment sections override the top-level declarations, exactly as
 // the Wrangler CLI merges them; guards therefore run against the section.
 const guardScope = envSection ?? template;
-const scopeMatch = (re) => (guardScope.match(re) ?? template.match(re));
+const scopeMatch = (re) => guardScope.match(re);
 const workerName = scopeMatch(/^\s*name\s*=\s*"([^"]+)"\s*$/m)?.[1];
 const databaseName = scopeMatch(/^\s*database_name\s*=\s*"([^"]+)"\s*$/m)?.[1];
 const databaseId = scopeMatch(/^\s*database_id\s*=\s*"([^"]+)"\s*$/m)?.[1];
@@ -151,6 +169,12 @@ const approvedTargets = {
     databaseId: "201fa7ba-a04e-414d-95f6-67a18a1e599e",
   },
 };
+if (envFlag === "staging" && workerName !== "book-staging-urbancowboy") {
+  fail("Named staging environment must explicitly declare the dedicated staging Worker");
+}
+if (!envFlag && workerName === "book-staging-urbancowboy") {
+  fail("Staging Worker requires --env staging");
+}
 const approvedTarget = approvedTargets[workerName];
 if (!approvedTarget || databaseName !== approvedTarget.databaseName || databaseId !== approvedTarget.databaseId) {
   fail("Worker name and D1 binding do not match an approved Urban Cowboy environment");
@@ -186,7 +210,7 @@ template = template.replace(
     return v ? indent + key + " = " + JSON.stringify(v) : "";
   },
 );
-if (substituted.length === 0 || /=\s*"__ENV_[A-Z][A-Z0-9_]*__"/.test(template)) {
+if (substituted.length === 0 || /__ENV_[A-Z][A-Z0-9_]*__/.test(template)) {
   fail("Unresolved or missing Wrangler variable placeholders");
 }
 // Account must appear before all TOML tables, not inside [[d1_databases]].

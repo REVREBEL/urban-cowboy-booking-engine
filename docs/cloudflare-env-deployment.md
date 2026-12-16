@@ -21,7 +21,7 @@ pnpm run deploy         # builds, uploads permitted secrets and deploys
 
 Cloudflare authentication is provided via `CLOUDFLARE_API_TOKEN` (from the process environment when defined, otherwise from `.env`), and `CLOUDFLARE_ACCOUNT_ID`. Neither is a runtime binding. `CLOUDFLARE_ZONE_ID` is not required as an application runtime binding; configure routes/domains separately when appropriate.
 
-For staging, use `pnpm run deploy:staging:render`, `pnpm run deploy:staging:check`, and `pnpm run deploy:staging`. All three require the dedicated `.env.staging` file and the explicit empty staging cron override. They select the named staging environment, not production.
+For staging, use `pnpm run deploy:staging:render`, `pnpm run deploy:staging:check`, and `pnpm run deploy:staging`. All three require the dedicated `.env.staging` file and the explicit empty staging cron override. They select the named staging environment, not production, and render to the separate ignored `.wrangler.staging.generated.toml`.
 
 ## Runtime values
 

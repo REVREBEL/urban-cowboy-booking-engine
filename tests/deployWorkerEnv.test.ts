@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { cpSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdtempSync, mkdirSync, linkSync, symlinkSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
@@ -197,13 +197,19 @@ test("staging renderer binds the dedicated Worker, D1 database and KV cache with
       line.startsWith("MEWS_HOTEL_ID=") ? "MEWS_HOTEL_ID=staging-hotel-id" : line,
     ).join("\n") + "\n", { mode: 0o600 });
 
+    const production = spawnSync(process.execPath, [join(root, "scripts", "deploy-worker.mjs"), "--render-only"],
+      { cwd: root, encoding: "utf8", env: { PATH: process.env.PATH } });
+    assert.equal(production.status, 0, production.stderr);
+    const productionConfig = readFileSync(join(root, ".wrangler.generated.toml"), "utf8");
     const result = spawnSync(process.execPath, [
       join(root, "scripts", "deploy-worker.mjs"),
       "--env", "staging", "--env-file", ".env.staging",
       "--render-only",
     ], { cwd: root, encoding: "utf8", env: { PATH: process.env.PATH } });
     assert.equal(result.status, 0, result.stderr);
-    const rendered = readFileSync(join(root, ".wrangler.generated.toml"), "utf8");
+    const rendered = readFileSync(join(root, ".wrangler.staging.generated.toml"), "utf8");
+    assert.equal(readFileSync(join(root, ".wrangler.generated.toml"), "utf8"), productionConfig);
+    assert.match(productionConfig, /^MEWS_HOTEL_ID = "test-hotel-id"$/m);
     assert.ok(/^\[env\.staging\]/m.test(rendered), "staging section must survive rendering");
     const staging = rendered.slice(rendered.search(/^\[env\.staging\]/m));
     assert.match(staging, /^name = "book-staging-urbancowboy"$/m);
@@ -278,5 +284,74 @@ test("all staging package scripts select the staging environment file", () => {
   const { scripts } = JSON.parse(readFileSync(join(repo, "package.json"), "utf8"));
   for (const name of ["deploy:staging", "deploy:staging:check", "deploy:staging:render"]) {
     assert.match(scripts[name], /--env staging --env-file \.env\.staging(?: |$)/);
+  }
+});
+
+test("staging env selection, file identity and named target cannot fall back to production", () => {
+  const root = mkdtempSync(join(tmpdir(), "urban-cowboy-stage-boundary-"));
+  try {
+    mkdirSync(join(root, "scripts"));
+    cpSync(join(repo, "scripts", "deploy-worker.mjs"), join(root, "scripts", "deploy-worker.mjs"));
+    const original = readFileSync(join(repo, "wrangler.toml"), "utf8");
+    const config = join(root, "wrangler.toml");
+    const production = join(root, ".env");
+    const staging = join(root, ".env.staging");
+    writeFileSync(config, original);
+    writeFileSync(production, baselineEnvLines.join("\n") + "\n");
+    writeFileSync(staging, baselineEnvLines.join("\n") + "\n");
+    const run = (...args: string[]) => spawnSync(process.execPath, [
+      join(root, "scripts", "deploy-worker.mjs"), ...args, "--render-only",
+    ], { cwd: root, encoding: "utf8", env: { PATH: process.env.PATH } });
+    for (const flags of [["--env-file", ".env.staging"], ["--env", "--env-file", ".env.staging"]]) {
+      const result = run(...flags);
+      assert.equal(result.status, 1, result.stderr);
+      assert.match(result.stderr, /requires --env staging|Missing value for --env/);
+    }
+
+    for (const link of [symlinkSync, linkSync]) {
+      rmSync(staging);
+      link(production, staging);
+      const result = run("--env", "staging", "--env-file", ".env.staging");
+      assert.equal(result.status, 1, result.stderr);
+      assert.match(result.stderr, /must not reference production/);
+    }
+    rmSync(staging);
+    writeFileSync(staging, baselineEnvLines.join("\n") + "\n");
+
+    for (const missing of [
+      /^name = "book-staging-urbancowboy"$/m,
+      /^\s*database_name = "urban-cowboy-content-staging"$/m,
+      /^\s*database_id = "201fa7ba-a04e-414d-95f6-67a18a1e599e"$/m,
+    ]) {
+      assert.match(original, missing);
+      writeFileSync(config, original.replace(missing, ""));
+      const result = run("--env", "staging", "--env-file", ".env.staging");
+      assert.equal(result.status, 1, result.stderr);
+      assert.match(result.stderr, /must explicitly declare|do not match an approved/);
+    }
+    for (const name of [".wrangler.generated.toml", ".wrangler.staging.generated.toml"]) {
+      assert.throws(() => readFileSync(join(root, name)), /ENOENT/);
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("renderer fails closed on noncanonical unresolved placeholder syntax", () => {
+  const root = mkdtempSync(join(tmpdir(), "urban-cowboy-unresolved-placeholder-"));
+  try {
+    mkdirSync(join(root, "scripts"));
+    cpSync(join(repo, "scripts", "deploy-worker.mjs"), join(root, "scripts", "deploy-worker.mjs"));
+    const original = readFileSync(join(repo, "wrangler.toml"), "utf8");
+    writeFileSync(join(root, ".env"), baselineEnvLines.join("\n") + "\n");
+    for (const value of ["'__ENV_MEWS_HOTEL_ID__'", '"literal-__ENV_MEWS_HOTEL_ID__"']) {
+      writeFileSync(join(root, "wrangler.toml"), original.replace('"__ENV_MEWS_HOTEL_ID__"', value));
+      const result = spawnSync(process.execPath, [join(root, "scripts", "deploy-worker.mjs"), "--render-only"],
+        { cwd: root, encoding: "utf8", env: { PATH: process.env.PATH } });
+      assert.equal(result.status, 1, result.stderr);
+      assert.match(result.stderr, /Unresolved or missing Wrangler variable placeholders/);
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
   }
 });

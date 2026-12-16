@@ -7,13 +7,13 @@ The Admin Portal is a vinext App Router application in the `admin-app` pnpm work
 Run these from the repository root:
 
 ```bash
-pnpm run admin:dev
-pnpm run admin:build
-pnpm run admin:typecheck
+pnpm run dev:admin
+pnpm run build:admin
+pnpm run typecheck:admin
 pnpm run deploy:admin:check
 ```
 
-`admin:dev` uses the Cloudflare Vite plugin. Put local nonsecret values in `admin-app/.dev.vars` (see `.dev.vars.example`); the app fails closed when Access or API configuration is missing.
+`dev:admin` uses the Cloudflare Vite plugin. Put local nonsecret values in `admin-app/.dev.vars` (see `.dev.vars.example`); the app fails closed when Access or API configuration is missing.
 
 ## Local authentication preview with seeded D1 (COW-114)
 
@@ -29,7 +29,7 @@ pnpm run dev:worker          # booking Worker on http://localhost:8787
 Then, in a second terminal:
 
 ```bash
-pnpm run admin:dev
+pnpm run dev:admin
 ```
 
 The root script exports `ADMIN_LOCAL_PREVIEW=1` for you, so the simulated session is active without setting anything by hand. To exercise the real Cloudflare Access path locally, run `pnpm --filter admin-app run dev` instead (the workspace script does not set the flag). The script uses POSIX shell variable syntax; on Windows, export the variable in the shell before running the workspace dev script.
