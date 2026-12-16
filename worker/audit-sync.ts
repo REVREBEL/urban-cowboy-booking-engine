@@ -1338,7 +1338,8 @@ async function getDataSyncStatusImpl(request: Request, env: EnvWithDb): Promise<
       : null;
 
     const rowId =
-      row.id ?? `sync:${row.tenant_id}:${row.reference_type}:${row.reference_id}`;
+      row.id ??
+      `sync:${row.tenant_id}:${row.location_id ?? "portfolio"}:${row.reference_type}:${row.reference_id}`;
 
     if ((STABLE_MEWS_REFERENCE_TYPES as readonly string[]).includes(row.reference_type)) {
       items.push({
@@ -1827,7 +1828,7 @@ function validateAndExtractMewsReferences(
             typeof ent.TimeZoneIdentifier === "string" ? ent.TimeZoneIdentifier : null,
           ...(sourceUpdatedAt ? { sourceUpdatedAt } : {}),
         });
-        out.set(`hotel:${hotelId}`, {
+        out.set(`${effectiveLocId ?? "portfolio"}:hotel:${hotelId}`, {
           locationId: effectiveLocId,
           referenceType: "hotel",
           referenceId: hotelId,
@@ -1857,7 +1858,7 @@ function validateAndExtractMewsReferences(
           extraBedCount: typeof cat.ExtraBedCount === "number" ? cat.ExtraBedCount : 0,
           ...(sourceUpdatedAt ? { sourceUpdatedAt } : {}),
         });
-        out.set(`room_category:${catId}`, {
+        out.set(`${effectiveLocId ?? "portfolio"}:room_category:${catId}`, {
           locationId: effectiveLocId,
           referenceType: "room_category",
           referenceId: catId,
@@ -1888,7 +1889,7 @@ function validateAndExtractMewsReferences(
           alwaysIncluded: Boolean(prod.AlwaysIncluded),
           ...(sourceUpdatedAt ? { sourceUpdatedAt } : {}),
         });
-        out.set(`product:${prodId}`, {
+        out.set(`${effectiveLocId ?? "portfolio"}:product:${prodId}`, {
           locationId: effectiveLocId,
           referenceType: "product",
           referenceId: prodId,
@@ -1920,7 +1921,7 @@ function validateAndExtractMewsReferences(
           isPrivate: typeof rg.IsPrivate === "boolean" ? rg.IsPrivate : null,
           ...(sourceUpdatedAt ? { sourceUpdatedAt } : {}),
         });
-        out.set(`rate_group:${rgId}`, {
+        out.set(`${effectiveLocId ?? "portfolio"}:rate_group:${rgId}`, {
           locationId: effectiveLocId,
           referenceType: "rate_group",
           referenceId: rgId,
@@ -1953,7 +1954,7 @@ function validateAndExtractMewsReferences(
             maximalAge: typeof ac.MaximalAge === "number" ? ac.MaximalAge : null,
             ...(sourceUpdatedAt ? { sourceUpdatedAt } : {}),
           });
-          out.set(`age_category:${acId}`, {
+          out.set(`${effectiveLocId ?? "portfolio"}:age_category:${acId}`, {
             locationId: effectiveLocId,
             referenceType: "age_category",
             referenceId: acId,
@@ -1965,7 +1966,7 @@ function validateAndExtractMewsReferences(
       } else if (env.MEWS_CONFIG_ID) {
         for (const prop of propertiesForEnv(env as Env)) {
           if (prop.adultAgeCategoryId) {
-            out.set(`age_category:${prop.adultAgeCategoryId}`, {
+            out.set(`${effectiveLocId ?? "portfolio"}:age_category:${prop.adultAgeCategoryId}`, {
               locationId: effectiveLocId,
               referenceType: "age_category",
               referenceId: prop.adultAgeCategoryId,
@@ -1975,7 +1976,7 @@ function validateAndExtractMewsReferences(
             });
           }
           if (prop.childAgeCategoryId) {
-            out.set(`age_category:${prop.childAgeCategoryId}`, {
+            out.set(`${effectiveLocId ?? "portfolio"}:age_category:${prop.childAgeCategoryId}`, {
               locationId: effectiveLocId,
               referenceType: "age_category",
               referenceId: prop.childAgeCategoryId,
@@ -2227,9 +2228,22 @@ async function triggerMewsReferenceSyncImpl(
     .all<RawSyncRow>()
     .catch(() => ({ results: [] as RawSyncRow[] }));
 
+  const syncReferenceKey = (
+    locationId: string | null | undefined,
+    referenceType: string,
+    referenceId: string,
+  ): string => `${locationId ?? "portfolio"}:${referenceType}:${referenceId}`;
+
   const existingByKey = new Map<string, RawSyncRow>();
+  const existingNullLocByTypeAndId = new Map<string, RawSyncRow>();
   for (const row of existingSyncRes.results ?? []) {
-    existingByKey.set(`${row.reference_type}:${row.reference_id}`, row);
+    existingByKey.set(
+      syncReferenceKey(row.location_id, row.reference_type, row.reference_id),
+      row,
+    );
+    if (!row.location_id) {
+      existingNullLocByTypeAndId.set(`${row.reference_type}:${row.reference_id}`, row);
+    }
   }
 
   // Load existing mews_mappings if table exists
@@ -2257,11 +2271,13 @@ async function triggerMewsReferenceSyncImpl(
   const seenMewsIdsByLocAndType = new Map<string, Set<string>>();
 
   for (const ref of extracted) {
-    const key = `${ref.referenceType}:${ref.referenceId}`;
+    const preResolvedLocId = ref.locationId ?? effectiveLocationId;
+    const existing =
+      existingByKey.get(syncReferenceKey(preResolvedLocId, ref.referenceType, ref.referenceId)) ??
+      existingNullLocByTypeAndId.get(`${ref.referenceType}:${ref.referenceId}`);
+    const resolvedLocationId = preResolvedLocId ?? existing?.location_id ?? null;
+    const key = syncReferenceKey(resolvedLocationId, ref.referenceType, ref.referenceId);
     seenKeys.add(key);
-
-    const existing = existingByKey.get(key);
-    const resolvedLocationId = ref.locationId ?? existing?.location_id ?? effectiveLocationId;
 
     if (resolvedLocationId) {
       const locTypeKey = `${resolvedLocationId}:${ref.referenceType}`;
@@ -2401,7 +2417,11 @@ async function triggerMewsReferenceSyncImpl(
   for (const existing of existingSyncRes.results ?? []) {
     if (!selectedTypesSet.has(existing.reference_type as MewsReferenceType)) continue;
     if (!isLocationInSyncedScope(existing.location_id)) continue;
-    const key = `${existing.reference_type}:${existing.reference_id}`;
+    const key = syncReferenceKey(
+      existing.location_id,
+      existing.reference_type,
+      existing.reference_id,
+    );
     if (seenKeys.has(key)) continue;
 
     retiredCount++;

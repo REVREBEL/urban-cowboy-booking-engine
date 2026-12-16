@@ -1275,10 +1275,27 @@ test("6. Candidate v10/v12 mews_reference_sync schema compatibility", async () =
       PRIMARY KEY(tenant_id, location_id, reference_type, reference_id),
       FOREIGN KEY(tenant_id, location_id) REFERENCES locations(tenant_id, id)
     );
+    CREATE TABLE mews_mappings (
+      id TEXT PRIMARY KEY,
+      tenant_id TEXT NOT NULL,
+      location_id TEXT NOT NULL,
+      type TEXT NOT NULL,
+      mews_id TEXT NOT NULL,
+      mews_name TEXT NOT NULL,
+      internal_id TEXT NOT NULL,
+      internal_name TEXT NOT NULL,
+      mapping_status TEXT NOT NULL DEFAULT 'mapped' CHECK(mapping_status IN ('mapped','stale')),
+      last_synced_at TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+      UNIQUE(tenant_id, location_id, type, mews_id),
+      FOREIGN KEY(tenant_id, location_id) REFERENCES locations(tenant_id, id)
+    );
 
     INSERT INTO tenants (id, slug, name) VALUES ('${TENANT_A}', 'urban-cowboy', 'Urban Cowboy');
     INSERT INTO locations (id, tenant_id, slug, name, mews_hotel_id) VALUES
-      ('loc-catskills', '${TENANT_A}', 'catskills', 'Urban Cowboy Catskills', 'mews-hotel-catskills');
+      ('loc-catskills', '${TENANT_A}', 'catskills', 'Urban Cowboy Catskills', 'mews-hotel-catskills'),
+      ('loc-nashville', '${TENANT_A}', 'nashville', 'Urban Cowboy Nashville', 'mews-hotel-nashville');
   `);
 
   const env: any = {
@@ -1330,6 +1347,94 @@ test("6. Candidate v10/v12 mews_reference_sync schema compatibility", async () =
   const statusBody = (await statusRes.json()) as any;
   assert.equal(statusBody.items.length, 2);
   assert.ok(statusBody.items.some((i: any) => i.referenceName === "Urban Cowboy Catskills"));
+
+  // Multi-property same-(reference_type, reference_id) regression test:
+  // Seed both Catskills and Nashville with the same room_category Mews ID ("mews-cat-shared")
+  // and corresponding mews_mappings rows in each property.
+  const seedIso = new Date().toISOString();
+  db.exec(`
+    INSERT INTO mews_reference_sync (tenant_id, location_id, reference_type, reference_id, reference_name, synced_at, reconciled_at, status) VALUES
+      ('${TENANT_A}', 'loc-catskills', 'room_category', 'mews-cat-shared', 'Shared Room Catskills', '${seedIso}', '${seedIso}', 'active'),
+      ('${TENANT_A}', 'loc-nashville', 'hotel', 'mews-hotel-nashville', 'Urban Cowboy Nashville', '${seedIso}', '${seedIso}', 'active'),
+      ('${TENANT_A}', 'loc-nashville', 'room_category', 'mews-cat-shared', 'Shared Room Nashville', '${seedIso}', '${seedIso}', 'active');
+
+    INSERT INTO mews_mappings (id, tenant_id, location_id, type, mews_id, mews_name, internal_id, internal_name, mapping_status) VALUES
+      ('map-cat-shared', '${TENANT_A}', 'loc-catskills', 'room_type', 'mews-cat-shared', 'Shared Room Catskills', 'rt-cat-shared', 'Catskills Shared', 'stale'),
+      ('map-nash-shared', '${TENANT_A}', 'loc-nashville', 'room_type', 'mews-cat-shared', 'Shared Room Nashville', 'rt-nash-shared', 'Nashville Shared', 'mapped');
+  `);
+
+  // Upstream portfolio response has both properties, but "mews-cat-shared" is present ONLY in Catskills
+  // and absent from Nashville.
+  mockMewsResponse = {
+    status: 200,
+    body: {
+      Configurations: [
+        {
+          Id: "cfg-catskills",
+          Enterprise: {
+            Id: "mews-hotel-catskills",
+            Name: { "en-US": "Urban Cowboy Catskills" },
+            Categories: [
+              { Id: "mews-cat-1", Name: { "en-US": "Suite 1" } },
+              { Id: "mews-cat-shared", Name: { "en-US": "Shared Room Catskills Updated" } },
+            ],
+          },
+        },
+        {
+          Id: "cfg-nashville",
+          Enterprise: {
+            Id: "mews-hotel-nashville",
+            Name: { "en-US": "Urban Cowboy Nashville" },
+            Categories: [],
+          },
+        },
+      ],
+    },
+  };
+
+  const portfolioSyncRes = await triggerMewsReferenceSync(
+    makeReq("/api/admin/data-sync/mews-references", portfolioAdminJwt, {
+      method: "POST",
+      body: JSON.stringify({
+        locationId: null,
+        referenceTypes: ["hotel", "room_category"],
+      }),
+    }),
+    env,
+  );
+  assert.equal(portfolioSyncRes.status, 200);
+  const portfolioSyncBody = (await portfolioSyncRes.json()) as any;
+  assert.equal(portfolioSyncBody.counts.retiredCount, 1);
+
+  // Catskills' mews-cat-shared row remains active with updated name, and its mapping is reconciled to 'mapped'
+  const catSharedRow = db
+    .prepare(
+      "SELECT status, reference_name, reconciled_at FROM mews_reference_sync WHERE tenant_id = ? AND location_id = 'loc-catskills' AND reference_type = 'room_category' AND reference_id = 'mews-cat-shared'",
+    )
+    .get(TENANT_A) as any;
+  assert.equal(catSharedRow.status, "active");
+  assert.equal(catSharedRow.reference_name, "Shared Room Catskills Updated");
+  assert.ok(catSharedRow.reconciled_at);
+
+  const catSharedMap = db
+    .prepare("SELECT mapping_status, mews_name FROM mews_mappings WHERE id = 'map-cat-shared'")
+    .get() as any;
+  assert.equal(catSharedMap.mapping_status, "mapped");
+  assert.equal(catSharedMap.mews_name, "Shared Room Catskills Updated");
+
+  // Nashville's mews-cat-shared row is retired and its mapping is marked 'stale'
+  const nashSharedRow = db
+    .prepare(
+      "SELECT status, reconciled_at FROM mews_reference_sync WHERE tenant_id = ? AND location_id = 'loc-nashville' AND reference_type = 'room_category' AND reference_id = 'mews-cat-shared'",
+    )
+    .get(TENANT_A) as any;
+  assert.equal(nashSharedRow.status, "retired");
+  assert.equal(nashSharedRow.reconciled_at, null);
+
+  const nashSharedMap = db
+    .prepare("SELECT mapping_status FROM mews_mappings WHERE id = 'map-nash-shared'")
+    .get() as any;
+  assert.equal(nashSharedMap.mapping_status, "stale");
 });
 
 // ============================================================================
