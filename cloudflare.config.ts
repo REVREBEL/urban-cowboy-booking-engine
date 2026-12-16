@@ -92,7 +92,7 @@ export default defineConfig(({ mode }) => {
       unsafe: { metadata: { observability: { logs: { enabled: true, head_sampling_rate: 1, invocation_logs: true, persist: true }, traces: { enabled: true, head_sampling_rate: 1, persist: true }, issue_detection: { enabled: true } } } },
       env: {
         ...text,
-        LOCAL_DEV_PREVIEW: bindings.text(local ? (process.env.UC_CF_LOCAL_DEV_PREVIEW === "1" ? "1" : "0") : "0"),
+        LOCAL_DEV_PREVIEW: bindings.text(local && process.env.UC_CF_LOCAL_DEV_PREVIEW === "1" ? "1" : "0"),
         ADMIN_TOKEN: bindings.secret(),
         ...(process.env.UC_CF_HAS_WEBFLOW_SECRET === "1" ? { WEBFLOW_CMS_API_TOKEN: bindings.secret() } : {}),
         DB: bindings.d1({ name: target.dbName, id: target.databaseId }),

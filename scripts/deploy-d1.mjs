@@ -71,7 +71,7 @@ if (!config.startsWith('account_id = "' + accountId + '"\n') ||
 // it to the canonical schema, but execute its idempotent SQL through D1's SQL
 // endpoint rather than the bulk database-import endpoint (which requires an
 // empty database and cannot safely update an existing deployment).
-const schemaCheck = await client.query("SELECT type FROM sqlite_schema WHERE name='rates'");
+const schemaCheck = await client.query("SELECT type FROM sqlite_master WHERE name='rates'");
 if (schemaCheck.some(row => row.type === "table")) {
   fail("Canonical rates table detected; legacy deploy:d1 seed is incompatible. Use d1:migrate:remote and the canonical CMS ingestion workflow.");
 }

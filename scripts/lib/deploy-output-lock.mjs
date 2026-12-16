@@ -1,9 +1,13 @@
+import { createHash } from "node:crypto";
 import { hostname } from "node:os";
+import { fileURLToPath } from "node:url";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 
-const LOCK = process.env.UC_CF_DEPLOY_LOCK_PATH || join(tmpdir(), "urban-cowboy-cloudflare-deploy.lock");
+const projectRoot = join(fileURLToPath(new URL("../..", import.meta.url)));
+const projectId = createHash("sha256").update(projectRoot).digest("hex").slice(0, 16);
+const LOCK = process.env.UC_CF_DEPLOY_LOCK_PATH || join(tmpdir(), `urban-cowboy-cloudflare-deploy-${projectId}.lock`);
 const OWNER = join(LOCK, "owner.json");
 const LEASE_MS = 45 * 60 * 1000;
 

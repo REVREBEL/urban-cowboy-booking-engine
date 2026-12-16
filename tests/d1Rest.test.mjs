@@ -104,3 +104,22 @@ test("D1 import verifies upload then waits for confirmed completion", async () =
   try { await client.importSql(file); assert.equal(calls, 4); }
   finally { rmSync(dir, { recursive: true, force: true }); }
 });
+
+
+test("D1 polling rejects a completed operation explicitly marked unsuccessful", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "d1-rest-test-"));
+  const file = join(dir, "seed.sql");
+  writeFileSync(file, "SELECT 1;");
+  let calls = 0;
+  const client = createD1Client(D1_TARGET, "token", { sleep: async () => {}, fetchImpl: async (url, init) => {
+    calls++;
+    if (calls === 1) return response({ filename: "seed.sql", upload_url: "https://example.test/upload" });
+    if (calls === 2) return new Response(null, { headers: { etag: createHash("md5").update("SELECT 1;").digest("hex") } });
+    if (calls === 3) return response(active);
+    return response({ status: "complete", success: false });
+  }});
+  try {
+    await assert.rejects(client.importSql(file), /completed unsuccessfully/);
+    assert.equal(calls, 4);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});

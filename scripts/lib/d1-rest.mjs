@@ -25,7 +25,10 @@ export function createD1Client(target, token, { fetchImpl = fetch, sleep = wait 
   }
   async function poll(result, next) {
     for (let attempt = 0; attempt < 900; attempt++) {
-      if (result.status === "complete") return result;
+      if (result.status === "complete") {
+        if (result.success === false) throw new Error("D1 operation completed unsuccessfully");
+        return result;
+      }
       if (result.status !== "active" || typeof result.at_bookmark !== "string" || !result.at_bookmark) {
         throw new Error("D1 operation did not complete successfully");
       }
