@@ -15,14 +15,13 @@ pnpm run deploy:admin:check
 
 `dev:admin` uses the Cloudflare Vite plugin. Put local nonsecret values in `admin-app/.dev.vars` (see `.dev.vars.example`); the app fails closed when Access or API configuration is missing.
 
-## Local authentication preview with seeded D1 (COW-114)
+## Local authentication preview with migrated D1 (COW-114)
 
 Run two local servers. First prepare the booking Worker's local environment from the repository root:
 
 ```bash
 cp .dev.vars.example .dev.vars
 pnpm run d1:migrate:local
-pnpm run d1:seed:local
 pnpm run dev:worker          # booking Worker on http://localhost:8787
 ```
 
@@ -34,7 +33,7 @@ pnpm run dev:admin
 
 The root script exports `ADMIN_LOCAL_PREVIEW=1` for you, so the simulated session is active without setting anything by hand. To exercise the real Cloudflare Access path locally, run `pnpm --filter admin-app run dev` instead (the workspace script does not set the flag). The script uses POSIX shell variable syntax; on Windows, export the variable in the shell before running the workspace dev script.
 
-Open `http://localhost:5174/`. The shell renders with a deterministic simulated administrator (`local-preview@invalid.local`), every protected navigation route is visible, `/` no longer redirects to `/login`, and panels show real seeded D1 data (room types, amenities, assignments). If the local Worker is not running, API calls fail with `502 local_preview_worker_unavailable` instead of silently showing empty data.
+Open `http://localhost:5174/`. The shell renders with a deterministic simulated administrator (`local-preview@invalid.local`), every protected navigation route is visible, `/` no longer redirects to `/login`, and panels use the actual local D1 database. A freshly migrated database contains schema and migration data only; empty panels are expected until compatible local data is added through the admin workflow. The legacy seed is not compatible with this schema (see the deployment runbook). If the local Worker is not running, API calls fail with `502 local_preview_worker_unavailable` instead of silently showing empty data.
 
 The preview is gated on both sides:
 
