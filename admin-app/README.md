@@ -7,13 +7,13 @@ The Admin Portal is a vinext App Router application in the `admin-app` pnpm work
 Run these from the repository root:
 
 ```bash
-pnpm run admin:dev
-pnpm run admin:build
-pnpm run admin:typecheck
-pnpm run admin:deploy:check
+pnpm run dev:admin
+pnpm run build:admin
+pnpm run typecheck:admin
+pnpm run deploy:admin:check
 ```
 
-`admin:dev` uses the Cloudflare Vite plugin. Put local nonsecret values in `admin-app/.dev.vars` (see `.dev.vars.example`); the app fails closed when Access or API configuration is missing.
+`dev:admin` uses the Cloudflare Vite plugin. Put local nonsecret values in `admin-app/.dev.vars` (see `.dev.vars.example`); the app fails closed when Access or API configuration is missing.
 
 ## Local authentication preview with seeded D1 (COW-114)
 
@@ -29,7 +29,7 @@ pnpm run dev:worker          # booking Worker on http://localhost:8787
 Then, in a second terminal:
 
 ```bash
-pnpm run admin:dev
+pnpm run dev:admin
 ```
 
 The root script exports `ADMIN_LOCAL_PREVIEW=1` for you, so the simulated session is active without setting anything by hand. To exercise the real Cloudflare Access path locally, run `pnpm --filter admin-app run dev` instead (the workspace script does not set the flag). The script uses POSIX shell variable syntax; on Windows, export the variable in the shell before running the workspace dev script.
@@ -49,7 +49,7 @@ Dashboard panels call relative `/api/*` paths on the admin origin. `admin-app/ap
 
 The booking Worker remains the authority for D1 reads and writes, publishing, revisions, rollback and role checks. The proxy does not grant a role or replace Worker authorization.
 
-`API_BASE_URL` is pinned to the Urban Cowboy booking Worker origin in production and `http://localhost:8787` in local development. Both Workers must use the Urban Cowboy admin Access application's AUD. The booking Worker must remain outside a different Access application; otherwise this assertion-forwarding design must be replaced with a service binding that verifies end-user identity independently.
+`API_BASE_URL` is pinned to `https://book.urbancowboy.revrebel.io` in production and `http://localhost:8787` in local development. Both Workers must use the Urban Cowboy admin Access application's AUD. The booking Worker must remain outside a different Access application; otherwise this assertion-forwarding design must be replaced with a service binding that verifies end-user identity independently.
 
 The admin Worker enables the `global_fetch_strictly_public` compatibility flag so its server proxy can fetch the public booking Worker URL. Without it, Cloudflare rejects same-zone Worker-to-Worker fetches with error `1042` before the proxy can forward the request.
 
@@ -66,8 +66,8 @@ Use the root deployment wrapper. It reads the shared `.env`, validates the REVRE
 - `API_REQUEST_TIMEOUT_MS`, optional
 
 ```bash
-pnpm run admin:deploy:check
-pnpm run admin:deploy
+pnpm run deploy:admin:check
+pnpm run deploy:admin
 ```
 
 The check performs no build, upload or deployment. The deploy command requires `CLOUDFLARE_API_TOKEN` and the approved values in `.env`. It pins the production API origin and the current admin Access AUD. Do not commit `.env`, `.dev.vars` or Cloudflare credentials.

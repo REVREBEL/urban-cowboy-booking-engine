@@ -17,7 +17,7 @@ const sourceFlag = args.indexOf("--env-file");
 const sourcePath = sourceFlag === -1 ? join(root, ".env") : resolve(args[sourceFlag + 1] ?? "");
 const expectedAccountId = "4c154709ffe87621073f9ecfa86a57dd";
 const expectedAdminAud = "4bf8d1515fc028e57532548fc1687b5750d68f534a7d0cee0c1542cdf99a3255";
-const trustedBookingApiOrigin = "https://be-admin.urbancowboy.revrebel.io";
+const trustedBookingApiOrigin = "https://book.urbancowboy.revrebel.io";
 const requiredVars = [
   "CF_ACCESS_TEAM_DOMAIN",
   "CF_ACCESS_AUD",

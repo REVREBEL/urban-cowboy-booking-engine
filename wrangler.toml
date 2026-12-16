@@ -6,7 +6,7 @@
 #   npx wrangler deploy                → book-urbancowboy  (production)
 #   npx wrangler deploy --env staging  → book-staging-urbancowboy
 #
-# Template only. scripts/deploy-worker.mjs renders the __ENV_*__ placeholders
+# Template only. scripts/deploy-worker.mjs renders the environment placeholder
 # into .wrangler.generated.toml before deployment. NEVER deploy this template
 # directly or put credentials into [vars].
 
@@ -129,6 +129,14 @@ crons = ["*/15 * * * *"]
 [[kv_namespaces]]
 binding = "CALENDAR_CACHE"
 id = "3bfe21477c2640289fb9af878b965706"
+
+# Optional shared cache for slow-changing Webflow editorial content.
+# Production on Webflow Cloud should provision a Key Value Store with this
+# binding name. Leave commented locally until a namespace/store is provisioned.
+#
+# [[kv_namespaces]]
+# binding = "WEBFLOW_CONTENT_CACHE"
+# id = "<webflow-content-cache-namespace-id>"
 
 # D1 database: owns editorial content, settings, publishing revisions, stable
 # media IDs, merchandising, guest recovery state and reporting read models.
