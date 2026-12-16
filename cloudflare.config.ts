@@ -48,7 +48,7 @@ export default defineConfig(({ mode }) => {
         compatibilityDate: "2025-05-01",
         workersDev: false,
         domains: ["be-docs.urbancowboy.revrebel.io"],
-        triggers: [triggers.fetch({ pattern: "be-docs.urbancowboy.com/*", zone: "urbancowboy.com" })],
+        triggers: [triggers.fetch({ pattern: "be-docs.urbancowboy.com/*", zone: "revrebel.io" })],
         assets: { htmlHandling: "auto-trailing-slash", notFoundHandling: "404-page" },
       },
     };
@@ -80,7 +80,7 @@ export default defineConfig(({ mode }) => {
       workersDev: false,
       domains: local ? [] : domains,
       triggers: local ? [] : [
-        ...routes.map(pattern => triggers.fetch({ pattern, zone: "urbancowboy.com" })),
+        ...routes.map(pattern => triggers.fetch({ pattern, zone: "revrebel.io" })),
         ...(staging ? [] : [triggers.scheduled({ schedule: "*/15 * * * *" })]),
       ],
       assets: { notFoundHandling: "single-page-application" },
