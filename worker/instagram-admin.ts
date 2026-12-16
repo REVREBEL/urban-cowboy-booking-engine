@@ -11,6 +11,7 @@ import {
   authorizeScopedRequest,
   isPropertyAuthorized,
   requestedProperty,
+  verifyLocationAuthorized,
   type Principal,
 } from "./auth.ts";
 import {
@@ -212,6 +213,10 @@ export async function listGuestInstagramPosts(
   const requestedProp = requestedProperty(request);
   if (requestedProp instanceof Response) return requestedProp;
   const locationId = requestedProp;
+  // Public guest feed MUST be property-scoped; do not allow portfolio-wide queries.
+  if (!locationId) {
+    return json({ error: "location_required", message: "Property scope is required for guest feed" }, 400);
+  }
 
   // Accept: mediaType or type (type is the client alias)
   const mediaType = url.searchParams.get("mediaType") || url.searchParams.get("type");
@@ -296,9 +301,8 @@ export async function listAdminInstagramPosts(
 
   // Property authorization: filter by authorized locations
   if (locationId) {
-    if (!isPropertyAuthorized(principal, locationId)) {
-      return json({ error: "forbidden" }, 403);
-    }
+    const locationAuthDenial = await verifyLocationAuthorized(principal, locationId, db);
+    if (locationAuthDenial) return locationAuthDenial;
     query += ` AND ip.location_id = ?2`;
     bindings.push(locationId);
   } else if (principal.authorizedProperties !== "all") {
@@ -306,9 +310,20 @@ export async function listAdminInstagramPosts(
     if (principal.authorizedProperties.length === 0) {
       return json({ posts: [] });
     }
-    const placeholders = principal.authorizedProperties.map((_, i) => `?${i + 2}`).join(", ");
+    // Use verifyLocationAuthorized for each location to ensure tenant-scoped existence
+    const authorizedLocations: string[] = [];
+    for (const locId of principal.authorizedProperties) {
+      const locCheck = await db.prepare(
+        "SELECT id FROM locations WHERE tenant_id = ?1 AND id = ?2"
+      ).bind(principal.tenantId, locId).first();
+      if (locCheck) authorizedLocations.push(locId);
+    }
+    if (authorizedLocations.length === 0) {
+      return json({ posts: [] });
+    }
+    const placeholders = authorizedLocations.map((_, i) => `?${i + 2}`).join(", ");
     query += ` AND ip.location_id IN (${placeholders})`;
-    bindings.push(...principal.authorizedProperties);
+    bindings.push(...authorizedLocations);
   }
 
   if (mediaType) {
@@ -354,14 +369,9 @@ export async function getAdminInstagramPost(
 
   if (!post) return json({ error: "post_not_found" }, 404);
 
-  // Property authorization: check location_id authorization
-  if (post.location_id) {
-    if (!isPropertyAuthorized(principal, post.location_id)) {
-      return json({ error: "forbidden" }, 403);
-    }
-  } else if (principal.authorizedProperties !== "all") {
-    return json({ error: "forbidden" }, 403);
-  }
+  // Property authorization with tenant-scoped location verification
+  const locationAuthDenial = await verifyLocationAuthorized(principal, post.location_id, db);
+  if (locationAuthDenial) return locationAuthDenial;
 
   // Map snake_case DB row to camelCase response
   return json({
@@ -437,9 +447,9 @@ export async function saveAdminInstagramPost(
       return json({ error: "location_id_required", message: "locationId is required for create" }, 400);
     }
 
-    if (!isPropertyAuthorized(principal, rawLocationId)) {
-      return json({ error: "forbidden" }, 403);
-    }
+    // Use verifyLocationAuthorized which checks both tenant-scoped existence and authorization
+    const locationAuthDenial = await verifyLocationAuthorized(principal, rawLocationId, db);
+    if (locationAuthDenial) return locationAuthDenial;
 
     // Check duplicate slug and shortcode scoped to (tenant_id, location_id)
     const dupCheck = await checkDuplicateSlugShortcode(
@@ -453,13 +463,17 @@ export async function saveAdminInstagramPost(
       return json({ error: dupCheck }, 409);
     }
 
-    // Verify image_asset_id is a same-tenant media_assets row
+    // Verify image_asset_id is a same-tenant media_assets row AND belongs to the same property (or is global)
     if (value.imageAssetId) {
       const assetCheck = await db.prepare(
-        "SELECT id FROM media_assets WHERE tenant_id = ?1 AND id = ?2",
+        "SELECT id, location_id FROM media_assets WHERE tenant_id = ?1 AND id = ?2",
       ).bind(principal.tenantId, value.imageAssetId).first();
       if (!assetCheck) {
         return json({ error: "image_asset_not_found", message: "imageAssetId not found in same tenant" }, 400);
+      }
+      // Cross-property asset assignment not allowed: asset must be global (location_id IS NULL) or match the post's location_id
+      if (assetCheck.location_id && assetCheck.location_id !== rawLocationId) {
+        return json({ error: "image_asset_cross_property", message: "imageAssetId belongs to a different property" }, 400);
       }
     }
 
@@ -504,24 +518,26 @@ export async function saveAdminInstagramPost(
 
     // Map snake_case to camelCase for response
     return json({
-      id: saved.id,
-      tenant_id: saved.tenant_id,
-      location_id: saved.location_id,
-      name: saved.name,
-      slug: saved.slug,
-      mediaType: saved.media_type,
-      shortcode: saved.shortcode,
-      instagramUsername: saved.instagram_username,
-      instagramUrl: saved.instagram_url,
-      caption: saved.caption,
-      captionRichText: saved.caption_rich_text,
-      imageAssetId: saved.image_asset_id,
-      imageUrl: saved.image_url,
-      sortOrder: saved.sort_order,
-      status: saved.status,
-      published_at: saved.published_at,
-      created_at: saved.created_at,
-      updated_at: saved.updated_at,
+      post: {
+        id: saved.id,
+        tenantId: saved.tenant_id,
+        locationId: saved.location_id,
+        name: saved.name,
+        slug: saved.slug,
+        mediaType: saved.media_type,
+        shortcode: saved.shortcode,
+        instagramUsername: saved.instagram_username,
+        instagramUrl: saved.instagram_url,
+        caption: saved.caption,
+        captionRichText: saved.caption_rich_text,
+        imageAssetId: saved.image_asset_id,
+        imageUrl: saved.image_url,
+        sortOrder: saved.sort_order,
+        status: saved.status,
+        publishedAt: saved.published_at,
+        createdAt: saved.created_at,
+        updatedAt: saved.updated_at,
+      }
     }, 201);
   }
 
@@ -551,9 +567,9 @@ export async function saveAdminInstagramPost(
     return json({ error: "location_id_required", message: "locationId is required" }, 400);
   }
 
-  if (!isPropertyAuthorized(principal, finalLocationId)) {
-    return json({ error: "forbidden" }, 403);
-  }
+  // Use verifyLocationAuthorized which checks both tenant-scoped existence and authorization
+  const locationAuthDenial = await verifyLocationAuthorized(principal, finalLocationId, db);
+  if (locationAuthDenial) return locationAuthDenial;
 
   // Check duplicate slug and shortcode on update (excluding self)
   const dupCheck = await checkDuplicateSlugShortcode(
@@ -568,13 +584,17 @@ export async function saveAdminInstagramPost(
     return json({ error: dupCheck }, 409);
   }
 
-  // Verify image_asset_id is a same-tenant media_assets row
+  // Verify image_asset_id is a same-tenant media_assets row AND belongs to the same property (or is global)
   if (value.imageAssetId) {
     const assetCheck = await db.prepare(
-      "SELECT id FROM media_assets WHERE tenant_id = ?1 AND id = ?2",
+      "SELECT id, location_id FROM media_assets WHERE tenant_id = ?1 AND id = ?2",
     ).bind(principal.tenantId, value.imageAssetId).first();
     if (!assetCheck) {
       return json({ error: "image_asset_not_found", message: "imageAssetId not found in same tenant" }, 400);
+    }
+    // Cross-property asset assignment not allowed: asset must be global (location_id IS NULL) or match the post's location_id
+    if (assetCheck.location_id && assetCheck.location_id !== finalLocationId) {
+      return json({ error: "image_asset_cross_property", message: "imageAssetId belongs to a different property" }, 400);
     }
   }
 
@@ -674,24 +694,26 @@ export async function saveAdminInstagramPost(
 
   // Map snake_case to camelCase for response
   return json({
-    id: saved.id,
-    tenant_id: saved.tenant_id,
-    location_id: saved.location_id,
-    name: saved.name,
-    slug: saved.slug,
-    mediaType: saved.media_type,
-    shortcode: saved.shortcode,
-    instagramUsername: saved.instagram_username,
-    instagramUrl: saved.instagram_url,
-    caption: saved.caption,
-    captionRichText: saved.caption_rich_text,
-    imageAssetId: saved.image_asset_id,
-    imageUrl: saved.image_url,
-    sortOrder: saved.sort_order,
-    status: saved.status,
-    published_at: saved.published_at,
-    created_at: saved.created_at,
-    updated_at: saved.updated_at,
+    post: {
+      id: saved.id,
+      tenantId: saved.tenant_id,
+      locationId: saved.location_id,
+      name: saved.name,
+      slug: saved.slug,
+      mediaType: saved.media_type,
+      shortcode: saved.shortcode,
+      instagramUsername: saved.instagram_username,
+      instagramUrl: saved.instagram_url,
+      caption: saved.caption,
+      captionRichText: saved.caption_rich_text,
+      imageAssetId: saved.image_asset_id,
+      imageUrl: saved.image_url,
+      sortOrder: saved.sort_order,
+      status: saved.status,
+      publishedAt: saved.published_at,
+      createdAt: saved.created_at,
+      updatedAt: saved.updated_at,
+    }
   }, 200);
 }
 
@@ -713,14 +735,9 @@ export async function deleteAdminInstagramPost(
 
   if (!existing) return json({ error: "post_not_found" }, 404);
 
-  // Property authorization
-  if (existing.location_id) {
-    if (!isPropertyAuthorized(principal, existing.location_id)) {
-      return json({ error: "forbidden" }, 403);
-    }
-  } else if (principal.authorizedProperties !== "all") {
-    return json({ error: "forbidden" }, 403);
-  }
+  // Property authorization with tenant-scoped location verification
+  const locationAuthDenial = await verifyLocationAuthorized(principal, existing.location_id, db);
+  if (locationAuthDenial) return locationAuthDenial;
 
   const deleteRes = await db.prepare(
     "DELETE FROM instagram_posts WHERE tenant_id = ?1 AND id = ?2 AND location_id IS ?3",
@@ -792,14 +809,9 @@ export async function setAdminInstagramPostStatus(
     return json({ error: "post_not_found" }, 404);
   }
 
-  // Property authorization
-  if (existing.location_id) {
-    if (!isPropertyAuthorized(principal, existing.location_id)) {
-      return json({ error: "forbidden" }, 403);
-    }
-  } else if (principal.authorizedProperties !== "all") {
-    return json({ error: "forbidden" }, 403);
-  }
+  // Property authorization with tenant-scoped location verification
+  const locationAuthDenial = await verifyLocationAuthorized(principal, existing.location_id, db);
+  if (locationAuthDenial) return locationAuthDenial;
 
   // Publishing sets a valid timestamp; unpublishing/archive clears it.
   // `publishedAtExpr` is a fixed SQL expression (never caller input).
@@ -853,23 +865,25 @@ export async function setAdminInstagramPostStatus(
 
   // Map snake_case to camelCase for response
   return json({
-    id: saved.id,
-    tenant_id: saved.tenant_id,
-    location_id: saved.location_id,
-    name: saved.name,
-    slug: saved.slug,
-    mediaType: saved.media_type,
-    shortcode: saved.shortcode,
-    instagramUsername: saved.instagram_username,
-    instagramUrl: saved.instagram_url,
-    caption: saved.caption,
-    captionRichText: saved.caption_rich_text,
-    imageAssetId: saved.image_asset_id,
-    imageUrl: saved.image_url,
-    sortOrder: saved.sort_order,
-    status: saved.status,
-    published_at: saved.published_at,
-    created_at: saved.created_at,
-    updated_at: saved.updated_at,
+    post: {
+      id: saved.id,
+      tenantId: saved.tenant_id,
+      locationId: saved.location_id,
+      name: saved.name,
+      slug: saved.slug,
+      mediaType: saved.media_type,
+      shortcode: saved.shortcode,
+      instagramUsername: saved.instagram_username,
+      instagramUrl: saved.instagram_url,
+      caption: saved.caption,
+      captionRichText: saved.caption_rich_text,
+      imageAssetId: saved.image_asset_id,
+      imageUrl: saved.image_url,
+      sortOrder: saved.sort_order,
+      status: saved.status,
+      publishedAt: saved.published_at,
+      createdAt: saved.created_at,
+      updatedAt: saved.updated_at,
+    }
   });
 }
