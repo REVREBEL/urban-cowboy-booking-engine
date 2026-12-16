@@ -46,7 +46,7 @@ test("dispatcher selects exactly one guarded handler with the expected flags", (
     }
     for (const flags of [
       ["catskills"], ["toString"], ["staging", "prod"], ["--env", "staging"],
-      ["admin", "--render-only"], ["--dry-run", "--render-only"], ["--dry-rn"],
+      ["admin", "--render-only"], ["all", "--render-only"], ["all", "prod"], ["--dry-run", "--render-only"], ["--dry-rn"],
     ]) {
       const r = spawnSync(process.execPath, [join(root, "scripts/deploy.mjs"), ...flags], { encoding: "utf8" });
       assert.equal(r.status, 1, flags.join(" "));
@@ -54,6 +54,44 @@ test("dispatcher selects exactly one guarded handler with the expected flags", (
     }
     writeFileSync(join(root, "scripts/deploy-worker.mjs"), "process.exit(23);");
     assert.equal(spawnSync(process.execPath, [join(root, "scripts/deploy.mjs")]).status, 23);
+  });
+});
+
+test("all dispatches every guarded Worker in order and stops on the first failure", () => {
+  fixture("uc-deploy-all-", (root) => {
+    cpSync(join(repo, "scripts/deploy.mjs"), join(root, "scripts/deploy.mjs"));
+    writeFileSync(join(root, ".env.staging"), "TEST_FIXTURE=staging\n");
+    for (const script of ["deploy-worker.mjs", "deploy-admin.mjs", "deploy-docs.mjs"]) {
+      writeFileSync(join(root, "scripts", script),
+        `console.log(JSON.stringify({script: ${JSON.stringify(script)}, args: process.argv.slice(2), cwd: process.cwd()}));`);
+    }
+    const run = (flags: string[]) => spawnSync(process.execPath, [join(root, "scripts/deploy.mjs"), "all", ...flags],
+      { cwd: tmpdir(), encoding: "utf8" });
+    const calls = (stdout: string) => stdout.trim().split("\n").map((line) => JSON.parse(line));
+    const expected = [
+      { script: "deploy-worker.mjs", args: [], cwd: root },
+      { script: "deploy-worker.mjs", args: ["--env", "staging", "--env-file", ".env.staging"], cwd: root },
+      { script: "deploy-admin.mjs", args: [], cwd: root },
+      { script: "deploy-docs.mjs", args: [], cwd: root },
+    ];
+    const live = run([]);
+    assert.equal(live.status, 0, live.stderr);
+    assert.deepEqual(calls(live.stdout), expected);
+    assert.match(live.stderr, /all deployments completed: prod, staging, admin, docs/);
+    const dry = run(["--dry-run"]);
+    assert.equal(dry.status, 0, dry.stderr);
+    assert.deepEqual(calls(dry.stdout), expected.map((call, i) => ({
+      ...call, args: [...call.args, i === 2 ? "--check" : "--dry-run"],
+    })));
+    assert.match(dry.stderr, /all checks completed: prod, staging, admin, docs/);
+
+    writeFileSync(join(root, "scripts/deploy-admin.mjs"), "process.exit(23);");
+    for (const flags of [[], ["--dry-run"]]) {
+      const failed = run(flags);
+      assert.equal(failed.status, 23);
+      assert.equal(calls(failed.stdout).length, 2, "docs must not run after admin fails");
+      assert.match(failed.stderr, /admin failed \(exit 23\); completed: prod, staging; skipped: docs/);
+    }
   });
 });
 
@@ -153,6 +191,8 @@ test("docs config serves static export without production booking bindings", () 
   assert.equal(scripts.deploy, "node scripts/deploy.mjs");
   assert.equal(scripts["deploy:check"], "node scripts/deploy.mjs --dry-run");
   assert.equal(scripts["deploy:render"], "node scripts/deploy.mjs --render-only");
+  assert.equal(scripts["deploy:all"], "node scripts/deploy.mjs all");
+  assert.equal(scripts["deploy:all:check"], "node scripts/deploy.mjs all --dry-run");
   assert.equal(scripts["deploy:d1"], "node scripts/deploy-d1.mjs");
   assert.equal(scripts["docs:build"], "node scripts/fumadocs/build-docs.mjs");
   const admin = JSON.parse(readFileSync(join(repo, "admin-app/package.json"), "utf8")).scripts;

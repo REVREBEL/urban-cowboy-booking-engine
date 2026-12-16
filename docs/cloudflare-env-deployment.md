@@ -11,7 +11,7 @@ pnpm run deploy:check   # builds and runs Wrangler's dry-run; no remote changes
 pnpm run deploy         # builds, uploads permitted secrets and deploys
 ```
 
-`pnpm run deploy` invokes `scripts/deploy.mjs`, the single deployment dispatcher. It defaults to the production booking Worker and accepts the explicit targets `prod`, `staging`, `admin`, and `docs`. Catskills is a separate production hostname on the booking Worker, not a separate deployment target. The booking handler (`scripts/deploy-worker.mjs`):
+`pnpm run deploy` invokes `scripts/deploy.mjs`, the single deployment dispatcher. It defaults to the production booking Worker and accepts the explicit targets `prod`, `staging`, `admin`, `docs`, and `all`. Catskills is a separate production hostname on the booking Worker, not a separate deployment target. The booking handler (`scripts/deploy-worker.mjs`):
 
 1. Reads `.env` using Node's dotenv-compatible parser, including quoted values. It **does not select `.dev.vars`**. A different file can be selected explicitly with `node scripts/deploy-worker.mjs --env-file /absolute/path/to/.env`.
 2. Substitutes the `__ENV_...` placeholders declared under `[vars]` in `wrangler.toml`. Required Worker identifiers must exist; optional missing values are omitted. Inserts `CLOUDFLARE_ACCOUNT_ID` as a **top-level** `account_id`.
@@ -22,6 +22,15 @@ pnpm run deploy         # builds, uploads permitted secrets and deploys
 Cloudflare authentication is provided via `CLOUDFLARE_API_TOKEN` (from the process environment when defined, otherwise from `.env`), and `CLOUDFLARE_ACCOUNT_ID`. Neither is a runtime binding. `CLOUDFLARE_ZONE_ID` is not required as an application runtime binding; configure routes/domains separately when appropriate.
 
 For staging, use `pnpm run deploy staging --render-only`, `pnpm run deploy:staging:check`, and `pnpm run deploy:staging`. All three require the dedicated `.env.staging` file and the explicit empty staging cron override. They select the named staging environment, not production, and render to the separate ignored `.wrangler.staging.generated.toml`.
+
+## Deploy all Workers
+
+```bash
+pnpm run deploy:all:check  # validate all targets without remote writes
+pnpm run deploy:all        # deploy all four Workers sequentially
+```
+
+The dispatcher runs production booking, staging booking, admin, then docs, using each target's existing guarded handler and environment. The aggregate check uses Wrangler dry-runs for booking and docs; the admin check validates configuration only. It requires the usual production and staging configuration, including `.env.staging`. Each target's result is reported; on failure, the dispatcher preserves the nonzero exit status and skips remaining targets. Earlier successful deployments are not rolled back. Aggregate render-only is unsupported because the admin handler cannot render. D1 imports and migrations remain separate.
 
 ## Runtime values
 
