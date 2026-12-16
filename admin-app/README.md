@@ -1,6 +1,6 @@
 # Urban Cowboy Admin Portal
 
-The Admin Portal is a vinext App Router application in the `admin-app` pnpm workspace. It deploys as the `urban-cowboy-admin` Cloudflare Worker.
+The Admin Portal is a vinext App Router application in the `admin-app` pnpm workspace. It deploys as the `be-admin-urbancowboy` Cloudflare Worker.
 
 ## Local commands
 
@@ -55,7 +55,7 @@ The admin Worker enables the `global_fetch_strictly_public` compatibility flag s
 
 ## Deployment
 
-Use the root deployment wrapper. It reads the shared `.env`, validates the REVREBEL account and passes only these nonsecret runtime bindings:
+Use the root deployment dispatcher (`pnpm run deploy admin`, or `pnpm run deploy:admin`). Vinext uses `admin-app/cloudflare.config.ts` as the authoritative deployment configuration. It reads the shared `.env`, validates the REVREBEL account and passes only these nonsecret runtime bindings:
 
 - `CF_ACCESS_TEAM_DOMAIN`
 - `CF_ACCESS_AUD`
@@ -70,6 +70,6 @@ pnpm run deploy:admin:check
 pnpm run deploy:admin
 ```
 
-The check performs no build, upload or deployment. The deploy command requires `CLOUDFLARE_API_TOKEN` and the approved values in `.env`. It pins the production API origin and the current admin Access AUD. Do not commit `.env`, `.dev.vars` or Cloudflare credentials.
+The admin dry-run (`pnpm run deploy admin --dry-run`) is a configuration-only check; it performs no build, upload or deployment. Admin render-only is not supported. The deploy command requires `CLOUDFLARE_API_TOKEN` and the approved values in `.env`. It pins the production API origin and the current admin Access AUD. Do not commit `.env`, `.dev.vars` or Cloudflare credentials.
 
 The booking Worker must use the same Access team domain, AUD and admin allowlist so it can verify the assertion forwarded by the admin proxy.

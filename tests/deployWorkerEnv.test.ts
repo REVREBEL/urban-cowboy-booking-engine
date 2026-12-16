@@ -280,11 +280,11 @@ test("staging renderer refuses missing or nonempty scheduled-trigger override", 
   }
 });
 
-test("all staging package scripts select the staging environment file", () => {
+test("staging package scripts delegate to the central deployment dispatcher", () => {
   const { scripts } = JSON.parse(readFileSync(join(repo, "package.json"), "utf8"));
-  for (const name of ["deploy:staging", "deploy:staging:check", "deploy:staging:render"]) {
-    assert.match(scripts[name], /--env staging --env-file \.env\.staging(?: |$)/);
-  }
+  assert.equal(scripts["deploy:staging"], "node scripts/deploy.mjs staging");
+  assert.equal(scripts["deploy:staging:check"], "node scripts/deploy.mjs staging --dry-run");
+  assert.equal(scripts["deploy:staging:render"], undefined);
 });
 
 test("staging env selection, file identity and named target cannot fall back to production", () => {

@@ -11,7 +11,7 @@ pnpm run deploy:check   # builds and runs Wrangler's dry-run; no remote changes
 pnpm run deploy         # builds, uploads permitted secrets and deploys
 ```
 
-`pnpm run deploy` invokes `scripts/deploy-worker.mjs`. It:
+`pnpm run deploy` invokes `scripts/deploy.mjs`, the single deployment dispatcher. It defaults to the production booking Worker and accepts the explicit targets `prod`, `staging`, `admin`, and `docs`. Catskills is a separate production hostname on the booking Worker, not a separate deployment target. The booking handler (`scripts/deploy-worker.mjs`):
 
 1. Reads `.env` using Node's dotenv-compatible parser, including quoted values. It **does not select `.dev.vars`**. A different file can be selected explicitly with `node scripts/deploy-worker.mjs --env-file /absolute/path/to/.env`.
 2. Substitutes the `__ENV_...` placeholders declared under `[vars]` in `wrangler.toml`. Required Worker identifiers must exist; optional missing values are omitted. Inserts `CLOUDFLARE_ACCOUNT_ID` as a **top-level** `account_id`.
@@ -21,7 +21,7 @@ pnpm run deploy         # builds, uploads permitted secrets and deploys
 
 Cloudflare authentication is provided via `CLOUDFLARE_API_TOKEN` (from the process environment when defined, otherwise from `.env`), and `CLOUDFLARE_ACCOUNT_ID`. Neither is a runtime binding. `CLOUDFLARE_ZONE_ID` is not required as an application runtime binding; configure routes/domains separately when appropriate.
 
-For staging, use `pnpm run deploy:staging:render`, `pnpm run deploy:staging:check`, and `pnpm run deploy:staging`. All three require the dedicated `.env.staging` file and the explicit empty staging cron override. They select the named staging environment, not production, and render to the separate ignored `.wrangler.staging.generated.toml`.
+For staging, use `pnpm run deploy staging --render-only`, `pnpm run deploy:staging:check`, and `pnpm run deploy:staging`. All three require the dedicated `.env.staging` file and the explicit empty staging cron override. They select the named staging environment, not production, and render to the separate ignored `.wrangler.staging.generated.toml`.
 
 ## Runtime values
 
@@ -74,14 +74,14 @@ pnpm run deploy:d1
 
 ## Admin Portal deployment
 
-The Admin Portal deploys as a separate Worker through the guarded root wrapper:
+The Admin Portal deploys as a separate Worker through the guarded root wrapper, using its Vinext source configuration at `admin-app/cloudflare.config.ts` (not a Wrangler template):
 
 ```bash
 pnpm run deploy:admin:check
 pnpm run deploy:admin
 ```
 
-The check reads the shared `.env`, validates the REVREBEL account and exits without a build,
+`pnpm run deploy admin --dry-run` (or `deploy:admin:check`) reads the shared `.env`, validates the REVREBEL account and exits without a build,
 upload or deployment. The deploy passes only these nonsecret runtime bindings:
 `CF_ACCESS_TEAM_DOMAIN`, `CF_ACCESS_AUD`, `ADMIN_EMAILS`, optional `ADMIN_GROUPS`, `TENANT_ID`,
 `API_BASE_URL` and optional `API_REQUEST_TIMEOUT_MS`. `CLOUDFLARE_API_TOKEN` authenticates the
@@ -94,6 +94,18 @@ Worker must use the same AUD and remain outside a different Access application. 
 the admin API base as the admin Worker origin itself. The admin Worker enables
 `global_fetch_strictly_public` so this server-side fetch can reach the public booking Worker on
 the same zone; without it Cloudflare returns error `1042` before the proxy runs.
+
+## Documentation Worker deployment
+
+The documentation app is a static Next.js export. Deploy it with the same dispatcher:
+
+```bash
+pnpm run deploy docs --render-only # build and smoke-test the root export
+pnpm run deploy docs --dry-run     # also validate packaging with Wrangler
+pnpm run deploy docs               # deploy the dedicated documentation Worker
+```
+
+The handler sets `DOCS_BASE_PATH=/` for the custom-domain root and serves `docs-app/out` using `wrangler.docs.toml`. No booking API, D1, KV, cron or admin bindings belong on this static Worker. Actual deployment requires the approved Cloudflare account ID and token from the shared `.env` or shell; validation performs no remote writes. The existing optional GitHub Pages workflow remains independent.
 
 ## Apply D1 schema migrations
 
