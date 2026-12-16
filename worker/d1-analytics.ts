@@ -84,16 +84,16 @@ export async function analyticsSummary(ctx: Ctx): Promise<Response> {
   const cutoffDate = new Date(today);
   cutoffDate.setUTCDate(today.getUTCDate() - ANALYTICS_RETENTION_DAYS);
   const cutoffString = formatDate(cutoffDate);
-  const eventsCutoff = from > cutoffString ? from : cutoffString; // only applies to analytics_events query; daily aggregates have no retention cutoff
+  const eventsCutoff = from > cutoffString ? from : cutoffString; // applies to both analytics_daily and analytics_events queries
 
-  // 6. Query analytics_daily: tenant_id = bound tenant, day BETWEEN from/to,
+  // 6. Query analytics_daily: tenant_id = bound tenant, day BETWEEN eventsCutoff/to,
   // optional location_id, group by tenant_id,location_id,day,metric,currency,
   // ORDER BY day ASC LIMIT 100000. Never SUM across currencies. Bind all values.
   const dailyConditions: string[] = [
     "tenant_id = ?1",
     "day BETWEEN ?2 AND ?3",
   ];
-  const dailyBinds: unknown[] = [principal.tenantId, from, to];
+  const dailyBinds: unknown[] = [principal.tenantId, eventsCutoff, to];
 
   if (locationId !== null) {
     dailyConditions.push("location_id = ?4");
@@ -284,11 +284,11 @@ export async function analyticsSummary(ctx: Ctx): Promise<Response> {
     }
   );
 
-  // 11. Build series for the selected metric over every day in [from,to] with null for missing days.
+  // 11. Build series for the selected metric over every day in [eventsCutoff,to] with null for missing days.
   const series: AnalyticsSeriesPoint[] = [];
-  const totalDays = analyticsDaysBetween(from, to);
+  const totalDays = analyticsDaysBetween(eventsCutoff, to);
   for (let i = 0; i < totalDays; i++) {
-    const day = new Date(Date.parse(`${from}T00:00:00Z`) + i * MS_PER_DAY);
+    const day = new Date(Date.parse(`${eventsCutoff}T00:00:00Z`) + i * MS_PER_DAY);
     const dayStr = day.toISOString().split("T")[0];
     const value = dailyAggregates[dayStr]?.[metric];
     series.push({
