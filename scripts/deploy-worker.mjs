@@ -9,7 +9,7 @@
  *
  * The committed wrangler.toml is a template. Never deploy it directly.
  */
-import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -35,6 +35,7 @@ const renderedConfig = configTemplate === join(root, "wrangler.toml")
   ? join(root, envFlag === "staging" ? ".wrangler.staging.generated.toml" : ".wrangler.generated.toml")
   : join(root, "." + configTemplate.split("/").at(-1).replace(/\.toml$/, envFlag === "staging" ? ".staging.generated.toml" : ".generated.toml"));
 const renderOnly = args.has("--render-only");
+if (!renderOnly && configTemplate !== join(root, "wrangler.toml")) fail("CF deploy requires the approved booking template");
 const dryRun = args.has("--dry-run");
 const envArg = option("--env-file");
 const sourcePath = envArg ? resolve(root, envArg) : join(root, ".env");
@@ -223,10 +224,16 @@ console.log("Mews API endpoint: " + value("MEWS_BASE_URL") + (renderOnly ? " (re
 console.log("Configuration: " + renderedConfig.split("/").at(-1) + " (gitignored)");
 if (renderOnly) process.exit(0);
 
-const env = { ...process.env, CLOUDFLARE_ACCOUNT_ID: accountId };
+const mode = envFlag === "staging" ? "staging" : "production";
+const env = { ...process.env, CLOUDFLARE_ACCOUNT_ID: accountId.toLowerCase(),
+  UC_CF_PROJECT: "booking", UC_CF_BOOKING_MODE: mode,
+  UC_CF_BOOKING_VARS: JSON.stringify(Object.fromEntries(substituted
+    .filter(key => value(key)).map(key => [key, value(key)]))),
+  UC_CF_HAS_WEBFLOW_SECRET: value("WEBFLOW_CMS_API_TOKEN") ? "1" : "0",
+};
 if (apiToken) env.CLOUDFLARE_API_TOKEN = apiToken;
-const wrangler = join(root, "node_modules", ".bin", "wrangler");
-if (!existsSync(wrangler)) fail("Install dependencies with pnpm install --frozen-lockfile before deploying");
+const cf = join(root, "node_modules", ".bin", "cf");
+if (!existsSync(cf)) fail("Install dependencies with pnpm install --frozen-lockfile before deploying");
 
 function run(command, commandArgs) {
   const proc = spawnSync(command, commandArgs, { cwd: root, env, stdio: "inherit" });
@@ -234,25 +241,48 @@ function run(command, commandArgs) {
   if (proc.status !== 0) throw new Error(`Command failed (${proc.status ?? "unknown"}): ${command}`);
 }
 
-run("pnpm", ["run", "build"]);
-// Explicitly select the same environment that the renderer validated.
-const flags = ["deploy", ...(envFlag ? ["--env", envFlag] : ["--env="]), "--config", renderedConfig];
-if (dryRun) {
-  run(wrangler, [...flags, "--dry-run"]);
-  console.log("Dry-run passed. No Worker secrets uploaded and no deployment performed.");
-} else {
-  const temp = mkdtempSync(join(tmpdir(), "uc-worker-secrets-"));
-  const secretsFile = join(temp, "worker-secrets.json");
-  try {
-    // Only worker-facing secrets. Never upload the Cloudflare API token or
-    // other shared-project credentials to the Worker.
-    const secrets = Object.fromEntries(workerSecretNames
-      .filter((key) => value(key))
-      .map((key) => [key, value(key)]));
-    writeFileSync(secretsFile, JSON.stringify(secrets), { mode: 0o600 });
-    run(wrangler, [...flags, "--secrets-file", secretsFile]);
-    console.log("Worker deployed with rendered vars and approved secrets.");
-  } finally {
-    rmSync(temp, { recursive: true, force: true });
-  }
+// The prebuilt output directory is shared by the two booking modes. Do not
+// allow a competing build to replace the artifact between build and deploy.
+const lock = join(root, ".cf-deploy-output.lock");
+try { mkdirSync(lock, { mode: 0o700 }); }
+catch (error) {
+  if (error.code === "EEXIST") fail("Cloudflare deployment already running; inspect the output lock");
+  throw error;
 }
+const releaseLock = () => rmSync(lock, { recursive: true, force: true });
+process.once("exit", releaseLock);
+try {
+  run("pnpm", ["exec", "vite", "build", "--mode", mode]);
+  // Verify the actual artifact, not just the template that was rendered.
+  const output = join(root, ".cloudflare", "output", "v1");
+  const build = JSON.parse(readFileSync(join(output, "config.json"), "utf8"));
+  const worker = JSON.parse(readFileSync(join(output, "workers", "default", "worker.config.json"), "utf8"));
+  const expectedCache = mode === "staging" ? "c94ac8389aa84282991859c8935e0df8" : "3bfe21477c2640289fb9af878b965706";
+  if (build.settings?.accountId !== accountId.toLowerCase() || build.buildContext?.mode !== mode ||
+      worker.name !== workerName || worker.env?.DB?.id !== databaseId ||
+      worker.env?.CALENDAR_CACHE?.id !== expectedCache ||
+      (mode === "staging" && worker.triggers?.some(trigger => trigger.type === "scheduled"))) {
+    throw new Error("CF build output does not match the approved booking deployment target");
+  }
+  const flags = ["deploy", "--prebuilt", "--mode", mode, "--no-provision"];
+  if (dryRun) {
+    run(cf, [...flags, "--dry-run"]);
+    console.log("Dry-run passed. No Worker secrets uploaded and no deployment performed.");
+  } else {
+    const temp = mkdtempSync(join(tmpdir(), "uc-worker-secrets-"));
+    const secretsFile = join(temp, "worker-secrets.json");
+    try {
+      // Only worker-facing secrets. Never upload the Cloudflare API token or
+      // other shared-project credentials to the Worker.
+      const secrets = Object.fromEntries(workerSecretNames
+        .filter((key) => value(key))
+        .map((key) => [key, value(key)]));
+      writeFileSync(secretsFile, JSON.stringify(secrets), { mode: 0o600 });
+      run(cf, [...flags, "--secrets-file", secretsFile]);
+      console.log("Worker deployed with rendered vars and approved secrets.");
+    } finally {
+      rmSync(temp, { recursive: true, force: true });
+    }
+  }
+
+} finally { process.removeListener("exit", releaseLock); releaseLock(); }

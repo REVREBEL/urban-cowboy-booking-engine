@@ -19,8 +19,9 @@ const version = "v2.9";
 const dir = join(root, "docs", "admin-blueprint", version);
 mkdirSync(join(dir, "reports"), { recursive: true });
 
+const capturedRows = await captureReadOnly(buildSchemaSnapshotSql());
 publishReportSet(dir, "schema-reference", () => {
-  const snapshot = parseSchemaSnapshotRows(captureReadOnly(buildSchemaSnapshotSql()));
+  const snapshot = parseSchemaSnapshotRows(capturedRows);
   const objects = snapshot.objects;
   const columnRows = snapshot.columns;
   const fkRows = snapshot.foreignKeys;

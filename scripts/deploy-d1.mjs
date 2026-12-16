@@ -10,6 +10,8 @@ import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
+import { createD1Client } from "./lib/d1-rest.mjs";
+import { allocateD1Backup } from "./lib/d1-migration-compat.mjs";
 import { assertApprovedTarget, D1_TARGET } from "./lib/d1-target.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -17,7 +19,6 @@ const dbName = D1_TARGET.dbName;
 const envPath = join(root, ".env");
 const configPath = join(root, ".wrangler.generated.toml");
 const seedPath = join(root, "seed.sql");
-const cli = join(root, "node_modules", ".bin", "wrangler");
 const expectedCounts = {
   tenants: 1, locations: 4, location_publication: 4, buildings: 9,
   room_types: 22, room_type_publication: 22, amenities: 76, amenity_editorial: 76,
@@ -47,7 +48,6 @@ function run(bin, args, options = {}) {
 }
 if (!existsSync(envPath)) fail("Missing project .env");
 if (!existsSync(seedPath)) fail("Missing seed.sql");
-if (!existsSync(cli)) fail("Install dependencies before running deploy:d1");
 let accountId, token;
 try {
   ({ accountId, token } = assertApprovedTarget(envPath));
@@ -55,6 +55,7 @@ try {
   fail(error.message);
 }
 const env = { ...process.env, CLOUDFLARE_API_TOKEN: token, CLOUDFLARE_ACCOUNT_ID: accountId };
+const client = createD1Client(D1_TARGET, token);
 
 console.log("Validating seed against the real D1 schema and foreign keys...");
 run("pnpm", ["run", "test:seed"], { env });
@@ -69,11 +70,8 @@ if (!config.startsWith('account_id = "' + accountId + '"\n') ||
 // This legacy Webflow seed targets offers/add_ons/amenity_editorial. Once
 // canonical consolidation is applied, only use the guarded migration runner.
 // Stop before backing up or importing anything into an incompatible schema.
-const schemaCheck = run(cli, [
-  "d1", "execute", dbName, "--remote", "--config", configPath,
-  "--command", "SELECT type FROM sqlite_master WHERE name='rates'", "--json",
-], { env, capture: true });
-if (/"type"\s*:\s*"table"/.test(schemaCheck)) {
+const schemaCheck = await client.query("SELECT type FROM sqlite_master WHERE name='rates'");
+if (schemaCheck.some(row => row.type === "table")) {
   fail("Canonical rates table detected; legacy deploy:d1 seed is incompatible. Use d1:migrate:remote and the canonical CMS ingestion workflow.");
 }
 
@@ -90,56 +88,34 @@ for (const [slug, zone] of Object.entries(expectedZones)) {
 }
 
 // Wrangler remote export includes schema and data. Never overwrite prior backups.
-const backupDir = join(root, "backups", "d1");
-mkdirSync(backupDir, { recursive: true, mode: 0o700 });
-const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
-const backup = join(backupDir, "urban-cowboy-content-" + timestamp + ".sql");
+const backup = allocateD1Backup(join(root, "backups", "d1"), D1_TARGET);
 console.log("Backing up remote database before writes...");
-run(cli, ["d1", "export", dbName, "--remote", "--config", configPath, "--output", backup], { env });
+await client.exportSql(backup);
 if (!existsSync(backup) || statSync(backup).size < 1000) {
   fail("Export is missing or unexpectedly small. No changes made.");
 }
 console.log("Backup saved locally at " + backup + " (never commit backup data).");
 
 console.log("Applying reviewed idempotent seed.sql to remote D1...");
-run(cli, ["d1", "execute", dbName, "--remote", "--yes", "--config", configPath, "--file", seedPath], { env });
+await client.importSql(seedPath);
 
 // D1 exposes JSON for machine-readable SQL assertions. Never assume successful
 // import alone proves record counts, foreign-key linkage or timezone correctness.
-function query(sql) {
-  const output = run(cli, [
-    "d1", "execute", dbName, "--remote", "--config", configPath,
-    "--command", sql, "--json",
-  ], { env, capture: true }).trim();
-  let payload;
-  try {
-    payload = JSON.parse(output);
-  } catch {
-    const start = output.search(/[\[{]/);
-    if (start === -1) fail("Wrangler did not return JSON for reconciliation");
-    try { payload = JSON.parse(output.slice(start)); }
-    catch { fail("Could not parse Wrangler D1 JSON output"); }
-  }
-  const set = Array.isArray(payload) ? payload[0] : payload;
-  if (!set?.success || !Array.isArray(set.results)) {
-    fail("D1 reconciliation query failed or returned unexpected JSON");
-  }
-  return set.results;
-}
+const query = sql => client.query(sql);
 for (const [table, count] of Object.entries(expectedCounts)) {
-  const rows = query("SELECT COUNT(*) AS n FROM " + table);
+  const rows = await query("SELECT COUNT(*) AS n FROM " + table);
   if (Number(rows[0]?.n) !== count) {
     fail(table + " expected " + count + " rows but D1 returned " + rows[0]?.n);
   }
   console.log("  " + table + ": " + count + " ✓");
 }
-const zones = query("SELECT slug,time_zone FROM locations");
+const zones = await query("SELECT slug,time_zone FROM locations");
 for (const [slug, expected] of Object.entries(expectedZones)) {
   const actual = zones.find(row => row.slug === slug)?.time_zone;
   if (actual !== expected) fail(slug + " timezone expected " + expected + ", received " + actual);
 }
 for (const table of ["room_types", "buildings"]) {
-  const rows = query("SELECT COUNT(*) AS n FROM " + table + " WHERE location_id IS NULL");
+  const rows = await query("SELECT COUNT(*) AS n FROM " + table + " WHERE location_id IS NULL");
   if (Number(rows[0]?.n) !== 0) fail(table + " has unassigned location IDs");
 }
 console.log("Remote D1 reconciliation passed.");

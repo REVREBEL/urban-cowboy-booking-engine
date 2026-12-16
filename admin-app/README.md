@@ -21,8 +21,8 @@ Run two local servers. First prepare the booking Worker's local environment from
 
 ```bash
 cp .dev.vars.example .dev.vars
-pnpm exec wrangler d1 migrations apply urban-cowboy-content --local
-pnpm exec wrangler d1 execute urban-cowboy-content --local --file seed.sql
+pnpm run d1:migrate:local
+pnpm run d1:seed:local
 pnpm run dev:worker          # booking Worker on http://localhost:8787
 ```
 
@@ -39,7 +39,7 @@ Open `http://localhost:5174/`. The shell renders with a deterministic simulated 
 The preview is gated on both sides:
 
 - **Admin app:** `ADMIN_LOCAL_PREVIEW=1` plus a local dev runtime (Vite `DEV` or `NODE_ENV=development`). Deployed builds fail closed.
-- **Booking Worker:** all three of `LOCAL_DEV_PREVIEW=1` (root `.dev.vars`; `wrangler.toml` hard-codes the literal `"0"` for deployed Workers), a loopback request host, and the plain marker header `x-local-preview: 1`. Without all three, normal Access JWT verification applies.
+- **Booking Worker:** all three of `LOCAL_DEV_PREVIEW=1` (root `.dev.vars`; `cloudflare.config.ts` hard-codes the literal `"0"` for deployed Workers), a loopback request host, and the plain marker header `x-local-preview: 1`. Without all three, normal Access JWT verification applies.
 
 The admin proxy forwards relative `/api/*` to the fixed origin `http://localhost:8787` with only the marker header — no assertion, cookie or authorization is forwarded. The simulated identity is centralized in `lib/preview-auth.ts` and `lib/session.ts`; individual screens do not bypass authorization, and the identity never becomes a signed assertion. The content-source flags in the root `.dev.vars` switch **local** reads to D1; production keeps its Webflow baseline. With preview disabled, the Access challenge path is unchanged and real role/tenant enforcement remains in force in every nonlocal environment.
 

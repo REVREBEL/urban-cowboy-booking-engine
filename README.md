@@ -63,28 +63,28 @@ A **single Worker** (`worker/index.ts`):
 corepack enable pnpm
 pnpm install --frozen-lockfile
 cp .dev.vars.example .dev.vars   # local secrets (gitignored)
-pnpm run dev                      # frontend (Vite :5173) + Worker (wrangler :8787)
+pnpm run dev                      # frontend (Vite :5173) + Worker (Cloudflare Vite :8787)
 ```
 
 Open **http://localhost:5173**.
 
 Vite serves the frontend with HMR and **proxies `/api/*`** to the **Worker**
-(`wrangler dev`, port 8787), which reads `.dev.vars`.
+(`Cloudflare Vite development server`, port 8787), which reads `.dev.vars`.
 
 From the browser's perspective, everything is served from the same origin (`:5173`).
 
-> `pnpm run dev` first runs a `vite build` because the `wrangler dev` ASSETS binding requires `dist/`, then
-> `concurrently` runs `wrangler dev` for the Worker on port 8787 **and** `vite` for HMR on port 5173.
+> `pnpm run dev` first runs a `vite build` because the Cloudflare Vite development server ASSETS binding requires `dist/`, then
+> `concurrently` runs `Cloudflare Vite development server` for the Worker on port 8787 **and** `vite` for HMR on port 5173.
 > In production, the Worker serves both the frontend and `/api/*` from the same origin.
 
 ### Scripts
 
 | Script | Purpose |
 | --- | --- |
-| `pnpm run dev` | Build frontend + Worker (`wrangler dev`, :8787) + Vite (HMR, :5173), with `/api` proxied. |
+| `pnpm run dev` | Build frontend + Worker (`Cloudflare Vite development server`, :8787) + Vite (HMR, :5173), with `/api` proxied. |
 | `pnpm run build` | Static frontend build → `dist/`. |
-| `pnpm run preview` | Build then run `wrangler dev` (:8787), testing the Worker, frontend, and `/api` from a single origin just like production. |
-| `pnpm run deploy` | Render the production config, build, then deploy the Worker + assets with `--env=`. |
+| `pnpm run preview` | Build then run `Cloudflare Vite development server` (:8787), testing the Worker, frontend, and `/api` from a single origin just like production. |
+| `pnpm run deploy` | Render the production config, build, then deploy the Worker + assets with `--mode production`. |
 | `pnpm run typecheck` | Run `tsc --noEmit` against `src/`. |
 
 ---
@@ -132,19 +132,19 @@ Using the CLI:
 
 The project uses the **Worker + Static Assets** model.
 
-`pnpm run deploy` renders the approved production configuration, builds the frontend (`dist/`), and explicitly selects the top-level Wrangler environment to publish the Worker (`worker/index.ts`) and its static assets.
+`pnpm run deploy` renders the approved production configuration, builds the frontend (`dist/`), and explicitly selects the production CF mode to publish the Worker (`worker/index.ts`) and its static assets.
 
 1. Push to GitHub, already completed.
 2. Cloudflare Dashboard → **Workers & Pages → Create → Workers → Import a repository** → select the repository.
 3. Configure **Build & deploy settings**:
    - **Build command**: `pnpm run build`
    - **Deploy command**: `pnpm run deploy` (requires the approved root `.env` to be securely provisioned in the build environment)
-   - **Non-production branch deploy command**: `pnpm exec wrangler versions upload`, providing preview URLs for PRs
+   - **Non-production branch check command**: `pnpm run deploy:check` (build and offline validation only)
    - **API token**: leave blank because Cloudflare creates one
-4. Use the shared `.env` and `pnpm run deploy`; `MEWS_CLIENT` is a text variable declared in `wrangler.toml [vars]`.
+4. Use the shared `.env` and `pnpm run deploy`; `MEWS_CLIENT` is a text binding declared via `cloudflare.config.ts`.
 5. **Deploy**. Afterward:
    - push to `main` = automatic **production**
-   - each **PR** = preview version with its own URL
+   - each **PR** = offline deployment validation
 6. **Domain**: Worker → **Settings → Domains & Routes** → `hotel's reservation email address`, with DNS managed by Cloudflare.
 
 **Manual deployment via CLI:**

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -8,7 +8,7 @@ import test from "node:test";
 
 const repo = fileURLToPath(new URL("../", import.meta.url));
 function fixture(prefix: string, run: (root: string) => void) {
-  const root = mkdtempSync(join(tmpdir(), prefix));
+  const root = realpathSync(mkdtempSync(join(tmpdir(), prefix)));
   try {
     mkdirSync(join(root, "scripts"));
     run(root);
@@ -130,12 +130,12 @@ fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify({
     assert.deepEqual(calls(), build);
     assert.equal(run(["--dry-run"], { CLOUDFLARE_API_TOKEN: "fake-token" }).status, 0);
     assert.deepEqual(calls(), [...build, {
-      args: ["exec", "wrangler", "deploy", "--config", "wrangler.docs.toml", "--dry-run"],
+      args: ["exec", "cf", "deploy", "docs-app/out", "--mode", "docs", "--no-provision", "--dry-run"],
       base: "/", account, token: false,
     }]);
     assert.equal(run([], { CLOUDFLARE_ACCOUNT_ID: account, CLOUDFLARE_API_TOKEN: "fake-token" }).status, 0);
     assert.deepEqual(calls(), [...build, {
-      args: ["exec", "wrangler", "deploy", "--config", "wrangler.docs.toml"],
+      args: ["exec", "cf", "deploy", "docs-app/out", "--mode", "docs", "--no-provision"],
       base: "/", account, token: true,
     }]);
     for (const [flags, extra] of [
@@ -174,7 +174,7 @@ fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify({
     writeFileSync(join(root, ".env"), "CLOUDFLARE_ACCOUNT_ID=" + account + "\nCLOUDFLARE_API_TOKEN=fake-token\n");
     assert.equal(run([]).status, 0);
     assert.deepEqual(calls(), [...build, {
-      args: ["exec", "wrangler", "deploy", "--config", "wrangler.docs.toml"],
+      args: ["exec", "cf", "deploy", "docs-app/out", "--mode", "docs", "--no-provision"],
       base: "/", account, token: true,
     }]);
   });

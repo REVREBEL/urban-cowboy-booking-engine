@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Build and deploy the static documentation export. No booking or admin bindings.
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildDocs, runDocsCommand, withDocsBuildLock } from "./fumadocs/build-docs.mjs";
@@ -60,7 +60,16 @@ try {
     }
     const deploymentEnv = { ...buildEnv, CLOUDFLARE_ACCOUNT_ID: expectedAccountId };
     if (token && !dryRun) deploymentEnv.CLOUDFLARE_API_TOKEN = token;
-    runDocsCommand(root, ["exec", "wrangler", "deploy", "--config", "wrangler.docs.toml", ...(dryRun ? ["--dry-run"] : [])], deploymentEnv);
+    // Static CF deployment also writes the root Build Output directory.
+    const lock = join(root, ".cf-deploy-output.lock");
+    try { mkdirSync(lock, { mode: 0o700 }); }
+    catch (error) {
+      if (error.code === "EEXIST") throw new Error("Cloudflare deployment already running; inspect the output lock");
+      throw error;
+    }
+    try {
+      runDocsCommand(root, ["exec", "cf", "deploy", "docs-app/out", "--mode", "docs", "--no-provision", ...(dryRun ? ["--dry-run"] : [])], deploymentEnv);
+    } finally { rmSync(lock, { recursive: true, force: true }); }
   });
 } catch (error) {
   fail(error.message);

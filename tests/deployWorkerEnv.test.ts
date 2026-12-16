@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { cpSync, mkdtempSync, mkdirSync, linkSync, symlinkSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdtempSync, mkdirSync, linkSync, symlinkSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
@@ -356,8 +356,8 @@ test("renderer fails closed on noncanonical unresolved placeholder syntax", () =
   }
 });
 
-test("Wrangler deploy and dry-run explicitly select the validated environment", () => {
-  const root = mkdtempSync(join(tmpdir(), "urban-cowboy-deploy-env-"));
+test("CF deploy and dry-run explicitly select the validated mode", () => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "urban-cowboy-deploy-env-")));
   try {
     mkdirSync(join(root, "scripts"));
     mkdirSync(join(root, "node_modules", ".bin"), { recursive: true });
@@ -367,8 +367,26 @@ test("Wrangler deploy and dry-run explicitly select the validated environment", 
     writeFileSync(join(root, ".env"), baselineEnvLines.join("\n") + "\n", { mode: 0o600 });
     writeFileSync(join(root, ".env.staging"), baselineEnvLines.join("\n") + "\n", { mode: 0o600 });
     // Stub both commands: exercise the real deploy handler without network or writes to Cloudflare.
-    writeFileSync(join(root, "bin", "pnpm"), "#!/bin/sh\nexit 0\n", { mode: 0o700 });
-    writeFileSync(join(root, "node_modules", ".bin", "wrangler"),
+    writeFileSync(join(root, "bin", "pnpm"), `#!/usr/bin/env node
+const fs = require("node:fs");
+const mode = process.env.UC_CF_BOOKING_MODE;
+const staging = mode === "staging";
+const output = ".cloudflare/output/v1";
+fs.mkdirSync(output + "/workers/default", { recursive: true });
+fs.writeFileSync(output + "/config.json", JSON.stringify({
+  settings: { accountId: process.env.CLOUDFLARE_ACCOUNT_ID },
+  buildContext: { mode },
+}));
+fs.writeFileSync(output + "/workers/default/worker.config.json", JSON.stringify({
+  name: staging ? "book-staging-urbancowboy" : "book-urbancowboy",
+  env: {
+    DB: { id: staging ? "201fa7ba-a04e-414d-95f6-67a18a1e599e" : "0d09ca5a-74fe-4e83-a058-b8aa5fb21562" },
+    CALENDAR_CACHE: { id: staging ? "c94ac8389aa84282991859c8935e0df8" : "3bfe21477c2640289fb9af878b965706" },
+  },
+  triggers: staging ? [] : [{ type: "scheduled" }],
+}));
+`, { mode: 0o700 });
+    writeFileSync(join(root, "node_modules", ".bin", "cf"),
       `#!/usr/bin/env node
 const assert = require("node:assert/strict");
 const { readFileSync } = require("node:fs");
@@ -394,8 +412,7 @@ console.log(JSON.stringify(args));
         assert.ok(invocation, result.stdout);
         const actual = JSON.parse(invocation);
         const expected = [
-          "deploy", ...(staging ? ["--env", "staging"] : ["--env="]),
-          "--config", join(root, staging ? ".wrangler.staging.generated.toml" : ".wrangler.generated.toml"),
+          "deploy", "--prebuilt", "--mode", staging ? "staging" : "production", "--no-provision",
         ];
         if (dryRun) {
           assert.deepEqual(actual, [...expected, "--dry-run"]);

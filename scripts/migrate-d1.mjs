@@ -21,6 +21,7 @@ import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 import { DatabaseSync } from "node:sqlite";
 import { allocateD1Backup, d1ExecutionSql, writeD1ExecutionConfig } from "./lib/d1-migration-compat.mjs";
+import { createD1Client } from "./lib/d1-rest.mjs";
 import { assertApprovedTarget, D1_TARGET, D1_STAGING_TARGET } from "./lib/d1-target.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -31,7 +32,7 @@ if (dirFlag !== -1) args.splice(dirFlag, 2);
 const migrationsDir = resolve(dirArg ?? join(root, "migrations"));
 const manifestPath = join(migrationsDir, "manifest.json");
 const envPath = join(root, ".env");
-const cli = join(root, "node_modules", ".bin", "wrangler");
+const cli = join(root, "node_modules", ".bin", "cf");
 const MANIFEST_VERSION = 1;
 const NAME_RE = /^\d{4}_[a-z0-9_]+\.sql$/;
 
@@ -192,7 +193,7 @@ function executionConfig(migrations, target) {
   return writeD1ExecutionConfig(directory, migrations, target);
 }
 
-function remoteApply(migrations, manifest, staging = false, verifyOnly = false) {
+async function remoteApply(migrations, manifest, staging = false, verifyOnly = false) {
   assertManifest(migrations, manifest);
   if (dirArg) fail("Remote apply only supports the active migrations directory");
   const { accountId, token } = assertApprovedTarget(envPath);
@@ -210,19 +211,11 @@ function remoteApply(migrations, manifest, staging = false, verifyOnly = false) 
   };
   // Production is an existing, baselined database. Never replay a baseline
   // or an archived migration history against its application tables.
-  const query = sql => {
-    const output = run(cli, ["d1", "execute", target.dbName, "--remote",
-      "--config", configPath, "--command", sql, "--json"], { env, capture: true });
-    try {
-      const result = JSON.parse(output)[0];
-      if (result.success !== true || !Array.isArray(result.results)) throw new Error("Invalid response");
-      return result.results;
-    }
-    catch { fail("Could not read the remote database state"); }
-  };
-  const tables = query("SELECT name FROM sqlite_schema WHERE name NOT GLOB 'sqlite_*' AND name NOT GLOB '_cf_*'");
+  const client = createD1Client(target, token);
+  const query = sql => client.query(sql);
+  const tables = await query("SELECT name FROM sqlite_schema WHERE name NOT GLOB 'sqlite_*' AND name NOT GLOB '_cf_*'");
   const hasLedger = tables.some(row => row.name === "d1_migrations");
-  const applied = hasLedger ? query("SELECT name FROM d1_migrations ORDER BY id").map(row => row.name) : [];
+  const applied = hasLedger ? (await query("SELECT name FROM d1_migrations ORDER BY id")).map(row => row.name) : [];
   const expected = migrations.map(migration => migration.file);
   const emptyStaging = staging && !applied.length && tables.every(row => row.name === "d1_migrations");
   if ((!emptyStaging && (!applied.length || applied[0] !== "0001_baseline.sql")) ||
@@ -242,7 +235,7 @@ function remoteApply(migrations, manifest, staging = false, verifyOnly = false) 
   if (!emptyStaging) {
     const backup = allocateD1Backup(join(root, "backups", "d1"), target);
     console.log("Backing up remote D1 before schema changes...");
-    run(cli, ["d1", "export", target.dbName, "--remote", "--config", configPath, "--output", backup], { env });
+    await client.exportSql(backup);
     if (!existsSync(backup) || statSync(backup).size < 1000) {
       fail("Backup is missing or unexpectedly small. No migrations applied.");
     }
@@ -251,15 +244,15 @@ function remoteApply(migrations, manifest, staging = false, verifyOnly = false) 
   if (migrations.slice(applied.length).some(m => m.id === 13)) {
     console.log("Migration 0013: applying checksum-verified D1-compatible execution SQL (original ledger filename retained).");
   }
-  console.log("Applying pending migrations to remote D1 via Wrangler...");
-  run(cli, ["d1", "migrations", "apply", target.dbName, "--remote", "--config", configPath], { env });
-  const finalLedger = query("SELECT name FROM d1_migrations ORDER BY id").map(row => row.name);
+  console.log("Applying pending migrations to remote D1 via CF...");
+  run(cli, ["d1", "migrations", "apply", target.databaseId, "--dir", join(dirname(configPath), "migrations"), "--table", "d1_migrations"], { env });
+  const finalLedger = (await query("SELECT name FROM d1_migrations ORDER BY id")).map(row => row.name);
   if (JSON.stringify(finalLedger) !== JSON.stringify(expected)) fail("Remote migration ledger incomplete after apply");
   console.log("Remote migration apply completed. Verify with: pnpm run d1:migrate:verify:" + (staging ? "staging" : "production"));
 }
 
 const mode = args[0] ?? "--check";
-if (!["--check", "--plan", "--record", "--remote", "--remote-staging", "--verify-production", "--verify-staging"].includes(mode)) {
+if (!["--check", "--plan", "--record", "--local", "--remote", "--remote-staging", "--verify-production", "--verify-staging"].includes(mode)) {
   fail("Unknown mode: " + mode);
 }
 const migrations = readMigrations();
@@ -273,6 +266,12 @@ if (mode === "--record") {
   assertManifest(migrations, manifest);
   checkApply(migrations);
   checkApply(migrations, true);
+} else if (mode === "--local") {
+  assertManifest(migrations, manifest);
+  if (dirArg) fail("Local apply only supports the active migrations directory");
+  const configPath = executionConfig(migrations, D1_TARGET);
+  run(cli, ["d1", "migrations", "apply", D1_TARGET.databaseId, "--local",
+    "--dir", join(dirname(configPath), "migrations"), "--table", "d1_migrations"]);
 } else {
-  remoteApply(migrations, manifest, mode === "--remote-staging" || mode === "--verify-staging", mode.startsWith("--verify-"));
+  await remoteApply(migrations, manifest, mode === "--remote-staging" || mode === "--verify-staging", mode.startsWith("--verify-"));
 }

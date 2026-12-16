@@ -1,3 +1,4 @@
+# Legacy static configuration reference; actual deployment uses cloudflare.config.ts mode docs.
 # Static Next.js export, built at the custom-domain root by scripts/deploy-docs.mjs.
 name = "be-docs-urbancowboy"
 compatibility_date = "2025-05-01"

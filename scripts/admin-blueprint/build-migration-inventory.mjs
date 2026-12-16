@@ -41,9 +41,9 @@ const schemaCapture = JSON.parse(
 );
 
 // Read the ledger fresh; a stale capture must abort, not publish wrong state.
-const remoteLedger = captureReadOnly(
+const remoteLedger = (await captureReadOnly(
   "SELECT id, name, applied_at FROM d1_migrations ORDER BY id;",
-).sort((a, b) => a.id - b.id);
+)).sort((a, b) => a.id - b.id);
 
 const capturedLedger = [...schemaCapture.migrations].sort((a, b) => a.id - b.id);
 if (JSON.stringify(remoteLedger) !== JSON.stringify(capturedLedger)) {

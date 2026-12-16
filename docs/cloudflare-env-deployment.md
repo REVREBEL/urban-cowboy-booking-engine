@@ -1,13 +1,13 @@
 # Urban Cowboy Worker deployment
 
-The shared project `.env` at the repository root is the source of production Worker runtime values; staging requires its own `.env.staging`. The committed `wrangler.toml` is a template, **not a production deployment config**. Do not run `wrangler deploy` directly.
+The shared project `.env` at the repository root is the source of production Worker runtime values; staging requires its own `.env.staging`. The typed `cloudflare.config.ts` is the deployment authority. The old `wrangler.toml` remains a compatibility reference for the guarded renderer and its validation tests; it is not submitted to Cloudflare.
 
 ## Workflow
 
 ```bash
 pnpm install --frozen-lockfile
 pnpm run deploy:render  # reads .env, creates ignored .wrangler.generated.toml
-pnpm run deploy:check   # builds and runs Wrangler's dry-run; no remote changes
+pnpm run deploy:check   # builds and runs CF's dry-run; no remote changes
 pnpm run deploy         # builds, uploads permitted secrets and deploys
 ```
 
@@ -16,12 +16,12 @@ pnpm run deploy         # builds, uploads permitted secrets and deploys
 1. Reads `.env` using Node's dotenv-compatible parser, including quoted values. It **does not select `.dev.vars`**. A different file can be selected explicitly with `node scripts/deploy-worker.mjs --env-file /absolute/path/to/.env`.
 2. Substitutes the `__ENV_...` placeholders declared under `[vars]` in `wrangler.toml`. Required Worker identifiers must exist; optional missing values are omitted. Inserts `CLOUDFLARE_ACCOUNT_ID` as a **top-level** `account_id`.
 3. Writes `.wrangler.generated.toml` (gitignored and file mode 0600) next to `wrangler.toml`, keeping relative paths such as `./dist` and `./migrations` intact.
-4. Builds the frontend, then runs the project-local Wrangler with `--env= --config .wrangler.generated.toml` to explicitly select the top-level production environment.
+4. Builds the browser and Worker with the Cloudflare Vite plugin and the explicit mode, verifies the emitted Build Output against the approved account/Worker/D1/KV, then invokes the project-local `cf deploy --prebuilt --mode production --no-provision`. A shared output lock covers the build and upload. Prebuilt mode avoids CF workspace-root auto-detection.
 5. Loads **only** `WEBFLOW_CMS_API_TOKEN` (when present) and `ADMIN_TOKEN` from the same `.env` into a temporary 0600 `--secrets-file`. That file is deleted when the command exits. It never sends `CLOUDFLARE_API_TOKEN` or other project-wide secrets to Worker bindings.
 
 Cloudflare authentication is provided via `CLOUDFLARE_API_TOKEN` (from the process environment when defined, otherwise from `.env`), and `CLOUDFLARE_ACCOUNT_ID`. Neither is a runtime binding. `CLOUDFLARE_ZONE_ID` is not required as an application runtime binding; configure routes/domains separately when appropriate.
 
-For staging, use `pnpm run deploy staging --render-only`, `pnpm run deploy:staging:check`, and `pnpm run deploy:staging`. All three require the dedicated `.env.staging` file and the explicit empty staging cron override. They select the named staging environment, not production, and render to the separate ignored `.wrangler.staging.generated.toml`.
+For staging, use `pnpm run deploy staging --render-only`, `pnpm run deploy:staging:check`, and `pnpm run deploy:staging`. All three require the dedicated `.env.staging` file and the explicit empty staging cron override. They select the named staging mode, not production, and render to the separate ignored `.wrangler.staging.generated.toml`.
 
 ## Deploy all Workers
 
@@ -114,7 +114,7 @@ pnpm run deploy docs --dry-run     # also validate packaging with Wrangler
 pnpm run deploy docs               # deploy the dedicated documentation Worker
 ```
 
-The handler sets `DOCS_BASE_PATH=/` for the custom-domain root and serves `docs-app/out` using `wrangler.docs.toml`. No booking API, D1, KV, cron or admin bindings belong on this static Worker. Actual deployment requires the approved Cloudflare account ID and token from the shared `.env` or shell; validation performs no remote writes. Documentation builds share an exclusive `.docs-build.lock` so the Pages build cannot overwrite the export while the Worker is packaging or uploading it. If an interrupted process leaves a stale lock, remove it only after confirming no documentation build is active. The existing optional GitHub Pages workflow remains independent.
+The handler sets `DOCS_BASE_PATH=/` for the custom-domain root and deploys `docs-app/out` using the typed `docs` mode in `cloudflare.config.ts`. No booking API, D1, KV, cron or admin bindings belong on this static Worker. Actual deployment requires the approved Cloudflare account ID and token from the shared `.env` or shell; validation performs no remote writes. Documentation builds share an exclusive `.docs-build.lock` so the Pages build cannot overwrite the export while the Worker is packaging or uploading it. If an interrupted process leaves a stale lock, remove it only after confirming no documentation build is active. The existing optional GitHub Pages workflow remains independent.
 
 ## Apply D1 schema migrations
 
@@ -124,6 +124,7 @@ named `<4-digit-sequence>_<snake_case>.sql` and recorded with a SHA-256 checksum
 file instead. The runner rejects drift, sequence gaps and conflict markers.
 
 ```bash
+pnpm run d1:migrate:local    # apply reviewed migrations to the local CF simulator
 pnpm run d1:migrate:plan     # ordered list + checksums; makes no changes
 pnpm run d1:migrate:check    # validate migrations on a fresh in-memory DB with FK enforcement
 pnpm run d1:migrate:record   # regenerate the manifest after adding and reviewing a migration
@@ -139,6 +140,8 @@ use a temporary migration-only config with fixed target IDs. Staging can bootstr
 empty database; production still requires an existing baseline ledger. Verify remote state using the matching read-only command: `pnpm run d1:migrate:verify:production`
 or `pnpm run d1:migrate:verify:staging`. Each checks the exact ledger against the manifest
 and exits nonzero if migrations remain pending.
+The legacy `seed.sql` targets the older publication/rate schema and is not a seed for a freshly migrated canonical database.
+
 CI runs `pnpm run test:migrate` and `pnpm run d1:migrate:check` on every PR.
 
 ### Migration 0013 D1 compatibility
@@ -171,10 +174,10 @@ migrations or the legacy bootstrap seed against the baselined production databas
 
 ## CI and local development
 
-GitHub Actions test runs may use `wrangler dev --local` with the committed template and mocked backend data; **those are not production deployments**. For a local Worker with real project bindings, generate the config with `pnpm run deploy:render`, then use:
+GitHub Actions test runs use the Cloudflare Vite local Worker via `pnpm run dev:worker`; **those are not production deployments**. For a local Worker with real project bindings, generate the config with `pnpm run deploy:render`, then use:
 
 ```bash
-pnpm exec wrangler dev --config .wrangler.generated.toml --local --port 8787
+pnpm run dev:worker --local --port 8787
 ```
 
 Use `pnpm run deploy:check` before each production push. The dry run does not upload secrets or make changes remotely; validate the live Worker bindings and D1 API separately after deployment.
@@ -186,3 +189,9 @@ Use `pnpm run deploy:check` before each production push. The dry run does not up
 - `[vars]` values are plaintext Worker configuration. Put sensitive values in the secret allowlist and deploy them via `--secrets-file`.
 - Deployment overwrites Wrangler-managed plaintext variables in Cloudflare; review the rendered config when introducing a new binding. Existing Worker secrets not in `--secrets-file` are preserved.
 - Deployment is **not** a D1 database migration. Apply and verify D1 schema/data changes independently.
+
+### CF and D1 operational notes
+
+All remote operations remain separately guarded; deploying Worker code never applies migrations. The migration runner uses `cf d1 migrations apply <database UUID> --dir <execution-only migration directory> --table d1_migrations`, retaining the immutable source files, checksum manifest and existing ledger. Remote reads and the bulk backup/import operations use the approved D1 resource IDs through the Cloudflare REST API; no Wrangler dependency is required. The local CF resource state lives under `.cloudflare/state`, not the old Wrangler directory. Keep old local state until any needed local-only records have been exported; seed a new CF local database for normal development.
+
+The single-secret and live-tail commands not yet supported by CF may still be run on demand through `npx wrangler` with an explicit Worker name. They do not require Wrangler in the project dependency tree.
