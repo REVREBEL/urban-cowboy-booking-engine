@@ -19,7 +19,7 @@ pnpm run deploy         # builds, uploads permitted secrets and deploys
 4. Builds the browser and Worker with the Cloudflare Vite plugin and the explicit mode, verifies the emitted Build Output against the approved account/Worker/D1/KV, then invokes the project-local `cf deploy --prebuilt --mode production --no-provision`. A shared output lock covers the build and upload. Prebuilt mode avoids CF workspace-root auto-detection.
 5. Loads **only** `WEBFLOW_CMS_API_TOKEN` (when present) and `ADMIN_TOKEN` from the same `.env` into a temporary 0600 `--secrets-file`. That file is deleted when the command exits. It never sends `CLOUDFLARE_API_TOKEN` or other project-wide secrets to Worker bindings.
 
-Cloudflare authentication is provided via `CLOUDFLARE_API_TOKEN` (from the process environment when defined, otherwise from `.env`), and `CLOUDFLARE_ACCOUNT_ID`. Neither is a runtime binding. `CLOUDFLARE_ZONE_ID` is not required as an application runtime binding; configure routes/domains separately when appropriate.
+Cloudflare authentication is provided via `CLOUDFLARE_API_TOKEN` (from the process environment when defined, otherwise from `.env`), and `CLOUDFLARE_ACCOUNT_ID`. Neither is a runtime binding. `CLOUDFLARE_ZONE_ID` is not required as an application runtime binding. The deployment token requires Workers Scripts Write (account) and Workers Routes Write (zone `revrebel.io`) for the configured SaaS routes; those routes are distinct from SaaS custom hostnames. The public Urban Cowboy hostnames are Cloudflare for SaaS custom hostnames on the REVREBEL provider zone, so their Worker routes use `revrebel.io`, not the customer hostname’s DNS zone.
 
 For staging, use `pnpm run deploy staging --render-only`, `pnpm run deploy:staging:check`, and `pnpm run deploy:staging`. All three require the dedicated `.env.staging` file and the explicit empty staging cron override. They select the named staging mode, not production, and render to the separate ignored `.wrangler.staging.generated.toml`.
 
@@ -27,10 +27,10 @@ For staging, use `pnpm run deploy staging --render-only`, `pnpm run deploy:stagi
 
 ```bash
 pnpm run deploy:all:check  # validate all targets without remote writes
-pnpm run deploy:all        # deploy all four Workers sequentially
+pnpm run deploy:all        # deploy Workers sequentially; report failures and skipped targets
 ```
 
-The dispatcher runs production booking, staging booking, admin, then docs, using each target's existing guarded handler and environment. The aggregate check uses Wrangler dry-runs for booking and docs; the admin check validates configuration only. It requires the usual production and staging configuration, including `.env.staging`. Each target's result is reported; on failure, the dispatcher preserves the nonzero exit status and skips remaining targets. Earlier successful deployments are not rolled back. Aggregate render-only is unsupported because the admin handler cannot render. D1 imports and migrations remain separate.
+The dispatcher runs production booking, staging booking, admin, then docs, using each target's existing guarded handler and environment. The aggregate check uses CF CLI dry-runs for booking and docs; the admin check validates configuration only. Dry-runs do not validate live route-write authorization. It requires the usual production and staging configuration, including `.env.staging`. The dispatcher continues independent deployments after ordinary failures, but skips Admin if production booking fails because Admin depends on that API. Aggregate dry-runs still validate every target independently. If a child is terminated by a signal, the dispatcher stops dispatching further targets in either mode. It reports completed, failed and skipped targets and returns the first nonzero exit status. Earlier successful deployments are not rolled back. Aggregate render-only is unsupported because the admin handler cannot render. D1 imports and migrations remain separate.
 
 ## Runtime values
 
@@ -82,6 +82,8 @@ pnpm run deploy:d1
   lives in `tests/auth.test.ts` and the tenant scope tests in `tests/tenantScope.test.ts`.
 
 ## Admin Portal deployment
+
+The public Admin SaaS hostname `be-admin.urbancowboy.com` must be included in the Cloudflare Access application with the same AUD configured in the Admin and booking Workers.
 
 The Admin Portal deploys as a separate Worker through the guarded root wrapper, using its Vinext source configuration at `admin-app/cloudflare.config.ts` (not a Wrangler template):
 

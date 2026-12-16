@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Single deployment entry point. Dispatch only to the reviewed target handlers.
 import { spawnSync } from "node:child_process";
+import { constants } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
@@ -58,21 +59,39 @@ function runTarget(key) {
     stdio: "inherit",
   });
   if (result.error) console.error("Deploy: Could not start " + key + " deployment: " + result.error.message);
-  return result.status ?? 1;
+  const signal = result.signal;
+  const status = signal ? 128 + (constants.signals[signal] ?? 0) : result.status ?? 1;
+  if (signal) console.error(`Deploy: ${key} terminated by ${signal} (exit ${status})`);
+  return { status, signal };
 }
 
-if (name !== "all") process.exit(runTarget(name));
+if (name !== "all") process.exit(runTarget(name).status);
 
 const completed = [];
+const failed = [];
+const skipped = [];
+let cancelled = false;
 const mode = values["dry-run"] ? "check" : "deployment";
-for (const [index, key] of selected.entries()) {
+for (const key of selected) {
+  if (cancelled || (!values["dry-run"] && key === "admin" && failed.some((failure) => failure.key === "prod"))) {
+    const reason = cancelled ? "deployment cancelled" : "production booking dependency failed";
+    skipped.push(`${key} (${reason})`);
+    console.error(`Deploy: skipping ${key}: ${reason}`);
+    continue;
+  }
   console.error(`Deploy: starting ${key} ${mode}`);
-  const status = runTarget(key);
+  const { status, signal } = runTarget(key);
   if (status !== 0) {
-    console.error(`Deploy: ${key} failed (exit ${status}); completed: ${completed.join(", ") || "none"}; skipped: ${selected.slice(index + 1).join(", ") || "none"}`);
-    process.exit(status);
+    failed.push({ key, status });
+    if (signal) cancelled = true;
+    console.error(`Deploy: ${key} failed (exit ${status}); ${cancelled ? "stopping remaining targets" : "continuing independent targets"}`);
+    continue;
   }
   completed.push(key);
   console.error(`Deploy: ${key} completed`);
+}
+if (failed.length > 0) {
+  console.error(`Deploy: ${mode}s finished; completed: ${completed.join(", ") || "none"}; failed: ${failed.map(({ key, status }) => `${key} (exit ${status})`).join(", ")}; skipped: ${skipped.join(", ") || "none"}`);
+  process.exit(failed[0].status);
 }
 console.error(`Deploy: all ${mode}s completed: ${completed.join(", ")}`);

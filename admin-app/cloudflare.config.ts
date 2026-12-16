@@ -1,4 +1,4 @@
-import { bindings, defineConfig, defineWorker } from "cf/config";
+import { bindings, defineConfig, defineWorker, triggers } from "cf/config";
 
 const ADMIN_ACCESS_AUD = "4bf8d1515fc028e57532548fc1687b5750d68f534a7d0cee0c1542cdf99a3255";
 
@@ -11,6 +11,8 @@ export default defineConfig({
   worker: defineWorker({
     name: "be-admin-urbancowboy",
     domains: ["be-admin.urbancowboy.revrebel.io"],
+    // Custom hostname is served by Cloudflare for SaaS on the revrebel.io provider zone.
+    triggers: [triggers.fetch({ pattern: "be-admin.urbancowboy.com/*", zone: "revrebel.io" })],
     entrypoint: "vinext/server/fetch-handler",
     compatibilityDate: "2026-11-23",
     compatibilityFlags: ["nodejs_compat", "global_fetch_strictly_public"],
