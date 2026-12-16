@@ -369,7 +369,18 @@ test("Wrangler deploy and dry-run explicitly select the validated environment", 
     // Stub both commands: exercise the real deploy handler without network or writes to Cloudflare.
     writeFileSync(join(root, "bin", "pnpm"), "#!/bin/sh\nexit 0\n", { mode: 0o700 });
     writeFileSync(join(root, "node_modules", ".bin", "wrangler"),
-      "#!/usr/bin/env node\nconsole.log(JSON.stringify(process.argv.slice(2)));\n", { mode: 0o700 });
+      `#!/usr/bin/env node
+const assert = require("node:assert/strict");
+const { readFileSync } = require("node:fs");
+const args = process.argv.slice(2);
+const secretsIndex = args.indexOf("--secrets-file");
+if (secretsIndex !== -1) {
+  assert.deepEqual(JSON.parse(readFileSync(args[secretsIndex + 1], "utf8")), {
+    WEBFLOW_CMS_API_TOKEN: "private-webflow-token", ADMIN_TOKEN: "private-admin-token",
+  });
+}
+console.log(JSON.stringify(args));
+`, { mode: 0o700 });
 
     for (const staging of [false, true]) {
       for (const dryRun of [false, true]) {
