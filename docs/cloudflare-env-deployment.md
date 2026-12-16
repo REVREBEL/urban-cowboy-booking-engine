@@ -16,7 +16,7 @@ pnpm run deploy         # builds, uploads permitted secrets and deploys
 1. Reads `.env` using Node's dotenv-compatible parser, including quoted values. It **does not select `.dev.vars`**. A different file can be selected explicitly with `node scripts/deploy-worker.mjs --env-file /absolute/path/to/.env`.
 2. Substitutes the `__ENV_...` placeholders declared under `[vars]` in `wrangler.toml`. Required Worker identifiers must exist; optional missing values are omitted. Inserts `CLOUDFLARE_ACCOUNT_ID` as a **top-level** `account_id`.
 3. Writes `.wrangler.generated.toml` (gitignored and file mode 0600) next to `wrangler.toml`, keeping relative paths such as `./dist` and `./migrations` intact.
-4. Builds the frontend, then runs the project-local Wrangler with `--config .wrangler.generated.toml`.
+4. Builds the frontend, then runs the project-local Wrangler with `--env= --config .wrangler.generated.toml` to explicitly select the top-level production environment.
 5. Loads **only** `WEBFLOW_CMS_API_TOKEN` (when present) and `ADMIN_TOKEN` from the same `.env` into a temporary 0600 `--secrets-file`. That file is deleted when the command exits. It never sends `CLOUDFLARE_API_TOKEN` or other project-wide secrets to Worker bindings.
 
 Cloudflare authentication is provided via `CLOUDFLARE_API_TOKEN` (from the process environment when defined, otherwise from `.env`), and `CLOUDFLARE_ACCOUNT_ID`. Neither is a runtime binding. `CLOUDFLARE_ZONE_ID` is not required as an application runtime binding; configure routes/domains separately when appropriate.
