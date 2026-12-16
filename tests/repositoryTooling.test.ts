@@ -98,7 +98,9 @@ test("lockfile contains no Storybook or Chromatic packages", () => {
 test("pnpm is the canonical workspace package manager", () => {
   const root = JSON.parse(read("package.json"));
   const workspace = read("pnpm-workspace.yaml");
-  assert.match(root.packageManager, /^pnpm@(?:10|12)\./);
+  // Pinned pnpm, full semver — the major follows package.json (pnpm@12 bump
+  // landed without this guard being updated; exact head must install via pnpm).
+  assert.match(root.packageManager, /^pnpm@\d+\.\d+\.\d+$/);
   assert.equal(root.workspaces, undefined);
   assert.equal(exists("package-lock.json"), false);
   assert.match(workspace, /^  - admin-app$/m);

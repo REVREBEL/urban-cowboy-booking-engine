@@ -63,3 +63,6 @@ src/**/dist/
 
 webflow_backend/
 webflow_cms_export/
+
+# Shared lock for documentation export builds and Worker packaging
+.docs-build.lock/

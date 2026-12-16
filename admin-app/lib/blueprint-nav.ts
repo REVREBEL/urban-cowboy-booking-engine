@@ -31,7 +31,7 @@ export interface BlueprintPage {
   readonly description: string;
   readonly isDelivered: boolean;
   readonly deliveredRouteId?: DashboardRouteId;
-  readonly deliveredBlueprintRouteId?: "locations" | "buildings";
+  readonly deliveredBlueprintRouteId?: "locations" | "buildings" | "users-access";
   readonly filterCategories?: readonly string[];
   readonly featureFlag?: string;
   readonly integrationIssue?: string;
@@ -449,12 +449,13 @@ export const BLUEPRINT_PAGES: readonly BlueprintPage[] = [
     slug: "users-access",
     path: "/users-access",
     group: "Controls",
-    classification: "backend-only",
-    repoRoute: null,
+    classification: "editable",
+    repoRoute: "/users-access",
     issue: "COW-163",
     iconName: "Users",
     description: "Cloudflare Access session roles, team permission tiers, and invited editor accounts.",
-    isDelivered: false,
+    isDelivered: true,
+    deliveredBlueprintRouteId: "users-access",
   },
   {
     name: "Data Sync",

@@ -1,4 +1,5 @@
 import { listAuthorizedProperties, listAdminReferences } from "./property-access.ts";
+import { inviteUser, listAccessAudit, listUsers, replaceUserLocations, updateUser } from "./user-admin.ts";
 import { countryToGeoRegion, filterAvailabilityByGeoTargeting } from "./rate-geo.ts";
 import { getPropertyEditorRecord } from "./property-editor.ts";
 // Worker entrypoint (modèle Workers + Static Assets).
@@ -221,6 +222,32 @@ async function handleRequest(request: Request, env: Env, ctx: ExecutionContext):
     const url = new URL(request.url);
     if (url.pathname === "/api/admin/references" && request.method === "GET") return listAdminReferences(request, env);
     if (url.pathname === "/api/admin/property-scope" && request.method === "GET") return listAuthorizedProperties(request, env);
+    // COW-163 — Users & Access administration. Specific paths before :id.
+    if (url.pathname.match(/^\/api\/admin\/users\/audit\/?$/)) {
+      if (request.method !== "GET") return json({ error: "not_found" }, 404);
+      return listAccessAudit(request, env);
+    }
+    const userLocationsRoute = url.pathname.match(/^\/api\/admin\/users\/([^/]+)\/locations\/?$/);
+    if (userLocationsRoute) {
+      let userId: string;
+      try { userId = decodeURIComponent(userLocationsRoute[1]); }
+      catch { return json({ error: "invalid_user_id" }, 400); }
+      if (request.method !== "PUT") return json({ error: "not_found" }, 404);
+      return replaceUserLocations(request, env, userId);
+    }
+    const userItemRoute = url.pathname.match(/^\/api\/admin\/users\/([^/]+)\/?$/);
+    if (userItemRoute) {
+      let userId: string;
+      try { userId = decodeURIComponent(userItemRoute[1]); }
+      catch { return json({ error: "invalid_user_id" }, 400); }
+      if (request.method !== "PATCH") return json({ error: "not_found" }, 404);
+      return updateUser(request, env, userId);
+    }
+    if (url.pathname.match(/^\/api\/admin\/users\/?$/)) {
+      if (request.method === "GET") return listUsers(request, env);
+      if (request.method === "POST") return inviteUser(request, env);
+      return json({ error: "not_found" }, 404);
+    }
     const locationPublishBundle = url.pathname.match(/^\/api\/admin\/property-editor\/locations\/([^/]+)\/publish\/?$/);
     if (locationPublishBundle && request.method === "POST") {
       let locationId: string;

@@ -26,10 +26,10 @@ enablePrePostScripts: true
 allowBuilds:
   "@swc/core": true
   "@tailwindcss/oxide": true
-  esbuild: true
-  fsevents: true
-  sharp: true
-  tree-sitter: true
-  tree-sitter-javascript: true
-  tree-sitter-typescript: true
-  workerd: true
+  "esbuild": true
+  "fsevents": true
+  "sharp": true
+  "tree-sitter": true
+  "tree-sitter-javascript": true
+  "tree-sitter-typescript": true
+  "workerd": true
