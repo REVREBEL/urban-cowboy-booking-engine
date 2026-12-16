@@ -986,10 +986,11 @@ test("5b. POST /api/admin/data-sync/mews-references rejects incomplete upstream 
       ('sync-nash-hotel', '${TENANT_A}', 'loc-nashville', 'hotel', 'mews-hotel-nashville', '{"name":"Nashville"}', 'mews', '${recentIso}', '${recentIso}');
 
     -- Same-ID collision: a stale room_type mapping whose mews_id collides with the hotel reference ID,
-    -- plus a valid mapped room_type mapping for mews-cat-alpine.
+    -- plus a valid mapped room_type mapping for mews-cat-alpine and a mapped location mapping for Nashville.
     INSERT INTO mews_mappings (id, tenant_id, location_id, type, mews_id, mews_name, internal_id, internal_name, mapping_status) VALUES
       ('map-collision-room', '${TENANT_A}', 'loc-catskills', 'room_type', 'mews-hotel-catskills', 'Collision Room', 'rt-alpine', 'Alpine Suite', 'stale'),
-      ('map-valid-alpine', '${TENANT_A}', 'loc-catskills', 'room_type', 'mews-cat-alpine', 'Alpine Suite', 'rt-alpine', 'Alpine Suite', 'mapped');
+      ('map-valid-alpine', '${TENANT_A}', 'loc-catskills', 'room_type', 'mews-cat-alpine', 'Alpine Suite', 'rt-alpine', 'Alpine Suite', 'mapped'),
+      ('map-nash-hotel', '${TENANT_A}', 'loc-nashville', 'location', 'mews-hotel-nashville', 'Nashville', 'loc-nashville', 'Nashville', 'mapped');
   `);
 
   // Case A: Upstream returns 200 OK with empty object `{}`
@@ -1087,6 +1088,133 @@ test("5b. POST /api/admin/data-sync/mews-references rejects incomplete upstream 
     .get() as any;
   assert.equal(collisionMappingAfter.mapping_status, "stale");
   assert.equal(collisionMappingAfter.mews_name, "Collision Room");
+
+  // Case E: Portfolio-wide sync (locationId: null) across multiple properties with an unmapped configuration
+  // must reject with 502 unmapped_property_configuration and leave all properties' references and mappings untouched.
+  mockMewsResponse = {
+    status: 200,
+    body: {
+      Configurations: [
+        {
+          Id: "cfg-unmapped",
+          Enterprise: {
+            Id: "mews-hotel-unmapped",
+            Name: { "en-US": "Unknown External Property" },
+            Categories: [{ Id: "mews-cat-ext", Name: { "en-US": "External Room" } }],
+            Products: [],
+            RateGroups: [],
+          },
+        },
+      ],
+    },
+  };
+  const unmappedPortfolioRes = await triggerMewsReferenceSync(
+    makeReq("/api/admin/data-sync/mews-references", portfolioAdminJwt, {
+      method: "POST",
+      body: JSON.stringify({ locationId: null }),
+    }),
+    env,
+  );
+  assert.equal(unmappedPortfolioRes.status, 502);
+  const unmappedPortfolioBody = (await unmappedPortfolioRes.json()) as any;
+  assert.equal(unmappedPortfolioBody.error, "mews_incomplete_response");
+  assert.equal(unmappedPortfolioBody.reason, "unmapped_property_configuration");
+
+  // Verify neither Catskills nor Nashville references were retired or mappings marked stale
+  for (const syncId of ["sync-cat-hotel", "sync-cat-room", "sync-nash-hotel"]) {
+    const row = db
+      .prepare("SELECT payload_json, reconciled_at FROM mews_reference_sync WHERE id = ?")
+      .get(syncId) as any;
+    assert.notEqual(JSON.parse(row.payload_json).status, "retired");
+    assert.ok(row.reconciled_at);
+  }
+  assert.equal(
+    (db.prepare("SELECT mapping_status FROM mews_mappings WHERE id = 'map-valid-alpine'").get() as any)
+      .mapping_status,
+    "mapped",
+  );
+  assert.equal(
+    (db.prepare("SELECT mapping_status FROM mews_mappings WHERE id = 'map-nash-hotel'").get() as any)
+      .mapping_status,
+    "mapped",
+  );
+
+  // Also test mixed portfolio payload (1 mapped Catskills config + 1 unmapped config) -> still rejected without retiring anything
+  mockMewsResponse = {
+    status: 200,
+    body: {
+      Configurations: [
+        {
+          Id: "cfg-catskills",
+          Enterprise: {
+            Id: "mews-hotel-catskills",
+            Name: { "en-US": "Urban Cowboy Catskills" },
+            Categories: [{ Id: "mews-cat-alpine", Name: { "en-US": "Alpine Suite" } }],
+            Products: [],
+            RateGroups: [],
+          },
+        },
+        {
+          Id: "cfg-unmapped-2",
+          Enterprise: {
+            Id: "mews-hotel-unmapped-2",
+            Name: { "en-US": "Second Unknown Property" },
+            Categories: [],
+            Products: [],
+            RateGroups: [],
+          },
+        },
+      ],
+    },
+  };
+  const mixedPortfolioRes = await triggerMewsReferenceSync(
+    makeReq("/api/admin/data-sync/mews-references", portfolioAdminJwt, {
+      method: "POST",
+      body: JSON.stringify({ locationId: null }),
+    }),
+    env,
+  );
+  assert.equal(mixedPortfolioRes.status, 502);
+  const mixedPortfolioBody = (await mixedPortfolioRes.json()) as any;
+  assert.equal(mixedPortfolioBody.reason, "unmapped_property_configuration");
+
+  // And when portfolio sync includes only Catskills (valid mapped config, no unmapped configs),
+  // Nashville's untouched property references/mappings remain active because syncedLocationIds only covers Catskills.
+  mockMewsResponse = {
+    status: 200,
+    body: {
+      Configurations: [
+        {
+          Id: "cfg-catskills",
+          Enterprise: {
+            Id: "mews-hotel-catskills",
+            Name: { "en-US": "Urban Cowboy Catskills" },
+            Categories: [{ Id: "mews-cat-alpine", Name: { "en-US": "Alpine Suite" } }],
+            Products: [],
+            RateGroups: [],
+          },
+        },
+      ],
+    },
+  };
+  const catskillsOnlyPortfolioRes = await triggerMewsReferenceSync(
+    makeReq("/api/admin/data-sync/mews-references", portfolioAdminJwt, {
+      method: "POST",
+      body: JSON.stringify({ locationId: null }),
+    }),
+    env,
+  );
+  assert.equal(catskillsOnlyPortfolioRes.status, 200);
+  const nashHotelAfterPortfolio = db
+    .prepare("SELECT payload_json, reconciled_at FROM mews_reference_sync WHERE id = 'sync-nash-hotel'")
+    .get() as any;
+  assert.notEqual(JSON.parse(nashHotelAfterPortfolio.payload_json).status, "retired");
+  assert.ok(nashHotelAfterPortfolio.reconciled_at);
+  assert.equal(
+    (db.prepare("SELECT mapping_status FROM mews_mappings WHERE id = 'map-nash-hotel'").get() as any)
+      .mapping_status,
+    "mapped",
+  );
 });
 
 test("6. Candidate v10/v12 mews_reference_sync schema compatibility", async () => {

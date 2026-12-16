@@ -1697,16 +1697,31 @@ function validateAndExtractMewsReferences(
     };
   }
 
-  const matchedConfigs: Array<{ cfg: Record<string, any>; locationId: string | null }> = [];
+  const matchedConfigs: Array<{ cfg: Record<string, any>; locationId: string }> = [];
+  const unmappedConfigIds: string[] = [];
   for (const rawCfg of data.Configurations) {
     if (!rawCfg || typeof rawCfg !== "object" || Array.isArray(rawCfg)) continue;
     const locId = resolveConfigLocationId(rawCfg, env, lookups, requestedLocationId);
     if (requestedLocationId) {
       if (locId !== requestedLocationId) continue;
       matchedConfigs.push({ cfg: rawCfg, locationId: requestedLocationId });
-    } else {
+    } else if (locId && lookups.locationsById.has(locId)) {
       matchedConfigs.push({ cfg: rawCfg, locationId: locId });
+    } else {
+      const rawId =
+        (typeof rawCfg.Id === "string" && rawCfg.Id.trim()) ||
+        (typeof rawCfg.Enterprise?.Id === "string" && rawCfg.Enterprise.Id.trim()) ||
+        "unmapped_configuration";
+      unmappedConfigIds.push(rawId);
     }
+  }
+
+  if (!requestedLocationId && unmappedConfigIds.length > 0) {
+    return {
+      ok: false,
+      reason: "unmapped_property_configuration",
+      missingCollections: unmappedConfigIds,
+    };
   }
 
   if (matchedConfigs.length === 0) {
@@ -2239,18 +2254,21 @@ async function triggerMewsReferenceSyncImpl(
   let staleMappingsCount = 0;
 
   const seenKeys = new Set<string>();
-  const seenMewsIdsByType = new Map<string, Set<string>>();
+  const seenMewsIdsByLocAndType = new Map<string, Set<string>>();
 
   for (const ref of extracted) {
     const key = `${ref.referenceType}:${ref.referenceId}`;
     seenKeys.add(key);
 
-    const typeSet = seenMewsIdsByType.get(ref.referenceType) ?? new Set<string>();
-    typeSet.add(ref.referenceId);
-    seenMewsIdsByType.set(ref.referenceType, typeSet);
-
     const existing = existingByKey.get(key);
     const resolvedLocationId = ref.locationId ?? existing?.location_id ?? effectiveLocationId;
+
+    if (resolvedLocationId) {
+      const locTypeKey = `${resolvedLocationId}:${ref.referenceType}`;
+      const typeSet = seenMewsIdsByLocAndType.get(locTypeKey) ?? new Set<string>();
+      typeSet.add(ref.referenceId);
+      seenMewsIdsByLocAndType.set(locTypeKey, typeSet);
+    }
 
     const binding = resolveCanonicalBindingForReference(
       ref.referenceType,
@@ -2349,13 +2367,13 @@ async function triggerMewsReferenceSyncImpl(
       );
     }
 
-    // Reconcile matching mews_mappings rows if enabled (enforcing reference-type correspondence)
-    if (parsedInput.data.reconcileMappings && existingMappings.length > 0) {
+    // Reconcile matching mews_mappings rows if enabled (enforcing reference-type and resolved location correspondence)
+    if (parsedInput.data.reconcileMappings && existingMappings.length > 0 && resolvedLocationId) {
       for (const m of existingMappings) {
         if (
           m.mews_id === ref.referenceId &&
           doesMappingTypeMatchReferenceType(m.type, ref.referenceType) &&
-          (!resolvedLocationId || m.location_id === resolvedLocationId) &&
+          m.location_id === resolvedLocationId &&
           (!effectiveLocationId || m.location_id === effectiveLocationId)
         ) {
           const nextName = ref.referenceName || m.mews_name;
@@ -2371,10 +2389,12 @@ async function triggerMewsReferenceSyncImpl(
     }
   }
 
+  // Only locations explicitly resolved from validated upstream configurations are in scope.
+  // An empty resolved-scope set never implies portfolio-wide coverage.
   const isLocationInSyncedScope = (locId: string | null | undefined): boolean => {
-    if (effectiveLocationId) return locId === effectiveLocationId;
-    if (!locId) return true;
-    return syncedLocationIds.size === 0 || syncedLocationIds.has(locId);
+    if (!locId) return false;
+    if (effectiveLocationId) return locId === effectiveLocationId && syncedLocationIds.has(locId);
+    return syncedLocationIds.has(locId);
   };
 
   // Mark previously synced rows in the synced scope & types that were absent from upstream as retired/stale
@@ -2418,9 +2438,10 @@ async function triggerMewsReferenceSyncImpl(
       if (!isLocationInSyncedScope(m.location_id)) continue;
       const correspondingRefType = MAPPING_TYPE_TO_REF_TYPE[m.type];
       if (!correspondingRefType || !selectedTypesSet.has(correspondingRefType)) continue;
-      const seenForType = seenMewsIdsByType.get(correspondingRefType);
+      const seenForType = seenMewsIdsByLocAndType.get(`${m.location_id}:${correspondingRefType}`);
       const alsoSeenInProduct =
-        m.type === "rate" && seenMewsIdsByType.get("product")?.has(m.mews_id);
+        m.type === "rate" &&
+        seenMewsIdsByLocAndType.get(`${m.location_id}:product`)?.has(m.mews_id);
       if (!seenForType?.has(m.mews_id) && !alsoSeenInProduct) {
         staleMappingsCount++;
         if (m.mapping_status !== "stale") {
