@@ -66,6 +66,22 @@ export interface Env {
   // COW-150 per-route flags for the locations and buildings D1 adapters.
   CONTENT_SOURCE_LOCATIONS?: string;
   CONTENT_SOURCE_BUILDINGS?: string;
+  // COW-164 Messaging and Booking Recovery secret bindings.
+  // Provision via `wrangler secret put RECOVERY_ENCRYPTION_SECRET` and
+  // `wrangler secret put RECOVERY_HMAC_SECRET` (>= 32 high-entropy characters,
+  // independent values). Optional `RECOVERY_ENCRYPTION_KEYS_JSON` and
+  // `RECOVERY_HMAC_KEYS_JSON` map key versions (e.g. `{"v1":"...","v2":"..."}`)
+  // for zero-downtime key rotation alongside `RECOVERY_ENCRYPTION_KEY_VERSION`
+  // and `RECOVERY_HMAC_KEY_VERSION`.
+  RECOVERY_ENCRYPTION_SECRET?: string;
+  RECOVERY_ENCRYPTION_KEY_VERSION?: string;
+  RECOVERY_ENCRYPTION_KEYS_JSON?: string;
+  RECOVERY_HMAC_SECRET?: string;
+  RECOVERY_HMAC_KEY_VERSION?: string;
+  RECOVERY_HMAC_KEYS_JSON?: string;
+  // Optional outbound email dispatch webhook/provider endpoint and bearer token.
+  RECOVERY_EMAIL_PROVIDER_URL?: string;
+  RECOVERY_EMAIL_PROVIDER_TOKEN?: string;
 }
 
 // POST best-effort d'un JSON vers une URL de webhook. No-op si l'URL est absente/invalide.

@@ -115,6 +115,11 @@
       "id": 23,
       "file": "0023_cow163_users_access_guards.sql",
       "sha256": "b5a75685ffb80314e253c8bab1de05f2b2a449ea949eb4be8d21db38d9778956"
+    },
+    {
+      "id": 24,
+      "file": "0024_cow164_messaging_and_booking_recovery.sql",
+      "sha256": "d8da4b9d100c8a469a157e011e90389ee3e3bdc691fcf2c79575464000b497e8"
     }
   ]
 }

@@ -11,6 +11,7 @@ The goal is to preserve not only what the application does, but why particular i
 - [Admin blueprint and migration audit](../admin-blueprint/README.md) — COW-141 M0 baseline: v2.9 registry, 30-page control matrix, deployed schema reference and exact migration inventory.
 - [Admin Portal auth, sessions and RBAC](./admin-portal-auth-rbac.md) — COW-91 W1.3 Access verifier reuse, capability matrix, protected layout and CSRF.
 - [Users & Access administration](./users-access-administration.md) — COW-163 scoped directory, role tiers, `user_locations`, enforcement overlay and audit evidence.
+- [Messaging and Booking Recovery](./messaging-and-booking-recovery.md) — COW-164 encrypted guest contacts, purpose-specific consent, simulated delivery leases, Mews live revalidation authority, legacy fencing, and gated rollback procedure.
 - [Admin Portal route and workflow port](./admin-portal-route-port.md) — COW-92 W1.4 route parity, panel reuse, capability gates and legacy defect fix.
 - [W1.5 Sync Gate 1 readiness](./admin-portal-gate1-readiness.md) — COW-93 evidence, route/API/auth contract, and open cross-workstream decisions.
 - [W1.6 parity closeout](./admin-portal-parity-closeout.md) — COW-94 incremental D1-backed sections, role fix, direct admin routes and remaining gaps.
