@@ -126,9 +126,9 @@ test("all 30 blueprint slugs declare exact capabilities without fallback", () =>
 
 test("delivered routes map to active panels with scoped category filters", () => {
   const deliveredPages = BLUEPRINT_PAGES.filter((p) => p.isDelivered);
-  assert.equal(deliveredPages.length, 19);
+  assert.equal(deliveredPages.length, 21);
 
-  // Exact route-to-panel mapping dictionary for all 19 delivered pages
+  // Exact route-to-panel mapping dictionary for all 21 delivered pages
   const EXPECTED_DELIVERED_MAPPINGS: Record<
     string,
     { name: string; deliveredRouteId: string; repoRoute: string; expectedCapability: string }
@@ -245,6 +245,18 @@ test("delivered routes map to active panels with scoped category filters", () =>
       name: "Users & Access",
       deliveredRouteId: "users-access",
       repoRoute: "/users-access",
+      expectedCapability: "settings",
+    },
+    "data-sync": {
+      name: "Data Sync",
+      deliveredRouteId: "data-sync",
+      repoRoute: "/data-sync",
+      expectedCapability: "settings",
+    },
+    "audit-log": {
+      name: "Audit Log",
+      deliveredRouteId: "audit-log",
+      repoRoute: "/audit-log",
       expectedCapability: "settings",
     },
   };

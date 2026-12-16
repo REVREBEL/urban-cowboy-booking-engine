@@ -1,0 +1,1160 @@
+// COW-166: Audit Log and Data Sync comprehensive test suite.
+// Covers metadata redaction, read-only enforcement, tenant/property scoping,
+// historical referents, stale/failure visibility, transactional authority
+// boundaries, idempotent Mews reference sync, candidate schema compatibility,
+// and UI panel rendering.
+import assert from "node:assert/strict";
+import { generateKeyPairSync, sign } from "node:crypto";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import test from "node:test";
+import {
+  redactAuditMetadata,
+  sanitizeMewsReferencePayload,
+} from "../src/types/audit-sync-contracts.ts";
+import {
+  getDataSyncStatus,
+  listAuditLogs,
+  triggerMewsReferenceSync,
+} from "../worker/audit-sync.ts";
+
+const TEAM = "cow166-test.cloudflareaccess.com";
+const AUD = "cow166-aud";
+const TENANT_A = "urban-cowboy";
+const TENANT_B = "other-tenant";
+
+const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+const jwk = publicKey.export({ format: "jwk" }) as { n: string; e: string };
+const jwks = {
+  keys: [{ kid: "cow166-kid", kty: "RSA", alg: "RS256", use: "sig", n: jwk.n, e: jwk.e }],
+};
+
+let mockMewsResponse: { status: number; body: unknown } = {
+  status: 200,
+  body: {},
+};
+
+const originalFetch = globalThis.fetch;
+globalThis.fetch = (async (input: unknown, init?: RequestInit) => {
+  const url = String(input instanceof Request ? input.url : input);
+  if (url === `https://${TEAM}/cdn-cgi/access/certs`) {
+    return new Response(JSON.stringify(jwks), {
+      status: 200,
+      headers: { "content-type": "application/json" },
+    });
+  }
+  if (url.includes("/api/distributor/v1/configuration/get")) {
+    return new Response(JSON.stringify(mockMewsResponse.body), {
+      status: mockMewsResponse.status,
+      headers: { "content-type": "application/json" },
+    });
+  }
+  if (typeof originalFetch === "function") {
+    return originalFetch(input as any, init);
+  }
+  return new Response("not found", { status: 404 });
+}) as typeof fetch;
+
+test.after(() => {
+  globalThis.fetch = originalFetch;
+});
+
+const b64u = (value: string | Uint8Array) => Buffer.from(value).toString("base64url");
+
+function signJwt(
+  email: string,
+  sub: string,
+  groups: string[] = [],
+  extraClaims: Record<string, unknown> = {},
+): string {
+  const header = { alg: "RS256", typ: "JWT", kid: "cow166-kid" };
+  const now = Math.floor(Date.now() / 1000);
+  const payload = {
+    sub,
+    email,
+    groups,
+    iss: `https://${TEAM}`,
+    aud: AUD,
+    exp: now + 600,
+    nbf: now - 60,
+    ...extraClaims,
+  };
+  const signingInput = `${b64u(JSON.stringify(header))}.${b64u(JSON.stringify(payload))}`;
+  return `${signingInput}.${b64u(sign("RSA-SHA256", Buffer.from(signingInput), privateKey))}`;
+}
+
+const portfolioAdminJwt = signJwt("portfolio-admin@urbancowboy.com", "sub-portfolio-admin", [
+  "admins",
+]);
+const catskillsAdminJwt = signJwt(
+  "catskills-admin@urbancowboy.com",
+  "sub-catskills-admin",
+  ["admins"],
+  { properties: ["loc-catskills"] },
+);
+const catskillsEditorJwt = signJwt(
+  "catskills-editor@urbancowboy.com",
+  "sub-catskills-editor",
+  ["admins"],
+  { properties: ["loc-catskills"] },
+);
+const viewerJwt = signJwt("viewer@urbancowboy.com", "sub-viewer", []);
+
+function makeD1Adapter(db: DatabaseSync): any {
+  const prepare = (sql: string) => {
+    let bound: unknown[] = [];
+    const runStatement = () => {
+      const stmt = db.prepare(sql);
+      if (/\?\d+/.test(sql)) {
+        const paramMap: Record<number, unknown> = {};
+        bound.forEach((val, idx) => {
+          paramMap[idx + 1] = val === undefined ? null : val;
+        });
+        return stmt.run(paramMap);
+      }
+      return stmt.run(...(bound as any[]));
+    };
+    const allStatement = () => {
+      const stmt = db.prepare(sql);
+      if (/\?\d+/.test(sql)) {
+        const paramMap: Record<number, unknown> = {};
+        bound.forEach((val, idx) => {
+          paramMap[idx + 1] = val === undefined ? null : val;
+        });
+        return stmt.all(paramMap);
+      }
+      return stmt.all(...(bound as any[]));
+    };
+    return {
+      bind(...args: unknown[]) {
+        bound = args;
+        return this;
+      },
+      async first<T = Record<string, unknown>>(col?: string): Promise<T | null> {
+        const rows = allStatement() as Record<string, unknown>[];
+        const first = rows[0] ?? null;
+        if (!first) return null;
+        if (col) return (first[col] as T) ?? null;
+        return first as T;
+      },
+      async all<T = Record<string, unknown>>() {
+        const results = allStatement() as T[];
+        return { results, success: true };
+      },
+      async run() {
+        const info = runStatement();
+        return { success: true, meta: { changes: Number(info.changes ?? 0) } };
+      },
+      _execSync() {
+        return runStatement();
+      },
+    };
+  };
+
+  return {
+    prepare,
+    async batch(statements: Array<{ _execSync: () => unknown }>) {
+      db.exec("BEGIN IMMEDIATE");
+      try {
+        const out = statements.map((s) => s._execSync());
+        db.exec("COMMIT");
+        return out;
+      } catch (err) {
+        db.exec("ROLLBACK");
+        throw err;
+      }
+    },
+  };
+}
+
+function createFixture() {
+  const db = new DatabaseSync(":memory:");
+  db.exec("PRAGMA foreign_keys = ON;");
+
+  const migrationFiles = [
+    "0001_baseline.sql",
+    "0002_rate_card_theme_fields.sql",
+    "0003_rate_geo_targets.sql",
+    "0004_policy_and_mews_collections.sql",
+    "0005_boolean_constraints.sql",
+    "0023_cow163_users_access_guards.sql",
+  ];
+  for (const file of migrationFiles) {
+    db.exec(readFileSync(new URL(`../migrations/${file}`, import.meta.url), "utf8"));
+  }
+
+  db.exec(`
+    INSERT INTO tenants (id, slug, name) VALUES
+      ('${TENANT_A}', 'urban-cowboy', 'Urban Cowboy'),
+      ('${TENANT_B}', 'other-tenant', 'Other Tenant');
+
+    INSERT INTO locations (id, tenant_id, slug, name, time_zone, mews_hotel_id) VALUES
+      ('loc-catskills', '${TENANT_A}', 'catskills', 'Urban Cowboy Catskills', 'America/New_York', 'mews-hotel-catskills'),
+      ('loc-nashville', '${TENANT_A}', 'nashville', 'Urban Cowboy Nashville', 'America/Chicago', 'mews-hotel-nashville'),
+      ('loc-foreign', '${TENANT_B}', 'foreign', 'Foreign Property', 'UTC', 'mews-hotel-foreign');
+
+    INSERT INTO buildings (id, tenant_id, location_id, name, slug, sort_order) VALUES
+      ('bldg-lodge', '${TENANT_A}', 'loc-catskills', 'Main Lodge', 'main-lodge', 1),
+      ('bldg-manor', '${TENANT_A}', 'loc-nashville', 'Victorian Manor', 'victorian-manor', 1);
+
+    INSERT INTO room_types (id, tenant_id, location_id, mews_room_category_id, name, slug, sort_order) VALUES
+      ('rt-alpine', '${TENANT_A}', 'loc-catskills', 'mews-cat-alpine', 'Alpine Suite', 'alpine-suite', 1),
+      ('rt-parlor', '${TENANT_A}', 'loc-nashville', 'mews-cat-parlor', 'Parlor King', 'parlor-king', 1);
+
+    INSERT INTO rates (id, tenant_id, location_id, name, rate_product_id, status) VALUES
+      ('rate-flex', '${TENANT_A}', 'loc-catskills', 'Flexible Rate', 'mews-rg-flex', 'published'),
+      ('rate-nash', '${TENANT_A}', 'loc-nashville', 'Music City Rate', 'mews-rg-nash', 'published');
+
+    INSERT INTO extras (id, tenant_id, name, mews_product_id, status, sort_order) VALUES
+      ('ext-firewood', '${TENANT_A}', 'Firewood Bundle', 'mews-prod-firewood', 'published', 1);
+
+    INSERT INTO location_extras (tenant_id, location_id, extra_id) VALUES
+      ('${TENANT_A}', 'loc-catskills', 'ext-firewood');
+
+    INSERT INTO content_items (id, tenant_id, location_id, kind, slug, status) VALUES
+      ('ci-catskills-profile', '${TENANT_A}', 'loc-catskills', 'location_profile', 'catskills-profile', 'published'),
+      ('ci-nashville-profile', '${TENANT_A}', 'loc-nashville', 'location_profile', 'nashville-profile', 'published');
+
+    INSERT INTO users (id, tenant_id, auth_provider, external_subject, email, display_name, role, status, is_global) VALUES
+      ('u-portfolio', '${TENANT_A}', 'cloudflare_access', 'sub-portfolio-admin', 'portfolio-admin@urbancowboy.com', 'Portfolio Admin', 'admin', 'active', 1),
+      ('u-catskills-admin', '${TENANT_A}', 'cloudflare_access', 'sub-catskills-admin', 'catskills-admin@urbancowboy.com', 'Catskills Admin', 'admin', 'active', 0),
+      ('u-catskills-editor', '${TENANT_A}', 'cloudflare_access', 'sub-catskills-editor', 'catskills-editor@urbancowboy.com', 'Catskills Editor', 'editor', 'active', 0),
+      ('u-viewer', '${TENANT_A}', 'cloudflare_access', 'sub-viewer', 'viewer@urbancowboy.com', 'Viewer User', 'viewer', 'active', 1);
+
+    INSERT INTO user_locations (tenant_id, user_id, location_id) VALUES
+      ('${TENANT_A}', 'u-catskills-admin', 'loc-catskills'),
+      ('${TENANT_A}', 'u-catskills-editor', 'loc-catskills');
+  `);
+
+  const env: any = {
+    DB: makeD1Adapter(db),
+    CF_ACCESS_TEAM_DOMAIN: TEAM,
+    CF_ACCESS_AUD: AUD,
+    ADMIN_EMAILS:
+      "portfolio-admin@urbancowboy.com,catskills-admin@urbancowboy.com,catskills-editor@urbancowboy.com",
+    PORTFOLIO_ADMIN_EMAILS: "portfolio-admin@urbancowboy.com",
+    PROPERTY_GRANTS: JSON.stringify({
+      "catskills-admin@urbancowboy.com": ["loc-catskills"],
+      "catskills-editor@urbancowboy.com": ["loc-catskills"],
+    }),
+    TENANT_ID: TENANT_A,
+    MEWS_BASE_URL: "https://api.mews.invalid",
+    MEWS_CLIENT: "super-secret-mews-client-token",
+    MEWS_HOTEL_ID: "mews-hotel-catskills",
+    MEWS_CONFIG_ID: "cfg-catskills",
+    MEWS_ADULT_AGE_CATEGORY_ID: "mews-age-adult",
+    MEWS_CHILD_AGE_CATEGORY_ID: "mews-age-child",
+  };
+
+  return { db, env };
+}
+
+function makeReq(pathStr: string, jwt?: string, init?: RequestInit): Request {
+  const headers = new Headers(init?.headers);
+  if (jwt) headers.set("cf-access-jwt-assertion", jwt);
+  return new Request(`https://admin.urbancowboy.invalid${pathStr}`, { ...init, headers });
+}
+
+// ============================================================================
+// 1. Metadata Redaction & Payload Sanitization Unit Tests
+// ============================================================================
+
+test("1. redactAuditMetadata recursively strips secrets, tokens, crypto material, and PII while preserving safe fields", () => {
+  const sampleJwt = "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTYifQ.c2lnbmF0dXJl";
+  const raw = JSON.stringify({
+    reason: "Updated property permissions",
+    revisionId: "rev-42",
+    locationId: "loc-catskills",
+    email: "guest@example.com",
+    actor_email: "admin@urbancowboy.com",
+    actor_sub: "sub-secret-id",
+    external_subject: "sub-ext-99",
+    clientSecret: "shh-secret-value",
+    mews_client: "mews-client-token",
+    authorization: "Bearer secret-bearer-token-12345",
+    email_ciphertext: "deadbeef01020304",
+    email_nonce: "010203040506",
+    email_hmac: "abcdef1234567890",
+    guestPhone: "+1 (555) 234-5678",
+    noteWithEmbeddedJwt: `Token was ${sampleJwt} in debug`,
+    noteWithEmbeddedEmail: "Contacted vip.guest@example.org yesterday",
+    before: {
+      role: "viewer",
+      status: "invited",
+      locations: ["loc-catskills"],
+      apiKey: "nested-key-999",
+    },
+    after: {
+      role: "editor",
+      status: "active",
+      locations: ["loc-catskills"],
+      session_id: "sess-123",
+    },
+  });
+
+  const res = redactAuditMetadata(raw);
+  assert.equal(res.valid, true);
+  assert.equal(res.redacted, true);
+
+  // Preserved operational fields
+  assert.equal(res.metadata.reason, "Updated property permissions");
+  assert.equal(res.metadata.revisionId, "rev-42");
+  assert.equal(res.metadata.locationId, "loc-catskills");
+  assert.deepEqual((res.metadata.before as any).role, "viewer");
+  assert.deepEqual((res.metadata.before as any).locations, ["loc-catskills"]);
+  assert.deepEqual((res.metadata.after as any).role, "editor");
+  assert.deepEqual((res.metadata.after as any).status, "active");
+
+  // Redacted top-level & nested sensitive fields
+  assert.equal(res.metadata.email, "[REDACTED]");
+  assert.equal(res.metadata.actor_email, "[REDACTED]");
+  assert.equal(res.metadata.actor_sub, "[REDACTED]");
+  assert.equal(res.metadata.external_subject, "[REDACTED]");
+  assert.equal(res.metadata.clientSecret, "[REDACTED]");
+  assert.equal(res.metadata.mews_client, "[REDACTED]");
+  assert.equal(res.metadata.authorization, "[REDACTED]");
+  assert.equal(res.metadata.email_ciphertext, "[REDACTED]");
+  assert.equal(res.metadata.email_nonce, "[REDACTED]");
+  assert.equal(res.metadata.email_hmac, "[REDACTED]");
+  assert.equal(res.metadata.guestPhone, "[REDACTED]");
+  assert.equal(res.metadata.noteWithEmbeddedJwt, "[REDACTED]");
+  assert.equal(res.metadata.noteWithEmbeddedEmail, "[REDACTED]");
+  assert.equal((res.metadata.before as any).apiKey, "[REDACTED]");
+  assert.equal((res.metadata.after as any).session_id, "[REDACTED]");
+
+  // Malformed and non-object JSON fail closed
+  const malformed = redactAuditMetadata("{not-valid-json");
+  assert.equal(malformed.valid, false);
+  assert.equal(malformed.redacted, true);
+  assert.deepEqual(malformed.metadata, {});
+
+  const arrayMeta = redactAuditMetadata('["secret"]');
+  assert.equal(arrayMeta.valid, false);
+  assert.equal(arrayMeta.redacted, true);
+  assert.deepEqual(arrayMeta.metadata, {});
+});
+
+test("2. sanitizeMewsReferencePayload strips commercial prices, ARI fields, and credentials", () => {
+  const sanitized = sanitizeMewsReferencePayload({
+    name: "Firewood Bundle",
+    chargingMode: "Once",
+    alwaysIncluded: false,
+    Prices: { USD: 45 },
+    Pricing: { Discriminator: "Absolute", Value: { USD: { GrossValue: 45, NetValue: 40 } } },
+    GrossValue: 45,
+    Availability: 12,
+    Restrictions: [{ MinNights: 2 }],
+    Client: "secret-client-token",
+    AccessToken: "secret-access-token",
+  });
+
+  assert.deepEqual(sanitized, {
+    name: "Firewood Bundle",
+    chargingMode: "Once",
+    alwaysIncluded: false,
+  });
+});
+
+// ============================================================================
+// 2. Read-Only Audit Log API, Scoping, Redaction & Historical Referents
+// ============================================================================
+
+test("3. /api/admin/audit-logs enforces read-only GET, authentication, role, tenant, and property scoping", async () => {
+  const { db, env } = createFixture();
+
+  // Seed audit_logs across properties, deleted referents, and another tenant
+  db.exec(`
+    INSERT INTO audit_logs (id, tenant_id, actor, action, target_type, target_id, metadata_json, created_at) VALUES
+      ('aud-cat-1', '${TENANT_A}', 'catskills-admin@urbancowboy.com', 'draft_saved', 'content_item', 'ci-catskills-profile',
+       '{"revisionId":"rev-1","clientSecret":"top-secret-123","guest_email":"guest@pii.example"}', '2026-12-15T10:00:00Z'),
+      ('aud-cat-deleted', '${TENANT_A}', 'catskills-admin@urbancowboy.com', 'room_deleted', 'room_type', 'rt-deleted-historical',
+       '{"locationId":"loc-catskills","reason":"seasonal retirement"}', '2026-12-15T11:00:00Z'),
+      ('aud-nash-1', '${TENANT_A}', 'portfolio-admin@urbancowboy.com', 'content_published', 'content_item', 'ci-nashville-profile',
+       '{"revisionId":"rev-2"}', '2026-12-15T12:00:00Z'),
+      ('aud-global-1', '${TENANT_A}', 'portfolio-admin@urbancowboy.com', 'engine_option_updated', 'app_setting', 'booking.member_rates',
+       '{"value":true}', '2026-12-15T13:00:00Z'),
+      ('aud-foreign-1', '${TENANT_B}', 'foreign@other.com', 'draft_saved', 'location', 'loc-foreign',
+       '{"note":"other tenant"}', '2026-12-15T14:00:00Z');
+  `);
+
+  // 1) Non-GET methods are rejected with 405 audit_log_read_only
+  for (const method of ["POST", "PUT", "PATCH", "DELETE"]) {
+    const res = await listAuditLogs(
+      makeReq("/api/admin/audit-logs", portfolioAdminJwt, { method }),
+      env,
+    );
+    assert.equal(res.status, 405);
+    assert.equal(res.headers.get("Allow"), "GET");
+    const body = (await res.json()) as { error: string };
+    assert.equal(body.error, "audit_log_read_only");
+  }
+
+  // Verify worker/index.ts wires the routes
+  const workerIndexSource = readFileSync(new URL("../worker/index.ts", import.meta.url), "utf8");
+  assert.ok(workerIndexSource.includes("listAuditLogs"));
+  assert.ok(workerIndexSource.includes("triggerMewsReferenceSync"));
+  assert.ok(workerIndexSource.includes("getDataSyncStatus"));
+
+  // 2) Unauthenticated -> 401; Viewer -> 403; Cross-tenant ?tenant= -> 403
+  assert.equal((await listAuditLogs(makeReq("/api/admin/audit-logs"), env)).status, 401);
+  assert.equal(
+    (await listAuditLogs(makeReq("/api/admin/audit-logs", viewerJwt), env)).status,
+    403,
+  );
+  assert.equal(
+    (
+      await listAuditLogs(
+        makeReq(`/api/admin/audit-logs?tenant=${TENANT_B}`, portfolioAdminJwt),
+        env,
+      )
+    ).status,
+    403,
+  );
+
+  // 3) Portfolio admin sees all TENANT_A entries (4 entries, never TENANT_B), newest first
+  const portfolioRes = await listAuditLogs(
+    makeReq("/api/admin/audit-logs", portfolioAdminJwt),
+    env,
+  );
+  assert.equal(portfolioRes.status, 200);
+  const portfolioPage = (await portfolioRes.json()) as any;
+  assert.equal(portfolioPage.readOnly, true);
+  assert.equal(portfolioPage.tenantId, TENANT_A);
+  assert.deepEqual(
+    portfolioPage.items.map((i: any) => i.id),
+    ["aud-global-1", "aud-nash-1", "aud-cat-deleted", "aud-cat-1"],
+  );
+
+  // Verify redaction on aud-cat-1
+  const catEntry = portfolioPage.items.find((i: any) => i.id === "aud-cat-1");
+  assert.equal(catEntry.metadataRedacted, true);
+  assert.equal(catEntry.metadata.revisionId, "rev-1");
+  assert.equal(catEntry.metadata.clientSecret, "[REDACTED]");
+  assert.equal(catEntry.metadata.guest_email, "[REDACTED]");
+  assert.ok(catEntry.redactedKeys.includes("clientSecret"));
+  assert.ok(catEntry.redactedKeys.includes("guest_email"));
+  assert.equal(catEntry.locationId, "loc-catskills");
+  assert.equal(catEntry.targetExists, true);
+
+  // Verify historical referent preservation on aud-cat-deleted
+  const deletedEntry = portfolioPage.items.find((i: any) => i.id === "aud-cat-deleted");
+  assert.equal(deletedEntry.targetId, "rt-deleted-historical");
+  assert.equal(deletedEntry.targetExists, false);
+  assert.equal(deletedEntry.locationId, "loc-catskills");
+
+  // 4) Property-scoped admin (loc-catskills) sees ONLY loc-catskills logs
+  const propAdminRes = await listAuditLogs(
+    makeReq("/api/admin/audit-logs", catskillsAdminJwt),
+    env,
+  );
+  assert.equal(propAdminRes.status, 200);
+  const propAdminPage = (await propAdminRes.json()) as any;
+  assert.equal(propAdminPage.scope, "locations");
+  assert.deepEqual(
+    propAdminPage.items.map((i: any) => i.id),
+    ["aud-cat-deleted", "aud-cat-1"],
+  );
+
+  // Property-scoped admin requesting out-of-scope location or portfolio "all" -> 403
+  assert.equal(
+    (
+      await listAuditLogs(
+        makeReq("/api/admin/audit-logs?location=loc-nashville", catskillsAdminJwt),
+        env,
+      )
+    ).status,
+    403,
+  );
+  assert.equal(
+    (
+      await listAuditLogs(
+        makeReq("/api/admin/audit-logs?location=all", catskillsAdminJwt),
+        env,
+      )
+    ).status,
+    403,
+  );
+
+  // 5) Cursor pagination and filtering
+  const page1Res = await listAuditLogs(
+    makeReq("/api/admin/audit-logs?limit=2", portfolioAdminJwt),
+    env,
+  );
+  const page1 = (await page1Res.json()) as any;
+  assert.equal(page1.items.length, 2);
+  assert.ok(page1.nextCursor);
+
+  const page2Res = await listAuditLogs(
+    makeReq(
+      `/api/admin/audit-logs?limit=2&cursor=${encodeURIComponent(page1.nextCursor)}`,
+      portfolioAdminJwt,
+    ),
+    env,
+  );
+  const page2 = (await page2Res.json()) as any;
+  assert.deepEqual(
+    page2.items.map((i: any) => i.id),
+    ["aud-cat-deleted", "aud-cat-1"],
+  );
+  assert.equal(page2.nextCursor, null);
+});
+
+// ============================================================================
+// 3. Data Sync Status, Stale/Failure Visibility & Idempotent Reference Sync
+// ============================================================================
+
+test("4. /api/admin/data-sync surfaces stale references, stale mappings, unsynced canonical drift, and failure visibility", async () => {
+  const { db, env } = createFixture();
+
+  const fortyEightHoursAgo = new Date(Date.now() - 48 * 3_600_000).toISOString();
+  const fiveMinutesAgo = new Date(Date.now() - 5 * 60_000).toISOString();
+
+  db.exec(`
+    INSERT INTO mews_reference_sync (id, tenant_id, location_id, reference_type, reference_id, payload_json, source_system, synced_at, reconciled_at) VALUES
+      ('sync-cat-hotel', '${TENANT_A}', 'loc-catskills', 'hotel', 'mews-hotel-catskills', '{"name":"Urban Cowboy Catskills"}', 'mews', '${fiveMinutesAgo}', '${fiveMinutesAgo}'),
+      ('sync-cat-alpine-stale', '${TENANT_A}', 'loc-catskills', 'room_category', 'mews-cat-alpine', '{"name":"Alpine Suite"}', 'mews', '${fortyEightHoursAgo}', '${fortyEightHoursAgo}'),
+      ('sync-cat-orphan-prod', '${TENANT_A}', 'loc-catskills', 'product', 'mews-prod-unlinked', '{"name":"Unlinked Add-On"}', 'mews', '${fiveMinutesAgo}', NULL),
+      ('sync-nash-hotel', '${TENANT_A}', 'loc-nashville', 'hotel', 'mews-hotel-nashville', '{"name":"Urban Cowboy Nashville"}', 'mews', '${fiveMinutesAgo}', '${fiveMinutesAgo}');
+
+    INSERT INTO mews_mappings (id, tenant_id, location_id, type, mews_id, mews_name, internal_id, internal_name, mapping_status, last_synced_at) VALUES
+      ('map-alpine', '${TENANT_A}', 'loc-catskills', 'room_type', 'mews-cat-alpine', 'Alpine Suite', 'rt-alpine', 'Alpine Suite', 'stale', '${fortyEightHoursAgo}');
+
+    INSERT INTO audit_logs (id, tenant_id, actor, action, target_type, target_id, metadata_json, created_at) VALUES
+      ('aud-sync-fail', '${TENANT_A}', 'catskills-admin@urbancowboy.com', 'mews_reference_sync_failed', 'mews_reference_sync', 'loc-catskills',
+       '{"locationId":"loc-catskills","errorCode":"mews_upstream_failed","upstreamStatus":502}', '${fiveMinutesAgo}');
+  `);
+
+  // Catskills property admin queries data-sync status
+  const res = await getDataSyncStatus(
+    makeReq("/api/admin/data-sync?staleAfterHours=24", catskillsAdminJwt),
+    env,
+  );
+  assert.equal(res.status, 200);
+  const body = (await res.json()) as any;
+
+  assert.equal(body.transactionalAuthority, "mews");
+  assert.equal(body.scope, "locations");
+  assert.equal(body.caller.canTriggerSync, true);
+
+  // Only Catskills references returned (nashville excluded)
+  assert.equal(body.items.length, 3);
+  assert.ok(body.items.every((i: any) => i.locationId === "loc-catskills"));
+
+  // Check health states
+  const hotelRef = body.items.find((i: any) => i.referenceId === "mews-hotel-catskills");
+  assert.equal(hotelRef.healthState, "healthy");
+  assert.equal(hotelRef.isStale, false);
+
+  const alpineRef = body.items.find((i: any) => i.referenceId === "mews-cat-alpine");
+  assert.equal(alpineRef.healthState, "stale");
+  assert.equal(alpineRef.isStale, true);
+  assert.ok(alpineRef.staleReasons.includes("sync_age_exceeded"));
+  assert.ok(alpineRef.staleReasons.includes("mapping_marked_stale"));
+
+  const orphanProd = body.items.find((i: any) => i.referenceId === "mews-prod-unlinked");
+  assert.equal(orphanProd.healthState, "unreconciled");
+  assert.ok(orphanProd.staleReasons.includes("unreconciled_reference"));
+
+  // Check unsynced canonical drift (rate-flex and ext-firewood have no mews_reference_sync row yet)
+  const driftIds = body.unsyncedCanonical.map((u: any) => u.entityId);
+  assert.ok(driftIds.includes("rate-flex"));
+  assert.ok(driftIds.includes("ext-firewood"));
+  assert.ok(!driftIds.includes("rate-nash"), "Out-of-scope Nashville rate must not appear");
+
+  // Check failure visibility in summary and recentSyncEvents
+  assert.equal(body.summary.lastFailureCode, "mews_upstream_failed");
+  assert.equal(body.summary.staleMappingsCount, 1);
+  assert.equal(body.recentSyncEvents.length, 1);
+  assert.equal(body.recentSyncEvents[0].action, "mews_reference_sync_failed");
+});
+
+test("5. POST /api/admin/data-sync/mews-references enforces role/scope, rejects transactional ARI types, records failures, and executes idempotently", async () => {
+  const { db, env } = createFixture();
+
+  // Seed one pre-existing sync row with a custom id to verify id/created_at preservation
+  db.exec(`
+    INSERT INTO mews_reference_sync (id, tenant_id, location_id, reference_type, reference_id, payload_json, source_system, synced_at, reconciled_at, created_at)
+    VALUES ('custom-hotel-sync-id', '${TENANT_A}', 'loc-catskills', 'hotel', 'mews-hotel-catskills', '{"name":"Old Name"}', 'mews', '2026-11-01T00:00:00Z', NULL, '2026-11-01T00:00:00Z');
+
+    INSERT INTO mews_mappings (id, tenant_id, location_id, type, mews_id, mews_name, internal_id, internal_name, mapping_status) VALUES
+      ('map-alpine', '${TENANT_A}', 'loc-catskills', 'room_type', 'mews-cat-alpine', 'Old Alpine Name', 'rt-alpine', 'Alpine Suite', 'stale'),
+      ('map-removed', '${TENANT_A}', 'loc-catskills', 'room_type', 'mews-cat-removed', 'Removed Room', 'rt-alpine', 'Alpine Suite', 'mapped');
+  `);
+
+  // 1) Editor (canManageUsers = false) is rejected with 403 sync_requires_admin
+  const editorAttempt = await triggerMewsReferenceSync(
+    makeReq("/api/admin/data-sync/mews-references", catskillsEditorJwt, {
+      method: "POST",
+      body: JSON.stringify({ locationId: "loc-catskills" }),
+    }),
+    env,
+  );
+  assert.equal(editorAttempt.status, 403);
+  assert.equal(((await editorAttempt.json()) as any).error, "sync_requires_admin");
+
+  // 2) Property admin attempting portfolio sync or another property is rejected with 403
+  const propAdminPortfolioAttempt = await triggerMewsReferenceSync(
+    makeReq("/api/admin/data-sync/mews-references", catskillsAdminJwt, {
+      method: "POST",
+      body: JSON.stringify({}),
+    }),
+    env,
+  );
+  assert.equal(propAdminPortfolioAttempt.status, 403);
+
+  const propAdminOtherLocAttempt = await triggerMewsReferenceSync(
+    makeReq("/api/admin/data-sync/mews-references", catskillsAdminJwt, {
+      method: "POST",
+      body: JSON.stringify({ locationId: "loc-nashville" }),
+    }),
+    env,
+  );
+  assert.equal(propAdminOtherLocAttempt.status, 403);
+
+  // 3) Forbidden transactional / ARI types are rejected with 400 transactional_authority_violation
+  for (const forbiddenType of ["availability", "pricing", "reservation", "restriction", "ari"]) {
+    const ariAttempt = await triggerMewsReferenceSync(
+      makeReq("/api/admin/data-sync/mews-references", catskillsAdminJwt, {
+        method: "POST",
+        body: JSON.stringify({
+          locationId: "loc-catskills",
+          referenceTypes: ["room_category", forbiddenType],
+        }),
+      }),
+      env,
+    );
+    assert.equal(ariAttempt.status, 400);
+    const ariBody = (await ariAttempt.json()) as any;
+    assert.equal(ariBody.error, "transactional_authority_violation");
+    assert.deepEqual(ariBody.forbiddenTypes, [forbiddenType]);
+  }
+
+  // 4) Upstream Mews failure returns 502, records failure audit, and leaves existing sync rows intact
+  mockMewsResponse = { status: 503, body: { error: "upstream_down" } };
+  const failedSyncRes = await triggerMewsReferenceSync(
+    makeReq("/api/admin/data-sync/mews-references", catskillsAdminJwt, {
+      method: "POST",
+      body: JSON.stringify({ locationId: "loc-catskills" }),
+    }),
+    env,
+  );
+  assert.equal(failedSyncRes.status, 502);
+  const failedAuditRow = db
+    .prepare("SELECT action, metadata_json FROM audit_logs WHERE action = 'mews_reference_sync_failed'")
+    .get() as any;
+  assert.ok(failedAuditRow);
+  assert.equal(
+    (
+      db
+        .prepare("SELECT payload_json FROM mews_reference_sync WHERE id = 'custom-hotel-sync-id'")
+        .get() as any
+    ).payload_json,
+    '{"name":"Old Name"}',
+  );
+
+  // 5) Successful sync via existing Mews configuration/get distributor format
+  mockMewsResponse = {
+    status: 200,
+    body: {
+      CurrencyCode: "USD",
+      Configurations: [
+        {
+          Id: "cfg-catskills",
+          Enterprise: {
+            Id: "mews-hotel-catskills",
+            Name: { "en-US": "Urban Cowboy Catskills" },
+            DefaultCurrencyCode: "USD",
+            TimeZoneIdentifier: "America/New_York",
+            Categories: [
+              {
+                Id: "mews-cat-alpine",
+                Name: { "en-US": "Alpine Bathing Suite" },
+                SpaceType: "Room",
+                NormalBedCount: 2,
+                ExtraBedCount: 0,
+              },
+            ],
+            Products: [
+              {
+                Id: "mews-prod-firewood",
+                Name: { "en-US": "Firewood Bundle" },
+                ChargingMode: "Once",
+                PostingMode: "Once",
+                AlwaysIncluded: false,
+                Prices: { USD: 45 },
+                Pricing: {
+                  Discriminator: "Absolute",
+                  Value: { USD: { GrossValue: 45, NetValue: 40 } },
+                },
+              },
+            ],
+            RateGroups: [
+              {
+                Id: "mews-rg-flex",
+                Name: { "en-US": "Flexible Direct Rate" },
+                IsPrivate: false,
+              },
+            ],
+          },
+        },
+      ],
+    },
+  };
+
+  const run1 = await triggerMewsReferenceSync(
+    makeReq("/api/admin/data-sync/mews-references", catskillsAdminJwt, {
+      method: "POST",
+      headers: { "Idempotency-Key": "idem-sync-1" },
+      body: JSON.stringify({ locationId: "loc-catskills" }),
+    }),
+    env,
+  );
+  assert.equal(run1.status, 200);
+  const run1Body = (await run1.json()) as any;
+  assert.equal(run1Body.ok, true);
+  assert.equal(run1Body.idempotentReplay, false);
+  assert.equal(run1Body.transactionalAuthority, "mews");
+  assert.equal(run1Body.counts.totalProcessed, 6); // hotel + room_category + product + rate_group + 2 age_categories
+  assert.equal(run1Body.counts.insertedCount, 5);
+  assert.equal(run1Body.counts.updatedCount, 1); // custom-hotel-sync-id updated
+  assert.equal(run1Body.counts.staleMappingsCount, 1); // map-removed marked stale
+
+  // Verify custom-hotel-sync-id preserved its id and original created_at
+  const hotelRow = db
+    .prepare("SELECT * FROM mews_reference_sync WHERE reference_type = 'hotel' AND reference_id = 'mews-hotel-catskills'")
+    .get() as any;
+  assert.equal(hotelRow.id, "custom-hotel-sync-id");
+  assert.equal(hotelRow.created_at, "2026-11-01T00:00:00Z");
+  assert.ok(hotelRow.reconciled_at);
+
+  // Verify commercial prices were stripped from product payload_json
+  const prodRow = db
+    .prepare("SELECT payload_json FROM mews_reference_sync WHERE reference_type = 'product' AND reference_id = 'mews-prod-firewood'")
+    .get() as any;
+  const prodPayload = JSON.parse(prodRow.payload_json);
+  assert.equal(prodPayload.name, "Firewood Bundle");
+  assert.equal(prodPayload.Prices, undefined);
+  assert.equal(prodPayload.Pricing, undefined);
+
+  // Verify mews_mappings reconciliation: map-alpine -> mapped, map-removed -> stale
+  const mapAlpine = db
+    .prepare("SELECT mapping_status, mews_name FROM mews_mappings WHERE id = 'map-alpine'")
+    .get() as any;
+  assert.equal(mapAlpine.mapping_status, "mapped");
+  assert.equal(mapAlpine.mews_name, "Alpine Bathing Suite");
+
+  const mapRemoved = db
+    .prepare("SELECT mapping_status FROM mews_mappings WHERE id = 'map-removed'")
+    .get() as any;
+  assert.equal(mapRemoved.mapping_status, "stale");
+
+  // 6) Request idempotency replay with same Idempotency-Key returns same auditId and writes no new row
+  const auditCountBeforeReplay = (
+    db.prepare("SELECT COUNT(*) AS n FROM audit_logs WHERE action = 'mews_reference_synced'").get() as any
+  ).n;
+  const replayRes = await triggerMewsReferenceSync(
+    makeReq("/api/admin/data-sync/mews-references", catskillsAdminJwt, {
+      method: "POST",
+      headers: { "Idempotency-Key": "idem-sync-1" },
+      body: JSON.stringify({ locationId: "loc-catskills" }),
+    }),
+    env,
+  );
+  assert.equal(replayRes.status, 200);
+  const replayBody = (await replayRes.json()) as any;
+  assert.equal(replayBody.idempotentReplay, true);
+  assert.equal(replayBody.auditId, run1Body.auditId);
+  const auditCountAfterReplay = (
+    db.prepare("SELECT COUNT(*) AS n FROM audit_logs WHERE action = 'mews_reference_synced'").get() as any
+  ).n;
+  assert.equal(auditCountAfterReplay, auditCountBeforeReplay);
+
+  // Conflicting parameters with same Idempotency-Key -> 409 idempotency_key_conflict
+  const conflictRes = await triggerMewsReferenceSync(
+    makeReq("/api/admin/data-sync/mews-references", catskillsAdminJwt, {
+      method: "POST",
+      headers: { "Idempotency-Key": "idem-sync-1" },
+      body: JSON.stringify({ locationId: "loc-catskills", referenceTypes: ["hotel"] }),
+    }),
+    env,
+  );
+  assert.equal(conflictRes.status, 409);
+
+  // 7) State idempotency: running a fresh sync without Idempotency-Key against identical catalog
+  // creates 0 new rows and reports insertedCount=0, updatedCount=0, unchangedCount=6
+  const syncRowCountBefore = (
+    db.prepare("SELECT COUNT(*) AS n FROM mews_reference_sync").get() as any
+  ).n;
+  const run2 = await triggerMewsReferenceSync(
+    makeReq("/api/admin/data-sync/mews-references", catskillsAdminJwt, {
+      method: "POST",
+      body: JSON.stringify({ locationId: "loc-catskills" }),
+    }),
+    env,
+  );
+  assert.equal(run2.status, 200);
+  const run2Body = (await run2.json()) as any;
+  assert.equal(run2Body.counts.insertedCount, 0);
+  assert.equal(run2Body.counts.updatedCount, 0);
+  assert.equal(run2Body.counts.unchangedCount, 6);
+  const syncRowCountAfter = (
+    db.prepare("SELECT COUNT(*) AS n FROM mews_reference_sync").get() as any
+  ).n;
+  assert.equal(syncRowCountAfter, syncRowCountBefore);
+});
+
+test("6. Candidate v10/v12 mews_reference_sync schema compatibility", async () => {
+  const db = new DatabaseSync(":memory:");
+  db.exec("PRAGMA foreign_keys = ON;");
+  db.exec(`
+    CREATE TABLE tenants (id TEXT PRIMARY KEY, slug TEXT NOT NULL UNIQUE, name TEXT NOT NULL);
+    CREATE TABLE locations (
+      id TEXT PRIMARY KEY,
+      tenant_id TEXT NOT NULL,
+      slug TEXT NOT NULL,
+      name TEXT NOT NULL,
+      time_zone TEXT NOT NULL DEFAULT 'America/New_York',
+      mews_hotel_id TEXT,
+      UNIQUE (tenant_id, id)
+    );
+    CREATE TABLE audit_logs (
+      id TEXT PRIMARY KEY NOT NULL,
+      tenant_id TEXT NOT NULL,
+      actor TEXT,
+      action TEXT NOT NULL,
+      target_type TEXT,
+      target_id TEXT,
+      metadata_json TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE TABLE users (
+      id TEXT PRIMARY KEY,
+      tenant_id TEXT NOT NULL,
+      auth_provider TEXT NOT NULL DEFAULT 'cloudflare_access',
+      external_subject TEXT NOT NULL,
+      email TEXT NOT NULL,
+      display_name TEXT,
+      role TEXT NOT NULL DEFAULT 'viewer',
+      status TEXT NOT NULL DEFAULT 'active',
+      is_global INTEGER NOT NULL DEFAULT 0,
+      last_sign_in_at TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE TABLE user_locations (
+      tenant_id TEXT NOT NULL,
+      user_id TEXT NOT NULL,
+      location_id TEXT NOT NULL,
+      PRIMARY KEY (tenant_id, user_id, location_id)
+    );
+    CREATE TABLE mews_reference_sync (
+      updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+      tenant_id TEXT NOT NULL,
+      location_id TEXT NOT NULL,
+      reference_type TEXT NOT NULL CHECK(reference_type IN ('hotel','rate_group','rate','product','room_category','age_category','resource')),
+      reference_id TEXT NOT NULL CHECK(length(trim(reference_id))>0),
+      reference_name TEXT,
+      source_updated_at TEXT,
+      synced_at TEXT NOT NULL,
+      reconciled_at TEXT,
+      status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active','retired')),
+      PRIMARY KEY(tenant_id, location_id, reference_type, reference_id),
+      FOREIGN KEY(tenant_id, location_id) REFERENCES locations(tenant_id, id)
+    );
+
+    INSERT INTO tenants (id, slug, name) VALUES ('${TENANT_A}', 'urban-cowboy', 'Urban Cowboy');
+    INSERT INTO locations (id, tenant_id, slug, name, mews_hotel_id) VALUES
+      ('loc-catskills', '${TENANT_A}', 'catskills', 'Urban Cowboy Catskills', 'mews-hotel-catskills');
+  `);
+
+  const env: any = {
+    DB: makeD1Adapter(db),
+    CF_ACCESS_TEAM_DOMAIN: TEAM,
+    CF_ACCESS_AUD: AUD,
+    ADMIN_EMAILS: "portfolio-admin@urbancowboy.com",
+    PORTFOLIO_ADMIN_EMAILS: "portfolio-admin@urbancowboy.com",
+    TENANT_ID: TENANT_A,
+    MEWS_BASE_URL: "https://api.mews.invalid",
+    MEWS_CLIENT: "secret",
+    MEWS_HOTEL_ID: "mews-hotel-catskills",
+    MEWS_CONFIG_ID: "cfg-catskills",
+  };
+
+  mockMewsResponse = {
+    status: 200,
+    body: {
+      Configurations: [
+        {
+          Id: "cfg-catskills",
+          Enterprise: {
+            Id: "mews-hotel-catskills",
+            Name: { "en-US": "Urban Cowboy Catskills" },
+            Categories: [{ Id: "mews-cat-1", Name: { "en-US": "Suite 1" } }],
+          },
+        },
+      ],
+    },
+  };
+
+  const syncRes = await triggerMewsReferenceSync(
+    makeReq("/api/admin/data-sync/mews-references", portfolioAdminJwt, {
+      method: "POST",
+      body: JSON.stringify({
+        locationId: "loc-catskills",
+        referenceTypes: ["hotel", "room_category"],
+      }),
+    }),
+    env,
+  );
+  assert.equal(syncRes.status, 200);
+
+  const statusRes = await getDataSyncStatus(
+    makeReq("/api/admin/data-sync?location=loc-catskills", portfolioAdminJwt),
+    env,
+  );
+  assert.equal(statusRes.status, 200);
+  const statusBody = (await statusRes.json()) as any;
+  assert.equal(statusBody.items.length, 2);
+  assert.ok(statusBody.items.some((i: any) => i.referenceName === "Urban Cowboy Catskills"));
+});
+
+// ============================================================================
+// 4. Interactive UI Component Verification (AuditLogPanel & DataSyncPanel)
+// ============================================================================
+
+test("7. AuditLogPanel and DataSyncPanel render scoped data, redaction notices, stale alerts, and trigger sync", async () => {
+  const { JSDOM } = await import("jsdom");
+  const dom = new JSDOM("<!DOCTYPE html><html><body></body></html>", { url: "http://localhost" });
+  globalThis.window = dom.window as any;
+  globalThis.document = dom.window.document as any;
+  Object.defineProperty(globalThis, "navigator", {
+    value: dom.window.navigator,
+    configurable: true,
+    writable: true,
+  });
+  globalThis.Node = dom.window.Node as any;
+  globalThis.NodeFilter = dom.window.NodeFilter as any;
+  globalThis.Element = dom.window.Element as any;
+  globalThis.HTMLElement = dom.window.HTMLElement as any;
+  globalThis.HTMLInputElement = dom.window.HTMLInputElement as any;
+  globalThis.HTMLSelectElement = dom.window.HTMLSelectElement as any;
+  globalThis.Event = dom.window.Event as any;
+  globalThis.CustomEvent = dom.window.CustomEvent as any;
+  globalThis.MouseEvent = dom.window.MouseEvent as any;
+  globalThis.KeyboardEvent = dom.window.KeyboardEvent as any;
+  globalThis.FocusEvent = dom.window.FocusEvent as any;
+  globalThis.getComputedStyle = dom.window.getComputedStyle.bind(dom.window) as any;
+  globalThis.requestAnimationFrame = ((cb: FrameRequestCallback) =>
+    setTimeout(() => cb(Date.now()), 0) as unknown as number) as any;
+  globalThis.cancelAnimationFrame = ((id: number) => clearTimeout(id)) as any;
+  globalThis.MutationObserver = dom.window.MutationObserver as any;
+  globalThis.ResizeObserver = class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  } as any;
+
+  const esbuild = (await import("esbuild")).default;
+  const tmpDir = "./tests/.tmp_test_cow166_ui";
+  mkdirSync(tmpDir, { recursive: true });
+
+  const entryFile = `${tmpDir}/entry.ts`;
+  writeFileSync(
+    entryFile,
+    `
+    export { AuditLogPanel } from "../../admin-app/components/audit-sync/AuditLogPanel.tsx";
+    export { DataSyncPanel } from "../../admin-app/components/audit-sync/DataSyncPanel.tsx";
+    export { AdminPropertyProvider } from "../../admin-app/lib/property-context.tsx";
+    export { PORTFOLIO_PROPERTIES } from "../../admin-app/lib/blueprint-nav.ts";
+    `,
+  );
+
+  esbuild.buildSync({
+    entryPoints: [entryFile],
+    outfile: `${tmpDir}/bundle.js`,
+    bundle: true,
+    format: "esm",
+    packages: "external",
+    jsx: "automatic",
+  });
+
+  try {
+    const React = await import("react");
+    const { render, screen, fireEvent, act } = await import("@testing-library/react");
+    const { AuditLogPanel, DataSyncPanel, AdminPropertyProvider, PORTFOLIO_PROPERTIES } =
+      await import(new URL(`${tmpDir}/bundle.js`, "file://" + process.cwd() + "/").href);
+
+    let syncPostCalls = 0;
+    const mockApi: any = {
+      async get(pathStr: string) {
+        if (pathStr === "/api/admin/audit-logs") {
+          return {
+            tenantId: "urban-cowboy",
+            scope: "locations",
+            requestedLocationId: "catskills",
+            readOnly: true,
+            caller: {
+              email: "catskills-admin@urbancowboy.com",
+              directoryRole: "admin",
+              authorizedLocations: ["catskills"],
+            },
+            filters: {
+              actions: ["draft_saved", "user_role_changed"],
+              targetTypes: ["content_item", "user"],
+            },
+            items: [
+              {
+                id: "aud-ui-1",
+                tenantId: "urban-cowboy",
+                actor: "catskills-admin@urbancowboy.com",
+                action: "user_role_changed",
+                targetType: "user",
+                targetId: "u-deleted-1",
+                targetLabel: null,
+                targetExists: false,
+                locationId: "catskills",
+                locationName: "Urban Cowboy Catskills",
+                createdAt: "2026-12-15T12:00:00Z",
+                metadata: { reason: "Promoted to editor", email: "[REDACTED]" },
+                metadataRedacted: true,
+                redactedKeys: ["email"],
+                metadataValid: true,
+              },
+            ],
+            nextCursor: null,
+          };
+        }
+        if (pathStr === "/api/admin/data-sync") {
+          return {
+            tenantId: "urban-cowboy",
+            scope: "locations",
+            requestedLocationId: "catskills",
+            transactionalAuthority: "mews",
+            caller: {
+              email: "catskills-admin@urbancowboy.com",
+              canTriggerSync: true,
+              directoryRole: "admin",
+              authorizedLocations: ["catskills"],
+            },
+            summary: {
+              totalReferences: 2,
+              healthyCount: 1,
+              staleCount: 1,
+              unreconciledCount: 0,
+              failedCount: 0,
+              staleMappingsCount: 1,
+              unsyncedCanonicalCount: 1,
+              staleThresholdHours: 24,
+              lastSyncedAt: "2026-12-15T10:00:00Z",
+              lastReconciledAt: "2026-12-15T10:00:00Z",
+              lastFailureAt: "2026-12-15T09:00:00Z",
+              lastFailureCode: "mews_upstream_failed",
+            },
+            items: [
+              {
+                id: "sync-ui-1",
+                tenantId: "urban-cowboy",
+                locationId: "catskills",
+                locationName: "Urban Cowboy Catskills",
+                referenceType: "room_category",
+                referenceId: "mews-cat-alpine",
+                referenceName: "Alpine Suite",
+                sourceSystem: "mews",
+                status: "active",
+                healthState: "stale",
+                isStale: true,
+                isReconciled: true,
+                staleReasons: ["sync_age_exceeded"],
+                syncedAt: "2026-12-13T10:00:00Z",
+                reconciledAt: "2026-12-13T10:00:00Z",
+                sourceUpdatedAt: null,
+                ageHours: 48,
+                linkedEntity: { table: "room_types", id: "rt-alpine", name: "Alpine Suite" },
+                payload: { name: "Alpine Suite" },
+              },
+            ],
+            mappings: [],
+            unsyncedCanonical: [],
+            recentSyncEvents: [],
+          };
+        }
+        return {};
+      },
+      async post(pathStr: string) {
+        if (pathStr === "/api/admin/data-sync/mews-references") {
+          syncPostCalls++;
+          return {
+            ok: true,
+            syncedAt: "2026-12-15T12:30:00Z",
+            idempotentReplay: false,
+            counts: {
+              totalProcessed: 4,
+              insertedCount: 1,
+              updatedCount: 1,
+              unchangedCount: 2,
+              reconciledCount: 4,
+              retiredCount: 0,
+              staleMappingsCount: 0,
+            },
+            auditId: "aud-sync-ui",
+          };
+        }
+        return {};
+      },
+    };
+
+    // 1. Render AuditLogPanel
+    const auditRender = render(
+      React.createElement(
+        AdminPropertyProvider,
+        {
+          properties: PORTFOLIO_PROPERTIES,
+          initialPropertyId: "catskills",
+          isSwitchingDelivered: true,
+        },
+        React.createElement(AuditLogPanel, { api: mockApi }),
+      ),
+    );
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 20));
+    });
+
+    assert.ok(screen.getByText(/Read-only System Ledger/i));
+    assert.ok(screen.getAllByText("user_role_changed").length >= 1);
+    assert.ok(screen.getAllByText(/Historical referent/i).length >= 1);
+    assert.ok(screen.getByText(/Redacted: email/i));
+    auditRender.unmount();
+
+    // 2. Render DataSyncPanel and trigger sync
+    const syncRender = render(
+      React.createElement(
+        AdminPropertyProvider,
+        {
+          properties: PORTFOLIO_PROPERTIES,
+          initialPropertyId: "catskills",
+          isSwitchingDelivered: true,
+        },
+        React.createElement(DataSyncPanel, { api: mockApi, canTriggerProp: true }),
+      ),
+    );
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 20));
+    });
+
+    assert.ok(screen.getByText(/Mews Transactional Authority Preserved/i));
+    assert.ok(screen.getByText(/Stale or Failed Reference Sync Detected/i));
+    assert.ok(screen.getAllByText("Alpine Suite").length >= 1);
+
+    const syncBtn = screen.getByRole("button", { name: /Sync Mews References/i });
+    await act(async () => {
+      fireEvent.click(syncBtn);
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    assert.equal(syncPostCalls, 1);
+    assert.ok(screen.getByText(/Mews reference sync completed/i));
+    syncRender.unmount();
+  } finally {
+    rmSync(tmpDir, { recursive: true, force: true });
+  }
+});

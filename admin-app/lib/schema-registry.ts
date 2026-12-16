@@ -4336,7 +4336,7 @@ const PAGE_TABLES: Readonly<Record<string,string>> = {
   media:"media_assets", "media-library":"media_assets", "icon-library":"icons",
   "bed-types":"ref_bed_types", "room-classes":"ref_room_classes", "review-sources":"ref_review_sources",
   recovery:"cart_abandonments", "guest-recovery":"cart_abandonments", "booking-recovery":"cart_abandonments", messaging:"recovery_campaigns",
-  "audit-log":"audit_logs", "add-ons":"extras", upgrades:"upgrades", analytics:"analytics_daily", policies:"content_items",
+  "audit-log":"audit_logs", "data-sync":"mews_reference_sync", "add-ons":"extras", upgrades:"upgrades", analytics:"analytics_daily", policies:"content_items",
 };
 export function getSectionTable(section: string): string | undefined {
   const table = PAGE_TABLES[section];
