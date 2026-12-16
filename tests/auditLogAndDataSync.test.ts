@@ -1217,6 +1217,86 @@ test("5b. POST /api/admin/data-sync/mews-references rejects incomplete upstream 
   );
 });
 
+test("5c. Legacy Mews sync schema rejects cross-property reference identity collisions without moving existing rows", async () => {
+  const { db, env } = createFixture();
+  const syncedAt = "2026-12-16T12:00:00.000Z";
+
+  db.prepare(
+    "INSERT INTO mews_reference_sync (id, tenant_id, location_id, reference_type, reference_id, payload_json, source_system, synced_at, reconciled_at, created_at) VALUES (?, ?, ?, ?, ?, ?, 'mews', ?, ?, ?)",
+  ).run(
+    "legacy-catskills-shared",
+    TENANT_A,
+    "loc-catskills",
+    "room_category",
+    "mews-room-shared",
+    JSON.stringify({ name: "Catskills Room" }),
+    syncedAt,
+    syncedAt,
+    syncedAt,
+  );
+  db.prepare(
+    "INSERT INTO mews_mappings (id, tenant_id, location_id, type, mews_id, mews_name, internal_id, internal_name, mapping_status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+  ).run(
+    "legacy-nashville-map",
+    TENANT_A,
+    "loc-nashville",
+    "room_type",
+    "mews-room-shared",
+    "Nashville Room",
+    "rt-nashville",
+    "Nashville Room",
+    "stale",
+  );
+
+  mockMewsResponse = {
+    status: 200,
+    body: {
+      Configurations: [
+        {
+          Id: "cfg-catskills",
+          Enterprise: {
+            Id: "mews-hotel-nashville",
+            Name: { "en-US": "Urban Cowboy Nashville" },
+            Categories: [{ Id: "mews-room-shared", Name: { "en-US": "Nashville Room Updated" } }],
+          },
+        },
+      ],
+    },
+  };
+
+  const response = await triggerMewsReferenceSync(
+    makeReq("/api/admin/data-sync/mews-references", portfolioAdminJwt, {
+      method: "POST",
+      body: JSON.stringify({
+        locationId: "loc-nashville",
+        referenceTypes: ["room_category"],
+      }),
+    }),
+    env,
+  );
+
+  assert.equal(response.status, 409);
+  const body = (await response.json()) as any;
+  assert.equal(body.error, "mews_reference_location_conflict");
+  assert.equal(body.referenceType, "room_category");
+  assert.equal(body.referenceId, "mews-room-shared");
+  assert.equal(body.existingLocationId, "loc-catskills");
+  assert.equal(body.incomingLocationId, "loc-nashville");
+
+  const existing = db
+    .prepare("SELECT location_id, payload_json, reconciled_at FROM mews_reference_sync WHERE id = ?")
+    .get("legacy-catskills-shared") as any;
+  assert.equal(existing.location_id, "loc-catskills");
+  assert.deepEqual(JSON.parse(existing.payload_json), { name: "Catskills Room" });
+  assert.equal(existing.reconciled_at, syncedAt);
+
+  const mapping = db
+    .prepare("SELECT mapping_status, mews_name FROM mews_mappings WHERE id = ?")
+    .get("legacy-nashville-map") as any;
+  assert.equal(mapping.mapping_status, "stale");
+  assert.equal(mapping.mews_name, "Nashville Room");
+});
+
 test("6. Candidate v10/v12 mews_reference_sync schema compatibility", async () => {
   const db = new DatabaseSync(":memory:");
   db.exec("PRAGMA foreign_keys = ON;");

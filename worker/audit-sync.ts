@@ -2218,6 +2218,52 @@ async function triggerMewsReferenceSyncImpl(
   const extracted = validated.references;
   const syncedLocationIds = validated.syncedLocationIds;
 
+  // The legacy schema has a tenant-wide UNIQUE(tenant_id, reference_type, reference_id)
+  // constraint. It cannot safely represent the same Mews reference in two properties.
+  // Reject conflicting ownership before constructing any D1 writes; never let the legacy
+  // upsert silently move a reference from one property to another.
+  if (!schema.isCandidateSyncSchema) {
+    const existingLegacyRows = await db
+      .prepare(
+        "SELECT id, location_id, reference_type, reference_id FROM mews_reference_sync WHERE tenant_id = ?1",
+      )
+      .bind(tenantId)
+      .all<Pick<RawSyncRow, "id" | "location_id" | "reference_type" | "reference_id">>();
+
+    const existingLegacyByIdentity = new Map<string, string | null>();
+    for (const row of existingLegacyRows.results ?? []) {
+      existingLegacyByIdentity.set(
+        `${row.reference_type}:${row.reference_id}`,
+        row.location_id ?? null,
+      );
+    }
+
+    const incomingLegacyByIdentity = new Map<string, string | null>();
+    for (const ref of extracted) {
+      const locationId = ref.locationId ?? effectiveLocationId ?? null;
+      const identity = `${ref.referenceType}:${ref.referenceId}`;
+      const previousIncomingLocation = incomingLegacyByIdentity.get(identity);
+      const existingLocation = existingLegacyByIdentity.get(identity);
+      const conflictingLocation =
+        (previousIncomingLocation && locationId && previousIncomingLocation !== locationId)
+          ? previousIncomingLocation
+          : (existingLocation && locationId && existingLocation !== locationId)
+            ? existingLocation
+            : null;
+
+      if (conflictingLocation) {
+        return fail(409, "mews_reference_location_conflict", {
+          referenceType: ref.referenceType,
+          referenceId: ref.referenceId,
+          existingLocationId: conflictingLocation,
+          incomingLocationId: locationId,
+          reason: "legacy_schema_cannot_store_property_scoped_reference_identity",
+        });
+      }
+      if (locationId) incomingLegacyByIdentity.set(identity, locationId);
+    }
+  }
+
   // Load existing mews_reference_sync rows for tenant
   const selectCols = schema.isCandidateSyncSchema
     ? "tenant_id, location_id, reference_type, reference_id, reference_name, source_updated_at, synced_at, reconciled_at, status"
