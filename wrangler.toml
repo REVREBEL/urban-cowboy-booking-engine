@@ -3,8 +3,8 @@
 # Replaces: wrangler.toml, wrangler.staging.toml, wrangler.book-catskills.toml
 #
 # Deploy:
-#   npx wrangler deploy                → book-urbancowboy  (production)
-#   npx wrangler deploy --env staging  → book-staging-urbancowboy
+#   pnpm run deploy                    → book-urbancowboy  (production)
+#   pnpm run deploy:staging             → book-staging-urbancowboy
 #
 # Template only. scripts/deploy-worker.mjs renders the environment placeholder
 # into .wrangler.generated.toml before deployment. NEVER deploy this template
