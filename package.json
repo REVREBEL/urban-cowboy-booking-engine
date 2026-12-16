@@ -18,7 +18,8 @@
     "deploy:check": "node scripts/deploy.mjs --dry-run",
     "deploy:staging": "node scripts/deploy.mjs staging",
     "deploy:staging:check": "node scripts/deploy.mjs staging --dry-run",
-
+    "deploy:all": "node scripts/deploy.mjs all",
+    "deploy:all:check": "node scripts/deploy.mjs all --dry-run",
     "mews:smoke": "bash scripts/test-mews-booking-api.sh",
     "test:docs:runtime": "node --test tests/docsRuntime.test.mjs tests/docsLiveVerifierIntegration.test.mjs",
     "test:docs:dev": "node --test tests/docsDev.test.mjs",
