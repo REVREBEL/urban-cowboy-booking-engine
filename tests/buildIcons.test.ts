@@ -5,6 +5,8 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { hostname } from "node:os";
+import { acquireIconGenerationLock } from "../scripts/lib-icon-generation-lock.mjs";
 
 const script = fileURLToPath(new URL("../scripts/build-icons.mjs", import.meta.url));
 const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><path fill="#000" stroke="black" d="M0 0h24v24z"/></svg>';
@@ -87,5 +89,22 @@ test("clean works without installed SVG generator dependencies", () => {
     const result = spawnSync(process.execPath, [cleanScript, "--clean"], { cwd: root, encoding: "utf8" });
     assert.equal(result.status, 0, result.stderr);
     assert.equal(existsSync(output), false);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+
+test("icon generation lock serializes writers and recovers a dead local owner", () => {
+  const root = mkdtempSync(join(tmpdir(), "uc-icon-lock-"));
+  try {
+    const release = acquireIconGenerationLock(root);
+    assert.throws(() => acquireIconGenerationLock(root), /already running/);
+    release();
+    const lock = join(root, ".icons-generation.lock");
+    mkdirSync(lock);
+    writeFileSync(join(lock, "owner.json"), JSON.stringify({ pid: 99999999, host: hostname(), startedAt: Date.now() }));
+    const recovered = acquireIconGenerationLock(root);
+    assert.equal(existsSync(lock), true);
+    recovered();
+    assert.equal(existsSync(lock), false);
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
