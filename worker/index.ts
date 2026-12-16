@@ -164,6 +164,14 @@ import {
 } from "./rooms-admin.ts";
 import { getRoomAmenities, listAdminAmenities } from "./room-amenities.ts";
 import {
+  listAdminInstagramPosts,
+  getAdminInstagramPost,
+  saveAdminInstagramPost,
+  deleteAdminInstagramPost,
+  setAdminInstagramPostStatus,
+  listGuestInstagramPosts,
+} from "./instagram-admin.ts";
+import {
   createAdminPolicy,
   createPolicyAssignment,
   deleteAdminPolicy,
@@ -622,6 +630,35 @@ async function handleRequest(request: Request, env: Env, ctx: ExecutionContext):
       if (request.method === "GET") return listAdminEvents(request, env);
       if (request.method === "POST") return saveAdminEvent(request, env);
       return json({ error: "not_found" }, 404);
+    }
+    // COW-160 Curated property-scoped Instagram feed admin API
+    const adminInstagramPostStatus = url.pathname.match(/^\/api\/admin\/instagram-posts\/([^/]+)\/status\/?$/);
+    if (adminInstagramPostStatus && request.method === "POST") {
+      let postId: string;
+      try { postId = decodeURIComponent(adminInstagramPostStatus[1]); }
+      catch { return json({ error: "invalid_post_id" }, 400); }
+      return setAdminInstagramPostStatus(request, env, postId);
+    }
+    const adminInstagramPostItem = url.pathname.match(/^\/api\/admin\/instagram-posts\/([^/]+)\/?$/);
+    if (adminInstagramPostItem) {
+      let postId: string;
+      try { postId = decodeURIComponent(adminInstagramPostItem[1]); }
+      catch { return json({ error: "invalid_post_id" }, 400); }
+      if (request.method === "GET") return getAdminInstagramPost(request, env, postId);
+      if (request.method === "PUT" || request.method === "POST" || request.method === "PATCH") {
+        return saveAdminInstagramPost(request, env, postId);
+      }
+      if (request.method === "DELETE") return deleteAdminInstagramPost(request, env, postId);
+      return json({ error: "not_found" }, 404);
+    }
+    if (url.pathname.match(/^\/api\/admin\/instagram-posts\/?$/)) {
+      if (request.method === "GET") return listAdminInstagramPosts(request, env);
+      if (request.method === "POST") return saveAdminInstagramPost(request, env);
+      return json({ error: "not_found" }, 404);
+    }
+    if (url.pathname.match(/^\/api\/content\/instagram-posts\/?$/)) {
+      if (request.method !== "GET") return json({ error: "not_found" }, 404);
+      return listGuestInstagramPosts(request, env);
     }
     // COW-73 amenity admin reads (writes use the admin-only content editor above).
     if (url.pathname.match(/^\/api\/admin\/amenities\/?$/)) {

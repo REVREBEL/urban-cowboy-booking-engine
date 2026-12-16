@@ -31,7 +31,7 @@ export interface BlueprintPage {
   readonly description: string;
   readonly isDelivered: boolean;
   readonly deliveredRouteId?: DashboardRouteId;
-  readonly deliveredBlueprintRouteId?: "locations" | "buildings" | "users-access" | "data-sync" | "audit-log";
+  readonly deliveredBlueprintRouteId?: "locations" | "buildings" | "users-access" | "social-feed" | "data-sync" | "audit-log";
   readonly filterCategories?: readonly string[];
   readonly featureFlag?: string;
   readonly integrationIssue?: string;
@@ -332,12 +332,13 @@ export const BLUEPRINT_PAGES: readonly BlueprintPage[] = [
     slug: "social-feed",
     path: "/social-feed",
     group: "Content Studio",
-    classification: "backend-only",
-    repoRoute: null,
+    classification: "editable",
+    repoRoute: "/social-feed",
     issue: "COW-160",
     iconName: "Share2",
-    description: "Instagram story curators, verified guest tag syndication, and visual wall embeds.",
-    isDelivered: false,
+    description: "Property-scoped Instagram post curation with classification, captions, media and publication.",
+    isDelivered: true,
+    deliveredBlueprintRouteId: "social-feed",
   },
   {
     name: "Messaging",

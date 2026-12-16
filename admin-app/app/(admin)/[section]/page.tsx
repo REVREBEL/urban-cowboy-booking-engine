@@ -17,6 +17,7 @@ import { PropertyEditorialPanel } from "../../../components/property/PropertyEdi
 import { UsersAccessPanel } from "../../../components/users/UsersAccessPanel.tsx";
 import { AuditLogPanel } from "../../../components/audit-sync/AuditLogPanel.tsx";
 import { DataSyncPanel } from "../../../components/audit-sync/DataSyncPanel.tsx";
+import { InstagramFeedPanel } from "../../../components/social-feed/InstagramFeedPanel.tsx";
 
 export const dynamic = "force-dynamic";
 
@@ -171,6 +172,13 @@ export default async function SectionPage({
     }
     if (blueprintPage.slug === "data-sync") {
       return <DataSyncPanel canTriggerProp={can(session, "settings")} />;
+    }
+
+    // COW-160 delivers the curated Instagram feed editor. Slug/shortcode
+    // uniqueness, media identity, sanitization and publication are enforced at
+    // the Worker; this panel only renders controls and scoped input state.
+    if (blueprintPage.slug === "social-feed") {
+      return <InstagramFeedPanel />;
     }
 
     return <BlueprintSectionView page={blueprintPage} />;
