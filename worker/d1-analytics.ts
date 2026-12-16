@@ -155,8 +155,8 @@ export async function analyticsSummary(ctx: Ctx): Promise<Response> {
   ];
   const eventBinds: unknown[] = [
     principal.tenantId,
-    `${eventsCutoff}T00:00:00Z`,
-    toExclusiveUpperBound(to),
+    `${eventsCutoff} 00:00:00`,
+    toExclusiveUpperBound(to).replace("T", " ").replace("Z", ""),
   ];
 
   // Restore baseline location-ownership predicate for events.
@@ -266,14 +266,15 @@ export async function analyticsSummary(ctx: Ctx): Promise<Response> {
 
       // Currency-bearing metrics
       if (def.id === "adr") {
-        // adr = revenue / room_nights (both in selected currency)
-        // Sum revenue in selected currency across all days
+        // adr = revenue / room_nights (revenue in selected currency, room_nights is currency-free)
+        // Sum revenue in selected currency across all days, room_nights from currency-free bucket
         let revenueSum = 0;
         let roomNightsSum = 0;
         for (const day of Object.keys(dailyAggregatesByCurrency)) {
           const dayC = dailyAggregatesByCurrency[day][currency] || {};
+          const dayFree = dailyAggregatesByCurrency[day][""] || {};
           revenueSum += dayC["revenue"] ?? 0;
-          roomNightsSum += dayC["room_nights"] ?? 0;
+          roomNightsSum += dayFree["room_nights"] ?? 0;
         }
         const value = roomNightsSum > 0 ? revenueSum / roomNightsSum : null;
         const reason = roomNightsSum === 0 ? "no_room_nights_in_currency" : undefined;
