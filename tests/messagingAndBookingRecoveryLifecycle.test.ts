@@ -217,7 +217,51 @@ test("1. Encrypted guest contacts, deterministic HMAC lookup, and zero raw secre
     .prepare("SELECT * FROM guest_sessions WHERE id = 'sess-1'")
     .get() as any;
   assert.equal(rawSession.contact_id, contactId);
-  assert.equal(rawSession.known_email, null);
+  assert.equal(rawSession.known_email, undefined);
+
+  // Verify missing or identical secrets return 500 configuration_error
+  const badEnvMissing: any = { DB: d1, TENANT_ID: TENANT_A };
+  const missingRes = await captureGuestContactAndConsent(
+    new Request("https://admin.test/api/admin/recovery/contacts", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        sessionId: "sess-1",
+        locationId: "loc-catskills",
+        email: "jane.cowboy@example.com",
+        source: "checkout_step_1",
+      }),
+    }),
+    badEnvMissing,
+    auth(catskillsAdmin),
+  );
+  assert.equal(missingRes.status, 500);
+  const missingBody = (await missingRes.json()) as any;
+  assert.equal(missingBody.error, "configuration_error");
+
+  const badEnvIdentical: any = {
+    DB: d1,
+    TENANT_ID: TENANT_A,
+    RECOVERY_ENCRYPTION_SECRET: "same-secret-string-32-chars-long!",
+    RECOVERY_HMAC_SECRET: "same-secret-string-32-chars-long!",
+  };
+  const identicalRes = await captureGuestContactAndConsent(
+    new Request("https://admin.test/api/admin/recovery/contacts", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        sessionId: "sess-1",
+        locationId: "loc-catskills",
+        email: "jane.cowboy@example.com",
+        source: "checkout_step_1",
+      }),
+    }),
+    badEnvIdentical,
+    auth(catskillsAdmin),
+  );
+  assert.equal(identicalRes.status, 500);
+  const identicalBody = (await identicalRes.json()) as any;
+  assert.equal(identicalBody.error, "configuration_error");
 
   // Re-capturing same email with different casing resolves to same contactId via HMAC
   const recaptureRes = await captureGuestContactAndConsent(
@@ -257,7 +301,12 @@ test("1. Encrypted guest contacts, deterministic HMAC lookup, and zero raw secre
 test("2. Purpose-specific consent isolation, expiration, and withdrawal cancellation cascade", async () => {
   const db = makeDb();
   const d1 = makeD1Adapter(db);
-  const env: any = { DB: d1, TENANT_ID: TENANT_A };
+  const env: any = {
+    DB: d1,
+    TENANT_ID: TENANT_A,
+    RECOVERY_ENCRYPTION_SECRET: "test-encryption-secret-key-32-bytes!",
+    RECOVERY_HMAC_SECRET: "test-hmac-secret-key-32-bytes-long!",
+  };
 
   // Capture contact with ONLY 'marketing' consent
   const capRes = await captureGuestContactAndConsent(
@@ -460,7 +509,12 @@ test("2. Purpose-specific consent isolation, expiration, and withdrawal cancella
 test("3. Recovery campaigns CRUD, portfolio authorization, and pause/archive cancellation", async () => {
   const db = makeDb();
   const d1 = makeD1Adapter(db);
-  const env: any = { DB: d1, TENANT_ID: TENANT_A };
+  const env: any = {
+    DB: d1,
+    TENANT_ID: TENANT_A,
+    RECOVERY_ENCRYPTION_SECRET: "test-encryption-secret-key-32-bytes!",
+    RECOVERY_HMAC_SECRET: "test-hmac-secret-key-32-bytes-long!",
+  };
 
   // Property-scoped admin cannot create tenant-wide campaign -> 403
   const forbiddenCreate = await saveRecoveryCampaign(
@@ -547,7 +601,12 @@ test("3. Recovery campaigns CRUD, portfolio authorization, and pause/archive can
 test("4. Booking cart lifecycle, rooms/extras, property scoping, and concurrent CAS/scope-move protection", async () => {
   const db = makeDb();
   const d1 = makeD1Adapter(db);
-  const env: any = { DB: d1, TENANT_ID: TENANT_A };
+  const env: any = {
+    DB: d1,
+    TENANT_ID: TENANT_A,
+    RECOVERY_ENCRYPTION_SECRET: "test-encryption-secret-key-32-bytes!",
+    RECOVERY_HMAC_SECRET: "test-hmac-secret-key-32-bytes-long!",
+  };
 
   // Create cart in loc-catskills with 2 rooms and 1 extra
   const createReq = new Request("https://admin.test/api/admin/recovery/carts", {
@@ -808,7 +867,12 @@ test("4. Booking cart lifecycle, rooms/extras, property scoping, and concurrent 
 test("5. Idempotent delivery queueing, safe bounded retries, and zero real network sends", async () => {
   const db = makeDb();
   const d1 = makeD1Adapter(db);
-  const env: any = { DB: d1, TENANT_ID: TENANT_A };
+  const env: any = {
+    DB: d1,
+    TENANT_ID: TENANT_A,
+    RECOVERY_ENCRYPTION_SECRET: "test-encryption-secret-key-32-bytes!",
+    RECOVERY_HMAC_SECRET: "test-hmac-secret-key-32-bytes-long!",
+  };
 
   // Setup contact with booking_recovery consent, active campaign, and abandoned cart
   const capRes = await captureGuestContactAndConsent(
@@ -862,6 +926,75 @@ test("5. Idempotent delivery queueing, safe bounded retries, and zero real netwo
     undefined,
     auth(catskillsAdmin),
   );
+
+  // 1b. Attempt queueing delivery to an unrelated contact -> 403 contact_not_associated_with_cart
+  const capUnrelatedRes = await captureGuestContactAndConsent(
+    new Request("https://admin.test/api/admin/recovery/contacts", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        sessionId: "sess-unrelated",
+        locationId: "loc-catskills",
+        email: "unrelated@example.com",
+        consent: {
+          purpose: "booking_recovery",
+          decision: "granted",
+          noticeVersion: "v1",
+        },
+      }),
+    }),
+    env,
+    auth(catskillsAdmin),
+  );
+  const { contact: unrelatedContact } = (await capUnrelatedRes.json()) as any;
+
+  const unrelatedQueueRes = await queueRecoveryDelivery(
+    new Request("https://admin.test/api/admin/recovery/deliveries", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        contactId: unrelatedContact.id,
+        campaignId: "camp-retry",
+        cartId: "cart-retry",
+        idempotencyKey: "idem-unrelated-001",
+      }),
+    }),
+    env,
+    auth(catskillsAdmin),
+  );
+  assert.equal(unrelatedQueueRes.status, 403);
+  const unrelatedBody = (await unrelatedQueueRes.json()) as any;
+  assert.equal(unrelatedBody.error, "contact_not_associated_with_cart");
+
+  // 1c. Queue delivery scheduled in future -> dispatch returns 409 delivery_not_yet_scheduled
+  const futureQueueRes = await queueRecoveryDelivery(
+    new Request("https://admin.test/api/admin/recovery/deliveries", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        id: "del-future-1",
+        contactId: contact.id,
+        campaignId: "camp-retry",
+        cartId: "cart-retry",
+        idempotencyKey: "idem-future-001",
+        scheduledAt: "2099-01-01T00:00:00.000Z",
+      }),
+    }),
+    env,
+    auth(catskillsAdmin),
+  );
+  assert.equal(futureQueueRes.status, 201);
+  const futureDispRes = await dispatchRecoveryDelivery(
+    new Request("https://admin.test/api/admin/recovery/deliveries/del-future-1/dispatch", {
+      method: "POST",
+    }),
+    env,
+    "del-future-1",
+    auth(catskillsAdmin),
+  );
+  assert.equal(futureDispRes.status, 409);
+  const futureDispBody = (await futureDispRes.json()) as any;
+  assert.equal(futureDispBody.error, "delivery_not_yet_scheduled");
 
   // 1. Queue delivery
   const queueReq = new Request("https://admin.test/api/admin/recovery/deliveries", {
@@ -950,7 +1083,12 @@ test("5. Idempotent delivery queueing, safe bounded retries, and zero real netwo
 test("6. Hashed recovery tokens, encrypted reservation links, expiry, revocation, and Mews live revalidation", async () => {
   const db = makeDb();
   const d1 = makeD1Adapter(db);
-  const env: any = { DB: d1, TENANT_ID: TENANT_A };
+  const env: any = {
+    DB: d1,
+    TENANT_ID: TENANT_A,
+    RECOVERY_ENCRYPTION_SECRET: "test-encryption-secret-key-32-bytes!",
+    RECOVERY_HMAC_SECRET: "test-hmac-secret-key-32-bytes-long!",
+  };
 
   // Create abandoned cart with valid room + extra
   await saveBookingCart(
@@ -1053,6 +1191,36 @@ test("6. Hashed recovery tokens, encrypted reservation links, expiry, revocation
   );
   assert.equal(redeemRevoked.status, 410);
 
+  // Issue token and expire it in DB to test server-side expiration on redemption
+  const tokExpiredRes = await issueCartRecoveryToken(
+    new Request("https://admin.test/api/admin/recovery/carts/cart-reval/tokens", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ expiresAt: "2028-01-01T00:00:00.000Z" }),
+    }),
+    env,
+    "cart-reval",
+    auth(catskillsAdmin),
+  );
+  assert.equal(tokExpiredRes.status, 201);
+  const tokExpiredBody = (await tokExpiredRes.json()) as any;
+  const expiredTokenRaw = tokExpiredBody.recoveryToken;
+  db.prepare(
+    "UPDATE booking_recovery_tokens SET created_at = '2019-01-01T00:00:00.000Z', expires_at = '2020-01-01T00:00:00.000Z' WHERE id = ?",
+  ).run(tokExpiredBody.token.id);
+
+  // Redeeming expired token -> 410 token_expired
+  const redeemExpired = await redeemRecoveryToken(
+    new Request("https://admin.test/api/admin/recovery/redeem", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ token: expiredTokenRaw }),
+    }),
+    env,
+    auth(catskillsAdmin),
+  );
+  assert.equal(redeemExpired.status, 410);
+
   // Issue token 2
   const tok2Res = await issueCartRecoveryToken(
     new Request("https://admin.test/api/admin/recovery/carts/cart-reval/tokens", {
@@ -1067,20 +1235,20 @@ test("6. Hashed recovery tokens, encrypted reservation links, expiry, revocation
   const tok2Body = (await tok2Res.json()) as any;
   const activeTokenRaw = tok2Body.recoveryToken;
 
-  // Redeeming after token expiry -> 410 token_expired
-  const redeemExpired = await redeemRecoveryToken(
+  // Redeeming without Mews live validator -> 409 mews_revalidation_failed with authority: "unverified"
+  const redeemUnverified = await redeemRecoveryToken(
     new Request("https://admin.test/api/admin/recovery/redeem", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        token: activeTokenRaw,
-        now: "2029-01-01T00:00:00.000Z",
-      }),
+      body: JSON.stringify({ token: activeTokenRaw }),
     }),
     env,
     auth(catskillsAdmin),
   );
-  assert.equal(redeemExpired.status, 410);
+  assert.equal(redeemUnverified.status, 409);
+  const unverifiedBody = (await redeemUnverified.json()) as any;
+  assert.equal(unverifiedBody.revalidation.authority, "unverified");
+  assert.equal(unverifiedBody.revalidation.valid, false);
 
   // Redeeming when Mews live validator reports room sold out -> 409 mews_revalidation_failed, token remains unused!
   const redeemSoldOut = await redeemRecoveryToken(
@@ -1130,12 +1298,12 @@ test("6. Hashed recovery tokens, encrypted reservation links, expiry, revocation
   assert.equal(redeemReplay.status, 409);
 });
 
-test("7. Predecessor migration preservation & rollback safety (0023 up and down)", () => {
+test("7. Predecessor migration preservation & rollback safety (0024 up and down)", () => {
   const db = new DatabaseSync(":memory:");
   db.exec("PRAGMA foreign_keys = ON");
 
   const migrationFiles = readdirSync(new URL("../migrations/", import.meta.url))
-    .filter((f) => f.endsWith(".sql") && !f.startsWith("0023_"))
+    .filter((f) => f.endsWith(".sql") && !f.startsWith("0024_"))
     .sort();
   for (const file of migrationFiles) {
     db.exec(read(`migrations/${file}`));
@@ -1161,8 +1329,8 @@ test("7. Predecessor migration preservation & rollback safety (0023 up and down)
     VALUES ('legacy-camp-1', '${TENANT_A}', 'legacy-template', 'active');
   `);
 
-  // Apply 0023 migration
-  db.exec(read("migrations/0023_cow164_messaging_and_booking_recovery.sql"));
+  // Apply 0024 migration
+  db.exec(read("migrations/0024_cow164_messaging_and_booking_recovery.sql"));
   assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);
 
   const migratedCamp = db
@@ -1176,8 +1344,8 @@ test("7. Predecessor migration preservation & rollback safety (0023 up and down)
     .get() as any;
   assert.equal(migratedCa.session_id, "legacy-sess-1");
 
-  // Apply 0023 rollback
-  db.exec(read("scripts/d1-rollback/0023_cow164_messaging_and_booking_recovery_down.sql"));
+  // Apply 0024 rollback
+  db.exec(read("scripts/d1-rollback/0024_cow164_messaging_and_booking_recovery_down.sql"));
   assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);
 
   const rolledBackCa = db
@@ -1189,7 +1357,12 @@ test("7. Predecessor migration preservation & rollback safety (0023 up and down)
 test("8. Admin UI round-trip for BookingRecoveryAdminPanel (campaigns, Mews revalidation, and delivery dispatch)", async () => {
   const db = makeDb();
   const d1 = makeD1Adapter(db);
-  const env: any = { DB: d1, TENANT_ID: TENANT_A };
+  const env: any = {
+    DB: d1,
+    TENANT_ID: TENANT_A,
+    RECOVERY_ENCRYPTION_SECRET: "test-encryption-secret-key-32-bytes!",
+    RECOVERY_HMAC_SECRET: "test-hmac-secret-key-32-bytes-long!",
+  };
 
   // Seed a contact with booking_recovery consent and a cart
   const capRes = await captureGuestContactAndConsent(
@@ -1340,6 +1513,7 @@ test("8. Admin UI round-trip for BookingRecoveryAdminPanel (campaigns, Mews reva
           env,
           revalMatch[1],
           auth(portfolioAdmin),
+          async () => ({ available: true, quotedAmountMinor: 92000, currency: "USD" }),
         );
         return r.json();
       }
@@ -1386,6 +1560,9 @@ test("8. Admin UI round-trip for BookingRecoveryAdminPanel (campaigns, Mews reva
     // 1. Create active campaign via UI
     fireEvent.change(screen.getByLabelText("Campaign Template Key"), {
       target: { value: "recovery-catskills-v1" },
+    });
+    fireEvent.change(screen.getByLabelText("Campaign Status"), {
+      target: { value: "active" },
     });
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: /Create Campaign/i }));

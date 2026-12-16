@@ -120,18 +120,34 @@ export function sanitizeRecoveryRecord<T extends Record<string, unknown>>(
 // Cryptographic Helpers (Web Crypto API)
 // ---------------------------------------------------------------------------
 
-function getEncryptionSecret(env: Env, tenantId: string): string {
-  const raw = (env as any).RECOVERY_ENCRYPTION_SECRET;
-  return typeof raw === "string" && raw.trim().length >= 16
-    ? raw.trim()
-    : `uc-recovery-enc-default-key-${tenantId}-v1`;
+export class RecoveryConfigError extends Error {
+  constructor(message = "Recovery secrets are misconfigured or missing") {
+    super(message);
+    this.name = "RecoveryConfigError";
+  }
 }
 
-function getHmacSecret(env: Env, tenantId: string): string {
-  const raw = (env as any).RECOVERY_HMAC_SECRET;
-  return typeof raw === "string" && raw.trim().length >= 16
-    ? raw.trim()
-    : `uc-recovery-hmac-default-key-${tenantId}-v1`;
+export function getRecoverySecrets(env: Env): {
+  encryptionSecret: string;
+  hmacSecret: string;
+} {
+  const enc = (env as any)?.RECOVERY_ENCRYPTION_SECRET;
+  const hmac = (env as any)?.RECOVERY_HMAC_SECRET;
+  if (
+    typeof enc !== "string" ||
+    typeof hmac !== "string" ||
+    enc.trim().length < 16 ||
+    hmac.trim().length < 16 ||
+    enc.trim() === hmac.trim()
+  ) {
+    throw new RecoveryConfigError(
+      "RECOVERY_ENCRYPTION_SECRET and RECOVERY_HMAC_SECRET must be explicitly configured as distinct strings of at least 16 characters",
+    );
+  }
+  return {
+    encryptionSecret: enc.trim(),
+    hmacSecret: hmac.trim(),
+  };
 }
 
 async function importAesKey(secret: string): Promise<CryptoKey> {
@@ -375,12 +391,23 @@ export async function captureGuestContactAndConsent(
     return json({ error: "invalid_expiry", message: "expiresAt must be in the future" }, 400);
   }
 
-  const hmacSecret = getHmacSecret(env, principal.tenantId);
-  const encSecret = getEncryptionSecret(env, principal.tenantId);
-  const emailHmac = await computeEmailHmac(input.email, hmacSecret);
+  let secrets: { encryptionSecret: string; hmacSecret: string };
+  try {
+    secrets = getRecoverySecrets(env);
+  } catch (err) {
+    return json(
+      {
+        error: "configuration_error",
+        message: err instanceof Error ? err.message : "Recovery secrets unconfigured",
+      },
+      500,
+    );
+  }
+
+  const emailHmac = await computeEmailHmac(input.email, secrets.hmacSecret);
   const { ciphertext, nonce } = await encryptSecretPayload(
     input.email.trim().toLowerCase(),
-    encSecret,
+    secrets.encryptionSecret,
   );
 
   // Check if contact with same (tenant_id, hmac_key_version, email_hmac) already exists
@@ -480,8 +507,8 @@ export async function captureGuestContactAndConsent(
   await db
     .prepare(
       `INSERT INTO email_captures (
-         id, tenant_id, session_id, contact_id, email, source, created_at
-       ) VALUES (?1, ?2, ?3, ?4, '[encrypted]', ?5, ?6)`,
+         id, tenant_id, session_id, contact_id, source, created_at
+       ) VALUES (?1, ?2, ?3, ?4, ?5, ?6)`,
     )
     .bind(
       captureId,
@@ -1725,10 +1752,22 @@ export async function saveCartReservationLink(
     return json({ error: "invalid_expiry" }, 400);
   }
 
-  const encSecret = getEncryptionSecret(env, principal.tenantId);
+  let secrets: { encryptionSecret: string; hmacSecret: string };
+  try {
+    secrets = getRecoverySecrets(env);
+  } catch (err) {
+    return json(
+      {
+        error: "configuration_error",
+        message: err instanceof Error ? err.message : "Recovery secrets unconfigured",
+      },
+      500,
+    );
+  }
+
   const { ciphertext, nonce } = await encryptSecretPayload(
     parsed.data.reservationGroupId,
-    encSecret,
+    secrets.encryptionSecret,
   );
 
   await db
@@ -1904,7 +1943,16 @@ export async function queueRecoveryDelivery(
     );
   }
 
-  // 2. Verify campaign exists and is active
+  // 2. Verify contact exists
+  const contact = await db
+    .prepare("SELECT id FROM guest_contacts WHERE tenant_id = ?1 AND id = ?2")
+    .bind(principal.tenantId, value.contactId)
+    .first();
+  if (!contact) {
+    return json({ error: "contact_not_found" }, 404);
+  }
+
+  // 3. Verify campaign exists and is active
   const campaign = (await db
     .prepare(
       "SELECT id, purpose, status, template_key FROM recovery_campaigns WHERE tenant_id = ?1 AND id = ?2",
@@ -1925,11 +1973,11 @@ export async function queueRecoveryDelivery(
     );
   }
 
-  // 3. Verify target cart or match scope and expiry
+  // 4. Verify target cart or match scope, contact association, and expiry
   if (value.cartId) {
     const cart = (await db
       .prepare(
-        "SELECT id, location_id, status, expires_at FROM booking_carts WHERE tenant_id = ?1 AND id = ?2",
+        "SELECT id, location_id, status, expires_at, session_id FROM booking_carts WHERE tenant_id = ?1 AND id = ?2",
       )
       .bind(principal.tenantId, value.cartId)
       .first()) as {
@@ -1937,10 +1985,26 @@ export async function queueRecoveryDelivery(
       location_id: string;
       status: string;
       expires_at: string;
+      session_id: string | null;
     } | null;
     if (!cart) return json({ error: "cart_not_found" }, 404);
     if (!isPropertyAuthorized(principal, cart.location_id)) {
       return json({ error: "forbidden" }, 403);
+    }
+    if (cart.session_id) {
+      const sessionLink = await db
+        .prepare(
+          `SELECT 1 FROM guest_sessions gs
+           WHERE gs.tenant_id = ?1 AND gs.id = ?2 AND gs.contact_id = ?3
+           UNION
+           SELECT 1 FROM email_captures ec
+           WHERE ec.tenant_id = ?1 AND ec.session_id = ?2 AND ec.contact_id = ?3`,
+        )
+        .bind(principal.tenantId, cart.session_id, value.contactId)
+        .first();
+      if (!sessionLink) {
+        return json({ error: "contact_not_associated_with_cart" }, 403);
+      }
     }
     if (
       cart.status === "completed" ||
@@ -1955,17 +2019,33 @@ export async function queueRecoveryDelivery(
   } else if (value.matchId) {
     const match = (await db
       .prepare(
-        "SELECT id, location_id, expires_at FROM saved_room_matches WHERE tenant_id = ?1 AND id = ?2",
+        "SELECT id, location_id, expires_at, session_id FROM saved_room_matches WHERE tenant_id = ?1 AND id = ?2",
       )
       .bind(principal.tenantId, value.matchId)
       .first()) as {
       id: string;
       location_id: string | null;
       expires_at: string | null;
+      session_id: string | null;
     } | null;
     if (!match) return json({ error: "match_not_found" }, 404);
     if (match.location_id && !isPropertyAuthorized(principal, match.location_id)) {
       return json({ error: "forbidden" }, 403);
+    }
+    if (match.session_id) {
+      const sessionLink = await db
+        .prepare(
+          `SELECT 1 FROM guest_sessions gs
+           WHERE gs.tenant_id = ?1 AND gs.id = ?2 AND gs.contact_id = ?3
+           UNION
+           SELECT 1 FROM email_captures ec
+           WHERE ec.tenant_id = ?1 AND ec.session_id = ?2 AND ec.contact_id = ?3`,
+        )
+        .bind(principal.tenantId, match.session_id, value.contactId)
+        .first();
+      if (!sessionLink) {
+        return json({ error: "contact_not_associated_with_match" }, 403);
+      }
     }
     if (match.expires_at && isExpiredAt(match.expires_at, nowIso)) {
       return json({ error: "match_expired" }, 410);
@@ -1974,7 +2054,7 @@ export async function queueRecoveryDelivery(
     return json({ error: "forbidden" }, 403);
   }
 
-  // 4. Verify purpose-specific consent for campaign.purpose
+  // 5. Verify purpose-specific consent for campaign.purpose
   const consent = await evaluateContactConsent(
     db,
     principal.tenantId,
@@ -1996,7 +2076,9 @@ export async function queueRecoveryDelivery(
 
   const deliveryId = value.id || `ged_${crypto.randomUUID()}`;
   const scheduledAt = value.scheduledAt ?? nowIso;
-  const expiresAt = value.expiresAt ?? futureIso(7);
+  const expiresAt =
+    value.expiresAt ??
+    new Date(Date.parse(scheduledAt) + 7 * 86400 * 1000).toISOString();
   if (Date.parse(expiresAt) <= Date.parse(scheduledAt)) {
     return json({ error: "invalid_expiry" }, 400);
   }
@@ -2094,6 +2176,7 @@ export async function dispatchRecoveryDelivery(
     return json({
       delivery: sanitizeRecoveryRecord(row),
       alreadySent: true,
+      simulated: false,
     });
   }
 
@@ -2102,6 +2185,18 @@ export async function dispatchRecoveryDelivery(
   }
 
   const nowIso = new Date().toISOString();
+
+  // 1b. Scheduled time check
+  if (row.scheduled_at && Date.parse(row.scheduled_at) > Date.parse(nowIso)) {
+    return json(
+      {
+        error: "delivery_not_yet_scheduled",
+        scheduledAt: row.scheduled_at,
+        now: nowIso,
+      },
+      409,
+    );
+  }
 
   // 2. Expiry check on delivery and associated cart/match
   if (
@@ -2165,13 +2260,54 @@ export async function dispatchRecoveryDelivery(
     );
   }
 
-  // 5. Bounded retry guard
+  // 5. Bounded retry guard & atomic claim before provider invocation
   if (Number(row.attempts) >= MAX_DELIVERY_ATTEMPTS) {
     return json(
       {
         error: "max_attempts_exceeded",
         attempts: Number(row.attempts),
         maxAttempts: MAX_DELIVERY_ATTEMPTS,
+      },
+      409,
+    );
+  }
+
+  const claimToken = `claim_${crypto.randomUUID()}`;
+  const leaseExpiresAt = new Date(Date.now() + 60_000).toISOString();
+  const claimRes = (await db
+    .prepare(
+      `UPDATE guest_email_deliveries
+       SET claim_token = ?3,
+           claimed_at = ?4,
+           lease_expires_at = ?5,
+           attempts = attempts + 1,
+           updated_at = ?4
+       WHERE tenant_id = ?1
+         AND id = ?2
+         AND status IN ('queued', 'failed')
+         AND attempts < ?6
+         AND (claim_token IS NULL OR lease_expires_at < ?4)`,
+    )
+    .bind(
+      principal.tenantId,
+      deliveryId,
+      claimToken,
+      nowIso,
+      leaseExpiresAt,
+      MAX_DELIVERY_ATTEMPTS,
+    )
+    .run()) as { meta?: { changes?: number } };
+
+  if ((claimRes.meta?.changes ?? 0) === 0) {
+    const current = await db
+      .prepare("SELECT * FROM guest_email_deliveries WHERE tenant_id = ?1 AND id = ?2")
+      .bind(principal.tenantId, deliveryId)
+      .first();
+    return json(
+      {
+        error: "delivery_claim_conflict",
+        status: (current as any)?.status,
+        attempts: (current as any)?.attempts,
       },
       409,
     );
@@ -2189,13 +2325,26 @@ export async function dispatchRecoveryDelivery(
     return json({ error: "contact_not_found" }, 404);
   }
 
+  let secrets: { encryptionSecret: string; hmacSecret: string };
+  try {
+    secrets = getRecoverySecrets(env);
+  } catch (err) {
+    return json(
+      {
+        error: "configuration_error",
+        message: err instanceof Error ? err.message : "Recovery secrets unconfigured",
+      },
+      500,
+    );
+  }
+
   const recipientEmail = await decryptSecretPayload(
     contactRow.email_ciphertext,
     contactRow.email_nonce,
-    getEncryptionSecret(env, principal.tenantId),
+    secrets.encryptionSecret,
   );
 
-  let sendResult: { ok: boolean; providerMessageId?: string; error?: string };
+  let sendResult: { ok: boolean; providerMessageId?: string; error?: string; simulated?: boolean };
   try {
     sendResult = await provider({
       deliveryId,
@@ -2220,10 +2369,21 @@ export async function dispatchRecoveryDelivery(
     await db
       .prepare(
         `UPDATE guest_email_deliveries
-         SET status = 'failed', attempts = attempts + 1, updated_at = ?3
-         WHERE tenant_id = ?1 AND id = ?2 AND status IN ('queued', 'failed')`,
+         SET status = 'failed',
+             last_error_code = ?4,
+             claim_token = NULL,
+             claimed_at = NULL,
+             lease_expires_at = NULL,
+             updated_at = ?3
+         WHERE tenant_id = ?1 AND id = ?2 AND claim_token = ?5`,
       )
-      .bind(principal.tenantId, deliveryId, nowIso)
+      .bind(
+        principal.tenantId,
+        deliveryId,
+        nowIso,
+        sendResult.error ?? "provider_failure",
+        claimToken,
+      )
       .run();
     const failed = await db
       .prepare("SELECT * FROM guest_email_deliveries WHERE tenant_id = ?1 AND id = ?2")
@@ -2247,11 +2407,14 @@ export async function dispatchRecoveryDelivery(
        SET status = 'sent',
            sent_at = ?3,
            provider_message_id = ?4,
-           attempts = attempts + 1,
+           claim_token = NULL,
+           claimed_at = NULL,
+           lease_expires_at = NULL,
+           last_error_code = NULL,
            updated_at = ?3
-       WHERE tenant_id = ?1 AND id = ?2 AND status IN ('queued', 'failed')`,
+       WHERE tenant_id = ?1 AND id = ?2 AND claim_token = ?5`,
     )
-    .bind(principal.tenantId, deliveryId, nowIso, providerMessageId)
+    .bind(principal.tenantId, deliveryId, nowIso, providerMessageId, claimToken)
     .run();
 
   const updated = await db
@@ -2259,9 +2422,13 @@ export async function dispatchRecoveryDelivery(
     .bind(principal.tenantId, deliveryId)
     .first();
 
+  const isSimulated =
+    provider === defaultSimulatedProvider || Boolean((sendResult as any)?.simulated);
+
   return json({
     delivery: sanitizeRecoveryRecord(updated as any),
     alreadySent: false,
+    simulated: isSimulated,
   });
 }
 
@@ -2348,48 +2515,65 @@ export async function evaluateCartMewsRevalidation(
     }
 
     if (mewsValidator) {
-      const liveCheck = await mewsValidator({
-        position: Number(room.position),
-        mewsRoomCategoryId: room.mews_room_category_id,
-        mewsRateId: room.mews_rate_id ?? null,
-        adults: Number(room.adults),
-        children: Number(room.children),
-        checkIn: cart.check_in ?? null,
-        checkOut: cart.check_out ?? null,
-        locationId: cart.location_id,
-      });
+      try {
+        const liveCheck = await mewsValidator({
+          position: Number(room.position),
+          mewsRoomCategoryId: room.mews_room_category_id,
+          mewsRateId: room.mews_rate_id ?? null,
+          adults: Number(room.adults),
+          children: Number(room.children),
+          checkIn: cart.check_in ?? null,
+          checkOut: cart.check_out ?? null,
+          locationId: cart.location_id,
+        });
 
-      if (!liveCheck.available) {
+        if (!liveCheck.available) {
+          const item = {
+            kind: "room",
+            position: room.position,
+            mewsRoomCategoryId: room.mews_room_category_id,
+            mewsRateId: room.mews_rate_id ?? null,
+            valid: false,
+            reason: liveCheck.reason ?? "mews_inventory_unavailable",
+          };
+          roomResults.push(item);
+          unavailableItems.push(item);
+          continue;
+        }
+
+        roomResults.push({
+          kind: "room",
+          position: room.position,
+          mewsRoomCategoryId: room.mews_room_category_id,
+          mewsRateId: room.mews_rate_id ?? null,
+          valid: true,
+          quotedAmountMinor: liveCheck.quotedAmountMinor ?? null,
+          currency: liveCheck.currency ?? "USD",
+        });
+      } catch (err) {
         const item = {
           kind: "room",
           position: room.position,
           mewsRoomCategoryId: room.mews_room_category_id,
           mewsRateId: room.mews_rate_id ?? null,
           valid: false,
-          reason: liveCheck.reason ?? "mews_inventory_unavailable",
+          reason: "mews_validation_error",
+          error: err instanceof Error ? err.message : String(err),
         };
         roomResults.push(item);
         unavailableItems.push(item);
-        continue;
       }
-
-      roomResults.push({
-        kind: "room",
-        position: room.position,
-        mewsRoomCategoryId: room.mews_room_category_id,
-        mewsRateId: room.mews_rate_id ?? null,
-        valid: true,
-        quotedAmountMinor: liveCheck.quotedAmountMinor ?? null,
-        currency: liveCheck.currency ?? "USD",
-      });
     } else {
-      roomResults.push({
+      const item = {
         kind: "room",
         position: room.position,
         mewsRoomCategoryId: room.mews_room_category_id,
         mewsRateId: room.mews_rate_id ?? null,
-        valid: true,
-      });
+        valid: false,
+        reason: "mews_validator_unconfigured",
+      };
+      roomResults.push(item);
+      unavailableItems.push(item);
     }
   }
 
@@ -2459,9 +2643,11 @@ export async function evaluateCartMewsRevalidation(
     });
   }
 
+  const isMewsLive = Boolean(mewsValidator);
+
   return {
-    valid: unavailableItems.length === 0,
-    authority: "mews_live" as const,
+    valid: isMewsLive && unavailableItems.length === 0,
+    authority: isMewsLive ? ("mews_live" as const) : ("unverified" as const),
     cartId: cart.id,
     rooms: roomResults,
     extras: extraResults,
@@ -2538,7 +2724,7 @@ export async function redeemRecoveryToken(
     return json({ error: "invalid_input", details: parsed.error.issues }, 400);
   }
 
-  const nowIso = parsed.data.now ?? new Date().toISOString();
+  const nowIso = new Date().toISOString();
   const tokenHash = await hashRecoveryToken(parsed.data.token);
 
   const tokenRow = (await db
@@ -2585,6 +2771,14 @@ export async function redeemRecoveryToken(
     return json({ error: "token_expired" }, 410);
   }
 
+  if (cart.status === "completed") {
+    return json({ error: "cart_already_completed" }, 409);
+  }
+
+  if (cart.status === "recovered") {
+    return json({ error: "cart_already_recovered" }, 409);
+  }
+
   if (cart.status === "expired" || isExpiredAt(cart.expires_at, nowIso)) {
     await db
       .prepare(
@@ -2602,7 +2796,7 @@ export async function redeemRecoveryToken(
     mewsValidator,
   );
 
-  if (!revalidation.valid) {
+  if (!revalidation.valid || revalidation.authority !== "mews_live") {
     return json(
       {
         redeemed: false,
@@ -2614,7 +2808,8 @@ export async function redeemRecoveryToken(
     );
   }
 
-  // Atomically mark token used and transition cart to 'recovered'
+  // Atomically mark token used and transition cart to 'recovered' with CAS on mutation_version
+  const redemptionId = `red_${crypto.randomUUID()}`;
   const consumeStmt = db
     .prepare(
       `UPDATE booking_recovery_tokens
@@ -2627,21 +2822,21 @@ export async function redeemRecoveryToken(
     .prepare(
       `UPDATE booking_carts
        SET status = 'recovered', last_seen_at = ?3, updated_at = ?3
-       WHERE tenant_id = ?1 AND id = ?2
-         AND EXISTS (
-           SELECT 1 FROM booking_recovery_tokens t
-           WHERE t.tenant_id = ?1 AND t.id = ?4 AND t.used_at = ?3
-         )`,
+       WHERE tenant_id = ?1 AND id = ?2 AND mutation_version = ?4 AND status IN ('open', 'abandoned')`,
     )
-    .bind(principal.tenantId, cart.id, nowIso, tokenRow.id);
+    .bind(principal.tenantId, cart.id, nowIso, cart.mutation_version);
 
   const updateLegacyStmt = db
     .prepare(
       `UPDATE cart_abandonments
        SET status = 'recovered', updated_at = ?2
-       WHERE id = ?1`,
+       WHERE id = ?1
+         AND EXISTS (
+           SELECT 1 FROM guest_sessions gs
+           WHERE gs.id = cart_abandonments.session_id AND gs.tenant_id = ?3
+         )`,
     )
-    .bind(cart.id, nowIso);
+    .bind(cart.id, nowIso, principal.tenantId);
 
   const batchRes = (await db.batch([
     consumeStmt,
@@ -2649,8 +2844,8 @@ export async function redeemRecoveryToken(
     updateLegacyStmt,
   ])) as Array<{ meta?: { changes?: number } }>;
 
-  if ((batchRes[0]?.meta?.changes ?? 0) === 0) {
-    return json({ error: "token_already_used" }, 409);
+  if ((batchRes[0]?.meta?.changes ?? 0) === 0 || (batchRes[1]?.meta?.changes ?? 0) === 0) {
+    return json({ error: "token_redemption_conflict" }, 409);
   }
 
   const updatedCart = await db
@@ -2660,6 +2855,7 @@ export async function redeemRecoveryToken(
 
   return json({
     redeemed: true,
+    redemptionId,
     cart: sanitizeRecoveryRecord(updatedCart as any),
     revalidation,
   });

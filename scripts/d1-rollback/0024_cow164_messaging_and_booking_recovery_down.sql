@@ -1,4 +1,4 @@
--- Rollback for 0023_cow164_messaging_and_booking_recovery.sql (COW-164)
+-- Rollback for 0024_cow164_messaging_and_booking_recovery.sql (COW-164)
 -- Enforces explicit rollback gate (cow164_rollback_control.allow_rollback = 1)
 -- and losslessly archives all encrypted contacts, consents, carts, tokens,
 -- reservation links, and deliveries into cow164_rollback_backup_* tables so
