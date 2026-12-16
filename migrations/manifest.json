@@ -120,6 +120,11 @@
       "id": 24,
       "file": "0024_cow164_messaging_and_booking_recovery.sql",
       "sha256": "d8da4b9d100c8a469a157e011e90389ee3e3bdc691fcf2c79575464000b497e8"
+    },
+    {
+      "id": 25,
+      "file": "0025_cow160_instagram_posts.sql",
+      "sha256": "563c8d6873dff57f369d3841e8f9c38c62751a4e7a5793dc1d1267d18efe8239"
     }
   ]
 }

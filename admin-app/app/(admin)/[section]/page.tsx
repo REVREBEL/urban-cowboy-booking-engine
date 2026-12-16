@@ -15,6 +15,7 @@ import {
 import { DASHBOARD_NAV } from "../../../../src/dashboard/navigation.ts";
 import { PropertyEditorialPanel } from "../../../components/property/PropertyEditorialPanel.tsx";
 import { UsersAccessPanel } from "../../../components/users/UsersAccessPanel.tsx";
+import { InstagramFeedPanel } from "../../../components/social-feed/InstagramFeedPanel.tsx";
 
 export const dynamic = "force-dynamic";
 
@@ -162,6 +163,13 @@ export default async function SectionPage({
     // authorization boundary and this gate only hides controls.
     if (blueprintPage.slug === "users-access") {
       return <UsersAccessPanel canManage={can(session, "settings")} />;
+    }
+
+    // COW-160 delivers the curated Instagram feed editor. Slug/shortcode
+    // uniqueness, media identity, sanitization and publication are enforced at
+    // the Worker; this panel only renders controls and scoped input state.
+    if (blueprintPage.slug === "social-feed") {
+      return <InstagramFeedPanel />;
     }
 
     return <BlueprintSectionView page={blueprintPage} />;
