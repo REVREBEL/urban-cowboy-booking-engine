@@ -57,7 +57,7 @@ test("dispatcher selects exactly one guarded handler with the expected flags", (
   });
 });
 
-test("all dispatches every guarded Worker in order and reports failures after attempting all targets", () => {
+test("all dispatches guarded Workers in order, skips failed dependencies and still checks every target", () => {
   fixture("uc-deploy-all-", (root) => {
     cpSync(join(repo, "scripts/deploy.mjs"), join(root, "scripts/deploy.mjs"));
     writeFileSync(join(root, ".env.staging"), "TEST_FIXTURE=staging\n");
@@ -90,14 +90,30 @@ test("all dispatches every guarded Worker in order and reports failures after at
       const failed = run(flags);
       assert.equal(failed.status, 23);
       assert.deepEqual(calls(failed.stdout).map((call) => call.script), ["deploy-worker.mjs", "deploy-worker.mjs", "deploy-docs.mjs"]);
-      assert.match(failed.stderr, /admin failed \(exit 23\); continuing remaining targets/);
+      assert.match(failed.stderr, /admin failed \(exit 23\); continuing independent targets/);
       assert.match(failed.stderr, /completed: prod, staging, docs; failed: admin \(exit 23\)/);
     }
     writeFileSync(join(root, "scripts/deploy-worker.mjs"), "process.exit(process.argv.includes('staging') ? 0 : 17);");
     const multiple = run([]);
     assert.equal(multiple.status, 17, "the first failure is returned even when another target fails");
-    assert.match(multiple.stderr, /completed: staging, docs; failed: prod \(exit 17\), admin \(exit 23\)/);
+    assert.match(multiple.stderr, /completed: staging, docs; failed: prod \(exit 17\); skipped: admin \(production booking dependency failed\)/);
+    assert.doesNotMatch(multiple.stderr, /starting admin deployment/);
+    const multipleChecks = run(["--dry-run"]);
+    assert.equal(multipleChecks.status, 17);
+    assert.match(multipleChecks.stderr, /completed: staging, docs; failed: prod \(exit 17\), admin \(exit 23\); skipped: none/);
     assert.match(multiple.stderr, /Deploy: docs completed/);
+    writeFileSync(join(root, "scripts/deploy-worker.mjs"), "if (process.argv.includes('staging')) process.kill(process.pid, 'SIGTERM');");
+    for (const flags of [[], ["--dry-run"]]) {
+      const cancelled = run(flags);
+      assert.equal(cancelled.status, 143);
+      assert.match(cancelled.stderr, /staging terminated by SIGTERM/);
+      assert.match(cancelled.stderr, /skipped: admin \(deployment cancelled\), docs \(deployment cancelled\)/);
+      assert.doesNotMatch(cancelled.stderr, /starting (?:admin|docs)/);
+    }
+    const single = spawnSync(process.execPath, [join(root, "scripts/deploy.mjs"), "staging"], { encoding: "utf8" });
+    assert.equal(single.status, 143);
+    assert.match(single.stderr, /staging terminated by SIGTERM/);
+
   });
 });
 

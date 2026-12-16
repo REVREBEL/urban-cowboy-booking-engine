@@ -11,6 +11,7 @@ export default defineConfig({
   worker: defineWorker({
     name: "be-admin-urbancowboy",
     domains: ["be-admin.urbancowboy.revrebel.io"],
+    // Custom hostname is served by Cloudflare for SaaS on the revrebel.io provider zone.
     triggers: [triggers.fetch({ pattern: "be-admin.urbancowboy.com/*", zone: "revrebel.io" })],
     entrypoint: "vinext/server/fetch-handler",
     compatibilityDate: "2026-11-23",
