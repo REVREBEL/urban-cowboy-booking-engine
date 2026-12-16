@@ -51,7 +51,10 @@ test("catalog search is static-export compatible", () => {
   assert.match(layout, /NEXT_PUBLIC_DOCS_BASE_PATH.*search-index\.json/);
   assert.match(pkg.scripts["docs:prepare"], /prepare-docs-assets\.mjs/);
   assert.match(pkg.scripts["docs:prepare"], /build-search-index\.mjs/);
-  assert.match(pkg.scripts["docs:build"], /docs:prepare/);
+  assert.equal(pkg.scripts["docs:build"], "node scripts/fumadocs/build-docs.mjs");
+  const build = read("scripts/fumadocs/build-docs.mjs");
+  assert.match(build, /\["run", "docs:prepare"\]/);
+  assert.match(build, /withDocsBuildLock\(root, \(\) => buildDocs\(root, process.env\)\)/);
   assert.match(pkg.scripts["docs:dev"], /dev-docs\.mjs/);
   assert.match(smokeScript, /static search index/);
 });

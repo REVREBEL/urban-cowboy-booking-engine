@@ -27,8 +27,8 @@ test("admin app is a pnpm workspace with delegation scripts", () => {
   for (const script of ["dev:admin", "build:admin", "typecheck:admin"]) {
     assert.match(scripts[script], /--filter admin-app run/);
   }
-  assert.equal(scripts["deploy:admin"], "node scripts/deploy-admin.mjs");
-  assert.equal(scripts["deploy:admin:check"], "node scripts/deploy-admin.mjs --check");
+  assert.equal(scripts["deploy:admin"], "node scripts/deploy.mjs admin");
+  assert.equal(scripts["deploy:admin:check"], "node scripts/deploy.mjs admin --dry-run");
 });
 
 test("admin app dependencies are pinned, not floating on latest", () => {
