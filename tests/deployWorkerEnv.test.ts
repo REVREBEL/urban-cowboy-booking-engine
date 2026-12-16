@@ -355,3 +355,57 @@ test("renderer fails closed on noncanonical unresolved placeholder syntax", () =
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test("Wrangler deploy and dry-run explicitly select the validated environment", () => {
+  const root = mkdtempSync(join(tmpdir(), "urban-cowboy-deploy-env-"));
+  try {
+    mkdirSync(join(root, "scripts"));
+    mkdirSync(join(root, "node_modules", ".bin"), { recursive: true });
+    mkdirSync(join(root, "bin"));
+    cpSync(join(repo, "wrangler.toml"), join(root, "wrangler.toml"));
+    cpSync(join(repo, "scripts", "deploy-worker.mjs"), join(root, "scripts", "deploy-worker.mjs"));
+    writeFileSync(join(root, ".env"), baselineEnvLines.join("\n") + "\n", { mode: 0o600 });
+    writeFileSync(join(root, ".env.staging"), baselineEnvLines.join("\n") + "\n", { mode: 0o600 });
+    // Stub both commands: exercise the real deploy handler without network or writes to Cloudflare.
+    writeFileSync(join(root, "bin", "pnpm"), "#!/bin/sh\nexit 0\n", { mode: 0o700 });
+    writeFileSync(join(root, "node_modules", ".bin", "wrangler"),
+      `#!/usr/bin/env node
+const assert = require("node:assert/strict");
+const { readFileSync } = require("node:fs");
+const args = process.argv.slice(2);
+const secretsIndex = args.indexOf("--secrets-file");
+if (secretsIndex !== -1) {
+  assert.deepEqual(JSON.parse(readFileSync(args[secretsIndex + 1], "utf8")), {
+    WEBFLOW_CMS_API_TOKEN: "private-webflow-token", ADMIN_TOKEN: "private-admin-token",
+  });
+}
+console.log(JSON.stringify(args));
+`, { mode: 0o700 });
+
+    for (const staging of [false, true]) {
+      for (const dryRun of [false, true]) {
+        const result = spawnSync(process.execPath, [
+          join(root, "scripts", "deploy-worker.mjs"),
+          ...(staging ? ["--env", "staging", "--env-file", ".env.staging"] : []),
+          ...(dryRun ? ["--dry-run"] : []),
+        ], { cwd: root, encoding: "utf8", env: { PATH: join(root, "bin") + ":" + process.env.PATH } });
+        assert.equal(result.status, 0, result.stderr);
+        const invocation = result.stdout.split("\n").find((line) => line.startsWith('["deploy"'));
+        assert.ok(invocation, result.stdout);
+        const actual = JSON.parse(invocation);
+        const expected = [
+          "deploy", ...(staging ? ["--env", "staging"] : ["--env="]),
+          "--config", join(root, staging ? ".wrangler.staging.generated.toml" : ".wrangler.generated.toml"),
+        ];
+        if (dryRun) {
+          assert.deepEqual(actual, [...expected, "--dry-run"]);
+        } else {
+          assert.deepEqual(actual.slice(0, -1), [...expected, "--secrets-file"]);
+          assert.match(actual.at(-1), /worker-secrets\.json$/);
+        }
+      }
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});

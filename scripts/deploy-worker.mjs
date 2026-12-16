@@ -235,7 +235,8 @@ function run(command, commandArgs) {
 }
 
 run("pnpm", ["run", "build"]);
-const flags = ["deploy", ...(envFlag ? ["--env", envFlag] : []), "--config", renderedConfig];
+// Explicitly select the same environment that the renderer validated.
+const flags = ["deploy", ...(envFlag ? ["--env", envFlag] : ["--env="]), "--config", renderedConfig];
 if (dryRun) {
   run(wrangler, [...flags, "--dry-run"]);
   console.log("Dry-run passed. No Worker secrets uploaded and no deployment performed.");

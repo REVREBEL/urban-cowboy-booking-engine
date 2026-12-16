@@ -19,7 +19,7 @@
     {
       "id": "ae0f1aa6-7358-489e-8d35-49d2e3a8374b",
       "name": "Wrangler Deploy",
-      "command": "pnpm run build && pnpm exec wrangler deploy",
+      "command": "pnpm run deploy",
       "icon": "build"
     },
     {
