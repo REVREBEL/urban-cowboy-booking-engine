@@ -30,7 +30,11 @@ CREATE TABLE IF NOT EXISTS instagram_posts (
   FOREIGN KEY(tenant_id, location_id) REFERENCES locations(tenant_id, id),
   FOREIGN KEY(tenant_id, image_asset_id) REFERENCES media_assets(tenant_id, id),
   CHECK(published_at IS NULL OR julianday(published_at) IS NOT NULL),
-  CHECK(status<>'published' OR published_at IS NOT NULL)
+  -- Bi-directional published_at <-> status invariant:
+  -- 1. If published, must have a valid published_at timestamp
+  CHECK(status<>'published' OR published_at IS NOT NULL),
+  -- 2. If NOT published (draft/archived), published_at must be NULL
+  CHECK(status='published' OR published_at IS NULL)
 );
 
 CREATE INDEX IF NOT EXISTS ix_instagram_posts_feed
