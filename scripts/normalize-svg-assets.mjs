@@ -1,8 +1,11 @@
 import { readdir, readFile, writeFile } from "node:fs/promises";
 import { basename, extname } from "node:path";
+import { fileURLToPath } from "node:url";
+import { acquireIconGenerationLock } from "./lib-icon-generation-lock.mjs";
 
 const ROOT = new URL("../public/assets/", import.meta.url);
 const writeMode = process.argv.includes("--write");
+const releaseLock = writeMode ? acquireIconGenerationLock(fileURLToPath(new URL("..", import.meta.url))) : null;
 
 function svgIdFromFilename(fileUrl) {
   return basename(fileUrl.pathname, extname(fileUrl.pathname))
@@ -92,9 +95,9 @@ async function walk(directoryUrl) {
   return files;
 }
 
-const files = await walk(ROOT);
 let changed = 0;
-
+try {
+const files = await walk(ROOT);
 for (const fileUrl of files) {
   const original = await readFile(fileUrl, "utf8");
   const normalized = normalizeSvg(original, fileUrl);
@@ -121,3 +124,4 @@ console.log(
 if (!writeMode && changed > 0) {
   process.exitCode = 1;
 }
+} finally { releaseLock?.(); }

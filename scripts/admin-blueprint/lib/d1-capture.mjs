@@ -26,10 +26,10 @@ import {
 } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { createD1Client } from "../../lib/d1-rest.mjs";
 import { assertApprovedTarget, D1_TARGET } from "../../lib/d1-target.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
-const cli = join(root, "node_modules", ".bin", "wrangler");
 const envPath = join(root, ".env");
 const configPath = join(root, ".wrangler.generated.toml");
 
@@ -134,28 +134,10 @@ export function approvedEnv() {
  * Run one read-only multi-statement batch against the approved remote database.
  * A single batch is one API request, so every statement observes the same state.
  */
-export function captureReadOnly(sql) {
+export async function captureReadOnly(sql) {
   assertReadOnly(sql);
   const env = approvedEnv();
-  const result = spawnSync(
-    cli,
-    ["d1", "execute", D1_TARGET.dbName, "--remote", "--config", configPath, "--command", sql, "--json"],
-    {
-      cwd: root,
-      env,
-      encoding: "utf8",
-      maxBuffer: 64 * 1024 * 1024,
-      // A stalled Wrangler request must fail the capture, not hang it.
-      timeout: 120_000,
-    },
-  );
-  if (result.error) throw new Error(`D1 capture failed: ${result.error.message}`);
-  if (result.status !== 0) {
-    throw new Error(`D1 capture failed: ${(result.stderr || result.stdout || "").slice(0, 400)}`);
-  }
-  const start = result.stdout.search(JSON_START);
-  if (start === -1) throw new Error("D1 capture returned no JSON payload");
-  return JSON.parse(result.stdout.slice(start)).flatMap((block) => block.results ?? []);
+  return createD1Client(D1_TARGET, env.CLOUDFLARE_API_TOKEN).query(sql);
 }
 
 /**
@@ -210,6 +192,34 @@ export function publishReportSet(dir, family, filesOrFactory, stamp) {
   let next;
   try {
     const files = typeof filesOrFactory === "function" ? filesOrFactory() : filesOrFactory;
+    const publicationStamp = stamp || new Date().toISOString().replace(/[:.]/g, "-") + "-" + process.pid;
+    const target = join(familyDir, publicationStamp);
+    next = join(familyDir, "." + publicationStamp + "." + process.pid + ".tmp");
+    rmSync(next, { recursive: true, force: true });
+    mkdirSync(next, { recursive: true });
+    for (const [name, body] of Object.entries(files)) {
+      const file = join(next, name);
+      mkdirSync(dirname(file), { recursive: true });
+      writeFileSync(file, body);
+    }
+    renameSync(next, target);
+    linkPointer(familyDir, publicationStamp);
+    return target;
+  } finally {
+    if (next) rmSync(next, { recursive: true, force: true });
+    releaseLock(lockPath);
+  }
+}
+
+/** Async variant keeps remote capture inside the same publication lock. */
+export async function publishReportSetAsync(dir, family, filesOrFactory, stamp) {
+  const familyDir = join(dir, "reports", family);
+  const lockPath = join(familyDir, ".publish.lock");
+  mkdirSync(familyDir, { recursive: true });
+  acquireLock(lockPath);
+  let next;
+  try {
+    const files = typeof filesOrFactory === "function" ? await filesOrFactory() : filesOrFactory;
     const publicationStamp = stamp || new Date().toISOString().replace(/[:.]/g, "-") + "-" + process.pid;
     const target = join(familyDir, publicationStamp);
     next = join(familyDir, "." + publicationStamp + "." + process.pid + ".tmp");

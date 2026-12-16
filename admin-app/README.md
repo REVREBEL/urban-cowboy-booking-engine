@@ -15,14 +15,13 @@ pnpm run deploy:admin:check
 
 `dev:admin` uses the Cloudflare Vite plugin. Put local nonsecret values in `admin-app/.dev.vars` (see `.dev.vars.example`); the app fails closed when Access or API configuration is missing.
 
-## Local authentication preview with seeded D1 (COW-114)
+## Local authentication preview with migrated D1 (COW-114)
 
 Run two local servers. First prepare the booking Worker's local environment from the repository root:
 
 ```bash
 cp .dev.vars.example .dev.vars
-pnpm exec wrangler d1 migrations apply urban-cowboy-content --local
-pnpm exec wrangler d1 execute urban-cowboy-content --local --file seed.sql
+pnpm run d1:migrate:local
 pnpm run dev:worker          # booking Worker on http://localhost:8787
 ```
 
@@ -34,12 +33,12 @@ pnpm run dev:admin
 
 The root script exports `ADMIN_LOCAL_PREVIEW=1` for you, so the simulated session is active without setting anything by hand. To exercise the real Cloudflare Access path locally, run `pnpm --filter admin-app run dev` instead (the workspace script does not set the flag). The script uses POSIX shell variable syntax; on Windows, export the variable in the shell before running the workspace dev script.
 
-Open `http://localhost:5174/`. The shell renders with a deterministic simulated administrator (`local-preview@invalid.local`), every protected navigation route is visible, `/` no longer redirects to `/login`, and panels show real seeded D1 data (room types, amenities, assignments). If the local Worker is not running, API calls fail with `502 local_preview_worker_unavailable` instead of silently showing empty data.
+Open `http://localhost:5174/`. The shell renders with a deterministic simulated administrator (`local-preview@invalid.local`), every protected navigation route is visible, `/` no longer redirects to `/login`, and panels use the actual local D1 database. A freshly migrated database contains schema and migration data only; empty panels are expected until compatible local data is added through the admin workflow. The legacy seed is not compatible with this schema (see the deployment runbook). If the local Worker is not running, API calls fail with `502 local_preview_worker_unavailable` instead of silently showing empty data.
 
 The preview is gated on both sides:
 
 - **Admin app:** `ADMIN_LOCAL_PREVIEW=1` plus a local dev runtime (Vite `DEV` or `NODE_ENV=development`). Deployed builds fail closed.
-- **Booking Worker:** all three of `LOCAL_DEV_PREVIEW=1` (root `.dev.vars`; `wrangler.toml` hard-codes the literal `"0"` for deployed Workers), a loopback request host, and the plain marker header `x-local-preview: 1`. Without all three, normal Access JWT verification applies.
+- **Booking Worker:** all three of `LOCAL_DEV_PREVIEW=1` (root `.dev.vars`; `cloudflare.config.ts` hard-codes the literal `"0"` for deployed Workers), a loopback request host, and the plain marker header `x-local-preview: 1`. Without all three, normal Access JWT verification applies.
 
 The admin proxy forwards relative `/api/*` to the fixed origin `http://localhost:8787` with only the marker header — no assertion, cookie or authorization is forwarded. The simulated identity is centralized in `lib/preview-auth.ts` and `lib/session.ts`; individual screens do not bypass authorization, and the identity never becomes a signed assertion. The content-source flags in the root `.dev.vars` switch **local** reads to D1; production keeps its Webflow baseline. With preview disabled, the Access challenge path is unchanged and real role/tenant enforcement remains in force in every nonlocal environment.
 

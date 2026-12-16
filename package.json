@@ -5,14 +5,14 @@
   "type": "module",
   "description": "Urban Cowboy (Mews Booking Engine API) — Cloudflare Workers + Static Assets",
   "engines": {
-    "node": ">=22.5.0"
+    "node": ">=22.18.0"
   },
   "scripts": {
     "dev": "pnpm run build && concurrently -k -n worker,web -c magenta,cyan \"pnpm run dev:worker\" \"pnpm run dev:web\"",
-    "dev:worker": "VITE_SHOW_API_DEBUGGER=true vite build && wrangler dev --port 8787",
-    "dev:web": "vite",
+    "dev:worker": "node scripts/dev-worker.mjs",
+    "dev:web": "vite --bypass-lock",
     "build": "vite build",
-    "preview": "pnpm run build && wrangler dev --port 8787",
+    "preview": "node scripts/dev-worker.mjs",
     "deploy": "node scripts/deploy.mjs",
     "deploy:render": "node scripts/deploy.mjs --render-only",
     "deploy:check": "node scripts/deploy.mjs --dry-run",
@@ -64,7 +64,8 @@
     "d1:migrate:verify:production": "node scripts/migrate-d1.mjs --verify-production",
     "d1:migrate:verify:staging": "node scripts/migrate-d1.mjs --verify-staging",
     "test:prototype": "vitest run --config vitest.prototype.config.ts",
-    "match:audit": "node scripts/audit-match-config.ts"
+    "match:audit": "node scripts/audit-match-config.ts",
+    "d1:migrate:local": "node scripts/migrate-d1.mjs --local"
   },
   "dependencies": {
     "@fontsource/inter": "5.3.0",
@@ -118,8 +119,10 @@
   },
   "devDependencies": {
     "@babel/parser": "^8.0.0",
+    "@cloudflare/vite-plugin": "2.0.0",
     "@cloudflare/workers-types": "^5.20261009.1",
-    "@svgr/cli": "8.1.0",
+    "@svgr/core": "8.1.0",
+    "@svgr/plugin-jsx": "8.1.0",
     "@tailwindcss/postcss": "catalog:",
     "@tailwindcss/vite": "catalog:",
     "@testing-library/dom": "^10.4.1",
@@ -129,6 +132,8 @@
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
     "@vitejs/plugin-react": "catalog:",
+    "camelcase": "6.3.0",
+    "cf": "1.1.0",
     "concurrently": "^10.0.6",
     "detect-port": "^2.1.0",
     "esbuild": "^0.28.2",
@@ -140,8 +145,7 @@
     "tailwindcss-animate": "^1.0.7",
     "typescript": "catalog:",
     "vite": "catalog:",
-    "vitest": "^5.0.0",
-    "wrangler": "^4.173.1"
+    "vitest": "^5.0.0"
   },
   "packageManager": "pnpm@12.29.0"
 }

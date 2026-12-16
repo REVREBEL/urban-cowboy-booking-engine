@@ -37,21 +37,13 @@ export function d1ExecutionSql({ file, sql }) {
   return sql.slice(0, from) + replacement + sql.slice(to);
 }
 
-export function writeD1ExecutionConfig(directory, migrations, target) {
+export function writeD1ExecutionMigrations(directory, migrations) {
   const migrationDir = join(directory, "migrations");
   mkdirSync(migrationDir, { mode: 0o700 });
   for (const migration of migrations) {
     writeFileSync(join(migrationDir, migration.file), d1ExecutionSql(migration), { mode: 0o600 });
   }
-  const config = join(directory, "wrangler.json");
-  writeFileSync(config, JSON.stringify({
-    name: "urban-cowboy-migration-runner",
-    compatibility_date: "2025-05-01",
-    ...(target.accountId ? { account_id: target.accountId } : {}),
-    d1_databases: [{ binding: "DB", database_name: target.dbName,
-      database_id: target.databaseId, migrations_dir: "migrations" }],
-  }), { mode: 0o600 });
-  return config;
+  return migrationDir;
 }
 
 

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -8,7 +8,7 @@ import test from "node:test";
 
 const repo = fileURLToPath(new URL("../", import.meta.url));
 function fixture(prefix: string, run: (root: string) => void) {
-  const root = mkdtempSync(join(tmpdir(), prefix));
+  const root = realpathSync(mkdtempSync(join(tmpdir(), prefix)));
   try {
     mkdirSync(join(root, "scripts"));
     run(root);
@@ -98,6 +98,8 @@ test("all dispatches every guarded Worker in order and stops on the first failur
 test("the static docs deployment builds at root, checks assets, and only deploys on explicit live invocation", () => {
   fixture("uc-deploy-docs-", (root) => {
     cpSync(join(repo, "scripts/deploy-docs.mjs"), join(root, "scripts/deploy-docs.mjs"));
+    mkdirSync(join(root, "scripts/lib"), { recursive: true });
+    cpSync(join(repo, "scripts/lib/deploy-output-lock.mjs"), join(root, "scripts/lib/deploy-output-lock.mjs"));
     mkdirSync(join(root, "scripts/fumadocs"));
     cpSync(join(repo, "scripts/fumadocs/build-docs.mjs"), join(root, "scripts/fumadocs/build-docs.mjs"));
     const log = join(root, "calls.jsonl");
@@ -112,7 +114,11 @@ fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify({
 }) + "\\n");
 `, { mode: 0o700 });
     const account = "4c154709ffe87621073f9ecfa86a57dd";
-    const env = { PATH: bin + ":" + process.env.PATH, DOCS_BASE_PATH: "/old-pages-path" };
+    const env = {
+      PATH: bin + ":" + process.env.PATH,
+      DOCS_BASE_PATH: "/old-pages-path",
+      UC_CF_DEPLOY_LOCK_PATH: join(root, ".test-deploy-lock"),
+    };
     const run = (args: string[], extra: Record<string, string> = {}) => {
       rmSync(log, { force: true });
       return spawnSync(process.execPath, [join(root, "scripts/deploy-docs.mjs"), ...args],
@@ -130,12 +136,12 @@ fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify({
     assert.deepEqual(calls(), build);
     assert.equal(run(["--dry-run"], { CLOUDFLARE_API_TOKEN: "fake-token" }).status, 0);
     assert.deepEqual(calls(), [...build, {
-      args: ["exec", "wrangler", "deploy", "--config", "wrangler.docs.toml", "--dry-run"],
+      args: ["exec", "cf", "deploy", "docs-app/out", "--mode", "docs", "--no-provision", "--dry-run"],
       base: "/", account, token: false,
     }]);
     assert.equal(run([], { CLOUDFLARE_ACCOUNT_ID: account, CLOUDFLARE_API_TOKEN: "fake-token" }).status, 0);
     assert.deepEqual(calls(), [...build, {
-      args: ["exec", "wrangler", "deploy", "--config", "wrangler.docs.toml"],
+      args: ["exec", "cf", "deploy", "docs-app/out", "--mode", "docs", "--no-provision"],
       base: "/", account, token: true,
     }]);
     for (const [flags, extra] of [
@@ -174,7 +180,7 @@ fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify({
     writeFileSync(join(root, ".env"), "CLOUDFLARE_ACCOUNT_ID=" + account + "\nCLOUDFLARE_API_TOKEN=fake-token\n");
     assert.equal(run([]).status, 0);
     assert.deepEqual(calls(), [...build, {
-      args: ["exec", "wrangler", "deploy", "--config", "wrangler.docs.toml"],
+      args: ["exec", "cf", "deploy", "docs-app/out", "--mode", "docs", "--no-provision"],
       base: "/", account, token: true,
     }]);
   });
