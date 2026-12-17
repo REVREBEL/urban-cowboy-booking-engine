@@ -87,7 +87,7 @@ export function AdminShell({
         {/* Main Content Column */}
         <div className="flex flex-1 flex-col min-w-0">
           {/* Top Header */}
-          <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-2 sm:gap-3 border-b border-border bg-background/95 px-3 sm:px-6 backdrop-blur-sm min-w-0">
+          <header className="sticky top-0 z-30 flex h-[72px] items-center justify-between gap-2 sm:gap-3 border-b border-border bg-background px-3 sm:px-6 lg:px-10 min-w-0">
             <div className="flex items-center gap-2 sm:gap-3 min-w-0">
               {/* Mobile menu trigger */}
               <Button
@@ -175,7 +175,7 @@ export function AdminShell({
           <main
             id="admin-main"
             tabIndex={-1}
-            className="flex-1 p-4 sm:p-6 lg:p-8 outline-none min-w-0"
+            className="mx-auto w-full max-w-[1600px] flex-1 px-4 py-6 sm:px-6 lg:px-10 lg:pt-[34px] lg:pb-[86px] outline-none min-w-0"
           >
             {children}
           </main>

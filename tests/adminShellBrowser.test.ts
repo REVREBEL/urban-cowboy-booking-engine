@@ -509,6 +509,31 @@ test("COW-143 admin browser: direct routes, responsive shell, focus trap and sco
 
     // COW-152: browser regression: child unit selector in Space & components populates property-wide units across room types
     await navigate("/rooms", "Rooms");
+    await page.getByRole("button", { name: "Open room Fixture Room" }).waitFor();
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await page.getByRole("button", { name: "List", exact: true }).click();
+    assert.equal(await page.getByRole("button", { name: "List", exact: true }).getAttribute("aria-pressed"), "true");
+    await page.getByRole("button", { name: "Cards", exact: true }).click();
+    if (process.env.ADMIN_LAYOUT_SCREENSHOT_DIR) await page.screenshot({ path: resolve(process.env.ADMIN_LAYOUT_SCREENSHOT_DIR, "urban-cowboy-rooms-collection.png") });
+    await page.getByRole("button", { name: "Open room Fixture Room" }).click();
+    await page.getByRole("heading", { name: "Room details", exact: true }).waitFor();
+    const nav = page.getByRole("navigation", { name: "Desktop Blueprint Navigation" });
+    await nav.waitFor();
+    const navOrder = await nav.getByRole("button").allTextContents();
+    assert.deepEqual(navOrder.filter(text => ["The Collection", "Stay", "Commercial Engine", "Eat & Drink", "Content Studio", "Experiences", "Signals", "Controls"].includes(text.trim())).map(text => text.trim()), ["The Collection", "Stay", "Commercial Engine", "Eat & Drink", "Content Studio", "Experiences", "Signals", "Controls"]);
+    const shellWidth = await nav.locator("xpath=ancestor::aside").evaluate(el => el.getBoundingClientRect().width);
+    assert.equal(Math.round(shellWidth), 222);
+    const context = page.getByRole("complementary", { name: "Room context" });
+    const editor = page.getByRole("heading", { name: "Room details", exact: true });
+    const editorBounds = await editor.boundingBox();
+    const contextBounds = await context.boundingBox();
+    assert.ok(editorBounds && contextBounds && contextBounds.x > editorBounds.x && Math.abs(contextBounds.y - editorBounds.y) < 40, "desktop editor and record context must sit side by side");
+    assert.equal(await page.getByRole("tab").count(), 6);
+    await assertWidth();
+    if (process.env.ADMIN_LAYOUT_SCREENSHOT_DIR) await page.screenshot({ path: resolve(process.env.ADMIN_LAYOUT_SCREENSHOT_DIR, "urban-cowboy-rooms-layout-desktop.png") });
+    await page.setViewportSize({ width: 375, height: 812 });
+    await assertWidth();
+    if (process.env.ADMIN_LAYOUT_SCREENSHOT_DIR) await page.screenshot({ path: resolve(process.env.ADMIN_LAYOUT_SCREENSHOT_DIR, "urban-cowboy-rooms-layout-mobile.png") });
     const childSelect = page.locator("select").filter({ hasText: "Select child unit (property-wide)..." });
     await childSelect.waitFor();
     const childOptions = await childSelect.locator("option").evaluateAll(opts => opts.map(o => (o as HTMLOptionElement).text));

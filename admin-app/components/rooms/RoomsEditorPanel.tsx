@@ -1,10 +1,11 @@
 "use client";
 
-import React, { useCallback, useEffect, useState, useMemo } from "react";
+import React, { useCallback, useEffect, useState, useMemo, useRef } from "react";
 import type { DashboardApi } from "../../../src/dashboard/api.ts";
 import { useAdminProperty } from "../../lib/property-context.tsx";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../ui/tabs.tsx";
 import { Button } from "../ui/button.tsx";
+import { Card, CardContent, CardHeader } from "../ui/card.tsx";
 import { HumanSelect } from "../ui/human-select.tsx";
 import { MediaAssetPicker } from "../media/media-asset-picker.tsx";
 import {
@@ -88,6 +89,9 @@ export function RoomsEditorPanel({ api }: RoomsEditorPanelProps) {
 
   const [searchFilter, setSearchFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [viewMode, setViewMode] = useState<"cards" | "list">("cards");
+  const [sort, setSort] = useState<"asc" | "desc">("asc");
+  const detailRequest = useRef(0);
   const [activeTab, setActiveTab] = useState<"details" | "photos" | "amenities" | "policies" | "reviews" | "matching">("details");
 
   const [loading, setLoading] = useState(true);
@@ -187,7 +191,7 @@ export function RoomsEditorPanel({ api }: RoomsEditorPanelProps) {
       setRooms(roomsRes.items || []);
 
       if (roomsRes.items && roomsRes.items.length > 0) {
-        setSelectedRoomId(prev => (prev && roomsRes.items.some(r => r.id === prev) ? prev : roomsRes.items[0].id));
+        setSelectedRoomId(prev => (prev && roomsRes.items.some(r => r.id === prev) ? prev : null));
       } else {
         setSelectedRoomId(null);
       }
@@ -207,9 +211,11 @@ export function RoomsEditorPanel({ api }: RoomsEditorPanelProps) {
 
   // 2. Fetch Selected Room Detail
   const loadRoomDetail = useCallback(async (roomId: string) => {
+    const request = ++detailRequest.current;
     setDetailLoading(true);
     try {
       const data = await api.get<any>(`/api/admin/rooms/${encodeURIComponent(roomId)}`);
+      if (request !== detailRequest.current) return;
       setRoomDetail(data);
 
       const r = data.room;
@@ -265,20 +271,24 @@ export function RoomsEditorPanel({ api }: RoomsEditorPanelProps) {
         setInterestScoresState(data.matching.interestScores || []);
       }
     } catch (err: any) {
+      if (request !== detailRequest.current) return;
       setFeedback({
         tone: "error",
         message: err?.message || "Failed to load room details.",
       });
     } finally {
-      setDetailLoading(false);
+      if (request === detailRequest.current) setDetailLoading(false);
     }
   }, [api]);
 
   useEffect(() => {
     if (selectedRoomId) {
+      setRoomDetail(null);
       loadRoomDetail(selectedRoomId);
     } else {
+      detailRequest.current++;
       setRoomDetail(null);
+      setDetailLoading(false);
     }
   }, [selectedRoomId, loadRoomDetail]);
 
@@ -294,8 +304,8 @@ export function RoomsEditorPanel({ api }: RoomsEditorPanelProps) {
         return matchesName || matchesGroup || matchesBuilding;
       }
       return true;
-    });
-  }, [rooms, statusFilter, searchFilter]);
+    }).sort((a, b) => sort === "asc" ? a.name.localeCompare(b.name) : b.name.localeCompare(a.name));
+  }, [rooms, statusFilter, searchFilter, sort]);
 
   // 3. Handlers for Details Tab
   const handleSaveDetails = async (e: React.FormEvent) => {
@@ -728,7 +738,7 @@ export function RoomsEditorPanel({ api }: RoomsEditorPanelProps) {
           role="status"
           className={`flex items-center justify-between gap-3 px-4 py-3 rounded-lg border text-sm ${
             feedback.tone === "success"
-              ? "bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-200 dark:border-emerald-800"
+              ? "bg-accent/20 text-foreground border-border"
               : "bg-destructive/10 text-destructive border-destructive/20"
           }`}
         >
@@ -750,211 +760,86 @@ export function RoomsEditorPanel({ api }: RoomsEditorPanelProps) {
         </div>
       )}
 
-      {/* Main Grid: Rooms List Sidebar + Editor Detail */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Left Column: Room Directory & Filter (4 cols) */}
-        <div className="lg:col-span-4 rounded-xl border border-border bg-card p-4 shadow-xs space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-base font-semibold tracking-tight">Room Catalog</h2>
-            <span className="text-xs text-muted-foreground">
-              {filteredRooms.length} of {rooms.length} rooms
-            </span>
-          </div>
-
-          {/* Search & Filter */}
-          <div className="space-y-2">
-            <div className="relative">
-              <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-              <input
-                type="text"
-                placeholder="Filter rooms..."
-                value={searchFilter}
-                onChange={e => setSearchFilter(e.target.value)}
-                className="w-full pl-9 pr-3 py-1.5 text-sm rounded-md border border-input bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
-              />
+      {!selectedRoomId ? (
+        <section aria-label="Room collection" className="space-y-4">
+          <div className="flex flex-wrap items-end gap-3">
+            <label className="min-w-0 flex-1 basis-full space-y-1 md:basis-56">
+              <span className="block text-sm font-medium">Search</span>
+              <input type="search" placeholder="Search rooms..." value={searchFilter} onChange={e => setSearchFilter(e.target.value)} className="w-full min-w-0 border border-border bg-background px-3 py-2 text-sm" />
+            </label>
+            <label className="space-y-1">
+              <span className="block text-sm font-medium">Status</span>
+              <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)} className="border border-border bg-background px-3 py-2 text-sm">
+                {["all", "published", "draft", "archived"].map(status => <option key={status} value={status}>{status === "all" ? "All statuses" : status.charAt(0).toUpperCase() + status.slice(1)}</option>)}
+              </select>
+            </label>
+            <label className="space-y-1">
+              <span className="block text-sm font-medium">Sort</span>
+              <select value={sort} onChange={e => setSort(e.target.value as "asc" | "desc")} className="border border-border bg-background px-3 py-2 text-sm">
+                <option value="asc">Name A–Z</option><option value="desc">Name Z–A</option>
+              </select>
+            </label>
+            <div role="group" aria-label="Room collection layout" className="flex">
+              <Button variant={viewMode === "cards" ? "secondary" : "outline"} aria-pressed={viewMode === "cards"} onClick={() => setViewMode("cards")}>Cards</Button>
+              <Button variant={viewMode === "list" ? "secondary" : "outline"} aria-pressed={viewMode === "list"} onClick={() => setViewMode("list")}>List</Button>
             </div>
-            <div className="flex gap-1.5 text-xs">
-              {(["all", "published", "draft", "archived"] as const).map(st => (
-                <button
-                  key={st}
-                  type="button"
-                  onClick={() => setStatusFilter(st)}
-                  className={`px-2.5 py-1 rounded-md capitalize transition-colors ${
-                    statusFilter === st
-                      ? "bg-primary text-primary-foreground font-medium"
-                      : "bg-muted text-muted-foreground hover:text-foreground"
-                  }`}
-                >
-                  {st}
-                </button>
-              ))}
-            </div>
+            <Button variant="outline" disabled title="Room types are created in Mews and synchronized into the booking engine"><Plus className="h-4 w-4" /> Add room</Button>
           </div>
-
-          {/* Rooms List */}
-          <div className="divide-y divide-border/60 max-h-[640px] overflow-y-auto pr-1">
-            {loading ? (
-              <div className="py-8 text-center text-sm text-muted-foreground">
-                <RefreshCw className="h-4 w-4 animate-spin mx-auto mb-2" />
-                Loading accommodations...
-              </div>
-            ) : filteredRooms.length === 0 ? (
-              <div className="py-8 text-center text-sm text-muted-foreground">
-                No rooms match the filter.
-              </div>
-            ) : (
-              filteredRooms.map(room => {
-                const isSelected = room.id === selectedRoomId;
-                return (
-                  <button
-                    key={room.id}
-                    type="button"
-                    onClick={() => setSelectedRoomId(room.id)}
-                    className={`w-full text-left p-3 rounded-lg my-1 transition-all flex flex-col gap-1.5 ${
-                      isSelected
-                        ? "bg-accent text-accent-foreground ring-1 ring-border shadow-xs"
-                        : "hover:bg-muted/60 text-foreground"
-                    }`}
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="font-medium text-sm truncate">{room.name}</span>
-                      <span
-                        className={`text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded ${
-                          room.publication_state === "published"
-                            ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
-                            : room.publication_state === "draft"
-                            ? "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300"
-                            : "bg-slate-100 text-slate-800 dark:bg-slate-900 dark:text-slate-300"
-                        }`}
-                      >
-                        {room.publication_state}
-                      </span>
-                    </div>
-
-                    <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                      <span>{room.building_name}</span>
-                      <span>•</span>
-                      <span>{room.group_name}</span>
-                      <span>•</span>
-                      <span>{room.unit_count} units</span>
-                    </div>
-
-                    <div className="flex items-center gap-3 text-[11px] text-muted-foreground/80">
-                      <span>Beds: {room.number_of_beds ?? 0}</span>
-                      <span>Bedrooms: {room.number_of_bedrooms ?? 0}</span>
-                      <span>Photos: {room.photo_count}</span>
-                    </div>
-                  </button>
-                );
-              })
-            )}
+          <p className="text-sm text-muted-foreground" role="status">{loading ? "Loading rooms…" : `${filteredRooms.length} of ${rooms.length} items`}</p>
+          {!loading && filteredRooms.length === 0 && <Card className="rounded-none p-6 text-sm">No rooms match the selected filters.</Card>}
+          <div className={viewMode === "cards" ? "grid grid-cols-1 gap-[14px] sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-5" : "divide-y divide-border border border-border"}>
+            {filteredRooms.map(room => (
+              <button key={room.id} type="button" aria-label={`Open room ${room.name}`}
+                onClick={() => { setRoomDetail(null); setDetailLoading(true); setActiveTab("details"); setSelectedRoomId(room.id); }}
+                className={viewMode === "cards" ? "min-w-0 border border-border bg-card text-left transition-colors hover:bg-accent/30 focus-visible:ring-2 focus-visible:ring-ring" : "flex w-full flex-wrap items-center justify-between gap-3 bg-card p-4 text-left hover:bg-accent/30"}>
+                {viewMode === "cards" && <div className="flex aspect-[16/9] items-center justify-center border-b border-border bg-muted text-xs text-muted-foreground"><Image className="mr-2 h-5 w-5" />{room.photo_count ? `${room.photo_count} photos` : "Room gallery"}</div>}
+                <div className="min-w-0 space-y-1 p-4">
+                  <p className="font-semibold break-words">{room.name}</p>
+                  <p className="text-sm text-muted-foreground">Room type{room.building_name ? ` · ${room.building_name}` : ""}</p>
+                  <p className="text-sm capitalize">{room.publication_state || "Unknown"}</p>
+                </div>
+              </button>
+            ))}
           </div>
-        </div>
-
-        {/* Right Column: Room Editor Tabs (8 cols) */}
-        <div className="lg:col-span-8 rounded-xl border border-border bg-card p-6 shadow-xs space-y-6">
-          {!selectedRoomId ? (
+        </section>
+      ) : (
+      <div className="min-w-0">
+          {!roomDetail ? (
             <div className="py-16 text-center text-muted-foreground">
-              <Layers className="h-8 w-8 mx-auto mb-3 opacity-40" />
-              <p>Select a room from the directory to view and edit its details.</p>
-            </div>
-          ) : detailLoading && !roomDetail ? (
-            <div className="py-16 text-center text-muted-foreground">
-              <RefreshCw className="h-6 w-6 animate-spin mx-auto mb-3" />
-              <p>Loading room details...</p>
+              {detailLoading ? <><RefreshCw className="h-6 w-6 animate-spin mx-auto mb-3" /><p>Loading room details...</p></> : <p role="alert">Room details could not be loaded.</p>}
+              <div className="mt-4"><Button variant="outline" onClick={() => { detailRequest.current++; setSelectedRoomId(null); setRoomDetail(null); }}>Back to room types</Button></div>
             </div>
           ) : (
             <>
-              {/* Header Action Bar */}
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-border">
-                <div>
-                  <div className="flex items-center gap-2.5">
-                    <h1 className="text-xl font-bold tracking-tight text-foreground">
-                      {selectedRoom?.name}
-                    </h1>
-                    <span
-                      className={`text-xs font-semibold uppercase px-2 py-0.5 rounded-full ${
-                        roomDetail?.publication?.state === "published"
-                          ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
-                          : roomDetail?.publication?.state === "draft"
-                          ? "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300"
-                          : "bg-slate-100 text-slate-800 dark:bg-slate-900 dark:text-slate-300"
-                      }`}
-                    >
-                      {roomDetail?.publication?.state || selectedRoom?.publication_state}
-                    </span>
-                  </div>
-                  <p className="text-xs text-muted-foreground mt-0.5">
-                    Building: <span className="text-foreground font-medium">{selectedRoom?.building_name}</span> | Group:{" "}
-                    <span className="text-foreground font-medium">{selectedRoom?.group_name}</span>
-                  </p>
-                </div>
-
-                {/* Publication Controls */}
-                <div className="flex items-center gap-2">
-                  {roomDetail?.publication?.state !== "published" && (
-                    <Button
-                      size="sm"
-                      onClick={() => handlePublishRoom("published")}
-                      disabled={saving || !canEdit}
-                    >
-                      <Sparkles className="h-3.5 w-3.5 mr-1" />
-                      Publish Guest Output
-                    </Button>
-                  )}
-                  {roomDetail?.publication?.state === "published" && (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => handlePublishRoom("draft")}
-                      disabled={saving || !canEdit}
-                    >
-                      Revert to Draft
-                    </Button>
-                  )}
-                  {roomDetail?.publication?.state !== "archived" && (
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => handlePublishRoom("archived")}
-                      disabled={saving || !canEdit}
-                    >
-                      Archive
-                    </Button>
-                  )}
-                </div>
-              </div>
-
-              {/* Immutable Mews Category Badge & D07 Banner */}
-              <div className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-lg border border-border bg-muted/40 text-xs">
-                <div className="flex items-center gap-2 text-foreground font-medium">
-                  <Lock className="h-3.5 w-3.5 text-muted-foreground" />
-                  <span>Mews Source Identity (Immutable):</span>
-                  <code className="px-1.5 py-0.5 rounded bg-background border border-border text-primary font-mono text-[11px]">
-                    {roomDetail?.room?.mews_room_category_id || "None"}
-                  </code>
-                </div>
-                <div className="flex items-center gap-2 text-muted-foreground">
-                  <span>Synced: {roomDetail?.sourceMetadata?.source_last_synced_utc ? new Date(roomDetail.sourceMetadata.source_last_synced_utc).toLocaleDateString() : "Never"}</span>
-                  <span>•</span>
-                  <span>Status: {roomDetail?.room?.active ? "Active" : "Inactive"}</span>
-                </div>
-              </div>
+              <header className="space-y-2">
+                <p className="text-xs text-muted-foreground"><button type="button" disabled={saving} onClick={() => { detailRequest.current++; setSelectedRoomId(null); setRoomDetail(null); }} className="underline underline-offset-4 hover:text-foreground">Room types</button> / {selectedRoom?.name}</p>
+                <p className="font-eyebrow text-xs uppercase tracking-wider text-muted-foreground">Room type</p>
+                <h2 className="font-heading text-3xl text-foreground break-words">{selectedRoom?.name}</h2>
+                <p className="text-sm text-muted-foreground">Manage how this room is presented to guests.</p>
+              </header>
 
               {/* Tabs Navigation */}
               <Tabs value={activeTab} onValueChange={(val: any) => setActiveTab(val)}>
-                <TabsList className="grid grid-cols-3 sm:grid-cols-6 h-auto w-full gap-1 p-1">
-                  <TabsTrigger value="details" className="text-xs sm:text-sm">Details</TabsTrigger>
-                  <TabsTrigger value="photos" className="text-xs sm:text-sm">Photos ({photosList.length})</TabsTrigger>
-                  <TabsTrigger value="amenities" className="text-xs sm:text-sm">Amenities ({amenitiesList.length})</TabsTrigger>
-                  <TabsTrigger value="policies" className="text-xs sm:text-sm">Policies ({policiesList.length})</TabsTrigger>
-                  <TabsTrigger value="reviews" className="text-xs sm:text-sm">Reviews ({reviewsList.length})</TabsTrigger>
-                  <TabsTrigger value="matching" className="text-xs sm:text-sm">Matching</TabsTrigger>
+                <TabsList className="mt-5 grid h-auto w-full grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-1 rounded-none border-b border-border bg-transparent p-0 pb-2">
+                  <TabsTrigger value="details" className="rounded-none border-b-2 border-transparent text-xs sm:text-sm data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none">Details</TabsTrigger>
+                  <TabsTrigger value="photos" className="rounded-none border-b-2 border-transparent text-xs sm:text-sm data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none">Photos ({photosList.length})</TabsTrigger>
+                  <TabsTrigger value="amenities" className="rounded-none border-b-2 border-transparent text-xs sm:text-sm data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none">Amenities ({amenitiesList.length})</TabsTrigger>
+                  <TabsTrigger value="policies" className="rounded-none border-b-2 border-transparent text-xs sm:text-sm data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none">Policies ({policiesList.length})</TabsTrigger>
+                  <TabsTrigger value="reviews" className="rounded-none border-b-2 border-transparent text-xs sm:text-sm data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none">Reviews ({reviewsList.length})</TabsTrigger>
+                  <TabsTrigger value="matching" className="rounded-none border-b-2 border-transparent text-xs sm:text-sm data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none">Matching</TabsTrigger>
                 </TabsList>
 
+                <div className={`mt-4 grid min-w-0 grid-cols-1 items-start gap-[18px] ${activeTab === "details" ? "xl:grid-cols-[minmax(0,2fr)_minmax(220px,1fr)]" : ""}`}>
+                <div className="min-w-0">
                 {/* 1. DETAILS TAB */}
-                <TabsContent value="details" className="space-y-6 pt-4">
-                  <form onSubmit={handleSaveDetails} className="space-y-6">
+                <TabsContent value="details" className="mt-0 space-y-4">
+                  <form onSubmit={handleSaveDetails} className="space-y-4">
+                    <Card className="rounded-none shadow-none">
+                      <CardHeader className="p-[18px] pb-0">
+                        <h3 className="font-heading text-lg">Room details</h3>
+                        <p className="text-xs text-muted-foreground">Names and descriptions</p>
+                      </CardHeader>
+                      <CardContent className="space-y-4 p-[18px]">
                     {/* Primary Names */}
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       <div>
@@ -1054,6 +939,11 @@ export function RoomsEditorPanel({ api }: RoomsEditorPanelProps) {
                       </div>
                     </div>
 
+                      </CardContent>
+                    </Card>
+                    <Card className="rounded-none shadow-none">
+                      <CardHeader className="p-[18px] pb-0"><h3 className="font-heading text-lg">Room specifications</h3></CardHeader>
+                      <CardContent className="space-y-4 p-[18px]">
                     {/* Relationships & Configurations */}
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-border">
                       <div>
@@ -1142,6 +1032,8 @@ export function RoomsEditorPanel({ api }: RoomsEditorPanelProps) {
                       </div>
                     </div>
 
+                      </CardContent>
+                    </Card>
                     <div className="flex justify-end pt-4 border-t border-border">
                       <Button type="submit" disabled={saving || !canEdit}>
                         {saving ? "Saving..." : "Save Details"}
@@ -1150,7 +1042,7 @@ export function RoomsEditorPanel({ api }: RoomsEditorPanelProps) {
                   </form>
 
                   {/* Physical Units & Space Hierarchy Section */}
-                  <div className="pt-6 border-t border-border space-y-6">
+                  <Card className="rounded-none shadow-none p-[18px] space-y-6">
                     <div>
                       <h3 className="text-sm font-semibold tracking-tight text-foreground flex items-center gap-2">
                         <Building className="h-4 w-4 text-primary" />
@@ -1180,7 +1072,7 @@ export function RoomsEditorPanel({ api }: RoomsEditorPanelProps) {
                       </div>
 
                       {/* Add Unit Form */}
-                      <div className="mt-3 flex items-center gap-2 max-w-md">
+                      <div className="mt-3 flex flex-wrap items-center gap-2 max-w-md">
                         <input
                           type="text"
                           placeholder="Unit name / #"
@@ -1273,7 +1165,7 @@ export function RoomsEditorPanel({ api }: RoomsEditorPanelProps) {
                         </Button>
                       </div>
                     </div>
-                  </div>
+                  </Card>
                 </TabsContent>
 
                 {/* 2. PHOTOS TAB */}
@@ -1985,11 +1877,88 @@ export function RoomsEditorPanel({ api }: RoomsEditorPanelProps) {
                     </div>
                   </form>
                 </TabsContent>
+                </div>
+                <aside className={activeTab === "details" ? "min-w-0 space-y-4" : "grid min-w-0 gap-4 md:grid-cols-3"} aria-label="Room context">
+                  <Card className="rounded-none shadow-none">
+                    <CardHeader className="p-[18px] pb-0"><h3 className="font-heading text-lg">Property &amp; building</h3></CardHeader>
+                    <CardContent className="space-y-3 p-[18px] text-sm">
+                      <dl className="space-y-2">
+                        <div className="flex flex-wrap justify-between gap-2"><dt className="text-muted-foreground">Property</dt><dd>{lookups?.properties.find(p => p.id === selectedRoom?.location_id)?.name ?? (currentProperty?.isPortfolio ? "—" : currentProperty?.shortName) ?? "—"}</dd></div>
+                        <div className="flex flex-wrap justify-between gap-2"><dt className="text-muted-foreground">Building</dt><dd>{selectedRoom?.building_name || "—"}</dd></div>
+                        <div className="flex flex-wrap justify-between gap-2"><dt className="text-muted-foreground">Group</dt><dd>{selectedRoom?.group_name || "—"}</dd></div>
+                      </dl>
+              {/* Immutable Mews Category Badge & D07 Banner */}
+              <div className="space-y-3 text-xs">
+                <div className="flex flex-wrap items-center gap-2 text-foreground font-medium">
+                  <Lock className="h-3.5 w-3.5 text-muted-foreground" />
+                  <span>Mews Source Identity (Immutable):</span>
+                  <code className="max-w-full break-all px-1.5 py-0.5 bg-background border border-border text-primary font-mono text-[11px]">
+                    {roomDetail?.room?.mews_room_category_id || "None"}
+                  </code>
+                </div>
+                <div className="flex flex-wrap items-center gap-2 text-muted-foreground">
+                  <span>Synced: {roomDetail?.sourceMetadata?.source_last_synced_utc ? new Date(roomDetail.sourceMetadata.source_last_synced_utc).toLocaleDateString() : "Never"}</span>
+                  <span>•</span>
+                  <span>Status: {roomDetail?.room?.active ? "Active" : "Inactive"}</span>
+                </div>
+              </div>
+
+                    </CardContent>
+                  </Card>
+                  <Card className="rounded-none shadow-none">
+                    <CardHeader className="p-[18px] pb-0"><h3 className="font-heading text-lg">Publishing</h3></CardHeader>
+                    <CardContent className="space-y-3 p-[18px] text-sm">
+                      <p>Manage the guest-facing version of this room.</p>
+                      <span className="inline-block border border-border bg-muted px-2 py-1 text-xs capitalize">{roomDetail?.publication?.state || selectedRoom?.publication_state || "Unknown"}</span>
+                {/* Publication Controls */}
+                <div className="flex flex-wrap items-center gap-2">
+                  {roomDetail?.publication?.state !== "published" && (
+                    <Button
+                      size="sm"
+                      onClick={() => handlePublishRoom("published")}
+                      disabled={saving || !canEdit}
+                    >
+                      <Sparkles className="h-3.5 w-3.5 mr-1" />
+                      Publish Guest Output
+                    </Button>
+                  )}
+                  {roomDetail?.publication?.state === "published" && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => handlePublishRoom("draft")}
+                      disabled={saving || !canEdit}
+                    >
+                      Revert to Draft
+                    </Button>
+                  )}
+                  {roomDetail?.publication?.state !== "archived" && (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => handlePublishRoom("archived")}
+                      disabled={saving || !canEdit}
+                    >
+                      Archive
+                    </Button>
+                  )}
+                </div>
+                    </CardContent>
+                  </Card>
+                  <Card className="rounded-none shadow-none">
+                    <CardHeader className="p-[18px] pb-0"><h3 className="font-heading text-lg">Room photos</h3></CardHeader>
+                    <CardContent className="space-y-3 p-[18px] text-sm">
+                      <p>{photosList.length} gallery placements</p>
+                      <Button variant="outline" onClick={() => setActiveTab("photos")}>Manage gallery</Button>
+                    </CardContent>
+                  </Card>
+                </aside>
+              </div>
               </Tabs>
             </>
           )}
-        </div>
       </div>
+      )}
     </div>
   );
 }

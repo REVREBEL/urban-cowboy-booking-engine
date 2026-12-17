@@ -4,10 +4,19 @@
    ========================================================================= */
 
 :root {
-
+  /* Mist */
+  --mist: var(--mist-500);
   --mist-500: oklch(96.115% 0.00011 271.152);
 
-  /* Paper*/
+  /* Ash */
+  --ash: var(--ash-500);
+  --ash-500: oklch(83.035% 0.01728 88.003);
+
+  /* Paper */
+  --paper: var(--paper-500);
+  --paper-muted: var(--paper-100);
+  --paper-fade: var(--paper-300);
+
   --paper-50: oklch(100% 0.00 271.152);
   --paper-100: oklch(99.7% 0.00 271.152);
   --paper-200: oklch(99.4% 0.00 271.152);
@@ -20,11 +29,11 @@
   --paper-900: oklch(83.0% 0.00 12.403);
   --paper-950: oklch(79.2% 0.00 12.678);
 
-  --paper-muted: var(--paper-100);
-  --paper-fade:  var(--paper-300);
-  --paper:  var(--paper-500);
+  /* Alpine Linen */
+  --alpine-linen: var(--alpine-linen-500);
+  --alpine-linen-muted: var(--alpine-linen-50);
+  --alpine-linen-fade: var(--alpine-linen-200);
 
-  /* Alpine Linen*/
   --alpine-linen-50: oklch(95.529% 0.00689 88.611);
   --alpine-linen-100: oklch(94.9% 0.00817 91.496);
   --alpine-linen-200: oklch(94.073% 0.00854 84.498);
@@ -37,11 +46,11 @@
   --alpine-linen-900: oklch(75.071% 0.00868 91.519);
   --alpine-linen-950: oklch(71.325% 0.00788 80.616);
 
-  --alpine-linen-muted: var(--alpine-linen-50);
-  --alpine-linen-fade:  var(--alpine-linen-200);
-  --alpine-linen:  var(--alpine-linen-500);
-
   /* Nude Ember */
+  --nude-ember: var(--nude-ember-500);
+  --nude-ember-muted: var(--nude-ember-50);
+  --nude-ember-fade: var(--nude-ember-200);
+
   --nude-ember-50: oklch(90.3% 0.0404 19.82);
   --nude-ember-100: oklch(88.19% 0.0488 19.69);
   --nude-ember-200: oklch(86.4% 0.0574 19.66);
@@ -54,9 +63,10 @@
   --nude-ember-900: oklch(55.46% 0.0559 20.51);
   --nude-ember-950: oklch(48.8% 0.0482 18.95);
 
-  --nude-ember-muted: var(--nude-ember-50);
-  --nude-ember-fade:  var(--nude-ember-200);
-  --nude-ember:  var(--nude-ember-500);
+  /* Bandana Red */
+  --bandana-red: var(--bandana-red-500);
+  --bandana-red-muted: var(--bandana-red-50);
+  --bandana-red-fade: var(--bandana-red-200);
 
   --bandana-red-50: oklch(79.486% 0.07949 27.636);
   --bandana-red-100: oklch(75.299% 0.09705 27.439);
@@ -70,11 +80,11 @@
   --bandana-red-900: oklch(42.358% 0.11172 29.689);
   --bandana-red-950: oklch(37.5% 0.09632 29.305);
 
-  --bandana-red-muted: var(--bandana-red-50);
-  --bandana-red-fade:  var(--bandana-red-200);
-  --bandana-red:  var(--bandana-red-500);
-
   /* Oxblood */
+  --oxblood: var(--oxblood-500);
+  --oxblood-muted: var(--oxblood-50);
+  --oxblood-fade: var(--oxblood-200);
+
   --oxblood-50: oklch(69.448% 0.0434 356.823);
   --oxblood-100: oklch(63.03% 0.0538 357.94);
   --oxblood-200: oklch(56.52% 0.0649 359.03);
@@ -87,11 +97,11 @@
   --oxblood-900: oklch(26.82% 0.0658 2.72);
   --oxblood-950: oklch(24.3% 0.0559 3.66);
 
-  --oxblood-muted: var(--oxblood-50);
-  --oxblood-fade:  var(--oxblood-200);
-  --oxblood:  var(--cowboy-umber-500);
-
   /* Oxidized Teal */
+  --oxidized-teal: var(--oxidized-teal-500);
+  --oxidized-teal-muted: var(--oxidized-teal-50);
+  --oxidized-teal-fade: var(--oxidized-teal-200);
+
   --oxidized-teal-50: oklch(74.96% 0.041 214.65);
   --oxidized-teal-100: oklch(69.79% 0.049 215.25);
   --oxidized-teal-200: oklch(64.58% 0.0568 215.86);
@@ -104,9 +114,10 @@
   --oxidized-teal-900: oklch(34.7% 0.0502 217.73);
   --oxidized-teal-950: oklch(31.12% 0.0436 217.01);
 
-  --oxidized-teal-muted: var(--oxidized-teal-50);
-  --oxidized-teal-fade:  var(--oxidized-teal-200);
-  --oxidized-teal:  var(--oxidized-teal-500);
+  /* Lake Forest */
+  --lake-forest: var(--lake-forest-500);
+  --lake-forest-muted: var(--lake-forest-50);
+  --lake-forest-fade: var(--lake-forest-200);
 
   --lake-forest-50: oklch(66.287% 0.02518 157.442);
   --lake-forest-100: oklch(58.922% 0.03132 158.234);
@@ -120,12 +131,11 @@
   --lake-forest-900: oklch(20.876% 0.03769 154.41);
   --lake-forest-950: oklch(19.003% 0.03243 154.093);
 
-  --lake-forest-muted: var(--lake-forest-50);
-  --lake-forest-fade:  var(--lake-forest-200);
-  --lake-forest:  var(--lake-forest-500);
-
-
   /* Lodge Yellow */
+  --lodge-yellow: var(--lodge-yellow-500);
+  --lodge-yellow-muted: var(--lodge-yellow-50);
+  --lodge-yellow-fade: var(--lodge-yellow-200);
+
   --lodge-yellow-50: oklch(94.57% 0.091 96.98);
   --lodge-yellow-100: oklch(93.48% 0.1072 96.52);
   --lodge-yellow-200: oklch(92.62% 0.1232 96.73);
@@ -138,9 +148,10 @@
   --lodge-yellow-900: oklch(61.53% 0.106 95.78);
   --lodge-yellow-950: oklch(54.01% 0.0921 95.6);
 
-  --lodge-yellow-muted: var(--lodge-yellow-50);
-  --lodge-yellow-fade:  var(--lodge-yellow-200);
-  --lodge-yellow:  var(--lodge-yellow-500);
+  /* Whiskey Sour */
+  --whiskey-sour: var(--whiskey-sour-500);
+  --whiskey-sour-muted: var(--whiskey-sour-50);
+  --whiskey-sour-fade: var(--whiskey-sour-200);
 
   --whiskey-sour-50: oklch(91.803% 0.025 75.206);
   --whiskey-sour-100: oklch(90.124% 0.03135 75.156);
@@ -154,11 +165,11 @@
   --whiskey-sour-900: oklch(57.407% 0.03481 74.901);
   --whiskey-sour-950: oklch(50.615% 0.03002 76.487);
 
-  --whiskey-sour-muted: var(--whiskey-sour-50);
-  --whiskey-sour-fade:  var(--whiskey-sour-200);
-  --whiskey-sour:  var(--whiskey-sour-500);
-
   /* Copper */
+  --copper: var(--copper-500);
+  --copper-muted: var(--copper-50);
+  --copper-fade: var(--copper-200);
+
   --copper-50: oklch(76.71% 0.0458 46.64);
   --copper-100: oklch(71.79% 0.0558 47.92);
   --copper-200: oklch(66.98% 0.0666 47.2);
@@ -171,11 +182,11 @@
   --copper-900: oklch(37.03% 0.0658 46.59);
   --copper-950: oklch(32.87% 0.0571 45.42);
 
-  --copper-muted: var(--copper-50);
-  --copper-fade:  var(--copper-200);
-  --copper:  var(--copper-500);
-
   /* Cowboy Umber */
+  --cowboy-umber: var(--cowboy-umber-500);
+  --cowboy-umber-muted: var(--cowboy-umber-50);
+  --cowboy-umber-fade: var(--cowboy-umber-200);
+
   --cowboy-umber-50: oklch(69.42% 0.0172 32.03);
   --cowboy-umber-100: oklch(62.99% 0.0204 34.3);
   --cowboy-umber-200: oklch(56.19% 0.0248 31.86);
@@ -188,16 +199,11 @@
   --cowboy-umber-900: oklch(25.8% 0.0263 34.53);
   --cowboy-umber-950: oklch(23.32% 0.0217 33.36);
 
-  --cowboy-umber-muted: var(--cowboy-umber-50);
-  --cowboy-umber-fade:  var(--cowboy-umber-200);
-  --cowboy-umber:  var(--cowboy-umber-500);
-
-
-  /* Ash */
-  --ash-500: oklch(83.035% 0.01728 88.003);
-  --ash: var(--ash-500);
-
   /* Smoke */
+  --smoke: var(--smoke-500);
+  --smoke-muted: var(--smoke-50);
+  --smoke-fade: var(--smoke-200);
+
   --smoke-50: oklch(69.02% 0.0049 134.86);
   --smoke-100: oklch(62.33% 0.0057 145.51);
   --smoke-200: oklch(55.51% 0.0071 137.78);
@@ -209,10 +215,6 @@
   --smoke-800: oklch(26.86% 0.007 145.38);
   --smoke-900: oklch(24.77% 0.0071 145.36);
   --smoke-950: oklch(22.35% 0.0049 145.41);
-
-  --smoke-muted: var(--smoke-50);
-  --smoke-fade:  var(--smoke-200);
-  --smoke:  var(--smoke-500);
 }
 
 /* ============================================================================
@@ -221,20 +223,21 @@
    ========================================================================= */
 
 @theme inline {
-
   --color-*: initial;
 
-  --color-mist: var(--mist-500);
+  --color-mist: var(--mist);
   --color-ash: var(--ash);
-  --color-lake-forest-figma: var(--lake-forest-figma);
 
-   /* paper */
-  --color-paper-muted: var(--paper-600);
-  --color-paper-100: var(--paper-600);
-  --color-paper-fade: var(--paper-600);
-  --color-paper-300: var(--paper-600);
-  --color-paper-400: var(--paper-600);
-  --color-paper: var(--paper-500);
+  /* paper */
+  --color-paper: var(--paper);
+  --color-paper-muted: var(--paper-muted);
+  --color-paper-fade: var(--paper-fade);
+
+  --color-paper-100: var(--paper-100);
+  --color-paper-200: var(--paper-200);
+  --color-paper-300: var(--paper-300);
+  --color-paper-400: var(--paper-400);
+  --color-paper-500: var(--paper-500);
   --color-paper-600: var(--paper-600);
   --color-paper-700: var(--paper-700);
   --color-paper-800: var(--paper-800);
@@ -242,52 +245,63 @@
   --color-paper-950: var(--paper-950);
 
   /* alpine-linen */
-  --color-alpine-linen-muted:  var(--alpine-linen-50);
+  --color-alpine-linen: var(--alpine-linen);
+  --color-alpine-linen-muted: var(--alpine-linen-muted);
+  --color-alpine-linen-fade: var(--alpine-linen-fade);
+
   --color-alpine-linen-100: var(--alpine-linen-100);
-  --color-alpine-linen-fade: var(--alpine-linen-200);
-  --color-alpine-linen-300: var(--alpine-linen-400);
+  --color-alpine-linen-200: var(--alpine-linen-200);
+  --color-alpine-linen-300: var(--alpine-linen-300);
   --color-alpine-linen-400: var(--alpine-linen-400);
-  --color-alpine-linen: var(--alpine-linen-500);
+  --color-alpine-linen-500: var(--alpine-linen-500);
   --color-alpine-linen-600: var(--alpine-linen-600);
   --color-alpine-linen-700: var(--alpine-linen-700);
-  --color-alpine-linen-800: var(--alpine-linen-800);;
+  --color-alpine-linen-800: var(--alpine-linen-800);
   --color-alpine-linen-900: var(--alpine-linen-900);
   --color-alpine-linen-950: var(--alpine-linen-950);
 
   /* nude-ember */
-  --color-nude-ember-muted: var(--nude-ember-50);
+  --color-nude-ember: var(--nude-ember);
+  --color-nude-ember-muted: var(--nude-ember-muted);
+  --color-nude-ember-fade: var(--nude-ember-fade);
+
   --color-nude-ember-100: var(--nude-ember-100);
-  --color-nude-ember-fade: var(--nude-ember-200);
+  --color-nude-ember-200: var(--nude-ember-200);
   --color-nude-ember-300: var(--nude-ember-300);
   --color-nude-ember-400: var(--nude-ember-400);
-  --color-nude-ember: var(--nude-ember-500);
+  --color-nude-ember-500: var(--nude-ember-500);
   --color-nude-ember-600: var(--nude-ember-600);
   --color-nude-ember-700: var(--nude-ember-700);
   --color-nude-ember-800: var(--nude-ember-800);
   --color-nude-ember-900: var(--nude-ember-900);
   --color-nude-ember-950: var(--nude-ember-950);
-  --color-nude-ember-fade: var(--color-nude-ember-200);
 
   /* bandana-red */
-  --color-banadana-red-muted:  var(--bandana-red-50);
-  --color-banadana-red-100: var(--bandana-red-100);
-  --color-banadana-red-fade: var(--bandana-red-200);
-  --color-banadana-red-300: var(--bandana-red-400);
-  --color-banadana-red-400: var(--bandana-red-400);
-  --color-banadana-red: var(--bandana-red-500);
-  --color-banadana-red-600: var(--bandana-red-600);
-  --color-banadana-red-700: var(--bandana-red-700);
-  --color-banadana-red-800: var(--bandana-red-800);;
-  --color-banadana-red-900: var(--bandana-red-900);
-  --color-banadana-red-950: var(--bandana-red-950);
+  --color-bandana-red: var(--bandana-red);
+  --color-bandana-red-muted: var(--bandana-red-muted);
+  --color-bandana-red-fade: var(--bandana-red-fade);
+
+  --color-bandana-red-100: var(--bandana-red-100);
+  --color-bandana-red-200: var(--bandana-red-200);
+  --color-bandana-red-300: var(--bandana-red-300);
+  --color-bandana-red-400: var(--bandana-red-400);
+  --color-bandana-red-500: var(--bandana-red-500);
+  --color-bandana-red-600: var(--bandana-red-600);
+  --color-bandana-red-700: var(--bandana-red-700);
+  --color-bandana-red-800: var(--bandana-red-800);
+  --color-bandana-red-900: var(--bandana-red-900);
+  --color-bandana-red-950: var(--bandana-red-950);
 
   /* oxblood */
-  --color-oxblood-muted: var(--oxblood-50);
+  --color-oxblood: var(--oxblood);
+  --color-oxblood-muted: var(--oxblood-muted);
+  --color-oxblood-fade: var(--oxblood-fade);
+
   --color-oxblood-100: var(--oxblood-100);
-  --color-oxblood-fade: var(--oxblood-200);
+  --color-oxblood-200: var(--oxblood-200);
   --color-oxblood-300: var(--oxblood-300);
   --color-oxblood-400: var(--oxblood-400);
-  --color-oxblood: var(--oxblood-500);
+  --color-oxblood-500: var(--oxblood-500);
   --color-oxblood-600: var(--oxblood-600);
   --color-oxblood-700: var(--oxblood-700);
   --color-oxblood-800: var(--oxblood-800);
@@ -295,12 +309,15 @@
   --color-oxblood-950: var(--oxblood-950);
 
   /* oxidized-teal */
-  --color-oxidized-teal-muted: var(--oxidized-teal-50);
+  --color-oxidized-teal: var(--oxidized-teal);
+  --color-oxidized-teal-muted: var(--oxidized-teal-muted);
+  --color-oxidized-teal-fade: var(--oxidized-teal-fade);
+
   --color-oxidized-teal-100: var(--oxidized-teal-100);
-  --color-oxidized-teal-fade: var(--oxidized-teal-200);
+  --color-oxidized-teal-200: var(--oxidized-teal-200);
   --color-oxidized-teal-300: var(--oxidized-teal-300);
   --color-oxidized-teal-400: var(--oxidized-teal-400);
-  --color-oxidized-teal: var(--oxidized-teal-500);
+  --color-oxidized-teal-500: var(--oxidized-teal-500);
   --color-oxidized-teal-600: var(--oxidized-teal-600);
   --color-oxidized-teal-700: var(--oxidized-teal-700);
   --color-oxidized-teal-800: var(--oxidized-teal-800);
@@ -308,39 +325,47 @@
   --color-oxidized-teal-950: var(--oxidized-teal-950);
 
   /* lake-forest */
-  --color-lake-forest-muted:  var(--lake-forest-50);
+  --color-lake-forest: var(--lake-forest);
+  --color-lake-forest-muted: var(--lake-forest-muted);
+  --color-lake-forest-fade: var(--lake-forest-fade);
+
   --color-lake-forest-100: var(--lake-forest-100);
-  --color-lake-forest-fade: var(--lake-forest-200);
-  --color-lake-forest-300: var(--lake-forest-400);
+  --color-lake-forest-200: var(--lake-forest-200);
+  --color-lake-forest-300: var(--lake-forest-300);
   --color-lake-forest-400: var(--lake-forest-400);
-  --color-lake-forest: var(--lake-forest-500);
+  --color-lake-forest-500: var(--lake-forest-500);
   --color-lake-forest-600: var(--lake-forest-600);
   --color-lake-forest-700: var(--lake-forest-700);
-  --color-lake-forest-800: var(--lake-forest-800);;
+  --color-lake-forest-800: var(--lake-forest-800);
   --color-lake-forest-900: var(--lake-forest-900);
   --color-lake-forest-950: var(--lake-forest-950);
 
   /* lodge-yellow */
-  --color-lodge-yellow-muted: var(--lodge-yellow-50);
+  --color-lodge-yellow: var(--lodge-yellow);
+  --color-lodge-yellow-muted: var(--lodge-yellow-muted);
+  --color-lodge-yellow-fade: var(--lodge-yellow-fade);
+
   --color-lodge-yellow-100: var(--lodge-yellow-100);
-  --color-lodge-yellow-fade: var(--lodge-yellow-200);
+  --color-lodge-yellow-200: var(--lodge-yellow-200);
   --color-lodge-yellow-300: var(--lodge-yellow-300);
   --color-lodge-yellow-400: var(--lodge-yellow-400);
-  --color-lodge-yellow: var(--lodge-yellow-500);
+  --color-lodge-yellow-500: var(--lodge-yellow-500);
   --color-lodge-yellow-600: var(--lodge-yellow-600);
   --color-lodge-yellow-700: var(--lodge-yellow-700);
   --color-lodge-yellow-800: var(--lodge-yellow-800);
   --color-lodge-yellow-900: var(--lodge-yellow-900);
   --color-lodge-yellow-950: var(--lodge-yellow-950);
-  --color-lodge-yellow-fade: var(--color-lodge-yellow-200);
 
   /* whiskey-sour */
-  --color-whiskey-sour-muted: var(--whiskey-sour-50);
+  --color-whiskey-sour: var(--whiskey-sour);
+  --color-whiskey-sour-muted: var(--whiskey-sour-muted);
+  --color-whiskey-sour-fade: var(--whiskey-sour-fade);
+
   --color-whiskey-sour-100: var(--whiskey-sour-100);
-  --color-whiskey-sour-fade: var(--whiskey-sour-200);
+  --color-whiskey-sour-200: var(--whiskey-sour-200);
   --color-whiskey-sour-300: var(--whiskey-sour-300);
   --color-whiskey-sour-400: var(--whiskey-sour-400);
-  --color-whiskey-sour: var(--whiskey-sour-500);
+  --color-whiskey-sour-500: var(--whiskey-sour-500);
   --color-whiskey-sour-600: var(--whiskey-sour-600);
   --color-whiskey-sour-700: var(--whiskey-sour-700);
   --color-whiskey-sour-800: var(--whiskey-sour-800);
@@ -348,25 +373,31 @@
   --color-whiskey-sour-950: var(--whiskey-sour-950);
 
   /* copper */
-  --color-copper-muted: var(--copper-50);
+  --color-copper: var(--copper);
+  --color-copper-muted: var(--copper-muted);
+  --color-copper-fade: var(--copper-fade);
+
   --color-copper-100: var(--copper-100);
-  --color-copper-fade: var(--copper-200);
+  --color-copper-200: var(--copper-200);
   --color-copper-300: var(--copper-300);
   --color-copper-400: var(--copper-400);
-  --color-copper: var(--copper-500);
+  --color-copper-500: var(--copper-500);
   --color-copper-600: var(--copper-600);
   --color-copper-700: var(--copper-700);
   --color-copper-800: var(--copper-800);
   --color-copper-900: var(--copper-900);
   --color-copper-950: var(--copper-950);
 
-    /* cowboy-umber */
-  --color-cowboy-umber-muted: var(--cowboy-umber-50);
+  /* cowboy-umber */
+  --color-cowboy-umber: var(--cowboy-umber);
+  --color-cowboy-umber-muted: var(--cowboy-umber-muted);
+  --color-cowboy-umber-fade: var(--cowboy-umber-fade);
+
   --color-cowboy-umber-100: var(--cowboy-umber-100);
-  --color-cowboy-umber-fade: var(--color-cowboy-umber-200);
+  --color-cowboy-umber-200: var(--cowboy-umber-200);
   --color-cowboy-umber-300: var(--cowboy-umber-300);
   --color-cowboy-umber-400: var(--cowboy-umber-400);
-  --color-cowboy-umber: var(--cowboy-umber-500);
+  --color-cowboy-umber-500: var(--cowboy-umber-500);
   --color-cowboy-umber-600: var(--cowboy-umber-600);
   --color-cowboy-umber-700: var(--cowboy-umber-700);
   --color-cowboy-umber-800: var(--cowboy-umber-800);
@@ -374,16 +405,18 @@
   --color-cowboy-umber-950: var(--cowboy-umber-950);
 
   /* smoke */
-    --color-smoke-muted: var(--smoke-50);
-    --color-smoke-100: var(--smoke-100);
-    --color-smoke-fade: var(--smoke-200);
-    --color-smoke-300: var(--smoke-300);
-    --color-smoke-400: var(--smoke-400);
-    --color-smoke: var(--smoke-500);
-    --color-smoke-600: var(--smoke-600);
-    --color-smoke-700: var(--smoke-700);
-    --color-smoke-800: var(--smoke-800);
-    --color-smoke-900: var(--smoke-900);
-    --color-smoke-950: var(--smoke-950);
+  --color-smoke: var(--smoke);
+  --color-smoke-muted: var(--smoke-muted);
+  --color-smoke-fade: var(--smoke-fade);
 
+  --color-smoke-100: var(--smoke-100);
+  --color-smoke-200: var(--smoke-200);
+  --color-smoke-300: var(--smoke-300);
+  --color-smoke-400: var(--smoke-400);
+  --color-smoke-500: var(--smoke-500);
+  --color-smoke-600: var(--smoke-600);
+  --color-smoke-700: var(--smoke-700);
+  --color-smoke-800: var(--smoke-800);
+  --color-smoke-900: var(--smoke-900);
+  --color-smoke-950: var(--smoke-950);
 }

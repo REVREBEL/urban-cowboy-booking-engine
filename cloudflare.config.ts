@@ -83,7 +83,7 @@ export default defineConfig(({ mode }) => {
         ...routes.map(pattern => triggers.fetch({ pattern, zone: "revrebel.io" })),
         ...(staging ? [] : [triggers.scheduled({ schedule: "*/15 * * * *" })]),
       ],
-      assets: { notFoundHandling: "single-page-application" },
+      assets: { notFoundHandling: "single-page-application", ...(local ? { runWorkerFirst: ["/api/*"] } : {}) },
       observability: {
         logs: { enabled: true, headSamplingRate: 1, invocationLogs: true, persist: true },
         traces: { enabled: true, headSamplingRate: 1, persist: true },

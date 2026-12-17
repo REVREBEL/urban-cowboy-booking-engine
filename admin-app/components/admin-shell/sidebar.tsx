@@ -4,13 +4,12 @@ import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
-import { ChevronDown, ChevronRight, X, Sparkles } from "lucide-react";
+import { ChevronDown, ChevronRight, X } from "lucide-react";
 import {
   BLUEPRINT_GROUPS,
   type BlueprintGroupDefinition,
   type BlueprintPage,
 } from "../../lib/blueprint-nav.ts";
-import { getNavIcon } from "./icons.tsx";
 import { useRateCardsFlag } from "../../lib/use-engine-options.ts";
 import { Button } from "../ui/button.tsx";
 import { cn } from "../../lib/utils.ts";
@@ -47,7 +46,7 @@ export function AdminSidebar({
     for (const group of BLUEPRINT_GROUPS) {
       initial[group.id] = true;
     }
-    initial["design-layout-subgroup"] = true;
+    initial["design-layout-subgroup"] = false;
     return initial;
   });
 
@@ -60,7 +59,6 @@ export function AdminSidebar({
 
   const renderPageItem = (page: BlueprintPage, isNested = false) => {
     const isActive = currentSlug === page.slug || pathname === page.path;
-    const PageIcon = getNavIcon(page.iconName);
 
     return (
       <li key={page.slug}>
@@ -69,50 +67,14 @@ export function AdminSidebar({
           onClick={onClose}
           aria-current={isActive ? "page" : undefined}
           className={cn(
-            "group flex items-center justify-between rounded-md px-2.5 py-1.5 text-xs transition-colors",
+            "flex items-center px-3 py-2 text-sm transition-colors",
             isNested && "pl-6",
             isActive
-              ? "bg-primary font-medium text-primary-foreground shadow-xs"
-              : "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
+              ? "bg-primary font-medium text-primary-foreground"
+              : "text-foreground hover:bg-muted hover:text-foreground",
           )}
         >
-          <div className="flex min-w-0 items-center gap-2">
-            <PageIcon
-              className={cn(
-                "h-3.5 w-3.5 shrink-0 transition-colors",
-                isActive
-                  ? "text-primary-foreground"
-                  : "text-muted-foreground group-hover:text-foreground",
-              )}
-            />
-            <span className="truncate">{page.label}</span>
-          </div>
-          <div className="flex items-center gap-1 shrink-0">
-            {page.isDelivered ? (
-              <span
-                className={cn(
-                  "rounded-full px-1.5 py-0.2 text-[9px] font-semibold uppercase tracking-wider",
-                  isActive
-                    ? "bg-primary-foreground/20 text-primary-foreground"
-                    : "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
-                )}
-                title="Delivered live panel"
-              >
-                Live
-              </span>
-            ) : (
-              <span
-                className={cn(
-                  "rounded px-1 py-0.2 text-[9px] tracking-wide",
-                  isActive
-                    ? "bg-primary-foreground/15 text-primary-foreground"
-                    : "text-muted-foreground/60",
-                )}
-              >
-                {page.classification}
-              </span>
-            )}
-          </div>
+          <span className="truncate">{page.label}</span>
         </Link>
       </li>
     );
@@ -120,7 +82,6 @@ export function AdminSidebar({
 
   const renderGroup = (group: BlueprintGroupDefinition, idPrefix: "desktop" | "mobile") => {
     const isExpanded = !!expandedGroups[group.id];
-    const GroupIcon = getNavIcon(group.iconName);
     const contentId = `${idPrefix}-nav-group-${group.id}`;
 
     return (
@@ -130,10 +91,9 @@ export function AdminSidebar({
           onClick={() => toggleGroup(group.id)}
           aria-expanded={isExpanded}
           aria-controls={contentId}
-          className="flex w-full items-center justify-between px-2.5 py-1 text-left text-[11px] font-semibold uppercase tracking-wider text-muted-foreground hover:text-foreground transition-colors"
+          className="flex w-full items-center justify-between px-3 py-1 text-left text-[11px] font-semibold uppercase tracking-wider text-muted-foreground hover:text-foreground transition-colors"
         >
           <div className="flex items-center gap-1.5 truncate">
-            <GroupIcon className="h-3.5 w-3.5 shrink-0 opacity-70" />
             <span className="truncate">{group.title}</span>
           </div>
           {isExpanded ? (
@@ -144,43 +104,30 @@ export function AdminSidebar({
         </button>
 
         {isExpanded && (
-          <ul id={contentId} className="mt-1 space-y-0.5">
-            {group.pages
-              .filter((page) => !isFlagHiddenPage(page))
-              .map((page) => renderPageItem(page))}
-
-            {/* Render nested subgroups (e.g. Design + Layout) */}
-            {group.subgroups?.map((subgroup) => {
-              const visibleSubgroupPages = subgroup.pages.filter((p) => !isFlagHiddenPage(p));
-              if (visibleSubgroupPages.length === 0) return null;
+          <ul id={contentId} className="mt-1 divide-y divide-sidebar-border/40 border border-sidebar-border/40">
+            {[...group.pages].sort((a, b) => {
+              const order = group.id === "commercial-engine" ? ["rates", "targeting", "policies", "upgrades", "add-ons", "recovery"]
+                : group.id === "content-studio" ? ["wordsmith", "design-layout", "messaging", "media", "icons", "social-feed"]
+                : group.id === "controls" ? ["users-access", "settings", "audit-log", "data-sync"] : [];
+              return order.length ? order.indexOf(a.slug) - order.indexOf(b.slug) : 0;
+            }).filter(page => !isFlagHiddenPage(page)).map(page => {
+              if (page.slug !== "design-layout") return renderPageItem(page);
+              const children = group.subgroups?.flatMap(subgroup => subgroup.pages.filter(p => !isFlagHiddenPage(p))) ?? [];
               const subId = `${idPrefix}-design-layout-subgroup`;
-              const isSubExpanded = !!expandedGroups["design-layout-subgroup"];
-              const SubIcon = getNavIcon(subgroup.iconName);
-
+              const isSubExpanded = !!expandedGroups["design-layout-subgroup"] || children.some(p => p.slug === currentSlug);
               return (
-                <li key={subgroup.title} className="pt-1">
-                  <button
-                    type="button"
-                    onClick={() => toggleGroup("design-layout-subgroup")}
-                    aria-expanded={isSubExpanded}
-                    aria-controls={subId}
-                    className="flex w-full items-center justify-between pl-3 pr-2 py-1 text-left text-[11px] font-medium text-muted-foreground hover:text-foreground"
-                  >
-                    <div className="flex items-center gap-1.5 truncate">
-                      <SubIcon className="h-3 w-3 shrink-0 opacity-70" />
-                      <span className="truncate">{subgroup.title}</span>
-                    </div>
-                    {isSubExpanded ? (
-                      <ChevronDown className="h-3 w-3 shrink-0 opacity-50" />
-                    ) : (
-                      <ChevronRight className="h-3 w-3 shrink-0 opacity-50" />
-                    )}
-                  </button>
-                  {isSubExpanded && (
-                    <ul id={subId} className="mt-0.5 space-y-0.5">
-                      {visibleSubgroupPages.map((p) => renderPageItem(p, true))}
-                    </ul>
-                  )}
+                <li key={page.slug}>
+                  <div className="flex items-center">
+                    <Link href={page.path} onClick={onClose} aria-current={currentSlug === page.slug ? "page" : undefined}
+                      className={cn("min-w-0 flex-1 px-3 py-2 text-sm", currentSlug === page.slug ? "bg-primary text-primary-foreground" : "hover:bg-muted")}>
+                      {page.label}
+                    </Link>
+                    {children.length > 0 && <button type="button" aria-label="Toggle Design + Layout pages" aria-controls={subId} aria-expanded={isSubExpanded}
+                      onClick={() => toggleGroup("design-layout-subgroup")} className="p-2 hover:bg-muted">
+                      {isSubExpanded ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+                    </button>}
+                  </div>
+                  {isSubExpanded && <ul id={subId}>{children.map(p => renderPageItem(p, true))}</ul>}
                 </li>
               );
             })}
@@ -190,22 +137,15 @@ export function AdminSidebar({
     );
   };
 
+  const orderedGroupIds = ["the-collection", "stay", "commercial-engine", "eat-and-drink", "content-studio", "experiences", "signals", "controls"];
+  const orderedGroups = orderedGroupIds.flatMap(id => BLUEPRINT_GROUPS.filter(group => group.id === id));
   const renderNavContent = (idPrefix: "desktop" | "mobile") => (
     <div className="flex h-full flex-col">
       {/* Brand Header */}
-      <div className="flex items-center justify-between border-b border-border px-4 py-3.5">
-        <Link
-          href="/"
-          onClick={onClose}
-          className="flex items-center gap-2 font-semibold text-sm tracking-tight text-foreground"
-        >
-          <div className="flex h-6 w-6 items-center justify-center rounded-md bg-primary text-primary-foreground">
-            <Sparkles className="h-3.5 w-3.5" />
-          </div>
-          <span>Urban Cowboy</span>
-          <span className="rounded border border-border px-1.5 py-0.5 text-[10px] font-normal text-muted-foreground">
-            Admin v2.9
-          </span>
+      <div className="flex items-start justify-between px-[18px] pt-[30px] pb-4">
+        <Link href="/" onClick={onClose} className="block text-foreground" aria-label="Urban Cowboy Admin home">
+          <span className="block font-heading text-[26px] leading-[0.9] font-bold tracking-tight">URBAN<br />COWBOY</span>
+          <span className="mt-2 block text-xs text-muted-foreground">The Lodge · Admin</span>
         </Link>
         {onClose && idPrefix === "mobile" && (
           <Button
@@ -224,19 +164,16 @@ export function AdminSidebar({
       {/* Blueprint Groups Navigation */}
       <nav
         aria-label={`${idPrefix === "mobile" ? "Mobile" : "Desktop"} Blueprint Navigation`}
-        className="flex-1 overflow-y-auto px-2 py-3"
+        className="min-h-0 flex-1 overflow-y-auto px-[18px] py-2"
       >
-        <div className="divide-y divide-border/60">
-          {BLUEPRINT_GROUPS.map((group) => renderGroup(group, idPrefix))}
+        <div className="space-y-0">
+          {orderedGroups.map((group) => renderGroup(group, idPrefix))}
         </div>
       </nav>
 
       {/* Footer details */}
-      <div className="border-t border-border p-3 text-[11px] text-muted-foreground">
-        <div className="flex items-center justify-between">
-          <span>Master Blueprint</span>
-          <span className="font-mono text-[10px]">30 Pages</span>
-        </div>
+      <div className="border-t border-border px-[18px] py-4 text-xs text-muted-foreground">
+        Urban Cowboy · Administration
       </div>
     </div>
   );
@@ -246,7 +183,7 @@ export function AdminSidebar({
       {/* Desktop Persistent Sidebar */}
       <aside
         className={cn(
-          "hidden w-64 shrink-0 border-r border-border bg-card lg:block",
+          "hidden w-[222px] shrink-0 border-r border-sidebar-border bg-sidebar text-sidebar-foreground lg:block",
           className,
         )}
       >

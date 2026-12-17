@@ -1,9 +1,8 @@
-/* Reuse the booking engine's Tailwind v4 design system rather than defining a
-   second token set for the admin app. */
-@import "../../src/styles/index.css";
+/* Admin-owned Tailwind v4 design system. */
+@import "../styles/index.css";
 
-/* Tailwind's automatic source detection starts at the workspace that owns this
-   stylesheet. Include the shared component tree so its utility classes are
-   emitted here as well. */
-@source "../../src";
+/* Generate utilities for legacy React panels and shared controls; do not import guest styles. */
+@source "../../src/dashboard";
+@source "../../src/components";
 @source ".";
+@source "../components";
