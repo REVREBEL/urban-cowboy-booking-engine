@@ -39,9 +39,12 @@ import {
 } from "../ui/card.tsx";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../ui/tabs.tsx";
 import { TableDefinitionHeader } from "../ui/schema-help.tsx";
+import { Input } from "../ui/input.tsx";
+import { NativeSelect } from "../ui/native-select.tsx";
+
 
 const INPUT_CLASS =
-  "w-full rounded-md border border-input bg-background px-3 py-1.5 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-ring";
+  "w-full";
 
 function formatTimestamp(value: string | null | undefined): string {
   if (!value) return "Never";
@@ -400,7 +403,7 @@ export function DataSyncPanel({
                   <label htmlFor="sync-search-input" className="text-xs font-medium text-foreground">
                     Search Reference
                   </label>
-                  <input
+                  <Input
                     id="sync-search-input"
                     type="search"
                     className={INPUT_CLASS}
@@ -414,7 +417,7 @@ export function DataSyncPanel({
                   <label htmlFor="sync-type-filter" className="text-xs font-medium text-foreground">
                     Reference Type
                   </label>
-                  <select
+                  <NativeSelect
                     id="sync-type-filter"
                     className={INPUT_CLASS}
                     value={referenceTypeFilter}
@@ -426,7 +429,7 @@ export function DataSyncPanel({
                         {rt}
                       </option>
                     ))}
-                  </select>
+                  </NativeSelect>
                 </div>
 
                 <div className="space-y-1">
@@ -436,7 +439,7 @@ export function DataSyncPanel({
                   >
                     Health State
                   </label>
-                  <select
+                  <NativeSelect
                     id="sync-health-filter"
                     className={INPUT_CLASS}
                     value={healthFilter}
@@ -447,7 +450,7 @@ export function DataSyncPanel({
                     <option value="stale">Stale</option>
                     <option value="unreconciled">Unreconciled</option>
                     <option value="failed">Failed</option>
-                  </select>
+                  </NativeSelect>
                 </div>
               </div>
             </CardContent>

@@ -19,6 +19,7 @@ export interface AdminSidebarProps {
   onClose?: () => void;
   triggerRef?: React.RefObject<HTMLButtonElement | null>;
   className?: string;
+  systemRole?: "system_admin" | "system_support" | null;
 }
 
 export function AdminSidebar({
@@ -26,6 +27,7 @@ export function AdminSidebar({
   onClose,
   triggerRef,
   className,
+  systemRole = null,
 }: AdminSidebarProps) {
   const pathname = usePathname();
   const currentSlug = pathname ? pathname.replace(/^\//, "").split("/")[0] : "";
@@ -170,6 +172,14 @@ export function AdminSidebar({
           {orderedGroups.map((group) => renderGroup(group, idPrefix))}
         </div>
       </nav>
+
+      {systemRole === "system_admin" && <div className="border-t border-sidebar-border px-[18px] py-3">
+        <div className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">REVREBEL Internal</div>
+        <ul className="space-y-1 text-sm">
+          <li><Link href="/system-admin" onClick={onClose} className="block rounded px-3 py-2 hover:bg-muted">System Administration</Link></li>
+          <li><Link href="/system-access" onClick={onClose} className="block rounded px-3 py-2 hover:bg-muted">Internal Access</Link></li>
+        </ul>
+      </div>}
 
       {/* Footer details */}
       <div className="border-t border-border px-[18px] py-4 text-xs text-muted-foreground">

@@ -10,7 +10,8 @@ type Icon = {
   id: string; name: string; slug: string; category: string; status?: string;
   is_global: number; locationIds: string[]; linked_ids: Record<string,string[]>;
 };
-type Registry = { items: Icon[]; categories: string[] };
+type ContentCategory = { id:string; code:string; name:string; description?:string|null };
+type Registry = { items: Icon[]; categories: ContentCategory[] };
 type SnapshotResult = { snapshotRefreshed?: boolean };
 function SnapshotRefreshWarning({api, onRecovered}: {api: DashboardApi; onRecovered: ()=>void}) {
   const [retrying,setRetrying]=useState(false);
@@ -48,6 +49,7 @@ export function IconUploadControl({api, feature, onSaved}: {
     return {registry,defaults};
   },[api]);
   const {data,error,loading,reload}=useDashboardResource(load);
+  const [category,setCategory]=useState("other");
   const [name,setName]=useState("");
   const [slug,setSlug]=useState("");
   const [svg,setSvg]=useState("");
@@ -86,12 +88,12 @@ export function IconUploadControl({api, feature, onSaved}: {
     try {
       if (!confirmUnique) {
         const result=await api.post<{matches:Match[]}>("/api/admin/icons/check",{
-          name,slug,category:"amenities",svgContent:svg,
+          name,slug,category:feature?"rooms":category,svgContent:svg,
         });
         if (result.matches.length) {setMatches(result.matches);return;}
       }
       const result=await api.post<{id:string} & SnapshotResult>("/api/admin/icons",{
-        name,slug,category:feature?"amenities":"general",svgContent:svg,
+        name,slug,category:feature?"rooms":category,svgContent:svg,
         isGlobal,locationIds:isGlobal?[]:locationIds,
         ...(feature?{amenitiesFeaturesId:feature.id}:{}),confirmUnique,
       });
@@ -128,6 +130,11 @@ export function IconUploadControl({api, feature, onSaved}: {
       <label className="flex flex-col gap-1 text-sm">Slug
         <input className="oc-input" value={slug} onChange={e=>{setSlug(slugify(e.target.value));setMatches(null);}}/>
       </label>
+      {!feature && <label className="flex flex-col gap-1 text-sm">Category
+        <select className="oc-input" value={category} disabled={busy} onChange={e=>setCategory(e.target.value)}>
+          {(data?.registry.categories??[]).map(item=><option key={item.id} value={item.code}>{item.name}</option>)}
+        </select>
+      </label>}
     </div>}
     {svg && <>
       <label className="flex items-center gap-2 text-sm">
@@ -201,7 +208,7 @@ export function IconRegistryPanel({api}: {api:DashboardApi}) {
         <label className="flex flex-col gap-1 text-sm">Category
           <select className="oc-input" value={category} onChange={event=>{setCategory(event.target.value);setStatus("");}}>
             <option value="">All categories</option>
-            {(data?.registry.categories??[]).map(value=><option key={value} value={value}>{value}</option>)}
+            {(data?.registry.categories??[]).map(value=><option key={value.id} value={value.code}>{value.name}</option>)}
           </select>
         </label>
         <label className="flex flex-col gap-1 text-sm">Status

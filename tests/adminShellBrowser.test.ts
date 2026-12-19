@@ -358,6 +358,8 @@ test("COW-143 admin browser: direct routes, responsive shell, focus trap and sco
     await page.getByRole("button", { name: /property scope/i }).waitFor();
     await page.getByText("Location feature stories", { exact: true }).waitFor();
     await page.getByText("Location feature icons", { exact: true }).waitFor();
+    await page.getByRole("complementary", { name: "Property media" }).waitFor();
+    assert.equal(await page.locator("[data-slot=record-layout]").count(), 1);
     assert.equal(await page.getByRole("button", { name: /property scope/i }).isDisabled(), false);
     await assertWidth();
     await page.setViewportSize({ width: 320, height: 700 });
@@ -510,13 +512,26 @@ test("COW-143 admin browser: direct routes, responsive shell, focus trap and sco
     // COW-152: browser regression: child unit selector in Space & components populates property-wide units across room types
     await navigate("/rooms", "Rooms");
     await page.getByRole("button", { name: "Open room Fixture Room" }).waitFor();
+    assert.equal(await page.locator("[data-slot=collection-layout]").count(), 1);
     await page.setViewportSize({ width: 1440, height: 1000 });
     await page.getByRole("button", { name: "List", exact: true }).click();
     assert.equal(await page.getByRole("button", { name: "List", exact: true }).getAttribute("aria-pressed"), "true");
     await page.getByRole("button", { name: "Cards", exact: true }).click();
+    const geometry = await page.getByRole("region", { name: "Room collection" }).evaluate(el => {
+      const controls = [...el.querySelectorAll("input, select, [data-slot=button]")].map(node => node.getBoundingClientRect());
+      const card = el.querySelector('button[aria-label^="Open room"]');
+      return { heights: controls.map(r => Math.round(r.height)), tops: controls.map(r => Math.round(r.top)), imageOffset: card?.firstElementChild ? Math.round(card.firstElementChild.getBoundingClientRect().top - card.getBoundingClientRect().top) : null };
+    });
+    assert.ok(geometry.heights.length >= 6 && geometry.heights.every(height => height === 36), "collection controls use the same shadcn height");
+    assert.equal(new Set(geometry.tops).size, 1, "collection controls share a top edge");
+    assert.equal(geometry.imageOffset, 1, "card image is aligned to the top border");
     if (process.env.ADMIN_LAYOUT_SCREENSHOT_DIR) await page.screenshot({ path: resolve(process.env.ADMIN_LAYOUT_SCREENSHOT_DIR, "urban-cowboy-rooms-collection.png") });
     await page.getByRole("button", { name: "Open room Fixture Room" }).click();
     await page.getByRole("heading", { name: "Room details", exact: true }).waitFor();
+    const fieldGeometry = await page.locator("main input:not([type=checkbox]), main select").evaluateAll(nodes =>
+      nodes.filter(node => node.getBoundingClientRect().width > 0).map(node => ({ height: Math.round(node.getBoundingClientRect().height), slot: node.getAttribute("data-slot") })),
+    );
+    assert.ok(fieldGeometry.length > 0 && fieldGeometry.every(field => field.height === 36 && ["input", "native-select"].includes(field.slot ?? "")), "editor text inputs and selects use consistent shadcn primitives");
     const nav = page.getByRole("navigation", { name: "Desktop Blueprint Navigation" });
     await nav.waitFor();
     const navOrder = await nav.getByRole("button").allTextContents();

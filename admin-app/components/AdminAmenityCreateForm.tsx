@@ -8,6 +8,8 @@ import { Form, FormField, FormItem, FormLabel, FormControl } from "./ui/form.tsx
 import { HumanSelect } from "./ui/human-select.tsx";
 import { CardSelect } from "./ui/card-select.tsx";
 import { Button } from "./ui/button.tsx";
+import { Input } from "./ui/input.tsx";
+
 
 const categories = "amenity_feature_categories";
 const types = "amenity_feature_types";
@@ -41,8 +43,8 @@ export function AdminAmenityCreateForm({api, collectionScope, onCreated}: Amenit
     } catch (cause) {setError(cause instanceof Error?cause.message:String(cause));}
     finally {setBusy(false);}
   }}>
-    <FormField name="name"><FormItem><FormLabel schemaTable="amenities_features" schemaColumn="name">Feature name</FormLabel><FormControl><input className="oc-input w-full" required maxLength={200} value={name} onChange={e=>setName(e.target.value)}/></FormControl></FormItem></FormField>
-    <FormField name="category"><FormItem><FormLabel schemaTable="amenities_features" schemaColumn="category_id">Category</FormLabel><FormControl>{categoryOptions.length===1 ? <input className="oc-input w-full" readOnly value={selectedCategory.name}/> : <HumanSelect required placeholder="" value={selectedCategory.id} onChange={e=>setCategory(e.target.value)} options={categoryOptions.map(r=>r.id)} domain={categories} store={store} tenantId={tenantId ?? undefined}/>}</FormControl></FormItem></FormField>
+    <FormField name="name"><FormItem><FormLabel schemaTable="amenities_features" schemaColumn="name">Feature name</FormLabel><FormControl><Input className="w-full" required maxLength={200} value={name} onChange={e=>setName(e.target.value)}/></FormControl></FormItem></FormField>
+    <FormField name="category"><FormItem><FormLabel schemaTable="amenities_features" schemaColumn="category_id">Category</FormLabel><FormControl>{categoryOptions.length===1 ? <Input className="w-full" readOnly value={selectedCategory.name}/> : <HumanSelect required placeholder="" value={selectedCategory.id} onChange={e=>setCategory(e.target.value)} options={categoryOptions.map(r=>r.id)} domain={categories} store={store} tenantId={tenantId ?? undefined}/>}</FormControl></FormItem></FormField>
     <CardSelect label="Type" domain={types} store={store} tenantId={tenantId ?? undefined} options={typeOptions.map(r=>r.id)} value={selectedType.id} onChange={setType}/>
     <p className="text-xs text-muted-foreground">New features start global. Change location scope after creating them.</p>
     <Button type="submit" disabled={busy}>Create feature</Button>

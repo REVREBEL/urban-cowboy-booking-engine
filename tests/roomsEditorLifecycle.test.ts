@@ -21,6 +21,7 @@ import {
   listAdminRooms as rawListAdminRooms,
   getAdminRoomDetail as rawGetAdminRoomDetail,
   updateAdminRoomDetails as rawUpdateAdminRoomDetails,
+  relinkAdminRoomMewsCategory as rawRelinkAdminRoomMewsCategory,
   updateAdminRoomAmenities as rawUpdateAdminRoomAmenities,
   updateAdminRoomPolicies as rawUpdateAdminRoomPolicies,
   createAdminRoomReview as rawCreateAdminRoomReview,
@@ -381,6 +382,10 @@ function updateAdminRoomDetails(testCtx: TestContext, roomId: string, body: any)
   return executeHandler(testCtx, rawUpdateAdminRoomDetails, [roomId], body, `https://dashboard.example.test/api/admin/rooms/${roomId}/details`, "PATCH");
 }
 
+function relinkAdminRoomMewsCategory(testCtx: TestContext, roomId: string, body: any) {
+  return executeHandler(testCtx, rawRelinkAdminRoomMewsCategory, [roomId], body, `https://dashboard.example.test/api/admin/rooms/${roomId}/mews-category`, "POST");
+}
+
 function updateAdminRoomAmenities(testCtx: TestContext, roomId: string, body: any) {
   return executeHandler(testCtx, rawUpdateAdminRoomAmenities, [roomId], body, `https://dashboard.example.test/api/admin/rooms/${roomId}/amenities`, "PUT");
 }
@@ -612,6 +617,36 @@ test("COW-152: updateAdminRoomDetails updates room details and strictly rejects 
   assert.equal(detailCheck.room.mews_room_category_id, "mews-cat-ph");
 });
 
+test("COW-152: controlled Mews room category relink accepts only imported property references", async () => {
+  const db = makeDb();
+  const ctx = makeCtx(db);
+
+  db.prepare(
+    `INSERT INTO mews_reference_sync
+      (id, tenant_id, location_id, reference_type, reference_id, payload_json)
+     VALUES (?1, ?2, ?3, 'room_category', ?4, ?5)`,
+  ).run(
+    "sync-room-cat-relink",
+    TENANT,
+    LOC_NASHVILLE,
+    "mews-cat-corrected",
+    JSON.stringify({ Id: "mews-cat-corrected", Name: "Corrected Penthouse" }),
+  );
+
+  const relinked = await relinkAdminRoomMewsCategory(ctx, "room-penthouse", {
+    mewsRoomCategoryId: "mews-cat-corrected",
+  });
+  assert.equal(relinked.success, true);
+
+  const detail = await getAdminRoomDetail(ctx, "room-penthouse");
+  assert.equal(detail.room.mews_room_category_id, "mews-cat-corrected");
+
+  await assert.rejects(
+    () => relinkAdminRoomMewsCategory(ctx, "room-penthouse", { mewsRoomCategoryId: "not-imported" }),
+    (err: any) => err.status === 400 && err.data?.error === "mews_room_category_not_imported",
+  );
+});
+
 test("COW-152: updateAdminRoomDetails rejects cross-tenant foreign keys", async () => {
   const db = makeDb();
   const ctx = makeCtx(db, { method: "PATCH" });
@@ -622,6 +657,32 @@ test("COW-152: updateAdminRoomDetails rejects cross-tenant foreign keys", async 
       building_id: "b-other",
     });
   }, (err: any) => err.status === 400 && err.data?.code === "invalid_building");
+});
+
+test("COW-152: room property reassignment persists and enforces target-property authorization", async () => {
+  const db = makeDb();
+  const adminCtx = makeCtx(db, { method: "PATCH" });
+
+  const moved = await updateAdminRoomDetails(adminCtx, "room-penthouse", {
+    location_id: LOC_CATSKILLS,
+    building_id: "b-lodge",
+    group_id: "",
+  });
+  assert.equal(moved.success, true);
+
+  const detail = await getAdminRoomDetail(adminCtx, "room-penthouse");
+  assert.equal(detail.room.location_id, LOC_CATSKILLS);
+  assert.equal(detail.room.building_id, "b-lodge");
+
+  const restrictedCtx = makeCtx(db, { method: "PATCH", authorizedPropertyId: LOC_NASHVILLE });
+  await assert.rejects(
+    () => updateAdminRoomDetails(restrictedCtx, "room-penthouse", {
+      location_id: LOC_CATSKILLS,
+      building_id: "b-lodge",
+      group_id: "",
+    }),
+    (err: any) => err.status === 403,
+  );
 });
 
 test("COW-152: physical room units and space hierarchy components CRUD", async () => {

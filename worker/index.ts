@@ -149,6 +149,7 @@ import {
   listAdminRooms,
   getAdminRoomDetail,
   updateAdminRoomDetails,
+  relinkAdminRoomMewsCategory,
   updateAdminRoomAmenities,
   updateAdminRoomPolicies,
   createAdminRoomReview,
@@ -838,6 +839,16 @@ async function handleRequest(request: Request, env: Env, ctx: ExecutionContext):
         ? createRoomHotspot(adminCtx, roomId)
         : listRoomHotspots(adminCtx, roomId);
     }
+    const roomMewsCategory = url.pathname.match(/^\/api\/admin\/rooms\/([^/]+)\/mews-category\/?$/);
+    if (roomMewsCategory) {
+      let roomId: string;
+      try { roomId = decodeURIComponent(roomMewsCategory[1]); }
+      catch { return json({ error: "invalid_room_id" }, 400); }
+      if (!roomId) return json({ error: "invalid_room_id" }, 400);
+      if (request.method === "POST") return relinkAdminRoomMewsCategory(adminCtx, roomId);
+      return json({ error: "not_found" }, 404);
+    }
+
     const roomDetail = url.pathname.match(/^\/api\/admin\/rooms\/([^/]+)\/?$/);
     if (roomDetail) {
       let roomId: string;

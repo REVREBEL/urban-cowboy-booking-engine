@@ -24,6 +24,7 @@ export interface AdminShellProps {
   children: React.ReactNode;
   userEmail?: string;
   isAdmin?: boolean;
+  systemRole?: "system_admin" | "system_support" | null;
   initialPropertyId?: string;
   authorizedPropertyId?: string | null;
   properties?: readonly PropertyScope[];
@@ -37,6 +38,7 @@ export function AdminShell({
   children,
   userEmail = "Authenticated",
   isAdmin = false,
+  systemRole = null,
   initialPropertyId = "all",
   authorizedPropertyId = null,
   properties,
@@ -82,6 +84,7 @@ export function AdminShell({
           isOpen={mobileNavOpen}
           onClose={() => setMobileNavOpen(false)}
           triggerRef={menuTriggerRef}
+          systemRole={systemRole}
         />
 
         {/* Main Content Column */}

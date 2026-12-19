@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { LayoutGrid, List, Search, SlidersHorizontal } from "lucide-react";
+import { Input } from "./input.tsx";
 import { Button } from "./button.tsx";
 import { Card, CardContent } from "./card.tsx";
 import { cn } from "../../lib/utils.ts";
@@ -72,13 +73,13 @@ export function ResponsiveCollection<T>({
           {searchFilter && (
             <div className="relative min-w-[200px] flex-1 sm:w-64 sm:flex-none">
               <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-              <input
+              <Input
                 type="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder={searchPlaceholder}
                 aria-label={searchPlaceholder}
-                className="h-9 w-full rounded-md border border-border bg-background pl-8 pr-3 text-xs placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+                className="w-full pl-8"
               />
             </div>
           )}

@@ -125,6 +125,21 @@
       "id": 25,
       "file": "0025_cow160_instagram_posts.sql",
       "sha256": "563c8d6873dff57f369d3841e8f9c38c62751a4e7a5793dc1d1267d18efe8239"
+    },
+    {
+      "id": 26,
+      "file": "0026_system_content_categories.sql",
+      "sha256": "d767b789846b8a4a523d7e56c05dbef55e033c1be4dab9618fedcdc3d8fc15a0"
+    },
+    {
+      "id": 27,
+      "file": "0027_system_administration.sql",
+      "sha256": "3713355415d21dc44f43bb2791d737baa21a4d68d26c2c74a26e1179838173c0"
+    },
+    {
+      "id": 28,
+      "file": "0028_correct_system_content_categories.sql",
+      "sha256": "d0efd43c1a174adc35020c4734c7b459f9f3cd799f83084b7a082defb30b5991"
     }
   ]
 }

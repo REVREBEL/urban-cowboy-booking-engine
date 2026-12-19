@@ -42,6 +42,8 @@ export interface AdminSession extends Principal {
   expiresAt: number | null;
   /** Verified booking-Worker scope, never populated from browser input. */
   propertyOptions?: readonly PropertyScope[];
+  systemRole?: "system_admin" | "system_support" | null;
+  systemPermissions?: string[];
 }
 
 export function authEnvFromProcess(): AdminAuthEnv {
@@ -71,7 +73,7 @@ export function sessionFromClaims(claims: AccessClaims, env: AdminAuthEnv): Admi
 export function sessionFromVerifiedScope(session: AdminSession, data: unknown): AdminSession {
   const denied: AdminSession = {
     ...session, roles: [], authorizedProperties: [], directoryRole: null,
-    canManageUsers: false, canGrantAdmin: false, propertyOptions: [],
+    canManageUsers: false, canGrantAdmin: false, propertyOptions: [], systemRole:null, systemPermissions:[],
   };
   if (!data || typeof data !== "object") return denied;
   const scope = data as Record<string, unknown>;
@@ -96,6 +98,8 @@ export function sessionFromVerifiedScope(session: AdminSession, data: unknown): 
     authorizedProperties: scope.portfolio ? "all" : [...ids],
     canManageUsers: roles.includes("admin") && scope.canManageUsers === true,
     canGrantAdmin: roles.includes("admin") && scope.portfolio && scope.canGrantAdmin === true,
+    systemRole: scope.systemRole === "system_admin" || scope.systemRole === "system_support" ? scope.systemRole : null,
+    systemPermissions: Array.isArray(scope.systemPermissions) ? scope.systemPermissions.filter((p):p is string=>typeof p==="string") : [],
     propertyOptions: [...(scope.portfolio ? [PORTFOLIO_PROPERTIES[0]] : []), ...locations],
   };
 }
@@ -113,6 +117,7 @@ export function publicSession(session: AdminSession | null) {
     roles: session.roles,
     tenantId: session.tenantId,
     expiresAt: session.expiresAt,
+    systemRole: session.systemRole ?? null,
   };
 }
 

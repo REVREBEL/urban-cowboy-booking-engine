@@ -37,7 +37,7 @@ export default defineConfig(({ isSsrBuild }) => ({
     strictPort: false,
     proxy: process.env.UC_CF_PROJECT === "booking" ? undefined : {
       "/api": {
-        target: "http://127.0.0.1:8787",
+        target: `http://127.0.0.1:${process.env.UC_CF_DEV_PORT?.trim() || "8787"}`,
         changeOrigin: true,
       },
     },

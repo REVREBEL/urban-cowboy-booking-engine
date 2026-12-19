@@ -3445,7 +3445,7 @@ export const BLUEPRINT_TABLE_SCHEMAS: Record<string, TableSchemaInfo> = {
     evidence: "exact_candidate_ddl",
     isLiveTable: true,
     storageTier: "d1",
-    columns: ["id","tenant_id","name","slug","category","svg_content","svg_hash","normalized_svg_hash","view_box","is_global","status","created_at","updated_at"],
+    columns: ["id","tenant_id","name","slug","category_id","svg_content","svg_hash","normalized_svg_hash","view_box","is_global","status","created_at","updated_at"],
     fields: [
       {
         column: "id",
@@ -3478,12 +3478,12 @@ export const BLUEPRINT_TABLE_SCHEMAS: Record<string, TableSchemaInfo> = {
         required: true,
       },
       {
-        column: "category",
+        column: "category_id",
         uiLabel: "Category",
-        description: "Category — Reusable SVG identity, safe renderable SVG and normalized hash.",
+        description: "System-managed content classification reference.",
         sqlType: "TEXT",
         required: true,
-        defaultValue: "'general'",
+        relationshipTable: "sys_content_categories",
       },
       {
         column: "svg_content",

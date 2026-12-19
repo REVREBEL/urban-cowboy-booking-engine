@@ -855,15 +855,38 @@ export async function updateAdminRoomDetails(
   const name = body.name !== undefined ? String(body.name).trim() : existing.name;
   if (!name) return json({ error: "name_required", message: "Room type name cannot be empty." }, 400);
 
-  // 2. Upfront Building Validation
+  // 2. Property and building validation
+  const targetLocationId =
+    body.location_id !== undefined
+      ? (body.location_id ? String(body.location_id).trim() : null)
+      : existing.location_id;
+
+  if (!targetLocationId) {
+    return json({ error: "location_required", message: "A room type must belong to a property." }, 400);
+  }
+
+  const locationChanged = targetLocationId !== existing.location_id;
+
+  if (body.location_id !== undefined) {
+    const locationRow = await db
+      .prepare("SELECT id FROM locations WHERE tenant_id = ?1 AND id = ?2")
+      .bind(scope, targetLocationId)
+      .first();
+    if (!locationRow) {
+      return json({ error: "invalid_location_id", message: "Property does not exist in tenant." }, 400);
+    }
+    if (!(authorization instanceof Response) && !isPropertyAuthorized(authorization, targetLocationId)) {
+      return json({ error: "forbidden" }, 403, "no-store");
+    }
+  }
+
   if (body.building_id !== undefined) {
     if (body.building_id !== null && body.building_id !== "") {
       const bRow = await db
         .prepare(
-          `SELECT id FROM buildings WHERE tenant_id = ?1 AND id = ?2
-           ${existing.location_id ? "AND location_id = ?3" : ""}`,
+          `SELECT id FROM buildings WHERE tenant_id = ?1 AND id = ?2 AND location_id = ?3`,
         )
-        .bind(...(existing.location_id ? [scope, body.building_id, existing.location_id] : [scope, body.building_id]))
+        .bind(scope, body.building_id, targetLocationId)
         .first();
       if (!bRow) {
         return json(
@@ -910,9 +933,9 @@ export async function updateAdminRoomDetails(
       const groupRow = (await db
         .prepare(
           `SELECT id, location_id FROM room_type_groups WHERE tenant_id = ?1 AND id = ?2
-           ${existing.location_id ? "AND location_id = ?3" : ""}`,
+           AND location_id = ?3`,
         )
-        .bind(...(existing.location_id ? [scope, body.group_id, existing.location_id] : [scope, body.group_id]))
+        .bind(scope, body.group_id, targetLocationId)
         .first()) as { id: string; location_id: string } | null;
 
       if (!groupRow) {
@@ -927,8 +950,39 @@ export async function updateAdminRoomDetails(
     }
   }
 
+  if (locationChanged && existing.location_id) {
+    const componentLink = await db
+      .prepare(
+        `SELECT 1
+         FROM room_components c
+         JOIN rooms r
+           ON r.tenant_id = c.tenant_id
+          AND r.location_id = c.location_id
+          AND (r.id = c.room_id OR r.id = c.component_room_id)
+         WHERE c.tenant_id = ?1
+           AND c.location_id = ?2
+           AND r.room_type_id = ?3
+         LIMIT 1`,
+      )
+      .bind(scope, existing.location_id, roomId)
+      .first();
+
+    if (componentLink) {
+      return json(
+        {
+          error: "room_has_location_bound_components",
+          message: "Remove room component relationships before moving this room type to another property.",
+        },
+        409,
+      );
+    }
+  }
+
   // All validations succeeded. Build batch statements for atomic execution.
   const statements: any[] = [];
+  if (locationChanged) {
+    statements.push(db.prepare("PRAGMA defer_foreign_keys = ON"));
+  }
 
   if (body.room_class_id !== undefined) {
     if (body.room_class_id !== null && body.room_class_id !== "") {
@@ -979,7 +1033,7 @@ export async function updateAdminRoomDetails(
              VALUES(?1, ?2, ?3, ?4)
              ON CONFLICT(tenant_id, location_id, room_type_id) DO UPDATE SET group_id = ?4`,
           )
-          .bind(scope, existing.location_id, roomId, body.group_id),
+          .bind(scope, targetLocationId, roomId, body.group_id),
       );
     } else {
       statements.push(
@@ -1000,6 +1054,7 @@ export async function updateAdminRoomDetails(
   const longDesc = body.long_description !== undefined ? (body.long_description ? String(body.long_description).trim() : null) : existing.long_description;
   const benefitStmt = body.benefit_statement !== undefined ? (body.benefit_statement ? String(body.benefit_statement).trim() : null) : existing.benefit_statement;
   const buildingId = body.building_id !== undefined ? (body.building_id ? String(body.building_id).trim() : null) : existing.building_id;
+  const locationId = targetLocationId;
   const sqft = body.square_feet !== undefined ? (body.square_feet ? String(body.square_feet).trim() : null) : existing.square_feet;
   const numBedrooms = body.number_of_bedrooms !== undefined ? (body.number_of_bedrooms != null ? Number(body.number_of_bedrooms) : null) : existing.number_of_bedrooms;
   const numBeds = body.number_of_beds !== undefined ? (body.number_of_beds != null ? Number(body.number_of_beds) : null) : existing.number_of_beds;
@@ -1021,16 +1076,17 @@ export async function updateAdminRoomDetails(
            short_description = ?6,
            long_description = ?7,
            benefit_statement = ?8,
-           building_id = ?9,
-           square_feet = ?10,
-           number_of_bedrooms = ?11,
-           number_of_beds = ?12,
-           is_suite = ?13,
-           is_room = ?14,
-           active = ?15,
-           component_room = ?16,
-           sort_order = ?17
-         WHERE tenant_id = ?18 AND id = ?19`,
+           location_id = ?9,
+           building_id = ?10,
+           square_feet = ?11,
+           number_of_bedrooms = ?12,
+           number_of_beds = ?13,
+           is_suite = ?14,
+           is_room = ?15,
+           active = ?16,
+           component_room = ?17,
+           sort_order = ?18
+         WHERE tenant_id = ?19 AND id = ?20`,
       )
       .bind(
         name,
@@ -1041,6 +1097,7 @@ export async function updateAdminRoomDetails(
         shortDesc,
         longDesc,
         benefitStmt,
+        locationId,
         buildingId,
         sqft,
         numBedrooms,
@@ -1055,9 +1112,107 @@ export async function updateAdminRoomDetails(
       ),
   );
 
+  if (locationChanged && existing.location_id) {
+    statements.push(
+      db
+        .prepare(
+          `UPDATE rooms
+           SET location_id = ?1
+           WHERE tenant_id = ?2
+             AND location_id = ?3
+             AND room_type_id = ?4`,
+        )
+        .bind(targetLocationId, scope, existing.location_id, roomId),
+    );
+  }
+
   await db.batch(statements);
 
   return json({ success: true, id: roomId }, 200);
+}
+
+export async function relinkAdminRoomMewsCategory(
+  ctx: RoomsAdminCtx,
+  roomId: string,
+  authorize: RoomsAdminAuthorize = authorizeScopedRequest,
+): Promise<Response> {
+  const authorization = await authorize(ctx.request, ctx.env, "admin");
+  const scope = failClosedTenant(authorization);
+  if (scope instanceof Response) return scope;
+
+  const db = getDb(ctx.env);
+  if (!db) return json({ error: "D1 not configured" }, 503, "no-store");
+
+  const room = (await db
+    .prepare("SELECT id, location_id, mews_room_category_id FROM room_types WHERE tenant_id = ?1 AND id = ?2")
+    .bind(scope, roomId)
+    .first()) as { id: string; location_id?: string | null; mews_room_category_id?: string | null } | null;
+
+  if (!room) return json({ error: "room_not_found" }, 404, "no-store");
+  if (!(authorization instanceof Response) && !isPropertyAuthorized(authorization, room.location_id)) {
+    return json({ error: "forbidden" }, 403, "no-store");
+  }
+
+  let body: any;
+  try {
+    body = await ctx.request.json();
+  } catch {
+    return json({ error: "invalid_json_body" }, 400);
+  }
+
+  const mewsRoomCategoryId = String(body?.mewsRoomCategoryId ?? "").trim();
+  if (!mewsRoomCategoryId) {
+    return json({ error: "mews_room_category_required", message: "Select an imported Mews room category." }, 400);
+  }
+
+  const imported = await db
+    .prepare(
+      `SELECT reference_id, location_id
+       FROM mews_reference_sync
+       WHERE tenant_id = ?1
+         AND reference_type = 'room_category'
+         AND reference_id = ?2
+         AND (location_id = ?3 OR location_id IS NULL)
+       LIMIT 1`,
+    )
+    .bind(scope, mewsRoomCategoryId, room.location_id ?? null)
+    .first();
+
+  if (!imported) {
+    return json(
+      {
+        error: "mews_room_category_not_imported",
+        message: "That Mews room category is not present in the imported reference catalog for this property.",
+      },
+      400,
+    );
+  }
+
+  const conflict = await db
+    .prepare(
+      "SELECT id, name FROM room_types WHERE tenant_id = ?1 AND mews_room_category_id = ?2 AND id <> ?3 LIMIT 1",
+    )
+    .bind(scope, mewsRoomCategoryId, roomId)
+    .first();
+
+  if (conflict) {
+    return json(
+      {
+        error: "mews_room_category_already_linked",
+        message: "That Mews room category is already linked to another room type.",
+      },
+      409,
+    );
+  }
+
+  await db
+    .prepare(
+      "UPDATE room_types SET mews_room_category_id = ?1 WHERE tenant_id = ?2 AND id = ?3",
+    )
+    .bind(mewsRoomCategoryId, scope, roomId)
+    .run();
+
+  return json({ success: true, id: roomId, mewsRoomCategoryId }, 200);
 }
 
 // ============================================================================

@@ -1,6 +1,6 @@
 import { LOCAL_PREVIEW_HEADER } from "../../worker/auth.ts";
 import { assertionFromHeaders, isSameOriginMutation } from "./auth.ts";
-import { getAdminRuntimeConfig } from "./env.ts";
+import { getAdminRuntimeConfig, LOCAL_BOOKING_API_ORIGIN } from "./env.ts";
 import { isLocalPreviewEnabled } from "./preview-auth.ts";
 
 const ALLOWED_PREFIXES = ["/api/admin/", "/api/content/", "/api/d1/", "/api/analytics/"] as const;
@@ -14,7 +14,7 @@ const FORWARDED_RESPONSE_HEADERS = ["content-type", "x-content-source", "retry-a
  * constant on purpose: no environment value can redirect preview traffic to a
  * deployed Worker or production D1.
  */
-const LOCAL_PREVIEW_API_ORIGIN = "http://localhost:8787";
+const LOCAL_PREVIEW_API_ORIGIN = LOCAL_BOOKING_API_ORIGIN;
 const PREVIEW_TIMEOUT_MS = 8_000;
 
 

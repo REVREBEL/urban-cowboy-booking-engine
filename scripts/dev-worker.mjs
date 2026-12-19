@@ -34,5 +34,6 @@ const env = { ...process.env, UC_CF_PROJECT: "booking",
   VITE_SHOW_API_DEBUGGER: "true" };
 const build = spawnSync("pnpm", ["exec", "vite", "build", "--mode", "development"], { cwd: root, stdio: "inherit", env });
 if (build.error || build.status !== 0) process.exit(build.status ?? 1);
-const result = spawnSync("pnpm", ["exec", "vite", "--mode", "development", "--port", "8787", "--host", "127.0.0.1", "--strictPort", ...process.argv.slice(2)], { cwd: root, stdio: "inherit", env });
+const workerPort = process.env.UC_CF_DEV_PORT?.trim() || "8787";
+const result = spawnSync("pnpm", ["exec", "vite", "--mode", "development", "--port", workerPort, "--host", "127.0.0.1", "--strictPort", ...process.argv.slice(2)], { cwd: root, stdio: "inherit", env });
 process.exit(result.status ?? 1);

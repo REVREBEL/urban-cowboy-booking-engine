@@ -21,6 +21,9 @@ import {
   Layers,
   ExternalLink,
 } from "lucide-react";
+import { Input } from "../ui/input.tsx";
+import { NativeSelect } from "../ui/native-select.tsx";
+
 
 function isHttpSourceUrl(value: string): boolean {
   try {
@@ -347,25 +350,25 @@ export function MediaAssetPicker({
             <div className="flex flex-wrap items-center gap-2">
               <div className="relative flex-1 min-w-[200px]">
                 <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-                <input
+                <Input
                   type="search"
                   placeholder="Search by filename or alt text..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full rounded-md border border-border bg-background pl-8 pr-3 py-1.5 text-xs text-foreground focus:outline-hidden focus:ring-1 focus:ring-ring"
+                  className="w-full pl-8 pr-3"
                 />
               </div>
 
-              <select
+              <NativeSelect
                 value={selectedKind}
                 onChange={(e) => setSelectedKind(e.target.value)}
-                className="rounded-md border border-border bg-background px-2.5 py-1.5 text-xs text-foreground focus:outline-hidden focus:ring-1 focus:ring-ring"
+
               >
                 <option value="all">All Kinds</option>
                 <option value="image">Images</option>
                 <option value="video">Videos</option>
                 <option value="document">Documents</option>
-              </select>
+              </NativeSelect>
 
               <Button variant="ghost" size="sm" onClick={() => fetchCatalog()}>
                 Refresh
@@ -494,41 +497,41 @@ export function MediaAssetPicker({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <label className="flex flex-col gap-1">
                     <span className="text-[11px] text-muted-foreground">Alt Text Override</span>
-                    <input
+                    <Input
                       type="text"
                       placeholder={selectedAsset.altText || "Inherit asset alt text"}
                       value={altTextOverride}
                       onChange={(e) => setAltTextOverride(e.target.value)}
-                      className="rounded border border-border bg-background px-2 py-1 text-xs"
+
                     />
                   </label>
                   <label className="flex flex-col gap-1">
                     <span className="text-[11px] text-muted-foreground">Caption Override</span>
-                    <input
+                    <Input
                       type="text"
                       placeholder={selectedAsset.caption || "Inherit asset caption"}
                       value={captionOverride}
                       onChange={(e) => setCaptionOverride(e.target.value)}
-                      className="rounded border border-border bg-background px-2 py-1 text-xs"
+
                     />
                   </label>
                   <label className="flex flex-col gap-1">
                     <span className="text-[11px] text-muted-foreground">Display Order</span>
-                    <input
+                    <Input
                       type="number"
                       value={displayOrder}
                       onChange={(e) => setDisplayOrder(parseInt(e.target.value, 10) || 0)}
-                      className="rounded border border-border bg-background px-2 py-1 text-xs"
+
                     />
                   </label>
                   <label className="flex flex-col gap-1">
                     <span className="text-[11px] text-muted-foreground">Description Override</span>
-                    <input
+                    <Input
                       type="text"
                       placeholder="Optional placement description"
                       value={descriptionOverride}
                       onChange={(e) => setDescriptionOverride(e.target.value)}
-                      className="rounded border border-border bg-background px-2 py-1 text-xs"
+
                     />
                   </label>
                 </div>
@@ -585,95 +588,95 @@ export function MediaAssetPicker({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <label className="flex flex-col gap-1">
                 <span className="font-medium text-foreground">Media Kind</span>
-                <select
+                <NativeSelect
                   value={uploadKind}
                   onChange={(e) => setUploadKind(e.target.value as "image" | "video" | "document")}
-                  className="rounded border border-border bg-background px-2.5 py-1.5 text-xs"
+
                 >
                   <option value="image">Image</option>
                   <option value="video">Video</option>
                   <option value="document">Document</option>
-                </select>
+                </NativeSelect>
               </label>
 
               <label className="flex flex-col gap-1">
                 <span className="font-medium text-foreground">Original Filename</span>
-                <input
+                <Input
                   type="text"
                   placeholder="e.g. cabin-suite-hero.jpg"
                   value={uploadFilename}
                   onChange={(e) => setUploadFilename(e.target.value)}
-                  className="rounded border border-border bg-background px-2.5 py-1.5 text-xs"
+
                 />
               </label>
 
               <label className="flex flex-col gap-1">
                 <span className="font-medium text-foreground">Existing Webflow Source URL</span>
-                <input
+                <Input
                   type="url"
                   placeholder="https://cdn.prod.website-files.com/..."
                   value={uploadUrl}
                   onChange={(e) => setUploadUrl(e.target.value)}
-                  className="rounded border border-border bg-background px-2.5 py-1.5 text-xs"
+
                 />
               </label>
 
               <label className="flex flex-col gap-1">
                 <span className="font-medium text-foreground">Alt Text</span>
-                <input
+                <Input
                   type="text"
                   placeholder="Descriptive text for accessibility"
                   value={uploadAltText}
                   onChange={(e) => setUploadAltText(e.target.value)}
-                  className="rounded border border-border bg-background px-2.5 py-1.5 text-xs"
+
                 />
               </label>
 
               <label className="flex flex-col gap-1">
                 <span className="font-medium text-foreground">Caption</span>
-                <input
+                <Input
                   type="text"
                   placeholder="Public editorial caption"
                   value={uploadCaption}
                   onChange={(e) => setUploadCaption(e.target.value)}
-                  className="rounded border border-border bg-background px-2.5 py-1.5 text-xs"
+
                 />
               </label>
 
               <label className="flex flex-col gap-1">
                 <span className="font-medium text-foreground">SHA-256 Checksum</span>
-                <input
+                <Input
                   type="text"
                   placeholder="Hex string for content integrity"
                   value={uploadSha256}
                   onChange={(e) => setUploadSha256(e.target.value)}
-                  className="rounded border border-border bg-background px-2.5 py-1.5 text-xs font-mono text-[11px]"
+                  className="font-mono"
                 />
               </label>
 
               <div className="grid grid-cols-2 gap-2">
                 <label className="flex flex-col gap-1">
                   <span className="font-medium text-foreground">Width (px)</span>
-                  <input
+                  <Input
                     type="number"
                     placeholder="1920"
                     value={uploadWidth}
                     onChange={(e) =>
                       setUploadWidth(e.target.value ? parseInt(e.target.value, 10) : "")
                     }
-                    className="rounded border border-border bg-background px-2.5 py-1.5 text-xs"
+
                   />
                 </label>
                 <label className="flex flex-col gap-1">
                   <span className="font-medium text-foreground">Height (px)</span>
-                  <input
+                  <Input
                     type="number"
                     placeholder="1080"
                     value={uploadHeight}
                     onChange={(e) =>
                       setUploadHeight(e.target.value ? parseInt(e.target.value, 10) : "")
                     }
-                    className="rounded border border-border bg-background px-2.5 py-1.5 text-xs"
+
                   />
                 </label>
               </div>

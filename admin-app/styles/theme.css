@@ -56,9 +56,9 @@
   --sidebar-ring: oklch(0.9726 0.0026 106.4485);
 
   /* Typography & Tracking */
-  --font-serif: var(--font-headline);
-  --font-sans: var(--font-body);
-  --font-mono: var(--font-number);
+  --font-serif: JetBrains Mono, ui-monospace, monospace;
+  --font-sans: Uchen, ui-serif, serif;
+  --font-mono: JetBrains Mono, monospace;
   --tracking-normal: 0.02em;
 
   /* Radius & Spacing */
@@ -131,8 +131,8 @@
   --sidebar-ring: oklch(0.6974 0.0223 156.5999);
 
   /* Typography */
-  --font-sans: JetBrains Mono, ui-monospace, monospace;
-  --font-serif: Georgia, serif;
+  --font-sans: Uchen, ui-serif, serif;
+  --font-serif: JetBrains Mono, ui-monospace, monospace;
   --font-mono: JetBrains Mono, monospace;
 
   /* Radius */
@@ -152,7 +152,7 @@
   --shadow-md: 0px 2px 0px 1px hsl(0 0% 0% / 0.45), 0px 2px 4px 0px hsl(0 0% 0% / 0.45);
   --shadow-lg: 0px 2px 0px 1px hsl(0 0% 0% / 0.45), 0px 4px 6px 0px hsl(0 0% 0% / 0.45);
   --shadow-xl: 0px 2px 0px 1px hsl(0 0% 0% / 0.45), 0px 8px 10px 0px hsl(0 0% 0% / 0.45);
-  --shadow-2xl: 0px 2px 0px 1px hsl(0 0% 0% / 1);
+  --shadow-2xl: 0px 2px 0px 1px hsl(0 0% 0% / 1.13);
 }
 
 /* ============================================================================
@@ -205,8 +205,8 @@
   --font-serif: var(--font-serif);
 
   /* Radius */
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
+  --radius-sm: max(0px, calc(var(--radius) - 4px));
+  --radius-md: max(0px, calc(var(--radius) - 2px));
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
 

@@ -43,9 +43,12 @@ import {
   DialogTitle,
 } from "../ui/dialog.tsx";
 import { TableDefinitionHeader } from "../ui/schema-help.tsx";
+import { Input } from "../ui/input.tsx";
+import { NativeSelect } from "../ui/native-select.tsx";
+
 
 const INPUT_CLASS =
-  "w-full rounded-md border border-input bg-background px-3 py-1.5 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-ring";
+  "w-full";
 
 function formatTimestamp(value: string | null | undefined): string {
   if (!value) return "—";
@@ -291,7 +294,7 @@ export function AuditLogPanel({ api: externalApi }: { api?: DashboardApi }) {
               <label htmlFor="audit-search-input" className="text-xs font-medium text-foreground">
                 Search
               </label>
-              <input
+              <Input
                 id="audit-search-input"
                 type="search"
                 className={INPUT_CLASS}
@@ -305,7 +308,7 @@ export function AuditLogPanel({ api: externalApi }: { api?: DashboardApi }) {
               <label htmlFor="audit-action-filter" className="text-xs font-medium text-foreground">
                 Action
               </label>
-              <select
+              <NativeSelect
                 id="audit-action-filter"
                 className={INPUT_CLASS}
                 value={actionFilter}
@@ -317,7 +320,7 @@ export function AuditLogPanel({ api: externalApi }: { api?: DashboardApi }) {
                     {act}
                   </option>
                 ))}
-              </select>
+              </NativeSelect>
             </div>
 
             <div className="space-y-1">
@@ -327,7 +330,7 @@ export function AuditLogPanel({ api: externalApi }: { api?: DashboardApi }) {
               >
                 Target Type
               </label>
-              <select
+              <NativeSelect
                 id="audit-target-type-filter"
                 className={INPUT_CLASS}
                 value={targetTypeFilter}
@@ -339,14 +342,14 @@ export function AuditLogPanel({ api: externalApi }: { api?: DashboardApi }) {
                     {tt}
                   </option>
                 ))}
-              </select>
+              </NativeSelect>
             </div>
 
             <div className="space-y-1">
               <label htmlFor="audit-actor-filter" className="text-xs font-medium text-foreground">
                 Actor
               </label>
-              <input
+              <Input
                 id="audit-actor-filter"
                 type="text"
                 className={INPUT_CLASS}
