@@ -36,6 +36,8 @@ function makeDb() {
   // keys, triggers and indexes consistent (SQLite >= 3.25).
   db.exec("ALTER TABLE amenity_feature_locations RENAME COLUMN amenities_features_id TO amenity_feature_id");
   db.exec("ALTER TABLE amenity_registry_revision RENAME TO amenity_registry_revisions");
+  db.exec(read("migrations/0026_system_content_categories.sql"));
+  db.exec(read("migrations/0028_correct_system_content_categories.sql"));
   return db;
 }
 function d1(db: DatabaseSync): any {
@@ -66,7 +68,7 @@ function ctx(db:DatabaseSync, body: unknown, requestMethod="POST") : any {
   }) };
 }
 function input(name="Copper Tub", overrides:Record<string,unknown>={}) {
-  return {name,slug:name.toLowerCase().replaceAll(" ","-"),category:"amenities",svgContent:SVG,
+  return {name,slug:name.toLowerCase().replaceAll(" ","-"),category:"other",svgContent:SVG,
     isGlobal:true,locationIds:[],...overrides};
 }
 
@@ -79,6 +81,31 @@ test("SVG validation rejects executable markup and external resources", () => {
     '<svg><path style="fill:url(https://example.org/x)"/></svg>',
     '<svg><foreignObject/></svg>',
   ]) assert.equal(validateSvg(invalid),null,invalid);
+});
+
+test("SVG validation accepts exporter XML prologs and strips external DTD without resolving it", () => {
+  const artwork = '<svg version="1.0" xmlns="http://www.w3.org/2000/svg" width="2400.000000pt" height="1792.000000pt" viewBox="0 0 2400 1792" preserveAspectRatio="xMidYMid meet"><g transform="translate(0,1792) scale(0.1,-0.1)" fill="#000000" stroke="none"><path d="M10 20 L30 40"/></g></svg>';
+  const exported = `\uFEFF<?xml version="1.0" standalone="no"?>\n<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 20010904//EN"\n "http://www.w3.org/TR/2001/REC-SVG-20010904/DTD/svg10.dtd">\n${artwork}`;
+  const valid = validateSvg(exported);
+  assert.ok(valid);
+  assert.equal(valid.sanitized, artwork);
+  assert.equal(valid.normalized, artwork);
+  assert.equal(valid.viewBox, "0 0 2400 1792");
+  assert.equal(validateSvg('<!DOCTYPE svg [<!ENTITY x "unsafe">]><svg></svg>'), null);
+  assert.equal(validateSvg('<?xml version="1.0"?><svg><script/></svg>'), null);
+});
+
+test("exported SVG uploads store only the sanitized SVG document", async () => {
+  const db = makeDb();
+  const artwork = '<svg version="1.0" xmlns="http://www.w3.org/2000/svg" width="2400.000000pt" height="1792.000000pt" viewBox="0 0 2400 1792" preserveAspectRatio="xMidYMid meet"><g transform="translate(0,1792) scale(0.1,-0.1)" fill="#000000" stroke="none"><path d="M10 20 L30 40"/></g></svg>';
+  const exported = `<?xml version="1.0" standalone="no"?>\n<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 20010904//EN"\n "http://www.w3.org/TR/2001/REC-SVG-20010904/DTD/svg10.dtd">\n${artwork}`;
+  const response = await createIcon(ctx(db, input("Pendleton Thunderbird", { svgContent: exported })), admin);
+  assert.equal(response.status, 201, JSON.stringify(await response.clone().json()));
+  const id = (await response.json() as any).id;
+  const stored = db.prepare("SELECT svg_content,view_box FROM icons WHERE id=?").get(id) as any;
+  assert.equal(stored.svg_content, artwork);
+  assert.equal(stored.view_box, "0 0 2400 1792");
+  assert.equal((await checkIconDuplicates(d1(db), TENANT, "Pendleton Thunderbird", exported)).matches[0].matchType, "exact_svg");
 });
 
 test("upload requires explicit duplicate confirmation; confirmed upload updates linked IDs", async () => {
@@ -291,9 +318,11 @@ test("snapshot pair publication is atomic and rejects stale source generations",
 });
 
 const seedIcon = (db: DatabaseSync, id: string, name: string, category: string, status: string) => {
+  db.prepare("INSERT OR IGNORE INTO sys_content_categories(id,code,name,sort_order) VALUES(?,?,?,100)").run(category,category,category);
   const hash = createHash("sha256").update(id).digest("hex");
-  db.prepare(`INSERT INTO icons(id,tenant_id,name,slug,category,svg_content,svg_hash,normalized_svg_hash,status)
-     VALUES(?,?,?,?,?,?,?,?,?)`).run(id,TENANT,name,id,category,SVG,hash,hash,status);
+  const categoryId = (db.prepare("SELECT id FROM sys_content_categories WHERE code=?").get(category) as any).id;
+  db.prepare(`INSERT INTO icons(id,tenant_id,name,slug,category,category_id,svg_content,svg_hash,normalized_svg_hash,status)
+     VALUES(?,?,?,?,?,?,?,?,?,?)`).run(id,TENANT,name,id,category,categoryId,SVG,hash,hash,status);
   return id;
 };
 const listCtx = (db: DatabaseSync, query = "") => ({
@@ -303,16 +332,16 @@ const listCtx = (db: DatabaseSync, query = "") => ({
 
 test("listIcons filters by category and exposes a full category facet", async () => {
   const db = makeDb();
-  seedIcon(db, "icon-a", "Icon A", "cats", "active");
+  seedIcon(db, "icon-a", "Icon A", "property", "active");
   seedIcon(db, "icon-b", "Icon B", "rooms", "active");
-  seedIcon(db, "icon-inactive", "Inactive Icon", "general", "inactive");
+  seedIcon(db, "icon-inactive", "Inactive Icon", "other", "inactive");
 
-  const cats = await listIcons(listCtx(db, "?category=cats"), viewer);
+  const cats = await listIcons(listCtx(db, "?category=property"), viewer);
   assert.equal(cats.status, 200);
   const catsJson = await cats.json() as any;
   assert.deepEqual(catsJson.items.map((item: any) => item.id), ["icon-a"]);
   // Viewers only see categories from active icons they can access.
-  assert.deepEqual(catsJson.categories, ["cats", "rooms"]);
+  assert.deepEqual(catsJson.categories.map((c:any)=>c.code), ["property", "rooms"]);
 
   const rooms = await listIcons(listCtx(db, "?category=rooms"), viewer);
   assert.deepEqual((await rooms.json() as any).items.map((item: any) => item.id), ["icon-b"]);
@@ -323,15 +352,15 @@ test("listIcons filters by category and exposes a full category facet", async ()
 
   // Admins can see categories across all statuses for the picker.
   const adminView = await listIcons(listCtx(db, "?status=all"), admin);
-  assert.deepEqual((await adminView.json() as any).categories, ["cats", "general", "rooms"]);
+  assert.deepEqual(((await adminView.json() as any).categories).map((c:any)=>c.code).sort(), ["location", "other", "outlet", "property", "rooms"]);
   db.close();
 });
 
 test("listIcons supports status filters including all and rejects invalid filters", async () => {
   const db = makeDb();
-  seedIcon(db, "icon-active", "Active", "general", "active");
-  seedIcon(db, "icon-inactive", "Inactive", "general", "inactive");
-  seedIcon(db, "icon-archived", "Archived", "general", "archived");
+  seedIcon(db, "icon-active", "Active", "other", "active");
+  seedIcon(db, "icon-inactive", "Inactive", "other", "inactive");
+  seedIcon(db, "icon-archived", "Archived", "other", "archived");
 
   for (const [query, expected] of [
     ["", ["icon-active"]],
@@ -366,21 +395,21 @@ test("listIcons supports status filters including all and rejects invalid filter
 
 test("category facet includes global icons when a property is selected", async () => {
   const db = makeDb();
-  seedIcon(db, "global-icon", "Global", "general", "active");
+  seedIcon(db, "global-icon", "Global", "other", "active");
   seedIcon(db, "local-icon", "Local", "rooms", "active");
   db.prepare("UPDATE icons SET is_global=0 WHERE id=?").run("local-icon");
   db.prepare("INSERT INTO icon_locations(tenant_id,icon_id,location_id) VALUES(?,?,?)").run(TENANT, "local-icon", CATS);
   const response = await listIcons(listCtx(db, `?location=${CATS}&status=all`), admin);
   assert.equal(response.status, 200);
   const json = await response.json() as any;
-  assert.deepEqual(json.categories, ["general", "rooms"]);
+  assert.deepEqual(json.categories.map((c:any)=>c.code).sort(), ["location", "other", "outlet", "property", "rooms"]);
   assert.deepEqual(json.items.map((item: any) => item.id).sort(), ["global-icon", "local-icon"]);
   db.close();
 });
 
 test("setIconStatus retires an unlinked icon and rejects invalid or unauthorized writes", async () => {
   const db = makeDb();
-  const id = seedIcon(db, "icon-retire", "Retire", "general", "active");
+  const id = seedIcon(db, "icon-retire", "Retire", "other", "active");
 
   const forbiddenResponse = await setIconStatus(ctx(db, { status: "inactive" }, "PATCH"), id, forbidden);
   assert.equal(forbiddenResponse.status, 403);
@@ -401,7 +430,7 @@ test("setIconStatus retires an unlinked icon and rejects invalid or unauthorized
 test("an icon linked to a feature cannot be retired or archived", async () => {
   const db = makeDb();
   const feature = (db.prepare("SELECT id FROM amenities_features WHERE tenant_id=? LIMIT 1").get(TENANT) as any).id;
-  const id = seedIcon(db, "icon-linked", "Linked", "general", "active");
+  const id = seedIcon(db, "icon-linked", "Linked", "other", "active");
   db.prepare("UPDATE amenities_features SET icon_id=? WHERE tenant_id=? AND id=?").run(id, TENANT, feature);
   const response = await setIconStatus(ctx(db, { status: "archived" }, "PATCH"), id, admin);
   assert.equal(response.status, 409);
@@ -413,7 +442,7 @@ test("an icon linked to a feature cannot be retired or archived", async () => {
 test("a concurrent feature link cannot commit while an icon is being retired", async () => {
   const db = makeDb();
   const feature = (db.prepare("SELECT id FROM amenities_features WHERE tenant_id=? LIMIT 1").get(TENANT) as any).id;
-  const id = seedIcon(db, "icon-race", "Race", "general", "active");
+  const id = seedIcon(db, "icon-race", "Race", "other", "active");
   const request = ctx(db, { status: "inactive" }, "PATCH");
   const batch = request.env.DB.batch.bind(request.env.DB);
   let inject = true;
@@ -434,7 +463,7 @@ test("a concurrent feature link cannot commit while an icon is being retired", a
 
 test("non-active icons are not served on the public endpoint", async () => {
   const db = makeDb();
-  const id = seedIcon(db, "icon-archived", "Archived", "general", "archived");
+  const id = seedIcon(db, "icon-archived", "Archived", "other", "archived");
   const served = await serveIcon({
     request: new Request(`https://example.test/api/icons/${id}.svg`),
     env: { DB: d1(db), TENANT_ID: TENANT } as any,

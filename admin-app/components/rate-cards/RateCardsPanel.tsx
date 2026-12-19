@@ -33,6 +33,10 @@ import {
   DialogDescription,
   DialogFooter,
 } from "../ui/dialog.tsx";
+import { Input } from "../ui/input.tsx";
+import { NativeSelect } from "../ui/native-select.tsx";
+import { Textarea } from "../ui/textarea.tsx";
+
 
 export interface RateItem {
   id: string;
@@ -581,12 +585,12 @@ export function RateCardsPanel() {
         {/* Tab 1: Rate Cards Catalog */}
         <TabsContent value="cards" className="mt-4 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <input
+            <Input
               type="text"
               placeholder="Filter rate cards..."
               value={cardSearch}
               onChange={(e) => setCardSearch(e.target.value)}
-              className="h-8 w-64 rounded-md border border-input bg-background px-3 text-xs placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+              className="w-64"
             />
             <p className="text-xs text-muted-foreground">
               Presentation cards bind to commercial rates and reference themes.
@@ -707,12 +711,12 @@ export function RateCardsPanel() {
         {/* Tab 2: Commercial Rate Identity */}
         <TabsContent value="rates" className="mt-4 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <input
+            <Input
               type="text"
               placeholder="Filter commercial rates..."
               value={rateSearch}
               onChange={(e) => setRateSearch(e.target.value)}
-              className="h-8 w-64 rounded-md border border-input bg-background px-3 text-xs placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+              className="w-64"
             />
             <p className="text-xs text-muted-foreground">
               Commercial rates own Mews rate product authority and commercial identity.
@@ -844,10 +848,10 @@ export function RateCardsPanel() {
                 <label className="block font-medium text-foreground mb-1">
                   Target Commercial Rate *
                 </label>
-                <select
+                <NativeSelect
                   value={cardFormRateId}
                   onChange={(e) => setCardFormRateId(e.target.value)}
-                  className="w-full rounded-md border border-input bg-background p-2 text-xs focus:ring-1 focus:ring-ring"
+                  className="w-full"
                   required
                 >
                   <option value="">Select a rate...</option>
@@ -856,7 +860,7 @@ export function RateCardsPanel() {
                       {r.name} ({r.rate_product_id})
                     </option>
                   ))}
-                </select>
+                </NativeSelect>
               </div>
 
               {/* Theme Selection */}
@@ -864,10 +868,10 @@ export function RateCardsPanel() {
                 <label className="block font-medium text-foreground mb-1">
                   Theme Appearance *
                 </label>
-                <select
+                <NativeSelect
                   value={cardFormThemeId}
                   onChange={(e) => setCardFormThemeId(e.target.value)}
-                  className="w-full rounded-md border border-input bg-background p-2 text-xs focus:ring-1 focus:ring-ring"
+                  className="w-full"
                   required
                 >
                   <option value="">Select a theme...</option>
@@ -876,7 +880,7 @@ export function RateCardsPanel() {
                       {t.name} ({t.code})
                     </option>
                   ))}
-                </select>
+                </NativeSelect>
               </div>
 
               {/* Overlay Positions */}
@@ -885,33 +889,33 @@ export function RateCardsPanel() {
                   <label className="block font-medium text-foreground mb-1">
                     Desktop Overlay Position
                   </label>
-                  <select
+                  <NativeSelect
                     value={cardFormDesktopPos}
                     onChange={(e) => setCardFormDesktopPos(e.target.value as "low" | "normal" | "high")}
-                    className="w-full rounded-md border border-input bg-background p-2 text-xs focus:ring-1 focus:ring-ring"
+                    className="w-full"
                   >
                     {overlayPositions.map((pos) => (
                       <option key={pos.code} value={pos.code}>
                         {pos.name} ({pos.code})
                       </option>
                     ))}
-                  </select>
+                  </NativeSelect>
                 </div>
                 <div>
                   <label className="block font-medium text-foreground mb-1">
                     Mobile Overlay Position
                   </label>
-                  <select
+                  <NativeSelect
                     value={cardFormMobilePos}
                     onChange={(e) => setCardFormMobilePos(e.target.value as "low" | "normal" | "high")}
-                    className="w-full rounded-md border border-input bg-background p-2 text-xs focus:ring-1 focus:ring-ring"
+                    className="w-full"
                   >
                     {overlayPositions.map((pos) => (
                       <option key={pos.code} value={pos.code}>
                         {pos.name} ({pos.code})
                       </option>
                     ))}
-                  </select>
+                  </NativeSelect>
                 </div>
               </div>
 
@@ -922,50 +926,50 @@ export function RateCardsPanel() {
                   <label className="block text-[11px] text-muted-foreground mb-0.5">
                     Full Card Artwork Path
                   </label>
-                  <input
+                  <Input
                     type="text"
                     value={cardFormFullCardPath}
                     onChange={(e) => setCardFormFullCardPath(e.target.value)}
                     placeholder="/assets/rates/cowboy-full.jpg"
-                    className="w-full rounded-md border border-input bg-background p-2 text-xs font-mono"
+                    className="w-full font-mono"
                   />
                 </div>
                 <div>
                   <label className="block text-[11px] text-muted-foreground mb-0.5">
                     Compact Card Artwork Path
                   </label>
-                  <input
+                  <Input
                     type="text"
                     value={cardFormCompactCardPath}
                     onChange={(e) => setCardFormCompactCardPath(e.target.value)}
                     placeholder="/assets/rates/cowboy-compact.jpg"
-                    className="w-full rounded-md border border-input bg-background p-2 text-xs font-mono"
+                    className="w-full font-mono"
                   />
                 </div>
                 <div>
                   <label className="block text-[11px] text-muted-foreground mb-0.5">
                     Horizontal Card Artwork Path
                   </label>
-                  <input
+                  <Input
                     type="text"
                     value={cardFormHorizontalCardPath}
                     onChange={(e) => setCardFormHorizontalCardPath(e.target.value)}
                     placeholder="/assets/rates/cowboy-horiz.jpg"
-                    className="w-full rounded-md border border-input bg-background p-2 text-xs font-mono"
+                    className="w-full font-mono"
                   />
                 </div>
 
                 {/* Upload Section */}
                 <div className="mt-2 flex items-center gap-2 rounded-lg border border-border bg-muted/20 p-2.5">
-                  <select
+                  <NativeSelect
                     value={uploadSlot}
                     onChange={(e) => setUploadSlot(e.target.value as "full" | "compact" | "horizontal")}
-                    className="rounded border border-input bg-background px-2 py-1 text-xs"
+
                   >
                     <option value="full">Upload to Full Slot</option>
                     <option value="compact">Upload to Compact Slot</option>
                     <option value="horizontal">Upload to Horizontal Slot</option>
-                  </select>
+                  </NativeSelect>
                   <label className="cursor-pointer inline-flex items-center gap-1.5 rounded border border-input bg-background px-2.5 py-1 text-xs font-medium hover:bg-muted">
                     <Upload className="h-3 w-3" />
                     {isUploading ? "Uploading..." : "Choose Image File"}
@@ -1045,12 +1049,12 @@ export function RateCardsPanel() {
             <div className="space-y-3 py-3 text-xs">
               <div>
                 <label className="block font-medium text-foreground mb-1">Rate Name *</label>
-                <input
+                <Input
                   type="text"
                   value={rateFormName}
                   onChange={(e) => setRateFormName(e.target.value)}
                   placeholder="e.g. Best Flexible Rate"
-                  className="w-full rounded-md border border-input bg-background p-2 text-xs"
+                  className="w-full"
                   required
                 />
               </div>
@@ -1059,12 +1063,12 @@ export function RateCardsPanel() {
                 <label className="block font-medium text-foreground mb-1">
                   Mews Rate Product ID * (Authority)
                 </label>
-                <input
+                <Input
                   type="text"
                   value={rateFormProductId}
                   onChange={(e) => setRateFormProductId(e.target.value)}
                   placeholder="e.g. rate-flex-01 or Mews UUID"
-                  className="w-full rounded-md border border-input bg-background p-2 text-xs font-mono"
+                  className="w-full font-mono"
                   required
                 />
               </div>
@@ -1072,70 +1076,70 @@ export function RateCardsPanel() {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block font-medium text-foreground mb-1">Status</label>
-                  <select
+                  <NativeSelect
                     value={rateFormStatus === "active" ? "published" : rateFormStatus}
                     onChange={(e) => setRateFormStatus(e.target.value as "published" | "draft" | "archived")}
-                    className="w-full rounded-md border border-input bg-background p-2 text-xs"
+                    className="w-full"
                   >
                     <option value="published">Published</option>
                     <option value="draft">Draft</option>
                     <option value="archived">Archived</option>
-                  </select>
+                  </NativeSelect>
                 </div>
                 <div>
                   <label className="block font-medium text-foreground mb-1">Member Only</label>
-                  <select
+                  <NativeSelect
                     value={rateFormMemberOnly ? "1" : "0"}
                     onChange={(e) => setRateFormMemberOnly(e.target.value === "1")}
-                    className="w-full rounded-md border border-input bg-background p-2 text-xs"
+                    className="w-full"
                   >
                     <option value="0">Public Rate</option>
                     <option value="1">Member Only</option>
-                  </select>
+                  </NativeSelect>
                 </div>
               </div>
 
               <div>
                 <label className="block font-medium text-foreground mb-1">Eyebrow</label>
-                <input
+                <Input
                   type="text"
                   value={rateFormEyebrow}
                   onChange={(e) => setRateFormEyebrow(e.target.value)}
                   placeholder="e.g. Special Offer"
-                  className="w-full rounded-md border border-input bg-background p-2 text-xs"
+                  className="w-full"
                 />
               </div>
 
               <div>
                 <label className="block font-medium text-foreground mb-1">Headline</label>
-                <input
+                <Input
                   type="text"
                   value={rateFormHeadline}
                   onChange={(e) => setRateFormHeadline(e.target.value)}
                   placeholder="e.g. Stay longer, save more"
-                  className="w-full rounded-md border border-input bg-background p-2 text-xs"
+                  className="w-full"
                 />
               </div>
 
               <div>
                 <label className="block font-medium text-foreground mb-1">CTA Label</label>
-                <input
+                <Input
                   type="text"
                   value={rateFormCtaLabel}
                   onChange={(e) => setRateFormCtaLabel(e.target.value)}
                   placeholder="Default: Select Rate"
-                  className="w-full rounded-md border border-input bg-background p-2 text-xs"
+                  className="w-full"
                 />
               </div>
 
               <div>
                 <label className="block font-medium text-foreground mb-1">Short Description</label>
-                <textarea
+                <Textarea
                   value={rateFormDescription}
                   onChange={(e) => setRateFormDescription(e.target.value)}
                   rows={2}
                   placeholder="Short merchandising description..."
-                  className="w-full rounded-md border border-input bg-background p-2 text-xs"
+                  className="w-full"
                 />
               </div>
             </div>

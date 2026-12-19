@@ -5,6 +5,8 @@ import type { DashboardApi } from "../../../src/dashboard/api.ts";
 import { Button } from "../ui/button.tsx";
 import { HumanSelect } from "../ui/human-select.tsx";
 import { AlertCircle, CheckCircle2, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { Input } from "../ui/input.tsx";
+
 
 export interface PolicyAssignmentItem {
   id: string;
@@ -226,8 +228,8 @@ export function PolicyAssignmentsEditor({
               <span className="min-w-40 flex-1 font-medium">{item.policyName ?? item.policy_name ?? item.policyId}</span>
               <label className="flex items-center gap-1 text-muted-foreground">
                 Order
-                <input
-                  className="w-14 rounded border border-input bg-background px-1 py-0.5 text-xs"
+                <Input
+                  className="w-14"
                   type="number" min={0}
                   defaultValue={item.displayOrder}
                   disabled={!canEdit || saving}
@@ -241,8 +243,8 @@ export function PolicyAssignmentsEditor({
               </label>
               <label className="flex items-center gap-1 text-muted-foreground">
                 Priority
-                <input
-                  className="w-14 rounded border border-input bg-background px-1 py-0.5 text-xs"
+                <Input
+                  className="w-14"
                   type="number" min={0}
                   defaultValue={item.overridePriority}
                   disabled={!canEdit || saving}
@@ -295,11 +297,11 @@ export function PolicyAssignmentsEditor({
           </label>
           <label className="flex w-20 flex-col gap-1 text-xs">
             <span className="font-medium">Priority</span>
-            <input className="rounded border border-input bg-background px-2 py-1.5 text-xs" type="number" min={0} value={priority} onChange={(event) => setPriority(event.target.value)} disabled={saving} />
+            <Input  type="number" min={0} value={priority} onChange={(event) => setPriority(event.target.value)} disabled={saving} />
           </label>
           <label className="flex w-20 flex-col gap-1 text-xs">
             <span className="font-medium">Order</span>
-            <input className="rounded border border-input bg-background px-2 py-1.5 text-xs" type="number" min={0} value={order} onChange={(event) => setOrder(event.target.value)} disabled={saving} />
+            <Input  type="number" min={0} value={order} onChange={(event) => setOrder(event.target.value)} disabled={saving} />
           </label>
           <Button type="button" size="sm" onClick={() => void add()} disabled={!selectedPolicy || saving}>
             <Plus className="mr-1 h-3.5 w-3.5" /> Assign

@@ -6,6 +6,8 @@
  * Never import this module from a client component: values are read at runtime
  * on the edge, not inlined into the browser bundle.
  */
+import { isLocalPreviewEnabled } from "./preview-auth.ts";
+
 export interface AdminRuntimeConfig {
   /** Origin of the shared booking-engine Worker APIs; empty means same-origin. */
   apiBaseUrl: string;
@@ -15,7 +17,8 @@ export interface AdminRuntimeConfig {
 
 const DEFAULT_TIMEOUT_MS = 8_000;
 export const BOOKING_API_ORIGIN = "https://book.urbancowboy.revrebel.io";
-const TRUSTED_API_ORIGINS = new Set([BOOKING_API_ORIGIN, "http://localhost:8787"]);
+export const LOCAL_BOOKING_API_ORIGIN = "http://localhost:8787";
+const TRUSTED_API_ORIGINS = new Set([BOOKING_API_ORIGIN, LOCAL_BOOKING_API_ORIGIN]);
 
 export function getAdminRuntimeConfig(): AdminRuntimeConfig {
   const rawBase = process.env.API_BASE_URL?.trim() ?? "";
@@ -39,10 +42,14 @@ export function getAdminRuntimeConfig(): AdminRuntimeConfig {
     if (!/^\/+$/.test(parsed.pathname)) {
       throw new Error("API_BASE_URL must be an origin without a path");
     }
-    if (!TRUSTED_API_ORIGINS.has(parsed.origin)) {
+    // A numeric loopback URL is equivalent only in explicitly opted-in local development.
+    const origin = parsed.origin === "http://127.0.0.1:8787" && isLocalPreviewEnabled()
+      ? LOCAL_BOOKING_API_ORIGIN
+      : parsed.origin;
+    if (!TRUSTED_API_ORIGINS.has(origin)) {
       throw new Error("API_BASE_URL is not an approved booking API origin");
     }
-    apiBaseUrl = parsed.origin;
+    apiBaseUrl = origin;
   }
 
   const rawTimeout = process.env.API_REQUEST_TIMEOUT_MS?.trim();

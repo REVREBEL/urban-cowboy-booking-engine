@@ -18,6 +18,8 @@ import { build } from "esbuild";
 import { proxyDashboardRequest } from "../admin-app/lib/api-proxy.ts";
 import { BOOKING_API_ORIGIN } from "../admin-app/lib/env.ts";
 import { verifyAccessJwt } from "../worker/access.ts";
+import { listAuthorizedProperties } from "../worker/property-access.ts";
+import { sessionFromClaims, sessionFromVerifiedScope, can } from "../admin-app/lib/auth.ts";
 
 const TEAM = "cow144-auth-test.cloudflareaccess.com";
 const AUD = "cow144-auth-aud";
@@ -742,4 +744,36 @@ test("JWKS network failure, timeout and malformed response fail closed", async (
       assert.ok(called > 0);
     }
   } finally { globalThis.fetch = saved; }
+});
+
+test("signed managed administrator gains directory scope without env grants, and revocation fails closed", async () => {
+  const f = createFixtureDb();
+  const jwt = token("managed@example.com", "viewer", { sub: "managed-sub" });
+  const request = req("/api/admin/property-scope", jwt);
+  try {
+    const claims = await verifyAccessJwt(jwt, f.env);
+    assert.ok(claims);
+    const bootstrap = sessionFromClaims(claims, f.env);
+    assert.deepEqual(bootstrap.authorizedProperties, []);
+    f.db.prepare("INSERT INTO users (id,tenant_id,auth_provider,external_subject,email,role,status,is_global) VALUES (?1,?2,'cloudflare_access',?3,?4,'admin','active',0)")
+      .run("managed-admin", TENANT, "managed-sub", "managed@example.com");
+    const denied = await listAuthorizedProperties(request, f.env as any);
+    assert.equal(denied.status, 403);
+    f.db.prepare("UPDATE users SET is_global=1 WHERE id=?1").run("managed-admin");
+    const response = await listAuthorizedProperties(request, f.env as any);
+    assert.equal(response.status, 200);
+    const hydrated = sessionFromVerifiedScope(bootstrap, await response.json());
+    assert.equal(hydrated.authorizedProperties, "all");
+    assert.equal(can(hydrated, "settings"), true);
+    assert.deepEqual(hydrated.propertyOptions?.map(p => p.id).sort(), ["all", "catskills", "nashville"]);
+    f.db.prepare("UPDATE users SET is_global=0, role='viewer' WHERE id=?1").run("managed-admin");
+    f.db.prepare("INSERT INTO user_locations (tenant_id,user_id,location_id) VALUES (?1,?2,?3)").run(TENANT,"managed-admin","catskills");
+    const restricted = await listAuthorizedProperties(request, f.env as any);
+    const narrowed = sessionFromVerifiedScope(hydrated, await restricted.json());
+    assert.deepEqual(narrowed.authorizedProperties, ["catskills"]);
+    assert.equal(can(narrowed, "edit"), false);
+    assert.deepEqual(narrowed.propertyOptions?.map(p => p.id), ["catskills"]);
+    f.db.prepare("UPDATE users SET status='suspended' WHERE id=?1").run("managed-admin");
+    assert.equal((await listAuthorizedProperties(request, f.env as any)).status, 403);
+  } finally { f.db.close(); }
 });

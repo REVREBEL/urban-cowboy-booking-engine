@@ -27,9 +27,13 @@ import {
 import {
   MediaAssetPicker,
 } from "../media/media-asset-picker.tsx";
+import { NativeSelect } from "../ui/native-select.tsx";
+import { Input } from "../ui/input.tsx";
+import { Textarea } from "../ui/textarea.tsx";
+
 
 const INPUT_CLASS =
-  "w-full rounded-md border border-input bg-background px-3 py-2 text-xs text-foreground shadow-xs outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  "w-full";
 
 type PostStatus = "draft" | "published" | "archived";
 type StatusFilter = PostStatus | "all";
@@ -279,7 +283,7 @@ export function InstagramFeedPanel({ api: externalApi }: { api?: DashboardApi })
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <label className="grid gap-1 text-xs">
               <span className="font-medium">Property</span>
-              <select
+              <NativeSelect
                 aria-label="Filter by property"
                 className={INPUT_CLASS}
                 value={filterLocation}
@@ -290,11 +294,11 @@ export function InstagramFeedPanel({ api: externalApi }: { api?: DashboardApi })
                 {propertyOptions.map((property) => (
                   <option key={property.id} value={property.id}>{property.name}</option>
                 ))}
-              </select>
+              </NativeSelect>
             </label>
             <label className="grid gap-1 text-xs">
               <span className="font-medium">Media type</span>
-              <select
+              <NativeSelect
                 aria-label="Filter by media type"
                 className={INPUT_CLASS}
                 value={filterMedia}
@@ -304,11 +308,11 @@ export function InstagramFeedPanel({ api: externalApi }: { api?: DashboardApi })
                 <option value="post">Post</option>
                 <option value="reel">Reel</option>
                 <option value="unknown">Unknown</option>
-              </select>
+              </NativeSelect>
             </label>
             <label className="grid gap-1 text-xs">
               <span className="font-medium">Status</span>
-              <select
+              <NativeSelect
                 aria-label="Filter by status"
                 className={INPUT_CLASS}
                 value={filterStatus}
@@ -318,11 +322,11 @@ export function InstagramFeedPanel({ api: externalApi }: { api?: DashboardApi })
                 <option value="draft">Draft</option>
                 <option value="published">Published</option>
                 <option value="archived">Archived</option>
-              </select>
+              </NativeSelect>
             </label>
             <label className="grid gap-1 text-xs">
               <span className="font-medium">Search</span>
-              <input
+              <Input
                 aria-label="Search posts"
                 className={INPUT_CLASS}
                 placeholder="Name, slug or shortcode"
@@ -382,7 +386,7 @@ export function InstagramFeedPanel({ api: externalApi }: { api?: DashboardApi })
           <form onSubmit={(event) => void handleSave(event)} className="grid gap-3 sm:grid-cols-2">
             <label className="grid gap-1 text-xs">
               <span className="font-medium">Property</span>
-              <select
+              <NativeSelect
                 aria-label="Post property"
                 className={INPUT_CLASS}
                 value={form.locationId}
@@ -394,11 +398,11 @@ export function InstagramFeedPanel({ api: externalApi }: { api?: DashboardApi })
                 {propertyOptions.map((property) => (
                   <option key={property.id} value={property.id}>{property.name}</option>
                 ))}
-              </select>
+              </NativeSelect>
             </label>
             <label className="grid gap-1 text-xs">
               <span className="font-medium">Name</span>
-              <input
+              <Input
                 aria-label="Post name"
                 className={INPUT_CLASS}
                 value={form.name}
@@ -408,7 +412,7 @@ export function InstagramFeedPanel({ api: externalApi }: { api?: DashboardApi })
             </label>
             <label className="grid gap-1 text-xs">
               <span className="font-medium">Slug</span>
-              <input
+              <Input
                 aria-label="Post slug"
                 className={INPUT_CLASS}
                 value={form.slug}
@@ -418,7 +422,7 @@ export function InstagramFeedPanel({ api: externalApi }: { api?: DashboardApi })
             </label>
             <label className="grid gap-1 text-xs">
               <span className="font-medium">Instagram permalink</span>
-              <input
+              <Input
                 aria-label="Instagram permalink"
                 className={INPUT_CLASS}
                 value={form.instagramUrl}
@@ -429,7 +433,7 @@ export function InstagramFeedPanel({ api: externalApi }: { api?: DashboardApi })
             </label>
             <label className="grid gap-1 text-xs">
               <span className="font-medium">Shortcode</span>
-              <input
+              <Input
                 aria-label="Shortcode"
                 className={INPUT_CLASS}
                 value={form.shortcode}
@@ -439,7 +443,7 @@ export function InstagramFeedPanel({ api: externalApi }: { api?: DashboardApi })
             </label>
             <label className="grid gap-1 text-xs">
               <span className="font-medium">Media type</span>
-              <select
+              <NativeSelect
                 aria-label="Media type"
                 className={INPUT_CLASS}
                 value={form.mediaType}
@@ -448,11 +452,11 @@ export function InstagramFeedPanel({ api: externalApi }: { api?: DashboardApi })
                 <option value="unknown">Unknown</option>
                 <option value="post">Post</option>
                 <option value="reel">Reel</option>
-              </select>
+              </NativeSelect>
             </label>
             <label className="grid gap-1 text-xs">
               <span className="font-medium">Instagram username</span>
-              <input
+              <Input
                 aria-label="Instagram username"
                 className={INPUT_CLASS}
                 value={form.instagramUsername}
@@ -462,7 +466,7 @@ export function InstagramFeedPanel({ api: externalApi }: { api?: DashboardApi })
             </label>
             <label className="grid gap-1 text-xs">
               <span className="font-medium">Sort order</span>
-              <input
+              <Input
                 aria-label="Sort order"
                 type="number"
                 min={0}
@@ -473,7 +477,7 @@ export function InstagramFeedPanel({ api: externalApi }: { api?: DashboardApi })
             </label>
             <label className="grid gap-1 text-xs sm:col-span-2">
               <span className="font-medium">Caption (plain text)</span>
-              <textarea
+              <Textarea
                 aria-label="Caption"
                 className={INPUT_CLASS}
                 rows={3}
@@ -483,7 +487,7 @@ export function InstagramFeedPanel({ api: externalApi }: { api?: DashboardApi })
             </label>
             <label className="grid gap-1 text-xs sm:col-span-2">
               <span className="font-medium">Caption (rich text)</span>
-              <textarea
+              <Textarea
                 aria-label="Rich caption"
                 className={INPUT_CLASS}
                 rows={3}
@@ -517,7 +521,7 @@ export function InstagramFeedPanel({ api: externalApi }: { api?: DashboardApi })
             </div>
             <label className="grid gap-1 text-xs sm:col-span-2">
               <span className="font-medium">Original Instagram image URL (source reference)</span>
-              <input
+              <Input
                 aria-label="Original Instagram image URL"
                 className={INPUT_CLASS}
                 value={form.imageUrl ?? ""}

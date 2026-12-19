@@ -31,9 +31,9 @@ Then, in a second terminal:
 pnpm run dev:admin
 ```
 
-The root script exports `ADMIN_LOCAL_PREVIEW=1` for you, so the simulated session is active without setting anything by hand. To exercise the real Cloudflare Access path locally, run `pnpm --filter admin-app run dev` instead (the workspace script does not set the flag). The script uses POSIX shell variable syntax; on Windows, export the variable in the shell before running the workspace dev script.
+The root script pins the local API origin and tenant, listens on loopback port 3001, and exports `ADMIN_LOCAL_PREVIEW=1` for you, so the simulated session is active without setting anything by hand. To exercise the real Cloudflare Access path locally, run `pnpm --filter admin-app run dev` instead (the workspace script does not set the flag). The script uses POSIX shell variable syntax; on Windows, export the variable in the shell before running the workspace dev script.
 
-Open `http://localhost:5174/`. The shell renders with a deterministic simulated administrator (`local-preview@invalid.local`), every protected navigation route is visible, `/` no longer redirects to `/login`, and panels use the actual local D1 database. A freshly migrated database contains schema and migration data only; empty panels are expected until compatible local data is added through the admin workflow. The legacy seed is not compatible with this schema (see the deployment runbook). If the local Worker is not running, API calls fail with `502 local_preview_worker_unavailable` instead of silently showing empty data.
+Open `http://127.0.0.1:3001/`. The shell renders with a deterministic simulated administrator (`local-preview@invalid.local`), every protected navigation route is visible, `/` no longer redirects to `/login`, and panels use the actual local D1 database. A freshly migrated database contains schema and migration data only; empty panels are expected until compatible local data is added through the admin workflow. The legacy seed is not compatible with this schema (see the deployment runbook). If the local Worker is not running, API calls fail with `502 local_preview_worker_unavailable` instead of silently showing empty data.
 
 The preview is gated on both sides:
 

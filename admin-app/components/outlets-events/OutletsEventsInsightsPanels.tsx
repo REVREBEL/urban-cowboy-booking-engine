@@ -14,9 +14,13 @@ import {
   CardHeader,
   CardTitle,
 } from "../ui/card.tsx";
+import { Input } from "../ui/input.tsx";
+import { NativeSelect } from "../ui/native-select.tsx";
+import { Textarea } from "../ui/textarea.tsx";
+
 
 const INPUT_CLASS =
-  "w-full rounded-md border border-input bg-background px-3 py-2 text-xs text-foreground shadow-xs outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  "w-full";
 
 const WEEKDAY_LABELS = [
   { value: 0, label: "Sun" },
@@ -177,7 +181,7 @@ export function OutletsAdminPanel({ api: externalApi }: { api?: DashboardApi }) 
           <form onSubmit={(e) => void handleSave(e)} className="grid gap-3 sm:grid-cols-2">
             <label className="grid gap-1 text-xs">
               <span className="font-medium">Outlet Name</span>
-              <input
+              <Input
                 aria-label="Outlet Name"
                 className={INPUT_CLASS}
                 value={name}
@@ -187,7 +191,7 @@ export function OutletsAdminPanel({ api: externalApi }: { api?: DashboardApi }) 
             </label>
             <label className="grid gap-1 text-xs">
               <span className="font-medium">Slug</span>
-              <input
+              <Input
                 aria-label="Outlet Slug"
                 className={INPUT_CLASS}
                 value={slug}
@@ -197,7 +201,7 @@ export function OutletsAdminPanel({ api: externalApi }: { api?: DashboardApi }) 
             </label>
             <label className="grid gap-1 text-xs">
               <span className="font-medium">Outlet Type</span>
-              <select
+              <NativeSelect
                 aria-label="Outlet Type"
                 className={INPUT_CLASS}
                 value={outletTypeId}
@@ -209,11 +213,11 @@ export function OutletsAdminPanel({ api: externalApi }: { api?: DashboardApi }) 
                     {t.name}
                   </option>
                 ))}
-              </select>
+              </NativeSelect>
             </label>
             <label className="grid gap-1 text-xs">
               <span className="font-medium">Hours of Operation</span>
-              <input
+              <Input
                 aria-label="Hours of Operation"
                 className={INPUT_CLASS}
                 value={hoursOfOperation}
@@ -222,7 +226,7 @@ export function OutletsAdminPanel({ api: externalApi }: { api?: DashboardApi }) 
             </label>
             <label className="grid gap-1 text-xs">
               <span className="font-medium">Address Line 1</span>
-              <input
+              <Input
                 aria-label="Address Line 1"
                 className={INPUT_CLASS}
                 value={addressLine1}
@@ -231,7 +235,7 @@ export function OutletsAdminPanel({ api: externalApi }: { api?: DashboardApi }) 
             </label>
             <label className="grid gap-1 text-xs">
               <span className="font-medium">City</span>
-              <input
+              <Input
                 aria-label="City"
                 className={INPUT_CLASS}
                 value={city}
@@ -240,7 +244,7 @@ export function OutletsAdminPanel({ api: externalApi }: { api?: DashboardApi }) 
             </label>
             <label className="grid gap-1 text-xs">
               <span className="font-medium">State</span>
-              <input
+              <Input
                 aria-label="State"
                 className={INPUT_CLASS}
                 value={state}
@@ -249,7 +253,7 @@ export function OutletsAdminPanel({ api: externalApi }: { api?: DashboardApi }) 
             </label>
             <label className="grid gap-1 text-xs">
               <span className="font-medium">Postal Code</span>
-              <input
+              <Input
                 aria-label="Postal Code"
                 className={INPUT_CLASS}
                 value={postalCode}
@@ -258,7 +262,7 @@ export function OutletsAdminPanel({ api: externalApi }: { api?: DashboardApi }) 
             </label>
             <label className="grid gap-1 text-xs">
               <span className="font-medium">Latitude</span>
-              <input
+              <Input
                 aria-label="Latitude"
                 type="number"
                 step="any"
@@ -269,7 +273,7 @@ export function OutletsAdminPanel({ api: externalApi }: { api?: DashboardApi }) 
             </label>
             <label className="grid gap-1 text-xs">
               <span className="font-medium">Longitude</span>
-              <input
+              <Input
                 aria-label="Longitude"
                 type="number"
                 step="any"
@@ -280,7 +284,7 @@ export function OutletsAdminPanel({ api: externalApi }: { api?: DashboardApi }) 
             </label>
             <label className="grid gap-1 text-xs">
               <span className="font-medium">Status</span>
-              <select
+              <NativeSelect
                 aria-label="Outlet Status"
                 className={INPUT_CLASS}
                 value={status}
@@ -289,11 +293,11 @@ export function OutletsAdminPanel({ api: externalApi }: { api?: DashboardApi }) 
                 <option value="draft">Draft</option>
                 <option value="published">Published</option>
                 <option value="archived">Archived</option>
-              </select>
+              </NativeSelect>
             </label>
             <label className="grid gap-1 text-xs sm:col-span-2">
               <span className="font-medium">Short Description</span>
-              <textarea
+              <Textarea
                 aria-label="Short Description"
                 className={INPUT_CLASS}
                 value={shortDescription}
@@ -452,7 +456,7 @@ export function EventsAdminPanel({ api: externalApi }: { api?: DashboardApi }) {
         <form onSubmit={(e) => void handleSave(e)} className="grid gap-3 sm:grid-cols-2">
           <label className="grid gap-1 text-xs">
             <span className="font-medium">Event Title</span>
-            <input
+            <Input
               aria-label="Event Title"
               className={INPUT_CLASS}
               value={title}
@@ -462,7 +466,7 @@ export function EventsAdminPanel({ api: externalApi }: { api?: DashboardApi }) {
           </label>
           <label className="grid gap-1 text-xs">
             <span className="font-medium">Event Slug</span>
-            <input
+            <Input
               aria-label="Event Slug"
               className={INPUT_CLASS}
               value={slug}
@@ -471,7 +475,7 @@ export function EventsAdminPanel({ api: externalApi }: { api?: DashboardApi }) {
           </label>
           <label className="grid gap-1 text-xs">
             <span className="font-medium">Venue Type</span>
-            <select
+            <NativeSelect
               aria-label="Venue Type"
               className={INPUT_CLASS}
               value={venueType}
@@ -481,11 +485,11 @@ export function EventsAdminPanel({ api: externalApi }: { api?: DashboardApi }) {
               <option value="offsite">Offsite</option>
               <option value="custom">Custom</option>
               <option value="unknown">Unknown</option>
-            </select>
+            </NativeSelect>
           </label>
           <label className="grid gap-1 text-xs">
             <span className="font-medium">Venue Name</span>
-            <input
+            <Input
               aria-label="Venue Name"
               className={INPUT_CLASS}
               value={venueName}
@@ -494,7 +498,7 @@ export function EventsAdminPanel({ api: externalApi }: { api?: DashboardApi }) {
           </label>
           <label className="grid gap-1 text-xs sm:col-span-2">
             <span className="font-medium">Venue Address</span>
-            <input
+            <Input
               aria-label="Venue Address"
               className={INPUT_CLASS}
               value={venueAddress}
@@ -503,7 +507,7 @@ export function EventsAdminPanel({ api: externalApi }: { api?: DashboardApi }) {
           </label>
           <label className="grid gap-1 text-xs">
             <span className="font-medium">Starts At (ISO)</span>
-            <input
+            <Input
               aria-label="Starts At"
               className={INPUT_CLASS}
               value={startsAt}
@@ -513,7 +517,7 @@ export function EventsAdminPanel({ api: externalApi }: { api?: DashboardApi }) {
           </label>
           <label className="grid gap-1 text-xs">
             <span className="font-medium">Recurrence Type</span>
-            <select
+            <NativeSelect
               aria-label="Recurrence Type"
               className={INPUT_CLASS}
               value={recurrenceType}
@@ -523,7 +527,7 @@ export function EventsAdminPanel({ api: externalApi }: { api?: DashboardApi }) {
               <option value="daily">Daily</option>
               <option value="weekly">Weekly</option>
               <option value="monthly">Monthly</option>
-            </select>
+            </NativeSelect>
           </label>
           {recurrenceType === "weekly" && (
             <div className="sm:col-span-2 flex flex-wrap items-center gap-3 text-xs">
@@ -646,7 +650,7 @@ export function LocalInsightsAdminPanel({ api: externalApi }: { api?: DashboardA
             <form onSubmit={(e) => void handleCreateActivity(e)} className="grid gap-3 sm:grid-cols-3">
               <label className="grid gap-1 text-xs">
                 <span className="font-medium">Activity Name</span>
-                <input
+                <Input
                   aria-label="Activity Name"
                   className={INPUT_CLASS}
                   value={name}
@@ -656,7 +660,7 @@ export function LocalInsightsAdminPanel({ api: externalApi }: { api?: DashboardA
               </label>
               <label className="grid gap-1 text-xs">
                 <span className="font-medium">Activity Slug</span>
-                <input
+                <Input
                   aria-label="Activity Slug"
                   className={INPUT_CLASS}
                   value={slug}
@@ -666,7 +670,7 @@ export function LocalInsightsAdminPanel({ api: externalApi }: { api?: DashboardA
               </label>
               <label className="grid gap-1 text-xs">
                 <span className="font-medium">Short Description</span>
-                <input
+                <Input
                   aria-label="Activity Description"
                   className={INPUT_CLASS}
                   value={shortDescription}

@@ -1,10 +1,12 @@
 "use client";
 
-import React, { useCallback, useEffect, useState, useMemo } from "react";
+import { PageStack, CollectionLayout, CollectionToolbar, CollectionGrid, RecordLayout, RecordContext } from "../admin-shell/page-layout.tsx";
+import React, { useCallback, useEffect, useState, useMemo, useRef } from "react";
 import type { DashboardApi } from "../../../src/dashboard/api.ts";
 import { useAdminProperty } from "../../lib/property-context.tsx";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../ui/tabs.tsx";
 import { Button } from "../ui/button.tsx";
+import { Card, CardContent, CardHeader } from "../ui/card.tsx";
 import { HumanSelect } from "../ui/human-select.tsx";
 import { MediaAssetPicker } from "../media/media-asset-picker.tsx";
 import {
@@ -20,6 +22,7 @@ import {
   Info,
   Layers,
   Lock,
+  Minus,
   Plus,
   RefreshCw,
   Search,
@@ -33,6 +36,83 @@ import {
   X,
   AlertCircle,
 } from "lucide-react";
+import { Input } from "../ui/input.tsx";
+import { NativeSelect } from "../ui/native-select.tsx";
+import { Textarea } from "../ui/textarea.tsx";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "../ui/tooltip.tsx";
+
+function FieldHelp({ label, description }: { label: string; description: string }) {
+  return (
+    <span className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-foreground">
+      <span>{label}</span>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <button
+            type="button"
+            className="inline-flex size-4 items-center justify-center rounded-full text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            aria-label={`About ${label}`}
+          >
+            <Info className="size-3" aria-hidden="true" />
+          </button>
+        </TooltipTrigger>
+        <TooltipContent className="max-w-xs">{description}</TooltipContent>
+      </Tooltip>
+    </span>
+  );
+}
+
+function NumberStepper({
+  label,
+  description,
+  value,
+  min = 0,
+  onChange,
+}: {
+  label: string;
+  description: string;
+  value: number;
+  min?: number;
+  onChange: (value: number) => void;
+}) {
+  return (
+    <div>
+      <FieldHelp label={label} description={description} />
+      <div className="inline-flex h-10 items-center overflow-hidden rounded-md border border-input bg-background">
+        <Button type="button" variant="ghost" size="icon" className="h-10 w-10 rounded-none border-r border-border" disabled={value <= min} onClick={() => onChange(Math.max(min, value - 1))} aria-label={`Decrease ${label}`}>
+          <Minus className="size-4" />
+        </Button>
+        <span className="min-w-12 px-3 text-center text-sm font-semibold" aria-live="polite">{value}</span>
+        <Button type="button" variant="ghost" size="icon" className="h-10 w-10 rounded-none border-l border-border" onClick={() => onChange(value + 1)} aria-label={`Increase ${label}`}>
+          <Plus className="size-4" />
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function BooleanSwitch({ label, description, checked, onChange }: { label: string; description: string; checked: boolean; onChange: (checked: boolean) => void }) {
+  return (
+    <div className="flex items-center justify-between gap-4 rounded-md border border-border px-3 py-2.5">
+      <FieldHelp label={label} description={description} />
+      <button
+        type="button"
+        role="switch"
+        aria-checked={checked}
+        aria-label={label}
+        onClick={() => onChange(!checked)}
+        className={["relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors","focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",checked ? "border-primary bg-primary" : "border-border bg-muted"].join(" ")}
+      >
+        <span aria-hidden="true" className={["block size-4 rounded-full bg-background shadow-sm transition-transform",checked ? "translate-x-5" : "translate-x-1"].join(" ")} />
+      </button>
+    </div>
+  );
+}
+
 
 export interface RoomsEditorPanelProps {
   api: DashboardApi;
@@ -88,6 +168,9 @@ export function RoomsEditorPanel({ api }: RoomsEditorPanelProps) {
 
   const [searchFilter, setSearchFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [viewMode, setViewMode] = useState<"cards" | "list">("cards");
+  const [sort, setSort] = useState<"asc" | "desc">("asc");
+  const detailRequest = useRef(0);
   const [activeTab, setActiveTab] = useState<"details" | "photos" | "amenities" | "policies" | "reviews" | "matching">("details");
 
   const [loading, setLoading] = useState(true);
@@ -105,6 +188,7 @@ export function RoomsEditorPanel({ api }: RoomsEditorPanelProps) {
     short_description: "",
     long_description: "",
     benefit_statement: "",
+    location_id: "",
     building_id: "",
     room_class_id: "",
     bed_type_id: "",
@@ -112,6 +196,9 @@ export function RoomsEditorPanel({ api }: RoomsEditorPanelProps) {
     square_feet: 0,
     number_of_beds: 1,
     number_of_bedrooms: 1,
+    is_suite: false,
+    is_room: true,
+    component_room: false,
     active: 1,
   });
 
@@ -130,6 +217,10 @@ export function RoomsEditorPanel({ api }: RoomsEditorPanelProps) {
   // Amenities state
   const [amenitiesList, setAmenitiesList] = useState<any[]>([]);
   const [selectedAmenityIdToAdd, setSelectedAmenityIdToAdd] = useState("");
+  const [amenitySearch, setAmenitySearch] = useState("");
+  const [mewsCategories, setMewsCategories] = useState<any[]>([]);
+  const [mewsCategorySearch, setMewsCategorySearch] = useState("");
+  const [selectedMewsCategoryId, setSelectedMewsCategoryId] = useState("");
 
   // Policies state
   const [policiesList, setPoliciesList] = useState<any[]>([]);
@@ -187,7 +278,7 @@ export function RoomsEditorPanel({ api }: RoomsEditorPanelProps) {
       setRooms(roomsRes.items || []);
 
       if (roomsRes.items && roomsRes.items.length > 0) {
-        setSelectedRoomId(prev => (prev && roomsRes.items.some(r => r.id === prev) ? prev : roomsRes.items[0].id));
+        setSelectedRoomId(prev => (prev && roomsRes.items.some(r => r.id === prev) ? prev : null));
       } else {
         setSelectedRoomId(null);
       }
@@ -207,9 +298,11 @@ export function RoomsEditorPanel({ api }: RoomsEditorPanelProps) {
 
   // 2. Fetch Selected Room Detail
   const loadRoomDetail = useCallback(async (roomId: string) => {
+    const request = ++detailRequest.current;
     setDetailLoading(true);
     try {
       const data = await api.get<any>(`/api/admin/rooms/${encodeURIComponent(roomId)}`);
+      if (request !== detailRequest.current) return;
       setRoomDetail(data);
 
       const r = data.room;
@@ -222,6 +315,7 @@ export function RoomsEditorPanel({ api }: RoomsEditorPanelProps) {
         short_description: r.short_description || "",
         long_description: r.long_description || "",
         benefit_statement: r.benefit_statement || "",
+        location_id: r.location_id || "",
         building_id: r.building_id || "",
         room_class_id: r.room_class_id || "",
         bed_type_id: r.bed_type_id || "",
@@ -229,8 +323,21 @@ export function RoomsEditorPanel({ api }: RoomsEditorPanelProps) {
         square_feet: r.square_feet || 0,
         number_of_beds: r.number_of_beds ?? r.bed_count ?? 1,
         number_of_bedrooms: r.number_of_bedrooms ?? r.bedroom_count ?? 1,
+        is_suite: !!r.is_suite,
+        is_room: r.is_room === undefined ? true : !!r.is_room,
+        component_room: !!r.component_room,
         active: r.active !== undefined ? r.active : 1,
       });
+      setSelectedMewsCategoryId(r.mews_room_category_id || "");
+      try {
+        const sync = await api.get<any>("/api/admin/data-sync", {
+          location: r.location_id || undefined,
+          referenceType: "room_category",
+        });
+        setMewsCategories((sync.items || []).filter((entry: any) => entry.referenceType === "room_category" && entry.status !== "retired"));
+      } catch {
+        setMewsCategories([]);
+      }
 
       setPhotosList(data.photos || []);
       setAmenitiesList(data.amenities || []);
@@ -265,20 +372,24 @@ export function RoomsEditorPanel({ api }: RoomsEditorPanelProps) {
         setInterestScoresState(data.matching.interestScores || []);
       }
     } catch (err: any) {
+      if (request !== detailRequest.current) return;
       setFeedback({
         tone: "error",
         message: err?.message || "Failed to load room details.",
       });
     } finally {
-      setDetailLoading(false);
+      if (request === detailRequest.current) setDetailLoading(false);
     }
   }, [api]);
 
   useEffect(() => {
     if (selectedRoomId) {
+      setRoomDetail(null);
       loadRoomDetail(selectedRoomId);
     } else {
+      detailRequest.current++;
       setRoomDetail(null);
+      setDetailLoading(false);
     }
   }, [selectedRoomId, loadRoomDetail]);
 
@@ -294,8 +405,8 @@ export function RoomsEditorPanel({ api }: RoomsEditorPanelProps) {
         return matchesName || matchesGroup || matchesBuilding;
       }
       return true;
-    });
-  }, [rooms, statusFilter, searchFilter]);
+    }).sort((a, b) => sort === "asc" ? a.name.localeCompare(b.name) : b.name.localeCompare(a.name));
+  }, [rooms, statusFilter, searchFilter, sort]);
 
   // 3. Handlers for Details Tab
   const handleSaveDetails = async (e: React.FormEvent) => {
@@ -317,6 +428,7 @@ export function RoomsEditorPanel({ api }: RoomsEditorPanelProps) {
                 full_name: detailsForm.full_name,
                 short_name: detailsForm.short_name,
                 active: detailsForm.active,
+                location_id: detailsForm.location_id,
                 building_id: detailsForm.building_id,
                 room_class_id: detailsForm.room_class_id,
                 bed_type_id: detailsForm.bed_type_id,
@@ -330,6 +442,24 @@ export function RoomsEditorPanel({ api }: RoomsEditorPanelProps) {
       );
     } catch (err: any) {
       setFeedback({ tone: "error", message: err?.message || "Failed to update room details." });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleRelinkMewsCategory = async () => {
+    if (!selectedRoomId || !selectedMewsCategoryId) return;
+    setSaving(true);
+    setFeedback(null);
+    try {
+      await api.post(
+        `/api/admin/rooms/${encodeURIComponent(selectedRoomId)}/mews-category`,
+        { mewsRoomCategoryId: selectedMewsCategoryId },
+      );
+      setFeedback({ tone: "success", message: "Mews room category relinked." });
+      await loadRoomDetail(selectedRoomId);
+    } catch (err: any) {
+      setFeedback({ tone: "error", message: err?.message || "Failed to relink Mews room category." });
     } finally {
       setSaving(false);
     }
@@ -721,14 +851,14 @@ export function RoomsEditorPanel({ api }: RoomsEditorPanelProps) {
   const selectedRoom = rooms.find(r => r.id === selectedRoomId);
 
   return (
-    <div className="flex flex-col gap-6">
+    <PageStack>
       {/* Top Banner / Feedback */}
       {feedback && (
         <div
           role="status"
           className={`flex items-center justify-between gap-3 px-4 py-3 rounded-lg border text-sm ${
             feedback.tone === "success"
-              ? "bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-200 dark:border-emerald-800"
+              ? "bg-accent/20 text-foreground border-border"
               : "bg-destructive/10 text-destructive border-destructive/20"
           }`}
         >
@@ -750,200 +880,64 @@ export function RoomsEditorPanel({ api }: RoomsEditorPanelProps) {
         </div>
       )}
 
-      {/* Main Grid: Rooms List Sidebar + Editor Detail */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Left Column: Room Directory & Filter (4 cols) */}
-        <div className="lg:col-span-4 rounded-xl border border-border bg-card p-4 shadow-xs space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-base font-semibold tracking-tight">Room Catalog</h2>
-            <span className="text-xs text-muted-foreground">
-              {filteredRooms.length} of {rooms.length} rooms
-            </span>
-          </div>
-
-          {/* Search & Filter */}
-          <div className="space-y-2">
-            <div className="relative">
-              <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-              <input
-                type="text"
-                placeholder="Filter rooms..."
-                value={searchFilter}
-                onChange={e => setSearchFilter(e.target.value)}
-                className="w-full pl-9 pr-3 py-1.5 text-sm rounded-md border border-input bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
-              />
+      {!selectedRoomId ? (
+        <CollectionLayout label="Room collection">
+          <CollectionToolbar>
+            <label className="grid min-w-0 flex-1 basis-full gap-2 md:basis-56">
+              <span className="block text-sm font-medium">Search</span>
+              <Input type="search" placeholder="Search rooms..." value={searchFilter} onChange={e => setSearchFilter(e.target.value)} className="w-full min-w-0" />
+            </label>
+            <label className="grid gap-2">
+              <span className="block text-sm font-medium">Status</span>
+              <NativeSelect value={statusFilter} onChange={e => setStatusFilter(e.target.value)} >
+                {["all", "published", "draft", "archived"].map(status => <option key={status} value={status}>{status === "all" ? "All statuses" : status.charAt(0).toUpperCase() + status.slice(1)}</option>)}
+              </NativeSelect>
+            </label>
+            <label className="grid gap-2">
+              <span className="block text-sm font-medium">Sort</span>
+              <NativeSelect value={sort} onChange={e => setSort(e.target.value as "asc" | "desc")} >
+                <option value="asc">Name A–Z</option><option value="desc">Name Z–A</option>
+              </NativeSelect>
+            </label>
+            <div role="group" aria-label="Room collection layout" className="flex">
+              <Button variant={viewMode === "cards" ? "secondary" : "outline"} aria-pressed={viewMode === "cards"} onClick={() => setViewMode("cards")}>Cards</Button>
+              <Button variant={viewMode === "list" ? "secondary" : "outline"} aria-pressed={viewMode === "list"} onClick={() => setViewMode("list")}>List</Button>
             </div>
-            <div className="flex gap-1.5 text-xs">
-              {(["all", "published", "draft", "archived"] as const).map(st => (
-                <button
-                  key={st}
-                  type="button"
-                  onClick={() => setStatusFilter(st)}
-                  className={`px-2.5 py-1 rounded-md capitalize transition-colors ${
-                    statusFilter === st
-                      ? "bg-primary text-primary-foreground font-medium"
-                      : "bg-muted text-muted-foreground hover:text-foreground"
-                  }`}
-                >
-                  {st}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Rooms List */}
-          <div className="divide-y divide-border/60 max-h-[640px] overflow-y-auto pr-1">
-            {loading ? (
-              <div className="py-8 text-center text-sm text-muted-foreground">
-                <RefreshCw className="h-4 w-4 animate-spin mx-auto mb-2" />
-                Loading accommodations...
-              </div>
-            ) : filteredRooms.length === 0 ? (
-              <div className="py-8 text-center text-sm text-muted-foreground">
-                No rooms match the filter.
-              </div>
-            ) : (
-              filteredRooms.map(room => {
-                const isSelected = room.id === selectedRoomId;
-                return (
-                  <button
-                    key={room.id}
-                    type="button"
-                    onClick={() => setSelectedRoomId(room.id)}
-                    className={`w-full text-left p-3 rounded-lg my-1 transition-all flex flex-col gap-1.5 ${
-                      isSelected
-                        ? "bg-accent text-accent-foreground ring-1 ring-border shadow-xs"
-                        : "hover:bg-muted/60 text-foreground"
-                    }`}
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="font-medium text-sm truncate">{room.name}</span>
-                      <span
-                        className={`text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded ${
-                          room.publication_state === "published"
-                            ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
-                            : room.publication_state === "draft"
-                            ? "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300"
-                            : "bg-slate-100 text-slate-800 dark:bg-slate-900 dark:text-slate-300"
-                        }`}
-                      >
-                        {room.publication_state}
-                      </span>
-                    </div>
-
-                    <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                      <span>{room.building_name}</span>
-                      <span>•</span>
-                      <span>{room.group_name}</span>
-                      <span>•</span>
-                      <span>{room.unit_count} units</span>
-                    </div>
-
-                    <div className="flex items-center gap-3 text-[11px] text-muted-foreground/80">
-                      <span>Beds: {room.number_of_beds ?? 0}</span>
-                      <span>Bedrooms: {room.number_of_bedrooms ?? 0}</span>
-                      <span>Photos: {room.photo_count}</span>
-                    </div>
-                  </button>
-                );
-              })
-            )}
-          </div>
-        </div>
-
-        {/* Right Column: Room Editor Tabs (8 cols) */}
-        <div className="lg:col-span-8 rounded-xl border border-border bg-card p-6 shadow-xs space-y-6">
-          {!selectedRoomId ? (
+            <Button variant="outline" disabled title="Room types are created in Mews and synchronized into the booking engine"><Plus className="h-4 w-4" /> Add room</Button>
+          </CollectionToolbar>
+          <p className="text-sm text-muted-foreground" role="status">{loading ? "Loading rooms…" : `${filteredRooms.length} of ${rooms.length} items`}</p>
+          {!loading && filteredRooms.length === 0 && <Card className="p-6 text-sm">No rooms match the selected filters.</Card>}
+          <CollectionGrid cards={viewMode === "cards"}>
+            {filteredRooms.map(room => (
+              <button key={room.id} type="button" aria-label={`Open room ${room.name}`}
+                onClick={() => { setRoomDetail(null); setDetailLoading(true); setActiveTab("details"); setSelectedRoomId(room.id); }}
+                className={viewMode === "cards" ? "flex min-w-0 flex-col items-stretch justify-start overflow-hidden rounded-xl border border-border bg-card shadow-xs text-left transition-colors hover:bg-accent/30 focus-visible:ring-2 focus-visible:ring-ring" : "flex w-full flex-wrap items-center justify-between gap-3 bg-card p-4 text-left hover:bg-accent/30"}>
+                {viewMode === "cards" && <div className="flex aspect-[16/9] w-full shrink-0 items-center justify-center gap-2 border-b border-border bg-muted text-xs text-muted-foreground"><Image className="size-4 shrink-0" />{room.photo_count ? `${room.photo_count} photos` : "Room gallery"}</div>}
+                <div className={viewMode === "cards" ? "min-w-0 flex-1 space-y-1 p-4" : "min-w-0 space-y-1"}>
+                  <p className="font-semibold break-words">{room.name}</p>
+                </div>
+              </button>
+            ))}
+          </CollectionGrid>
+        </CollectionLayout>
+      ) : (
+      <div className="min-w-0">
+          {!roomDetail ? (
             <div className="py-16 text-center text-muted-foreground">
-              <Layers className="h-8 w-8 mx-auto mb-3 opacity-40" />
-              <p>Select a room from the directory to view and edit its details.</p>
-            </div>
-          ) : detailLoading && !roomDetail ? (
-            <div className="py-16 text-center text-muted-foreground">
-              <RefreshCw className="h-6 w-6 animate-spin mx-auto mb-3" />
-              <p>Loading room details...</p>
+              {detailLoading ? <><RefreshCw className="h-6 w-6 animate-spin mx-auto mb-3" /><p>Loading room details...</p></> : <p role="alert">Room details could not be loaded.</p>}
+              <div className="mt-4"><Button variant="outline" onClick={() => { detailRequest.current++; setSelectedRoomId(null); setRoomDetail(null); }}>Back to room types</Button></div>
             </div>
           ) : (
             <>
-              {/* Header Action Bar */}
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-border">
-                <div>
-                  <div className="flex items-center gap-2.5">
-                    <h1 className="text-xl font-bold tracking-tight text-foreground">
-                      {selectedRoom?.name}
-                    </h1>
-                    <span
-                      className={`text-xs font-semibold uppercase px-2 py-0.5 rounded-full ${
-                        roomDetail?.publication?.state === "published"
-                          ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
-                          : roomDetail?.publication?.state === "draft"
-                          ? "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300"
-                          : "bg-slate-100 text-slate-800 dark:bg-slate-900 dark:text-slate-300"
-                      }`}
-                    >
-                      {roomDetail?.publication?.state || selectedRoom?.publication_state}
-                    </span>
-                  </div>
-                  <p className="text-xs text-muted-foreground mt-0.5">
-                    Building: <span className="text-foreground font-medium">{selectedRoom?.building_name}</span> | Group:{" "}
-                    <span className="text-foreground font-medium">{selectedRoom?.group_name}</span>
-                  </p>
-                </div>
-
-                {/* Publication Controls */}
-                <div className="flex items-center gap-2">
-                  {roomDetail?.publication?.state !== "published" && (
-                    <Button
-                      size="sm"
-                      onClick={() => handlePublishRoom("published")}
-                      disabled={saving || !canEdit}
-                    >
-                      <Sparkles className="h-3.5 w-3.5 mr-1" />
-                      Publish Guest Output
-                    </Button>
-                  )}
-                  {roomDetail?.publication?.state === "published" && (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => handlePublishRoom("draft")}
-                      disabled={saving || !canEdit}
-                    >
-                      Revert to Draft
-                    </Button>
-                  )}
-                  {roomDetail?.publication?.state !== "archived" && (
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => handlePublishRoom("archived")}
-                      disabled={saving || !canEdit}
-                    >
-                      Archive
-                    </Button>
-                  )}
-                </div>
-              </div>
-
-              {/* Immutable Mews Category Badge & D07 Banner */}
-              <div className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-lg border border-border bg-muted/40 text-xs">
-                <div className="flex items-center gap-2 text-foreground font-medium">
-                  <Lock className="h-3.5 w-3.5 text-muted-foreground" />
-                  <span>Mews Source Identity (Immutable):</span>
-                  <code className="px-1.5 py-0.5 rounded bg-background border border-border text-primary font-mono text-[11px]">
-                    {roomDetail?.room?.mews_room_category_id || "None"}
-                  </code>
-                </div>
-                <div className="flex items-center gap-2 text-muted-foreground">
-                  <span>Synced: {roomDetail?.sourceMetadata?.source_last_synced_utc ? new Date(roomDetail.sourceMetadata.source_last_synced_utc).toLocaleDateString() : "Never"}</span>
-                  <span>•</span>
-                  <span>Status: {roomDetail?.room?.active ? "Active" : "Inactive"}</span>
-                </div>
-              </div>
+              <header className="space-y-2">
+                <p className="text-xs text-muted-foreground"><button type="button" disabled={saving} onClick={() => { detailRequest.current++; setSelectedRoomId(null); setRoomDetail(null); }} className="underline underline-offset-4 hover:text-foreground">Rooms</button> / {selectedRoom?.name}</p>
+                <h2 className="font-heading text-3xl text-foreground break-words">{selectedRoom?.name}</h2>
+                <p className="text-sm text-muted-foreground">Configure room content, inventory, amenities and guest-facing behavior.</p>
+              </header>
 
               {/* Tabs Navigation */}
               <Tabs value={activeTab} onValueChange={(val: any) => setActiveTab(val)}>
-                <TabsList className="grid grid-cols-3 sm:grid-cols-6 h-auto w-full gap-1 p-1">
+                <TabsList className="mt-5 inline-flex h-auto w-auto max-w-full flex-wrap justify-start gap-1 rounded-md border border-border bg-muted/20 p-1">
                   <TabsTrigger value="details" className="text-xs sm:text-sm">Details</TabsTrigger>
                   <TabsTrigger value="photos" className="text-xs sm:text-sm">Photos ({photosList.length})</TabsTrigger>
                   <TabsTrigger value="amenities" className="text-xs sm:text-sm">Amenities ({amenitiesList.length})</TabsTrigger>
@@ -952,66 +946,65 @@ export function RoomsEditorPanel({ api }: RoomsEditorPanelProps) {
                   <TabsTrigger value="matching" className="text-xs sm:text-sm">Matching</TabsTrigger>
                 </TabsList>
 
+                <RecordLayout className="mt-4" split={activeTab === "details"}>
+                <div className="min-w-0">
                 {/* 1. DETAILS TAB */}
-                <TabsContent value="details" className="space-y-6 pt-4">
-                  <form onSubmit={handleSaveDetails} className="space-y-6">
+                <TabsContent value="details" className="mt-0 space-y-4">
+                  <form onSubmit={handleSaveDetails} className="space-y-4">
+                    <Card >
+                      <CardHeader className="p-4 sm:p-6 pb-0">
+                        <h3 className="font-heading text-lg">Room details</h3>
+                        <p className="text-xs text-muted-foreground">Names and descriptions</p>
+                      </CardHeader>
+                      <CardContent className="space-y-4 p-4 sm:p-6">
+                    <TooltipProvider delayDuration={200}>
                     {/* Primary Names */}
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       <div>
-                        <label className="block text-xs font-semibold text-foreground mb-1">
-                          Display Name *
-                        </label>
-                        <input
+                        <FieldHelp label="Display Name *" description="Primary room type name shown throughout the admin and guest experience." />
+                        <Input
                           type="text"
                           required
                           value={detailsForm.name}
                           onChange={e => setDetailsForm({ ...detailsForm, name: e.target.value })}
-                          className="w-full px-3 py-2 text-sm rounded-md border border-input bg-background text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+                          className="w-full"
                         />
                       </div>
                       <div>
-                        <label className="block text-xs font-semibold text-foreground mb-1">
-                          Full Name
-                        </label>
-                        <input
+                        <FieldHelp label="Full Name" description="Expanded marketing name used when more context is needed." />
+                        <Input
                           type="text"
                           value={detailsForm.full_name}
                           onChange={e => setDetailsForm({ ...detailsForm, full_name: e.target.value })}
-                          className="w-full px-3 py-2 text-sm rounded-md border border-input bg-background text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+                          className="w-full"
                         />
                       </div>
                       <div>
-                        <label className="block text-xs font-semibold text-foreground mb-1">
-                          Short Name
-                        </label>
-                        <input
+                        <FieldHelp label="Short Name" description="Compact room name used where display space is limited." />
+                        <Input
                           type="text"
                           value={detailsForm.short_name}
                           onChange={e => setDetailsForm({ ...detailsForm, short_name: e.target.value })}
-                          className="w-full px-3 py-2 text-sm rounded-md border border-input bg-background text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+                          className="w-full"
                         />
                       </div>
                       <div>
-                        <label className="block text-xs font-semibold text-foreground mb-1">
-                          Headline Split Name 2
-                        </label>
-                        <input
+                        <FieldHelp label="Headline Split Name 2" description="Optional second line used for stylized room headlines." />
+                        <Input
                           type="text"
                           value={detailsForm.name_split_2}
                           onChange={e => setDetailsForm({ ...detailsForm, name_split_2: e.target.value })}
                           placeholder="e.g. at The Urban Cowboy"
-                          className="w-full px-3 py-2 text-sm rounded-md border border-input bg-background text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+                          className="w-full"
                         />
                       </div>
                       <div className="md:col-span-2">
-                        <label className="block text-xs font-semibold text-foreground mb-1">
-                          URL Slug
-                        </label>
-                        <input
+                        <FieldHelp label="URL Slug" description="Stable URL segment used for this room type." />
+                        <Input
                           type="text"
                           value={detailsForm.slug}
                           onChange={e => setDetailsForm({ ...detailsForm, slug: e.target.value })}
-                          className="w-full px-3 py-2 text-sm rounded-md border border-input bg-background text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+                          className="w-full"
                         />
                       </div>
                     </div>
@@ -1019,58 +1012,75 @@ export function RoomsEditorPanel({ api }: RoomsEditorPanelProps) {
                     {/* Descriptions */}
                     <div className="space-y-4">
                       <div>
-                        <label className="block text-xs font-semibold text-foreground mb-1">
-                          Benefit Statement (Headline)
-                        </label>
-                        <input
+                        <FieldHelp label="Benefit Statement" description="Short headline describing the room's strongest guest benefit." />
+                        <Input
                           type="text"
                           value={detailsForm.benefit_statement}
                           onChange={e => setDetailsForm({ ...detailsForm, benefit_statement: e.target.value })}
                           placeholder="e.g. Clawfoot tub overlooking the Catskill mountains"
-                          className="w-full px-3 py-2 text-sm rounded-md border border-input bg-background text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+                          className="w-full"
                         />
                       </div>
                       <div>
-                        <label className="block text-xs font-semibold text-foreground mb-1">
-                          Short Description
-                        </label>
-                        <textarea
+                        <FieldHelp label="Short Description" description="Concise room summary used in cards and compact placements." />
+                        <Textarea
                           rows={2}
                           value={detailsForm.short_description}
                           onChange={e => setDetailsForm({ ...detailsForm, short_description: e.target.value })}
-                          className="w-full px-3 py-2 text-sm rounded-md border border-input bg-background text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+                          className="w-full"
                         />
                       </div>
                       <div>
-                        <label className="block text-xs font-semibold text-foreground mb-1">
-                          Long Description
-                        </label>
-                        <textarea
+                        <FieldHelp label="Long Description" description="Full editorial description used in detailed room views." />
+                        <Textarea
                           rows={4}
                           value={detailsForm.long_description}
                           onChange={e => setDetailsForm({ ...detailsForm, long_description: e.target.value })}
-                          className="w-full px-3 py-2 text-sm rounded-md border border-input bg-background text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+                          className="w-full"
                         />
                       </div>
                     </div>
+                    </TooltipProvider>
 
-                    {/* Relationships & Configurations */}
+                      </CardContent>
+                    </Card>
+                    <Card >
+                      <CardHeader className="p-4 sm:p-6 pb-0"><h3 className="font-heading text-lg">Room specifications</h3></CardHeader>
+                      <CardContent className="space-y-4 p-4 sm:p-6">
+                    <TooltipProvider delayDuration={200}>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-border">
                       <div>
-                        <label className="block text-xs font-semibold text-foreground mb-1">
-                          Building (D07 Resolved)
-                        </label>
+                        <FieldHelp label="Property" description="Property this room type belongs to. Changing it clears building and group selections so they can be reassigned safely." />
+                        <NativeSelect
+                          value={detailsForm.location_id}
+                          onChange={e => setDetailsForm({
+                            ...detailsForm,
+                            location_id: e.target.value,
+                            building_id: "",
+                            group_id: "",
+                          })}
+                          className="w-full"
+                        >
+                          <option value="">Select property...</option>
+                          {lookups?.properties.map(property => (
+                            <option key={property.id} value={property.id}>{property.name}</option>
+                          ))}
+                        </NativeSelect>
+                      </div>
+                      <div>
+                        <FieldHelp label="Building" description="Building or house where this room category is physically located." />
                         <HumanSelect
-                          options={buildingOptions}
+                          options={buildingOptions.filter((option: any) => {
+                            const source = lookups?.buildings.find(building => building.id === option.value);
+                            return !detailsForm.location_id || source?.property_id === detailsForm.location_id || source?.location_id === detailsForm.location_id;
+                          })}
                           value={detailsForm.building_id}
                           onChange={e => setDetailsForm({ ...detailsForm, building_id: e.target.value })}
                           placeholder="Select building..."
                         />
                       </div>
                       <div>
-                        <label className="block text-xs font-semibold text-foreground mb-1">
-                          Room Type Group (D07 Resolved)
-                        </label>
+                        <FieldHelp label="Room Type Group" description="Guest-facing merchandising group used to organize related room types." />
                         <HumanSelect
                           options={groupOptions}
                           value={detailsForm.group_id}
@@ -1079,9 +1089,7 @@ export function RoomsEditorPanel({ api }: RoomsEditorPanelProps) {
                         />
                       </div>
                       <div>
-                        <label className="block text-xs font-semibold text-foreground mb-1">
-                          Room Class (D07 Resolved)
-                        </label>
+                        <FieldHelp label="Room Class" description="Operational classification for this room category." />
                         <HumanSelect
                           options={roomClassOptions}
                           value={detailsForm.room_class_id}
@@ -1090,9 +1098,7 @@ export function RoomsEditorPanel({ api }: RoomsEditorPanelProps) {
                         />
                       </div>
                       <div>
-                        <label className="block text-xs font-semibold text-foreground mb-1">
-                          Primary Bed Type (D07 Resolved)
-                        </label>
+                        <FieldHelp label="Primary Bed Type" description="Primary sleeping configuration used for room display and filtering." />
                         <HumanSelect
                           options={bedTypeOptions}
                           value={detailsForm.bed_type_id}
@@ -1100,49 +1106,43 @@ export function RoomsEditorPanel({ api }: RoomsEditorPanelProps) {
                           placeholder="Select bed type..."
                         />
                       </div>
-                    </div>
-
-                    {/* Physical Metrics */}
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-2 border-t border-border">
                       <div>
-                        <label className="block text-xs font-semibold text-foreground mb-1">
-                          Square Feet
-                        </label>
-                        <input
+                        <FieldHelp label="Square Feet" description="Approximate guest-facing room size." />
+                        <Input
                           type="number"
                           min={0}
                           value={detailsForm.square_feet}
                           onChange={e => setDetailsForm({ ...detailsForm, square_feet: Number(e.target.value) })}
-                          className="w-full px-3 py-1.5 text-sm rounded-md border border-input bg-background text-foreground"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-xs font-semibold text-foreground mb-1">
-                          Number of Beds
-                        </label>
-                        <input
-                          type="number"
-                          min={0}
-                          value={detailsForm.number_of_beds}
-                          onChange={e => setDetailsForm({ ...detailsForm, number_of_beds: Number(e.target.value) })}
-                          className="w-full px-3 py-1.5 text-sm rounded-md border border-input bg-background text-foreground"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-xs font-semibold text-foreground mb-1">
-                          Number of Bedrooms
-                        </label>
-                        <input
-                          type="number"
-                          min={0}
-                          value={detailsForm.number_of_bedrooms}
-                          onChange={e => setDetailsForm({ ...detailsForm, number_of_bedrooms: Number(e.target.value) })}
-                          className="w-full px-3 py-1.5 text-sm rounded-md border border-input bg-background text-foreground"
+                          className="w-full"
                         />
                       </div>
                     </div>
 
-                    <div className="flex justify-end pt-4 border-t border-border">
+                    <div className="grid grid-cols-1 gap-4 pt-2 border-t border-border sm:grid-cols-2">
+                      <NumberStepper
+                        label="Beds"
+                        description="Number of sleeping beds in this room category."
+                        value={detailsForm.number_of_beds}
+                        onChange={value => setDetailsForm({ ...detailsForm, number_of_beds: value })}
+                      />
+                      <NumberStepper
+                        label="Bedrooms"
+                        description="Number of separate bedrooms in this room category."
+                        value={detailsForm.number_of_bedrooms}
+                        onChange={value => setDetailsForm({ ...detailsForm, number_of_bedrooms: value })}
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-3 pt-2 border-t border-border md:grid-cols-3">
+                      <BooleanSwitch label="Suite" description="Marks this category as a suite for merchandising and filtering." checked={detailsForm.is_suite} onChange={checked => setDetailsForm({ ...detailsForm, is_suite: checked })} />
+                      <BooleanSwitch label="Room" description="Marks this category as a standard room inventory type." checked={detailsForm.is_room} onChange={checked => setDetailsForm({ ...detailsForm, is_room: checked })} />
+                      <BooleanSwitch label="Component Room" description="Marks this category as a component-room parent that can contain linked physical spaces." checked={detailsForm.component_room} onChange={checked => setDetailsForm({ ...detailsForm, component_room: checked })} />
+                    </div>
+                    </TooltipProvider>
+
+                      </CardContent>
+                    </Card>
+                    <div className="flex justify-start pt-4 border-t border-border">
                       <Button type="submit" disabled={saving || !canEdit}>
                         {saving ? "Saving..." : "Save Details"}
                       </Button>
@@ -1150,7 +1150,7 @@ export function RoomsEditorPanel({ api }: RoomsEditorPanelProps) {
                   </form>
 
                   {/* Physical Units & Space Hierarchy Section */}
-                  <div className="pt-6 border-t border-border space-y-6">
+                  <Card className="p-4 sm:p-6 space-y-6">
                     <div>
                       <h3 className="text-sm font-semibold tracking-tight text-foreground flex items-center gap-2">
                         <Building className="h-4 w-4 text-primary" />
@@ -1180,22 +1180,22 @@ export function RoomsEditorPanel({ api }: RoomsEditorPanelProps) {
                       </div>
 
                       {/* Add Unit Form */}
-                      <div className="mt-3 flex items-center gap-2 max-w-md">
-                        <input
+                      <div className="mt-3 flex flex-wrap items-center gap-2 max-w-md">
+                        <Input
                           type="text"
                           placeholder="Unit name / #"
                           value={newUnitNumber}
                           onChange={e => setNewUnitNumber(e.target.value)}
-                          className="px-2.5 py-1 text-xs rounded border border-input bg-background text-foreground w-36"
+                          className="w-36"
                         />
-                        <select
+                        <NativeSelect
                           value={newUnitInventoryKind}
                           onChange={e => setNewUnitInventoryKind(e.target.value as any)}
-                          className="px-2.5 py-1 text-xs rounded border border-input bg-background text-foreground"
+
                         >
                           <option value="physical-room">physical-room</option>
                           <option value="component-room">component-room</option>
-                        </select>
+                        </NativeSelect>
                         <Button size="sm" variant="outline" type="button" onClick={handleAddPhysicalUnit} disabled={!canEdit}>
                           <Plus className="h-3.5 w-3.5 mr-1" /> Add Unit
                         </Button>
@@ -1236,10 +1236,10 @@ export function RoomsEditorPanel({ api }: RoomsEditorPanelProps) {
 
                       {/* Add Component Form */}
                       <div className="mt-3 flex flex-wrap items-center gap-2 max-w-xl">
-                        <select
+                        <NativeSelect
                           value={newCompParentUnitId}
                           onChange={e => setNewCompParentUnitId(e.target.value)}
-                          className="px-2.5 py-1 text-xs rounded border border-input bg-background text-foreground"
+
                         >
                           <option value="">Select parent unit (component-room)...</option>
                           {roomDetail?.physicalRooms
@@ -1249,11 +1249,11 @@ export function RoomsEditorPanel({ api }: RoomsEditorPanelProps) {
                                 {u.name} ({u.id})
                               </option>
                             ))}
-                        </select>
-                        <select
+                        </NativeSelect>
+                        <NativeSelect
                           value={newCompChildUnitId}
                           onChange={e => setNewCompChildUnitId(e.target.value)}
-                          className="px-2.5 py-1 text-xs rounded border border-input bg-background text-foreground"
+
                         >
                           <option value="">Select child unit (property-wide)...</option>
                           {((roomDetail?.propertyRooms?.length
@@ -1267,13 +1267,13 @@ export function RoomsEditorPanel({ api }: RoomsEditorPanelProps) {
                                 {u.name} ({u.id}){u.room_type_name ? ` — ${u.room_type_name}` : ""}
                               </option>
                             ))}
-                        </select>
+                        </NativeSelect>
                         <Button size="sm" variant="outline" type="button" onClick={handleAddComponent} disabled={!canEdit}>
                           <Plus className="h-3.5 w-3.5 mr-1" /> Add Component
                         </Button>
                       </div>
                     </div>
-                  </div>
+                  </Card>
                 </TabsContent>
 
                 {/* 2. PHOTOS TAB */}
@@ -1325,12 +1325,12 @@ export function RoomsEditorPanel({ api }: RoomsEditorPanelProps) {
                     />
                     <div className="flex items-center gap-2">
                       <span className="text-xs text-muted-foreground">or enter ID:</span>
-                      <input
+                      <Input
                         type="text"
                         placeholder="Media Asset ID..."
                         value={newPhotoAssetId}
                         onChange={e => setNewPhotoAssetId(e.target.value)}
-                        className="px-3 py-1.5 text-xs rounded border border-input bg-background text-foreground w-48"
+                        className="w-48"
                       />
                       <Button size="sm" variant="outline" type="button" onClick={handleAddPhotoPlacement} disabled={!canEdit}>
                         <Plus className="h-3.5 w-3.5 mr-1" /> Add ID
@@ -1389,7 +1389,7 @@ export function RoomsEditorPanel({ api }: RoomsEditorPanelProps) {
 
                           <div className="flex flex-col sm:flex-row items-end sm:items-center gap-2 w-full sm:w-auto">
                             <div className="flex flex-col gap-1 w-full sm:w-auto">
-                              <input
+                              <Input
                                 type="text"
                                 placeholder="Alt text"
                                 value={photo.altText || ""}
@@ -1399,9 +1399,9 @@ export function RoomsEditorPanel({ api }: RoomsEditorPanelProps) {
                                     prev.map((p, i) => (i === idx ? { ...p, altText: val } : p)),
                                   );
                                 }}
-                                className="px-2 py-1 text-xs rounded border border-input bg-background text-foreground w-36"
+                                className="w-36"
                               />
-                              <input
+                              <Input
                                 type="text"
                                 placeholder="Caption override"
                                 value={photo.caption || ""}
@@ -1411,7 +1411,7 @@ export function RoomsEditorPanel({ api }: RoomsEditorPanelProps) {
                                     prev.map((p, i) => (i === idx ? { ...p, caption: val } : p)),
                                   );
                                 }}
-                                className="px-2 py-1 text-xs rounded border border-input bg-background text-foreground w-36"
+                                className="w-36"
                               />
                             </div>
                             <div className="flex items-center gap-1">
@@ -1464,25 +1464,6 @@ export function RoomsEditorPanel({ api }: RoomsEditorPanelProps) {
                     </div>
                     <Button onClick={handleSaveAmenities} disabled={saving || !canEdit} size="sm">
                       {saving ? "Saving..." : "Save Amenities"}
-                    </Button>
-                  </div>
-
-                  {/* Add Amenity Form */}
-                  <div className="flex items-center gap-2 p-3 rounded-lg border border-border bg-muted/20">
-                    <select
-                      value={selectedAmenityIdToAdd}
-                      onChange={e => setSelectedAmenityIdToAdd(e.target.value)}
-                      className="px-3 py-1.5 text-xs rounded border border-input bg-background text-foreground max-w-xs"
-                    >
-                      <option value="">Select an amenity to assign...</option>
-                      {lookups?.amenities.map(a => (
-                        <option key={a.id} value={a.id}>
-                          {a.name} ({a.category})
-                        </option>
-                      ))}
-                    </select>
-                    <Button size="sm" variant="secondary" type="button" onClick={handleAddAmenity} disabled={!canEdit}>
-                      <Plus className="h-3.5 w-3.5 mr-1" /> Add Amenity
                     </Button>
                   </div>
 
@@ -1562,6 +1543,50 @@ export function RoomsEditorPanel({ api }: RoomsEditorPanelProps) {
                       ))
                     )}
                   </div>
+
+                  <div className="grid gap-4 lg:grid-cols-2">
+                    <Card>
+                      <CardHeader className="pb-3">
+                        <h4 className="font-heading text-base">Available Amenities</h4>
+                        <p className="text-xs text-muted-foreground">Search the canonical amenity catalog and add amenities to this room.</p>
+                      </CardHeader>
+                      <CardContent className="space-y-3">
+                        <Input
+                          type="search"
+                          placeholder="Search amenities..."
+                          value={amenitySearch}
+                          onChange={e => setAmenitySearch(e.target.value)}
+                        />
+                        <NativeSelect
+                          value={selectedAmenityIdToAdd}
+                          onChange={e => setSelectedAmenityIdToAdd(e.target.value)}
+                          className="w-full"
+                        >
+                          <option value="">Select an amenity...</option>
+                          {lookups?.amenities
+                            .filter(a => !amenitySearch.trim() || `${a.name} ${a.category}`.toLowerCase().includes(amenitySearch.trim().toLowerCase()))
+                            .filter(a => !amenitiesList.some(item => item.amenityId === a.id))
+                            .map(a => (
+                              <option key={a.id} value={a.id}>{a.name} ({a.category})</option>
+                            ))}
+                        </NativeSelect>
+                        <Button size="sm" variant="secondary" type="button" onClick={handleAddAmenity} disabled={!canEdit || !selectedAmenityIdToAdd}>
+                          <Plus className="h-3.5 w-3.5 mr-1" /> Add Amenity
+                        </Button>
+                      </CardContent>
+                    </Card>
+                    <Card>
+                      <CardHeader className="pb-3">
+                        <h4 className="font-heading text-base">Guest Visibility Rules</h4>
+                        <p className="text-xs text-muted-foreground">Visibility follows the assigned order and room-level exclusions.</p>
+                      </CardHeader>
+                      <CardContent className="space-y-2 text-sm">
+                        <div className="flex items-center justify-between gap-3"><span>Visible assigned amenities</span><strong>{amenitiesList.filter(item => !item.excluded).length}</strong></div>
+                        <div className="flex items-center justify-between gap-3"><span>Hidden by room exclusion</span><strong>{amenitiesList.filter(item => item.excluded).length}</strong></div>
+                        <p className="pt-2 text-xs text-muted-foreground">Use the exclusion control on an assigned amenity card to hide it from this room without removing the canonical amenity.</p>
+                      </CardContent>
+                    </Card>
+                  </div>
                 </TabsContent>
 
                 {/* 4. POLICIES TAB */}
@@ -1582,10 +1607,10 @@ export function RoomsEditorPanel({ api }: RoomsEditorPanelProps) {
 
                   {/* Add Policy Form */}
                   <div className="flex items-center gap-2 p-3 rounded-lg border border-border bg-muted/20">
-                    <select
+                    <NativeSelect
                       value={selectedPolicyIdToAdd}
                       onChange={e => setSelectedPolicyIdToAdd(e.target.value)}
-                      className="px-3 py-1.5 text-xs rounded border border-input bg-background text-foreground max-w-xs"
+                      className="max-w-xs"
                     >
                       <option value="">Select a policy to assign...</option>
                       {lookups?.policies.map(p => (
@@ -1593,7 +1618,7 @@ export function RoomsEditorPanel({ api }: RoomsEditorPanelProps) {
                           {p.name} ({p.policy_type || p.type_id})
                         </option>
                       ))}
-                    </select>
+                    </NativeSelect>
                     <Button size="sm" variant="secondary" type="button" onClick={handleAddPolicy} disabled={!canEdit}>
                       <Plus className="h-3.5 w-3.5 mr-1" /> Add Policy
                     </Button>
@@ -1729,22 +1754,22 @@ export function RoomsEditorPanel({ api }: RoomsEditorPanelProps) {
                             <label className="block text-[11px] font-medium text-foreground mb-1">
                               Reviewer Name *
                             </label>
-                            <input
+                            <Input
                               type="text"
                               required
                               value={reviewForm.reviewerName}
                               onChange={e => setReviewForm({ ...reviewForm, reviewerName: e.target.value })}
-                              className="w-full px-2.5 py-1 text-xs rounded border border-input bg-background"
+                              className="w-full"
                             />
                           </div>
                           <div>
                             <label className="block text-[11px] font-medium text-foreground mb-1">
                               Review Source (D07 Resolved)
                             </label>
-                            <select
+                            <NativeSelect
                               value={reviewForm.reviewSourceId}
                               onChange={e => setReviewForm({ ...reviewForm, reviewSourceId: e.target.value })}
-                              className="w-full px-2.5 py-1 text-xs rounded border border-input bg-background"
+                              className="w-full"
                             >
                               <option value="">Select source...</option>
                               {lookups?.reviewSources.map(s => (
@@ -1752,7 +1777,7 @@ export function RoomsEditorPanel({ api }: RoomsEditorPanelProps) {
                                   {s.name}
                                 </option>
                               ))}
-                            </select>
+                            </NativeSelect>
                           </div>
                         </div>
 
@@ -1760,12 +1785,12 @@ export function RoomsEditorPanel({ api }: RoomsEditorPanelProps) {
                           <label className="block text-[11px] font-medium text-foreground mb-1">
                             Quote / Excerpt *
                           </label>
-                          <textarea
+                          <Textarea
                             rows={2}
                             required
                             value={reviewForm.quote}
                             onChange={e => setReviewForm({ ...reviewForm, quote: e.target.value })}
-                            className="w-full px-2.5 py-1 text-xs rounded border border-input bg-background"
+                            className="w-full"
                           />
                         </div>
 
@@ -1810,41 +1835,41 @@ export function RoomsEditorPanel({ api }: RoomsEditorPanelProps) {
                         <label className="block text-xs font-semibold text-foreground mb-1">
                           Match Tagline
                         </label>
-                        <input
+                        <Input
                           type="text"
                           value={matchingProfile.tagline}
                           onChange={e => setMatchingProfile({ ...matchingProfile, tagline: e.target.value })}
                           placeholder="e.g. Perfect for a secluded romantic escape"
-                          className="w-full px-3 py-1.5 text-xs rounded-md border border-input bg-background"
+                          className="w-full"
                         />
                       </div>
                       <div>
                         <label className="block text-xs font-semibold text-foreground mb-1">
                           Dog Policy
                         </label>
-                        <select
+                        <NativeSelect
                           value={matchingProfile.dogPolicy}
                           onChange={e => setMatchingProfile({ ...matchingProfile, dogPolicy: e.target.value })}
-                          className="w-full px-3 py-1.5 text-xs rounded-md border border-input bg-background"
+                          className="w-full"
                         >
                           <option value="allowed">Allowed</option>
                           <option value="notAllowed">Not Allowed</option>
                           <option value="unknown">Unknown</option>
-                        </select>
+                        </NativeSelect>
                       </div>
                       <div>
                         <label className="block text-xs font-semibold text-foreground mb-1">
                           Age Policy
                         </label>
-                        <select
+                        <NativeSelect
                           value={matchingProfile.agePolicy}
                           onChange={e => setMatchingProfile({ ...matchingProfile, agePolicy: e.target.value })}
-                          className="w-full px-3 py-1.5 text-xs rounded-md border border-input bg-background"
+                          className="w-full"
                         >
                           <option value="adultsOnly21">Adults Only (21+)</option>
                           <option value="adult21Required">Adult (21+) Required</option>
                           <option value="none">None</option>
-                        </select>
+                        </NativeSelect>
                       </div>
                     </div>
 
@@ -1856,46 +1881,46 @@ export function RoomsEditorPanel({ api }: RoomsEditorPanelProps) {
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs">
                         <div>
                           <label className="block font-medium mb-1">Partner / Couple</label>
-                          <input
+                          <Input
                             type="number"
                             min={0}
                             max={5}
                             value={partyScores.partner}
                             onChange={e => setPartyScores({ ...partyScores, partner: Number(e.target.value) })}
-                            className="w-full px-2.5 py-1 rounded border border-input bg-background"
+                            className="w-full"
                           />
                         </div>
                         <div>
                           <label className="block font-medium mb-1">Friends / Group</label>
-                          <input
+                          <Input
                             type="number"
                             min={0}
                             max={5}
                             value={partyScores.friends}
                             onChange={e => setPartyScores({ ...partyScores, friends: Number(e.target.value) })}
-                            className="w-full px-2.5 py-1 rounded border border-input bg-background"
+                            className="w-full"
                           />
                         </div>
                         <div>
                           <label className="block font-medium mb-1">Family</label>
-                          <input
+                          <Input
                             type="number"
                             min={0}
                             max={5}
                             value={partyScores.family}
                             onChange={e => setPartyScores({ ...partyScores, family: Number(e.target.value) })}
-                            className="w-full px-2.5 py-1 rounded border border-input bg-background"
+                            className="w-full"
                           />
                         </div>
                         <div>
                           <label className="block font-medium mb-1">Solo Traveler</label>
-                          <input
+                          <Input
                             type="number"
                             min={0}
                             max={5}
                             value={partyScores.solo}
                             onChange={e => setPartyScores({ ...partyScores, solo: Number(e.target.value) })}
-                            className="w-full px-2.5 py-1 rounded border border-input bg-background"
+                            className="w-full"
                           />
                         </div>
                       </div>
@@ -1951,7 +1976,7 @@ export function RoomsEditorPanel({ api }: RoomsEditorPanelProps) {
                               {item.name}
                             </span>
                             <div className="sm:col-span-2">
-                              <input
+                              <Input
                                 type="number"
                                 min={0}
                                 max={5}
@@ -1962,11 +1987,11 @@ export function RoomsEditorPanel({ api }: RoomsEditorPanelProps) {
                                     prev.map((it, i) => (i === idx ? { ...it, score: val } : it)),
                                   );
                                 }}
-                                className="w-full px-2 py-1 rounded border border-input bg-background"
+                                className="w-full"
                               />
                             </div>
                             <div className="sm:col-span-7">
-                              <input
+                              <Input
                                 type="text"
                                 placeholder="Scoring basis or reason..."
                                 value={item.reason || ""}
@@ -1976,7 +2001,7 @@ export function RoomsEditorPanel({ api }: RoomsEditorPanelProps) {
                                     prev.map((it, i) => (i === idx ? { ...it, reason: val } : it)),
                                   );
                                 }}
-                                className="w-full px-2 py-1 rounded border border-input bg-background"
+                                className="w-full"
                               />
                             </div>
                           </div>
@@ -1985,11 +2010,114 @@ export function RoomsEditorPanel({ api }: RoomsEditorPanelProps) {
                     </div>
                   </form>
                 </TabsContent>
+                </div>
+                <RecordContext label="Room context" split={activeTab === "details"}>
+                  <Card >
+                    <CardHeader className="p-4 sm:p-6 pb-0"><h3 className="font-heading text-lg">Mews source</h3></CardHeader>
+                    <CardContent className="space-y-3 p-4 sm:p-6 text-sm">
+                      <TooltipProvider delayDuration={200}>
+                        <div>
+                          <FieldHelp label="Mews Room Category" description="Search categories imported from Mews and relink this room to the correct source category. Free-text IDs are not accepted." />
+                          <Input
+                            type="search"
+                            placeholder="Search imported category name or ID..."
+                            value={mewsCategorySearch}
+                            onChange={e => setMewsCategorySearch(e.target.value)}
+                            className="mb-2"
+                          />
+                          <NativeSelect
+                            value={selectedMewsCategoryId}
+                            onChange={e => setSelectedMewsCategoryId(e.target.value)}
+                            className="w-full"
+                          >
+                            {roomDetail?.room?.mews_room_category_id && !mewsCategories.some((entry: any) => entry.referenceId === roomDetail.room.mews_room_category_id) && (
+                              <option value={roomDetail.room.mews_room_category_id}>{roomDetail.room.name || "Current room"} · {roomDetail.room.mews_room_category_id}</option>
+                            )}
+                            {mewsCategories
+                              .filter((entry: any) => {
+                                const query = mewsCategorySearch.trim().toLowerCase();
+                                if (!query) return true;
+                                return `${entry.referenceName || ""} ${entry.referenceId || ""}`.toLowerCase().includes(query);
+                              })
+                              .map((entry: any) => (
+                                <option key={entry.referenceId} value={entry.referenceId}>
+                                  {entry.referenceName || "Unnamed category"} · {entry.referenceId}
+                                </option>
+                              ))}
+                          </NativeSelect>
+                          <div className="mt-2 flex flex-wrap items-center gap-2">
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              disabled={saving || !canEdit || !selectedMewsCategoryId || selectedMewsCategoryId === roomDetail?.room?.mews_room_category_id}
+                              onClick={() => void handleRelinkMewsCategory()}
+                            >
+                              Relink category
+                            </Button>
+                            <span className="text-xs text-muted-foreground">
+                              Synced {roomDetail?.sourceMetadata?.source_last_synced_utc ? new Date(roomDetail.sourceMetadata.source_last_synced_utc).toLocaleDateString() : "not yet"}
+                            </span>
+                          </div>
+                        </div>
+                      </TooltipProvider>
+
+                    </CardContent>
+                  </Card>
+                  <Card >
+                    <CardHeader className="p-4 sm:p-6 pb-0"><h3 className="font-heading text-lg">Publishing</h3></CardHeader>
+                    <CardContent className="space-y-3 p-4 sm:p-6 text-sm">
+                      <p>Manage the guest-facing version of this room.</p>
+                      <span className="inline-block border border-border bg-muted px-2 py-1 text-xs capitalize">{roomDetail?.publication?.state || selectedRoom?.publication_state || "Unknown"}</span>
+                {/* Publication Controls */}
+                <div className="flex flex-wrap items-center gap-2">
+                  {roomDetail?.publication?.state !== "published" && (
+                    <Button
+                      size="sm"
+                      onClick={() => handlePublishRoom("published")}
+                      disabled={saving || !canEdit}
+                    >
+                      <Sparkles className="h-3.5 w-3.5 mr-1" />
+                      Publish Guest Output
+                    </Button>
+                  )}
+                  {roomDetail?.publication?.state === "published" && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => handlePublishRoom("draft")}
+                      disabled={saving || !canEdit}
+                    >
+                      Revert to Draft
+                    </Button>
+                  )}
+                  {roomDetail?.publication?.state !== "archived" && (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => handlePublishRoom("archived")}
+                      disabled={saving || !canEdit}
+                    >
+                      Archive
+                    </Button>
+                  )}
+                </div>
+                    </CardContent>
+                  </Card>
+                  <Card >
+                    <CardHeader className="p-4 sm:p-6 pb-0"><h3 className="font-heading text-lg">Room photos</h3></CardHeader>
+                    <CardContent className="space-y-3 p-4 sm:p-6 text-sm">
+                      <p>{photosList.length} gallery placements</p>
+                      <Button variant="outline" onClick={() => setActiveTab("photos")}>Manage gallery</Button>
+                    </CardContent>
+                  </Card>
+                </RecordContext>
+              </RecordLayout>
               </Tabs>
             </>
           )}
-        </div>
       </div>
-    </div>
+      )}
+    </PageStack>
   );
 }

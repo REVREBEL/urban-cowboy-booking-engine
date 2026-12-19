@@ -1,3 +1,4 @@
+import { PageHeader, PageStack } from "../../../components/admin-shell/page-layout.tsx";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import {
@@ -5,7 +6,6 @@ import {
   type CollectionScope,
 } from "../../../components/DashboardPanelHost.tsx";
 import { BlueprintSectionView } from "../../../components/admin-shell/blueprint-section-view.tsx";
-import { LocationPolicyPanel } from "../../../components/policies/LocationPolicyPanel.tsx";
 import { can, getAdminSession } from "../../../lib/session.ts";
 import {
   ROUTE_CAPABILITY,
@@ -54,15 +54,10 @@ export default async function SectionPage({
     };
 
     return (
-      <section className="flex flex-col gap-5">
-        <div>
-          <h1 className="text-2xl font-semibold">Highlights</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Location-level feature highlights, grounds attractions, and signature estate amenities.
-          </p>
-        </div>
+      <PageStack>
+        <PageHeader title="Highlights" description="Location-level feature highlights, grounds attractions, and signature estate amenities." />
         <DashboardPanelHost route="amenities" collectionScope={highlightsScope} />
-      </section>
+      </PageStack>
     );
   }
 
@@ -90,15 +85,10 @@ export default async function SectionPage({
     };
 
     return (
-      <section className="flex flex-col gap-5">
-        <div>
-          <h1 className="text-2xl font-semibold">The Benefits</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Room and property amenities, category groupings, and D1 icon registry links.
-          </p>
-        </div>
+      <PageStack>
+        <PageHeader title="The Benefits" description="Room and property amenities, category groupings, and D1 icon registry links." />
         <DashboardPanelHost route="amenities" collectionScope={benefitsScope} />
-      </section>
+      </PageStack>
     );
   }
 
@@ -114,11 +104,8 @@ export default async function SectionPage({
     if (!item) notFound();
 
     return (
-      <section className="flex flex-col gap-5">
-        <div>
-          <h1 className="text-2xl font-semibold">{item.label}</h1>
-          <p className="mt-1 text-sm text-muted-foreground">{item.description}</p>
-        </div>
+      <PageStack>
+        <PageHeader title={route === "settings" ? "Engine Options" : route === "analytics" ? "Performance Insights" : item.label} description={route === "settings" ? "Configure booking engine features, application settings, and property defaults." : item.description} />
         {can(session, ROUTE_CAPABILITY[route]) ? (
           <DashboardPanelHost route={route} />
         ) : (
@@ -130,7 +117,7 @@ export default async function SectionPage({
             </p>
           </div>
         )}
-      </section>
+      </PageStack>
     );
   }
 
@@ -148,17 +135,7 @@ export default async function SectionPage({
       );
     }
 
-    // Locations keeps its editorial panel (COW-150) and additionally owns
-    // property-level policy assignments (COW-157).
-    if (blueprintPage.slug === "locations") {
-      return (
-        <div className="flex flex-col gap-6">
-          <PropertyEditorialPanel entity="locations" />
-          <LocationPolicyPanel />
-        </div>
-      );
-    }
-    if (blueprintPage.slug === "buildings") {
+    if (blueprintPage.slug === "locations" || blueprintPage.slug === "buildings") {
       return <PropertyEditorialPanel entity={blueprintPage.slug} />;
     }
     // COW-163 delivers the real Users & Access console; the Worker remains the

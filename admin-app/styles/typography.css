@@ -1,67 +1,148 @@
 /* admin-app/styles/typography.css */
-@layer base {
-  .ap,
-  [data-portal="ap"] {
-    --ap-font-sans: "Aeonik", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-    --ap-font-display: "Rotonto", var(--ap-font-sans);
-    --ap-font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
-    --ap-text-xs: 0.75rem;   /* 12px */
-    --ap-text-sm: 0.875rem;  /* 14px */
-    --ap-text-base: 1rem;    /* 16px */
-    --ap-text-md: 1.125rem;  /* 18px */
-    --ap-text-lg: 1.3125rem; /* 21px */
-    --ap-text-xl: 1.5rem;    /* 24px */
-    --ap-text-2xl: 3.125rem; /* 50px */
-    --ap-text-3xl: 4.125rem; /* 66px */
+/* ============================================================================
+   1. FONT FACES
+   Self-hosted font declarations loaded from the root public/fonts directory.
+   ========================================================================= */
 
-    --ap-leading-tight: 1.15;
-    --ap-leading-snug: 1.4;
-    --ap-leading-base: 1.5;
+/* Desert Rain */
+@font-face {
+  font-family: "DesertRain";
+  src: url("../../public/fonts/DesertRain/DesertRain-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
 
-    --ap-tracking-base: 0.02em;
-    --ap-tracking-tight: -0.01em;
-    --ap-tracking-mono-caps: 0.08em;
+@font-face {
+  font-family: "DesertRain";
+  src: url("../../public/fonts/DesertRain/DesertRain-SemiBold.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
 
-    font-family: var(--ap-font-sans);
-    font-size: var(--ap-text-base);
-    line-height: var(--ap-leading-base);
-    letter-spacing: var(--ap-tracking-base);
-    color: var(--ap-text-primary);
-  }
+@font-face {
+  font-family: "DesertRain";
+  src: url("../../public/fonts/DesertRain/DesertRain-Bold.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
 
-  /* Verified source typography — mux.com/pricing (research: extracted-tokens.json) */
-  .ap,
-  [data-portal="ap"] {
-    --ap-font-display: "Rotonto", "Rotonto Fallback", Helvetica, sans-serif;
-    --ap-font-body: "Aeonik", "Aeonik Fallback", Helvetica, sans-serif;
-    --ap-font-mono: "JetBrainsMono", "JetBrainsMono Fallback", monaco, monospace;
+/* Brothers */
+@font-face {
+  font-family: "Brothers";
+  src: url("../../public/fonts/Brothers/Brothers-Light.woff2") format("woff2");
+  font-weight: 300;
+  font-style: normal;
+  font-display: swap;
+}
 
-    --ap-font-weight-regular: 400;
-    --ap-font-weight-bold: 700;
+@font-face {
+  font-family: "Brothers";
+  src: url("../../public/fonts/Brothers/Brothers-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
 
-    --ap-type-xs: 12px;
-    --ap-type-sm: 14px;
-    --ap-type-base: 16px;
-    --ap-type-md: 18px;
-    --ap-type-lg: 21px;
-    --ap-type-xl: 24px;
-    --ap-type-2xl: 28px;
-    --ap-type-3xl: 32px;
-    --ap-type-4xl: 36px;
-    --ap-type-5xl: 50px;
-    --ap-type-6xl: 66px;
+@font-face {
+  font-family: "Brothers";
+  src: url("../../public/fonts/Brothers/Brothers-Bold.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
 
-    --ap-leading-none: 1;
-    --ap-leading-heading-sm: 1.05;
-    --ap-leading-heading: 1.15;
-    --ap-leading-heading-2: 1.2;
-    --ap-leading-heading-4: 1.4;
-    --ap-leading-mono: 1.2;
-    --ap-leading-code: 1.6;
-    --ap-leading-normal: 1.5;
+@font-face {
+  font-family: "Brothers";
+  src: url("../../public/fonts/Brothers/Brothers-Italic.woff2") format("woff2");
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
 
-    --ap-tracking-normal: 0em;
-    --ap-tracking-wide: 0.02em;
-  }
+/* Uchen */
+@font-face {
+  font-family: "Uchen";
+  src: url("../../public/fonts/Uchen/Uchen-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Uchen";
+  src: url("../../public/fonts/Uchen/Uchen-SemiBold.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Uchen";
+  src: url("../../public/fonts/Uchen/Uchen-Bold.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* Bianco Sans */
+@font-face {
+  font-family: "Bianco Sans";
+  src: url("../../public/fonts/BiancoSans/BiancoSans-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Bianco Sans";
+  src: url("../../public/fonts/BiancoSans/BiancoSans-Bold.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* Cedarville */
+@font-face {
+  font-family: "Cedarville";
+  src: url("../../public/fonts/Cedarville/Cedarville-Cursive.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* Noto Emoji */
+@font-face {
+  font-family: "Noto Emoji";
+  src: url("../../public/fonts/NotoEmoji/NotoEmjoi-VariableFont_wght.woff2") format("woff2");
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* ============================================================================
+   2. TAILWIND TYPOGRAPHY THEME
+   Exposes semantic font family roles as Tailwind v4 utilities.
+   ========================================================================= */
+
+@theme {
+  /* Display & Body */
+  --font-body: "Uchen", Georgia, serif;
+  --font-headline: "DesertRain", Georgia, serif;
+  --font-heading: "DesertRain", Georgia, serif;
+  --font-subheading: "Brothers", "League Spartan", sans-serif;
+
+  /* UI & Metadata */
+  --font-button: "Brothers", "Rockwell", "Clarendon", Georgia, serif;
+  --font-label: "Brothers", "League Spartan", sans-serif;
+  --font-eyebrow: "Bianco Sans", "League Spartan", sans-serif;
+  --font-number: "Bianco Sans", "League Spartan", sans-serif;
+
+  /* Editorial & Accents */
+  --font-blockquote: "Cedarville", cursive;
+  --font-emoji: "Noto Emoji", sans-serif;
+  --font-accent: "Tequila Blanco Squat", sans-serif;
 }

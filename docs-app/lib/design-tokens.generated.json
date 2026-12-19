@@ -9,8 +9,8 @@
   ],
   "sourceDigests": {
     "src/styles/theme.css": "b63b9439ce600ac3fb1311b4c8b4c011925912e516abd87d764e27d6216a298d",
-    "src/styles/colors.css": "6ce1c6b954868be17174ceba235d33ed606d11473ab8338790c4ef06ad25c749",
-    "src/styles/typography.css": "68f5a738e8d1566dadbfb3a1d952d6e571630b65db0684fd2bf70db9ce6bc3e4",
+    "src/styles/colors.css": "f837c22af5316bd0c3b03f7d31d903a0fd700cc30b2da9e2c38891cc831b8b7e",
+    "src/styles/typography.css": "c80310781793e6d864a2691f60bdf51ab6f2e44d79ea2325c53bd3a169ce2eb6",
     "src/styles/utilities.css": "da0b9f71e9e8a1c17c76188dc643464e2f6644bf9f7daa1d868358aebcbbd63d",
     "src/styles/index.css": "ca002c8610ffbf52f1bc427557d2d08ff1c6eb57e737b288e0de0bf34319f9cf"
   },
@@ -45,16 +45,16 @@
             "family": "Bianco Sans",
             "weight": "400",
             "style": "normal",
-            "src": "/fonts/Bianco%20Sans/Bianco%20Sans%20Regular.woff2",
-            "asset": "fonts/Bianco Sans/Bianco Sans Regular.woff2",
+            "src": "/fonts/BiancoSans/BiancoSans-Regular.woff2",
+            "asset": "fonts/BiancoSans/BiancoSans-Regular.woff2",
             "assetExists": true
           },
           {
             "family": "Bianco Sans",
             "weight": "700",
             "style": "normal",
-            "src": "/fonts/Bianco%20Sans/Bianco%20Sans%20Bold.woff2",
-            "asset": "fonts/Bianco Sans/Bianco Sans Bold.woff2",
+            "src": "/fonts/BiancoSans/BiancoSans-Bold.woff2",
+            "asset": "fonts/BiancoSans/BiancoSans-Bold.woff2",
             "assetExists": true
           }
         ],
@@ -183,8 +183,8 @@
             "family": "DM Sans",
             "weight": "100 900",
             "style": "normal",
-            "src": "/fonts/DMSans/DMSans-VariableFont_opsz,wght.woff2",
-            "asset": "fonts/DMSans/DMSans-VariableFont_opsz,wght.woff2",
+            "src": "/fonts/DMSans/DMSans-VariableFont_wght.woff2",
+            "asset": "fonts/DMSans/DMSans-VariableFont_wght.woff2",
             "assetExists": true
           }
         ],
@@ -225,8 +225,8 @@
             "family": "Fineday Style One Non-Connect",
             "weight": "400",
             "style": "normal",
-            "src": "/fonts/Fineday/Fineday-StyleOnenon-connect.woff2",
-            "asset": "fonts/Fineday/Fineday-StyleOnenon-connect.woff2",
+            "src": "/fonts/Fineday/Fineday-StyleOne-NonConnect.woff2",
+            "asset": "fonts/Fineday/Fineday-StyleOne-NonConnect.woff2",
             "assetExists": true
           }
         ],
@@ -253,8 +253,8 @@
             "family": "Fineday Style Two Non-Connect",
             "weight": "400",
             "style": "normal",
-            "src": "/fonts/Fineday/Fineday-StyleTwonon-connect.woff2",
-            "asset": "fonts/Fineday/Fineday-StyleTwonon-connect.woff2",
+            "src": "/fonts/Fineday/Fineday-StyleTwo-NonConnect.woff2",
+            "asset": "fonts/Fineday/Fineday-StyleTwo-NonConnect.woff2",
             "assetExists": true
           }
         ],
@@ -313,8 +313,8 @@
             "family": "League Gothic",
             "weight": "400",
             "style": "normal",
-            "src": "/fonts/LeagueGothic/LeagueGothic-Regular-VariableFont_wdth.woff2",
-            "asset": "fonts/LeagueGothic/LeagueGothic-Regular-VariableFont_wdth.woff2",
+            "src": "/fonts/LeagueGothic/LeagueGothic-VariableFont_wght.woff2",
+            "asset": "fonts/LeagueGothic/LeagueGothic-VariableFont_wght.woff2",
             "assetExists": true
           }
         ],
@@ -329,7 +329,7 @@
             "style": "normal",
             "src": "/fonts/LeagueGothic/LeagueGothic_Condensed-Regular.woff2",
             "asset": "fonts/LeagueGothic/LeagueGothic_Condensed-Regular.woff2",
-            "assetExists": true
+            "assetExists": false
           }
         ],
         "tokens": []
@@ -343,7 +343,7 @@
             "style": "normal",
             "src": "/fonts/LeagueGothic/LeagueGothic_SemiCondensed-Regular.woff2",
             "asset": "fonts/LeagueGothic/LeagueGothic_SemiCondensed-Regular.woff2",
-            "assetExists": true
+            "assetExists": false
           }
         ],
         "tokens": []
@@ -369,8 +369,8 @@
             "family": "Motter Corpus",
             "weight": "400",
             "style": "normal",
-            "src": "/fonts/Motter%20Corpus/Motter%20Corpus%20Std-SemiCondensed-WOFF2.woff2",
-            "asset": "fonts/Motter Corpus/Motter Corpus Std-SemiCondensed-WOFF2.woff2",
+            "src": "/fonts/MotterCorpus/MotterCorpusStd-SemiCondensed.woff2",
+            "asset": "fonts/MotterCorpus/MotterCorpusStd-SemiCondensed.woff2",
             "assetExists": true
           }
         ],
@@ -383,8 +383,8 @@
             "family": "Noto Emoji",
             "weight": "400 700",
             "style": "normal",
-            "src": "/fonts/Noto%20Emoji/Noto%20Emjoi%20Variable.woff2",
-            "asset": "fonts/Noto Emoji/Noto Emjoi Variable.woff2",
+            "src": "/fonts/NotoEmoji/NotoEmjoi-VariableFont_wght.woff2",
+            "asset": "fonts/NotoEmoji/NotoEmjoi-VariableFont_wght.woff2",
             "assetExists": true
           }
         ],
@@ -463,8 +463,8 @@
             "family": "Tequila Blanco Squat",
             "weight": "400",
             "style": "normal",
-            "src": "/fonts/Tequila%20Blanco%20Squat/Tequila%20Blanco%20Squat%20Regular.woff2",
-            "asset": "fonts/Tequila Blanco Squat/Tequila Blanco Squat Regular.woff2",
+            "src": "/fonts/TequilaBlancoSquat/TequilaBlancoSquat-Regular.woff2",
+            "asset": "fonts/TequilaBlancoSquat/TequilaBlancoSquat-Regular.woff2",
             "assetExists": true
           }
         ],
@@ -1688,6 +1688,11 @@
         "resolved": "oklch(94.57% 0.091 96.98)"
       },
       {
+        "name": "--mist",
+        "value": "var(--mist-500)",
+        "resolved": "oklch(96.115% 0.00011 271.152)"
+      },
+      {
         "name": "--nude-ember",
         "value": "var(--nude-ember-500)",
         "resolved": "oklch(80.63% 0.0853 20.0)"
@@ -1704,8 +1709,8 @@
       },
       {
         "name": "--oxblood",
-        "value": "var(--cowboy-umber-500)",
-        "resolved": "oklch(35.13% 0.0409 33.02)"
+        "value": "var(--oxblood-500)",
+        "resolved": "oklch(37.2% 0.0993 4.1)"
       },
       {
         "name": "--oxblood-fade",
@@ -2082,7 +2087,7 @@
       {
         "name": "--popover",
         "value": "var(--color-paper-fade)",
-        "resolved": "oklch(94.6% 0.00 11.528)"
+        "resolved": "oklch(98.8% 0.00 11.205)"
       },
       {
         "name": "--popover-foreground",
@@ -2214,7 +2219,7 @@
         "bg": "var(--oxblood)",
         "fg": "var(--alpine-linen-200)",
         "border": "var(--oxblood-fade)",
-        "resolvedBg": "oklch(35.13% 0.0409 33.02)"
+        "resolvedBg": "oklch(37.2% 0.0993 4.1)"
       },
       {
         "name": "control-color-oxidized-teal",
@@ -2854,6 +2859,24 @@
       "pattern": "--border-width-[\\w-]+",
       "references": 7,
       "note": "No named project custom property is defined for this family. Utility or media-query defaults are not promoted to tokens here."
+    },
+    {
+      "kind": "missing-font-asset",
+      "token": "League Gothic Condensed 400",
+      "references": 1,
+      "sources": [
+        "src/styles/typography.css"
+      ],
+      "note": "@font-face declares /fonts/LeagueGothic/LeagueGothic_Condensed-Regular.woff2, which is not checked into public/fonts."
+    },
+    {
+      "kind": "missing-font-asset",
+      "token": "League Gothic SemiCondensed 400",
+      "references": 1,
+      "sources": [
+        "src/styles/typography.css"
+      ],
+      "note": "@font-face declares /fonts/LeagueGothic/LeagueGothic_SemiCondensed-Regular.woff2, which is not checked into public/fonts."
     }
   ],
   "totals": {
@@ -2862,11 +2885,11 @@
     "fontRoles": 11,
     "typeSizes": 7,
     "primitiveColors": 134,
-    "familyAliases": 37,
+    "familyAliases": 38,
     "semanticColors": 73,
     "controlColors": 14,
     "radii": 24,
     "shadows": 15,
-    "gaps": 8
+    "gaps": 10
   }
 }

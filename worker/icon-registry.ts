@@ -12,7 +12,7 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 const iconUploadSchema = z.object({
   name: z.string().trim().min(1).max(200),
   slug: z.string().trim().min(1).max(160).regex(/^[a-z0-9][a-z0-9-]*$/),
-  category: z.string().trim().min(1).max(100).default("general"),
+  category: z.string().trim().min(1).max(100).default("other"),
   svgContent: z.string().min(20).max(100_000),
   isGlobal: z.boolean().optional(),
   locationIds: z.array(z.string().min(1).max(200)).max(100).default([]),
@@ -20,17 +20,34 @@ const iconUploadSchema = z.object({
   confirmUnique: z.boolean().default(false),
 });
 
-/** Very small, deliberately strict SVG dialect: no remote resources, scripts, CSS or references. */
-export function validateSvg(svg: string): { viewBox: string | null; normalized: string } | null {
-  if (!svg.startsWith("<svg") || !svg.trimEnd().endsWith("</svg>")) return null;
+/**
+ * Accept the safe, static SVG subset used by the icon registry. Common SVG
+ * exporters prepend an XML declaration and the standard external SVG 1.0
+ * DTD. Those declarations are metadata only: remove them without ever
+ * resolving or parsing an external entity. Internal subsets/entity declarations
+ * remain forbidden, as do scripts, CSS and external resource references.
+ */
+export function validateSvg(svg: string): { viewBox: string | null; sanitized: string; normalized: string } | null {
   if (/[\x00-\x08\x0b\x0c\x0e-\x1f]/.test(svg)) return null;
-  if (/<!|<\?|&(?:#|[a-z])/i.test(svg)) return null;
+  let source = svg.replace(/^\uFEFF/, "").trim();
+
+  // XML declaration is permitted only at the document start.
+  source = source.replace(/^<\?xml\s+version\s*=\s*["']1\.[0-9]["'](?:\s+encoding\s*=\s*["'][A-Za-z][A-Za-z0-9._-]*["'])?(?:\s+standalone\s*=\s*["'](?:yes|no)["'])?\s*\?>\s*/i, "");
+
+  // Permit an external PUBLIC or SYSTEM SVG DTD declaration, but never an
+  // internal subset ([...]) and never fetch/resolve the declared identifier.
+  source = source.replace(/^<!DOCTYPE\s+svg\s+(?:PUBLIC\s+["'][^"']+["']\s+["'][^"']+["']|SYSTEM\s+["'][^"']+["'])\s*>\s*/i, "");
+  source = source.trim();
+  if (!source.startsWith("<svg") || !source.endsWith("</svg>")) return null;
+  if (/<!|<\?|&(?:#|[a-z])/i.test(source)) return null;
+
   const allowedTags = new Set(["svg", "g", "path", "circle", "rect", "ellipse", "line", "polyline", "polygon", "title", "desc", "defs", "clippath", "mask", "lineargradient", "radialgradient", "stop"]);
   const allowedAttrs = new Set(["xmlns", "viewBox", "width", "height", "fill", "stroke", "stroke-width", "stroke-linecap", "stroke-linejoin", "stroke-miterlimit", "stroke-dasharray", "stroke-dashoffset", "fill-rule", "clip-rule", "fill-opacity", "stroke-opacity", "opacity", "d", "cx", "cy", "r", "rx", "ry", "x", "y", "x1", "y1", "x2", "y2", "points", "transform", "id", "clip-path", "mask", "gradientUnits", "gradientTransform", "offset", "stop-color", "stop-opacity", "preserveAspectRatio", "role", "aria-hidden", "focusable", "version"]);
-  const tags = [...svg.matchAll(/<\/?([a-zA-Z][a-zA-Z0-9-]*)([^<>]*?)\s*\/?>/g)];
-  if (!tags.length || tags[0][1] !== "svg") return null;
-  // Every '<' must belong to one of the vetted tags.
-  if ((svg.match(/</g) ?? []).length !== tags.length) return null;
+  const tags = [...source.matchAll(/<\/?([a-zA-Z][a-zA-Z0-9-]*)([^<>]*?)\s*\/?>/g)];
+  if (!tags.length || tags[0][1].toLowerCase() !== "svg") return null;
+  // Every '<' must belong to one of the vetted tags; text/entities/comments
+  // are deliberately outside this static icon dialect.
+  if ((source.match(/</g) ?? []).length !== tags.length) return null;
   const stack: string[] = [];
   for (const match of tags) {
     const full = match[0];
@@ -47,7 +64,6 @@ export function validateSvg(svg: string): { viewBox: string | null; normalized: 
       const attr = attributes.match(/^([A-Za-z][A-Za-z0-9-]*)\s*=\s*("[^"]*"|'[^']*')\s*/);
       if (!attr || !allowedAttrs.has(attr[1])) return null;
       const value = attr[2].slice(1, -1);
-      // Neither external references, CSS, data urls, nor entities are allowed.
       if (attr[1] === "xmlns") {
         if (value !== "http://www.w3.org/2000/svg") return null;
       } else if (/url\s*\(|javascript:|data:|https?:|[<>&]/i.test(value)) return null;
@@ -56,9 +72,11 @@ export function validateSvg(svg: string): { viewBox: string | null; normalized: 
     if (!selfClosing) stack.push(tag);
   }
   if (stack.length) return null;
-  const vb = svg.match(/\bviewBox\s*=\s*["']([^"']+)["']/);
-  return { viewBox: vb?.[1] ?? null, normalized: svg.replace(/>\s+</g, "><").trim() };
+  const vb = source.match(/\bviewBox\s*=\s*["']([^"']+)["']/);
+  const sanitized = source;
+  return { viewBox: vb?.[1] ?? null, sanitized, normalized: sanitized.replace(/>\s+</g, "><").trim() };
 }
+
 async function sha256(input: string) {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(input));
   return Array.from(new Uint8Array(digest), (v) => v.toString(16).padStart(2, "0")).join("");
@@ -91,7 +109,7 @@ async function uploadDefault(db: D1Database, tenant: string): Promise<boolean> {
 export async function checkIconDuplicates(db: D1Database, tenant: string, name: string, svg: string) {
   const valid = validateSvg(svg);
   if (!valid) return { error: "invalid_svg", matches: [] };
-  const [hash, normalizedHash] = await Promise.all([sha256(svg), sha256(valid.normalized)]);
+  const [hash, normalizedHash] = await Promise.all([sha256(valid.sanitized), sha256(valid.normalized)]);
   const candidates = await db.prepare("SELECT id,name,slug,svg_hash,normalized_svg_hash FROM icons WHERE tenant_id=?1").bind(tenant).all();
   const matches = (candidates.results ?? []).flatMap((item: any) => {
     const matchType = item.svg_hash === hash ? "exact_svg" : item.normalized_svg_hash === normalizedHash ? "normalized_svg" : similarNames(name, item.name) ? "similar_name" : null;
@@ -159,20 +177,21 @@ export async function listIcons(ctx: IconCtx, auth: IconAuth = authorizePortfoli
     catsBinds.push(location);
     catsIdx++;
   }
-  const catsRows = await db.prepare(catsSql).bind(...catsBinds).all();
-  const categories: string[] = ((catsRows.results ?? [])
-    .map((r: any) => r.category)
-    .filter(Boolean)
-    .sort()) as string[];
+  const catsRows = await db.prepare(`SELECT DISTINCT c.id,c.code,c.name,c.description,c.sort_order
+    FROM sys_content_categories c ${isAdmin ? "" : "JOIN icons i ON i.category_id=c.id"}
+    ${isAdmin ? "" : "WHERE i.tenant_id=?1 AND i.status='active'"}
+    ${!isAdmin && location ? "AND (i.is_global=1 OR EXISTS(SELECT 1 FROM icon_locations il WHERE il.tenant_id=i.tenant_id AND il.icon_id=i.id AND il.location_id=?2))" : ""}
+    ${isAdmin ? "WHERE c.active=1" : "AND c.active=1"} ORDER BY c.sort_order,c.name`).bind(...(!isAdmin && location ? [principal.tenantId,location] : !isAdmin ? [principal.tenantId] : [])).all();
+  const categories = (catsRows.results ?? []).map((r: any) => ({ id:r.id, code:r.code, name:r.name, description:r.description }));
 
   // Build the main icons query using parameterized ? placeholders
-  let sql = `SELECT id,name,slug,category,svg_hash,view_box,linked_ids,is_global,status,updated_at FROM icons i WHERE i.tenant_id=?1`;
+  let sql = `SELECT i.id,i.name,i.slug,c.code AS category,c.id AS category_id,c.name AS category_name,i.svg_hash,i.view_box,i.linked_ids,i.is_global,i.status,i.updated_at FROM icons i JOIN sys_content_categories c ON c.id=i.category_id WHERE i.tenant_id=?1`;
   const binds: any[] = [principal.tenantId];
   let bindIdx = 2;
 
   // Apply category filter (exact match, parameterized)
   if (categoryFilter) {
-    sql += ` AND i.category=?${bindIdx}`;
+    sql += ` AND c.code=?${bindIdx}`;
     binds.push(categoryFilter);
     bindIdx++;
   }
@@ -240,6 +259,10 @@ export async function createIcon(ctx: IconCtx, auth: IconAuth = authorizePortfol
   const parsed = iconUploadSchema.safeParse(raw);
   if (!parsed.success) return json({ error: "invalid_input", issues: parsed.error.issues }, 400);
   const value = parsed.data;
+  const category = await db.prepare("SELECT id FROM sys_content_categories WHERE code=?1 AND active=1").bind(value.category).first() as {id:string}|null;
+  if (!category) return json({ error: "invalid_category" }, 400);
+  const validatedSvg = validateSvg(value.svgContent);
+  if (!validatedSvg) return json({ error: "invalid_svg" }, 400);
   const global = value.isGlobal ?? await uploadDefault(db, principal.tenantId);
   if ((global && value.locationIds.length) || (!global && !value.locationIds.length)) {
     return json({ error: "invalid_icon_scope" }, 400);
@@ -262,9 +285,9 @@ export async function createIcon(ctx: IconCtx, auth: IconAuth = authorizePortfol
   if (duplicates.matches.some(match => match.matchType !== "similar_name") || (duplicates.matches.length && !value.confirmUnique)) return json({ error: "possible_duplicate", matches: duplicates.matches }, 409);
   const id = crypto.randomUUID();
   const statements: D1PreparedStatement[] = [db.prepare(`INSERT INTO icons
-     (id,tenant_id,name,slug,category,svg_content,svg_hash,normalized_svg_hash,view_box,is_global)
+     (id,tenant_id,name,slug,category_id,svg_content,svg_hash,normalized_svg_hash,view_box,is_global)
      VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10)`)
-     .bind(id,principal.tenantId,value.name,value.slug,value.category,value.svgContent,duplicates.hash,duplicates.normalizedHash,duplicates.viewBox,global?1:0)];
+     .bind(id,principal.tenantId,value.name,value.slug,category.id,validatedSvg.sanitized,duplicates.hash,duplicates.normalizedHash,duplicates.viewBox,global?1:0)];
   for (const locationId of value.locationIds) statements.push(db.prepare("INSERT INTO icon_locations(tenant_id,icon_id,location_id) VALUES (?1,?2,?3)")
     .bind(principal.tenantId,id,locationId));
   if (value.amenitiesFeaturesId) statements.push(db.prepare("UPDATE amenities_features SET icon_id=?1,updated_at=datetime('now') WHERE tenant_id=?2 AND id=?3")

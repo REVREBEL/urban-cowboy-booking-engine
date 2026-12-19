@@ -85,6 +85,22 @@ test("admin runtime config fails closed on malformed environment", () => {
   );
 });
 
+test("numeric loopback is normalized only for explicit local preview", () => {
+  withEnv("API_BASE_URL", "http://127.0.0.1:8787", () => {
+    withEnv("NODE_ENV", "development", () => {
+      withEnv("ADMIN_LOCAL_PREVIEW", "1", () => {
+        assert.equal(getAdminRuntimeConfig().apiBaseUrl, "http://localhost:8787");
+      });
+      withEnv("ADMIN_LOCAL_PREVIEW", undefined, () => {
+        assert.throws(() => getAdminRuntimeConfig(), /not an approved/);
+      });
+    });
+    withEnv("NODE_ENV", "production", () => withEnv("ADMIN_LOCAL_PREVIEW", "1", () => {
+      assert.throws(() => getAdminRuntimeConfig(), /not an approved/);
+    }));
+  });
+});
+
 test("Cloudflare worker config stays cache-free and keeps proxy ahead of assets", () => {
   const config = read("admin-app/cloudflare.config.ts");
   assert.match(config, /name: "be-admin-urbancowboy"/);
@@ -128,9 +144,13 @@ test("admin route group owns error, loading and not-found boundaries", () => {
   assert.match(read("admin-app/app/api/health/route.ts"), /no-store, private/);
 });
 
-test("admin app reuses the shared design system instead of a second token set", () => {
-  assert.match(read("admin-app/app/globals.css"), /@import "\.\.\/\.\.\/src\/styles\/index\.css"/);
-  assert.match(read("admin-app/app/globals.css"), /@source "\.\.\/\.\.\/src"/);
+test("admin app owns its Tailwind theme while scanning shared booking component sources", () => {
+  const css = read("admin-app/app/globals.css");
+  assert.match(css, /@import "\.\.\/styles\/index\.css"/);
+  assert.doesNotMatch(css, /@import "\.\.\/\.\.\/src\/styles/);
+  assert.match(css, /@source "\.\.\/\.\.\/src\/dashboard"/);
+  assert.match(css, /@source "\.\.\/\.\.\/src\/components"/);
+  assert.match(read("admin-app/styles/index.css"), /@import "tailwindcss"/);
   assert.match(read("admin-app/vite.config.ts"), /new URL\("\.\.\/src", import\.meta\.url\)/);
   const paths = (json("admin-app/tsconfig.json").compilerOptions as {
     paths: Record<string, string[]>;

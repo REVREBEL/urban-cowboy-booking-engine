@@ -32,6 +32,9 @@ import {
   ArrowUpRight,
   Archive,
 } from "lucide-react";
+import { Input } from "../ui/input.tsx";
+import { NativeSelect } from "../ui/native-select.tsx";
+
 
 function isHttpSourceUrl(value: string): boolean {
   try {
@@ -362,35 +365,35 @@ export function MediaLibraryPanel({ api }: { api: DashboardApi }) {
         <div className="flex flex-wrap items-center gap-2 flex-1">
           <div className="relative min-w-[220px] flex-1 max-w-sm">
             <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-            <input
+            <Input
               type="search"
               placeholder="Search filename, alt text, caption..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full rounded-md border border-border bg-background pl-8 pr-3 py-1.5 text-xs text-foreground focus:outline-hidden focus:ring-1 focus:ring-ring"
+              className="w-full pl-8 pr-3"
             />
           </div>
 
-          <select
+          <NativeSelect
             value={selectedKind}
             onChange={(e) => setSelectedKind(e.target.value)}
-            className="rounded-md border border-border bg-background px-2.5 py-1.5 text-xs text-foreground focus:outline-hidden focus:ring-1 focus:ring-ring"
+
           >
             <option value="all">All Kinds</option>
             <option value="image">Images</option>
             <option value="video">Videos</option>
             <option value="document">Documents</option>
-          </select>
+          </NativeSelect>
 
-          <select
+          <NativeSelect
             value={selectedStatus}
             onChange={(e) => setSelectedStatus(e.target.value)}
-            className="rounded-md border border-border bg-background px-2.5 py-1.5 text-xs text-foreground focus:outline-hidden focus:ring-1 focus:ring-ring"
+
           >
             <option value="all">All Statuses</option>
             <option value="active">Active Only</option>
             <option value="retired">Retired Only</option>
-          </select>
+          </NativeSelect>
 
           <Button variant="ghost" size="sm" onClick={() => reload()} className="gap-1.5">
             <RefreshCw className="h-3.5 w-3.5" />
@@ -753,57 +756,57 @@ export function MediaLibraryPanel({ api }: { api: DashboardApi }) {
           <div className="space-y-3 text-xs">
             <label className="flex flex-col gap-1">
               <span className="font-medium text-foreground">New Webflow Source URL</span>
-              <input
+              <Input
                 type="url"
                 placeholder="https://cdn.prod.website-files.com/..."
                 value={replaceUrl}
                 onChange={(e) => setReplaceUrl(e.target.value)}
-                className="rounded border border-border bg-background px-2.5 py-1.5 text-xs"
+
               />
             </label>
 
             <label className="flex flex-col gap-1">
               <span className="font-medium text-foreground">SHA-256 Checksum (optional)</span>
-              <input
+              <Input
                 type="text"
                 placeholder="Hex hash of file"
                 value={replaceSha256}
                 onChange={(e) => setReplaceSha256(e.target.value)}
-                className="rounded border border-border bg-background px-2.5 py-1.5 text-xs font-mono text-[11px]"
+                className="font-mono"
               />
             </label>
 
             <div className="grid grid-cols-2 gap-2">
               <label className="flex flex-col gap-1">
                 <span className="font-medium text-foreground">Width (px)</span>
-                <input
+                <Input
                   type="number"
                   placeholder="1920"
                   value={replaceWidth}
                   onChange={(e) => setReplaceWidth(e.target.value ? parseInt(e.target.value, 10) : "")}
-                  className="rounded border border-border bg-background px-2.5 py-1.5 text-xs"
+
                 />
               </label>
               <label className="flex flex-col gap-1">
                 <span className="font-medium text-foreground">Height (px)</span>
-                <input
+                <Input
                   type="number"
                   placeholder="1080"
                   value={replaceHeight}
                   onChange={(e) => setReplaceHeight(e.target.value ? parseInt(e.target.value, 10) : "")}
-                  className="rounded border border-border bg-background px-2.5 py-1.5 text-xs"
+
                 />
               </label>
             </div>
 
             <label className="flex flex-col gap-1">
               <span className="font-medium text-foreground">Change Note</span>
-              <input
+              <Input
                 type="text"
                 placeholder="Reason for replacement (e.g. higher resolution color grade)"
                 value={replaceNote}
                 onChange={(e) => setReplaceNote(e.target.value)}
-                className="rounded border border-border bg-background px-2.5 py-1.5 text-xs"
+
               />
             </label>
           </div>
@@ -846,93 +849,93 @@ export function MediaLibraryPanel({ api }: { api: DashboardApi }) {
           <div className="space-y-3 text-xs">
             <label className="flex flex-col gap-1">
               <span className="font-medium text-foreground">Media Kind</span>
-              <select
+              <NativeSelect
                 value={createKind}
                 onChange={(e) => setCreateKind(e.target.value as "image" | "video" | "document")}
-                className="rounded border border-border bg-background px-2.5 py-1.5 text-xs"
+
               >
                 <option value="image">Image</option>
                 <option value="video">Video</option>
                 <option value="document">Document</option>
-              </select>
+              </NativeSelect>
             </label>
 
             <label className="flex flex-col gap-1">
               <span className="font-medium text-foreground">Original Filename</span>
-              <input
+              <Input
                 type="text"
                 placeholder="e.g. catskills-suite.jpg"
                 value={createFilename}
                 onChange={(e) => setCreateFilename(e.target.value)}
-                className="rounded border border-border bg-background px-2.5 py-1.5 text-xs"
+
               />
             </label>
 
             <label className="flex flex-col gap-1">
               <span className="font-medium text-foreground">Existing Webflow Source URL</span>
-              <input
+              <Input
                 type="url"
                 placeholder="https://cdn.prod.website-files.com/..."
                 value={createUrl}
                 onChange={(e) => setCreateUrl(e.target.value)}
-                className="rounded border border-border bg-background px-2.5 py-1.5 text-xs"
+
               />
             </label>
 
             <div className="grid grid-cols-2 gap-2">
               <label className="flex flex-col gap-1">
                 <span className="font-medium text-foreground">Alt Text</span>
-                <input
+                <Input
                   type="text"
                   placeholder="Accessibility text"
                   value={createAltText}
                   onChange={(e) => setCreateAltText(e.target.value)}
-                  className="rounded border border-border bg-background px-2.5 py-1.5 text-xs"
+
                 />
               </label>
 
               <label className="flex flex-col gap-1">
                 <span className="font-medium text-foreground">Caption</span>
-                <input
+                <Input
                   type="text"
                   placeholder="Editorial caption"
                   value={createCaption}
                   onChange={(e) => setCreateCaption(e.target.value)}
-                  className="rounded border border-border bg-background px-2.5 py-1.5 text-xs"
+
                 />
               </label>
             </div>
 
             <label className="flex flex-col gap-1">
               <span className="font-medium text-foreground">SHA-256 Checksum (optional)</span>
-              <input
+              <Input
                 type="text"
                 placeholder="Hex string for duplicate detection"
                 value={createSha256}
                 onChange={(e) => setCreateSha256(e.target.value)}
-                className="rounded border border-border bg-background px-2.5 py-1.5 text-xs font-mono text-[11px]"
+                className="font-mono"
               />
             </label>
 
             <div className="grid grid-cols-2 gap-2">
               <label className="flex flex-col gap-1">
                 <span className="font-medium text-foreground">Width (px)</span>
-                <input
+                <Input
                   type="number"
                   placeholder="1920"
                   value={createWidth}
                   onChange={(e) => setCreateWidth(e.target.value ? parseInt(e.target.value, 10) : "")}
-                  className="rounded border border-border bg-background px-2.5 py-1.5 text-xs"
+
                 />
               </label>
               <label className="flex flex-col gap-1">
                 <span className="font-medium text-foreground">Height (px)</span>
-                <input
+                <Input
                   type="number"
                   placeholder="1080"
                   value={createHeight}
                   onChange={(e) => setCreateHeight(e.target.value ? parseInt(e.target.value, 10) : "")}
-                  className="rounded border border-border bg-background px-2.5 py-1.5 text-xs"
+
                 />
               </label>
             </div>

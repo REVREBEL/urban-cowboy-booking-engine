@@ -421,6 +421,13 @@ export async function hasPublishedRoomAmenities(
 }
 
 /** Ordered gallery rows for one room, with per-photo exclusion and source URL. */
+async function resolveMediaMetadataTable(db: D1Database): Promise<"media_assets_metadata" | "media_asset_metadata"> {
+  const row = await db.prepare(
+    "SELECT name FROM sqlite_master WHERE type IN ('table', 'view') AND name = 'media_assets_metadata'",
+  ).first();
+  return row ? "media_assets_metadata" : "media_asset_metadata";
+}
+
 const GALLERY_SQL = `
   SELECT p.id AS placement_id, p.media_asset_id, p.display_order,
          a.original_filename,
@@ -437,7 +444,7 @@ const GALLERY_SQL = `
     FROM media_placements p
     JOIN room_types rt ON rt.id = p.target_id AND rt.tenant_id = p.tenant_id
     JOIN media_assets a ON a.id = p.media_asset_id AND a.tenant_id = p.tenant_id AND a.kind = 'image'
-    LEFT JOIN media_asset_metadata md
+    LEFT JOIN __MEDIA_METADATA_TABLE__ md
       ON md.media_asset_id = a.id AND md.tenant_id = a.tenant_id
     LEFT JOIN media_versions v ON v.id = md.current_version_id
     LEFT JOIN media_version_files vf
@@ -453,7 +460,8 @@ export async function listRoomGallery(
   tenantId: string,
   roomTypeId: string,
 ): Promise<RoomGalleryRow[]> {
-  const result = await db.prepare(GALLERY_SQL).bind(tenantId, roomTypeId).all();
+  const metadataTable = await resolveMediaMetadataTable(db);
+  const result = await db.prepare(GALLERY_SQL.replace("__MEDIA_METADATA_TABLE__", metadataTable)).bind(tenantId, roomTypeId).all();
   const items: RoomGalleryRow[] = [];
   for (const row of result.results ?? []) {
     const parsed = roomGalleryRowSchema.safeParse(row);
