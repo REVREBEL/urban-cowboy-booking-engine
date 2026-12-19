@@ -125,6 +125,16 @@
       "id": 25,
       "file": "0025_cow160_instagram_posts.sql",
       "sha256": "563c8d6873dff57f369d3841e8f9c38c62751a4e7a5793dc1d1267d18efe8239"
+    },
+    {
+      "id": 26,
+      "file": "0026_cow165_analytics_currency.sql",
+      "sha256": "04984b2c85bc2d5594313d0d0088e410f51742abf28c2fbbb2adef4372e44028"
+    },
+    {
+      "id": 27,
+      "file": "0027_cow165_analytics_events_index.sql",
+      "sha256": "8205cc2b4c067c5d72c1a8efb23b45895a474027addbdbea75e87d93e304dd43"
     }
   ]
 }

@@ -8,15 +8,20 @@ export interface DashboardResource<T> {
   reload: () => void;
 }
 
-export function useDashboardResource<T>(load: () => Promise<T>): DashboardResource<T> {
+export function useDashboardResource<T>(load: () => Promise<T>, filterKey?: string): DashboardResource<T> {
   const [data, setData] = useState<T | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   // Stale responses are ignored: only the newest request may update state.
   const requestId = useRef(0);
+  const prevFilterKey = useRef(filterKey);
 
   const reload = useCallback(() => {
     const id = ++requestId.current;
+    if (filterKey !== undefined && prevFilterKey.current !== filterKey) {
+      prevFilterKey.current = filterKey;
+      setData(null);
+    }
     setLoading(true);
     setError(null);
     load()
@@ -24,12 +29,15 @@ export function useDashboardResource<T>(load: () => Promise<T>): DashboardResour
         if (id === requestId.current) setData(result);
       })
       .catch((cause: unknown) => {
-        if (id === requestId.current) setError(cause instanceof Error ? cause.message : String(cause));
+        if (id === requestId.current) {
+          if (filterKey !== undefined) setData(null);
+          setError(cause instanceof Error ? cause.message : String(cause));
+        }
       })
       .finally(() => {
         if (id === requestId.current) setLoading(false);
       });
-  }, [load]);
+  }, [load, filterKey]);
 
   useEffect(() => {
     reload();
