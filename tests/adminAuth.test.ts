@@ -57,7 +57,7 @@ test("unauthenticated sessions hold no capability and expose no identity", () =>
   const session = sessionFromClaims({ ...claims, email: "admin@example.com" }, env);
   const publicData = publicSession(session);
   assert.ok(publicData);
-  assert.deepEqual(Object.keys(publicData).sort(), ["email", "expiresAt", "roles", "tenantId"]);
+  assert.deepEqual(Object.keys(publicData).sort(), ["email", "expiresAt", "roles", "systemRole", "tenantId"]);
 });
 
 test("expiry and tenant scope come from the verified claims and server binding", () => {
@@ -150,6 +150,8 @@ test("managed property scope and capabilities override bootstrap in both directi
   });
   assert.equal(global.authorizedProperties, "all");
   assert.equal(can(global, "settings"), true);
+  assert.equal(global.canGrantAdmin, true);
+  assert.equal(global.canManageUsers, true);
   assert.deepEqual(global.propertyOptions?.map(p => p.id), ["all", item.id]);
   const demoted = sessionFromVerifiedScope(global, {
     tenantId: bootstrap.tenantId, portfolio: false, roles: ["viewer"],
@@ -159,9 +161,25 @@ test("managed property scope and capabilities override bootstrap in both directi
   assert.equal(demoted.canGrantAdmin, false);
   assert.deepEqual(demoted.authorizedProperties, [item.id]);
   assert.deepEqual(demoted.propertyOptions?.map(p => p.id), [item.id]);
+
+  // Managed editors have content edit/publish capabilities but not admin-only capabilities
+  const editor = sessionFromVerifiedScope(bootstrap, {
+    tenantId: bootstrap.tenantId, portfolio: false, roles: ["viewer", "admin"],
+    directoryRole: "editor", canManageUsers: true, canGrantAdmin: true, items: [item],
+  });
+  assert.equal(can(editor, "read"), true);
+  assert.equal(can(editor, "edit"), true);
+  assert.equal(can(editor, "publish"), true);
+  assert.equal(can(editor, "settings"), false);
+  assert.equal(can(editor, "recovery"), false);
+  assert.equal(can(editor, "destructiveMedia"), false);
+  assert.equal(editor.canManageUsers, false);
+  assert.equal(editor.canGrantAdmin, false);
+
   for (const bad of [null, { tenantId: "foreign", portfolio: true, roles: ["viewer"], items: [item] },
     { tenantId: bootstrap.tenantId, portfolio: false, roles: ["viewer"], items: [] },
-    { tenantId: bootstrap.tenantId, portfolio: true, items: [item] }]) {
+    { tenantId: bootstrap.tenantId, portfolio: true, items: [item] },
+    { tenantId: bootstrap.tenantId, portfolio: true, roles: ["viewer", "admin"], directoryRole: "invalid_role", items: [item] }]) {
     const unavailable = sessionFromVerifiedScope(global, bad);
     assert.equal(can(unavailable, "read"), false);
     assert.deepEqual(unavailable.propertyOptions, []);

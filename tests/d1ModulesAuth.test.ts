@@ -20,6 +20,7 @@ import { BOOKING_API_ORIGIN } from "../admin-app/lib/env.ts";
 import { verifyAccessJwt } from "../worker/access.ts";
 import { listAuthorizedProperties } from "../worker/property-access.ts";
 import { sessionFromClaims, sessionFromVerifiedScope, can } from "../admin-app/lib/auth.ts";
+import { getAdminSession, clearSessionCache } from "../admin-app/lib/session.ts";
 
 const TEAM = "cow144-auth-test.cloudflareaccess.com";
 const AUD = "cow144-auth-aud";
@@ -99,6 +100,7 @@ function createFixtureDb() {
     "0006_schema_field_coverage.sql",
     "0007_accommodation_domain.sql",
     "0008_source_metadata_reconciliation.sql",
+    "0027_system_administration.sql",
   ];
 
   for (const filename of migrationFiles) {
@@ -766,6 +768,40 @@ test("signed managed administrator gains directory scope without env grants, and
     assert.equal(hydrated.authorizedProperties, "all");
     assert.equal(can(hydrated, "settings"), true);
     assert.deepEqual(hydrated.propertyOptions?.map(p => p.id).sort(), ["all", "catskills", "nashville"]);
+
+    // Exercise getAdminSession directly with mock request headers and proxy response
+    const savedFetch = globalThis.fetch;
+    const prevTeam = process.env.CF_ACCESS_TEAM_DOMAIN;
+    const prevAud = process.env.CF_ACCESS_AUD;
+    const prevTenant = process.env.TENANT_ID;
+    const prevApiBase = process.env.API_BASE_URL;
+    process.env.CF_ACCESS_TEAM_DOMAIN = TEAM;
+    process.env.CF_ACCESS_AUD = AUD;
+    process.env.TENANT_ID = TENANT;
+    process.env.API_BASE_URL = "https://book.urbancowboy.revrebel.io";
+    globalThis.fetch = async (input, init) => {
+      const url = String(input);
+      if (url.includes("/api/admin/property-scope")) {
+        return listAuthorizedProperties(req("/api/admin/property-scope", jwt), f.env as any);
+      }
+      return savedFetch(input, init);
+    };
+    try {
+      clearSessionCache();
+      const mockHeaders = new Headers({ "cf-access-jwt-assertion": jwt });
+      const productionSession = await getAdminSession(mockHeaders);
+      assert.ok(productionSession);
+      assert.equal(productionSession.authorizedProperties, "all");
+      assert.equal(can(productionSession, "settings"), true);
+      assert.deepEqual(productionSession.propertyOptions?.map(p => p.id).sort(), ["all", "catskills", "nashville"]);
+    } finally {
+      globalThis.fetch = savedFetch;
+      clearSessionCache();
+      if (prevTeam !== undefined) process.env.CF_ACCESS_TEAM_DOMAIN = prevTeam; else delete process.env.CF_ACCESS_TEAM_DOMAIN;
+      if (prevAud !== undefined) process.env.CF_ACCESS_AUD = prevAud; else delete process.env.CF_ACCESS_AUD;
+      if (prevTenant !== undefined) process.env.TENANT_ID = prevTenant; else delete process.env.TENANT_ID;
+      if (prevApiBase !== undefined) process.env.API_BASE_URL = prevApiBase; else delete process.env.API_BASE_URL;
+    }
     f.db.prepare("UPDATE users SET is_global=0, role='viewer' WHERE id=?1").run("managed-admin");
     f.db.prepare("INSERT INTO user_locations (tenant_id,user_id,location_id) VALUES (?1,?2,?3)").run(TENANT,"managed-admin","catskills");
     const restricted = await listAuthorizedProperties(request, f.env as any);
