@@ -1,11 +1,18 @@
 "use client";
 
+import { PageStack, PageHeader, CollectionLayout, CollectionToolbar, CollectionGrid, RecordLayout, RecordContext } from "../admin-shell/page-layout.tsx";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "../ui/tabs.tsx";
+import { SiteSettingsPanel } from "../settings/SiteSettingsPanel.tsx";
 import * as React from "react";
 import { createAdminDashboardApi } from "../../lib/dashboard-api.ts";
 import { useAdminProperty } from "../../lib/property-context.tsx";
 import { Button } from "../ui/button.tsx";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../ui/card.tsx";
 import { MediaAssetPicker, type MediaPickerAsset, type PlacementOverrides } from "../media/media-asset-picker.tsx";
+import { Textarea } from "../ui/textarea.tsx";
+import { NativeSelect } from "../ui/native-select.tsx";
+import { Input } from "../ui/input.tsx";
+
 
 type EntityKind = "locations" | "buildings";
 type PlacementType = "hero" | "gallery" | "icon";
@@ -14,6 +21,8 @@ interface PropertyOption {
   id: string;
   name: string;
   slug?: string | null;
+  location_id?: string | null;
+  locationId?: string | null;
 }
 
 interface EditorItem {
@@ -23,15 +32,6 @@ interface EditorItem {
   status: string;
   currentRevisionId: string | null;
   workingRevisionId: string | null;
-}
-
-interface FeatureStory {
-  slug: string;
-  itemId: string | null;
-  revisionId: string | null;
-  status: string | null;
-  headline: string;
-  paragraph: string;
 }
 
 interface MediaPlacement {
@@ -101,8 +101,10 @@ const BUILDING_FIELDS: FieldDefinition[] = [
   { key: "sortOrder", label: "Display order", type: "number" },
 ];
 
+const US_STATES = "AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY".split(" ");
+
 const INPUT_CLASS =
-  "w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground shadow-xs outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  "w-full";
 
 function asText(value: unknown): string {
   return value == null ? "" : String(value);
@@ -131,8 +133,14 @@ function Field({
   return (
     <label className={"flex min-w-0 flex-col gap-1.5 " + (definition.wide ? "sm:col-span-2" : "")}>
       <span className="text-sm font-medium">{definition.label}</span>
-      {definition.multiline ? (
-        <textarea
+      {definition.key === "state" ? (
+        <NativeSelect value={asText(value)} onChange={event => onChange(event.target.value || null)}>
+          <option value="">Select state</option>
+          {asText(value) && !US_STATES.includes(asText(value)) && <option value={asText(value)}>{asText(value)}</option>}
+          {US_STATES.map(state => <option key={state} value={state}>{state}</option>)}
+        </NativeSelect>
+      ) : definition.multiline ? (
+        <Textarea
           className={INPUT_CLASS + " min-h-28 resize-y"}
           value={asText(value)}
           onChange={(event) => onChange(event.target.value || null)}
@@ -299,6 +307,12 @@ export function PropertyEditorialPanel({ entity }: { entity: EntityKind }) {
   );
   const [locations, setLocations] = React.useState<PropertyOption[]>([]);
   const [buildings, setBuildings] = React.useState<PropertyOption[]>([]);
+  const [allBuildings, setAllBuildings] = React.useState<PropertyOption[]>([]);
+  const [searchFilter, setSearchFilter] = React.useState("");
+  const [statusFilter, setStatusFilter] = React.useState("all");
+  const [viewMode, setViewMode] = React.useState<"cards" | "list">("cards");
+  const [editingRecord, setEditingRecord] = React.useState(false);
+  const [recordStatuses, setRecordStatuses] = React.useState<Record<string, string>>({});
   const [selectedLocationId, setSelectedLocationId] = React.useState(
     property.currentProperty.isPortfolio ? "" : property.currentPropertyId,
   );
@@ -307,10 +321,6 @@ export function PropertyEditorialPanel({ entity }: { entity: EntityKind }) {
   const [placements, setPlacements] = React.useState<MediaPlacement[]>([]);
   const [item, setItem] = React.useState<EditorItem | null>(null);
   const [revisionId, setRevisionId] = React.useState<string | null>(null);
-  const [features, setFeatures] = React.useState<FeatureStory[]>([1, 2, 3].map((n) => ({
-    slug: "feature-" + n, itemId: null, revisionId: null, status: null, headline: "", paragraph: "",
-  })));
-  const [featuresDirty, setFeaturesDirty] = React.useState(false);
   const [loading, setLoading] = React.useState(true);
   const [saving, setSaving] = React.useState(false);
   const [dirty, setDirty] = React.useState(false);
@@ -326,11 +336,8 @@ export function PropertyEditorialPanel({ entity }: { entity: EntityKind }) {
     setPlacements([]);
     setItem(null);
     setRevisionId(null);
-    setFeatures([1, 2, 3].map((n) => ({
-      slug: "feature-" + n, itemId: null, revisionId: null, status: null, headline: "", paragraph: "",
-    })));
     setDirty(false);
-    setFeaturesDirty(false);
+    setEditingRecord(false);
   }, [property.currentPropertyId, property.currentProperty.isPortfolio]);
 
   React.useEffect(() => {
@@ -350,6 +357,7 @@ export function PropertyEditorialPanel({ entity }: { entity: EntityKind }) {
             : all;
           if (!active) return;
           setLocations(all.domains?.locations ?? []);
+          setAllBuildings(all.domains?.buildings ?? []);
           setBuildings(scoped.domains?.buildings ?? []);
           if (!selectedLocationId && all.domains?.locations?.length) {
             setSelectedLocationId(all.domains.locations[0].id);
@@ -365,6 +373,7 @@ export function PropertyEditorialPanel({ entity }: { entity: EntityKind }) {
           if (!active) return;
           const nextBuildings = response.domains?.buildings ?? [];
           setLocations(response.domains?.locations ?? []);
+          setAllBuildings(nextBuildings);
           setBuildings(nextBuildings);
           setSelectedBuildingId((current) =>
             nextBuildings.some((building) => building.id === current) ? current : nextBuildings[0]?.id ?? "",
@@ -381,6 +390,65 @@ export function PropertyEditorialPanel({ entity }: { entity: EntityKind }) {
   }, [api, entity, selectedLocationId, property.currentProperty.isPortfolio]);
 
   const selectedTargetId = entity === "locations" ? selectedLocationId : selectedBuildingId;
+
+  React.useEffect(() => {
+    let active = true;
+    const loadStatuses = async () => {
+      const expectedKind = entity === "locations" ? "location_profile" : "building_content";
+      const locationIds = property.currentProperty.isPortfolio
+        ? locations.map((location) => location.id)
+        : [property.currentPropertyId].filter(Boolean);
+      const next: Record<string, string> = {};
+      try {
+        const responses = await Promise.all(
+          locationIds.map((locationId) =>
+            api.get<{ items: EditorItem[] }>("/api/content/editor/items", { location: locationId }),
+          ),
+        );
+        for (const response of responses) {
+          for (const candidate of response.items ?? []) {
+            if (candidate.kind === expectedKind) next[candidate.slug] = candidate.status || "draft";
+          }
+        }
+        if (active) setRecordStatuses(next);
+      } catch {
+        if (active) setRecordStatuses({});
+      }
+    };
+    if (locations.length || !property.currentProperty.isPortfolio) void loadStatuses();
+    return () => { active = false; };
+  }, [api, entity, locations, property.currentProperty.isPortfolio, property.currentPropertyId]);
+
+  const collectionItems = React.useMemo(() => {
+    const source = entity === "locations"
+      ? (property.currentProperty.isPortfolio
+          ? locations
+          : locations.filter((location) => location.id === property.currentPropertyId))
+      : (property.currentProperty.isPortfolio
+          ? allBuildings
+          : allBuildings.filter((building) => (building.location_id ?? building.locationId) === property.currentPropertyId));
+
+    const query = searchFilter.trim().toLowerCase();
+    return source.filter((candidate) => {
+      if (query && !candidate.name.toLowerCase().includes(query) && !(candidate.slug ?? "").toLowerCase().includes(query)) {
+        return false;
+      }
+      const status = recordStatuses[candidate.id] ?? "draft";
+      return statusFilter === "all" || status === statusFilter;
+    });
+  }, [entity, property.currentProperty.isPortfolio, property.currentPropertyId, locations, allBuildings, searchFilter, statusFilter, recordStatuses]);
+
+  const openCollectionRecord = (candidate: PropertyOption) => {
+    if (entity === "locations") {
+      setSelectedLocationId(candidate.id);
+      setSelectedBuildingId("");
+    } else {
+      const locationId = candidate.location_id ?? candidate.locationId ?? property.currentPropertyId;
+      setSelectedLocationId(locationId);
+      setSelectedBuildingId(candidate.id);
+    }
+    setEditingRecord(true);
+  };
 
   const loadRecord = React.useCallback(async () => {
     const requestId = ++loadSequence.current;
@@ -427,43 +495,7 @@ export function PropertyEditorialPanel({ entity }: { entity: EntityKind }) {
           sourceAliases: byAsset.get(placement.mediaAssetId)?.sourceAliases ?? [],
         }));
       }
-      if (entity === "locations") {
-        const linkedFeatureIds = new Set(detail.linkedFeatureItemIds ?? []);
-        const featureItems = (list.items ?? []).filter((candidate) =>
-          candidate.kind === "location_feature" && (
-            linkedFeatureIds.has(candidate.id) || candidate.status === "draft" ||
-            candidate.workingRevisionId !== candidate.currentRevisionId
-          ),
-        );
-        const nextFeatures = await Promise.all([1, 2, 3].map(async (position): Promise<FeatureStory> => {
-          const slug = "feature-" + position;
-          const summary = featureItems.find((candidate) => candidate.slug === slug);
-          if (!summary) {
-            return { slug, itemId: null, revisionId: null, status: null, headline: "", paragraph: "" };
-          }
-          const featureEditor = await api.get<{ item: EditorItem; preview: Record<string, unknown> | null }>(
-            "/api/content/editor/items/" + encodeURIComponent(summary.id),
-          );
-          if (requestId !== loadSequence.current) return {
-            slug, itemId: null, revisionId: null, status: null, headline: "", paragraph: "",
-          };
-          return {
-            slug,
-            itemId: summary.id,
-            revisionId: featureEditor.item.workingRevisionId ?? featureEditor.item.currentRevisionId,
-            status: featureEditor.item.status,
-            headline: asText(featureEditor.preview?.headline),
-            paragraph: asText(featureEditor.preview?.paragraph),
-          };
-        }));
-        setFeatures(nextFeatures);
-      } else {
-        setFeatures([1, 2, 3].map((n) => ({
-          slug: "feature-" + n, itemId: null, revisionId: null, status: null, headline: "", paragraph: "",
-        })));
-      }
       if (requestId !== loadSequence.current) return;
-      setFeaturesDirty(false);
       setPayload(nextPayload);
       setPlacements(nextPlacements);
       setItem(nextItem);
@@ -488,54 +520,6 @@ export function PropertyEditorialPanel({ entity }: { entity: EntityKind }) {
     setDirty(true);
   };
 
-  const updateFeature = (index: number, field: "headline" | "paragraph", value: string) => {
-    setFeatures((current) => current.map((feature, currentIndex) =>
-      currentIndex === index ? { ...feature, [field]: value } : feature,
-    ));
-    setFeaturesDirty(true);
-  };
-
-  const persistFeatureDrafts = async (): Promise<FeatureStory[]> => {
-    if (entity !== "locations") return [];
-    const nextFeatures = [...features];
-    for (let index = 0; index < nextFeatures.length; index += 1) {
-      const feature = nextFeatures[index];
-      const hasContent = Boolean(feature.headline.trim() || feature.paragraph.trim());
-      if (!hasContent && !feature.itemId) continue;
-      const document = { headline: feature.headline, paragraph: feature.paragraph, displayOrder: index + 1 };
-      if (feature.itemId) {
-        if (!feature.revisionId) throw new Error(`Feature ${index + 1} has no working revision and must be repaired before it can be saved.`);
-        if (featuresDirty) {
-          const saved = await api.saveEditorDraft<{ id: string; revisionId: string }>(
-            feature.itemId,
-            { payload: document, expectedRevisionId: feature.revisionId },
-          );
-          nextFeatures[index] = { ...feature, revisionId: saved.revisionId, status: "draft" };
-          setFeatures([...nextFeatures]);
-        }
-      } else if (hasContent) {
-        const created = await api.createEditorItem<{ id: string; revisionId: string }>({
-          kind: "location_feature",
-          slug: feature.slug,
-          locationId: selectedLocationId,
-          groupName: "Locations",
-          portalName: "Feature " + (index + 1),
-          payload: document,
-        });
-        nextFeatures[index] = {
-          ...feature,
-          itemId: created.id,
-          revisionId: created.revisionId,
-          status: "draft",
-        };
-        setFeatures([...nextFeatures]);
-      }
-    }
-    setFeatures(nextFeatures);
-    setFeaturesDirty(false);
-    return nextFeatures;
-  };
-
   const updatePlacements = (type: PlacementType, next: MediaPlacement[]) => {
     setPlacements((current) => [
       ...current.filter((placement) => placement.placementType !== type),
@@ -557,16 +541,12 @@ export function PropertyEditorialPanel({ entity }: { entity: EntityKind }) {
   };
 
   const confirmSelectionChange = () => {
-    if ((dirty || featuresDirty) && !window.confirm("Discard unsaved changes before switching records?")) return false;
+    if ((dirty) && !window.confirm("Discard unsaved changes before switching records?")) return false;
     setPayload({});
     setPlacements([]);
     setItem(null);
     setRevisionId(null);
-    setFeatures([1, 2, 3].map((n) => ({
-      slug: "feature-" + n, itemId: null, revisionId: null, status: null, headline: "", paragraph: "",
-    })));
     setDirty(false);
-    setFeaturesDirty(false);
     return true;
   };
 
@@ -617,7 +597,6 @@ export function PropertyEditorialPanel({ entity }: { entity: EntityKind }) {
     setMessage(null);
     try {
       if (!item || dirty || !revisionId) await persistDraft();
-      if (entity === "locations") await persistFeatureDrafts();
       setMessage("Draft saved. Guest-facing content is unchanged until publication.");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Unable to save the draft.");
@@ -634,19 +613,8 @@ export function PropertyEditorialPanel({ entity }: { entity: EntityKind }) {
       let itemId = item?.id;
       if (!itemId || dirty || !revisionId) itemId = (await persistDraft()).itemId;
       if (!itemId) throw new Error("The editorial item could not be created.");
-      if (entity === "locations") {
-        const savedFeatures = featuresDirty ? await persistFeatureDrafts() : features;
-        const featureItemIds = savedFeatures
-          .filter((feature) => feature.itemId && (feature.headline.trim() || feature.paragraph.trim()))
-          .map((feature) => feature.itemId as string);
-        await api.post(
-          "/api/admin/property-editor/locations/" + encodeURIComponent(selectedLocationId) + "/publish",
-          { parentItemId: itemId, featureItemIds },
-        );
-      } else {
-        await api.publishEditorItem(itemId);
-      }
-      setMessage("Published. The canonical record, feature stories and guest snapshot have been refreshed.");
+      await api.publishEditorItem(itemId);
+      setMessage("Published. The canonical record and guest snapshot have been refreshed.");
       await loadRecord();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Unable to publish the selected record.");
@@ -656,7 +624,14 @@ export function PropertyEditorialPanel({ entity }: { entity: EntityKind }) {
   };
 
 
-  const fields = entity === "locations" ? LOCATION_FIELDS : BUILDING_FIELDS;
+  const groups = entity === "locations" ? [
+    { label: "Overview", keys: ["fullName", "shortName"] },
+    { label: "Contact & Address", keys: ["addressLine1", "addressLine2", "city", "state", "postalCode", "primaryPhone", "frontDeskOperationsEmails", "reservationsEmail", "salesEmail", "generalEmail", "website", "googleMapsUrl"] },
+    { label: "Booking Settings", keys: [] },
+    { label: "Content", keys: ["shortDescription", "longDescription", "locationDetails", "instagram", "instagramHandle", "facebook", "tripadvisorUrl", "youtube"] },
+    { label: "Policies", keys: ["privacyPolicy", "termsConditions", "accessibility"] },
+  ] : [{ label: "Overview", keys: BUILDING_FIELDS.map(field => field.key) }];
+  const scopedApi = React.useMemo(() => createAdminDashboardApi({ locationId: selectedLocationId }), [selectedLocationId]);
   const hero = placements.filter((placement) => placement.placementType === "hero");
   const gallery = placements.filter((placement) => placement.placementType === "gallery");
   const icons = placements.filter((placement) => placement.placementType === "icon");
@@ -666,58 +641,90 @@ export function PropertyEditorialPanel({ entity }: { entity: EntityKind }) {
     : buildings.find((building) => building.id === selectedBuildingId)?.name ?? selectedBuildingId;
 
   return (
-    <div className="space-y-5">
-      <div>
-        <h1 className="text-2xl font-semibold">{entity === "locations" ? "Locations" : "Buildings"}</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {entity === "locations"
-            ? "Property profiles, feature stories, and canonical location media."
-            : "Property-scoped building details and canonical building media."}
-        </p>
-      </div>
-      <Card>
-        <CardHeader>
-          <CardTitle>{entity === "locations" ? "Location profile" : "Building editor"}</CardTitle>
-          <CardDescription>
-            Structured records are property-scoped. Changes remain drafts until explicitly published.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="grid gap-4 sm:grid-cols-2">
-          <label className="flex flex-col gap-1.5">
-            <span className="text-sm font-medium">Property</span>
-            <select
-              className={INPUT_CLASS}
-              value={selectedLocationId}
-              disabled={!property.currentProperty.isPortfolio || locations.length <= 1}
-              onChange={(event) => {
-                if (!confirmSelectionChange()) return;
-                setSelectedLocationId(event.target.value);
-                setSelectedBuildingId("");
-              }}
-            >
-              {locations.map((location) => <option key={location.id} value={location.id}>{location.name}</option>)}
-            </select>
-          </label>
-          {entity === "buildings" && (
-            <label className="flex flex-col gap-1.5">
-              <span className="text-sm font-medium">Building</span>
-              <select className={INPUT_CLASS} value={selectedBuildingId} onChange={(event) => {
-                if (confirmSelectionChange()) setSelectedBuildingId(event.target.value);
-              }}>
-                {buildings.map((building) => <option key={building.id} value={building.id}>{building.name}</option>)}
-              </select>
+    <PageStack>
+      {!editingRecord && <PageHeader title={entity === "locations" ? "Locations" : "Buildings"} description={entity === "locations" ? "Property profiles and canonical location media." : "Property-scoped building details and canonical building media."} />}
+      {!editingRecord ? (
+        <CollectionLayout label={entity === "locations" ? "Location collection" : "Building collection"}>
+          <CollectionToolbar>
+            <label className="grid min-w-0 flex-1 basis-full gap-2 md:basis-56">
+              <span className="block text-sm font-medium">Search</span>
+              <Input
+                type="search"
+                placeholder={entity === "locations" ? "Search locations..." : "Search buildings..."}
+                value={searchFilter}
+                onChange={(event) => setSearchFilter(event.target.value)}
+                className="w-full min-w-0"
+              />
             </label>
-          )}
-          <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
-            <span className="text-sm font-medium">{targetName || "Select a record"}</span>
-            <span className="rounded-full border border-border px-2 py-0.5 text-xs text-muted-foreground">
-              {item?.status ?? "Not yet created"}
-            </span>
-            {item && <span className="text-xs text-muted-foreground">Revision {revisionId ?? "unavailable"}</span>}
-          </div>
-        </CardContent>
-      </Card>
+            <label className="grid gap-2">
+              <span className="block text-sm font-medium">Status</span>
+              <NativeSelect value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
+                <option value="all">All statuses</option>
+                <option value="published">Published</option>
+                <option value="draft">Draft</option>
+                <option value="archived">Archived</option>
+              </NativeSelect>
+            </label>
+            <div role="group" aria-label="Collection layout" className="flex">
+              <Button type="button" variant={viewMode === "cards" ? "secondary" : "outline"} aria-pressed={viewMode === "cards"} onClick={() => setViewMode("cards")}>Cards</Button>
+              <Button type="button" variant={viewMode === "list" ? "secondary" : "outline"} aria-pressed={viewMode === "list"} onClick={() => setViewMode("list")}>List</Button>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              disabled
+              title={entity === "locations" ? "Locations are created by the source catalog and edited here after synchronization." : "Buildings are created by the source catalog and edited here after synchronization."}
+            >
+              Add {entity === "locations" ? "location" : "building"}
+            </Button>
+          </CollectionToolbar>
 
+          <p className="text-sm text-muted-foreground" role="status">
+            {collectionItems.length} {collectionItems.length === 1 ? "item" : "items"}
+          </p>
+
+          {collectionItems.length === 0 ? (
+            <Card><CardContent className="py-10 text-center text-sm text-muted-foreground">No {entity} match the selected filters.</CardContent></Card>
+          ) : (
+            <CollectionGrid cards={viewMode === "cards"}>
+              {collectionItems.map((candidate) => (
+                <button
+                  key={candidate.id}
+                  type="button"
+                  aria-label={`Open ${entity === "locations" ? "location" : "building"} ${candidate.name}`}
+                  onClick={() => openCollectionRecord(candidate)}
+                  className={viewMode === "cards"
+                    ? "flex min-w-0 flex-col items-stretch justify-start overflow-hidden rounded-xl border border-border bg-card p-5 text-left shadow-xs transition-colors hover:bg-accent/30 focus-visible:ring-2 focus-visible:ring-ring"
+                    : "flex w-full items-center justify-between gap-3 bg-card p-4 text-left hover:bg-accent/30"}
+                >
+                  <div className="min-w-0">
+                    <p className="font-semibold break-words">{candidate.name}</p>
+                    {candidate.slug ? <p className="mt-1 text-xs text-muted-foreground">{candidate.slug}</p> : null}
+                  </div>
+                </button>
+              ))}
+            </CollectionGrid>
+          )}
+        </CollectionLayout>
+      ) : (
+        <header className="space-y-2">
+          <p className="text-xs text-muted-foreground">
+            <button type="button" disabled={saving} onClick={() => setEditingRecord(false)} className="underline underline-offset-4 hover:text-foreground">
+              {entity === "locations" ? "Locations" : "Buildings"}
+            </button>
+            {" / "}{targetName}
+          </p>
+          <h2 className="font-heading text-3xl text-foreground break-words">{targetName}</h2>
+          <p className="text-sm text-muted-foreground">
+            {entity === "locations"
+              ? "Manage the identity and configuration of this property."
+              : "Configure building content, display order and canonical media."}
+          </p>
+        </header>
+      )}
+
+      {editingRecord && (
+        <>
       {error && <div role="alert" className="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">{error}</div>}
       {message && <div role="status" className="rounded-md border border-border bg-muted/30 p-3 text-sm">{message}</div>}
 
@@ -727,62 +734,23 @@ export function PropertyEditorialPanel({ entity }: { entity: EntityKind }) {
         <Card><CardContent className="py-10 text-center text-sm text-muted-foreground">No authorized record is available for this property.</CardContent></Card>
       ) : (
         <>
-          <Card>
-            <CardHeader>
-              <CardTitle>{entity === "locations" ? "Property details" : "Building details"}</CardTitle>
-              <CardDescription>Canonical fields are written through only when the editorial revision is published.</CardDescription>
-            </CardHeader>
-            <CardContent className="grid gap-4 sm:grid-cols-2">
-              {fields.map((field) => (
-                <Field
-                  key={field.key}
-                  definition={field}
-                  value={payload[field.key]}
-                  onChange={(value) => updateField(field.key, value)}
-                />
-              ))}
-            </CardContent>
-          </Card>
-
-          {entity === "locations" && (
-            <Card>
-              <CardHeader>
-                <CardTitle>Location feature stories</CardTitle>
-                <CardDescription>
-                  Three property-specific headline and paragraph pairs. Each revision is linked to this location's site-settings feature section; the existing enable switch remains owned by Site Settings.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                {features.map((feature, index) => (
-                  <div key={feature.slug} className="grid gap-3 rounded-lg border border-border p-4 sm:grid-cols-2">
-                    <div className="flex items-center justify-between gap-2 sm:col-span-2">
-                      <h3 className="text-sm font-semibold">Feature {index + 1}</h3>
-                      <span className="text-xs text-muted-foreground">{feature.status ?? "Not created"}</span>
-                    </div>
-                    <label className="flex min-w-0 flex-col gap-1.5 sm:col-span-2">
-                      <span className="text-sm font-medium">Headline</span>
-                      <input
-                        className={INPUT_CLASS}
-                        value={feature.headline}
-                        maxLength={200}
-                        onChange={(event) => updateFeature(index, "headline", event.target.value)}
-                      />
-                    </label>
-                    <label className="flex min-w-0 flex-col gap-1.5 sm:col-span-2">
-                      <span className="text-sm font-medium">Paragraph</span>
-                      <textarea
-                        className={INPUT_CLASS + " min-h-24 resize-y"}
-                        value={feature.paragraph}
-                        maxLength={2000}
-                        onChange={(event) => updateFeature(index, "paragraph", event.target.value)}
-                      />
-                    </label>
-                  </div>
-                ))}
-              </CardContent>
-            </Card>
-          )}
-
+          <RecordLayout>
+          <PageStack>
+          <Tabs defaultValue="Overview" key={selectedTargetId}>
+            <TabsList className="h-auto flex-wrap justify-start">
+              {groups.map(group => <TabsTrigger key={group.label} value={group.label}>{group.label}</TabsTrigger>)}
+            </TabsList>
+            {groups.map(group => <TabsContent key={group.label} value={group.label}>
+              {group.label === "Booking Settings" ? <SiteSettingsPanel api={scopedApi} /> : <Card>
+                <CardHeader><CardTitle>{group.label}</CardTitle></CardHeader>
+                <CardContent className="grid gap-4 sm:grid-cols-2">
+                  {(entity === "locations" ? LOCATION_FIELDS : BUILDING_FIELDS).filter(field => group.keys.includes(field.key)).map(field => <Field key={field.key} definition={field} value={payload[field.key]} onChange={value => updateField(field.key, value)} />)}
+                </CardContent>
+              </Card>}
+            </TabsContent>)}
+          </Tabs>
+          </PageStack>
+          <RecordContext label="Property media">
           <Card>
             <CardHeader>
               <CardTitle>Media placements</CardTitle>
@@ -823,12 +791,14 @@ export function PropertyEditorialPanel({ entity }: { entity: EntityKind }) {
             </CardContent>
           </Card>
 
+          </RecordContext>
+          </RecordLayout>
           <div className="sticky bottom-3 z-10 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-background/95 p-3 shadow-lg backdrop-blur">
             <p className="text-xs text-muted-foreground">
-              {dirty || featuresDirty ? "Unsaved changes" : "All changes saved"} · {placements.length} media placement(s)
+              {dirty ? "Unsaved changes" : "All changes saved"} · {placements.length} media placement(s)
             </p>
             <div className="flex flex-wrap gap-2">
-              <Button type="button" variant="outline" disabled={saving || (!dirty && !featuresDirty)} onClick={handleSave}>
+              <Button type="button" variant="outline" disabled={saving || !dirty} onClick={handleSave}>
                 {saving ? "Saving…" : "Save draft"}
               </Button>
               <Button type="button" disabled={saving} onClick={handlePublish}>
@@ -838,6 +808,8 @@ export function PropertyEditorialPanel({ entity }: { entity: EntityKind }) {
           </div>
         </>
       )}
-    </div>
+        </>
+      )}
+    </PageStack>
   );
 }

@@ -1,0 +1,656 @@
+import sys, json, pathlib, os
+from playwright.sync_api import sync_playwright
+
+if len(sys.argv) < 2:
+    print("Usage: python3 audit-browser.py <blueprint.html> [--strict]", file=sys.stderr)
+    sys.exit(2)
+
+strict = "--strict" in sys.argv[1:]
+html_arg = next(a for a in sys.argv[1:] if not a.startswith("--"))
+file_path = pathlib.Path(html_arg).resolve()
+root = pathlib.Path(__file__).resolve().parent
+
+rules_path = root / "design-system.rules.json"
+contract = {
+    "viewport": {"width": 1440, "height": 1000},
+    "minControlGapPx": 4,
+    "expectedLabelGapPx": 8,
+    "minFieldStackGapPx": 16,
+    "expectedFieldStackGapPx": 24,
+    "maxActionBarRowDeltaPx": 6,
+    "minActionBarButtonGapPx": 8,
+}
+if rules_path.exists():
+    cfg = json.loads(rules_path.read_text(encoding="utf-8"))
+    contract.update(cfg.get("browserContract", {}))
+
+VISIBLE_SIGNATURE_JS = r"""() => {
+  const isVis = (el) => {
+    if (!el || el.hidden) return false;
+    const s = getComputedStyle(el);
+    if (s.display === 'none' || s.visibility === 'hidden' || parseFloat(s.opacity) === 0) return false;
+    const r = el.getBoundingClientRect();
+    return r.width > 1 && r.height > 1;
+  };
+  const candidates = [
+    document.querySelector('.main'),
+    document.querySelector('main[role="main"]'),
+    document.querySelector('main:not(.home-body)'),
+    document.querySelector('#contentView'),
+    document.querySelector('.home-body'),
+    document.body
+  ].filter(Boolean);
+  const active = candidates.find(isVis) || document.body;
+  const activeKey = `${active.tagName.toLowerCase()}#${active.id || ''}.${String(active.className || '').trim().replace(/\s+/g, '.')}`;
+  const visHeadings = [...active.querySelectorAll('h1, h2, h3')]
+    .filter(isVis)
+    .map(e => (e.textContent || '').replace(/\s+/g, ' ').trim())
+    .filter(Boolean)
+    .slice(0, 5)
+    .join('|');
+  const currentNav = [...document.querySelectorAll('[data-nav].current, [data-nav][aria-current="page"]')]
+    .filter(isVis)
+    .map(e => e.dataset.nav)
+    .join(',');
+  return `${activeKey}::nav=[${currentNav}]::${visHeadings}`;
+}"""
+
+INSPECT_JS = r"""(ctx) => {
+  const { navPath, expectedLabel, contract, fileName } = ctx;
+  const findings = [];
+
+  const isVisible = (el) => {
+    if (!el || el.hidden) return false;
+    const s = getComputedStyle(el);
+    if (s.display === 'none' || s.visibility === 'hidden' || parseFloat(s.opacity) === 0) return false;
+    const r = el.getBoundingClientRect();
+    return r.width > 1 && r.height > 1;
+  };
+
+  // Prefer the admin workspace (.main) over the home landing screen (.home-body)
+  const containerCandidates = [
+    document.querySelector('.main'),
+    document.querySelector('main[role="main"]'),
+    document.querySelector('main:not(.home-body)'),
+    document.querySelector('#app'),
+    document.querySelector('[data-view].active, [data-view]:not([hidden])'),
+    document.querySelector('.home-body'),
+    document.body
+  ].filter(Boolean);
+
+  const main = containerCandidates.find(isVisible) || document.body;
+  const isHomeScreen = main.matches('.home-body') || Boolean(main.querySelector('.home-body') && isVisible(main.querySelector('.home-body')) && !isVisible(document.querySelector('.main')));
+  const mainSelector = main === document.body
+    ? 'body'
+    : (main.id ? '#' + main.id : (main.className ? '.' + String(main.className).trim().split(/\s+/)[0] : main.tagName.toLowerCase()));
+
+  const describeEl = (el) => {
+    if (!el) return '';
+    const tag = el.tagName.toLowerCase();
+    const id = el.id ? '#' + el.id : '';
+    const cls = [...el.classList].slice(0, 3).map(c => '.' + c).join('');
+    const txt = (el.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 42);
+    return `${tag}${id}${cls}${txt ? ' ("' + txt + '")' : ''}`;
+  };
+
+  const visibleHeadings = [...main.querySelectorAll('h1, h2, h3')]
+    .filter(isVisible)
+    .map(e => (e.textContent || '').replace(/\s+/g, ' ').trim())
+    .filter(Boolean)
+    .slice(0, 8);
+
+  const normalizedExpected = (expectedLabel || '').toLowerCase().trim();
+  const headingMatched = !normalizedExpected || visibleHeadings.some(h => {
+    const lh = h.toLowerCase();
+    return lh.includes(normalizedExpected) || normalizedExpected.includes(lh);
+  });
+
+  // 1. DS-013: Placeholder route fallback check
+  const hasPlaceholder = [...main.querySelectorAll('p, div')].some(
+    e => isVisible(e) && e.textContent.trim() === 'Layout not yet developed.'
+  );
+  if (hasPlaceholder) {
+    findings.push({
+      rule: 'DS-013',
+      status: 'review',
+      file: fileName,
+      route: navPath,
+      context: `Route: ${navPath}`,
+      actual: 'Layout not yet developed.',
+      expected: 'Developed route layout or intentional placeholder acknowledgment'
+    });
+  }
+
+  // 2. DS-001: Rendered Breadcrumb validation
+  const crumbCandidates = [
+    ...main.querySelectorAll('nav[aria-label*="readcrumb" i], .breadcrumb, .breadcrumbs, .eyebrow')
+  ].filter(isVisible);
+
+  const mainRect = main.getBoundingClientRect();
+  for (const el of main.querySelectorAll('p, div, span')) {
+    if (!isVisible(el) || crumbCandidates.includes(el)) continue;
+    if (el.children.length > 4) continue;
+    const r = el.getBoundingClientRect();
+    if (r.top - mainRect.top > 180) continue;
+    const txt = (el.textContent || '').replace(/\s+/g, ' ').trim();
+    const parts = txt.split(/\s*\/\s*/).filter(Boolean);
+    if (parts.length >= 2 && txt.length < 140 && !txt.includes('http') && !/^\d{2}\s*\//.test(txt)) {
+      if (!crumbCandidates.some(c => c.contains(el) || el.contains(c))) {
+        crumbCandidates.push(el);
+      }
+    }
+  }
+
+  let inspectedBreadcrumbs = 0;
+  for (const bc of crumbCandidates) {
+    const txt = (bc.textContent || '').replace(/\s+/g, ' ').trim();
+    const segments = txt.split(/\s*(?:\/|›|»)\s*/).filter(Boolean);
+    if (segments.length < 2) continue;
+    inspectedBreadcrumbs++;
+    const navWrap = bc.closest('nav[aria-label*="readcrumb" i]') || (bc.tagName === 'NAV' ? bc : null);
+    const interactiveParents = [...bc.querySelectorAll('a[href], button:not([disabled]), [data-nav], [role="link"]')].filter(isVisible);
+    const expectedParents = segments.length - 1;
+    if (!navWrap || interactiveParents.length < expectedParents) {
+      findings.push({
+        rule: 'DS-001',
+        status: 'violation',
+        file: fileName,
+        route: navPath,
+        context: `Route: ${navPath} · Element: ${describeEl(bc)}`,
+        actual: `"${txt}" (${interactiveParents.length} clickable parent link(s) for ${segments.length} segments; nav wrapper: ${Boolean(navWrap)})`,
+        expected: 'Shared <nav aria-label="Breadcrumb"> with clickable parent links/buttons and non-clickable current page'
+      });
+    }
+  }
+
+  // 3. DS-003: Rendered Form Spacing & Collisions
+  const seenPairs = new Set();
+  const fieldContainers = [...main.querySelectorAll('.admin-card, form, .admin-fields, .user-field-row, .card, section, .collection-table, .collection-grid')].filter(isVisible);
+  let inspectedFields = 0;
+  let inspectedControls = 0;
+
+  for (const card of fieldContainers) {
+    const fieldBlocks = [...card.querySelectorAll(':scope > .admin-field, :scope > div > .admin-field')].filter(isVisible);
+    inspectedFields += fieldBlocks.length;
+    for (let i = 0; i < fieldBlocks.length - 1; i++) {
+      const a = fieldBlocks[i];
+      const b = fieldBlocks[i + 1];
+      const ra = a.getBoundingClientRect();
+      const rb = b.getBoundingClientRect();
+      const horizOverlap = Math.min(ra.right, rb.right) - Math.max(ra.left, rb.left);
+      if (horizOverlap <= 20 || rb.top < ra.bottom - 2) continue;
+      const gap = Math.round((rb.top - ra.bottom) * 10) / 10;
+      if (gap < contract.minFieldStackGapPx) {
+        const key = `stack:${Math.round(ra.top)}:${Math.round(rb.top)}:${Math.round(ra.left)}`;
+        if (seenPairs.has(key)) continue;
+        seenPairs.add(key);
+        findings.push({
+          rule: 'DS-003',
+          status: 'violation',
+          file: fileName,
+          route: navPath,
+          context: `Route: ${navPath} · Stacked fields: ${describeEl(a)} -> ${describeEl(b)}`,
+          actual: `${gap}px vertical gap between stacked field blocks`,
+          expected: `>= ${contract.minFieldStackGapPx}px (canonical --ap-form-row-gap: ${contract.expectedFieldStackGapPx}px)`
+        });
+      }
+    }
+
+    // Only measure control collisions inside form/editor cards (not collection index tables)
+    if (card.matches('.collection-table, .collection-grid')) continue;
+
+    const atoms = [
+      ...card.querySelectorAll('input, select, textarea, button, label, .admin-field-label, .user-field-label')
+    ].filter(el => isVisible(el) && !el.closest('.stepper, [data-component="number-stepper"], [data-component="shadcn-switch"], table, thead, tbody'));
+    inspectedControls += atoms.length;
+
+    for (let i = 0; i < atoms.length; i++) {
+      for (let j = i + 1; j < atoms.length; j++) {
+        const a = atoms[i];
+        const b = atoms[j];
+        if (a.contains(b) || b.contains(a)) continue;
+        const ra = a.getBoundingClientRect();
+        const rb = b.getBoundingClientRect();
+        const horizOverlap = Math.min(ra.right, rb.right) - Math.max(ra.left, rb.left);
+        if (horizOverlap <= 12) continue;
+
+        const first = ra.top <= rb.top ? { el: a, r: ra } : { el: b, r: rb };
+        const second = ra.top <= rb.top ? { el: b, r: rb } : { el: a, r: ra };
+        const vGap = Math.round((second.r.top - first.r.bottom) * 10) / 10;
+        if (vGap > 40) continue;
+
+        const isLabelToOwnControl =
+          (first.el.matches('label, .admin-field-label, .user-field-label') &&
+            first.el.closest('.admin-field, .user-field') &&
+            first.el.closest('.admin-field, .user-field') === second.el.closest('.admin-field, .user-field'));
+        if (isLabelToOwnControl) continue;
+
+        if (vGap < contract.minControlGapPx) {
+          const key = `touch:${Math.round(first.r.top)}:${Math.round(second.r.top)}:${Math.round(first.r.left)}`;
+          if (seenPairs.has(key)) continue;
+          seenPairs.add(key);
+          findings.push({
+            rule: 'DS-003',
+            status: 'violation',
+            file: fileName,
+            route: navPath,
+            context: `Route: ${navPath} · Collision: ${describeEl(first.el)} -> ${describeEl(second.el)}`,
+            actual: `${vGap}px vertical clearance between unrelated controls`,
+            expected: `Non-colliding control spacing (>= ${contract.minControlGapPx}px; group spacing ${contract.expectedFieldStackGapPx}px)`
+          });
+        }
+      }
+    }
+  }
+
+  // 4. DS-015: Action Bar Compliance
+  const actionLabels = new Set(['save draft', 'publish changes', 'publish', 'cancel', 'delete', 'preview', 'discard edits', 'save changes']);
+  const actionButtons = [...main.querySelectorAll('button')].filter(b => {
+    if (!isVisible(b)) return false;
+    const t = (b.textContent || '').replace(/\s+/g, ' ').trim().toLowerCase();
+    return actionLabels.has(t);
+  });
+
+  const barMap = new Map();
+  for (const btn of actionButtons) {
+    const parent = btn.closest('[data-action-bar], .action-bar, .admin-actions, .editor-actions, .form-actions') || btn.parentElement;
+    if (!parent) continue;
+    if (!barMap.has(parent)) barMap.set(parent, []);
+    barMap.get(parent).push(btn);
+  }
+
+  let inspectedActionBars = 0;
+  for (const [bar, btns] of barMap.entries()) {
+    if (btns.length < 2) continue;
+    const labels = btns.map(b => (b.textContent || '').replace(/\s+/g, ' ').trim());
+    if (!labels.some(l => /save|publish|discard|cancel/i.test(l))) continue;
+    inspectedActionBars++;
+
+    const rects = btns.map(b => ({ label: (b.textContent || '').replace(/\s+/g, ' ').trim(), r: b.getBoundingClientRect() }));
+    const minTop = Math.min(...rects.map(x => x.r.top));
+    const maxTop = Math.max(...rects.map(x => x.r.top));
+    const rowDelta = Math.round((maxTop - minTop) * 10) / 10;
+
+    if (rowDelta > contract.maxActionBarRowDeltaPx) {
+      findings.push({
+        rule: 'DS-015',
+        status: 'violation',
+        file: fileName,
+        route: navPath,
+        context: `Route: ${navPath} · Action bar: ${describeEl(bar)}`,
+        label: labels.join(' | '),
+        actual: `Buttons stacked/wrapped across multiple rows (vertical top delta: ${rowDelta}px) on 1440px desktop`,
+        expected: `Single-row horizontal action bar alignment (top delta <= ${contract.maxActionBarRowDeltaPx}px)`
+      });
+    } else {
+      const sorted = [...rects].sort((a, b) => a.r.left - b.r.left);
+      for (let i = 0; i < sorted.length - 1; i++) {
+        const hGap = Math.round((sorted[i + 1].r.left - sorted[i].r.right) * 10) / 10;
+        if (hGap < contract.minActionBarButtonGapPx) {
+          findings.push({
+            rule: 'DS-015',
+            status: 'violation',
+            file: fileName,
+            route: navPath,
+            context: `Route: ${navPath} · Action bar gap: "${sorted[i].label}" -> "${sorted[i + 1].label}"`,
+            label: labels.join(' | '),
+            actual: `${hGap}px horizontal gap between action bar buttons`,
+            expected: `>= ${contract.minActionBarButtonGapPx}px horizontal gap in shared action bar`
+          });
+          break;
+        }
+      }
+    }
+
+    const hasSharedBarContract = bar.matches('[data-component="action-bar"], [data-action-bar], .action-bar, .admin-action-bar');
+    if (!hasSharedBarContract) {
+      findings.push({
+        rule: 'DS-015',
+        status: 'review',
+        file: fileName,
+        route: navPath,
+        context: `Route: ${navPath} · Container: ${describeEl(bar)}`,
+        label: labels.join(' | '),
+        actual: `Ad-hoc action container <${bar.tagName.toLowerCase()} class="${bar.className || ''}">`,
+        expected: 'Shared action-bar wrapper (.action-bar / [data-action-bar])'
+      });
+    }
+  }
+
+  // Also count visible workspace buttons/inputs/cards inside main so collection/list views register real coverage
+  const allVisibleControls = [...main.querySelectorAll('input, select, textarea, button')].filter(isVisible).length;
+  const effectiveControls = Math.max(inspectedControls, allVisibleControls);
+
+  const visible = isVisible(main) && !isHomeScreen;
+  const coverage = {
+    containerSelector: mainSelector,
+    isHomeScreen,
+    inspectedContainers: fieldContainers.length,
+    inspectedFields,
+    inspectedControls: effectiveControls,
+    inspectedBreadcrumbs,
+    inspectedActionBars,
+    totalInspectedTargets: fieldContainers.length + effectiveControls + inspectedBreadcrumbs + inspectedActionBars
+  };
+
+  const traversalStatus = !visible
+    ? 'traversal-failed'
+    : (visibleHeadings.length === 0 || (coverage.totalInspectedTargets === 0 && !hasPlaceholder))
+      ? 'incomplete'
+      : 'verified';
+
+  return {
+    placeholder: hasPlaceholder,
+    visible,
+    containerSelector: mainSelector,
+    headings: visibleHeadings,
+    headingMatched,
+    traversalStatus,
+    coverage,
+    findings
+  };
+}"""
+
+RECORD_OPEN_SELECTORS = [
+    "[data-e-open]",
+    "[data-c-open]",
+    "[data-r-select]",
+    "[data-b-select]",
+    "[data-p-select]",
+    "[data-word-group]",
+    "[data-copy-group]",
+    "[data-ig-edit]",
+    "[data-icon-edit]",
+    "[data-audit-row]",
+    ".collection-card",
+    ".collection-table tbody button",
+]
+
+routes = []
+all_findings = []
+errors = []
+
+with sync_playwright() as p:
+    launch_opts = {"args": ["--no-sandbox"]}
+    if os.environ.get("CHROMIUM_PATH"):
+        launch_opts["executable_path"] = os.environ["CHROMIUM_PATH"]
+    browser = p.chromium.launch(**launch_opts)
+    vp = contract.get("viewport", {"width": 1440, "height": 1000})
+    page = browser.new_page(viewport=vp)
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.goto(file_path.as_uri(), wait_until="domcontentloaded")
+    page.wait_for_timeout(450)
+
+    # Step 1: Clear mock login gate (#mockSignIn)
+    login_gate_passed = True
+    login_gate_error = None
+    sign_in = page.locator("#mockSignIn, button:has-text('Sign in'), [data-testid='mock-signin']").first
+    try:
+        if sign_in.is_visible():
+            sign_in.click(timeout=3000)
+            page.wait_for_timeout(250)
+        if sign_in.is_visible():
+            page.evaluate("""() => {
+                const btn = document.querySelector('#mockSignIn') || [...document.querySelectorAll('button')].find(b => /sign in/i.test(b.textContent || ''));
+                if (btn) {
+                    const form = btn.closest('form');
+                    if (form) form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+                    btn.click();
+                }
+            }""")
+            page.wait_for_timeout(250)
+    except Exception as e:
+        login_gate_passed = False
+        login_gate_error = f"Mock login gate error: {e}"
+        errors.append(login_gate_error)
+
+    # Step 2: Enter the Admin Shell from the Home Hub ("Welcome back, Gary." / .home-body)
+    # After signing in, the blueprint lands on the Home Hub where `.side` / `.main` are hidden until
+    # a `[data-home-nav]:not([data-home-booking])` launcher card/button is clicked!
+    workspace_entered = False
+    home_gate_info = None
+    try:
+        home_gate_info = page.evaluate(r"""() => {
+            const isVis = (el) => {
+                if (!el || el.hidden) return false;
+                const s = getComputedStyle(el);
+                if (s.display === 'none' || s.visibility === 'hidden' || parseFloat(s.opacity) === 0) return false;
+                const r = el.getBoundingClientRect();
+                return r.width > 1 && r.height > 1;
+            };
+            const mainEl = document.querySelector('.main');
+            if (mainEl && isVis(mainEl)) return { alreadyInWorkspace: true };
+
+            const trigger =
+                document.querySelector('[data-home-nav]:not([data-home-booking])') ||
+                [...document.querySelectorAll('.home-body button, .home-body a, [data-home-nav]')].find(
+                    el => isVis(el) && !el.hasAttribute('data-home-booking') && el.id !== 'homeSignout'
+                );
+            if (trigger) {
+                const info = {
+                    clickedTag: trigger.tagName.toLowerCase(),
+                    clickedText: (trigger.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 60),
+                    dataHomeNav: trigger.getAttribute('data-home-nav')
+                };
+                trigger.click();
+                return info;
+            }
+            return { triggerFound: false };
+        }""")
+        page.wait_for_timeout(250)
+        workspace_entered = page.evaluate(r"""() => {
+            const m = document.querySelector('.main, .side nav');
+            if (!m || m.hidden) return false;
+            const s = getComputedStyle(m);
+            const r = m.getBoundingClientRect();
+            return s.display !== 'none' && s.visibility !== 'hidden' && r.width > 1 && r.height > 1;
+        }""")
+    except Exception as e:
+        home_gate_info = {"error": str(e)}
+
+    nav_names = page.locator("[data-nav]").evaluate_all(
+        "(els) => [...new Set(els.map(e => e.dataset.nav).filter(Boolean))]"
+    )
+
+    nested_editors_inspected = 0
+    nav_diagnostics = []
+
+    for idx, name in enumerate(nav_names):
+        try:
+            # If a previous action accidentally returned to the Home Hub, re-enter the workspace
+            page.evaluate(r"""() => {
+                const m = document.querySelector('.main');
+                if (m && (m.hidden || getComputedStyle(m).display === 'none')) {
+                    const t = document.querySelector('[data-home-nav]:not([data-home-booking])');
+                    if (t) t.click();
+                }
+            }""")
+
+            before_sig = page.evaluate(VISIBLE_SIGNATURE_JS)
+
+            # Expand any collapsed parent menu/details/group if this [data-nav] button is hidden inside a submenu
+            click_meta = page.evaluate(
+                r"""(navName) => {
+                    const candidates = [...document.querySelectorAll('[data-nav]')].filter(e => e.dataset.nav === navName);
+                    if (!candidates.length) return { found: false };
+                    const isVis = (el) => {
+                        if (!el || el.hidden) return false;
+                        const s = getComputedStyle(el);
+                        const r = el.getBoundingClientRect();
+                        return s.display !== 'none' && s.visibility !== 'hidden' && r.width > 1 && r.height > 1;
+                    };
+                    let target = candidates.find(isVis) || candidates[0];
+                    // Unhide collapsed ancestor <details> or submenu groups if needed
+                    let p = target.parentElement;
+                    while (p && p !== document.body) {
+                        if (p.tagName === 'DETAILS' && !p.open) p.open = true;
+                        if (p.hidden && !p.classList.contains('home-body')) p.hidden = false;
+                        p = p.parentElement;
+                    }
+                    const alreadyCurrent = target.classList.contains('current') || target.getAttribute('aria-current') === 'page';
+                    target.click();
+                    return {
+                        found: true,
+                        wasAlreadyCurrent: alreadyCurrent,
+                        isNowCurrent: target.classList.contains('current') || target.getAttribute('aria-current') === 'page',
+                        tag: target.tagName.toLowerCase(),
+                        className: target.className || null
+                    };
+                }""",
+                name,
+            )
+            page.wait_for_timeout(160)
+
+            after_sig = page.evaluate(VISIBLE_SIGNATURE_JS)
+            # Notice: the very first route after entering the workspace (e.g. "Locations") may ALREADY be active
+            # (`wasAlreadyCurrent: true`), so `after_sig == before_sig` is completely valid when `.main` is visible and current!
+            is_active_route = bool(click_meta.get("wasAlreadyCurrent") or click_meta.get("isNowCurrent"))
+            nav_changed = (after_sig != before_sig) or (workspace_entered and is_active_route and ".main" in after_sig)
+
+            if not nav_changed:
+                try:
+                    loc = page.locator(f'[data-nav="{name}"]').first
+                    loc.click(timeout=1500, force=True)
+                    page.wait_for_timeout(180)
+                    after_sig = page.evaluate(VISIBLE_SIGNATURE_JS)
+                    nav_changed = (after_sig != before_sig) or (".main" in after_sig)
+                except Exception:
+                    pass
+
+            if idx < 4 or not nav_changed:
+                nav_diagnostics.append({
+                    "route": name,
+                    "navChanged": nav_changed,
+                    "beforeSig": before_sig[:140],
+                    "afterSig": after_sig[:140],
+                    "clickMeta": click_meta,
+                })
+
+            top_data = page.evaluate(
+                INSPECT_JS,
+                {"navPath": name, "expectedLabel": name, "contract": contract, "fileName": file_path.name},
+            )
+            top_data["navChanged"] = nav_changed
+            if not nav_changed or top_data.get("coverage", {}).get("isHomeScreen"):
+                top_data["traversalStatus"] = "traversal-failed"
+                top_data["error"] = f"Stuck on Home Hub or route did not activate ({after_sig[:100]})"
+
+            routes.append({"route": name, "level": "section", **{k: v for k, v in top_data.items() if k != "findings"}})
+            all_findings.extend(top_data["findings"])
+
+            # Level 2 traversal: click the first visible record editor trigger inside `.main`
+            opened_sub = None
+            if top_data.get("traversalStatus") == "verified":
+                sub_click = page.evaluate(
+                    r"""(selectors) => {
+                        const main = document.querySelector('.main') || document.querySelector('main:not(.home-body)');
+                        if (!main) return null;
+                        const isVis = (el) => {
+                            if (!el || el.hidden) return false;
+                            const s = getComputedStyle(el);
+                            const r = el.getBoundingClientRect();
+                            return s.display !== 'none' && s.visibility !== 'hidden' && r.width > 1 && r.height > 1;
+                        };
+                        for (const sel of selectors) {
+                            const els = [...main.querySelectorAll(sel)].filter(isVis);
+                            if (els.length > 0) {
+                                const el = els[0];
+                                const hint = (el.innerText || el.textContent || sel).replace(/\s+/g, ' ').trim().slice(0, 40);
+                                el.click();
+                                return { selector: sel, hint };
+                            }
+                        }
+                        return null;
+                    }""",
+                    RECORD_OPEN_SELECTORS,
+                )
+                if sub_click:
+                    page.wait_for_timeout(160)
+                    opened_sub = f"{name} -> {sub_click.get('hint') or sub_click.get('selector')}"
+
+            if opened_sub:
+                nested_editors_inspected += 1
+                sub_data = page.evaluate(
+                    INSPECT_JS,
+                    {"navPath": opened_sub, "expectedLabel": "", "contract": contract, "fileName": file_path.name},
+                )
+                routes.append({"route": opened_sub, "level": "record-editor", **{k: v for k, v in sub_data.items() if k != "findings"}})
+                existing_keys = {(f["rule"], f["context"], f["actual"]) for f in all_findings}
+                for f in sub_data["findings"]:
+                    if (f["rule"], f["context"], f["actual"]) not in existing_keys:
+                        all_findings.append(f)
+                        existing_keys.add((f["rule"], f["context"], f["actual"]))
+        except Exception as e:
+            routes.append({
+                "route": name,
+                "level": "section",
+                "visible": False,
+                "headings": [],
+                "headingMatched": False,
+                "traversalStatus": "traversal-failed",
+                "coverage": {
+                    "containerSelector": None,
+                    "inspectedContainers": 0,
+                    "inspectedFields": 0,
+                    "inspectedControls": 0,
+                    "inspectedBreadcrumbs": 0,
+                    "inspectedActionBars": 0,
+                    "totalInspectedTargets": 0,
+                },
+                "error": str(e),
+            })
+
+    browser.close()
+
+visible_routes = sum(1 for r in routes if r.get("visible") is True)
+verified_routes = sum(1 for r in routes if r.get("traversalStatus") == "verified")
+failed_routes = sum(1 for r in routes if r.get("traversalStatus") in ("traversal-failed", "incomplete"))
+
+totals = {
+    "containers": sum(r.get("coverage", {}).get("inspectedContainers", 0) for r in routes),
+    "fields": sum(r.get("coverage", {}).get("inspectedFields", 0) for r in routes),
+    "controls": sum(r.get("coverage", {}).get("inspectedControls", 0) for r in routes),
+    "breadcrumbs": sum(r.get("coverage", {}).get("inspectedBreadcrumbs", 0) for r in routes),
+    "actionBars": sum(r.get("coverage", {}).get("inspectedActionBars", 0) for r in routes),
+}
+
+violations = [f for f in all_findings if f.get("status") == "violation"]
+reviews = [f for f in all_findings if f.get("status") != "violation"]
+inconclusive = len(routes) == 0 or visible_routes == 0 or failed_routes > 0 or not workspace_entered
+
+report = {
+    "summary": {
+        "routesTraversed": len(routes),
+        "visibleRoutes": visible_routes,
+        "verifiedRoutes": verified_routes,
+        "failedOrIncompleteRoutes": failed_routes,
+        "nestedEditorsInspected": nested_editors_inspected,
+        "totalBrowserFindings": len(all_findings),
+        "violations": len(violations),
+        "manualReviews": len(reviews),
+        "pageErrors": len(errors),
+        "loginGatePassed": login_gate_passed,
+        "loginGateError": login_gate_error,
+        "workspaceEnteredFromHome": workspace_entered,
+        "homeGateInfo": home_gate_info,
+        "inconclusive": inconclusive,
+        "coverageTotals": totals,
+    },
+    "viewport": contract.get("viewport"),
+    "navDiagnostics": nav_diagnostics[:12],
+    "routes": routes,
+    "findings": all_findings,
+    "pageErrors": errors,
+}
+
+out_path = root / "browser-report.json"
+out_path.write_text(json.dumps(report, indent=2), encoding="utf-8")
+print(
+    f"Workspace entered: {workspace_entered} | Traversed {len(routes)} routes "
+    f"({visible_routes} visible, {verified_routes} verified, {failed_routes} failed/incomplete, "
+    f"{nested_editors_inspected} nested editors): "
+    f"{len(violations)} violations · {len(reviews)} reviews · {len(errors)} JS errors · "
+    f"inconclusive={inconclusive}"
+)
+if strict and (violations or errors or inconclusive):
+    sys.exit(1)

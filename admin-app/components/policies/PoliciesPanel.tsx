@@ -6,6 +6,8 @@ import { useAdminProperty } from "../../lib/property-context.tsx";
 import { Button } from "../ui/button.tsx";
 import { HumanSelect } from "../ui/human-select.tsx";
 import { AlertCircle, CheckCircle2, Plus, RefreshCw, ShieldAlert, Trash2 } from "lucide-react";
+import { Input } from "../ui/input.tsx";
+
 
 interface PolicyLookups {
   policyTypes: Array<{ code: string; name: string; active: number }>;
@@ -221,7 +223,7 @@ export function PoliciesPanel({ api }: { api: DashboardApi }) {
         <div className="flex flex-wrap items-end gap-2 rounded-lg border border-border bg-muted/20 p-3">
           <label className="flex min-w-48 flex-col gap-1 text-xs">
             <span className="font-medium">Name</span>
-            <input className="ap-form-control" value={newName} onChange={(event) => setNewName(event.target.value)} placeholder="Pet policy" />
+            <Input  value={newName} onChange={(event) => setNewName(event.target.value)} placeholder="Pet policy" />
           </label>
           <label className="flex w-40 flex-col gap-1 text-xs">
             <span className="font-medium">Type</span>
@@ -275,19 +277,19 @@ export function PoliciesPanel({ api }: { api: DashboardApi }) {
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className="flex flex-col gap-1 text-xs">
                   <span className="font-medium">Name</span>
-                  <input className="ap-form-control" value={form.name ?? ""} onChange={(event) => setField("name", event.target.value)} disabled={!canEdit || saving} />
+                  <Input  value={form.name ?? ""} onChange={(event) => setField("name", event.target.value)} disabled={!canEdit || saving} />
                 </label>
                 <label className="flex flex-col gap-1 text-xs">
                   <span className="font-medium">Slug</span>
-                  <input className="ap-form-control font-mono" value={detail.slug} readOnly aria-readonly="true" />
+                  <Input className="font-mono" value={detail.slug} readOnly aria-readonly="true" />
                 </label>
                 <label className="flex flex-col gap-1 text-xs">
                   <span className="font-medium">Short description</span>
-                  <input className="ap-form-control" value={form.short_description ?? ""} onChange={(event) => setField("short_description", event.target.value)} disabled={!canEdit || saving} />
+                  <Input  value={form.short_description ?? ""} onChange={(event) => setField("short_description", event.target.value)} disabled={!canEdit || saving} />
                 </label>
                 <label className="flex flex-col gap-1 text-xs">
                   <span className="font-medium">Sort order</span>
-                  <input className="ap-form-control" type="number" min={0} value={form.sort_order ?? 0} onChange={(event) => setField("sort_order", Number(event.target.value) || 0)} disabled={!canEdit || saving} />
+                  <Input  type="number" min={0} value={form.sort_order ?? 0} onChange={(event) => setField("sort_order", Number(event.target.value) || 0)} disabled={!canEdit || saving} />
                 </label>
                 <label className="flex items-center gap-2 text-xs">
                   <input type="checkbox" checked={form.active === 1} onChange={(event) => setField("active", event.target.checked ? 1 : 0)} disabled={!canEdit || saving} />
@@ -306,7 +308,7 @@ export function PoliciesPanel({ api }: { api: DashboardApi }) {
                       <div key={windowKey} className="flex items-end gap-2">
                         <label className="flex flex-1 flex-col gap-1 text-xs">
                           <span className="font-medium">{label}</span>
-                          <input className="ap-form-control" type="number" min={0} value={(form[windowKey] as number | null) ?? ""} onChange={(event) => setField(windowKey, event.target.value === "" ? null : Number(event.target.value))} disabled={!canEdit || saving} />
+                          <Input  type="number" min={0} value={(form[windowKey] as number | null) ?? ""} onChange={(event) => setField(windowKey, event.target.value === "" ? null : Number(event.target.value))} disabled={!canEdit || saving} />
                         </label>
                         <label className="flex w-28 flex-col gap-1 text-xs">
                           <span className="font-medium">Unit</span>

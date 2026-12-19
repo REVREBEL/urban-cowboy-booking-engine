@@ -135,6 +135,31 @@
       "id": 27,
       "file": "0027_cow165_analytics_events_index.sql",
       "sha256": "8205cc2b4c067c5d72c1a8efb23b45895a474027addbdbea75e87d93e304dd43"
+    },
+    {
+      "id": 28,
+      "file": "0028_system_content_categories.sql",
+      "sha256": "d767b789846b8a4a523d7e56c05dbef55e033c1be4dab9618fedcdc3d8fc15a0"
+    },
+    {
+      "id": 29,
+      "file": "0029_system_administration.sql",
+      "sha256": "242798506514c82873c17a1f1aec9f4bc388c8536a2bc65eb584d5e6ba93f5ac"
+    },
+    {
+      "id": 30,
+      "file": "0030_correct_system_content_categories.sql",
+      "sha256": "d0efd43c1a174adc35020c4734c7b459f9f3cd799f83084b7a082defb30b5991"
+    },
+    {
+      "id": 31,
+      "file": "0031_icon_category_consistency.sql",
+      "sha256": "5bdb58ea579fc8007c8747e7145059c5d9f2a14c77430dcfaaae3f9416efdb4f"
+    },
+    {
+      "id": 32,
+      "file": "0032_policy_content_category.sql",
+      "sha256": "a0cc5e42a867adcab413c964b65e138c5f4522edffe3ec9e13f25c92ddedde9c"
     }
   ]
 }

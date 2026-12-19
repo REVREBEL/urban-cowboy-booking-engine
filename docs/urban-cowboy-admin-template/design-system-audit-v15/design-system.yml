@@ -1,0 +1,30 @@
+name: Design system audit V15
+on: [workflow_dispatch, pull_request]
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install Playwright Chromium
+        run: |
+          pip install playwright
+          playwright install --with-deps chromium
+      - name: Run unit tests
+        run: node --test design-system-audit/button-registry.test.mjs design-system-audit/remediate.test.mjs
+      - name: Rendered layout & spacing audit (2-level route traversal)
+        run: python3 design-system-audit/audit-browser.py blueprint.html
+      - name: Static audit + unified V15 report (fail on definite violations)
+        run: node design-system-audit/audit-design-system.mjs blueprint.html --strict
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: design-system-report-v15
+          path: |
+            design-system-audit/design-system-report.*
+            design-system-audit/browser-report.json

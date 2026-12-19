@@ -13,6 +13,7 @@ import {
   LayoutGrid,
   Palette,
 } from "lucide-react";
+import { PageStack } from "./page-layout.tsx";
 import type { BlueprintPage } from "../../lib/blueprint-nav.ts";
 import { useRateCardsFlag } from "../../lib/use-engine-options.ts";
 import { getNavIcon } from "./icons.tsx";
@@ -131,7 +132,7 @@ export function BlueprintSectionView({ page }: { page: BlueprintPage }) {
   const flagDisabled = page.featureFlag === "configurable-rate-cards" && !rateCardsEnabled;
 
   return (
-    <div className="flex flex-col gap-6">
+    <PageStack>
       {flagDisabled && (
         <section
           role="status"
@@ -564,6 +565,6 @@ export function BlueprintSectionView({ page }: { page: BlueprintPage }) {
         publishDisabled={true}
         disabledReason={`Durable workflow delivered under ${page.issue} (D06 publication contract)`}
       />
-    </div>
+    </PageStack>
   );
 }

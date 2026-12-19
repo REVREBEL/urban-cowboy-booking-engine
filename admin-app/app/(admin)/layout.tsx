@@ -25,6 +25,7 @@ export default async function AdminLayout({
     <AdminShell
       userEmail={viewer?.email}
       isAdmin={can(session, "settings")}
+      systemRole={session.systemRole ?? null}
       isSwitchingDelivered={isSwitchingDelivered}
       authorizedPropertyId={authorizedPropertyId}
       properties={properties}

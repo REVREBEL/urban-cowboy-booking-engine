@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
+import { PageStack } from "./admin-shell/page-layout.tsx";
 import {
   DASHBOARD_NAV,
   type DashboardRouteId,
@@ -10,9 +11,7 @@ import { AdminAmenityCreateForm } from "./AdminAmenityCreateForm.tsx";
 import { RoomAmenitiesPanel } from "../../src/dashboard/RoomAmenitiesPanel.tsx";
 import { RoomHotspotsPanel } from "../../src/dashboard/RoomHotspotsPanel.tsx";
 import { RoomPhotosPanel } from "../../src/dashboard/RoomPhotosPanel.tsx";
-import { SiteSettingsPanel } from "../../src/dashboard/SiteSettingsPanel.tsx";
-import { AppSettingsRegistryPanel } from "../../src/dashboard/AppSettingsRegistryPanel.tsx";
-import { EngineOptionsPanel } from "../../src/dashboard/EngineOptionsPanel.tsx";
+import { EngineOptionsPanel } from "./settings/EngineOptionsPanel.tsx";
 import { IconRegistryPanel } from "../../src/dashboard/IconRegistryPanel.tsx";
 import { WordsmithPanel } from "../../src/dashboard/WordsmithPanel.tsx";
 import { MediaLibraryPanel } from "./media/MediaLibraryPanel.tsx";
@@ -48,38 +47,32 @@ const REUSED_PANELS: Partial<Record<DashboardRouteId, PanelComponent>> = {
   wordsmith: WordsmithPanel,
   themes: ({ api }) => <ThemesAndTypographyPanel api={api} />,
   rates: ({ api }) => (
-    <div className="space-y-6">
+    <PageStack>
       <AdminResourcePanel api={api} section="rates" />
       <RateTargetingPanel api={api} />
-    </div>
+    </PageStack>
   ),
   policies: ({ api }) => (
-    <div className="space-y-6">
+    <PageStack>
       <PoliciesPanel api={api} />
       <AdminResourcePanel api={api} section="policies" />
-    </div>
+    </PageStack>
   ),
   events: ({ api }) => (
-    <div className="space-y-6">
+    <PageStack>
       <EventsCalendarPanel api={api} />
       <EventsAdminPanel api={api} />
       <AdminResourcePanel api={api} section="events" />
-    </div>
+    </PageStack>
   ),
   recovery: ({ api }) => (
-    <div className="space-y-6">
+    <PageStack>
       <BookingRecoveryAdminPanel api={api} />
       <AdminResourcePanel api={api} section="recovery" />
-    </div>
+    </PageStack>
   ),
   analytics: ({ api }) => <AnalyticsPanel api={api} />,
-  settings: ({ api }) => (
-    <div className="space-y-6">
-      <EngineOptionsPanel api={api} />
-      <AppSettingsRegistryPanel api={api} />
-      <SiteSettingsPanel api={api} />
-    </div>
-  ),
+  settings: ({ api }) => <EngineOptionsPanel api={api} />,
 };
 
 export function DashboardPanelHost({

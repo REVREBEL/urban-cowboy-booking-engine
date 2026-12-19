@@ -22,6 +22,8 @@ import {
   DialogTitle,
 } from "./ui/dialog.tsx";
 import { Button } from "./ui/button.tsx";
+import { Card, CardHeader, CardContent } from "./ui/card.tsx";
+import { DashboardLayout } from "./admin-shell/page-layout.tsx";
 import {
   auditUnresolvedReferences,
   formatAuditInventorySummary,
@@ -79,8 +81,28 @@ export function AdminResourcePanel({
     }).join(", ") || "—";
   };
 
+  const isAnalytics = section === "analytics";
+  const latestDay = isAnalytics && data ? data.map(record => record.day).filter((value): value is string => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)).sort().at(-1) : undefined;
+  const latest = latestDay ? data?.filter(record => record.day === latestDay) ?? [] : [];
+  const metrics = latest.filter(record => typeof record.metric === "string" && typeof record.value === "number");
+  const Layout = isAnalytics ? DashboardLayout : "div";
+
   return (
-    <div className="space-y-4">
+    <Layout className="space-y-4">
+      {isAnalytics && !loading && !error && latestDay && (
+        <section aria-label="Latest reporting day" className="space-y-4">
+          <div className="space-y-1">
+            <h2 className="text-lg font-semibold">Latest reporting day</h2>
+            <p className="text-sm text-muted-foreground">{latestDay} · Portfolio totals</p>
+          </div>
+          <div className="grid min-w-0 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {metrics.map(record => (
+              <Card key={String(record.metric)}><CardHeader className="p-4 sm:p-6"><p className="break-words text-sm text-muted-foreground">{String(record.metric).replace(/[_-]+/g, " ")}</p></CardHeader><CardContent className="p-4 pt-0 sm:p-6 sm:pt-0"><p className="text-2xl font-semibold tabular-nums">{new Intl.NumberFormat().format(record.value as number)}</p></CardContent></Card>
+            ))}
+          </div>
+        </section>
+      )}
+
       {/* Table definition header renders persistently across all states */}
       {tableName ? <TableDefinitionHeader tableName={tableName} /> : null}
 
@@ -122,16 +144,16 @@ export function AdminResourcePanel({
       ) : error ? (
         <ErrorPanel message={error} onRetry={reload} />
       ) : !data?.length ? (
-        <EmptyPanel message={`No ${config.label} records found.`} />
+        isAnalytics ? <Card><CardHeader><h2 className="text-lg font-semibold">No performance data yet</h2></CardHeader><CardContent className="text-sm text-muted-foreground">Daily booking engine metrics will appear here as reporting data becomes available.</CardContent></Card> : <EmptyPanel message={`No ${config.label} records found.`} />
       ) : (
-        <ul className="space-y-2">
+        <ul className="overflow-hidden rounded-xl border border-border bg-card divide-y divide-border">
           {data.map((record, index) => {
             const fields = displayFields(record, config).filter(field => field.key !== recordTitleKey(record, config));
             const label = recordLabel(record, config);
             return (
               <li
                 key={String(record.id ?? index)}
-                className="card flex flex-col justify-between gap-3 p-3 sm:flex-row sm:items-start"
+                className="flex min-w-0 flex-col justify-between gap-4 p-4 sm:flex-row sm:items-start sm:p-5"
               >
                 <div className="min-w-0 flex-1 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
@@ -156,7 +178,6 @@ export function AdminResourcePanel({
                     variant="outline"
                     size="sm"
                     onClick={() => setInspectingRecord(record)}
-                    className="h-7 text-xs"
                   >
                     Inspect
                   </Button>
@@ -251,6 +272,6 @@ export function AdminResourcePanel({
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+    </Layout>
   );
 }

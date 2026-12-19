@@ -5,42 +5,91 @@
  * booking-engine Worker's verifier instead of introducing a second provider.
  * Never import this module from a client component.
  */
-import { headers } from "next/headers";
+import { cache } from "react";
+async function requestHeaders(): Promise<Headers> {
+  const { headers } = await import("next/headers");
+  return headers();
+}
 import { verifyAccessJwt } from "../../worker/access.ts";
-import { assertionFromHeaders, authEnvFromProcess, sessionFromClaims, type AdminSession } from "./auth.ts";
+import { assertionFromHeaders, authEnvFromProcess, sessionFromClaims, sessionFromVerifiedScope, type AdminSession } from "./auth.ts";
 import { isLocalPreviewEnabled, previewAdminSession } from "./preview-auth.ts";
+import { proxyDashboardRequest } from "./api-proxy.ts";
+import { PORTFOLIO_PROPERTIES, type PropertyScope } from "./blueprint-nav.ts";
 
 export * from "./auth.ts";
 
-/** Returns null for every failure mode. The caller must not inspect the token. */
-export async function getAdminSession(): Promise<AdminSession | null> {
-  if (isLocalPreviewEnabled()) return previewAdminSession();
-  const env = authEnvFromProcess();
-  const headerList = await headers();
-  const claims = await verifyAccessJwt(assertionFromHeaders(headerList), env);
-  return claims ? sessionFromClaims(claims, env) : null;
+/** Short-lived cache and in-flight deduplication to absorb concurrent dashboard API proxy bursts without doubling Worker round trips. */
+const SCOPE_CACHE_TTL_MS = 15_000;
+interface CachedScope {
+  session: AdminSession;
+  expiresAt: number;
+}
+const verifiedScopeCache = new Map<string, CachedScope>();
+const inFlightScopeRequests = new Map<string, Promise<AdminSession>>();
+
+export function clearSessionCache(): void {
+  verifiedScopeCache.clear();
+  inFlightScopeRequests.clear();
 }
 
-import { proxyDashboardRequest } from "./api-proxy.ts";
-import { PORTFOLIO_PROPERTIES, type PropertyScope } from "./blueprint-nav.ts";
+async function fetchVerifiedScope(session: AdminSession, assertion: string): Promise<AdminSession> {
+  const now = Date.now();
+  const cached = verifiedScopeCache.get(assertion);
+  if (cached && cached.expiresAt > now) {
+    return cached.session;
+  }
+  const inFlight = inFlightScopeRequests.get(assertion);
+  if (inFlight) {
+    return inFlight;
+  }
+  const fetchPromise = (async () => {
+    try {
+      const response = await proxyDashboardRequest(
+        new Request("https://admin.invalid/api/admin/property-scope"),
+        assertion,
+      );
+      const hydrated = sessionFromVerifiedScope(session, response.ok ? await response.json() : null);
+      verifiedScopeCache.set(assertion, {
+        session: hydrated,
+        expiresAt: Date.now() + SCOPE_CACHE_TTL_MS,
+      });
+      if (verifiedScopeCache.size > 200) {
+        const current = Date.now();
+        for (const [key, entry] of verifiedScopeCache.entries()) {
+          if (entry.expiresAt <= current) verifiedScopeCache.delete(key);
+        }
+      }
+      return hydrated;
+    } catch {
+      return sessionFromVerifiedScope(session, null);
+    } finally {
+      inFlightScopeRequests.delete(assertion);
+    }
+  })();
+  inFlightScopeRequests.set(assertion, fetchPromise);
+  return fetchPromise;
+}
+
+async function resolveAdminSession(headerList?: Headers): Promise<AdminSession | null> {
+  if (isLocalPreviewEnabled()) return previewAdminSession();
+  const env = authEnvFromProcess();
+  const resolvedHeaders = headerList ?? (await requestHeaders());
+  const assertion = assertionFromHeaders(resolvedHeaders);
+  const claims = await verifyAccessJwt(assertion, env);
+  if (!claims || !assertion) return null;
+  const session = sessionFromClaims(claims, env);
+  return fetchVerifiedScope(session, assertion);
+}
+
+/**
+ * Null means unverified identity; a verified but unscoped session holds no capabilities.
+ * React cache memoizes the hydrated session across the layout and page within a render.
+ */
+export const getAdminSession = cache(resolveAdminSession);
 
 /** Production choices come from the Worker, not from display slugs. */
 export async function getAdminPropertyOptions(session: AdminSession): Promise<readonly PropertyScope[]> {
   // Explicit local UI preview only: synthetic fixtures never grant production access.
   if (isLocalPreviewEnabled()) return PORTFOLIO_PROPERTIES;
-  const assertion = assertionFromHeaders(await headers());
-  if (!assertion) return [];
-  const response = await proxyDashboardRequest(new Request("https://admin.invalid/api/admin/property-scope"), assertion);
-  if (!response.ok) return [];
-  try {
-    const data = await response.json() as { tenantId?: string; portfolio?: boolean; items?: {id: string; name: string; slug: string}[] };
-    if (data.tenantId !== session.tenantId || !Array.isArray(data.items)) return [];
-    const portfolio = data.portfolio === true && session.authorizedProperties === "all";
-    const locations = data.items.filter(row => typeof row.id === "string" && row.id !== "all" && typeof row.name === "string" &&
-      (session.authorizedProperties === "all" || session.authorizedProperties.includes(row.id)));
-    return [
-      ...(portfolio ? [PORTFOLIO_PROPERTIES[0]] : []),
-      ...locations.map(row => ({ id: row.id, name: row.name, shortName: row.name, location: row.slug })),
-    ];
-  } catch { return []; }
+  return session.propertyOptions ?? [];
 }

@@ -1,0 +1,2149 @@
+{
+  "summary": {
+    "routesTraversed": 49,
+    "visibleRoutes": 49,
+    "verifiedRoutes": 47,
+    "failedOrIncompleteRoutes": 2,
+    "nestedEditorsInspected": 17,
+    "totalBrowserFindings": 92,
+    "violations": 74,
+    "manualReviews": 18,
+    "pageErrors": 0,
+    "loginGatePassed": true,
+    "loginGateError": null,
+    "workspaceEnteredFromHome": true,
+    "homeGateInfo": {
+      "clickedTag": "button",
+      "clickedText": "Manage collection",
+      "dataHomeNav": "Locations"
+    },
+    "inconclusive": true,
+    "coverageTotals": {
+      "containers": 156,
+      "fields": 146,
+      "controls": 1523,
+      "breadcrumbs": 53,
+      "actionBars": 14
+    }
+  },
+  "viewport": {
+    "width": 1440,
+    "height": 1000
+  },
+  "navDiagnostics": [
+    {
+      "route": "Locations",
+      "navChanged": true,
+      "beforeSig": "main#.main::nav=[Locations]::Locations",
+      "afterSig": "main#.main::nav=[Locations]::Locations",
+      "clickMeta": {
+        "found": true,
+        "wasAlreadyCurrent": true,
+        "isNowCurrent": true,
+        "tag": "button",
+        "className": "button link nav-btn current"
+      }
+    },
+    {
+      "route": "Buildings",
+      "navChanged": true,
+      "beforeSig": "main#.main::nav=[Locations]::Catskills|Property details|Contact & address|Booking engine|Property status",
+      "afterSig": "main#.main::nav=[Buildings]::Buildings",
+      "clickMeta": {
+        "found": true,
+        "wasAlreadyCurrent": false,
+        "isNowCurrent": true,
+        "tag": "button",
+        "className": "button link nav-btn current"
+      }
+    },
+    {
+      "route": "Highlights",
+      "navChanged": true,
+      "beforeSig": "main#.main::nav=[Buildings]::Buildings|Building library|Sample building|Basic information|Description",
+      "afterSig": "main#.main::nav=[Highlights]::Highlights",
+      "clickMeta": {
+        "found": true,
+        "wasAlreadyCurrent": false,
+        "isNowCurrent": true,
+        "tag": "button",
+        "className": "button link nav-btn current"
+      }
+    },
+    {
+      "route": "Rooms",
+      "navChanged": true,
+      "beforeSig": "main#.main::nav=[Highlights]::Highlights|Feature library|40-Foot Suspended Forest Treenet",
+      "afterSig": "main#.main::nav=[Rooms]::Rooms",
+      "clickMeta": {
+        "found": true,
+        "wasAlreadyCurrent": false,
+        "isNowCurrent": true,
+        "tag": "button",
+        "className": "button link nav-btn current"
+      }
+    },
+    {
+      "route": "Rate Cards",
+      "navChanged": false,
+      "beforeSig": "main#.main::nav=[Design + Layout]::Design + Layout",
+      "afterSig": "main#.main::nav=[Design + Layout]::Design + Layout",
+      "clickMeta": {
+        "found": true,
+        "wasAlreadyCurrent": false,
+        "isNowCurrent": false,
+        "tag": "button",
+        "className": "button link nav-btn nav-child"
+      }
+    },
+    {
+      "route": "Themes",
+      "navChanged": false,
+      "beforeSig": "main#.main::nav=[Design + Layout]::Design + Layout",
+      "afterSig": "main#.main::nav=[Design + Layout]::Design + Layout",
+      "clickMeta": {
+        "found": true,
+        "wasAlreadyCurrent": false,
+        "isNowCurrent": false,
+        "tag": "button",
+        "className": "button link nav-btn nav-child"
+      }
+    }
+  ],
+  "routes": [
+    {
+      "route": "Locations",
+      "level": "section",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Locations"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 2,
+        "inspectedFields": 0,
+        "inspectedControls": 10,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 13
+      },
+      "navChanged": true
+    },
+    {
+      "route": "Locations -> Image placeholder Catskills Draft",
+      "level": "record-editor",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Catskills",
+        "Property details",
+        "Contact & address",
+        "Booking engine",
+        "Property status",
+        "Location content"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 7,
+        "inspectedFields": 9,
+        "inspectedControls": 34,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 1,
+        "totalInspectedTargets": 43
+      }
+    },
+    {
+      "route": "Buildings",
+      "level": "section",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Buildings"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 2,
+        "inspectedFields": 0,
+        "inspectedControls": 10,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 13
+      },
+      "navChanged": true
+    },
+    {
+      "route": "Buildings -> Image placeholder Sample building Proper",
+      "level": "record-editor",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Buildings",
+        "Building library",
+        "Sample building",
+        "Basic information",
+        "Description",
+        "Rooms & policies",
+        "Media",
+        "Publication"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 8,
+        "inspectedFields": 17,
+        "inspectedControls": 114,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 1,
+        "totalInspectedTargets": 124
+      }
+    },
+    {
+      "route": "Highlights",
+      "level": "section",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Highlights"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 2,
+        "inspectedFields": 0,
+        "inspectedControls": 18,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 21
+      },
+      "navChanged": true
+    },
+    {
+      "route": "Highlights -> Icon 40-Foot Suspended Forest Treenet Ac",
+      "level": "record-editor",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Highlights",
+        "Feature library",
+        "40-Foot Suspended Forest Treenet"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 1,
+        "inspectedFields": 0,
+        "inspectedControls": 37,
+        "inspectedBreadcrumbs": 2,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 40
+      }
+    },
+    {
+      "route": "Rooms",
+      "level": "section",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Rooms"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 2,
+        "inspectedFields": 0,
+        "inspectedControls": 31,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 34
+      },
+      "navChanged": true
+    },
+    {
+      "route": "Rooms -> Image placeholder Alpine Bathing Suite R",
+      "level": "record-editor",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Alpine Bathing Suite",
+        "Names & descriptions",
+        "Room specifications",
+        "Property & associations",
+        "Hero Room photo",
+        "Record information"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 9,
+        "inspectedFields": 24,
+        "inspectedControls": 140,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 1,
+        "totalInspectedTargets": 151
+      }
+    },
+    {
+      "route": "Hotspots",
+      "level": "section",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Visual Features"
+      ],
+      "headingMatched": false,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 2,
+        "inspectedFields": 0,
+        "inspectedControls": 12,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 15
+      },
+      "navChanged": true
+    },
+    {
+      "route": "Hotspots -> Image placeholder Chalet exterior The Ch",
+      "level": "record-editor",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "The Chalet",
+        "Edit photo",
+        "Hotspots (2)"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 2,
+        "inspectedFields": 0,
+        "inspectedControls": 18,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 1,
+        "totalInspectedTargets": 22
+      }
+    },
+    {
+      "route": "Amenities",
+      "level": "section",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "The Benefits"
+      ],
+      "headingMatched": false,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 2,
+        "inspectedFields": 0,
+        "inspectedControls": 79,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 82
+      },
+      "navChanged": true
+    },
+    {
+      "route": "Amenities -> Icon Alpine Bathing Suite Den Active",
+      "level": "record-editor",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "The Benefits",
+        "Amenity library",
+        "Alpine Bathing Suite Den"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 1,
+        "inspectedFields": 0,
+        "inspectedControls": 101,
+        "inspectedBreadcrumbs": 2,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 104
+      }
+    },
+    {
+      "route": "Rates",
+      "level": "section",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Rates + Offers"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 2,
+        "inspectedFields": 0,
+        "inspectedControls": 10,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 13
+      },
+      "navChanged": true
+    },
+    {
+      "route": "Rates -> Image placeholder Sample flexible rate P",
+      "level": "record-editor",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Rates + Offers",
+        "Rate library",
+        "Sample flexible rate",
+        "Basic information",
+        "Descriptions",
+        "Pricing & ordering",
+        "Cancellation policies",
+        "Visibility"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 10,
+        "inspectedFields": 13,
+        "inspectedControls": 75,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 1,
+        "totalInspectedTargets": 87
+      }
+    },
+    {
+      "route": "Targeting",
+      "level": "section",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Targeting"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 2,
+        "inspectedFields": 0,
+        "inspectedControls": 9,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 12
+      },
+      "navChanged": true
+    },
+    {
+      "route": "Targeting -> Edit",
+      "level": "record-editor",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Targeting",
+        "Rate library",
+        "Sample flexible rate",
+        "Audience eligibility",
+        "Domestic geo-fencing",
+        "International geo-fencing",
+        "Selected rate",
+        "Publication"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 7,
+        "inspectedFields": 1,
+        "inspectedControls": 23,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 1,
+        "totalInspectedTargets": 32
+      }
+    },
+    {
+      "route": "Policies",
+      "level": "section",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Policies"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 2,
+        "inspectedFields": 0,
+        "inspectedControls": 17,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 20
+      },
+      "navChanged": true
+    },
+    {
+      "route": "Policies -> Edit",
+      "level": "record-editor",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Policies",
+        "Policy library",
+        "Catskills Escape cancellation"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 2,
+        "inspectedFields": 0,
+        "inspectedControls": 118,
+        "inspectedBreadcrumbs": 3,
+        "inspectedActionBars": 1,
+        "totalInspectedTargets": 124
+      }
+    },
+    {
+      "route": "Upgrades",
+      "level": "section",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Upgrades"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 1,
+        "inspectedFields": 0,
+        "inspectedControls": 5,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 7
+      },
+      "navChanged": true
+    },
+    {
+      "route": "Add-ons",
+      "level": "section",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Extras"
+      ],
+      "headingMatched": false,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 2,
+        "inspectedFields": 0,
+        "inspectedControls": 10,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 13
+      },
+      "navChanged": true
+    },
+    {
+      "route": "Add-ons -> Image placeholder Welcome treat Quantity",
+      "level": "record-editor",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Extras",
+        "Sample welcome treat",
+        "Basic information",
+        "Description",
+        "Quantity settings",
+        "Media",
+        "Integration",
+        "Settings"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 9,
+        "inspectedFields": 13,
+        "inspectedControls": 79,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 1,
+        "totalInspectedTargets": 90
+      }
+    },
+    {
+      "route": "Booking Recovery",
+      "level": "section",
+      "placeholder": true,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Booking Recovery"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 1,
+        "inspectedFields": 0,
+        "inspectedControls": 0,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 2
+      },
+      "navChanged": true
+    },
+    {
+      "route": "Outlets",
+      "level": "section",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Outlets"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 2,
+        "inspectedFields": 0,
+        "inspectedControls": 10,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 13
+      },
+      "navChanged": true
+    },
+    {
+      "route": "Outlets -> Image placeholder Ralph\u2019s Bar & Bowling ",
+      "level": "record-editor",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Ralph\u2019s Bar & Bowling",
+        "Outlet details",
+        "Property",
+        "Outlet image",
+        "Publishing"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 6,
+        "inspectedFields": 10,
+        "inspectedControls": 28,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 1,
+        "totalInspectedTargets": 36
+      }
+    },
+    {
+      "route": "Menu Builder",
+      "level": "section",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Menu Builder"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 1,
+        "inspectedFields": 0,
+        "inspectedControls": 8,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 10
+      },
+      "navChanged": true
+    },
+    {
+      "route": "Wordsmith",
+      "level": "section",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Wordsmith"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 2,
+        "inspectedFields": 0,
+        "inspectedControls": 4,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 7
+      },
+      "navChanged": true
+    },
+    {
+      "route": "Wordsmith -> Policy Language 10 definitions",
+      "level": "record-editor",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Wordsmith",
+        "Policy Language",
+        "Refundable Language",
+        "Refundable Language Subtitle",
+        "Partially Refundable Language",
+        "Partially Refundable Language Subtitle",
+        "Non-Refundable Language",
+        "Non-Refundable Language Subtitle"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 11,
+        "inspectedFields": 10,
+        "inspectedControls": 83,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 95
+      }
+    },
+    {
+      "route": "Design + Layout",
+      "level": "section",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Design + Layout"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 1,
+        "inspectedFields": 0,
+        "inspectedControls": 0,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 2
+      },
+      "navChanged": true
+    },
+    {
+      "route": "Rate Cards",
+      "level": "section",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Design + Layout"
+      ],
+      "headingMatched": false,
+      "traversalStatus": "traversal-failed",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 1,
+        "inspectedFields": 0,
+        "inspectedControls": 0,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 2
+      },
+      "navChanged": false,
+      "error": "Stuck on Home Hub or route did not activate (main#.main::nav=[Design + Layout]::Design + Layout)"
+    },
+    {
+      "route": "Themes",
+      "level": "section",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Design + Layout"
+      ],
+      "headingMatched": false,
+      "traversalStatus": "traversal-failed",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 1,
+        "inspectedFields": 0,
+        "inspectedControls": 0,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 2
+      },
+      "navChanged": false,
+      "error": "Stuck on Home Hub or route did not activate (main#.main::nav=[Design + Layout]::Design + Layout)"
+    },
+    {
+      "route": "Messaging",
+      "level": "section",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Messaging"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 1,
+        "inspectedFields": 0,
+        "inspectedControls": 7,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 9
+      },
+      "navChanged": true
+    },
+    {
+      "route": "Media",
+      "level": "section",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Media Library"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 1,
+        "inspectedFields": 0,
+        "inspectedControls": 10,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 12
+      },
+      "navChanged": true
+    },
+    {
+      "route": "Icon Library",
+      "level": "section",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Icon Library"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 2,
+        "inspectedFields": 3,
+        "inspectedControls": 12,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 15
+      },
+      "navChanged": true
+    },
+    {
+      "route": "Icon Library -> pendleton thunderbird mountain blanket r",
+      "level": "record-editor",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Icon Library",
+        "pendleton thunderbird mountain blanket",
+        "Icon details",
+        "SVG",
+        "Publication & Availability"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 7,
+        "inspectedFields": 7,
+        "inspectedControls": 48,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 1,
+        "totalInspectedTargets": 57
+      }
+    },
+    {
+      "route": "Social Feed",
+      "level": "section",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Social Feed"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 1,
+        "inspectedFields": 3,
+        "inspectedControls": 11,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 13
+      },
+      "navChanged": true
+    },
+    {
+      "route": "Events",
+      "level": "section",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Events"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 2,
+        "inspectedFields": 0,
+        "inspectedControls": 10,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 13
+      },
+      "navChanged": true
+    },
+    {
+      "route": "Events -> Image placeholder Sample evening event 2",
+      "level": "record-editor",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Events",
+        "Sample evening event",
+        "Basic information",
+        "Date & time",
+        "Recurrence",
+        "Location",
+        "Images",
+        "Additional details"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 11,
+        "inspectedFields": 22,
+        "inspectedControls": 147,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 1,
+        "totalInspectedTargets": 160
+      }
+    },
+    {
+      "route": "Local Insights",
+      "level": "section",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Local Insights"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 1,
+        "inspectedFields": 0,
+        "inspectedControls": 7,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 9
+      },
+      "navChanged": true
+    },
+    {
+      "route": "Performance Insights",
+      "level": "section",
+      "placeholder": true,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Performance Insights"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 1,
+        "inspectedFields": 0,
+        "inspectedControls": 0,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 2
+      },
+      "navChanged": true
+    },
+    {
+      "route": "Guest Behavior",
+      "level": "section",
+      "placeholder": true,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Guest Behavior"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 1,
+        "inspectedFields": 0,
+        "inspectedControls": 0,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 2
+      },
+      "navChanged": true
+    },
+    {
+      "route": "Users & Access",
+      "level": "section",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Users & Access"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 2,
+        "inspectedFields": 0,
+        "inspectedControls": 8,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 11
+      },
+      "navChanged": true
+    },
+    {
+      "route": "Users & Access -> GS Gary Stringham gary@revrebel.io admin",
+      "level": "record-editor",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Users & Access",
+        "Edit user"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 6,
+        "inspectedFields": 10,
+        "inspectedControls": 89,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 1,
+        "totalInspectedTargets": 97
+      }
+    },
+    {
+      "route": "Engine Options",
+      "level": "section",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Engine Options",
+        "Icons",
+        "Rates",
+        "Booking Engine"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 4,
+        "inspectedFields": 0,
+        "inspectedControls": 18,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 1,
+        "totalInspectedTargets": 24
+      },
+      "navChanged": true
+    },
+    {
+      "route": "Data Sync",
+      "level": "section",
+      "placeholder": true,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Data Sync"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 1,
+        "inspectedFields": 0,
+        "inspectedControls": 0,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 2
+      },
+      "navChanged": true
+    },
+    {
+      "route": "Tenants",
+      "level": "section",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Tenants"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 2,
+        "inspectedFields": 0,
+        "inspectedControls": 5,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 8
+      },
+      "navChanged": true
+    },
+    {
+      "route": "Tenants -> Edit",
+      "level": "record-editor",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Tenants",
+        "Edit Tenants"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 4,
+        "inspectedFields": 4,
+        "inspectedControls": 22,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 1,
+        "totalInspectedTargets": 28
+      }
+    },
+    {
+      "route": "System Users & Access",
+      "level": "section",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "System Users & Access"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 1,
+        "inspectedFields": 0,
+        "inspectedControls": 10,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 12
+      },
+      "navChanged": true
+    },
+    {
+      "route": "Audit Logs",
+      "level": "section",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Audit Logs"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 2,
+        "inspectedFields": 0,
+        "inspectedControls": 17,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 20
+      },
+      "navChanged": true
+    },
+    {
+      "route": "Audit Logs -> View",
+      "level": "record-editor",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Audit Logs",
+        "Record details"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 3,
+        "inspectedFields": 0,
+        "inspectedControls": 19,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 23
+      }
+    }
+  ],
+  "findings": [
+    {
+      "rule": "DS-001",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Locations",
+      "context": "Route: Locations \u00b7 Element: div.eyebrow.admin-breadcrumb (\"The Collection / Locations\")",
+      "actual": "\"The Collection / Locations\" (0 clickable parent link(s) for 2 segments; nav wrapper: false)",
+      "expected": "Shared <nav aria-label=\"Breadcrumb\"> with clickable parent links/buttons and non-clickable current page"
+    },
+    {
+      "rule": "DS-001",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Locations -> Image placeholder Catskills Draft",
+      "context": "Route: Locations -> Image placeholder Catskills Draft \u00b7 Element: nav.admin-breadcrumb (\"Locations / Catskills\")",
+      "actual": "\"Locations / Catskills\" (0 clickable parent link(s) for 2 segments; nav wrapper: true)",
+      "expected": "Shared <nav aria-label=\"Breadcrumb\"> with clickable parent links/buttons and non-clickable current page"
+    },
+    {
+      "rule": "DS-003",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Locations -> Image placeholder Catskills Draft",
+      "context": "Route: Locations -> Image placeholder Catskills Draft \u00b7 Stacked fields: div.admin-field (\"Admin branding logo (optional)Tenant-level\") -> div.admin-field (\"Property name\")",
+      "actual": "0px vertical gap between stacked field blocks",
+      "expected": ">= 16px (canonical --ap-form-row-gap: 24px)"
+    },
+    {
+      "rule": "DS-015",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Locations -> Image placeholder Catskills Draft",
+      "context": "Route: Locations -> Image placeholder Catskills Draft \u00b7 Action bar: div.admin-actions (\"PreviewSave draft\")",
+      "label": "Preview | Save draft",
+      "actual": "Buttons stacked/wrapped across multiple rows (vertical top delta: 66px) on 1440px desktop",
+      "expected": "Single-row horizontal action bar alignment (top delta <= 6px)"
+    },
+    {
+      "rule": "DS-015",
+      "status": "review",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Locations -> Image placeholder Catskills Draft",
+      "context": "Route: Locations -> Image placeholder Catskills Draft \u00b7 Container: div.admin-actions (\"PreviewSave draft\")",
+      "label": "Preview | Save draft",
+      "actual": "Ad-hoc action container <div class=\"admin-actions\">",
+      "expected": "Shared action-bar wrapper (.action-bar / [data-action-bar])"
+    },
+    {
+      "rule": "DS-001",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Buildings",
+      "context": "Route: Buildings \u00b7 Element: div.eyebrow.admin-breadcrumb (\"The Collection / Buildings\")",
+      "actual": "\"The Collection / Buildings\" (0 clickable parent link(s) for 2 segments; nav wrapper: false)",
+      "expected": "Shared <nav aria-label=\"Breadcrumb\"> with clickable parent links/buttons and non-clickable current page"
+    },
+    {
+      "rule": "DS-001",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Buildings -> Image placeholder Sample building Proper",
+      "context": "Route: Buildings -> Image placeholder Sample building Proper \u00b7 Element: div.eyebrow.admin-breadcrumb (\"The Collection / Buildings\")",
+      "actual": "\"The Collection / Buildings\" (0 clickable parent link(s) for 2 segments; nav wrapper: false)",
+      "expected": "Shared <nav aria-label=\"Breadcrumb\"> with clickable parent links/buttons and non-clickable current page"
+    },
+    {
+      "rule": "DS-003",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Buildings -> Image placeholder Sample building Proper",
+      "context": "Route: Buildings -> Image placeholder Sample building Proper \u00b7 Collision: button.button.primary (\"Create building\") -> input.search-input",
+      "actual": "0px vertical clearance between unrelated controls",
+      "expected": "Non-colliding control spacing (>= 4px; group spacing 24px)"
+    },
+    {
+      "rule": "DS-003",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Buildings -> Image placeholder Sample building Proper",
+      "context": "Route: Buildings -> Image placeholder Sample building Proper \u00b7 Collision: label.admin-field (\"Replace image\") -> button.button.destructive (\"Remove image\")",
+      "actual": "0px vertical clearance between unrelated controls",
+      "expected": "Non-colliding control spacing (>= 4px; group spacing 24px)"
+    },
+    {
+      "rule": "DS-003",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Buildings -> Image placeholder Sample building Proper",
+      "context": "Route: Buildings -> Image placeholder Sample building Proper \u00b7 Collision: input -> button.button.destructive (\"Remove image\")",
+      "actual": "0px vertical clearance between unrelated controls",
+      "expected": "Non-colliding control spacing (>= 4px; group spacing 24px)"
+    },
+    {
+      "rule": "DS-003",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Buildings -> Image placeholder Sample building Proper",
+      "context": "Route: Buildings -> Image placeholder Sample building Proper \u00b7 Collision: button.button.destructive (\"Remove image\") -> label.admin-field (\"Alt text (portal field)\")",
+      "actual": "0px vertical clearance between unrelated controls",
+      "expected": "Non-colliding control spacing (>= 4px; group spacing 24px)"
+    },
+    {
+      "rule": "DS-015",
+      "status": "review",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Buildings -> Image placeholder Sample building Proper",
+      "context": "Route: Buildings -> Image placeholder Sample building Proper \u00b7 Container: div.footer-actions (\"PreviewCancelSave draftPublish changesDele\")",
+      "label": "Preview | Cancel | Save draft | Publish changes | Delete",
+      "actual": "Ad-hoc action container <div class=\"footer-actions\">",
+      "expected": "Shared action-bar wrapper (.action-bar / [data-action-bar])"
+    },
+    {
+      "rule": "DS-001",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Highlights",
+      "context": "Route: Highlights \u00b7 Element: div.eyebrow.admin-breadcrumb (\"The Collection / Highlights\")",
+      "actual": "\"The Collection / Highlights\" (0 clickable parent link(s) for 2 segments; nav wrapper: false)",
+      "expected": "Shared <nav aria-label=\"Breadcrumb\"> with clickable parent links/buttons and non-clickable current page"
+    },
+    {
+      "rule": "DS-001",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Highlights -> Icon 40-Foot Suspended Forest Treenet Ac",
+      "context": "Route: Highlights -> Icon 40-Foot Suspended Forest Treenet Ac \u00b7 Element: div.eyebrow (\"The Collection / Highlights / Property\")",
+      "actual": "\"The Collection / Highlights / Property\" (0 clickable parent link(s) for 3 segments; nav wrapper: false)",
+      "expected": "Shared <nav aria-label=\"Breadcrumb\"> with clickable parent links/buttons and non-clickable current page"
+    },
+    {
+      "rule": "DS-001",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Highlights -> Icon 40-Foot Suspended Forest Treenet Ac",
+      "context": "Route: Highlights -> Icon 40-Foot Suspended Forest Treenet Ac \u00b7 Element: div.eyebrow (\"Feature / Content editor\")",
+      "actual": "\"Feature / Content editor\" (0 clickable parent link(s) for 2 segments; nav wrapper: false)",
+      "expected": "Shared <nav aria-label=\"Breadcrumb\"> with clickable parent links/buttons and non-clickable current page"
+    },
+    {
+      "rule": "DS-001",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Rooms",
+      "context": "Route: Rooms \u00b7 Element: div.eyebrow.admin-breadcrumb (\"Stay / Rooms\")",
+      "actual": "\"Stay / Rooms\" (0 clickable parent link(s) for 2 segments; nav wrapper: false)",
+      "expected": "Shared <nav aria-label=\"Breadcrumb\"> with clickable parent links/buttons and non-clickable current page"
+    },
+    {
+      "rule": "DS-015",
+      "status": "review",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Rooms -> Image placeholder Alpine Bathing Suite R",
+      "context": "Route: Rooms -> Image placeholder Alpine Bathing Suite R \u00b7 Container: div.footer-actions (\"CancelPreviewSave draftPublish changes\")",
+      "label": "Cancel | Preview | Save draft | Publish changes",
+      "actual": "Ad-hoc action container <div class=\"footer-actions\">",
+      "expected": "Shared action-bar wrapper (.action-bar / [data-action-bar])"
+    },
+    {
+      "rule": "DS-001",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Hotspots",
+      "context": "Route: Hotspots \u00b7 Element: div.eyebrow.admin-breadcrumb (\"Stay / Visual Features\")",
+      "actual": "\"Stay / Visual Features\" (0 clickable parent link(s) for 2 segments; nav wrapper: false)",
+      "expected": "Shared <nav aria-label=\"Breadcrumb\"> with clickable parent links/buttons and non-clickable current page"
+    },
+    {
+      "rule": "DS-015",
+      "status": "review",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Hotspots -> Image placeholder Chalet exterior The Ch",
+      "context": "Route: Hotspots -> Image placeholder Chalet exterior The Ch \u00b7 Container: div.actions (\"CancelSave changes\")",
+      "label": "Cancel | Save changes",
+      "actual": "Ad-hoc action container <div class=\"actions\">",
+      "expected": "Shared action-bar wrapper (.action-bar / [data-action-bar])"
+    },
+    {
+      "rule": "DS-001",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Amenities",
+      "context": "Route: Amenities \u00b7 Element: div.eyebrow.admin-breadcrumb (\"Stay / The Benefits\")",
+      "actual": "\"Stay / The Benefits\" (0 clickable parent link(s) for 2 segments; nav wrapper: false)",
+      "expected": "Shared <nav aria-label=\"Breadcrumb\"> with clickable parent links/buttons and non-clickable current page"
+    },
+    {
+      "rule": "DS-001",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Amenities -> Icon Alpine Bathing Suite Den Active",
+      "context": "Route: Amenities -> Icon Alpine Bathing Suite Den Active \u00b7 Element: div.eyebrow (\"Stay / The Benefits / Amenity Library\")",
+      "actual": "\"Stay / The Benefits / Amenity Library\" (0 clickable parent link(s) for 3 segments; nav wrapper: false)",
+      "expected": "Shared <nav aria-label=\"Breadcrumb\"> with clickable parent links/buttons and non-clickable current page"
+    },
+    {
+      "rule": "DS-001",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Amenities -> Icon Alpine Bathing Suite Den Active",
+      "context": "Route: Amenities -> Icon Alpine Bathing Suite Den Active \u00b7 Element: div.eyebrow (\"Amenity / Content editor\")",
+      "actual": "\"Amenity / Content editor\" (0 clickable parent link(s) for 2 segments; nav wrapper: false)",
+      "expected": "Shared <nav aria-label=\"Breadcrumb\"> with clickable parent links/buttons and non-clickable current page"
+    },
+    {
+      "rule": "DS-001",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Rates",
+      "context": "Route: Rates \u00b7 Element: div.eyebrow.admin-breadcrumb (\"Commercial Engine / Rates + Offers\")",
+      "actual": "\"Commercial Engine / Rates + Offers\" (0 clickable parent link(s) for 2 segments; nav wrapper: false)",
+      "expected": "Shared <nav aria-label=\"Breadcrumb\"> with clickable parent links/buttons and non-clickable current page"
+    },
+    {
+      "rule": "DS-001",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Rates -> Image placeholder Sample flexible rate P",
+      "context": "Route: Rates -> Image placeholder Sample flexible rate P \u00b7 Element: div.eyebrow.admin-breadcrumb (\"Commercial Engine / Rates + Offers\")",
+      "actual": "\"Commercial Engine / Rates + Offers\" (0 clickable parent link(s) for 2 segments; nav wrapper: false)",
+      "expected": "Shared <nav aria-label=\"Breadcrumb\"> with clickable parent links/buttons and non-clickable current page"
+    },
+    {
+      "rule": "DS-003",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Rates -> Image placeholder Sample flexible rate P",
+      "context": "Route: Rates -> Image placeholder Sample flexible rate P \u00b7 Collision: button.button.primary (\"Create rate / offer\") -> input.search-input",
+      "actual": "0px vertical clearance between unrelated controls",
+      "expected": "Non-colliding control spacing (>= 4px; group spacing 24px)"
+    },
+    {
+      "rule": "DS-015",
+      "status": "review",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Rates -> Image placeholder Sample flexible rate P",
+      "context": "Route: Rates -> Image placeholder Sample flexible rate P \u00b7 Container: div.footer-actions (\"PreviewCancelSave draftPublish changesDele\")",
+      "label": "Preview | Cancel | Save draft | Publish changes | Delete",
+      "actual": "Ad-hoc action container <div class=\"footer-actions\">",
+      "expected": "Shared action-bar wrapper (.action-bar / [data-action-bar])"
+    },
+    {
+      "rule": "DS-001",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Targeting",
+      "context": "Route: Targeting \u00b7 Element: div.eyebrow.admin-breadcrumb (\"Commercial Engine / Targeting\")",
+      "actual": "\"Commercial Engine / Targeting\" (0 clickable parent link(s) for 2 segments; nav wrapper: false)",
+      "expected": "Shared <nav aria-label=\"Breadcrumb\"> with clickable parent links/buttons and non-clickable current page"
+    },
+    {
+      "rule": "DS-001",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Targeting -> Edit",
+      "context": "Route: Targeting -> Edit \u00b7 Element: div.eyebrow.admin-breadcrumb (\"Commercial Engine / Targeting\")",
+      "actual": "\"Commercial Engine / Targeting\" (0 clickable parent link(s) for 2 segments; nav wrapper: false)",
+      "expected": "Shared <nav aria-label=\"Breadcrumb\"> with clickable parent links/buttons and non-clickable current page"
+    },
+    {
+      "rule": "DS-003",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Targeting -> Edit",
+      "context": "Route: Targeting -> Edit \u00b7 Collision: button.button.primary (\"Create rate / offer\") -> input.search-input",
+      "actual": "0px vertical clearance between unrelated controls",
+      "expected": "Non-colliding control spacing (>= 4px; group spacing 24px)"
+    },
+    {
+      "rule": "DS-015",
+      "status": "review",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Targeting -> Edit",
+      "context": "Route: Targeting -> Edit \u00b7 Container: div.footer-actions (\"PreviewCancelSave draftPublish changesDele\")",
+      "label": "Preview | Cancel | Save draft | Publish changes | Delete",
+      "actual": "Ad-hoc action container <div class=\"footer-actions\">",
+      "expected": "Shared action-bar wrapper (.action-bar / [data-action-bar])"
+    },
+    {
+      "rule": "DS-001",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Policies",
+      "context": "Route: Policies \u00b7 Element: div.eyebrow.admin-breadcrumb (\"Commercial Engine / Policies\")",
+      "actual": "\"Commercial Engine / Policies\" (0 clickable parent link(s) for 2 segments; nav wrapper: false)",
+      "expected": "Shared <nav aria-label=\"Breadcrumb\"> with clickable parent links/buttons and non-clickable current page"
+    },
+    {
+      "rule": "DS-001",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Policies -> Edit",
+      "context": "Route: Policies -> Edit \u00b7 Element: div.eyebrow (\"Content management / Policies\")",
+      "actual": "\"Content management / Policies\" (0 clickable parent link(s) for 2 segments; nav wrapper: false)",
+      "expected": "Shared <nav aria-label=\"Breadcrumb\"> with clickable parent links/buttons and non-clickable current page"
+    },
+    {
+      "rule": "DS-001",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Policies -> Edit",
+      "context": "Route: Policies -> Edit \u00b7 Element: div.eyebrow (\"Policy / Content editor\")",
+      "actual": "\"Policy / Content editor\" (0 clickable parent link(s) for 2 segments; nav wrapper: false)",
+      "expected": "Shared <nav aria-label=\"Breadcrumb\"> with clickable parent links/buttons and non-clickable current page"
+    },
+    {
+      "rule": "DS-001",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Policies -> Edit",
+      "context": "Route: Policies -> Edit \u00b7 Element: div.top-controls (\"PropertyRoom TypeRatePropertyUrban Cowboy \")",
+      "actual": "\"PropertyRoom TypeRatePropertyUrban Cowboy LodgePublished / no saved changes\" (3 clickable parent link(s) for 2 segments; nav wrapper: false)",
+      "expected": "Shared <nav aria-label=\"Breadcrumb\"> with clickable parent links/buttons and non-clickable current page"
+    },
+    {
+      "rule": "DS-015",
+      "status": "review",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Policies -> Edit",
+      "context": "Route: Policies -> Edit \u00b7 Container: div.footer-actions (\"PreviewCancelSave draftPublish changes\")",
+      "label": "Preview | Cancel | Save draft | Publish changes",
+      "actual": "Ad-hoc action container <div class=\"footer-actions\">",
+      "expected": "Shared action-bar wrapper (.action-bar / [data-action-bar])"
+    },
+    {
+      "rule": "DS-001",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Upgrades",
+      "context": "Route: Upgrades \u00b7 Element: div.eyebrow.admin-breadcrumb (\"Commercial Engine / Upgrades\")",
+      "actual": "\"Commercial Engine / Upgrades\" (0 clickable parent link(s) for 2 segments; nav wrapper: false)",
+      "expected": "Shared <nav aria-label=\"Breadcrumb\"> with clickable parent links/buttons and non-clickable current page"
+    },
+    {
+      "rule": "DS-001",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Add-ons",
+      "context": "Route: Add-ons \u00b7 Element: div.eyebrow.admin-breadcrumb (\"Commercial Engine / Extras\")",
+      "actual": "\"Commercial Engine / Extras\" (0 clickable parent link(s) for 2 segments; nav wrapper: false)",
+      "expected": "Shared <nav aria-label=\"Breadcrumb\"> with clickable parent links/buttons and non-clickable current page"
+    },
+    {
+      "rule": "DS-001",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Add-ons -> Image placeholder Welcome treat Quantity",
+      "context": "Route: Add-ons -> Image placeholder Welcome treat Quantity \u00b7 Element: div.eyebrow.admin-breadcrumb (\"Commercial Engine / Extras\")",
+      "actual": "\"Commercial Engine / Extras\" (0 clickable parent link(s) for 2 segments; nav wrapper: false)",
+      "expected": "Shared <nav aria-label=\"Breadcrumb\"> with clickable parent links/buttons and non-clickable current page"
+    },
+    {
+      "rule": "DS-003",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Add-ons -> Image placeholder Welcome treat Quantity",
+      "context": "Route: Add-ons -> Image placeholder Welcome treat Quantity \u00b7 Collision: label.admin-field (\"Choose / replace image\") -> button.button.destructive (\"Remove image\")",
+      "actual": "0px vertical clearance between unrelated controls",
+      "expected": "Non-colliding control spacing (>= 4px; group spacing 24px)"
+    },
+    {
+      "rule": "DS-003",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Add-ons -> Image placeholder Welcome treat Quantity",
+      "context": "Route: Add-ons -> Image placeholder Welcome treat Quantity \u00b7 Collision: input -> button.button.destructive (\"Remove image\")",
+      "actual": "0px vertical clearance between unrelated controls",
+      "expected": "Non-colliding control spacing (>= 4px; group spacing 24px)"
+    },
+    {
+      "rule": "DS-003",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Add-ons -> Image placeholder Welcome treat Quantity",
+      "context": "Route: Add-ons -> Image placeholder Welcome treat Quantity \u00b7 Collision: button.button.destructive (\"Remove image\") -> label.admin-field (\"Alt text (for accessibility)\")",
+      "actual": "0px vertical clearance between unrelated controls",
+      "expected": "Non-colliding control spacing (>= 4px; group spacing 24px)"
+    },
+    {
+      "rule": "DS-015",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Add-ons -> Image placeholder Welcome treat Quantity",
+      "context": "Route: Add-ons -> Image placeholder Welcome treat Quantity \u00b7 Action bar: div.admin-actions (\"DeletePreview Cancel Save draft Publish ch\")",
+      "label": "Delete | Preview | Cancel | Save draft | Publish changes",
+      "actual": "Buttons stacked/wrapped across multiple rows (vertical top delta: 66px) on 1440px desktop",
+      "expected": "Single-row horizontal action bar alignment (top delta <= 6px)"
+    },
+    {
+      "rule": "DS-015",
+      "status": "review",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Add-ons -> Image placeholder Welcome treat Quantity",
+      "context": "Route: Add-ons -> Image placeholder Welcome treat Quantity \u00b7 Container: div.admin-actions (\"DeletePreview Cancel Save draft Publish ch\")",
+      "label": "Delete | Preview | Cancel | Save draft | Publish changes",
+      "actual": "Ad-hoc action container <div class=\"admin-actions\">",
+      "expected": "Shared action-bar wrapper (.action-bar / [data-action-bar])"
+    },
+    {
+      "rule": "DS-013",
+      "status": "review",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Booking Recovery",
+      "context": "Route: Booking Recovery",
+      "actual": "Layout not yet developed.",
+      "expected": "Developed route layout or intentional placeholder acknowledgment"
+    },
+    {
+      "rule": "DS-001",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Booking Recovery",
+      "context": "Route: Booking Recovery \u00b7 Element: div.eyebrow.admin-breadcrumb (\"Commercial Engine / Booking Recovery\")",
+      "actual": "\"Commercial Engine / Booking Recovery\" (0 clickable parent link(s) for 2 segments; nav wrapper: false)",
+      "expected": "Shared <nav aria-label=\"Breadcrumb\"> with clickable parent links/buttons and non-clickable current page"
+    },
+    {
+      "rule": "DS-001",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Outlets",
+      "context": "Route: Outlets \u00b7 Element: div.eyebrow.admin-breadcrumb (\"Eat & Drink / Outlets\")",
+      "actual": "\"Eat & Drink / Outlets\" (0 clickable parent link(s) for 2 segments; nav wrapper: false)",
+      "expected": "Shared <nav aria-label=\"Breadcrumb\"> with clickable parent links/buttons and non-clickable current page"
+    },
+    {
+      "rule": "DS-001",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Outlets -> Image placeholder Ralph\u2019s Bar & Bowling ",
+      "context": "Route: Outlets -> Image placeholder Ralph\u2019s Bar & Bowling  \u00b7 Element: nav.admin-breadcrumb (\"Outlets / Ralph\u2019s Bar & Bowling\")",
+      "actual": "\"Outlets / Ralph\u2019s Bar & Bowling\" (0 clickable parent link(s) for 2 segments; nav wrapper: true)",
+      "expected": "Shared <nav aria-label=\"Breadcrumb\"> with clickable parent links/buttons and non-clickable current page"
+    },
+    {
+      "rule": "DS-015",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Outlets -> Image placeholder Ralph\u2019s Bar & Bowling ",
+      "context": "Route: Outlets -> Image placeholder Ralph\u2019s Bar & Bowling  \u00b7 Action bar: div.admin-actions (\"PreviewSave draft\")",
+      "label": "Preview | Save draft",
+      "actual": "Buttons stacked/wrapped across multiple rows (vertical top delta: 66px) on 1440px desktop",
+      "expected": "Single-row horizontal action bar alignment (top delta <= 6px)"
+    },
+    {
+      "rule": "DS-015",
+      "status": "review",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Outlets -> Image placeholder Ralph\u2019s Bar & Bowling ",
+      "context": "Route: Outlets -> Image placeholder Ralph\u2019s Bar & Bowling  \u00b7 Container: div.admin-actions (\"PreviewSave draft\")",
+      "label": "Preview | Save draft",
+      "actual": "Ad-hoc action container <div class=\"admin-actions\">",
+      "expected": "Shared action-bar wrapper (.action-bar / [data-action-bar])"
+    },
+    {
+      "rule": "DS-001",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Menu Builder",
+      "context": "Route: Menu Builder \u00b7 Element: div.eyebrow.admin-breadcrumb (\"Eat & Drink / Menu Builder\")",
+      "actual": "\"Eat & Drink / Menu Builder\" (0 clickable parent link(s) for 2 segments; nav wrapper: false)",
+      "expected": "Shared <nav aria-label=\"Breadcrumb\"> with clickable parent links/buttons and non-clickable current page"
+    },
+    {
+      "rule": "DS-001",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Wordsmith",
+      "context": "Route: Wordsmith \u00b7 Element: div.eyebrow.admin-breadcrumb (\"Content Studio / Wordsmith\")",
+      "actual": "\"Content Studio / Wordsmith\" (0 clickable parent link(s) for 2 segments; nav wrapper: false)",
+      "expected": "Shared <nav aria-label=\"Breadcrumb\"> with clickable parent links/buttons and non-clickable current page"
+    },
+    {
+      "rule": "DS-001",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Wordsmith -> Policy Language 10 definitions",
+      "context": "Route: Wordsmith -> Policy Language 10 definitions \u00b7 Element: div.eyebrow.admin-breadcrumb (\"Content Studio / Wordsmith\")",
+      "actual": "\"Content Studio / Wordsmith\" (0 clickable parent link(s) for 2 segments; nav wrapper: false)",
+      "expected": "Shared <nav aria-label=\"Breadcrumb\"> with clickable parent links/buttons and non-clickable current page"
+    },
+    {
+      "rule": "DS-001",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Design + Layout",
+      "context": "Route: Design + Layout \u00b7 Element: div.eyebrow.admin-breadcrumb (\"Content Studio / Design + Layout\")",
+      "actual": "\"Content Studio / Design + Layout\" (0 clickable parent link(s) for 2 segments; nav wrapper: false)",
+      "expected": "Shared <nav aria-label=\"Breadcrumb\"> with clickable parent links/buttons and non-clickable current page"
+    },
+    {
+      "rule": "DS-001",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Rate Cards",
+      "context": "Route: Rate Cards \u00b7 Element: div.eyebrow.admin-breadcrumb (\"Content Studio / Design + Layout\")",
+      "actual": "\"Content Studio / Design + Layout\" (0 clickable parent link(s) for 2 segments; nav wrapper: false)",
+      "expected": "Shared <nav aria-label=\"Breadcrumb\"> with clickable parent links/buttons and non-clickable current page"
+    },
+    {
+      "rule": "DS-001",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Themes",
+      "context": "Route: Themes \u00b7 Element: div.eyebrow.admin-breadcrumb (\"Content Studio / Design + Layout\")",
+      "actual": "\"Content Studio / Design + Layout\" (0 clickable parent link(s) for 2 segments; nav wrapper: false)",
+      "expected": "Shared <nav aria-label=\"Breadcrumb\"> with clickable parent links/buttons and non-clickable current page"
+    },
+    {
+      "rule": "DS-001",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Messaging",
+      "context": "Route: Messaging \u00b7 Element: div.eyebrow.admin-breadcrumb (\"Content Studio / Messaging\")",
+      "actual": "\"Content Studio / Messaging\" (0 clickable parent link(s) for 2 segments; nav wrapper: false)",
+      "expected": "Shared <nav aria-label=\"Breadcrumb\"> with clickable parent links/buttons and non-clickable current page"
+    },
+    {
+      "rule": "DS-001",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Media",
+      "context": "Route: Media \u00b7 Element: div.eyebrow.admin-breadcrumb (\"Content Studio / Media Library\")",
+      "actual": "\"Content Studio / Media Library\" (0 clickable parent link(s) for 2 segments; nav wrapper: false)",
+      "expected": "Shared <nav aria-label=\"Breadcrumb\"> with clickable parent links/buttons and non-clickable current page"
+    },
+    {
+      "rule": "DS-001",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Icon Library",
+      "context": "Route: Icon Library \u00b7 Element: div.eyebrow.admin-breadcrumb (\"Content Studio / Icon Library\")",
+      "actual": "\"Content Studio / Icon Library\" (0 clickable parent link(s) for 2 segments; nav wrapper: false)",
+      "expected": "Shared <nav aria-label=\"Breadcrumb\"> with clickable parent links/buttons and non-clickable current page"
+    },
+    {
+      "rule": "DS-001",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Icon Library -> pendleton thunderbird mountain blanket r",
+      "context": "Route: Icon Library -> pendleton thunderbird mountain blanket r \u00b7 Element: div.eyebrow.admin-breadcrumb (\"Content Studio / Icon Library\")",
+      "actual": "\"Content Studio / Icon Library\" (0 clickable parent link(s) for 2 segments; nav wrapper: false)",
+      "expected": "Shared <nav aria-label=\"Breadcrumb\"> with clickable parent links/buttons and non-clickable current page"
+    },
+    {
+      "rule": "DS-015",
+      "status": "review",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Icon Library -> pendleton thunderbird mountain blanket r",
+      "context": "Route: Icon Library -> pendleton thunderbird mountain blanket r \u00b7 Container: div.footer-save (\"CancelSave draftUnpublish IconDiscard Draf\")",
+      "label": "Cancel | Save draft",
+      "actual": "Ad-hoc action container <div class=\"footer-save\">",
+      "expected": "Shared action-bar wrapper (.action-bar / [data-action-bar])"
+    },
+    {
+      "rule": "DS-001",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Social Feed",
+      "context": "Route: Social Feed \u00b7 Element: div.eyebrow.admin-breadcrumb (\"Content Studio / Social Feed\")",
+      "actual": "\"Content Studio / Social Feed\" (0 clickable parent link(s) for 2 segments; nav wrapper: false)",
+      "expected": "Shared <nav aria-label=\"Breadcrumb\"> with clickable parent links/buttons and non-clickable current page"
+    },
+    {
+      "rule": "DS-001",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Events",
+      "context": "Route: Events \u00b7 Element: div.eyebrow.admin-breadcrumb (\"Experiences / Events\")",
+      "actual": "\"Experiences / Events\" (0 clickable parent link(s) for 2 segments; nav wrapper: false)",
+      "expected": "Shared <nav aria-label=\"Breadcrumb\"> with clickable parent links/buttons and non-clickable current page"
+    },
+    {
+      "rule": "DS-001",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Events -> Image placeholder Sample evening event 2",
+      "context": "Route: Events -> Image placeholder Sample evening event 2 \u00b7 Element: div.eyebrow (\"Content management / Events / Sample eveni\")",
+      "actual": "\"Content management / Events / Sample evening event\" (0 clickable parent link(s) for 3 segments; nav wrapper: false)",
+      "expected": "Shared <nav aria-label=\"Breadcrumb\"> with clickable parent links/buttons and non-clickable current page"
+    },
+    {
+      "rule": "DS-003",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Events -> Image placeholder Sample evening event 2",
+      "context": "Route: Events -> Image placeholder Sample evening event 2 \u00b7 Collision: label.admin-field (\"Event locationOnsiteOffsite event\") -> label.admin-field (\"Onsite event locationSelect outletSample o\")",
+      "actual": "0px vertical clearance between unrelated controls",
+      "expected": "Non-colliding control spacing (>= 4px; group spacing 24px)"
+    },
+    {
+      "rule": "DS-003",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Events -> Image placeholder Sample evening event 2",
+      "context": "Route: Events -> Image placeholder Sample evening event 2 \u00b7 Collision: select (\"OnsiteOffsite event\") -> label.admin-field (\"Onsite event locationSelect outletSample o\")",
+      "actual": "0px vertical clearance between unrelated controls",
+      "expected": "Non-colliding control spacing (>= 4px; group spacing 24px)"
+    },
+    {
+      "rule": "DS-003",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Events -> Image placeholder Sample evening event 2",
+      "context": "Route: Events -> Image placeholder Sample evening event 2 \u00b7 Collision: label.admin-field (\"Onsite event locationSelect outletSample o\") -> label.admin-field (\"Onsite custom location (portal field)\")",
+      "actual": "0px vertical clearance between unrelated controls",
+      "expected": "Non-colliding control spacing (>= 4px; group spacing 24px)"
+    },
+    {
+      "rule": "DS-003",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Events -> Image placeholder Sample evening event 2",
+      "context": "Route: Events -> Image placeholder Sample evening event 2 \u00b7 Collision: select (\"Select outletSample outletCustom location\") -> label.admin-field (\"Onsite custom location (portal field)\")",
+      "actual": "0px vertical clearance between unrelated controls",
+      "expected": "Non-colliding control spacing (>= 4px; group spacing 24px)"
+    },
+    {
+      "rule": "DS-003",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Events -> Image placeholder Sample evening event 2",
+      "context": "Route: Events -> Image placeholder Sample evening event 2 \u00b7 Collision: button.button.destructive (\"Remove image\") -> label.admin-field (\"Alt text (portal field)\")",
+      "actual": "0px vertical clearance between unrelated controls",
+      "expected": "Non-colliding control spacing (>= 4px; group spacing 24px)"
+    },
+    {
+      "rule": "DS-003",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Events -> Image placeholder Sample evening event 2",
+      "context": "Route: Events -> Image placeholder Sample evening event 2 \u00b7 Stacked fields: label.admin-field (\"Event locationOnsiteOffsite event\") -> label.admin-field (\"Onsite event locationSelect outletSample o\")",
+      "actual": "0px vertical gap between stacked field blocks",
+      "expected": ">= 16px (canonical --ap-form-row-gap: 24px)"
+    },
+    {
+      "rule": "DS-003",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Events -> Image placeholder Sample evening event 2",
+      "context": "Route: Events -> Image placeholder Sample evening event 2 \u00b7 Stacked fields: label.admin-field (\"Onsite event locationSelect outletSample o\") -> label.admin-field (\"Onsite custom location (portal field)\")",
+      "actual": "0px vertical gap between stacked field blocks",
+      "expected": ">= 16px (canonical --ap-form-row-gap: 24px)"
+    },
+    {
+      "rule": "DS-015",
+      "status": "review",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Events -> Image placeholder Sample evening event 2",
+      "context": "Route: Events -> Image placeholder Sample evening event 2 \u00b7 Container: div.footer-actions (\"DeleteCancelPreviewSave draftPublish chang\")",
+      "label": "Delete | Cancel | Preview | Save draft | Publish changes",
+      "actual": "Ad-hoc action container <div class=\"footer-actions\">",
+      "expected": "Shared action-bar wrapper (.action-bar / [data-action-bar])"
+    },
+    {
+      "rule": "DS-001",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Local Insights",
+      "context": "Route: Local Insights \u00b7 Element: div.eyebrow.admin-breadcrumb (\"Experiences / Local Insights\")",
+      "actual": "\"Experiences / Local Insights\" (0 clickable parent link(s) for 2 segments; nav wrapper: false)",
+      "expected": "Shared <nav aria-label=\"Breadcrumb\"> with clickable parent links/buttons and non-clickable current page"
+    },
+    {
+      "rule": "DS-013",
+      "status": "review",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Performance Insights",
+      "context": "Route: Performance Insights",
+      "actual": "Layout not yet developed.",
+      "expected": "Developed route layout or intentional placeholder acknowledgment"
+    },
+    {
+      "rule": "DS-001",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Performance Insights",
+      "context": "Route: Performance Insights \u00b7 Element: div.eyebrow.admin-breadcrumb (\"Signals / Performance Insights\")",
+      "actual": "\"Signals / Performance Insights\" (0 clickable parent link(s) for 2 segments; nav wrapper: false)",
+      "expected": "Shared <nav aria-label=\"Breadcrumb\"> with clickable parent links/buttons and non-clickable current page"
+    },
+    {
+      "rule": "DS-013",
+      "status": "review",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Guest Behavior",
+      "context": "Route: Guest Behavior",
+      "actual": "Layout not yet developed.",
+      "expected": "Developed route layout or intentional placeholder acknowledgment"
+    },
+    {
+      "rule": "DS-001",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Guest Behavior",
+      "context": "Route: Guest Behavior \u00b7 Element: div.eyebrow.admin-breadcrumb (\"Signals / Guest Behavior\")",
+      "actual": "\"Signals / Guest Behavior\" (0 clickable parent link(s) for 2 segments; nav wrapper: false)",
+      "expected": "Shared <nav aria-label=\"Breadcrumb\"> with clickable parent links/buttons and non-clickable current page"
+    },
+    {
+      "rule": "DS-001",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Users & Access",
+      "context": "Route: Users & Access \u00b7 Element: div.eyebrow.admin-breadcrumb (\"Controls / Users & Access\")",
+      "actual": "\"Controls / Users & Access\" (0 clickable parent link(s) for 2 segments; nav wrapper: false)",
+      "expected": "Shared <nav aria-label=\"Breadcrumb\"> with clickable parent links/buttons and non-clickable current page"
+    },
+    {
+      "rule": "DS-001",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Users & Access -> GS Gary Stringham gary@revrebel.io admin",
+      "context": "Route: Users & Access -> GS Gary Stringham gary@revrebel.io admin \u00b7 Element: div.eyebrow.admin-breadcrumb (\"Controls / Users & Access\")",
+      "actual": "\"Controls / Users & Access\" (0 clickable parent link(s) for 2 segments; nav wrapper: false)",
+      "expected": "Shared <nav aria-label=\"Breadcrumb\"> with clickable parent links/buttons and non-clickable current page"
+    },
+    {
+      "rule": "DS-015",
+      "status": "review",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Users & Access -> GS Gary Stringham gary@revrebel.io admin",
+      "context": "Route: Users & Access -> GS Gary Stringham gary@revrebel.io admin \u00b7 Container: div.footer-save (\"Last sign-in at: 2026-12-17 19:50:02Cancel\")",
+      "label": "Cancel | Save draft",
+      "actual": "Ad-hoc action container <div class=\"footer-save\">",
+      "expected": "Shared action-bar wrapper (.action-bar / [data-action-bar])"
+    },
+    {
+      "rule": "DS-001",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Engine Options",
+      "context": "Route: Engine Options \u00b7 Element: div.eyebrow.admin-breadcrumb (\"Controls / Engine Options\")",
+      "actual": "\"Controls / Engine Options\" (0 clickable parent link(s) for 2 segments; nav wrapper: false)",
+      "expected": "Shared <nav aria-label=\"Breadcrumb\"> with clickable parent links/buttons and non-clickable current page"
+    },
+    {
+      "rule": "DS-015",
+      "status": "review",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Engine Options",
+      "context": "Route: Engine Options \u00b7 Container: div.footer-actions (\"CancelSave draft\")",
+      "label": "Cancel | Save draft",
+      "actual": "Ad-hoc action container <div class=\"footer-actions\">",
+      "expected": "Shared action-bar wrapper (.action-bar / [data-action-bar])"
+    },
+    {
+      "rule": "DS-013",
+      "status": "review",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Data Sync",
+      "context": "Route: Data Sync",
+      "actual": "Layout not yet developed.",
+      "expected": "Developed route layout or intentional placeholder acknowledgment"
+    },
+    {
+      "rule": "DS-001",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Data Sync",
+      "context": "Route: Data Sync \u00b7 Element: div.eyebrow.admin-breadcrumb (\"Controls / Data Sync\")",
+      "actual": "\"Controls / Data Sync\" (0 clickable parent link(s) for 2 segments; nav wrapper: false)",
+      "expected": "Shared <nav aria-label=\"Breadcrumb\"> with clickable parent links/buttons and non-clickable current page"
+    },
+    {
+      "rule": "DS-001",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Tenants",
+      "context": "Route: Tenants \u00b7 Element: div.eyebrow.admin-breadcrumb (\"System Administration / Tenants\")",
+      "actual": "\"System Administration / Tenants\" (0 clickable parent link(s) for 2 segments; nav wrapper: false)",
+      "expected": "Shared <nav aria-label=\"Breadcrumb\"> with clickable parent links/buttons and non-clickable current page"
+    },
+    {
+      "rule": "DS-001",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Tenants -> Edit",
+      "context": "Route: Tenants -> Edit \u00b7 Element: div.eyebrow.admin-breadcrumb (\"System Administration / Tenants\")",
+      "actual": "\"System Administration / Tenants\" (0 clickable parent link(s) for 2 segments; nav wrapper: false)",
+      "expected": "Shared <nav aria-label=\"Breadcrumb\"> with clickable parent links/buttons and non-clickable current page"
+    },
+    {
+      "rule": "DS-003",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Tenants -> Edit",
+      "context": "Route: Tenants -> Edit \u00b7 Collision: label.admin-field (\"Slug\") -> label.admin-field (\"Name\")",
+      "actual": "0px vertical clearance between unrelated controls",
+      "expected": "Non-colliding control spacing (>= 4px; group spacing 24px)"
+    },
+    {
+      "rule": "DS-003",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Tenants -> Edit",
+      "context": "Route: Tenants -> Edit \u00b7 Collision: input -> label.admin-field (\"Name\")",
+      "actual": "0px vertical clearance between unrelated controls",
+      "expected": "Non-colliding control spacing (>= 4px; group spacing 24px)"
+    },
+    {
+      "rule": "DS-003",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Tenants -> Edit",
+      "context": "Route: Tenants -> Edit \u00b7 Stacked fields: label.admin-field (\"Slug\") -> label.admin-field (\"Name\")",
+      "actual": "0px vertical gap between stacked field blocks",
+      "expected": ">= 16px (canonical --ap-form-row-gap: 24px)"
+    },
+    {
+      "rule": "DS-015",
+      "status": "review",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Tenants -> Edit",
+      "context": "Route: Tenants -> Edit \u00b7 Container: div.footer-save (\"CancelSave draft\")",
+      "label": "Cancel | Save draft",
+      "actual": "Ad-hoc action container <div class=\"footer-save\">",
+      "expected": "Shared action-bar wrapper (.action-bar / [data-action-bar])"
+    },
+    {
+      "rule": "DS-001",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "System Users & Access",
+      "context": "Route: System Users & Access \u00b7 Element: div.eyebrow.admin-breadcrumb (\"System Administration / System Users & Acc\")",
+      "actual": "\"System Administration / System Users & Access\" (0 clickable parent link(s) for 2 segments; nav wrapper: false)",
+      "expected": "Shared <nav aria-label=\"Breadcrumb\"> with clickable parent links/buttons and non-clickable current page"
+    },
+    {
+      "rule": "DS-001",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Audit Logs",
+      "context": "Route: Audit Logs \u00b7 Element: div.eyebrow.admin-breadcrumb (\"System Administration / Audit Logs\")",
+      "actual": "\"System Administration / Audit Logs\" (0 clickable parent link(s) for 2 segments; nav wrapper: false)",
+      "expected": "Shared <nav aria-label=\"Breadcrumb\"> with clickable parent links/buttons and non-clickable current page"
+    },
+    {
+      "rule": "DS-001",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Audit Logs -> View",
+      "context": "Route: Audit Logs -> View \u00b7 Element: div.eyebrow.admin-breadcrumb (\"System Administration / Audit Logs\")",
+      "actual": "\"System Administration / Audit Logs\" (0 clickable parent link(s) for 2 segments; nav wrapper: false)",
+      "expected": "Shared <nav aria-label=\"Breadcrumb\"> with clickable parent links/buttons and non-clickable current page"
+    }
+  ],
+  "pageErrors": []
+}

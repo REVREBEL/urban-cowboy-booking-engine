@@ -1,7 +1,8 @@
 "use client";
 
 import * as React from "react";
-import { ChevronDown, AlertCircle } from "lucide-react";
+import { AlertCircle } from "lucide-react";
+import { NativeSelect } from "./native-select.tsx";
 import { cn } from "../../lib/utils.ts";
 import {
   resolveDisplayLabel,
@@ -133,7 +134,7 @@ export const HumanSelect = React.forwardRef<HTMLSelectElement, HumanSelectProps>
 
     return (
       <div className="relative w-full">
-        <select
+        <NativeSelect
           ref={ref}
           id={id}
           value={value}
@@ -143,7 +144,7 @@ export const HumanSelect = React.forwardRef<HTMLSelectElement, HumanSelectProps>
             error ? `${id}-error` : helperText ? `${id}-helper` : undefined
           }
           className={cn(
-            "flex h-9 w-full appearance-none items-center justify-between rounded-md border border-input bg-background px-3 py-1.5 pr-8 text-sm text-foreground shadow-2xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50",
+            "w-full",
             hasError && "border-destructive focus-visible:ring-destructive",
             className,
           )}
@@ -165,12 +166,7 @@ export const HumanSelect = React.forwardRef<HTMLSelectElement, HumanSelectProps>
               {opt.label}
             </option>
           ))}
-        </select>
-
-        <ChevronDown
-          className="pointer-events-none absolute right-2.5 top-2.5 h-4 w-4 text-muted-foreground"
-          aria-hidden="true"
-        />
+        </NativeSelect>
 
         {error ? (
           <p

@@ -26,7 +26,7 @@
     "typecheck": "tsc --noEmit && tsc -p worker/tsconfig.json --noEmit",
     "lint:controls": "node scripts/check-control-contract.mjs",
     "lint:controls:all": "node scripts/check-control-contract.mjs --all",
-    "dev:admin": "ADMIN_LOCAL_PREVIEW=1 pnpm --filter admin-app run dev",
+    "dev:admin": "concurrently -k -n worker,admin -c magenta,cyan \"pnpm run dev:worker\" \"API_BASE_URL=http://localhost:${UC_CF_DEV_PORT:-8787} ADMIN_LOCAL_PREVIEW=1 TENANT_ID=urban-cowboy pnpm --filter admin-app run dev --host 127.0.0.1 --port 3001 --strictPort\"",
     "build:admin": "pnpm --filter admin-app run build",
     "typecheck:admin": "pnpm --filter admin-app run typecheck",
     "deploy:admin": "node scripts/deploy.mjs admin",
@@ -141,11 +141,12 @@
     "jsdom": "^31.3.0",
     "playwright": "catalog:",
     "postcss": "^8.5.35",
+    "svgo": "3.3.5",
     "tailwindcss": "catalog:",
     "tailwindcss-animate": "^1.0.7",
     "typescript": "catalog:",
     "vite": "catalog:",
     "vitest": "^5.1.2"
   },
-  "packageManager": "pnpm@12.30.1"
+  "packageManager": "pnpm@12.29.0"
 }

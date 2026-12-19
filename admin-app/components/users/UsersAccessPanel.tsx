@@ -22,6 +22,9 @@ import {
 } from "../ui/dialog.tsx";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../ui/tabs.tsx";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../ui/card.tsx";
+import { NativeSelect } from "../ui/native-select.tsx";
+import { Input } from "../ui/input.tsx";
+
 
 interface DirectoryLocation {
   id: string;
@@ -72,7 +75,7 @@ interface PropertyScopeResponse {
 
 const ROLE_OPTIONS = ["viewer", "editor", "admin"] as const;
 const SELECT_CLASS =
-  "w-full rounded-md border border-input bg-background px-3 py-1.5 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-ring";
+  "w-full";
 
 function statusTone(status: DirectoryUser["status"]): string {
   switch (status) {
@@ -467,7 +470,7 @@ export function UsersAccessPanel({ canManage }: { canManage: boolean }) {
                             <label className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground" htmlFor={`role-${user.id}`}>
                               Role
                             </label>
-                            <select
+                            <NativeSelect
                               id={`role-${user.id}`}
                               className={SELECT_CLASS}
                               value={draftRole[user.id] ?? user.role}
@@ -479,11 +482,11 @@ export function UsersAccessPanel({ canManage }: { canManage: boolean }) {
                                   {role}
                                 </option>
                               ))}
-                            </select>
+                            </NativeSelect>
                           </div>
                           {(draftRole[user.id] ?? user.role) !== user.role && (
-                            <input
-                              className="h-8 w-44 rounded-md border border-input bg-background px-2 text-xs"
+                            <Input
+                              className="w-44"
                               placeholder="Reason (audited)"
                               value={changeReason}
                               onChange={(event) => setChangeReason(event.target.value)}
@@ -580,10 +583,10 @@ export function UsersAccessPanel({ canManage }: { canManage: boolean }) {
           <div className="space-y-3 py-2">
             <div>
               <label htmlFor="invite-email" className="text-xs font-medium text-foreground">Work email</label>
-              <input
+              <Input
                 id="invite-email"
                 type="email"
-                className="mt-1 h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+                className="mt-1 w-full"
                 value={inviteEmail}
                 onChange={(event) => setInviteEmail(event.target.value)}
                 placeholder="manager@urbancowboy.com"
@@ -591,9 +594,9 @@ export function UsersAccessPanel({ canManage }: { canManage: boolean }) {
             </div>
             <div>
               <label htmlFor="invite-name" className="text-xs font-medium text-foreground">Display name (optional)</label>
-              <input
+              <Input
                 id="invite-name"
-                className="mt-1 h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+                className="mt-1 w-full"
                 value={inviteName}
                 onChange={(event) => setInviteName(event.target.value)}
               />
@@ -601,9 +604,9 @@ export function UsersAccessPanel({ canManage }: { canManage: boolean }) {
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label htmlFor="invite-role" className="text-xs font-medium text-foreground">Role</label>
-                <select
+                <NativeSelect
                   id="invite-role"
-                  className="mt-1 h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+                  className="mt-1 w-full"
                   value={inviteRole}
                   onChange={(event) => setInviteRole(event.target.value as (typeof ROLE_OPTIONS)[number])}
                 >
@@ -613,12 +616,12 @@ export function UsersAccessPanel({ canManage }: { canManage: boolean }) {
                       {role === "admin" && !directory?.caller.canGrantAdmin ? " (portfolio admins only)" : ""}
                     </option>
                   ))}
-                </select>
+                </NativeSelect>
               </div>
               <div>
                 <span className="text-xs font-medium text-foreground">Reason (audited)</span>
-                <input
-                  className="mt-1 h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+                <Input
+                  className="mt-1 w-full"
                   value={inviteReason}
                   onChange={(event) => setInviteReason(event.target.value)}
                   placeholder="Onboarding new outlets manager"
@@ -710,9 +713,9 @@ export function UsersAccessPanel({ canManage }: { canManage: boolean }) {
             )}
             <div>
               <label htmlFor="loc-reason" className="text-xs font-medium text-foreground">Reason (audited)</label>
-              <input
+              <Input
                 id="loc-reason"
-                className="mt-1 h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+                className="mt-1 w-full"
                 value={changeReason}
                 onChange={(event) => setChangeReason(event.target.value)}
               />

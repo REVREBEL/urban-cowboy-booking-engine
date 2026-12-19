@@ -18,6 +18,9 @@ import { build } from "esbuild";
 import { proxyDashboardRequest } from "../admin-app/lib/api-proxy.ts";
 import { BOOKING_API_ORIGIN } from "../admin-app/lib/env.ts";
 import { verifyAccessJwt } from "../worker/access.ts";
+import { listAuthorizedProperties } from "../worker/property-access.ts";
+import { sessionFromClaims, sessionFromVerifiedScope, can } from "../admin-app/lib/auth.ts";
+import { getAdminSession, clearSessionCache } from "../admin-app/lib/session.ts";
 
 const TEAM = "cow144-auth-test.cloudflareaccess.com";
 const AUD = "cow144-auth-aud";
@@ -97,6 +100,7 @@ function createFixtureDb() {
     "0006_schema_field_coverage.sql",
     "0007_accommodation_domain.sql",
     "0008_source_metadata_reconciliation.sql",
+    "0029_system_administration.sql",
   ];
 
   for (const filename of migrationFiles) {
@@ -742,4 +746,70 @@ test("JWKS network failure, timeout and malformed response fail closed", async (
       assert.ok(called > 0);
     }
   } finally { globalThis.fetch = saved; }
+});
+
+test("signed managed administrator gains directory scope without env grants, and revocation fails closed", async () => {
+  const f = createFixtureDb();
+  const jwt = token("managed@example.com", "viewer", { sub: "managed-sub" });
+  const request = req("/api/admin/property-scope", jwt);
+  try {
+    const claims = await verifyAccessJwt(jwt, f.env);
+    assert.ok(claims);
+    const bootstrap = sessionFromClaims(claims, f.env);
+    assert.deepEqual(bootstrap.authorizedProperties, []);
+    f.db.prepare("INSERT INTO users (id,tenant_id,auth_provider,external_subject,email,role,status,is_global) VALUES (?1,?2,'cloudflare_access',?3,?4,'admin','active',0)")
+      .run("managed-admin", TENANT, "managed-sub", "managed@example.com");
+    const denied = await listAuthorizedProperties(request, f.env as any);
+    assert.equal(denied.status, 403);
+    f.db.prepare("UPDATE users SET is_global=1 WHERE id=?1").run("managed-admin");
+    const response = await listAuthorizedProperties(request, f.env as any);
+    assert.equal(response.status, 200);
+    const hydrated = sessionFromVerifiedScope(bootstrap, await response.json());
+    assert.equal(hydrated.authorizedProperties, "all");
+    assert.equal(can(hydrated, "settings"), true);
+    assert.deepEqual(hydrated.propertyOptions?.map(p => p.id).sort(), ["all", "catskills", "nashville"]);
+
+    // Exercise getAdminSession directly with mock request headers and proxy response
+    const savedFetch = globalThis.fetch;
+    const prevTeam = process.env.CF_ACCESS_TEAM_DOMAIN;
+    const prevAud = process.env.CF_ACCESS_AUD;
+    const prevTenant = process.env.TENANT_ID;
+    const prevApiBase = process.env.API_BASE_URL;
+    process.env.CF_ACCESS_TEAM_DOMAIN = TEAM;
+    process.env.CF_ACCESS_AUD = AUD;
+    process.env.TENANT_ID = TENANT;
+    process.env.API_BASE_URL = "https://book.urbancowboy.revrebel.io";
+    globalThis.fetch = async (input, init) => {
+      const url = String(input);
+      if (url.includes("/api/admin/property-scope")) {
+        return listAuthorizedProperties(req("/api/admin/property-scope", jwt), f.env as any);
+      }
+      return savedFetch(input, init);
+    };
+    try {
+      clearSessionCache();
+      const mockHeaders = new Headers({ "cf-access-jwt-assertion": jwt });
+      const productionSession = await getAdminSession(mockHeaders);
+      assert.ok(productionSession);
+      assert.equal(productionSession.authorizedProperties, "all");
+      assert.equal(can(productionSession, "settings"), true);
+      assert.deepEqual(productionSession.propertyOptions?.map(p => p.id).sort(), ["all", "catskills", "nashville"]);
+    } finally {
+      globalThis.fetch = savedFetch;
+      clearSessionCache();
+      if (prevTeam !== undefined) process.env.CF_ACCESS_TEAM_DOMAIN = prevTeam; else delete process.env.CF_ACCESS_TEAM_DOMAIN;
+      if (prevAud !== undefined) process.env.CF_ACCESS_AUD = prevAud; else delete process.env.CF_ACCESS_AUD;
+      if (prevTenant !== undefined) process.env.TENANT_ID = prevTenant; else delete process.env.TENANT_ID;
+      if (prevApiBase !== undefined) process.env.API_BASE_URL = prevApiBase; else delete process.env.API_BASE_URL;
+    }
+    f.db.prepare("UPDATE users SET is_global=0, role='viewer' WHERE id=?1").run("managed-admin");
+    f.db.prepare("INSERT INTO user_locations (tenant_id,user_id,location_id) VALUES (?1,?2,?3)").run(TENANT,"managed-admin","catskills");
+    const restricted = await listAuthorizedProperties(request, f.env as any);
+    const narrowed = sessionFromVerifiedScope(hydrated, await restricted.json());
+    assert.deepEqual(narrowed.authorizedProperties, ["catskills"]);
+    assert.equal(can(narrowed, "edit"), false);
+    assert.deepEqual(narrowed.propertyOptions?.map(p => p.id), ["catskills"]);
+    f.db.prepare("UPDATE users SET status='suspended' WHERE id=?1").run("managed-admin");
+    assert.equal((await listAuthorizedProperties(request, f.env as any)).status, 403);
+  } finally { f.db.close(); }
 });

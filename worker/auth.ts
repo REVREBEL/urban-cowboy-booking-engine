@@ -46,6 +46,8 @@ export interface Principal {
   directoryRole?: "viewer" | "editor" | "admin" | null;
   canManageUsers?: boolean;
   canGrantAdmin?: boolean;
+  systemRole?: "system_admin" | "system_support" | null;
+  systemPermissions?: string[];
 }
 
 function allowlist(value: string | undefined): string[] {
@@ -535,6 +537,34 @@ export async function applyDirectory(principal: Principal, db: DirectoryDb): Pro
     canGrantAdmin: effective.role === "admin" && effective.is_global === 1,
   };
 }
+async function applySystemAccess(principal: Principal, db: DirectoryDb): Promise<Principal | Response> {
+  try {
+    // Explicitly seeded pending identities bind only to a verified Access JWT.
+    // This function is never called by the synthetic local preview path.
+    if (principal.sub && principal.email) {
+      const email = principal.email.toLowerCase();
+      await db.batch([db.prepare(`UPDATE system_users SET external_subject=?1,updated_at=datetime('now')
+        WHERE status='active' AND lower(email)=?2 AND external_subject='pending-access:' || ?2
+        AND NOT EXISTS(SELECT 1 FROM system_users WHERE external_subject=?1)`).bind(principal.sub,email)]);
+    }
+    const row = await db.prepare(`SELECT su.id,su.role_id,sr.code AS role_code
+      FROM system_users su JOIN system_roles sr ON sr.id=su.role_id
+      WHERE su.status='active' AND su.external_subject=?1 AND lower(su.email)=lower(?2)
+      LIMIT 1`).bind(principal.sub,principal.email).first<{id:string;role_id:string;role_code:string}>();
+    if (!row || (row.role_code !== "system_admin" && row.role_code !== "system_support")) return principal;
+    if (row.role_code === "system_admin") return { ...principal, systemRole:"system_admin", systemPermissions:["*"] };
+    const access = await db.prepare(`SELECT a.id,a.access_mode FROM system_user_tenant_access a
+      WHERE a.system_user_id=?1 AND a.tenant_id=?2`).bind(row.id,principal.tenantId).first<{id:string;access_mode:string}>();
+    if (!access) return principal;
+    const permissions = await db.prepare(`SELECT p.code FROM system_user_tenant_permissions ap
+      JOIN system_permissions p ON p.id=ap.permission_id WHERE ap.access_id=?1 AND p.active=1`).bind(access.id).all<{code:string}>();
+    return { ...principal, systemRole:"system_support", systemPermissions:(permissions.results??[]).map(p=>p.code) };
+  } catch (error) {
+    console.warn("[system-access] lookup failed; denying system access",error);
+    return deny(503,"system_access_unavailable");
+  }
+}
+
 async function verifiedPrincipal(
   request: Request,
   env: AuthEnv,
@@ -560,6 +590,16 @@ async function verifiedPrincipal(
     const hydrated = await applyDirectory(principal, db);
     if (hydrated instanceof Response) return hydrated;
     principal = hydrated;
+    const systemAccess = await applySystemAccess(principal, db);
+    if (systemAccess instanceof Response) return systemAccess;
+    principal = systemAccess;
+    if (principal.systemRole === "system_admin") {
+      principal = { ...principal, roles:["viewer","admin"], authorizedProperties:"all", canManageUsers:true, canGrantAdmin:true };
+    } else if (principal.systemRole === "system_support") {
+      // Support access is tenant-assignment scoped. Delegated write permissions
+      // are evaluated separately; they never silently become tenant-admin.
+      principal = { ...principal, authorizedProperties:"all", roles:["viewer"] };
+    }
   }
   if (!principal.roles.includes(role)) return deny(403, "forbidden");
   return principal;
@@ -589,7 +629,7 @@ export async function authorizeScopedRequest(
   if (!principal.tenantId) return deny(503, "tenant_scope_not_configured");
   const requested = new URL(request.url).searchParams.get("tenant");
   if (requested && requested !== principal.tenantId) return deny(403, "forbidden");
-  if (principal.authorizedProperties !== "all" && !principal.authorizedProperties?.length) return deny(403, "forbidden");
+  if (principal.authorizedProperties !== "all" && !principal.authorizedProperties?.length && !principal.systemRole) return deny(403, "forbidden");
   return principal;
 }
 
@@ -731,4 +771,11 @@ export async function authorizePortfolioFilteredRequest(
   if (location && !env.DB) return deny(503, "D1 not configured");
   const denied = await verifyLocationAuthorized(principal, location, env.DB);
   return denied ?? principal;
+}
+
+/** Platform administration is independent of tenant-admin roles. */
+export async function requireSystemAdmin(request: Request, env: AuthEnv): Promise<Principal | Response> {
+  const result = await verifiedPrincipal(request,env,"viewer");
+  if (result instanceof Response) return result;
+  return result.systemRole === "system_admin" ? result : deny(403,"system_admin_required");
 }

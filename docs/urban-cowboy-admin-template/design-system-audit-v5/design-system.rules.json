@@ -1,0 +1,114 @@
+{
+  "rules": [
+    {
+      "id": "DS-001",
+      "description": "Legacy breadcrumb markup",
+      "pattern": "class=\"eyebrow\"",
+      "expected": "Shared breadcrumb class and navigation semantics"
+    },
+    {
+      "id": "DS-002",
+      "description": "Local page header",
+      "pattern": "<h1[^>]*>",
+      "expected": "Review shared page-head wrapper"
+    },
+    {
+      "id": "DS-003",
+      "description": "Hardcoded form gap",
+      "pattern": "(?:\\.admin-fields|\\.admin-field|\\.user-field-row)[^{}\\n]*\\{[^{}]*?\\bgap\\s*:\\s*\\d+px",
+      "expected": "var(--ap-form-row-gap) or appropriate label/column token"
+    },
+    {
+      "id": "DS-004",
+      "description": "Hardcoded control height",
+      "pattern": "(?:input|select|textarea)[^{}\\n]*\\{[^{}]*?(?<![\\w-])(?:min-height|height)\\s*:\\s*\\d+px",
+      "expected": "var(--ap-control-height); review special controls"
+    },
+    {
+      "id": "DS-005",
+      "description": "Unclassified native action button",
+      "pattern": "<button(?![^>]*(?:class=|data-component=))[^>]*>",
+      "expected": "Shared button variant or documented exception"
+    },
+    {
+      "id": "DS-006",
+      "description": "Literal component radius",
+      "pattern": "(?:\\.admin-card|\\.admin-field|\\.button)[^{}\\n]*\\{[^{}]*?border-radius\\s*:\\s*\\d+px",
+      "expected": "Component radius token"
+    },
+    {
+      "id": "DS-007",
+      "description": "Hardcoded form padding",
+      "pattern": "(?:\\.admin-field|\\.admin-card)[^{}\\n]*\\{[^{}]*?\\bpadding\\s*:\\s*\\d+px",
+      "expected": "Component padding token"
+    },
+    {
+      "id": "DS-008",
+      "description": "Literal component border",
+      "pattern": "(?:\\.admin-card|\\.admin-field|\\.button)[^{}\\n]*\\{[^{}]*?border(?:-width)?\\s*:\\s*\\d+px",
+      "expected": "Component border-width token"
+    },
+    {
+      "id": "DS-009",
+      "description": "Legacy radius token reference",
+      "pattern": "var\\(--(?:admin-field-radius|admin-card-radius|field-radius|button-radius)\\b",
+      "expected": "Canonical --ap-component-radius token"
+    },
+    {
+      "id": "DS-010",
+      "description": "Inline styling",
+      "pattern": "style=\"[^\"\n]*(?:padding|border-radius|height|gap)\\s*:[^\"\n]+\"",
+      "expected": "Shared layout or component token; review exceptions"
+    },
+    {
+      "id": "DS-011",
+      "description": "List action candidate",
+      "pattern": "<button[^>]*>\\s*(?:Edit|View)\\s*</button>",
+      "expected": "Secondary button and list hover context"
+    },
+    {
+      "id": "DS-012",
+      "description": "Component identity candidate",
+      "pattern": "data-component=\"[^\"]+\"",
+      "expected": "Verify identity against Component Registry"
+    },
+    {
+      "id": "DS-013",
+      "description": "Placeholder route fallback",
+      "pattern": "Layout not yet developed\\.",
+      "expected": "Review route coverage; fallback alone does not prove a broken route"
+    },
+    {
+      "id": "DS-014",
+      "description": "Guide border candidate",
+      "pattern": "border(?:-style)?\\s*:[^;{}\\n]*dotted",
+      "expected": "Guide-only border; verify production intent"
+    }
+  ],
+  "remediation": {
+    "radiusAliases": {
+      "--admin-field-radius": "--ap-input-radius",
+      "--field-radius": "--ap-input-radius",
+      "--button-radius": "--ap-button-radius",
+      "--admin-card-radius": "--ap-card-radius"
+    },
+    "gaps": {
+      "field": {
+        "gap": {
+          "8": "--ap-form-label-gap"
+        },
+        "row-gap": {
+          "8": "--ap-form-label-gap"
+        }
+      },
+      "fields": {
+        "row-gap": {
+          "24": "--ap-form-row-gap"
+        },
+        "column-gap": {
+          "24": "--ap-form-column-gap"
+        }
+      }
+    }
+  }
+}

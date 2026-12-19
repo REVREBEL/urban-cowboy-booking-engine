@@ -22,6 +22,9 @@ import {
 } from "lucide-react";
 import { normalizeUppercaseHex, isValidHex } from "../../lib/color-hex.ts";
 import { cssFontFamilyWithFallback, normalizeCssFontFamilyStack, primaryCssFontFamily } from "../../../src/shared/font-css.ts";
+import { NativeSelect } from "../ui/native-select.tsx";
+import { Input } from "../ui/input.tsx";
+
 
 export interface ThemeLookups {
   borderStyles: Array<{ code: string; label: string; description: string }>;
@@ -323,6 +326,7 @@ export function ThemesAndTypographyPanel({ api }: ThemesPanelProps) {
     const file = e.target.files?.[0];
     if (!file) return;
     setFontUploadFile(file);
+    setUploadedFilePath(null);
     setIsUploadingFont(true);
     setError(null);
 
@@ -360,6 +364,10 @@ export function ThemesAndTypographyPanel({ api }: ThemesPanelProps) {
   // Create new font
   const handleCreateFont = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isUploadingFont || !uploadedFilePath) {
+      setError("Upload a font file successfully before registering it.");
+      return;
+    }
     if (!newFontName.trim() || !newFontCode.trim() || !newFontCssFamily.trim()) {
       setError("Font name, code, and CSS family are required.");
       return;
@@ -370,7 +378,7 @@ export function ThemesAndTypographyPanel({ api }: ThemesPanelProps) {
         code: newFontCode.trim().toLowerCase(),
         name: newFontName.trim(),
         css_family: newFontCssFamily.trim(),
-        file_path: uploadedFilePath || undefined,
+        file_path: uploadedFilePath,
         fallback_font_code: newFontFallback,
       });
       showSuccess(`Font "${newFontName}" registered.`);
@@ -563,8 +571,8 @@ export function ThemesAndTypographyPanel({ api }: ThemesPanelProps) {
                   {/* Theme Selector & New Theme Action */}
                   <div className="flex items-center gap-2">
                     <div className="w-48">
-                      <select
-                        className="w-full rounded-md border border-input bg-background px-3 py-1.5 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+                      <NativeSelect
+                        className="w-full"
                         value={selectedThemeCode}
                         onChange={(e) => handleSelectTheme(e.target.value)}
                         disabled={themes.length === 0}
@@ -578,7 +586,7 @@ export function ThemesAndTypographyPanel({ api }: ThemesPanelProps) {
                             </option>
                           ))
                         )}
-                      </select>
+                      </NativeSelect>
                     </div>
                     <Button
                       variant="outline"
@@ -601,30 +609,30 @@ export function ThemesAndTypographyPanel({ api }: ThemesPanelProps) {
                     <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2">
                       <div>
                         <label className="text-xs font-medium text-foreground">Theme Name</label>
-                        <input
+                        <Input
                           type="text"
                           required
                           placeholder="e.g. Desert Modern"
-                          className="mt-1 w-full rounded-md border border-input bg-background px-3 py-1.5 text-xs text-foreground"
+                          className="mt-1 w-full"
                           value={newThemeName}
                           onChange={(e) => setNewThemeName(e.target.value)}
                         />
                       </div>
                       <div>
                         <label className="text-xs font-medium text-foreground">Theme Code</label>
-                        <input
+                        <Input
                           type="text"
                           required
                           placeholder="e.g. desert_modern"
-                          className="mt-1 w-full rounded-md border border-input bg-background px-3 py-1.5 text-xs text-foreground"
+                          className="mt-1 w-full"
                           value={newThemeCode}
                           onChange={(e) => setNewThemeCode(e.target.value)}
                         />
                       </div>
                       <div>
                         <label className="text-xs font-medium text-foreground">Button Style</label>
-                        <select
-                          className="mt-1 w-full rounded-md border border-input bg-background px-3 py-1.5 text-xs text-foreground"
+                        <NativeSelect
+                          className="mt-1 w-full"
                           value={newThemeButtonStyle}
                           onChange={(e) => setNewThemeButtonStyle(e.target.value)}
                         >
@@ -633,12 +641,12 @@ export function ThemesAndTypographyPanel({ api }: ThemesPanelProps) {
                               {bs.label || (bs as any).name || bs.code}
                             </option>
                           ))}
-                        </select>
+                        </NativeSelect>
                       </div>
                       <div>
                         <label className="text-xs font-medium text-foreground">Border Style</label>
-                        <select
-                          className="mt-1 w-full rounded-md border border-input bg-background px-3 py-1.5 text-xs text-foreground"
+                        <NativeSelect
+                          className="mt-1 w-full"
                           value={newThemeBorderStyle}
                           onChange={(e) => setNewThemeBorderStyle(e.target.value)}
                         >
@@ -647,12 +655,12 @@ export function ThemesAndTypographyPanel({ api }: ThemesPanelProps) {
                               {bs.label || (bs as any).name || bs.code}
                             </option>
                           ))}
-                        </select>
+                        </NativeSelect>
                       </div>
                       <div>
                         <label className="text-xs font-medium text-foreground">Button Color</label>
-                        <select
-                          className="mt-1 w-full rounded-md border border-input bg-background px-3 py-1.5 text-xs text-foreground"
+                        <NativeSelect
+                          className="mt-1 w-full"
                           value={newThemeButtonColor}
                           onChange={(e) => setNewThemeButtonColor(e.target.value)}
                         >
@@ -662,12 +670,12 @@ export function ThemesAndTypographyPanel({ api }: ThemesPanelProps) {
                               {c.name} ({c.hex_value})
                             </option>
                           ))}
-                        </select>
+                        </NativeSelect>
                       </div>
                       <div>
                         <label className="text-xs font-medium text-foreground">Text Color</label>
-                        <select
-                          className="mt-1 w-full rounded-md border border-input bg-background px-3 py-1.5 text-xs text-foreground"
+                        <NativeSelect
+                          className="mt-1 w-full"
                           value={newThemeTextColor}
                           onChange={(e) => setNewThemeTextColor(e.target.value)}
                         >
@@ -677,12 +685,12 @@ export function ThemesAndTypographyPanel({ api }: ThemesPanelProps) {
                               {c.name} ({c.hex_value})
                             </option>
                           ))}
-                        </select>
+                        </NativeSelect>
                       </div>
                       <div>
                         <label className="text-xs font-medium text-foreground">Accent Color</label>
-                        <select
-                          className="mt-1 w-full rounded-md border border-input bg-background px-3 py-1.5 text-xs text-foreground"
+                        <NativeSelect
+                          className="mt-1 w-full"
                           value={newThemeAccentColor}
                           onChange={(e) => setNewThemeAccentColor(e.target.value)}
                         >
@@ -692,12 +700,12 @@ export function ThemesAndTypographyPanel({ api }: ThemesPanelProps) {
                               {c.name} ({c.hex_value})
                             </option>
                           ))}
-                        </select>
+                        </NativeSelect>
                       </div>
                       <div>
                         <label className="text-xs font-medium text-foreground">Card Fill Color (Optional)</label>
-                        <select
-                          className="mt-1 w-full rounded-md border border-input bg-background px-3 py-1.5 text-xs text-foreground"
+                        <NativeSelect
+                          className="mt-1 w-full"
                           value={newThemeCardFillColor || ""}
                           onChange={(e) => setNewThemeCardFillColor(e.target.value || null)}
                         >
@@ -707,12 +715,12 @@ export function ThemesAndTypographyPanel({ api }: ThemesPanelProps) {
                               {c.name} ({c.hex_value})
                             </option>
                           ))}
-                        </select>
+                        </NativeSelect>
                       </div>
                       <div className="sm:col-span-2">
                         <label className="text-xs font-medium text-foreground">Font Pair</label>
-                        <select
-                          className="mt-1 w-full rounded-md border border-input bg-background px-3 py-1.5 text-xs text-foreground"
+                        <NativeSelect
+                          className="mt-1 w-full"
                           value={newThemeFontPair}
                           onChange={(e) => setNewThemeFontPair(e.target.value)}
                         >
@@ -722,7 +730,7 @@ export function ThemesAndTypographyPanel({ api }: ThemesPanelProps) {
                               {p.name} ({p.primary_font_code} / {p.secondary_font_code})
                             </option>
                           ))}
-                        </select>
+                        </NativeSelect>
                       </div>
                     </div>
                     <div className="mt-4 flex justify-end gap-2">
@@ -740,9 +748,9 @@ export function ThemesAndTypographyPanel({ api }: ThemesPanelProps) {
                 <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <div>
                     <label className="text-xs font-medium text-foreground">Theme Name</label>
-                    <input
+                    <Input
                       type="text"
-                      className="mt-1 w-full rounded-md border border-input bg-background px-3 py-1.5 text-xs text-foreground"
+                      className="mt-1 w-full"
                       value={activeThemeForm.name || ""}
                       onChange={(e) =>
                         setActiveThemeForm({ ...activeThemeForm, name: e.target.value })
@@ -751,10 +759,10 @@ export function ThemesAndTypographyPanel({ api }: ThemesPanelProps) {
                   </div>
                   <div>
                     <label className="text-xs font-medium text-foreground">Theme Code</label>
-                    <input
+                    <Input
                       type="text"
                       disabled
-                      className="mt-1 w-full rounded-md border border-input bg-muted px-3 py-1.5 text-xs text-muted-foreground"
+                      className="mt-1 w-full bg-muted text-muted-foreground"
                       value={activeThemeForm.code || ""}
                     />
                   </div>
@@ -762,8 +770,8 @@ export function ThemesAndTypographyPanel({ api }: ThemesPanelProps) {
                   {/* Button Style */}
                   <div>
                     <label className="text-xs font-medium text-foreground">Button Style</label>
-                    <select
-                      className="mt-1 w-full rounded-md border border-input bg-background px-3 py-1.5 text-xs text-foreground"
+                    <NativeSelect
+                      className="mt-1 w-full"
                       value={activeThemeForm.button_style_code || "filled"}
                       onChange={(e) =>
                         setActiveThemeForm({
@@ -777,14 +785,14 @@ export function ThemesAndTypographyPanel({ api }: ThemesPanelProps) {
                           {bs.label || (bs as any).name || bs.code} ({bs.code})
                         </option>
                       ))}
-                    </select>
+                    </NativeSelect>
                   </div>
 
                   {/* Border Style */}
                   <div>
                     <label className="text-xs font-medium text-foreground">Border Style</label>
-                    <select
-                      className="mt-1 w-full rounded-md border border-input bg-background px-3 py-1.5 text-xs text-foreground"
+                    <NativeSelect
+                      className="mt-1 w-full"
                       value={activeThemeForm.border_style_code || "single"}
                       onChange={(e) =>
                         setActiveThemeForm({
@@ -798,14 +806,14 @@ export function ThemesAndTypographyPanel({ api }: ThemesPanelProps) {
                           {bs.label || (bs as any).name || bs.code} ({bs.code})
                         </option>
                       ))}
-                    </select>
+                    </NativeSelect>
                   </div>
 
                   {/* Button Color */}
                   <div>
                     <label className="text-xs font-medium text-foreground">Button Color</label>
-                    <select
-                      className="mt-1 w-full rounded-md border border-input bg-background px-3 py-1.5 text-xs text-foreground"
+                    <NativeSelect
+                      className="mt-1 w-full"
                       value={activeThemeForm.button_color_code || ""}
                       onChange={(e) =>
                         setActiveThemeForm({
@@ -819,14 +827,14 @@ export function ThemesAndTypographyPanel({ api }: ThemesPanelProps) {
                           {c.name} ({c.hex_value})
                         </option>
                       ))}
-                    </select>
+                    </NativeSelect>
                   </div>
 
                   {/* Text Color */}
                   <div>
                     <label className="text-xs font-medium text-foreground">Text Color</label>
-                    <select
-                      className="mt-1 w-full rounded-md border border-input bg-background px-3 py-1.5 text-xs text-foreground"
+                    <NativeSelect
+                      className="mt-1 w-full"
                       value={activeThemeForm.text_color_code || ""}
                       onChange={(e) =>
                         setActiveThemeForm({
@@ -840,14 +848,14 @@ export function ThemesAndTypographyPanel({ api }: ThemesPanelProps) {
                           {c.name} ({c.hex_value})
                         </option>
                       ))}
-                    </select>
+                    </NativeSelect>
                   </div>
 
                   {/* Accent Color */}
                   <div>
                     <label className="text-xs font-medium text-foreground">Accent Color</label>
-                    <select
-                      className="mt-1 w-full rounded-md border border-input bg-background px-3 py-1.5 text-xs text-foreground"
+                    <NativeSelect
+                      className="mt-1 w-full"
                       value={activeThemeForm.accent_color_code || ""}
                       onChange={(e) =>
                         setActiveThemeForm({
@@ -861,7 +869,7 @@ export function ThemesAndTypographyPanel({ api }: ThemesPanelProps) {
                           {c.name} ({c.hex_value})
                         </option>
                       ))}
-                    </select>
+                    </NativeSelect>
                   </div>
 
                   {/* Card Fill Color (Approved Schema: NULLABLE, never defaulted to button color) */}
@@ -869,8 +877,8 @@ export function ThemesAndTypographyPanel({ api }: ThemesPanelProps) {
                     <label className="text-xs font-medium text-foreground">
                       Card Fill Color (Optional)
                     </label>
-                    <select
-                      className="mt-1 w-full rounded-md border border-input bg-background px-3 py-1.5 text-xs text-foreground"
+                    <NativeSelect
+                      className="mt-1 w-full"
                       value={activeThemeForm.card_fill_color_code || ""}
                       onChange={(e) =>
                         setActiveThemeForm({
@@ -885,14 +893,14 @@ export function ThemesAndTypographyPanel({ api }: ThemesPanelProps) {
                           {c.name} ({c.hex_value})
                         </option>
                       ))}
-                    </select>
+                    </NativeSelect>
                   </div>
 
                   {/* Font Pair Selection */}
                   <div className="sm:col-span-2">
                     <label className="text-xs font-medium text-foreground">Font Pair</label>
-                    <select
-                      className="mt-1 w-full rounded-md border border-input bg-background px-3 py-1.5 text-xs text-foreground"
+                    <NativeSelect
+                      className="mt-1 w-full"
                       value={activeThemeForm.font_pair_code || ""}
                       onChange={(e) =>
                         setActiveThemeForm({
@@ -906,7 +914,7 @@ export function ThemesAndTypographyPanel({ api }: ThemesPanelProps) {
                           {p.name} ({p.primary_font_code} / {p.secondary_font_code})
                         </option>
                       ))}
-                    </select>
+                    </NativeSelect>
                   </div>
                 </div>
 
@@ -1059,22 +1067,22 @@ export function ThemesAndTypographyPanel({ api }: ThemesPanelProps) {
                 <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-3">
                   <div>
                     <label className="text-xs font-medium text-foreground">Color Name</label>
-                    <input
+                    <Input
                       type="text"
                       required
                       placeholder="e.g. Saddle Tan"
-                      className="mt-1 w-full rounded-md border border-input bg-background px-3 py-1.5 text-xs text-foreground"
+                      className="mt-1 w-full"
                       value={newColorName}
                       onChange={(e) => setNewColorName(e.target.value)}
                     />
                   </div>
                   <div>
                     <label className="text-xs font-medium text-foreground">Color Code</label>
-                    <input
+                    <Input
                       type="text"
                       required
                       placeholder="e.g. saddle-tan"
-                      className="mt-1 w-full rounded-md border border-input bg-background px-3 py-1.5 text-xs text-foreground"
+                      className="mt-1 w-full"
                       value={newColorCode}
                       onChange={(e) => setNewColorCode(e.target.value)}
                     />
@@ -1160,30 +1168,30 @@ export function ThemesAndTypographyPanel({ api }: ThemesPanelProps) {
                 <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-4">
                   <div>
                     <label className="text-xs font-medium text-foreground">Pair Name</label>
-                    <input
+                    <Input
                       type="text"
                       required
                       placeholder="e.g. Modern Ranch"
-                      className="mt-1 w-full rounded-md border border-input bg-background px-3 py-1.5 text-xs text-foreground"
+                      className="mt-1 w-full"
                       value={newPairName}
                       onChange={(e) => setNewPairName(e.target.value)}
                     />
                   </div>
                   <div>
                     <label className="text-xs font-medium text-foreground">Pair Code</label>
-                    <input
+                    <Input
                       type="text"
                       required
                       placeholder="e.g. modern-ranch"
-                      className="mt-1 w-full rounded-md border border-input bg-background px-3 py-1.5 text-xs text-foreground"
+                      className="mt-1 w-full"
                       value={newPairCode}
                       onChange={(e) => setNewPairCode(e.target.value)}
                     />
                   </div>
                   <div>
                     <label className="text-xs font-medium text-foreground">Primary (Headline) Font</label>
-                    <select
-                      className="mt-1 w-full rounded-md border border-input bg-background px-3 py-1.5 text-xs text-foreground"
+                    <NativeSelect
+                      className="mt-1 w-full"
                       value={newPairPrimary}
                       onChange={(e) => setNewPairPrimary(e.target.value)}
                       required
@@ -1194,12 +1202,12 @@ export function ThemesAndTypographyPanel({ api }: ThemesPanelProps) {
                           {f.name} ({f.css_family})
                         </option>
                       ))}
-                    </select>
+                    </NativeSelect>
                   </div>
                   <div>
                     <label className="text-xs font-medium text-foreground">Secondary (Body) Font</label>
-                    <select
-                      className="mt-1 w-full rounded-md border border-input bg-background px-3 py-1.5 text-xs text-foreground"
+                    <NativeSelect
+                      className="mt-1 w-full"
                       value={newPairSecondary}
                       onChange={(e) => setNewPairSecondary(e.target.value)}
                       required
@@ -1210,7 +1218,7 @@ export function ThemesAndTypographyPanel({ api }: ThemesPanelProps) {
                           {f.name} ({f.css_family})
                         </option>
                       ))}
-                    </select>
+                    </NativeSelect>
                   </div>
                 </div>
                 <div className="mt-4 flex justify-end gap-2">
@@ -1274,7 +1282,7 @@ export function ThemesAndTypographyPanel({ api }: ThemesPanelProps) {
                 variant="outline"
                 size="sm"
                 disabled={!canMutate}
-                onClick={() => setIsAddingFont(!isAddingFont)}
+                onClick={() => { if (isUploadingFont) return; setUploadedFilePath(null); setFontUploadFile(null); setIsAddingFont(!isAddingFont); }}
               >
                 <Plus className="mr-1.5 h-3.5 w-3.5" />
                 {isAddingFont ? "Cancel" : "Register Font"}
@@ -1290,33 +1298,33 @@ export function ThemesAndTypographyPanel({ api }: ThemesPanelProps) {
                 <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3">
                   <div>
                     <label className="text-xs font-medium text-foreground">Font Display Name</label>
-                    <input
+                    <Input
                       type="text"
                       required
                       placeholder="e.g. Playfair Display"
-                      className="mt-1 w-full rounded-md border border-input bg-background px-3 py-1.5 text-xs text-foreground"
+                      className="mt-1 w-full"
                       value={newFontName}
                       onChange={(e) => setNewFontName(e.target.value)}
                     />
                   </div>
                   <div>
                     <label className="text-xs font-medium text-foreground">Font Code</label>
-                    <input
+                    <Input
                       type="text"
                       required
                       placeholder="e.g. playfair-display"
-                      className="mt-1 w-full rounded-md border border-input bg-background px-3 py-1.5 text-xs text-foreground"
+                      className="mt-1 w-full"
                       value={newFontCode}
                       onChange={(e) => setNewFontCode(e.target.value)}
                     />
                   </div>
                   <div>
                     <label className="text-xs font-medium text-foreground">CSS Font Family</label>
-                    <input
+                    <Input
                       type="text"
                       required
                       placeholder="e.g. Playfair Display"
-                      className="mt-1 w-full rounded-md border border-input bg-background px-3 py-1.5 text-xs text-foreground"
+                      className="mt-1 w-full"
                       value={newFontCssFamily}
                       onChange={(e) => setNewFontCssFamily(e.target.value)}
                     />
@@ -1327,8 +1335,8 @@ export function ThemesAndTypographyPanel({ api }: ThemesPanelProps) {
                     <label className="text-xs font-medium text-foreground">
                       Independent Fallback Font
                     </label>
-                    <select
-                      className="mt-1 w-full rounded-md border border-input bg-background px-3 py-1.5 text-xs text-foreground"
+                    <NativeSelect
+                      className="mt-1 w-full"
                       value={newFontFallback}
                       onChange={(e) => setNewFontFallback(e.target.value)}
                     >
@@ -1337,7 +1345,7 @@ export function ThemesAndTypographyPanel({ api }: ThemesPanelProps) {
                           {ws.label || (ws as any).name || ws.code} ({ws.family || (ws as any).css_family || (ws as any).name})
                         </option>
                       ))}
-                    </select>
+                    </NativeSelect>
                   </div>
 
                   {/* Upload Font File (tenant-scoped storage key) */}
@@ -1369,10 +1377,10 @@ export function ThemesAndTypographyPanel({ api }: ThemesPanelProps) {
                 </div>
 
                 <div className="mt-4 flex justify-end gap-2">
-                  <Button type="button" variant="ghost" size="sm" onClick={() => setIsAddingFont(false)}>
+                  <Button type="button" variant="ghost" size="sm" disabled={isUploadingFont} onClick={() => { setUploadedFilePath(null); setFontUploadFile(null); setIsAddingFont(false); }}>
                     Cancel
                   </Button>
-                  <Button type="submit" size="sm" disabled={!canMutate}>
+                  <Button type="submit" size="sm" disabled={!canMutate || isUploadingFont || !uploadedFilePath}>
                     Register Font
                   </Button>
                 </div>
@@ -1393,6 +1401,7 @@ export function ThemesAndTypographyPanel({ api }: ThemesPanelProps) {
                     <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
                       <span>CSS Family: <strong className="text-foreground">{f.css_family}</strong></span>
                       <span>Fallback: <strong className="text-foreground">{f.fallback_font_name || f.fallback_font_code}</strong></span>
+                      {!f.file_path && !f.source_uri && <><span className="text-destructive">Font file missing</span><Button type="button" size="sm" variant="outline" disabled={!canMutate || isUploadingFont} onClick={() => { setNewFontName(f.name); setNewFontCode(f.code); setNewFontCssFamily(f.css_family); setNewFontFallback(f.fallback_font_code || "sans_serif"); setUploadedFilePath(null); setFontUploadFile(null); setIsAddingFont(true); }}>Attach font file</Button></>}
                       {f.file_path && (
                         <span className="font-mono text-[11px] text-primary">
                           Path: {f.file_path}

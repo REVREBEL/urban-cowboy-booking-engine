@@ -12,9 +12,12 @@ import {
   CardHeader,
   CardTitle,
 } from "../ui/card.tsx";
+import { Input } from "../ui/input.tsx";
+import { NativeSelect } from "../ui/native-select.tsx";
+
 
 const INPUT_CLASS =
-  "w-full rounded-md border border-input bg-background px-3 py-2 text-xs text-foreground shadow-xs outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  "w-full";
 
 export function BookingRecoveryAdminPanel({
   api: externalApi,
@@ -179,7 +182,7 @@ export function BookingRecoveryAdminPanel({
             >
               <label className="grid gap-1 text-xs">
                 <span className="font-medium">Template Key</span>
-                <input
+                <Input
                   aria-label="Campaign Template Key"
                   className={INPUT_CLASS}
                   value={templateKey}
@@ -189,7 +192,7 @@ export function BookingRecoveryAdminPanel({
               </label>
               <label className="grid gap-1 text-xs">
                 <span className="font-medium">Consent Purpose</span>
-                <select
+                <NativeSelect
                   aria-label="Campaign Purpose"
                   className={INPUT_CLASS}
                   value={purpose}
@@ -205,11 +208,11 @@ export function BookingRecoveryAdminPanel({
                   <option value="booking_recovery">booking_recovery</option>
                   <option value="saved_match_email">saved_match_email</option>
                   <option value="marketing">marketing</option>
-                </select>
+                </NativeSelect>
               </label>
               <label className="grid gap-1 text-xs">
                 <span className="font-medium">Campaign Status</span>
-                <select
+                <NativeSelect
                   aria-label="Campaign Status"
                   className={INPUT_CLASS}
                   value={campaignStatus}
@@ -223,7 +226,7 @@ export function BookingRecoveryAdminPanel({
                   <option value="active">Active</option>
                   <option value="paused">Paused</option>
                   <option value="archived">Archived</option>
-                </select>
+                </NativeSelect>
               </label>
               <div className="sm:col-span-3 flex items-center gap-3">
                 <Button type="submit" size="sm">
@@ -360,7 +363,7 @@ export function BookingRecoveryAdminPanel({
           >
             <label className="grid gap-1 text-xs">
               <span className="font-medium">Contact ID</span>
-              <input
+              <Input
                 aria-label="Delivery Contact ID"
                 className={INPUT_CLASS}
                 value={deliveryContactId}
@@ -370,7 +373,7 @@ export function BookingRecoveryAdminPanel({
             </label>
             <label className="grid gap-1 text-xs">
               <span className="font-medium">Campaign ID</span>
-              <input
+              <Input
                 aria-label="Delivery Campaign ID"
                 className={INPUT_CLASS}
                 value={deliveryCampaignId}
@@ -380,7 +383,7 @@ export function BookingRecoveryAdminPanel({
             </label>
             <label className="grid gap-1 text-xs">
               <span className="font-medium">Cart ID (optional)</span>
-              <input
+              <Input
                 aria-label="Delivery Cart ID"
                 className={INPUT_CLASS}
                 value={deliveryCartId}
@@ -389,7 +392,7 @@ export function BookingRecoveryAdminPanel({
             </label>
             <label className="grid gap-1 text-xs">
               <span className="font-medium">Idempotency Key</span>
-              <input
+              <Input
                 aria-label="Delivery Idempotency Key"
                 className={INPUT_CLASS}
                 value={idempotencyKey}
