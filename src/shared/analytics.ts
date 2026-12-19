@@ -11,10 +11,14 @@
  */
 import { z } from "zod";
 
-/** Events are only read inside this window; older rows are considered expired. */
+/** Events and daily reports are read inside this window; older rows are considered expired. */
 export const ANALYTICS_RETENTION_DAYS = 90;
 /** Upper bound on a single report request so a chart cannot scan unbounded D1. */
 export const MAX_ANALYTICS_RANGE_DAYS = 92;
+/** Maximum raw daily rows returned in the backwards-compatible `items` array. */
+export const MAX_ANALYTICS_ITEMS = 5_000;
+/** Safety upper bound on distinct SQL-grouped (day, metric, currency) buckets per report. */
+export const MAX_ANALYTICS_AGGREGATE_GROUPS = 10_000;
 /** Milliseconds per day (UTC). */
 export const MS_PER_DAY = 86_400_000;
 /** Currency used when the caller does not choose one. */
@@ -39,7 +43,7 @@ export interface AnalyticsMetricDefinition {
   readonly label: string;
   readonly unit: AnalyticsMetricUnit;
   readonly description: string;
-  /** True when the fact is stored in money and must be filtered by currency. */
+  /** True when the metric represents money and must be filtered/formatted in a currency. */
   readonly currencyBearing: boolean;
   /** Derived metrics state their numerator/denominator explicitly. */
   readonly numerator?: AnalyticsMetricId;
@@ -84,7 +88,8 @@ export const ANALYTICS_METRICS: readonly AnalyticsMetricDefinition[] = Object.fr
     id: "room_nights",
     label: "Room nights",
     unit: "count",
-    description: "Sold room nights per day, used as the ADR denominator. Currency-free.",
+    description:
+      "Sold room nights per day. Stored per booking currency for the ADR denominator; summed across currencies for overall room-night counts.",
     currencyBearing: false,
   },
   {
@@ -213,6 +218,10 @@ export interface AnalyticsSummaryResponse {
   readonly seriesMetric: AnalyticsMetricId;
   readonly funnel: readonly AnalyticsFunnelStep[];
   readonly generatedAt: string;
+  /** Count of historical monetary fact rows with unknown ('') currency excluded from ISO totals. */
+  readonly unknownCurrencyRows: number;
+  /** True when `items` hit `MAX_ANALYTICS_ITEMS` while SQL KPI/series aggregates remain complete. */
+  readonly itemsTruncated: boolean;
   /** Backwards-compatible raw rows for the read-only resource table. */
   readonly items: readonly AnalyticsDailyRow[];
 }

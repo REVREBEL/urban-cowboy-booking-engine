@@ -2,19 +2,17 @@ import type { Env } from "./mews/_lib.ts";
 import {
   analyticsQuerySchema,
   ANALYTICS_RETENTION_DAYS,
-  MAX_ANALYTICS_RANGE_DAYS,
+  MAX_ANALYTICS_ITEMS,
+  MAX_ANALYTICS_AGGREGATE_GROUPS,
   DEFAULT_ANALYTICS_CURRENCY,
-  ANALYTICS_METRIC_IDS,
   ANALYTICS_METRICS,
   ANALYTICS_FUNNEL_EVENTS,
   ANALYTICS_FUNNEL_EVENT_TYPES,
   ANALYTICS_METRIC_BY_ID,
-  type AnalyticsMetricId,
   type AnalyticsMetricDefinition,
   type AnalyticsFunnelEventType,
   type AnalyticsDailyRow,
   type AnalyticsSummaryResponse,
-  type AnalyticsFilters,
   type AnalyticsMetricValue,
   type AnalyticsSeriesPoint,
   type AnalyticsFunnelStep,
@@ -23,51 +21,123 @@ import {
 } from "../src/shared/analytics.ts";
 import { authorizePortfolioFilteredRequest, requestedProperty } from "./auth.ts";
 
-type Ctx = { request: Request; env: Env };
-
-/** Build an exclusive upper bound for created_at comparisons (space-separated format). */
-function toExclusiveUpperBound(isoDay: string): string {
-  // isoDay is "YYYY-MM-DD"; return next day start in space-separated format
-  const d = new Date(`${isoDay}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + 1);
-  return d.toISOString().replace("T", " ").replace("Z", "");
+export interface AnalyticsSummaryOptions {
+  /** Overrides `MAX_ANALYTICS_ITEMS` in tests to exercise raw-row pagination independently of SQL totals. */
+  maxItems?: number;
+  /** Overrides `MAX_ANALYTICS_AGGREGATE_GROUPS` in tests to exercise incomplete-report rejection. */
+  maxAggregateGroups?: number;
+  /** Optional UTC clock override (`YYYY-MM-DD`) for deterministic retention/default-window tests. */
+  now?: Date;
 }
 
-/** Build daily derived metrics from daily aggregates. */
-function computeDailyDerived(
-  dailyAgg: Record<string, Record<string, number>>,
-  dailyAggByCurr: Record<string, Record<string, Record<string, number>>>,
+type Ctx = { request: Request; env: Env; options?: AnalyticsSummaryOptions };
+
+interface MetricBucket {
+  /** Dimensionless count sums across the bucket (`lookups`, `bookings`, overall `room_nights`, etc.). */
+  counts: Record<string, number>;
+  /** Tracks which count metrics had at least one reported row in the bucket. */
+  hasCount: Record<string, boolean>;
+  /** Currency-scoped sums (`currency` -> `metric` -> sum), preserving currency on `revenue` and `room_nights`. */
+  byCurrency: Record<string, Record<string, number>>;
+  /** Tracks which currency-scoped metrics had at least one reported row (`currency` -> `metric` -> true). */
+  hasByCurrency: Record<string, Record<string, boolean>>;
+  /** Count of monetary rows (`revenue` / `adr`) stored with legacy unknown currency `''`. */
+  unknownCurrencyMoneyRows: number;
+}
+
+function emptyBucket(): MetricBucket {
+  return {
+    counts: {},
+    hasCount: {},
+    byCurrency: {},
+    hasByCurrency: {},
+    unknownCurrencyMoneyRows: 0,
+  };
+}
+
+function formatUtcDay(d: Date): string {
+  return d.toISOString().slice(0, 10);
+}
+
+/**
+ * Exclusive next-day calendar prefix (`YYYY-MM-DD`).
+ *
+ * In SQLite BINARY collation, every timestamp on `isoDay` — whether SQLite default
+ * `YYYY-MM-DD HH:MM:SS`, fractional `YYYY-MM-DD HH:MM:SS.SSS`, or ISO 8601
+ * `YYYY-MM-DDTHH:MM:SS(.sss)Z` — sorts `>= isoDay` and `< nextIsoDay(isoDay)`, while
+ * exact next-day midnight in BOTH formats (`nextDay 00:00:00` and `nextDayT00:00:00Z`)
+ * has prefix `nextDay` with length > 10 and therefore sorts `>= nextDay` (excluded).
+ */
+function nextIsoDay(isoDay: string): string {
+  const d = new Date(`${isoDay}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + 1);
+  return formatUtcDay(d);
+}
+
+/**
+ * Shared metric evaluator used at BOTH period-headline and daily-trend granularity.
+ * Derived ratios (`conversion_rate`, `adr`) are always evaluated BEFORE dimension
+ * branching so `conversion_rate` (`currencyBearing: false`) is never shadowed by raw
+ * count lookup, and `adr` always divides selected-currency revenue by selected-currency
+ * room nights.
+ */
+function evaluateBucketMetric(
+  def: AnalyticsMetricDefinition,
+  bucket: MetricBucket,
   currency: string,
-): Record<string, Record<string, number | null>> {
-  // Returns: day -> { metric: value }
-  const result: Record<string, Record<string, number | null>> = {};
-  for (const day of Object.keys(dailyAgg)) {
-    const dayFree = dailyAggByCurr[day][""] || {};
-    const dayCurr = dailyAggByCurr[day][currency] || {};
-    result[day] = {};
-    for (const metric of ANALYTICS_METRIC_IDS) {
-      const def = ANALYTICS_METRIC_BY_ID[metric];
-      if (!def.currencyBearing) {
-        result[day][metric] = dailyAgg[day][metric] ?? null;
-      } else if (metric === "adr") {
-        const rev = dayCurr["revenue"] ?? 0;
-        const rn = dayFree["room_nights"] ?? 0;
-        result[day][metric] = rn > 0 ? rev / rn : null;
-      } else if (metric === "conversion_rate") {
-        const bk = dayFree["bookings"] ?? 0;
-        const lk = dayFree["lookups"] ?? 0;
-        result[day][metric] = lk > 0 ? bk / lk : null;
-      } else {
-        result[day][metric] = dayCurr[metric] ?? null;
-      }
+  granularity: "headline" | "daily",
+): { value: number | null; reason?: string } {
+  // 1. Derived ratios FIRST (before any currencyBearing branch).
+  if (def.id === "conversion_rate") {
+    const bookings = bucket.counts["bookings"] ?? 0;
+    const lookups = bucket.counts["lookups"] ?? 0;
+    if (lookups <= 0) {
+      return { value: null, reason: "no_lookups" };
     }
+    return { value: bookings / lookups };
   }
-  return result;
+
+  if (def.id === "adr") {
+    const currTotals = bucket.byCurrency[currency] ?? {};
+    const currPresent = bucket.hasByCurrency[currency] ?? {};
+    const hasRevenue = Boolean(currPresent["revenue"]);
+    const revenue = currTotals["revenue"] ?? 0;
+    const roomNights = currTotals["room_nights"] ?? 0;
+
+    if (!hasRevenue || roomNights <= 0) {
+      if (!hasRevenue && roomNights <= 0 && bucket.unknownCurrencyMoneyRows > 0) {
+        return { value: null, reason: "unknown_legacy_currency" };
+      }
+      if (roomNights <= 0) {
+        return { value: null, reason: "no_room_nights_in_currency" };
+      }
+      return { value: null, reason: "no_revenue_in_currency" };
+    }
+    return { value: revenue / roomNights };
+  }
+
+  // 2. Non-derived currency-free count metrics (`lookups`, `room_views`, `checkout_starts`, `bookings`, `room_nights`).
+  if (!def.currencyBearing) {
+    if (granularity === "daily") {
+      return { value: bucket.hasCount[def.id] ? (bucket.counts[def.id] ?? 0) : null };
+    }
+    return { value: bucket.counts[def.id] ?? 0 };
+  }
+
+  // 3. Non-derived currency-bearing money metrics (`revenue`).
+  const currTotals = bucket.byCurrency[currency] ?? {};
+  const currPresent = bucket.hasByCurrency[currency] ?? {};
+  if (granularity === "daily") {
+    return { value: currPresent[def.id] ? (currTotals[def.id] ?? 0) : null };
+  }
+  if (!currPresent[def.id] && bucket.unknownCurrencyMoneyRows > 0) {
+    return { value: null, reason: "unknown_legacy_currency" };
+  }
+  return { value: currTotals[def.id] ?? 0 };
 }
 
 export async function analyticsSummary(ctx: Ctx): Promise<Response> {
   // 1. Authorize with portfolio filtered request (portfolio principal; optional verified location via requestedProperty).
-  // Return its Response on denial.
   const principal = await authorizePortfolioFilteredRequest(ctx.request, ctx.env, "viewer");
   if (principal instanceof Response) return principal;
 
@@ -82,24 +152,21 @@ export async function analyticsSummary(ctx: Ctx): Promise<Response> {
   }
 
   // 3. Parse query parameters from URL with defaults, then validate with schema.
-  // Default from/to = last 30 days ending today (UTC, YYYY-MM-DD).
   const url = new URL(ctx.request.url);
 
-  const today = new Date();
+  const today = ctx.options?.now ? new Date(ctx.options.now) : new Date();
   today.setUTCHours(0, 0, 0, 0);
   const toDate = new Date(today);
   const fromDate = new Date(today);
   fromDate.setUTCDate(today.getUTCDate() - 29); // 30 days inclusive
-  const formatDate = (d: Date) => d.toISOString().split("T")[0];
-  const defaultFrom = formatDate(fromDate);
-  const defaultTo = formatDate(toDate);
+  const defaultFrom = formatUtcDay(fromDate);
+  const defaultTo = formatUtcDay(toDate);
 
   const rawFrom = url.searchParams.get("from") ?? defaultFrom;
   const rawTo = url.searchParams.get("to") ?? defaultTo;
   const rawCurrency = url.searchParams.get("currency") ?? DEFAULT_ANALYTICS_CURRENCY;
-  const rawMetric = url.searchParams.get("metric") ?? undefined; // let Zod apply default
+  const rawMetric = url.searchParams.get("metric") ?? undefined;
 
-  // Validate with schema; 400 invalid_query on failure.
   const parsed = analyticsQuerySchema.safeParse({
     from: rawFrom,
     to: rawTo,
@@ -116,86 +183,116 @@ export async function analyticsSummary(ctx: Ctx): Promise<Response> {
 
   const { from, to, currency, metric } = parsed.data;
 
-  // 4. Get optional verified location via requestedProperty (already validated by authorization).
+  // 4. Optional verified location via requestedProperty.
   const locationResult = requestedProperty(ctx.request);
   if (locationResult instanceof Response) return locationResult;
-  const locationId = locationResult; // string | null
+  const locationId = locationResult;
 
-  // 5. Compute effective from for ANALYTICS_RETENTION_DAYS cutoff.
+  // 5. Enforce ANALYTICS_RETENTION_DAYS cutoff consistently across daily facts and funnel events.
   const cutoffDate = new Date(today);
   cutoffDate.setUTCDate(today.getUTCDate() - ANALYTICS_RETENTION_DAYS);
-  const cutoffString = formatDate(cutoffDate);
-  const eventsCutoff = from > cutoffString ? from : cutoffString; // applies to both analytics_daily and analytics_events queries
+  const cutoffString = formatUtcDay(cutoffDate);
+  const effectiveFrom = from > cutoffString ? from : cutoffString;
 
-  // 6. Query analytics_daily: tenant_id = bound tenant, day BETWEEN eventsCutoff/to,
-  // optional location_id, location ownership enforced, group by tenant_id,location_id,day,metric,currency,
-  // ORDER BY day ASC LIMIT 100000. Never SUM across currencies. Bind all values.
+  const maxItems = ctx.options?.maxItems ?? MAX_ANALYTICS_ITEMS;
+  const maxAggregateGroups = ctx.options?.maxAggregateGroups ?? MAX_ANALYTICS_AGGREGATE_GROUPS;
+
+  // 6. Shared tenant + retention + location-ownership predicate for analytics_daily.
   const dailyConditions: string[] = [
     "tenant_id = ?1",
     "day BETWEEN ?2 AND ?3",
+    "(location_id IS NULL OR EXISTS (SELECT 1 FROM locations l WHERE l.id = analytics_daily.location_id AND l.tenant_id = analytics_daily.tenant_id))",
   ];
-  const dailyBinds: unknown[] = [principal.tenantId, eventsCutoff, to];
-
-  // Restore baseline location-ownership predicate: location_id must belong to same tenant.
-  // This excludes cross-tenant or orphaned location references even in portfolio scope.
-  dailyConditions.push("(location_id IS NULL OR EXISTS (SELECT 1 FROM locations l WHERE l.id = analytics_daily.location_id AND l.tenant_id = analytics_daily.tenant_id))");
+  const dailyBaseBinds: unknown[] = [principal.tenantId, effectiveFrom, to];
 
   if (locationId !== null) {
     dailyConditions.push("location_id = ?4");
-    dailyBinds.push(locationId);
+    dailyBaseBinds.push(locationId);
   }
 
-  const dailyQuery = `
-    SELECT tenant_id, location_id, day, metric, currency, SUM(value) as value
+  // 6a. Aggregate in SQL across all properties in scope so large portfolios never
+  // suffer silent KPI/trend truncation when raw property rows exceed `maxItems`.
+  // Also fetch `maxAggregateGroups + 1` and fail closed with an explicit error if exceeded.
+  const aggLimitPos = dailyBaseBinds.length + 1;
+  const dailyAggregateQuery = `
+    SELECT
+      day,
+      metric,
+      currency,
+      SUM(value) AS value,
+      COUNT(*) AS row_count
+    FROM analytics_daily
+    WHERE ${dailyConditions.join(" AND ")}
+    GROUP BY day, metric, currency
+    ORDER BY day ASC
+    LIMIT ?${aggLimitPos}
+  `;
+  const dailyAggResult = await db
+    .prepare(dailyAggregateQuery)
+    .bind(...dailyBaseBinds, maxAggregateGroups + 1)
+    .all();
+  const aggRows = dailyAggResult.results ?? [];
+  if (aggRows.length > maxAggregateGroups) {
+    return new Response(
+      JSON.stringify({
+        error: "incomplete_report",
+        reason: "aggregate_group_limit_exceeded",
+      }),
+      {
+        status: 422,
+        headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
+      },
+    );
+  }
+
+  // 6b. Fetch bounded raw rows for the backwards-compatible `items` table (`maxItems + 1` detects truncation).
+  const itemsLimitPos = dailyBaseBinds.length + 1;
+  const dailyItemsQuery = `
+    SELECT tenant_id, location_id, day, metric, currency, SUM(value) AS value
     FROM analytics_daily
     WHERE ${dailyConditions.join(" AND ")}
     GROUP BY tenant_id, location_id, day, metric, currency
-    ORDER BY day ASC LIMIT 100000
+    ORDER BY day ASC, location_id ASC, metric ASC, currency ASC
+    LIMIT ?${itemsLimitPos}
   `;
+  const dailyItemsResult = await db
+    .prepare(dailyItemsQuery)
+    .bind(...dailyBaseBinds, maxItems + 1)
+    .all();
+  const rawDailyItems = dailyItemsResult.results ?? [];
+  const itemsTruncated = rawDailyItems.length > maxItems;
+  const items: AnalyticsDailyRow[] = rawDailyItems.slice(0, maxItems).map((row: any) => ({
+    tenant_id: String(row.tenant_id),
+    location_id: row.location_id === null || row.location_id === undefined ? null : String(row.location_id),
+    day: String(row.day),
+    metric: String(row.metric),
+    currency: String(row.currency ?? ""),
+    value: Number(row.value),
+  }));
 
-  const dailyResult = await db.prepare(dailyQuery).bind(...dailyBinds).all();
-
-  // 7. Process daily rows into AnalyticsDailyRow[] for the response items.
-  const items: AnalyticsDailyRow[] = (dailyResult.results ?? []).map(
-    (row: any) => ({
-      tenant_id: row.tenant_id,
-      location_id: row.location_id,
-      day: row.day,
-      metric: row.metric,
-      currency: row.currency,
-      value: row.value,
-    })
-  );
-
-  // 8. Query analytics_events for funnel:
-  // tenant_id, created_at within [eventsCutoff 00:00:00, toExclusiveUpperBound(to)) (exclusive upper bound),
-  // optional location_id, location ownership enforced, event_type IN ANALYTICS_FUNNEL_EVENT_TYPES,
-  // GROUP BY event_type, COUNT(DISTINCT session_id).
-  // Also enforce ANALYTICS_RETENTION_DAYS cutoff (eventsCutoff).
-  // Never select/return payload_json or session_id.
-  // Return every allowed funnel step with 0 when absent.
+  // 7. Query analytics_events for pseudonymous funnel:
+  // Half-open day interval [effectiveFrom, nextIsoDay(to)) matches both SQLite
+  // `YYYY-MM-DD HH:MM:SS` and ISO `YYYY-MM-DDTHH:MM:SS(.sss)Z` timestamps while
+  // excluding exact next-day midnight in both formats.
   const eventConditions: string[] = [
     "tenant_id = ?1",
     "created_at >= ?2",
     "created_at < ?3",
+    "(location_id IS NULL OR EXISTS (SELECT 1 FROM locations l WHERE l.id = analytics_events.location_id AND l.tenant_id = analytics_events.tenant_id))",
   ];
   const eventBinds: unknown[] = [
     principal.tenantId,
-    `${eventsCutoff} 00:00:00`,
-    toExclusiveUpperBound(to),
+    effectiveFrom,
+    nextIsoDay(to),
   ];
-
-  // Restore baseline location-ownership predicate for events.
-  eventConditions.push("(location_id IS NULL OR EXISTS (SELECT 1 FROM locations l WHERE l.id = analytics_events.location_id AND l.tenant_id = analytics_events.tenant_id))");
 
   if (locationId !== null) {
     eventConditions.push("location_id = ?4");
     eventBinds.push(locationId);
   }
 
-  // Event type IN clause with placeholders for each whitelisted event type.
   const eventTypePlaceholders = ANALYTICS_FUNNEL_EVENT_TYPES.map(
-    (_, i) => `?${eventBinds.length + 1 + i}`
+    (_, i) => `?${eventBinds.length + 1 + i}`,
   ).join(",");
   eventConditions.push(`event_type IN (${eventTypePlaceholders})`);
   for (const et of ANALYTICS_FUNNEL_EVENT_TYPES) {
@@ -203,173 +300,127 @@ export async function analyticsSummary(ctx: Ctx): Promise<Response> {
   }
 
   const eventQuery = `
-    SELECT event_type, COUNT(DISTINCT session_id) as sessions
+    SELECT event_type, COUNT(DISTINCT session_id) AS sessions
     FROM analytics_events
     WHERE ${eventConditions.join(" AND ")}
     GROUP BY event_type
   `;
-
   const eventResult = await db.prepare(eventQuery).bind(...eventBinds).all();
 
-  // Build a map of event_type -> sessions from query results.
   const eventMap: Record<string, number> = {};
   for (const row of eventResult.results ?? []) {
-    eventMap[row.event_type as AnalyticsFunnelEventType] = Number(row.sessions);
+    eventMap[String((row as any).event_type)] = Number((row as any).sessions);
   }
 
-  // Build funnel steps — include every allowed step with 0 when absent.
   const funnel: AnalyticsFunnelStep[] = ANALYTICS_FUNNEL_EVENT_TYPES.map(
     (eventType: AnalyticsFunnelEventType) => {
-      const stepDef = ANALYTICS_FUNNEL_EVENTS.find(
-        (s) => s.eventType === eventType
-      );
-      const label: string = stepDef ? stepDef.label : eventType.replace(/_/g, " ");
+      const stepDef = ANALYTICS_FUNNEL_EVENTS.find((s) => s.eventType === eventType);
       return {
         eventType,
-        label,
+        label: stepDef ? stepDef.label : eventType.replace(/_/g, " "),
         sessions: eventMap[eventType] ?? 0,
       };
-    }
+    },
   );
 
-  // 9. Aggregate daily values by metric for series and metrics computation.
-  // Separate aggregation for currency-free and currency-bearing metrics.
-  const dailyAggregates: Record<string, Record<string, number>> = {};
-  const dailyAggregatesByCurrency: Record<string, Record<string, Record<string, number>>> = {};
-  // Structure: dailyAggregatesByCurrency[day][currency][metric] = sum
+  // 8. Populate period and per-day buckets from SQL-aggregated rows.
+  // Also prevent double-counting overall `room_nights` if a day has both legacy `''`
+  // summary rows and currency-attributed rows,Wait: check per-day currency attribution first.
+  const periodBucket = emptyBucket();
+  const dayBuckets: Record<string, MetricBucket> = {};
 
-  for (const row of items) {
-    const day = row.day;
-    const curr = row.currency;
-
-    // Currency-free aggregate (currency === '')
-    if (!dailyAggregates[day]) {
-      dailyAggregates[day] = {};
+  // Detect days that carry currency-attributed room_nights vs legacy '' room_nights.
+  const dayHasAttributedRoomNights = new Set<string>();
+  const dayHasCurrencyFreeRoomNights = new Set<string>();
+  for (const raw of aggRows as any[]) {
+    if (String(raw.metric) === "room_nights") {
+      if (String(raw.currency ?? "") !== "") {
+        dayHasAttributedRoomNights.add(String(raw.day));
+      } else {
+        dayHasCurrencyFreeRoomNights.add(String(raw.day));
+      }
     }
-    if (!dailyAggregates[day][row.metric]) {
-      dailyAggregates[day][row.metric] = 0;
-    }
-    dailyAggregates[day][row.metric] += row.value;
-
-    // Currency-specific aggregate
-    if (!dailyAggregatesByCurrency[day]) {
-      dailyAggregatesByCurrency[day] = {};
-    }
-    if (!dailyAggregatesByCurrency[day][curr]) {
-      dailyAggregatesByCurrency[day][curr] = {};
-    }
-    if (!dailyAggregatesByCurrency[day][curr][row.metric]) {
-      dailyAggregatesByCurrency[day][curr][row.metric] = 0;
-    }
-    dailyAggregatesByCurrency[day][curr][row.metric] += row.value;
   }
 
-  // Pre-compute daily derived metrics for trend series and headline KPIs.
-  const dailyDerived = computeDailyDerived(dailyAggregates, dailyAggregatesByCurrency, currency);
+  for (const raw of aggRows as any[]) {
+    const day = String(raw.day);
+    const metricId = String(raw.metric);
+    const curr = String(raw.currency ?? "");
+    const val = Number(raw.value);
+    const rowCount = Number(raw.row_count ?? 1);
+    const def = (ANALYTICS_METRIC_BY_ID as Record<string, AnalyticsMetricDefinition | undefined>)[metricId];
 
-  // 10. Compute ANALYTICS_METRICS from summed values.
-  // - counts from currency-free rows (currency '')
-  // - revenue from currency-bearing rows matching selected currency
-  // - derived adr = revenue/room_nights (revenue in selected currency, room_nights from currency-free bucket)
-  // - conversion_rate = bookings/lookups (currency-free)
-  // - Null + reason when denominator is 0
-  // - Ratios from summed numerators/denominators, not averages
-  const metricValues: AnalyticsMetricValue[] = ANALYTICS_METRICS.map(
-    (def) => {
-      if (!def.currencyBearing) {
-        // Currency-free metric: sum across all days in range where currency = ''
-        let sum = 0;
-        for (const day of Object.keys(dailyAggregates)) {
-          sum += dailyAggregates[day][def.id] ?? 0;
-        }
-        return {
-          id: def.id,
-          label: def.label,
-          unit: def.unit,
-          value: sum,
-        };
-      }
-
-      // Currency-bearing metrics
-      if (def.id === "adr") {
-        // adr = revenue / room_nights (revenue in selected currency, room_nights from currency-free bucket)
-        let revenueSum = 0;
-        let roomNightsSum = 0;
-        for (const day of Object.keys(dailyAggregatesByCurrency)) {
-          const dayC = dailyAggregatesByCurrency[day][currency] || {};
-          const dayFree = dailyAggregatesByCurrency[day][""] || {};
-          revenueSum += dayC["revenue"] ?? 0;
-          roomNightsSum += dayFree["room_nights"] ?? 0;
-        }
-        const value = roomNightsSum > 0 ? revenueSum / roomNightsSum : null;
-        const reason = roomNightsSum === 0 ? "no_room_nights_in_currency" : undefined;
-        return {
-          id: def.id,
-          label: def.label,
-          unit: def.unit,
-          value,
-          reason,
-        };
-      }
-
-      if (def.id === "conversion_rate") {
-        // conversion_rate = bookings / lookups from summed values (both currency-free)
-        let bookingsSum = 0;
-        let lookupsSum = 0;
-        for (const day of Object.keys(dailyAggregates)) {
-          bookingsSum += dailyAggregates[day]["bookings"] ?? 0;
-          lookupsSum += dailyAggregates[day]["lookups"] ?? 0;
-        }
-        const value = lookupsSum > 0 ? bookingsSum / lookupsSum : null;
-        const reason = lookupsSum === 0 ? "no_lookups" : undefined;
-        return {
-          id: def.id,
-          label: def.label,
-          unit: def.unit,
-          value,
-          reason,
-        };
-      }
-
-      // For other currency-bearing metrics (revenue): sum of value where metric matches and currency selected
-      let sum = 0;
-      for (const day of Object.keys(dailyAggregatesByCurrency)) {
-        sum += dailyAggregatesByCurrency[day][currency]?.[def.id] ?? 0;
-      }
-      return {
-        id: def.id,
-        label: def.label,
-        unit: def.unit,
-        value: sum,
-      };
+    if (!dayBuckets[day]) {
+      dayBuckets[day] = emptyBucket();
     }
-  );
+    const dBucket = dayBuckets[day];
 
-  // 11. Build series for the selected metric over every day in [eventsCutoff,to] with null for missing days.
-  // Use dailyDerived for derived metrics (ADR, conversion_rate).
+    // Track historical monetary rows stored with empty/unknown currency ''.
+    if (def?.currencyBearing && curr === "") {
+      periodBucket.unknownCurrencyMoneyRows += rowCount;
+      dBucket.unknownCurrencyMoneyRows += rowCount;
+    }
+
+    // Record currency-scoped values (used for `revenue` and currency-matched `room_nights` in ADR).
+    if (!periodBucket.byCurrency[curr]) periodBucket.byCurrency[curr] = {};
+    if (!periodBucket.hasByCurrency[curr]) periodBucket.hasByCurrency[curr] = {};
+    periodBucket.byCurrency[curr][metricId] = (periodBucket.byCurrency[curr][metricId] ?? 0) + val;
+    periodBucket.hasByCurrency[curr][metricId] = true;
+
+    if (!dBucket.byCurrency[curr]) dBucket.byCurrency[curr] = {};
+    if (!dBucket.hasByCurrency[curr]) dBucket.hasByCurrency[curr] = {};
+    dBucket.byCurrency[curr][metricId] = (dBucket.byCurrency[curr][metricId] ?? 0) + val;
+    dBucket.hasByCurrency[curr][metricId] = true;
+
+    // Record dimensionless count totals (`lookups`, `room_views`, `checkout_starts`, `bookings`, `room_nights`).
+    if (def && !def.currencyBearing && !def.numerator) {
+      // For `room_nights`, currency-attributed rows (e.g. USD + EUR) sum to overall room nights;
+      // if both '' and attributed rows exist on the same day, prefer '' to avoid double-counting.
+      const skipDuplicateAttributedRoomNights =
+        metricId === "room_nights" &&
+        curr !== "" &&
+        dayHasCurrencyFreeRoomNights.has(day) &&
+        dayHasAttributedRoomNights.has(day);
+      // Other currency-free counts use '' (or attributed rows if no '' row exists).
+      if (!skipDuplicateAttributedRoomNights && (metricId === "room_nights" || curr === "")) {
+        periodBucket.counts[metricId] = (periodBucket.counts[metricId] ?? 0) + val;
+        periodBucket.hasCount[metricId] = true;
+        dBucket.counts[metricId] = (dBucket.counts[metricId] ?? 0) + val;
+        dBucket.hasCount[metricId] = true;
+      }
+    }
+  }
+
+  // 9. Compute headline metrics from summed period bucket.
+  const metricValues: AnalyticsMetricValue[] = ANALYTICS_METRICS.map((def) => {
+    const evaluated = evaluateBucketMetric(def, periodBucket, currency, "headline");
+    return {
+      id: def.id,
+      label: def.label,
+      unit: def.unit,
+      value: evaluated.value,
+      ...(evaluated.reason ? { reason: evaluated.reason } : {}),
+    };
+  });
+
+  // 10. Build daily trend series over [effectiveFrom, to] using the exact same evaluator.
   const series: AnalyticsSeriesPoint[] = [];
-  const totalDays = analyticsDaysBetween(eventsCutoff, to);
-  for (let i = 0; i < totalDays; i++) {
-    const day = new Date(Date.parse(`${eventsCutoff}T00:00:00Z`) + i * MS_PER_DAY);
-    const dayStr = day.toISOString().split("T")[0];
-
-    let value: number | null = null;
-    const metricDef = ANALYTICS_METRIC_BY_ID[metric];
-
-    if (!metricDef.currencyBearing) {
-      value = dailyAggregates[dayStr]?.[metric] ?? null;
-    } else {
-      value = dailyDerived[dayStr]?.[metric] ?? null;
+  if (effectiveFrom <= to) {
+    const selectedDef = ANALYTICS_METRIC_BY_ID[metric];
+    const totalDays = analyticsDaysBetween(effectiveFrom, to);
+    const startMs = Date.parse(`${effectiveFrom}T00:00:00Z`);
+    for (let i = 0; i < totalDays; i++) {
+      const dayStr = formatUtcDay(new Date(startMs + i * MS_PER_DAY));
+      const dBucket = dayBuckets[dayStr];
+      const value = dBucket
+        ? evaluateBucketMetric(selectedDef, dBucket, currency, "daily").value
+        : null;
+      series.push({ day: dayStr, value });
     }
-
-    series.push({
-      day: dayStr,
-      value,
-    });
   }
 
-  // 12. Return AnalyticsSummaryResponse shape.
-  return new Response(JSON.stringify({
+  // 11. Return AnalyticsSummaryResponse.
+  const responseBody: AnalyticsSummaryResponse = {
     filters: {
       from,
       to,
@@ -382,8 +433,12 @@ export async function analyticsSummary(ctx: Ctx): Promise<Response> {
     seriesMetric: metric,
     funnel,
     generatedAt: new Date().toISOString(),
+    unknownCurrencyRows: periodBucket.unknownCurrencyMoneyRows,
+    itemsTruncated,
     items,
-  }), {
+  };
+
+  return new Response(JSON.stringify(responseBody), {
     status: 200,
     headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
   });

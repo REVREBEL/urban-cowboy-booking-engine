@@ -14,9 +14,14 @@ export function useDashboardResource<T>(load: () => Promise<T>, filterKey?: stri
   const [error, setError] = useState<string | null>(null);
   // Stale responses are ignored: only the newest request may update state.
   const requestId = useRef(0);
+  const prevFilterKey = useRef(filterKey);
 
   const reload = useCallback(() => {
     const id = ++requestId.current;
+    if (filterKey !== undefined && prevFilterKey.current !== filterKey) {
+      prevFilterKey.current = filterKey;
+      setData(null);
+    }
     setLoading(true);
     setError(null);
     load()
@@ -24,26 +29,22 @@ export function useDashboardResource<T>(load: () => Promise<T>, filterKey?: stri
         if (id === requestId.current) setData(result);
       })
       .catch((cause: unknown) => {
-        if (id === requestId.current) setError(cause instanceof Error ? cause.message : String(cause));
+        if (id === requestId.current) {
+          if (filterKey !== undefined) setData(null);
+          setError(cause instanceof Error ? cause.message : String(cause));
+        }
       })
       .finally(() => {
         if (id === requestId.current) setLoading(false);
       });
-  }, [load]);
+  }, [load, filterKey]);
 
   useEffect(() => {
     reload();
     return () => {
       requestId.current += 1;
     };
-  }, [reload, filterKey]);
-
-  // Reset data when filterKey changes to avoid showing stale data
-  useEffect(() => {
-    if (filterKey !== undefined) {
-      setData(null);
-    }
-  }, [filterKey]);
+  }, [reload]);
 
   return { data, loading, error, reload };
 }

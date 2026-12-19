@@ -121,7 +121,7 @@ export function AnalyticsPanel({ api }: { api: DashboardApi }) {
   const [currency, setCurrency] = useState<string>(DEFAULT_ANALYTICS_CURRENCY);
   const [metric, setMetric] = useState<AnalyticsMetricId>("revenue");
 
-  // Key changes when filters change, forcing useDashboardResource to reset and fetch fresh data
+  // Key changes when any filter changes, clearing stale response state on transition/error.
   const filterKey = `${currency}|${metric}|${range.from}|${range.to}`;
 
   const load = useCallback(
@@ -135,23 +135,44 @@ export function AnalyticsPanel({ api }: { api: DashboardApi }) {
     [api, range.from, range.to, currency, metric],
   );
   const resource = useDashboardResource(load, filterKey);
-  const data = resource.data;
+  const rawData = resource.data;
+
+  // Never render or format stale response data under mismatched filters or after a failed refresh.
+  const matchesFilters = Boolean(
+    rawData &&
+      rawData.filters.currency === currency &&
+      rawData.seriesMetric === metric &&
+      rawData.filters.from === range.from &&
+      rawData.filters.to === range.to,
+  );
+  const activeData = !resource.error && matchesFilters ? rawData : null;
+  const isPending = resource.loading || (!resource.error && !matchesFilters);
+
+  const responseCurrency = activeData?.filters.currency ?? currency;
+  const responseMetricDef = ANALYTICS_METRIC_BY_ID[activeData?.seriesMetric ?? metric];
 
   const headline = useMemo(
     () =>
-      HEADLINE_METRICS.map((id) => data?.metrics.find((entry) => entry.id === id)).filter(
+      HEADLINE_METRICS.map((id) => activeData?.metrics.find((entry) => entry.id === id)).filter(
         (entry): entry is AnalyticsMetricValue => Boolean(entry),
       ),
-    [data],
+    [activeData],
   );
 
-  const series = data?.series ?? [];
-  const funnel = data?.funnel ?? [];
-  const hasFacts = Boolean(data && (data.items.length > 0 || funnel.some((step) => step.sessions > 0)));
-  const selectedMetric = ANALYTICS_METRIC_BY_ID[metric];
+  const series = activeData?.series ?? [];
+  const funnel = activeData?.funnel ?? [];
+  const unknownCurrencyRows = activeData?.unknownCurrencyRows ?? 0;
+  const hasFacts = Boolean(
+    activeData &&
+      (activeData.items.length > 0 ||
+        unknownCurrencyRows > 0 ||
+        series.some((point) => point.value !== null) ||
+        funnel.some((step) => step.sessions > 0)),
+  );
+
   const trendConfig = useMemo(
-    () => ({ value: { label: selectedMetric.label, color: "var(--chart-1)" } }),
-    [selectedMetric.label],
+    () => ({ value: { label: responseMetricDef.label, color: "var(--chart-1)" } }),
+    [responseMetricDef.label],
   );
   const funnelConfig = useMemo(
     () => ({ sessions: { label: "Sessions", color: "var(--chart-2)" } }),
@@ -224,17 +245,34 @@ export function AnalyticsPanel({ api }: { api: DashboardApi }) {
           Refresh
         </Button>
         <span className="ml-auto text-xs text-muted-foreground" role="status" aria-live="polite">
-          {resource.loading ? "Updating…" : data ? `As of ${new Date(data.generatedAt).toLocaleString()}` : ""}
+          {isPending
+            ? "Updating…"
+            : activeData
+              ? `As of ${new Date(activeData.generatedAt).toLocaleString()}`
+              : ""}
         </span>
       </div>
 
       {resource.error && <ErrorPanel message={resource.error} onRetry={resource.reload} />}
-      {resource.loading && !data && <LoadingPanel label="Loading performance insights" />}
-      {!resource.loading && !resource.error && !hasFacts && (
+      {isPending && !activeData && !resource.error && (
+        <LoadingPanel label="Loading performance insights" />
+      )}
+      {!isPending && !resource.error && activeData && !hasFacts && (
         <EmptyPanel message="No analytics facts have been ingested for this property, period or currency." />
       )}
 
-      {data && data.filters.currency === currency && data.seriesMetric === metric && (
+      {activeData && unknownCurrencyRows > 0 && (
+        <div
+          role="note"
+          className="rounded-md border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground"
+        >
+          {unknownCurrencyRows} historical monetary fact{" "}
+          {unknownCurrencyRows === 1 ? "row" : "rows"} without an ISO 4217 currency code{" "}
+          {unknownCurrencyRows === 1 ? "is" : "are"} excluded from {responseCurrency} totals.
+        </div>
+      )}
+
+      {activeData && hasFacts && (
         <Tabs defaultValue="performance">
           <TabsList aria-label="Analytics views">
             <TabsTrigger value="performance">Performance Insights</TabsTrigger>
@@ -244,21 +282,28 @@ export function AnalyticsPanel({ api }: { api: DashboardApi }) {
           <TabsContent value="performance" className="flex flex-col gap-4">
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
               {headline.map((entry) => (
-                <MetricCard key={entry.id} metric={entry} currency={currency} />
+                <MetricCard key={entry.id} metric={entry} currency={responseCurrency} />
               ))}
             </div>
             <Card>
               <CardHeader className="pb-2">
-                <CardTitle>{selectedMetric.label} trend</CardTitle>
+                <CardTitle>{responseMetricDef.label} trend</CardTitle>
                 <CardDescription>
-                  Daily reported values · {data.filters.from} to {data.filters.to} · {currency}
-                  {data.filters.locationId ? ` · ${data.filters.locationId}` : " · all properties"}
+                  Daily reported values · {activeData.filters.from} to {activeData.filters.to} ·{" "}
+                  {responseCurrency}
+                  {activeData.filters.locationId
+                    ? ` · ${activeData.filters.locationId}`
+                    : " · all properties"}
                   . Gaps mean no value was reported, not zero.
                 </CardDescription>
               </CardHeader>
               <CardContent className="pl-2">
-                <ChartContainer config={trendConfig} className="h-64 w-full" role="img"
-                  aria-label={`${selectedMetric.label} by day`}>
+                <ChartContainer
+                  config={trendConfig}
+                  className="h-64 w-full"
+                  role="img"
+                  aria-label={`${responseMetricDef.label} by day`}
+                >
                   <LineChart data={series} margin={{ left: 4, right: 12, top: 8 }}>
                     <CartesianGrid vertical={false} />
                     <XAxis dataKey="day" tickLine={false} axisLine={false} minTickGap={24} />
@@ -267,7 +312,7 @@ export function AnalyticsPanel({ api }: { api: DashboardApi }) {
                     <Line
                       type="monotone"
                       dataKey="value"
-                      name={selectedMetric.label}
+                      name={responseMetricDef.label}
                       stroke="var(--color-value)"
                       strokeWidth={2}
                       dot={false}
@@ -285,19 +330,35 @@ export function AnalyticsPanel({ api }: { api: DashboardApi }) {
               <CardHeader className="pb-2">
                 <CardTitle>Booking path milestones</CardTitle>
                 <CardDescription>
-                  Distinct pseudonymous sessions per step · {data.filters.from} to {data.filters.to}.
-                  Events older than {data.filters.retentionDays} days are excluded.
+                  Distinct pseudonymous sessions per step · {activeData.filters.from} to{" "}
+                  {activeData.filters.to}. Events older than {activeData.filters.retentionDays} days
+                  are excluded.
                 </CardDescription>
               </CardHeader>
               <CardContent className="pl-2">
-                <ChartContainer config={funnelConfig} className="h-64 w-full" role="img"
-                  aria-label="Booking funnel by pseudonymous session count">
+                <ChartContainer
+                  config={funnelConfig}
+                  className="h-64 w-full"
+                  role="img"
+                  aria-label="Booking funnel by pseudonymous session count"
+                >
                   <BarChart data={funnel} layout="vertical" margin={{ left: 8, right: 24 }}>
                     <CartesianGrid horizontal={false} />
                     <XAxis type="number" tickLine={false} axisLine={false} allowDecimals={false} />
-                    <YAxis type="category" dataKey="label" width={140} tickLine={false} axisLine={false} />
+                    <YAxis
+                      type="category"
+                      dataKey="label"
+                      width={140}
+                      tickLine={false}
+                      axisLine={false}
+                    />
                     <ChartTooltip content={<ChartTooltipContent />} />
-                    <Bar dataKey="sessions" name="Sessions" fill="var(--color-sessions)" radius={4} />
+                    <Bar
+                      dataKey="sessions"
+                      name="Sessions"
+                      fill="var(--color-sessions)"
+                      radius={4}
+                    />
                   </BarChart>
                 </ChartContainer>
               </CardContent>
