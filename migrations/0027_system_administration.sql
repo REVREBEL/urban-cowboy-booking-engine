@@ -1,3 +1,4 @@
+-- d1-migration: apply-once
 -- Platform-level REVREBEL administration, separate from tenant user roles.
 CREATE TABLE system_roles (
   id TEXT PRIMARY KEY,

@@ -12,7 +12,7 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 const iconUploadSchema = z.object({
   name: z.string().trim().min(1).max(200),
   slug: z.string().trim().min(1).max(160).regex(/^[a-z0-9][a-z0-9-]*$/),
-  category: z.string().trim().min(1).max(100),
+  category: z.string().trim().min(1).max(100).default("other"),
   svgContent: z.string().min(20).max(100_000),
   isGlobal: z.boolean().optional(),
   locationIds: z.array(z.string().min(1).max(200)).max(100).default([]),
@@ -27,7 +27,7 @@ const iconUploadSchema = z.object({
  * resolving or parsing an external entity. Internal subsets/entity declarations
  * remain forbidden, as do scripts, CSS and external resource references.
  */
-export function validateSvg(svg: string): { viewBox: string | null; sanitized: string; normalized: string } | null {
+export function validateSvg(svg: string): { viewBox: string; sanitized: string; normalized: string } | null {
   if (/[\x00-\x08\x0b\x0c\x0e-\x1f]/.test(svg)) return null;
   let source = svg.replace(/^\uFEFF/, "").trim();
 

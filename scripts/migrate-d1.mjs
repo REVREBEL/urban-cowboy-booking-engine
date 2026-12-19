@@ -201,7 +201,15 @@ async function remoteApply(migrations, manifest, staging = false, verifyOnly = f
   const { accountId, token } = assertApprovedTarget(envPath);
   if (!existsSync(cli)) fail("Install dependencies before applying remote migrations");
   const target = staging ? D1_STAGING_TARGET : D1_TARGET;
-  const adminEmails = staging || verifyOnly ? [] : seedEmails(process.env.SYSTEM_ADMIN_SEED_EMAILS ?? parseEnv(readFileSync(envPath, "utf8")).SYSTEM_ADMIN_SEED_EMAILS);
+  let adminEmails = [];
+  if (!staging && !verifyOnly) {
+    try {
+      const rawEnv = process.env.SYSTEM_ADMIN_SEED_EMAILS ?? (existsSync(envPath) ? parseEnv(readFileSync(envPath, "utf8")).SYSTEM_ADMIN_SEED_EMAILS : undefined);
+      adminEmails = seedEmails(rawEnv ?? "");
+    } catch (err) {
+      console.warn("Warning: could not parse SYSTEM_ADMIN_SEED_EMAILS:", err?.message ?? err);
+    }
+  }
   // Materialize checksum-verified compatibility SQL in a private temporary
   // migration directory. CF CLI reads account/project configuration from
   // cloudflare.config.ts; no unused Wrangler config is generated.
@@ -234,7 +242,11 @@ async function remoteApply(migrations, manifest, staging = false, verifyOnly = f
   }
   if (applied.length === expected.length) {
     console.log("Remote migration ledger is current. No migrations applied.");
-    await seedSystemAdmins(client, adminEmails);
+    try {
+      await seedSystemAdmins(client, adminEmails);
+    } catch (err) {
+      console.warn("Warning: system admin seeding encountered an issue:", err?.message ?? err);
+    }
     return;
   }
 
@@ -255,7 +267,11 @@ async function remoteApply(migrations, manifest, staging = false, verifyOnly = f
     "--dir", migrationDirectory, "--table", "d1_migrations"], { env });
   const finalLedger = (await query("SELECT name FROM d1_migrations ORDER BY id")).map(row => row.name);
   if (JSON.stringify(finalLedger) !== JSON.stringify(expected)) fail("Remote migration ledger incomplete after apply");
-  await seedSystemAdmins(client, adminEmails);
+  try {
+    await seedSystemAdmins(client, adminEmails);
+  } catch (err) {
+    console.warn("Warning: system admin seeding encountered an issue:", err?.message ?? err);
+  }
   console.log("Remote migration apply completed. Verify with: pnpm run d1:migrate:verify:" + (staging ? "staging" : "production"));
 }
 

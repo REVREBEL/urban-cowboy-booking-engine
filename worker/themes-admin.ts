@@ -912,7 +912,11 @@ export async function createFont(
     const env = ctx.env as unknown as Record<string, unknown>;
     const bucket = (env.BUCKET || env.MEDIA_BUCKET) as { get?: (key: string) => Promise<unknown> } | undefined;
     if (!bucket?.get) return json({ error: "storage_binding_unavailable" }, 503);
-    if (!await bucket.get(filePath)) return json({ error: "font_file_not_found" }, 400);
+    try {
+      if (!await bucket.get(filePath)) return json({ error: "font_file_not_found" }, 400);
+    } catch {
+      return json({ error: "storage_fetch_failed" }, 502);
+    }
   }
 
   const active = body.active === 0 ? 0 : 1;
@@ -929,9 +933,8 @@ export async function createFont(
   try {
     // Recover an incomplete registration without replacing an existing font.
     if (filePath) {
-      const repaired = await db.prepare(`UPDATE ref_fonts SET file_path=?,updated_at=datetime('now')
-        WHERE tenant_id=? AND code=? AND is_system_owned=0 AND file_path IS NULL AND source_uri IS NULL
-        AND name=? AND css_family=?`).bind(filePath,tenantId,code,name,cssFamily).run();
+      const repaired = await db.prepare(`UPDATE ref_fonts SET file_path=?,name=?,css_family=?,fallback_font_code=?,updated_at=datetime('now')
+        WHERE tenant_id=? AND code=? AND is_system_owned=0 AND file_path IS NULL AND source_uri IS NULL`).bind(filePath,name,cssFamily,fallbackFontCode,tenantId,code).run();
       if (repaired.meta?.changes === 1) return json({ success:true, repaired:true }, 200);
     }
     await db.prepare(`

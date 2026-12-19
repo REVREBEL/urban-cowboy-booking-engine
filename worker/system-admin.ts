@@ -10,6 +10,7 @@ const json = (data: unknown, status = 200) => new Response(JSON.stringify(data),
 export async function systemAdminRoute(request: Request, env: Env, authorize = requireSystemAdmin): Promise<Response> {
   const principal = await authorize(request, env);
   if (principal instanceof Response) return principal;
+  // Defense-in-depth: explicit platform role check
   if (principal.systemRole !== "system_admin") return json({ error: "system_admin_required" }, 403);
   const db = env.DB;
   if (!db) return json({ error: "directory_unavailable" }, 503);
@@ -62,6 +63,7 @@ export async function systemAdminRoute(request: Request, env: Env, authorize = r
     const permissions = new Set((await db.prepare("SELECT id FROM system_permissions WHERE active=1").all<{id:string}>()).results.map(r=>r.id));
     for (const a of assignments) if (!tenants.has(a.tenantId) || new Set(a.permissionIds).size !== a.permissionIds.length || a.permissionIds.some(p=>!permissions.has(p) || (a.accessMode === "read" && !["tenant.read","audit.read"].includes(p)))) return json({ error: "invalid_assignment" },400);
     const previous = (await db.prepare("SELECT a.tenant_id,a.access_mode,p.permission_id FROM system_user_tenant_access a LEFT JOIN system_user_tenant_permissions p ON p.access_id=a.id WHERE a.system_user_id=?").bind(id).all()).results;
+    // Transactional concurrency guard: aborts if the target role was changed concurrently
     const statements = [db.prepare("INSERT INTO amenity_registry_assertions(valid) SELECT CASE WHEN EXISTS(SELECT 1 FROM system_users WHERE id=? AND role_id='system_support') THEN 1 ELSE 0 END").bind(id),db.prepare("DELETE FROM amenity_registry_assertions"),db.prepare("DELETE FROM system_user_tenant_access WHERE system_user_id=?").bind(id)];
     for (const a of assignments) { const aid = crypto.randomUUID(); statements.push(db.prepare("INSERT INTO system_user_tenant_access(id,system_user_id,tenant_id,access_mode) VALUES(?,?,?,?)").bind(aid,id,a.tenantId,a.accessMode)); for (const p of a.permissionIds) statements.push(db.prepare("INSERT INTO system_user_tenant_permissions(access_id,permission_id) VALUES(?,?)").bind(aid,p)); }
     statements.push(audit("system_user_access_updated",id,{before:previous,after:assignments}));

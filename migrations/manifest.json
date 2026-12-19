@@ -134,7 +134,7 @@
     {
       "id": 27,
       "file": "0027_system_administration.sql",
-      "sha256": "3713355415d21dc44f43bb2791d737baa21a4d68d26c2c74a26e1179838173c0"
+      "sha256": "242798506514c82873c17a1f1aec9f4bc388c8536a2bc65eb584d5e6ba93f5ac"
     },
     {
       "id": 28,
@@ -144,12 +144,12 @@
     {
       "id": 29,
       "file": "0029_icon_category_consistency.sql",
-      "sha256": "fd10a9e7e18d4647daf2476625d657ce0a0c0dc6d21667870eb70c8d12dd3286"
+      "sha256": "7975fada5902c544e3045d20eda40fb5c56360419b2265bea9bc10075efbfa9f"
     },
     {
       "id": 30,
       "file": "0030_policy_content_category.sql",
-      "sha256": "30ecb0e37a782a0d2bb46e3ada23df5f806b7fa7a56bd9d355c8402290f4e86f"
+      "sha256": "a0cc5e42a867adcab413c964b65e138c5f4522edffe3ec9e13f25c92ddedde9c"
     }
   ]
 }

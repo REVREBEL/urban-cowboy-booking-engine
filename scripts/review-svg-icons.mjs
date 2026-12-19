@@ -1,6 +1,6 @@
 import {readFile,writeFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
-import {validateSvg} from '../worker/icon-registry.ts';
+import {validateSvg} from './lib/svg-validator.mjs';
 const base='http://127.0.0.1:3001';
 const report=JSON.parse(await readFile('svg-icon-import-local-report.json','utf8'));
 const manifest=JSON.parse(await readFile('svg-icon-import-manifest.json','utf8'));
