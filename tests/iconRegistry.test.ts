@@ -36,10 +36,10 @@ function makeDb() {
   // keys, triggers and indexes consistent (SQLite >= 3.25).
   db.exec("ALTER TABLE amenity_feature_locations RENAME COLUMN amenities_features_id TO amenity_feature_id");
   db.exec("ALTER TABLE amenity_registry_revision RENAME TO amenity_registry_revisions");
-  db.exec(read("migrations/0026_system_content_categories.sql"));
-  db.exec(read("migrations/0028_correct_system_content_categories.sql"));
-  db.exec(read("migrations/0029_icon_category_consistency.sql"));
-  db.exec(read("migrations/0030_policy_content_category.sql"));
+  db.exec(read("migrations/0028_system_content_categories.sql"));
+  db.exec(read("migrations/0030_correct_system_content_categories.sql"));
+  db.exec(read("migrations/0031_icon_category_consistency.sql"));
+  db.exec(read("migrations/0032_policy_content_category.sql"));
   db.exec(read("migrations/0001_baseline.sql").match(/CREATE TABLE "audit_logs" \([\s\S]*?\);/)![0]);
   return db;
 }

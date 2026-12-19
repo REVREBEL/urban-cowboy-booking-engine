@@ -48,11 +48,210 @@ VISIBLE_SIGNATURE_JS = r"""() => {
     .filter(Boolean)
     .slice(0, 5)
     .join('|');
-  const currentNav = [...document.querySelectorAll('[data-nav].current, [data-nav][aria-current="page"]')]
+  const currentNav = [...document.querySelectorAll('.side [data-nav].current, .side [data-nav][aria-current="page"]')]
     .filter(isVis)
     .map(e => e.dataset.nav)
     .join(',');
   return `${activeKey}::nav=[${currentNav}]::${visHeadings}`;
+}"""
+
+ENSURE_WORKSPACE_JS = r"""(preferredNav) => {
+  const isVis = (el) => {
+    if (!el || el.hidden) return false;
+    const s = getComputedStyle(el);
+    if (s.display === 'none' || s.visibility === 'hidden' || parseFloat(s.opacity) === 0) return false;
+    const r = el.getBoundingClientRect();
+    return r.width > 1 && r.height > 1;
+  };
+  // Close any open modal or drawer that could intercept navigation or state
+  for (const closeSel of ['#closeModal', '#closeDrawer']) {
+    const c = document.querySelector(closeSel);
+    if (c && isVis(c)) c.click();
+  }
+  const mainEl = document.querySelector('.main');
+  const homeEl = document.querySelector('.home-body');
+  if (mainEl && isVis(mainEl) && !(homeEl && isVis(homeEl))) {
+    return { recovered: false, inWorkspace: true };
+  }
+  // Re-enter admin shell from Home Hub using matching [data-home-nav] or first non-booking launcher
+  const exactTrigger = preferredNav
+    ? [...document.querySelectorAll('[data-home-nav]:not([data-home-booking])')].find(
+        el => el.getAttribute('data-home-nav') === preferredNav
+      )
+    : null;
+  const fallbackTrigger =
+    document.querySelector('[data-home-nav]:not([data-home-booking])') ||
+    [...document.querySelectorAll('.home-body button, .home-body a, [data-home-nav]')].find(
+      el => isVis(el) && !el.hasAttribute('data-home-booking') && el.id !== 'homeSignout'
+    );
+  const trigger = exactTrigger || fallbackTrigger;
+  if (trigger) {
+    trigger.click();
+    return {
+      recovered: true,
+      clickedHomeNav: trigger.getAttribute('data-home-nav') || (trigger.textContent || '').trim().slice(0, 40),
+      inWorkspace: Boolean(mainEl && isVis(mainEl))
+    };
+  }
+  return { recovered: false, inWorkspace: Boolean(mainEl && isVis(mainEl)) };
+}"""
+
+CLICK_SIDEBAR_NAV_JS = r"""(navName) => {
+  const isVis = (el) => {
+    if (!el || el.hidden) return false;
+    const s = getComputedStyle(el);
+    const r = el.getBoundingClientRect();
+    return s.display !== 'none' && s.visibility !== 'hidden' && r.width > 1 && r.height > 1;
+  };
+  // Strictly target sidebar [data-nav] buttons so breadcrumb [data-nav] links inside .main are never clicked!
+  let candidates = [...document.querySelectorAll('.side [data-nav]')].filter(e => e.dataset.nav === navName);
+  if (!candidates.length) {
+    candidates = [...document.querySelectorAll('nav [data-nav]')].filter(
+      e => e.dataset.nav === navName && !e.closest('.main, .admin-breadcrumb')
+    );
+  }
+  if (!candidates.length) return { found: false };
+
+  let target = candidates.find(isVis);
+  if (!target) return { found: true, hidden: true };
+  let p = target.parentElement;
+  while (p && p !== document.body) {
+    if (p.tagName === 'DETAILS' && !p.open) p.open = true;
+    if (p.hidden && !p.classList.contains('home-body')) p.hidden = false;
+    p = p.parentElement;
+  }
+  const alreadyCurrent = target.classList.contains('current') || target.getAttribute('aria-current') === 'page';
+  target.click();
+  return {
+    found: true,
+    wasAlreadyCurrent: alreadyCurrent,
+    isNowCurrent: target.classList.contains('current') || target.getAttribute('aria-current') === 'page',
+    disabled: Boolean(target.disabled || target.getAttribute('aria-disabled') === 'true'),
+    tag: target.tagName.toLowerCase(),
+    className: target.className || null
+  };
+}"""
+
+MARK_CONFIGURABLE_CARDS_SWITCH_JS = r"""() => {
+  const isVis = (el) => {
+    if (!el || el.hidden) return false;
+    const s = getComputedStyle(el);
+    if (s.display === 'none' || s.visibility === 'hidden' || parseFloat(s.opacity) === 0) return false;
+    const r = el.getBoundingClientRect();
+    return r.width > 1 && r.height > 1;
+  };
+
+  // Clear any stale temporary markers
+  document.querySelectorAll('[data-audit-crc-target]').forEach(el => el.removeAttribute('data-audit-crc-target'));
+  document.querySelectorAll('[data-audit-crc-row]').forEach(el => el.removeAttribute('data-audit-crc-row'));
+
+  const main = document.querySelector('.main') || document.body;
+  const switchSel = '[data-component="shadcn-switch"], [role="switch"], button[aria-checked], input[type="checkbox"]';
+
+  // Find every visible element in .main that mentions "Configurable Rate Cards" AND contains at least one switch/checkbox,
+  // then sort by FEWEST switches/checkboxes first and SMALLEST text length second so we ALWAYS isolate the exact leaf row
+  // (never an outer .admin-card or wrapper div containing sibling settings like Icons or Member Rates!).
+  const candidates = [];
+  for (const el of main.querySelectorAll('*')) {
+    if (!isVis(el)) continue;
+    const txt = (el.textContent || '').replace(/\s+/g, ' ').trim();
+    if (!/configurable\s+rate\s+cards?/i.test(txt)) continue;
+    const controls = [...el.querySelectorAll(switchSel)];
+    if (!controls.length) continue;
+    // Count distinct logical switches in this container (a shadcn-switch wrapping an input[type=checkbox] counts as 1)
+    const logicalSwitches = controls.filter(c => !(c.tagName === 'INPUT' && c.closest('[data-component="shadcn-switch"], [role="switch"]')));
+    const count = Math.max(1, logicalSwitches.length);
+    candidates.push({ el, count, len: txt.length, txt: txt.slice(0, 140) });
+  }
+
+  if (!candidates.length) {
+    return { found: false };
+  }
+
+  candidates.sort((a, b) => (a.count - b.count) || (a.len - b.len));
+  const best = candidates[0];
+  const row = best.el;
+  row.setAttribute('data-audit-crc-row', '1');
+
+  const sw = row.querySelector('[data-component="shadcn-switch"], [role="switch"], button[aria-checked]');
+  const cb = row.querySelector('input[type="checkbox"]');
+  const lbl = row.querySelector('label');
+
+  // Prefer visible interactive switch widget or label over hidden 1x1 pointer-events:none checkbox input
+  let clickTarget = null;
+  if (sw && isVis(sw)) clickTarget = sw;
+  else if (lbl && isVis(lbl)) clickTarget = lbl;
+  else if (cb) clickTarget = cb;
+  else if (sw) clickTarget = sw;
+
+  if (!clickTarget) return { found: false };
+  clickTarget.setAttribute('data-audit-crc-target', '1');
+
+  const readOnState = () => {
+    if (sw) {
+      const aria = sw.getAttribute('aria-checked');
+      if (aria === 'true') return true;
+      if (sw.dataset.state === 'checked' || sw.classList.contains('checked') || sw.classList.contains('is-on')) return true;
+      if (aria === 'false') return false;
+    }
+    if (cb) return Boolean(cb.checked);
+    return /\bOn\b/.test(row.textContent || '') && !/\bOff\b/.test(row.textContent || '');
+  };
+
+  return {
+    found: true,
+    logicalSwitchCountInRow: best.count,
+    rowText: best.txt,
+    rowTag: row.tagName.toLowerCase(),
+    rowClass: row.className || null,
+    targetTag: clickTarget.tagName.toLowerCase(),
+    targetRole: clickTarget.getAttribute('role'),
+    targetComponent: clickTarget.getAttribute('data-component'),
+    targetId: clickTarget.id || (cb && cb.id) || null,
+    targetName: (cb && cb.name) || null,
+    alreadyOn: readOnState()
+  };
+}"""
+
+READ_CRC_ROW_STATE_JS = r"""() => {
+  const isVis = (el) => {
+    if (!el || el.hidden) return false;
+    const s = getComputedStyle(el);
+    if (s.display === 'none' || s.visibility === 'hidden' || parseFloat(s.opacity) === 0) return false;
+    const r = el.getBoundingClientRect();
+    return r.width > 1 && r.height > 1;
+  };
+  const main = document.querySelector('.main') || document.body;
+  const row = document.querySelector('[data-audit-crc-row="1"]');
+  let isOn = null;
+  if (row) {
+    const sw = row.querySelector('[data-component="shadcn-switch"], [role="switch"], button[aria-checked]');
+    const cb = row.querySelector('input[type="checkbox"]');
+    if (sw && sw.getAttribute('aria-checked') !== null) {
+      isOn = sw.getAttribute('aria-checked') === 'true';
+    } else if (cb) {
+      isOn = Boolean(cb.checked);
+    }
+  }
+  const actionBtns = [...main.querySelectorAll('button')]
+    .filter(isVis)
+    .map(b => ({
+      text: (b.textContent || '').replace(/\s+/g, ' ').trim(),
+      disabled: Boolean(b.disabled || b.getAttribute('aria-disabled') === 'true')
+    }))
+    .filter(b => /^(save|publish|apply|cancel|confirm)/i.test(b.text));
+
+  let fnResult = null;
+  try {
+    if (typeof configurableCardsEnabled === 'function') fnResult = Boolean(configurableCardsEnabled());
+  } catch (e) {}
+
+  return { isOn, actionBtns, configurableCardsEnabled: fnResult };
+}"""
+
+CLEANUP_CRC_MARKERS_JS = r"""() => {
+  document.querySelectorAll('[data-audit-crc-target]').forEach(el => el.removeAttribute('data-audit-crc-target'));
+  document.querySelectorAll('[data-audit-crc-row]').forEach(el => el.removeAttribute('data-audit-crc-row'));
 }"""
 
 INSPECT_JS = r"""(ctx) => {
@@ -67,7 +266,6 @@ INSPECT_JS = r"""(ctx) => {
     return r.width > 1 && r.height > 1;
   };
 
-  // Prefer the admin workspace (.main) over the home landing screen (.home-body)
   const containerCandidates = [
     document.querySelector('.main'),
     document.querySelector('main[role="main"]'),
@@ -79,7 +277,12 @@ INSPECT_JS = r"""(ctx) => {
   ].filter(Boolean);
 
   const main = containerCandidates.find(isVisible) || document.body;
-  const isHomeScreen = main.matches('.home-body') || Boolean(main.querySelector('.home-body') && isVisible(main.querySelector('.home-body')) && !isVisible(document.querySelector('.main')));
+  const homeBodyEl = document.querySelector('.home-body');
+  const mainWorkspaceEl = document.querySelector('.main');
+  const isHomeScreen =
+    main.matches('.home-body') ||
+    Boolean(homeBodyEl && isVisible(homeBodyEl) && (!mainWorkspaceEl || !isVisible(mainWorkspaceEl)));
+
   const mainSelector = main === document.body
     ? 'body'
     : (main.id ? '#' + main.id : (main.className ? '.' + String(main.className).trim().split(/\s+/)[0] : main.tagName.toLowerCase()));
@@ -130,7 +333,6 @@ INSPECT_JS = r"""(ctx) => {
   for (const el of main.querySelectorAll('p, div, span')) {
     if (!isVisible(el) || crumbCandidates.includes(el)) continue;
     if (el.children.length > 4) continue;
-    // Skip toolbars, filter controls, status badges, and form containers that happen to contain a slash "/"
     if (
       el.closest('.top-controls, .collection-toolbar, .admin-card, form, table, .status, [role="status"]') ||
       el.querySelector('input, select, textarea')
@@ -218,11 +420,8 @@ INSPECT_JS = r"""(ctx) => {
       }
     }
 
-    // Only measure control collisions inside form/editor cards (not collection index tables)
     if (card.matches('.collection-table, .collection-grid')) continue;
 
-    // Exclude wrapper <label class="admin-field"> containers from leaf atoms so stacked wrapper labels
-    // don't fire both outer-wrapper and inner-input collision rows on the exact same boundary.
     const atoms = [
       ...card.querySelectorAll(
         'input, select, textarea, button, label:not(.admin-field):not(.user-field), .admin-field-label, .user-field-label'
@@ -248,12 +447,10 @@ INSPECT_JS = r"""(ctx) => {
         const fieldA = first.el.closest('.admin-field, .user-field');
         const fieldB = second.el.closest('.admin-field, .user-field');
 
-        // Skip label-to-own-input inside the same field wrapper
         const isLabelToOwnControl =
           first.el.matches('label, .admin-field-label, .user-field-label') && fieldA && fieldA === fieldB;
         if (isLabelToOwnControl) continue;
 
-        // Skip if this exact field-to-field boundary was already reported as a Stacked fields DS-003 violation
         if (fieldA && fieldB && fieldA !== fieldB && hasStackPair(fieldA, fieldB)) continue;
 
         if (vGap < contract.minControlGapPx) {
@@ -348,7 +545,6 @@ INSPECT_JS = r"""(ctx) => {
     }
   }
 
-  // Also count visible workspace buttons/inputs/cards inside main so collection/list views register real coverage
   const allVisibleControls = [...main.querySelectorAll('input, select, textarea, button')].filter(isVisible).length;
   const effectiveControls = Math.max(inspectedControls, allVisibleControls);
 
@@ -393,7 +589,7 @@ RECORD_OPEN_SELECTORS = [
     "[data-ig-edit]",
     "[data-icon-edit]",
     "[data-audit-row]",
-    ".collection-card",
+    ".collection-card:not([data-design-link])",
     ".collection-table tbody button",
 ]
 
@@ -435,42 +631,14 @@ with sync_playwright() as p:
         login_gate_error = f"Mock login gate error: {e}"
         errors.append(login_gate_error)
 
-    # Step 2: Enter the Admin Shell from the Home Hub ("Welcome back, Gary." / .home-body)
-    # After signing in, the blueprint lands on the Home Hub where `.side` / `.main` are hidden until
-    # a `[data-home-nav]:not([data-home-booking])` launcher card/button is clicked!
+    # Step 2: Enter the Admin Shell from the Home Hub (.home-body)
     workspace_entered = False
     home_gate_info = None
     try:
-        home_gate_info = page.evaluate(r"""() => {
-            const isVis = (el) => {
-                if (!el || el.hidden) return false;
-                const s = getComputedStyle(el);
-                if (s.display === 'none' || s.visibility === 'hidden' || parseFloat(s.opacity) === 0) return false;
-                const r = el.getBoundingClientRect();
-                return r.width > 1 && r.height > 1;
-            };
-            const mainEl = document.querySelector('.main');
-            if (mainEl && isVis(mainEl)) return { alreadyInWorkspace: true };
-
-            const trigger =
-                document.querySelector('[data-home-nav]:not([data-home-booking])') ||
-                [...document.querySelectorAll('.home-body button, .home-body a, [data-home-nav]')].find(
-                    el => isVis(el) && !el.hasAttribute('data-home-booking') && el.id !== 'homeSignout'
-                );
-            if (trigger) {
-                const info = {
-                    clickedTag: trigger.tagName.toLowerCase(),
-                    clickedText: (trigger.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 60),
-                    dataHomeNav: trigger.getAttribute('data-home-nav')
-                };
-                trigger.click();
-                return info;
-            }
-            return { triggerFound: false };
-        }""")
+        home_gate_info = page.evaluate(ENSURE_WORKSPACE_JS, "Locations")
         page.wait_for_timeout(250)
         workspace_entered = page.evaluate(r"""() => {
-            const m = document.querySelector('.main, .side nav');
+            const m = document.querySelector('.main');
             if (!m || m.hidden) return false;
             const s = getComputedStyle(m);
             const r = m.getBoundingClientRect();
@@ -479,76 +647,111 @@ with sync_playwright() as p:
     except Exception as e:
         home_gate_info = {"error": str(e)}
 
-    nav_names = page.locator("[data-nav]").evaluate_all(
-        "(els) => [...new Set(els.map(e => e.dataset.nav).filter(Boolean))]"
-    )
+    # DS-013: use the registered global setting and its actual save action.
+    engine_setup_info = {"visitedEngineOptions": False, "toggledControls": [],
+                         "saved": False, "configurableCardsEnabledNow": False}
+    crc_selector = '.main [data-engine-scope="global"] input[data-engine-key="booking.configurable_rate_cards"][aria-label="Configurable Rate Cards"]'
+    def crc_visibility():
+        return {name: page.locator(f'.side [data-nav="{name}"]').is_visible()
+                for name in ("Rate Cards", "Themes")}
+    def set_crc(value):
+        page.evaluate(CLICK_SIDEBAR_NAV_JS, "Engine Options")
+        page.locator('.main [data-engine-tab="global"]').click(timeout=3000)
+        control = page.locator(crc_selector)
+        if control.count() != 1:
+            raise RuntimeError("Expected exactly one Configurable Rate Cards setting")
+        if control.is_checked() != value:
+            control.locator('..').click(timeout=3000)
+            if control.is_checked() != value:
+                raise RuntimeError("Configurable Rate Cards switch did not change")
+            engine_setup_info["toggledControls"].append(value)
+            page.locator('.main [data-engine-save]').click(timeout=3000)
+            engine_setup_info["saved"] = True
+        for name in ("Rate Cards", "Themes"):
+            page.locator(f'.side [data-nav="{name}"]').wait_for(state="visible" if value else "hidden", timeout=3000)
+        return crc_visibility()
+    original_crc = None
+    if workspace_entered:
+        try:
+            page.evaluate(CLICK_SIDEBAR_NAV_JS, "Engine Options")
+            page.locator('.main [data-engine-tab="global"]').click(timeout=3000)
+            original_crc = page.locator(crc_selector).is_checked()
+            engine_setup_info["visitedEngineOptions"] = True
+            engine_setup_info["originalValue"] = original_crc
+            engine_setup_info["disabledVisibility"] = set_crc(False)
+            engine_setup_info["enabledVisibility"] = set_crc(True)
+            engine_setup_info["configurableCardsEnabledNow"] = True
+            page.evaluate(CLICK_SIDEBAR_NAV_JS, "Locations")
+        except Exception as e:
+            engine_setup_info["error"] = str(e)
+
+    # Collect sidebar routes strictly from `.side [data-nav]` (excluding breadcrumb `[data-nav]` buttons inside `.main`)
+    nav_names = page.evaluate(r"""() => {
+        const sideEls = [...document.querySelectorAll('.side [data-nav]')];
+        const els = sideEls.length
+            ? sideEls
+            : [...document.querySelectorAll('nav [data-nav]')].filter(e => !e.closest('.main, .admin-breadcrumb'));
+        return [...new Set(els.map(e => e.dataset.nav).filter(Boolean))];
+    }""")
 
     nested_editors_inspected = 0
     nav_diagnostics = []
 
     for idx, name in enumerate(nav_names):
         try:
-            # If a previous action accidentally returned to the Home Hub, re-enter the workspace
-            page.evaluate(r"""() => {
-                const m = document.querySelector('.main');
-                if (m && (m.hidden || getComputedStyle(m).display === 'none')) {
-                    const t = document.querySelector('[data-home-nav]:not([data-home-booking])');
-                    if (t) t.click();
-                }
-            }""")
+            # Ensure we are inside `.main` (and close any open drawer/modal from the prior route) before clicking
+            pre_recovery = page.evaluate(ENSURE_WORKSPACE_JS, name)
+            if pre_recovery.get("recovered"):
+                page.wait_for_timeout(160)
 
             before_sig = page.evaluate(VISIBLE_SIGNATURE_JS)
-
-            # Expand any collapsed parent menu/details/group if this [data-nav] button is hidden inside a submenu
-            click_meta = page.evaluate(
-                r"""(navName) => {
-                    const candidates = [...document.querySelectorAll('[data-nav]')].filter(e => e.dataset.nav === navName);
-                    if (!candidates.length) return { found: false };
-                    const isVis = (el) => {
-                        if (!el || el.hidden) return false;
-                        const s = getComputedStyle(el);
-                        const r = el.getBoundingClientRect();
-                        return s.display !== 'none' && s.visibility !== 'hidden' && r.width > 1 && r.height > 1;
-                    };
-                    let target = candidates.find(isVis) || candidates[0];
-                    // Unhide collapsed ancestor <details> or submenu groups if needed
-                    let p = target.parentElement;
-                    while (p && p !== document.body) {
-                        if (p.tagName === 'DETAILS' && !p.open) p.open = true;
-                        if (p.hidden && !p.classList.contains('home-body')) p.hidden = false;
-                        p = p.parentElement;
-                    }
-                    const alreadyCurrent = target.classList.contains('current') || target.getAttribute('aria-current') === 'page';
-                    target.click();
-                    return {
-                        found: true,
-                        wasAlreadyCurrent: alreadyCurrent,
-                        isNowCurrent: target.classList.contains('current') || target.getAttribute('aria-current') === 'page',
-                        tag: target.tagName.toLowerCase(),
-                        className: target.className || null
-                    };
-                }""",
-                name,
-            )
+            click_meta = page.evaluate(CLICK_SIDEBAR_NAV_JS, name)
             page.wait_for_timeout(160)
 
-            after_sig = page.evaluate(VISIBLE_SIGNATURE_JS)
-            # Notice: the very first route after entering the workspace (e.g. "Locations") may ALREADY be active
-            # (`wasAlreadyCurrent: true`), so `after_sig == before_sig` is completely valid when `.main` is visible and current!
-            is_active_route = bool(click_meta.get("wasAlreadyCurrent") or click_meta.get("isNowCurrent"))
-            nav_changed = (after_sig != before_sig) or (workspace_entered and is_active_route and ".main" in after_sig)
+            # Guard against accidental Home Hub transitions: if `.home-body` became visible after clicking,
+            # immediately re-enter the workspace and click the sidebar target again.
+            post_recovery = page.evaluate(ENSURE_WORKSPACE_JS, name)
+            if post_recovery.get("recovered"):
+                page.wait_for_timeout(160)
+                click_meta = page.evaluate(CLICK_SIDEBAR_NAV_JS, name)
+                click_meta["recoveredFromHomeBounce"] = True
+                page.wait_for_timeout(160)
 
+            after_sig = page.evaluate(VISIBLE_SIGNATURE_JS)
+            is_active_route = bool(
+                click_meta.get("wasAlreadyCurrent")
+                or click_meta.get("isNowCurrent")
+                or f"nav=[{name}]" in after_sig
+            )
+            nav_changed = (
+                (after_sig != before_sig or is_active_route)
+                and ".home-body" not in after_sig
+                and ".main" in after_sig
+            )
+
+            # Scoped fallback click strictly inside `.side` (never `.main` breadcrumbs!)
             if not nav_changed:
                 try:
-                    loc = page.locator(f'[data-nav="{name}"]').first
-                    loc.click(timeout=1500, force=True)
-                    page.wait_for_timeout(180)
-                    after_sig = page.evaluate(VISIBLE_SIGNATURE_JS)
-                    nav_changed = (after_sig != before_sig) or (".main" in after_sig)
+                    side_loc = page.locator(f'.side [data-nav="{name}"]').first
+                    if side_loc.count() > 0 and side_loc.is_visible():
+                        side_loc.scroll_into_view_if_needed(timeout=1000)
+                        side_loc.click(timeout=1500)
+                        page.wait_for_timeout(180)
+                        retry_rec = page.evaluate(ENSURE_WORKSPACE_JS, name)
+                        if retry_rec.get("recovered"):
+                            page.wait_for_timeout(150)
+                            page.evaluate(CLICK_SIDEBAR_NAV_JS, name)
+                            page.wait_for_timeout(150)
+                        after_sig = page.evaluate(VISIBLE_SIGNATURE_JS)
+                        nav_changed = (
+                            (after_sig != before_sig or f"nav=[{name}]" in after_sig)
+                            and ".home-body" not in after_sig
+                            and ".main" in after_sig
+                        )
                 except Exception:
                     pass
 
-            if idx < 4 or not nav_changed:
+            if idx < 4 or not nav_changed or click_meta.get("recoveredFromHomeBounce"):
                 nav_diagnostics.append({
                     "route": name,
                     "navChanged": nav_changed,
@@ -570,6 +773,8 @@ with sync_playwright() as p:
             all_findings.extend(top_data["findings"])
 
             # Level 2 traversal: click the first visible record editor trigger inside `.main`
+            # Exclude breadcrumb links (`.admin-breadcrumb button`, `[data-nav]`, `[data-home-nav]`) so sub-clicks
+            # never navigate away from the section or back to the Home Hub!
             opened_sub = None
             if top_data.get("traversalStatus") == "verified":
                 sub_click = page.evaluate(
@@ -583,7 +788,13 @@ with sync_playwright() as p:
                             return s.display !== 'none' && s.visibility !== 'hidden' && r.width > 1 && r.height > 1;
                         };
                         for (const sel of selectors) {
-                            const els = [...main.querySelectorAll(sel)].filter(isVis);
+                            const els = [...main.querySelectorAll(sel)].filter(
+                                el =>
+                                    isVis(el) &&
+                                    !el.hasAttribute('data-nav') &&
+                                    !el.hasAttribute('data-home-nav') &&
+                                    !el.closest('nav[aria-label*="readcrumb" i], .admin-breadcrumb, .breadcrumb')
+                            );
                             if (els.length > 0) {
                                 const el = els[0];
                                 const hint = (el.innerText || el.textContent || sel).replace(/\s+/g, ' ').trim().slice(0, 40);
@@ -597,7 +808,12 @@ with sync_playwright() as p:
                 )
                 if sub_click:
                     page.wait_for_timeout(160)
-                    opened_sub = f"{name} -> {sub_click.get('hint') or sub_click.get('selector')}"
+                    # Verify the sub-click didn't bounce to Home Hub before inspecting
+                    sub_rec = page.evaluate(ENSURE_WORKSPACE_JS, name)
+                    if sub_rec.get("recovered"):
+                        routes.append({"route": f"{name} -> {sub_click.get('hint')}", "level": "record-editor", "visible": False, "traversalStatus": "traversal-failed", "error": "Record click returned to Home Hub"})
+                    else:
+                        opened_sub = f"{name} -> {sub_click.get('hint') or sub_click.get('selector')}"
 
             if opened_sub:
                 nested_editors_inspected += 1
@@ -631,6 +847,12 @@ with sync_playwright() as p:
                 "error": str(e),
             })
 
+    if original_crc is not None:
+        try:
+            engine_setup_info["restoredVisibility"] = set_crc(original_crc)
+            engine_setup_info["restored"] = True
+        except Exception as e:
+            engine_setup_info["restoreError"] = str(e)
     browser.close()
 
 visible_routes = sum(1 for r in routes if r.get("visible") is True)
@@ -647,7 +869,7 @@ totals = {
 
 violations = [f for f in all_findings if f.get("status") == "violation"]
 reviews = [f for f in all_findings if f.get("status") != "violation"]
-inconclusive = len(routes) == 0 or visible_routes == 0 or failed_routes > 0 or not workspace_entered
+inconclusive = len(routes) == 0 or visible_routes == 0 or failed_routes > 0 or not workspace_entered or not engine_setup_info.get("configurableCardsEnabledNow") or not engine_setup_info.get("restored")
 
 report = {
     "summary": {
@@ -664,6 +886,7 @@ report = {
         "loginGateError": login_gate_error,
         "workspaceEnteredFromHome": workspace_entered,
         "homeGateInfo": home_gate_info,
+        "engineOptionsSetup": engine_setup_info,
         "inconclusive": inconclusive,
         "coverageTotals": totals,
     },
@@ -677,9 +900,9 @@ report = {
 out_path = root / "browser-report.json"
 out_path.write_text(json.dumps(report, indent=2), encoding="utf-8")
 print(
-    f"Workspace entered: {workspace_entered} | Traversed {len(routes)} routes "
-    f"({visible_routes} visible, {verified_routes} verified, {failed_routes} failed/incomplete, "
-    f"{nested_editors_inspected} nested editors): "
+    f"Workspace entered: {workspace_entered} | Configurable cards setup: toggled={bool(engine_setup_info.get('toggledControls'))}, saved={engine_setup_info.get('saved')} | "
+    f"Traversed {len(routes)} routes ({visible_routes} visible, {verified_routes} verified, "
+    f"{failed_routes} failed/incomplete, {nested_editors_inspected} nested editors): "
     f"{len(violations)} violations · {len(reviews)} reviews · {len(errors)} JS errors · "
     f"inconclusive={inconclusive}"
 )

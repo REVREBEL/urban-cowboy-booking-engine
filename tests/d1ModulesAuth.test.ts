@@ -100,7 +100,7 @@ function createFixtureDb() {
     "0006_schema_field_coverage.sql",
     "0007_accommodation_domain.sql",
     "0008_source_metadata_reconciliation.sql",
-    "0027_system_administration.sql",
+    "0029_system_administration.sql",
   ];
 
   for (const filename of migrationFiles) {

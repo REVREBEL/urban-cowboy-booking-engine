@@ -5,7 +5,7 @@ import {readFileSync} from 'node:fs';
 import {systemAdminRoute} from '../worker/system-admin.ts';
 function setup(){
  const db=new DatabaseSync(':memory:'); db.exec('PRAGMA foreign_keys=ON; CREATE TABLE tenants(id TEXT PRIMARY KEY,slug TEXT,name TEXT); CREATE TABLE audit_logs(id TEXT PRIMARY KEY,actor TEXT,action TEXT,target_type TEXT,target_id TEXT,metadata_json TEXT,created_at TEXT DEFAULT CURRENT_TIMESTAMP); CREATE TABLE amenity_registry_assertions(valid INTEGER CHECK(valid=1));');
- db.exec(readFileSync(new URL('../migrations/0027_system_administration.sql',import.meta.url),'utf8'));
+ db.exec(readFileSync(new URL('../migrations/0029_system_administration.sql',import.meta.url),'utf8'));
  db.exec("INSERT INTO tenants VALUES('a','a','Tenant A'); INSERT INTO system_users(id,email,external_subject,role_id) VALUES('owner','owner@example.com','owner','system_admin')");
  const binding={prepare(sql:string){let args:any[]=[];return {bind(...v:any[]){args=v;return this},async first(){return db.prepare(sql).get(...args)??null},async all(){return {results:db.prepare(sql).all(...args)}},async run(){return db.prepare(sql).run(...args)}}},async batch(stmts:any[]){db.exec('BEGIN');try{for(const s of stmts)await s.run();db.exec('COMMIT')}catch(e){db.exec('ROLLBACK');throw e}}};
  const admin=async()=>({systemRole:'system_admin',sub:'owner',email:'owner@example.com'} as any);

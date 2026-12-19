@@ -127,6 +127,7 @@ export const RESOURCE_SECTIONS: Readonly<Record<string, ResourceSectionConfig>> 
       { key: "location_id", label: "Property" },
       { key: "day", label: "Day" },
       { key: "metric", label: "Metric" },
+      { key: "currency", label: "Currency" },
       { key: "value", label: "Value" },
       { key: "tenant_id", label: "Tenant" },
     ],

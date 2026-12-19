@@ -77,6 +77,7 @@ export const LIVE_SCHEMA_COLUMNS: Readonly<Record<string, readonly LiveColumn[]>
     {"column":"location_id","sqlType":"TEXT","required":false},
     {"column":"day","sqlType":"TEXT","required":true},
     {"column":"metric","sqlType":"TEXT","required":true},
+    {"column":"currency","sqlType":"TEXT","required":true,"defaultValue":"''"},
     {"column":"value","sqlType":"REAL","required":true,"defaultValue":"0"},
   ],
   "analytics_events": [
