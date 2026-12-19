@@ -5,20 +5,20 @@
     "manualReviews": 52,
     "staticExclusions": 57,
     "plannedCorrections": 0,
-    "renderedRoutesTraversed": 48,
-    "renderedVisibleRoutes": 48,
-    "renderedVerifiedRoutes": 46,
+    "renderedRoutesTraversed": 49,
+    "renderedVisibleRoutes": 49,
+    "renderedVerifiedRoutes": 47,
     "renderedFailedOrIncompleteRoutes": 2,
-    "renderedNestedEditorsInspected": 16,
+    "renderedNestedEditorsInspected": 17,
     "renderedInconclusive": true,
     "renderedViolations": 1,
     "renderedFindingsTotal": 5,
     "renderedCoverageTotals": {
-      "containers": 147,
-      "fields": 124,
-      "controls": 1149,
-      "breadcrumbs": 51,
-      "actionBars": 13
+      "containers": 156,
+      "fields": 148,
+      "controls": 1241,
+      "breadcrumbs": 52,
+      "actionBars": 14
     }
   },
   "mode": "static audit (violations + manual review)",
@@ -1653,11 +1653,11 @@
     }
   ],
   "browserSummary": {
-    "routesTraversed": 48,
-    "visibleRoutes": 48,
-    "verifiedRoutes": 46,
+    "routesTraversed": 49,
+    "visibleRoutes": 49,
+    "verifiedRoutes": 47,
     "failedOrIncompleteRoutes": 2,
-    "nestedEditorsInspected": 16,
+    "nestedEditorsInspected": 17,
     "totalBrowserFindings": 4,
     "violations": 0,
     "manualReviews": 4,
@@ -1671,19 +1671,21 @@
       "inWorkspace": true
     },
     "engineOptionsSetup": {
-      "visitedEngineOptions": true,
-      "toggledControls": [
-        "checkbox#value"
-      ],
-      "saved": false
+      "visitedEngineOptions": false,
+      "tabsChecked": [],
+      "toggledControls": [],
+      "saved": false,
+      "savedButtonsClicked": [],
+      "configurableCardsEnabledNow": null,
+      "error": "name 'Boolean' is not defined"
     },
     "inconclusive": true,
     "coverageTotals": {
-      "containers": 147,
-      "fields": 124,
-      "controls": 1149,
-      "breadcrumbs": 51,
-      "actionBars": 13
+      "containers": 156,
+      "fields": 148,
+      "controls": 1241,
+      "breadcrumbs": 52,
+      "actionBars": 14
     }
   },
   "browserRoutes": [
@@ -1858,6 +1860,33 @@
         "totalInspectedTargets": 34
       },
       "navChanged": true
+    },
+    {
+      "route": "Rooms -> Image placeholder Alpine Bathing Suite R",
+      "level": "record-editor",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Alpine Bathing Suite",
+        "Names & descriptions",
+        "Room specifications",
+        "Property & associations",
+        "Hero Room photo",
+        "Record information"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 9,
+        "inspectedFields": 24,
+        "inspectedControls": 92,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 1,
+        "totalInspectedTargets": 103
+      }
     },
     {
       "route": "Hotspots",
@@ -2853,7 +2882,7 @@
       "status": "violation",
       "file": "urban-cowboy-admin-blueprint-v17-ds001.html",
       "location": "browser-report.json",
-      "context": "Visible routes: 48/48 · Nested editors: 16",
+      "context": "Visible routes: 49/49 · Nested editors: 17",
       "actual": "Incomplete or unverified browser traversal (2 failed/incomplete route(s))",
       "expected": "Every traversed route must be visible with verified headings and inspected DOM targets before reporting compliance"
     },

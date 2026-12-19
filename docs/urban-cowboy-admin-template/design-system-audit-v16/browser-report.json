@@ -1,10 +1,10 @@
 {
   "summary": {
-    "routesTraversed": 48,
-    "visibleRoutes": 48,
-    "verifiedRoutes": 46,
+    "routesTraversed": 49,
+    "visibleRoutes": 49,
+    "verifiedRoutes": 47,
     "failedOrIncompleteRoutes": 2,
-    "nestedEditorsInspected": 16,
+    "nestedEditorsInspected": 17,
     "totalBrowserFindings": 4,
     "violations": 0,
     "manualReviews": 4,
@@ -18,19 +18,21 @@
       "inWorkspace": true
     },
     "engineOptionsSetup": {
-      "visitedEngineOptions": true,
-      "toggledControls": [
-        "checkbox#value"
-      ],
-      "saved": false
+      "visitedEngineOptions": false,
+      "tabsChecked": [],
+      "toggledControls": [],
+      "saved": false,
+      "savedButtonsClicked": [],
+      "configurableCardsEnabledNow": null,
+      "error": "name 'Boolean' is not defined"
     },
     "inconclusive": true,
     "coverageTotals": {
-      "containers": 147,
-      "fields": 124,
-      "controls": 1149,
-      "breadcrumbs": 51,
-      "actionBars": 13
+      "containers": 156,
+      "fields": 148,
+      "controls": 1241,
+      "breadcrumbs": 52,
+      "actionBars": 14
     }
   },
   "viewport": {
@@ -41,11 +43,11 @@
     {
       "route": "Locations",
       "navChanged": true,
-      "beforeSig": "main#.main::nav=[Locations]::Locations",
+      "beforeSig": "main#.main::nav=[Engine Options]::Engine Options|Icons|Rates|Booking Engine",
       "afterSig": "main#.main::nav=[Locations]::Locations",
       "clickMeta": {
         "found": true,
-        "wasAlreadyCurrent": true,
+        "wasAlreadyCurrent": false,
         "isNowCurrent": true,
         "disabled": false,
         "tag": "button",
@@ -87,11 +89,12 @@
       "afterSig": "main#.main::nav=[Rooms]::Rooms",
       "clickMeta": {
         "found": true,
-        "wasAlreadyCurrent": false,
+        "wasAlreadyCurrent": true,
         "isNowCurrent": true,
         "disabled": false,
         "tag": "button",
-        "className": "button link nav-btn current"
+        "className": "button link nav-btn current",
+        "recoveredFromHomeBounce": true
       }
     },
     {
@@ -295,6 +298,33 @@
         "totalInspectedTargets": 34
       },
       "navChanged": true
+    },
+    {
+      "route": "Rooms -> Image placeholder Alpine Bathing Suite R",
+      "level": "record-editor",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Alpine Bathing Suite",
+        "Names & descriptions",
+        "Room specifications",
+        "Property & associations",
+        "Hero Room photo",
+        "Record information"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 9,
+        "inspectedFields": 24,
+        "inspectedControls": 92,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 1,
+        "totalInspectedTargets": 103
+      }
     },
     {
       "route": "Hotspots",

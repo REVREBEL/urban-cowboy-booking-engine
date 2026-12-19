@@ -131,85 +131,126 @@ CLICK_SIDEBAR_NAV_JS = r"""(navName) => {
   };
 }"""
 
-ENABLE_CONFIGURABLE_CARDS_JS = r"""() => {
+MARK_CONFIGURABLE_CARDS_SWITCH_JS = r"""() => {
   const isVis = (el) => {
     if (!el || el.hidden) return false;
     const s = getComputedStyle(el);
+    if (s.display === 'none' || s.visibility === 'hidden' || parseFloat(s.opacity) === 0) return false;
     const r = el.getBoundingClientRect();
-    return s.display !== 'none' && s.visibility !== 'hidden' && r.width > 1 && r.height > 1;
+    return r.width > 1 && r.height > 1;
   };
-  const log = { visitedEngineOptions: false, toggledControls: [], saved: false };
 
-  const engineNav = [...document.querySelectorAll('.side [data-nav]')].find(e => e.dataset.nav === 'Engine Options');
-  if (!engineNav) return log;
-  engineNav.click();
-  log.visitedEngineOptions = true;
+  // Clear any stale temporary markers
+  document.querySelectorAll('[data-audit-crc-target]').forEach(el => el.removeAttribute('data-audit-crc-target'));
+  document.querySelectorAll('[data-audit-crc-row]').forEach(el => el.removeAttribute('data-audit-crc-row'));
 
   const main = document.querySelector('.main') || document.body;
-  const tabs = [...main.querySelectorAll('[data-engine-tab]')];
-  const tabTargets = tabs.length ? tabs : [null];
+  const switchSel = '[data-component="shadcn-switch"], [role="switch"], button[aria-checked], input[type="checkbox"]';
 
-  const tryToggleInCurrentView = () => {
-    // Look for switches / checkboxes related to Configurable Rate Cards
-    const containers = [...main.querySelectorAll('.admin-field, .admin-card, label, div')].filter(el => {
-      if (!isVis(el)) return false;
-      const t = (el.textContent || '').replace(/\s+/g, ' ').trim();
-      return /configurable\s+rate\s+card/i.test(t) && t.length < 320;
-    });
+  // Find every visible element in .main that mentions "Configurable Rate Cards" AND contains at least one switch/checkbox,
+  // then sort by FEWEST switches/checkboxes first and SMALLEST text length second so we ALWAYS isolate the exact leaf row
+  // (never an outer .admin-card or wrapper div containing sibling settings like Icons or Member Rates!).
+  const candidates = [];
+  for (const el of main.querySelectorAll('*')) {
+    if (!isVis(el)) continue;
+    const txt = (el.textContent || '').replace(/\s+/g, ' ').trim();
+    if (!/configurable\s+rate\s+cards?/i.test(txt)) continue;
+    const controls = [...el.querySelectorAll(switchSel)];
+    if (!controls.length) continue;
+    // Count distinct logical switches in this container (a shadcn-switch wrapping an input[type=checkbox] counts as 1)
+    const logicalSwitches = controls.filter(c => !(c.tagName === 'INPUT' && c.closest('[data-component="shadcn-switch"], [role="switch"]')));
+    const count = Math.max(1, logicalSwitches.length);
+    candidates.push({ el, count, len: txt.length, txt: txt.slice(0, 140) });
+  }
 
-    for (const box of containers) {
-      const cb = box.querySelector('input[type="checkbox"]');
-      if (cb) {
-        if (!cb.checked) {
-          cb.click();
-          if (!cb.checked) {
-            cb.checked = true;
-            cb.dispatchEvent(new Event('input', { bubbles: true }));
-            cb.dispatchEvent(new Event('change', { bubbles: true }));
-          }
-          log.toggledControls.push(`checkbox#${cb.id || cb.name || 'configurable-rate-cards'}`);
-        } else {
-          log.toggledControls.push(`already-on:checkbox#${cb.id || cb.name || 'configurable-rate-cards'}`);
-        }
-        return true;
-      }
-      const sw = box.querySelector('[role="switch"], [data-component="shadcn-switch"], button[aria-checked]');
-      if (sw) {
-        const isOn = sw.getAttribute('aria-checked') === 'true' || sw.dataset.state === 'checked' || sw.classList.contains('checked');
-        if (!isOn) {
-          sw.click();
-          log.toggledControls.push(`switch:${sw.id || sw.className || 'shadcn-switch'}`);
-        } else {
-          log.toggledControls.push(`already-on:switch`);
-        }
-        return true;
-      }
+  if (!candidates.length) {
+    return { found: false };
+  }
+
+  candidates.sort((a, b) => (a.count - b.count) || (a.len - b.len));
+  const best = candidates[0];
+  const row = best.el;
+  row.setAttribute('data-audit-crc-row', '1');
+
+  const sw = row.querySelector('[data-component="shadcn-switch"], [role="switch"], button[aria-checked]');
+  const cb = row.querySelector('input[type="checkbox"]');
+  const lbl = row.querySelector('label');
+
+  // Prefer visible interactive switch widget or label over hidden 1x1 pointer-events:none checkbox input
+  let clickTarget = null;
+  if (sw && isVis(sw)) clickTarget = sw;
+  else if (lbl && isVis(lbl)) clickTarget = lbl;
+  else if (cb) clickTarget = cb;
+  else if (sw) clickTarget = sw;
+
+  if (!clickTarget) return { found: false };
+  clickTarget.setAttribute('data-audit-crc-target', '1');
+
+  const readOnState = () => {
+    if (sw) {
+      const aria = sw.getAttribute('aria-checked');
+      if (aria === 'true') return true;
+      if (sw.dataset.state === 'checked' || sw.classList.contains('checked') || sw.classList.contains('is-on')) return true;
+      if (aria === 'false') return false;
     }
-    return false;
+    if (cb) return Boolean(cb.checked);
+    return /\bOn\b/.test(row.textContent || '') && !/\bOff\b/.test(row.textContent || '');
   };
 
-  for (const tab of tabTargets) {
-    if (tab) tab.click();
-    if (tryToggleInCurrentView()) break;
-  }
+  return {
+    found: true,
+    logicalSwitchCountInRow: best.count,
+    rowText: best.txt,
+    rowTag: row.tagName.toLowerCase(),
+    rowClass: row.className || null,
+    targetTag: clickTarget.tagName.toLowerCase(),
+    targetRole: clickTarget.getAttribute('role'),
+    targetComponent: clickTarget.getAttribute('data-component'),
+    targetId: clickTarget.id || (cb && cb.id) || null,
+    targetName: (cb && cb.name) || null,
+    alreadyOn: readOnState()
+  };
+}"""
 
-  // Click Save draft / Save / Apply inside Engine Options if present so working + published flags sync
-  const saveBtns = [...main.querySelectorAll('button')].filter(b => {
-    if (!isVis(b) || b.disabled) return false;
-    const t = (b.textContent || '').replace(/\s+/g, ' ').trim().toLowerCase();
-    return ['save draft', 'publish changes', 'publish', 'save changes', 'save', 'apply'].includes(t);
-  });
-  for (const btn of saveBtns) {
-    btn.click();
-    log.saved = true;
+READ_CRC_ROW_STATE_JS = r"""() => {
+  const isVis = (el) => {
+    if (!el || el.hidden) return false;
+    const s = getComputedStyle(el);
+    if (s.display === 'none' || s.visibility === 'hidden' || parseFloat(s.opacity) === 0) return false;
+    const r = el.getBoundingClientRect();
+    return r.width > 1 && r.height > 1;
+  };
+  const main = document.querySelector('.main') || document.body;
+  const row = document.querySelector('[data-audit-crc-row="1"]');
+  let isOn = null;
+  if (row) {
+    const sw = row.querySelector('[data-component="shadcn-switch"], [role="switch"], button[aria-checked]');
+    const cb = row.querySelector('input[type="checkbox"]');
+    if (sw && sw.getAttribute('aria-checked') !== null) {
+      isOn = sw.getAttribute('aria-checked') === 'true';
+    } else if (cb) {
+      isOn = Boolean(cb.checked);
+    }
   }
+  const actionBtns = [...main.querySelectorAll('button')]
+    .filter(isVis)
+    .map(b => ({
+      text: (b.textContent || '').replace(/\s+/g, ' ').trim(),
+      disabled: Boolean(b.disabled || b.getAttribute('aria-disabled') === 'true')
+    }))
+    .filter(b => /^(save|publish|apply|cancel|confirm)/i.test(b.text));
 
-  if (typeof window.configurableCardsEnabled === 'function') {
-    try {
-      log.configurableCardsEnabledNow = Boolean(window.configurableCardsEnabled());
-    } catch (e) {}
-  }
-  return log;
+  let fnResult = null;
+  try {
+    if (typeof configurableCardsEnabled === 'function') fnResult = Boolean(configurableCardsEnabled());
+  } catch (e) {}
+
+  return { isOn, actionBtns, configurableCardsEnabled: fnResult };
+}"""
+
+CLEANUP_CRC_MARKERS_JS = r"""() => {
+  document.querySelectorAll('[data-audit-crc-target]').forEach(el => el.removeAttribute('data-audit-crc-target'));
+  document.querySelectorAll('[data-audit-crc-row]').forEach(el => el.removeAttribute('data-audit-crc-row'));
 }"""
 
 INSPECT_JS = r"""(ctx) => {
@@ -605,19 +646,113 @@ with sync_playwright() as p:
     except Exception as e:
         home_gate_info = {"error": str(e)}
 
-    # Step 2.5: Explicitly enable Configurable Rate Cards in Engine Options before route traversal
+    # Step 2.5: Explicitly enable & save Configurable Rate Cards in Engine Options using real Playwright clicks
     # so feature-flagged sidebar routes (Rate Cards, Themes) are unlocked and auditable in every session.
-    engine_setup_info = {}
+    engine_setup_info = {
+        "visitedEngineOptions": False,
+        "tabsChecked": [],
+        "toggledControls": [],
+        "saved": False,
+        "savedButtonsClicked": [],
+        "configurableCardsEnabledNow": None,
+    }
     if workspace_entered:
         try:
-            engine_setup_info = page.evaluate(ENABLE_CONFIGURABLE_CARDS_JS)
+            nav_eo = page.evaluate(CLICK_SIDEBAR_NAV_JS, "Engine Options")
             page.wait_for_timeout(180)
-            # Re-verify workspace & return cleanly to initial section before starting ordered loop
+            engine_setup_info["visitedEngineOptions"] = Boolean(nav_eo.get("found"))
+
+            tab_count = page.locator(".main [data-engine-tab]").count()
+            tab_indices = list(range(tab_count)) if tab_count > 0 else [None]
+
+            for t_idx in tab_indices:
+                tab_label = "default"
+                if t_idx is not None:
+                    tab_loc = page.locator(".main [data-engine-tab]").nth(t_idx)
+                    if tab_loc.is_visible():
+                        tab_label = (tab_loc.inner_text() or f"tab-{t_idx}").strip()
+                        tab_loc.click(timeout=2000)
+                        page.wait_for_timeout(140)
+
+                mark_info = page.evaluate(MARK_CONFIGURABLE_CARDS_SWITCH_JS)
+                engine_setup_info["tabsChecked"].append({"tab": tab_label, **mark_info})
+                if not mark_info.get("found"):
+                    page.evaluate(CLEANUP_CRC_MARKERS_JS)
+                    continue
+
+                if not mark_info.get("alreadyOn"):
+                    # 1) Primary attempt: real Playwright pointer click on the visible switch widget / label
+                    target_loc = page.locator('[data-audit-crc-target="1"]').first
+                    try:
+                        target_loc.scroll_into_view_if_needed(timeout=1500)
+                        target_loc.click(timeout=2000)
+                    except Exception:
+                        target_loc.click(timeout=2000, force=True)
+                    page.wait_for_timeout(150)
+
+                    state_after = page.evaluate(READ_CRC_ROW_STATE_JS)
+
+                    # 2) Fallback attempt if custom switch wrapper needed direct checkbox / label / event activation
+                    if state_after.get("isOn") is not True:
+                        page.evaluate(r'''() => {
+                            const row = document.querySelector('[data-audit-crc-row="1"]');
+                            if (!row) return;
+                            const sw = row.querySelector('[data-component="shadcn-switch"], [role="switch"], button[aria-checked]');
+                            const cb = row.querySelector('input[type="checkbox"]');
+                            if (sw) sw.click();
+                            if (cb && !cb.checked) {
+                                cb.click();
+                                if (!cb.checked) cb.checked = true;
+                                cb.dispatchEvent(new Event('input', { bubbles: true }));
+                                cb.dispatchEvent(new Event('change', { bubbles: true }));
+                            }
+                        }''')
+                        page.wait_for_timeout(150)
+                        state_after = page.evaluate(READ_CRC_ROW_STATE_JS)
+
+                    desc = f"{tab_label}:{mark_info.get('targetComponent') or mark_info.get('targetTag')}#{mark_info.get('targetId') or mark_info.get('targetName') or 'configurable-rate-cards'}"
+                    engine_setup_info["toggledControls"].append(desc)
+                    engine_setup_info["postToggleState"] = state_after
+                else:
+                    engine_setup_info["toggledControls"].append(f"{tab_label}:already-on")
+
+                page.evaluate(CLEANUP_CRC_MARKERS_JS)
+
+                # Click Save draft (and any follow-up Publish / Apply / Confirm button) using real Playwright clicks
+                for _pass in range(2):
+                    clicked_in_pass = False
+                    for btn_label in ["Save draft", "Publish changes", "Publish", "Save changes", "Save", "Apply", "Confirm"]:
+                        # Check inside .main and any open confirmation modal/dialog
+                        candidates_loc = page.locator(f".main button:has-text('{btn_label}'), dialog button:has-text('{btn_label}'), .modal button:has-text('{btn_label}')")
+                        cnt = candidates_loc.count()
+                        for b_i in range(cnt):
+                            b_loc = candidates_loc.nth(b_i)
+                            if b_loc.is_visible() and b_loc.is_enabled():
+                                txt_exact = (b_loc.inner_text() or "").strip().lower()
+                                if txt_exact == btn_label.lower():
+                                    b_loc.scroll_into_view_if_needed(timeout=1500)
+                                    b_loc.click(timeout=2000)
+                                    page.wait_for_timeout(180)
+                                    engine_setup_info["saved"] = True
+                                    engine_setup_info["savedButtonsClicked"].append(f"{tab_label}:{btn_label}")
+                                    clicked_in_pass = True
+                                    break
+                        if clicked_in_pass:
+                            break
+                    if not clicked_in_pass:
+                        break
+
+            final_check = page.evaluate(READ_CRC_ROW_STATE_JS)
+            engine_setup_info["configurableCardsEnabledNow"] = final_check.get("configurableCardsEnabled")
+            engine_setup_info["finalActionButtons"] = final_check.get("actionBtns")
+
+            # Return cleanly to initial section before starting ordered route traversal
             page.evaluate(ENSURE_WORKSPACE_JS, "Locations")
             page.evaluate(CLICK_SIDEBAR_NAV_JS, "Locations")
             page.wait_for_timeout(140)
         except Exception as e:
-            engine_setup_info = {"error": str(e)}
+            page.evaluate(CLEANUP_CRC_MARKERS_JS)
+            engine_setup_info["error"] = str(e)
 
     # Collect sidebar routes strictly from `.side [data-nav]` (excluding breadcrumb `[data-nav]` buttons inside `.main`)
     nav_names = page.evaluate(r"""() => {
@@ -826,7 +961,7 @@ report = {
 out_path = root / "browser-report.json"
 out_path.write_text(json.dumps(report, indent=2), encoding="utf-8")
 print(
-    f"Workspace entered: {workspace_entered} | Configurable cards setup: {bool(engine_setup_info.get('toggledControls'))} | "
+    f"Workspace entered: {workspace_entered} | Configurable cards setup: toggled={bool(engine_setup_info.get('toggledControls'))}, saved={engine_setup_info.get('saved')} | "
     f"Traversed {len(routes)} routes ({visible_routes} visible, {verified_routes} verified, "
     f"{failed_routes} failed/incomplete, {nested_editors_inspected} nested editors): "
     f"{len(violations)} violations · {len(reviews)} reviews · {len(errors)} JS errors · "
