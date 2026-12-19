@@ -1,0 +1,41 @@
+[
+  {
+    "selector": "#mockSignIn",
+    "classes": [
+      "button",
+      "primary"
+    ],
+    "minHeight": 40,
+    "padding": 16,
+    "radius": 10,
+    "borderStyle": "solid",
+    "background": "rgb(51, 51, 51)",
+    "pass": true
+  },
+  {
+    "selector": "[data-home-nav]:not([data-home-booking])",
+    "classes": [
+      "button",
+      "primary"
+    ],
+    "minHeight": 40,
+    "padding": 16,
+    "radius": 10,
+    "borderStyle": "solid",
+    "background": "rgb(51, 51, 51)",
+    "pass": true
+  },
+  {
+    "selector": "[data-home-booking]",
+    "classes": [
+      "button",
+      "secondary"
+    ],
+    "minHeight": 40,
+    "padding": 16,
+    "radius": 10,
+    "borderStyle": "solid",
+    "background": "rgb(255, 255, 255)",
+    "pass": true
+  }
+]

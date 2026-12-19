@@ -1,0 +1,14 @@
+{
+  "mode": "fix",
+  "changes": [
+    {
+      "file": "../urban-cowboy-admin-blueprint_compliance-v13.html",
+      "rule": "DS-005",
+      "offset": 99844,
+      "line": 708,
+      "column": 186,
+      "before": "<button class=\"home-link\" id=\"homeSignout\">",
+      "after": "<button class=\"button link home-link\" id=\"homeSignout\">"
+    }
+  ]
+}

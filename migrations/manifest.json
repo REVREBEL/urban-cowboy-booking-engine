@@ -140,6 +140,16 @@
       "id": 28,
       "file": "0028_correct_system_content_categories.sql",
       "sha256": "d0efd43c1a174adc35020c4734c7b459f9f3cd799f83084b7a082defb30b5991"
+    },
+    {
+      "id": 29,
+      "file": "0029_icon_category_consistency.sql",
+      "sha256": "fd10a9e7e18d4647daf2476625d657ce0a0c0dc6d21667870eb70c8d12dd3286"
+    },
+    {
+      "id": 30,
+      "file": "0030_policy_content_category.sql",
+      "sha256": "30ecb0e37a782a0d2bb46e3ada23df5f806b7fa7a56bd9d355c8402290f4e86f"
     }
   ]
 }

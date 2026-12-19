@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
 import { DatabaseSync } from "node:sqlite";
 import {
-  checkIconDuplicates, createIcon, createAmenityFeature, listIcons, serveIcon,
+  checkIconDuplicates, createIcon, replaceIconSvg, createAmenityFeature, listIcons, serveIcon,
   setFeatureIcon, updateFeatureScope, updateIconScope, setIconStatus, validateSvg,
 } from "../worker/icon-registry.ts";
 
@@ -38,6 +38,9 @@ function makeDb() {
   db.exec("ALTER TABLE amenity_registry_revision RENAME TO amenity_registry_revisions");
   db.exec(read("migrations/0026_system_content_categories.sql"));
   db.exec(read("migrations/0028_correct_system_content_categories.sql"));
+  db.exec(read("migrations/0029_icon_category_consistency.sql"));
+  db.exec(read("migrations/0030_policy_content_category.sql"));
+  db.exec(read("migrations/0001_baseline.sql").match(/CREATE TABLE "audit_logs" \([\s\S]*?\);/)![0]);
   return db;
 }
 function d1(db: DatabaseSync): any {
@@ -88,8 +91,8 @@ test("SVG validation accepts exporter XML prologs and strips external DTD withou
   const exported = `\uFEFF<?xml version="1.0" standalone="no"?>\n<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 20010904//EN"\n "http://www.w3.org/TR/2001/REC-SVG-20010904/DTD/svg10.dtd">\n${artwork}`;
   const valid = validateSvg(exported);
   assert.ok(valid);
-  assert.equal(valid.sanitized, artwork);
-  assert.equal(valid.normalized, artwork);
+  assert.equal(valid.sanitized, artwork.replace(/ width="[^"]*" height="[^"]*"/, ""));
+  assert.equal(valid.normalized, valid.sanitized);
   assert.equal(valid.viewBox, "0 0 2400 1792");
   assert.equal(validateSvg('<!DOCTYPE svg [<!ENTITY x "unsafe">]><svg></svg>'), null);
   assert.equal(validateSvg('<?xml version="1.0"?><svg><script/></svg>'), null);
@@ -103,7 +106,7 @@ test("exported SVG uploads store only the sanitized SVG document", async () => {
   assert.equal(response.status, 201, JSON.stringify(await response.clone().json()));
   const id = (await response.json() as any).id;
   const stored = db.prepare("SELECT svg_content,view_box FROM icons WHERE id=?").get(id) as any;
-  assert.equal(stored.svg_content, artwork);
+  assert.equal(stored.svg_content, validateSvg(artwork)?.sanitized);
   assert.equal(stored.view_box, "0 0 2400 1792");
   assert.equal((await checkIconDuplicates(d1(db), TENANT, "Pendleton Thunderbird", exported)).matches[0].matchType, "exact_svg");
 });
@@ -352,7 +355,7 @@ test("listIcons filters by category and exposes a full category facet", async ()
 
   // Admins can see categories across all statuses for the picker.
   const adminView = await listIcons(listCtx(db, "?status=all"), admin);
-  assert.deepEqual(((await adminView.json() as any).categories).map((c:any)=>c.code).sort(), ["location", "other", "outlet", "property", "rooms"]);
+  assert.deepEqual(((await adminView.json() as any).categories).map((c:any)=>c.code).sort(), ["location", "other", "outlet", "policy", "property", "rooms"]);
   db.close();
 });
 
@@ -402,7 +405,7 @@ test("category facet includes global icons when a property is selected", async (
   const response = await listIcons(listCtx(db, `?location=${CATS}&status=all`), admin);
   assert.equal(response.status, 200);
   const json = await response.json() as any;
-  assert.deepEqual(json.categories.map((c:any)=>c.code).sort(), ["location", "other", "outlet", "property", "rooms"]);
+  assert.deepEqual(json.categories.map((c:any)=>c.code).sort(), ["location", "other", "outlet", "policy", "property", "rooms"]);
   assert.deepEqual(json.items.map((item: any) => item.id).sort(), ["global-icon", "local-icon"]);
   db.close();
 });
@@ -470,4 +473,42 @@ test("non-active icons are not served on the public endpoint", async () => {
   }, id);
   assert.equal(served.status, 404);
   db.close();
+});
+
+ test("responsive SVG optimization preserves child dimensions and geometry", () => {
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1200" viewBox="0 0 1200 1200">\n<rect width="100" height="200"/><path d="M 0  0\n L 100 200"/></svg>';
+  const result = validateSvg(svg)!;
+  assert.ok(result);
+  assert.equal(result.viewBox, "0 0 1200 1200");
+  assert.ok(!result.sanitized.split(">")[0].includes("width="));
+  assert.ok(result.sanitized.includes('<rect width="100" height="200"/>'));
+  assert.ok(result.sanitized.includes('d="M 0 0 L 100 200"'));
+  assert.equal(validateSvg(result.sanitized)?.sanitized, result.sanitized);
+  assert.equal(validateSvg(svg.replace('0 0 1200 1200', '0 0 0 1200')), null);
+});
+
+
+test("SVG replacement preserves identity, rejects stale writes and duplicates, and audits the change", async()=>{
+  const db=makeDb();
+  const created=await createIcon(ctx(db,input()),admin);
+  assert.equal(created.status,201);
+  const {id}=await created.json() as any;
+  const before=db.prepare("SELECT * FROM icons WHERE id=?").get(id) as any;
+  const next=SVG.replace("M2 2 L20 20","M3 3 L18 18");
+  const request=(svgContent:string,expectedHash=before.svg_hash)=>ctx(db,{svgContent,expectedHash},"PUT");
+  assert.equal((await replaceIconSvg(request(next),id,forbidden)).status,403);
+  assert.equal((await replaceIconSvg(request(next,"0".repeat(64)),id,admin)).status,409);
+  assert.equal((await replaceIconSvg(request("<svg><script/></svg>"),id,admin)).status,400);
+  const result=await replaceIconSvg(request(next),id,admin);
+  assert.equal(result.status,200);
+  const after=db.prepare("SELECT * FROM icons WHERE id=?").get(id) as any;
+  assert.equal(after.slug,before.slug);assert.equal(after.category_id,before.category_id);assert.equal(after.is_global,before.is_global);assert.notEqual(after.svg_hash,before.svg_hash);
+  assert.equal(after.svg_content,validateSvg(next)?.sanitized);
+  assert.equal((db.prepare("SELECT count(*) n FROM audit_logs WHERE target_id=? AND action='icon_svg_replaced'").get(id) as any).n,1);
+  assert.equal((await replaceIconSvg(request(SVG),id,admin)).status,409);
+  const other=SVG.replace("M2 2 L20 20","M4 4 L16 16");
+  assert.equal((await createIcon(ctx(db,input("Other artwork",{svgContent:other})),admin)).status,201);
+  assert.equal((await replaceIconSvg(request(other,after.svg_hash),id,admin)).status,409);
+  const response=await serveIcon({env:{DB:d1(db),TENANT_ID:TENANT},request:new Request("https://example.test/icon",{headers:{"If-None-Match":`"${before.svg_hash}"`}})} as any,id);
+  assert.equal(response.status,200);assert.equal(response.headers.get("ETag"),`"${after.svg_hash}"`);
 });

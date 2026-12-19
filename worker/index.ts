@@ -1,3 +1,4 @@
+import { systemAdminRoute } from "./system-admin.ts";
 import { listAuthorizedProperties, listAdminReferences } from "./property-access.ts";
 import { inviteUser, listAccessAudit, listUsers, replaceUserLocations, updateUser } from "./user-admin.ts";
 import { getDataSyncStatus, listAuditLogs, triggerMewsReferenceSync } from "./audit-sync.ts";
@@ -65,7 +66,7 @@ import {
 import { adminSiteSettingsRead, siteSettingsRead } from "./property-settings.ts";
 import { listAppSettings, saveAppSetting } from "./app-settings.ts";
 import { engineOptionFlagsResponse, listEngineOptions, rateCardsRouteDecision, rateCardsRuntimeState, saveEngineOption } from "./engine-options.ts";
-import { createIcon, iconDuplicatePreview, listIcons, serveIcon,
+import { createIcon, iconDuplicatePreview, listIcons, serveIcon, replaceIconSvg,
   createAmenityFeature, setFeatureIcon, setIconStatus, updateFeatureScope, updateIconScope } from "./icon-registry.ts";
 import { dashboardPageRequest, isAdminPageRoute } from "./admin-pages.ts";
 import {
@@ -232,6 +233,7 @@ async function handleRequest(request: Request, env: Env, ctx: ExecutionContext):
     const url = new URL(request.url);
     if (url.pathname === "/api/admin/references" && request.method === "GET") return listAdminReferences(request, env);
     if (url.pathname === "/api/admin/property-scope" && request.method === "GET") return listAuthorizedProperties(request, env);
+    if (/^\/api\/admin\/system-(users|roles|permissions|tenants)(?:\/|$)/.test(url.pathname)) return systemAdminRoute(request, env);
     // COW-163 — Users & Access administration. Specific paths before :id.
     if (url.pathname.match(/^\/api\/admin\/users\/audit\/?$/)) {
       if (request.method !== "GET") return json({ error: "not_found" }, 404);
@@ -346,6 +348,11 @@ async function handleRequest(request: Request, env: Env, ctx: ExecutionContext):
       if (request.method !== "GET" && request.method !== "HEAD") return json({error:"not_found"},404);
       const icon = await serveIcon({request,env},publicIcon[1]);
       return request.method === "HEAD" ? new Response(null, {status: icon.status, headers: icon.headers}) : icon;
+    }
+    const replaceIcon = url.pathname.match(/^\/api\/admin\/icons\/([0-9a-f-]+)\/svg\/?$/i);
+    if (replaceIcon) {
+      if (request.method !== "PUT") return json({error:"not_found"},404);
+      return replaceIconSvg({request,env},replaceIcon[1]);
     }
     const editIconScope = url.pathname.match(/^\/api\/admin\/icons\/([0-9a-f-]+)\/scope\/?$/i);
     if (editIconScope) {

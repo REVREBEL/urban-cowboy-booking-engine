@@ -539,6 +539,14 @@ export async function applyDirectory(principal: Principal, db: DirectoryDb): Pro
 }
 async function applySystemAccess(principal: Principal, db: DirectoryDb): Promise<Principal | Response> {
   try {
+    // Explicitly seeded pending identities bind only to a verified Access JWT.
+    // This function is never called by the synthetic local preview path.
+    if (principal.sub && principal.email) {
+      const email = principal.email.toLowerCase();
+      await db.batch([db.prepare(`UPDATE system_users SET external_subject=?1,updated_at=datetime('now')
+        WHERE status='active' AND lower(email)=?2 AND external_subject='pending-access:' || ?2
+        AND NOT EXISTS(SELECT 1 FROM system_users WHERE external_subject=?1)`).bind(principal.sub,email)]);
+    }
     const row = await db.prepare(`SELECT su.id,su.role_id,sr.code AS role_code
       FROM system_users su JOIN system_roles sr ON sr.id=su.role_id
       WHERE su.status='active' AND su.external_subject=?1 AND lower(su.email)=lower(?2)

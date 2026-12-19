@@ -27,56 +27,56 @@ export interface BuildingIconProps {
 
 const BUILDING_ICON_CONFIG: Record<
   BuildingIconName,
-  { src: string; heightClass: string; label: string }
+  { src: string; height: number; label: string }
 > = {
   Default: {
     src: "/assets/icons/buildings/lodge.svg",
-    heightClass: "h-[154.88px]",
+    height: 154.88,
     label: "The Lodge",
   },
   Alpine: {
     src: "/assets/icons/buildings/alpine.svg",
-    heightClass: "h-[144.028px]",
+    height: 144.028,
     label: "Alpine",
   },
   SlideMountain: {
     src: "/assets/icons/buildings/slide_mountain_haus.svg",
-    heightClass: "h-[196.149px]",
+    height: 196.149,
     label: "Slide Mountain Haus",
   },
   Ralphs: {
     src: "/assets/icons/buildings/ralphs_bar_bowling.svg",
-    heightClass: "h-[130.089px]",
+    height: 130.089,
     label: "Ralph’s Bar and Bowling",
   },
   Chalet: {
     src: "/assets/icons/buildings/chalet.svg",
-    heightClass: "h-[144.476px]",
+    height: 144.476,
     label: "Chalet",
   },
   ForestHaus: {
     src: "/assets/icons/buildings/forest_haus.svg",
-    heightClass: "h-[228.762px]",
+    height: 228.762,
     label: "Forest Haus",
   },
   MountianViewHaus: {
     src: "/assets/icons/buildings/mountian_view_haus.svg",
-    heightClass: "h-[131.991px]",
+    height: 131.991,
     label: "Mountain View Haus",
   },
   EstonianSauna: {
     src: "/assets/icons/buildings/estonian_sauna.svg",
-    heightClass: "h-[171.469px]",
+    height: 171.469,
     label: "Estonian Sauna",
   },
   Cabin: {
     src: "/assets/icons/buildings/cabin.svg",
-    heightClass: "h-[171.342px]",
+    height: 171.342,
     label: "Cabin",
   },
   OpasCabin: {
     src: "/assets/icons/buildings/opas_cabin.svg",
-    heightClass: "h-[192.172px]",
+    height: 192.172,
     label: "Opa’s Cabin",
   },
 };
@@ -115,12 +115,13 @@ export function BuildingIcon({
       data-figma-node="1352:9306"
       data-building-name={buildingName}
       data-color={color}
-      className={["flex items-center justify-center", className]
+      className={["flex w-full min-w-0 max-w-[283px] items-center justify-center", className]
         .filter(Boolean)
         .join(" ")}
     >
       <div
-        className={["relative w-70.75 shrink-0", config.heightClass].join(" ")}
+        className="relative w-full min-w-0"
+        style={{ aspectRatio: `283 / ${config.height}` }}
         role="img"
         aria-label={config.label}
       >

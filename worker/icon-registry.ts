@@ -12,7 +12,7 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 const iconUploadSchema = z.object({
   name: z.string().trim().min(1).max(200),
   slug: z.string().trim().min(1).max(160).regex(/^[a-z0-9][a-z0-9-]*$/),
-  category: z.string().trim().min(1).max(100).default("other"),
+  category: z.string().trim().min(1).max(100),
   svgContent: z.string().min(20).max(100_000),
   isGlobal: z.boolean().optional(),
   locationIds: z.array(z.string().min(1).max(200)).max(100).default([]),
@@ -72,9 +72,20 @@ export function validateSvg(svg: string): { viewBox: string | null; sanitized: s
     if (!selfClosing) stack.push(tag);
   }
   if (stack.length) return null;
-  const vb = source.match(/\bviewBox\s*=\s*["']([^"']+)["']/);
-  const sanitized = source;
-  return { viewBox: vb?.[1] ?? null, sanitized, normalized: sanitized.replace(/>\s+</g, "><").trim() };
+  const root = tags[0][0];
+  const vb = root.match(/\bviewBox\s*=\s*["']([^"']+)["']/);
+  const coordinates = vb?.[1].trim().split(/[\s,]+/).map(Number);
+  if (!coordinates || coordinates.length !== 4 || !coordinates.every(Number.isFinite) || coordinates[2] <= 0 || coordinates[3] <= 0) return null;
+  // Lossless optimization: retain geometry, paint, transforms and the original
+  // coordinate system. Only remove root dimensions and redundant syntax.
+  const optimizedRoot = root.replace(/\s+(?:width|height)\s*=\s*(?:"[^"]*"|'[^']*')/g, "");
+  const sanitized = (optimizedRoot + source.slice(root.length))
+    .replace(/\s+d\s*=\s*(["'])([^"']*)\1/g, (_match, quote, path) => {
+      const compact = path.trim().replace(/\s+/g, " ").replace(/\s*,\s*/g, ",");
+      return ` d=${quote}${compact}${quote}`;
+    })
+    .replace(/>\s+</g, "><").trim();
+  return { viewBox: vb![1], sanitized, normalized: sanitized };
 }
 
 async function sha256(input: string) {
@@ -110,9 +121,9 @@ export async function checkIconDuplicates(db: D1Database, tenant: string, name: 
   const valid = validateSvg(svg);
   if (!valid) return { error: "invalid_svg", matches: [] };
   const [hash, normalizedHash] = await Promise.all([sha256(valid.sanitized), sha256(valid.normalized)]);
-  const candidates = await db.prepare("SELECT id,name,slug,svg_hash,normalized_svg_hash FROM icons WHERE tenant_id=?1").bind(tenant).all();
+  const candidates = await db.prepare("SELECT id,name,slug,svg_hash,normalized_svg_hash,svg_content FROM icons WHERE tenant_id=?1").bind(tenant).all();
   const matches = (candidates.results ?? []).flatMap((item: any) => {
-    const matchType = item.svg_hash === hash ? "exact_svg" : item.normalized_svg_hash === normalizedHash ? "normalized_svg" : similarNames(name, item.name) ? "similar_name" : null;
+    const matchType = item.svg_hash === hash ? "exact_svg" : (item.normalized_svg_hash === normalizedHash || validateSvg(item.svg_content)?.normalized === valid.normalized) ? "normalized_svg" : similarNames(name, item.name) ? "similar_name" : null;
     return matchType ? [{ id: item.id, name: item.name, slug: item.slug, matchType }] : [];
   }).sort((a,b)=>{
     const rank: Record<string,number> = {exact_svg:0, normalized_svg:1, similar_name:2};
@@ -214,7 +225,7 @@ export async function listIcons(ctx: IconCtx, auth: IconAuth = authorizePortfoli
     bindIdx++;
   }
 
-  sql += ` ORDER BY i.category,i.name`;
+  sql += ` ORDER BY c.code,i.name`;
 
   const rows = await db.prepare(sql).bind(...binds).all();
 
@@ -285,9 +296,9 @@ export async function createIcon(ctx: IconCtx, auth: IconAuth = authorizePortfol
   if (duplicates.matches.some(match => match.matchType !== "similar_name") || (duplicates.matches.length && !value.confirmUnique)) return json({ error: "possible_duplicate", matches: duplicates.matches }, 409);
   const id = crypto.randomUUID();
   const statements: D1PreparedStatement[] = [db.prepare(`INSERT INTO icons
-     (id,tenant_id,name,slug,category_id,svg_content,svg_hash,normalized_svg_hash,view_box,is_global)
-     VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10)`)
-     .bind(id,principal.tenantId,value.name,value.slug,category.id,validatedSvg.sanitized,duplicates.hash,duplicates.normalizedHash,duplicates.viewBox,global?1:0)];
+     (id,tenant_id,name,slug,category,category_id,svg_content,svg_hash,normalized_svg_hash,view_box,is_global)
+     VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11)`)
+     .bind(id,principal.tenantId,value.name,value.slug,value.category,category.id,validatedSvg.sanitized,duplicates.hash,duplicates.normalizedHash,duplicates.viewBox,global?1:0)];
   for (const locationId of value.locationIds) statements.push(db.prepare("INSERT INTO icon_locations(tenant_id,icon_id,location_id) VALUES (?1,?2,?3)")
     .bind(principal.tenantId,id,locationId));
   if (value.amenitiesFeaturesId) statements.push(db.prepare("UPDATE amenities_features SET icon_id=?1,updated_at=datetime('now') WHERE tenant_id=?2 AND id=?3")
@@ -303,6 +314,41 @@ export async function createIcon(ctx: IconCtx, auth: IconAuth = authorizePortfol
     ? await refreshAmenitySnapshots(db,principal.tenantId,["amenities","roomAmenities"]) : true;
   return json({ id, slug: value.slug, isGlobal: global,
     linkedFeatureId: value.amenitiesFeaturesId ?? null, snapshotRefreshed }, 201);
+}
+
+/** Replace artwork without changing the registry identity or its associations. */
+export async function replaceIconSvg(ctx: IconCtx, id: string, auth: IconAuth = authorizePortfolioRequest): Promise<Response> {
+  const principal = await authorized(ctx, auth, "admin");
+  if (principal instanceof Response) return principal;
+  const db = ctx.env.DB;
+  if (!db) return json({error:"D1 not configured"},503);
+  let raw: unknown;
+  try { raw = await ctx.request.json(); } catch { return json({error:"invalid_json"},400); }
+  const parsed = z.object({svgContent:iconUploadSchema.shape.svgContent,expectedHash:z.string().regex(/^[a-f0-9]{64}$/),category:iconUploadSchema.shape.category.optional()}).strict().safeParse(raw);
+  if (!parsed.success) return json({error:"invalid_input"},400);
+  const tenant = principal.tenantId;
+  const row = await db.prepare("SELECT name,svg_hash,category,category_id FROM icons WHERE tenant_id=?1 AND id=?2").bind(tenant,id).first<{name:string;svg_hash:string;category:string;category_id:string}>();
+  if (!row) return json({error:"not_found"},404);
+  if (row.svg_hash !== parsed.data.expectedHash) return json({error:"icon_changed"},409);
+  const valid = validateSvg(parsed.data.svgContent);
+  if (!valid) return json({error:"invalid_svg"},400);
+  const duplicates = await checkIconDuplicates(db,tenant,row.name,parsed.data.svgContent);
+  if ("error" in duplicates) return json({error:duplicates.error},400);
+  const matches = duplicates.matches.filter(m=>m.id!==id && m.matchType!=="similar_name");
+  if (matches.length) return json({error:"possible_duplicate",matches},409);
+  const category = parsed.data.category ? await db.prepare("SELECT id,code FROM sys_content_categories WHERE code=?1 AND active=1").bind(parsed.data.category).first<{id:string;code:string}>() : {id:row.category_id,code:row.category};
+  if (!category) return json({error:"invalid_category"},400);
+  if (row.svg_hash===duplicates.hash && row.category_id===category.id) return json({id,svgHash:row.svg_hash,unchanged:true,snapshotRefreshed:true});
+  const auditId=crypto.randomUUID();
+  try {
+    await db.batch([
+      db.prepare("INSERT INTO audit_logs(id,tenant_id,actor,action,target_type,target_id,metadata_json) SELECT ?1,?2,?3,'icon_svg_replaced','icon',?4,?5 WHERE EXISTS(SELECT 1 FROM icons WHERE tenant_id=?2 AND id=?4 AND svg_hash=?6)").bind(auditId,tenant,principal.email||principal.sub,id,JSON.stringify({previousHash:row.svg_hash,newHash:duplicates.hash,previousCategory:row.category,newCategory:category.code}),row.svg_hash),
+      db.prepare("UPDATE icons SET svg_content=?1,svg_hash=?2,normalized_svg_hash=?3,view_box=?4,category=?8,category_id=?9,updated_at=datetime('now') WHERE tenant_id=?5 AND id=?6 AND svg_hash=?7").bind(valid.sanitized,duplicates.hash,duplicates.normalizedHash,valid.viewBox,tenant,id,row.svg_hash,category.code,category.id),
+    ]);
+  } catch(e) { if (/UNIQUE constraint failed/.test(String(e))) return json({error:"duplicate_svg"},409); throw e; }
+  if (!await db.prepare("SELECT id FROM audit_logs WHERE id=?1").bind(auditId).first()) return json({error:"icon_changed"},409);
+  const snapshotRefreshed=await refreshAmenitySnapshots(db,tenant,["amenities","roomAmenities"]);
+  return json({id,svgHash:duplicates.hash,snapshotRefreshed});
 }
 
 /** Public, CDN-cacheable icon response; SVG is validated before storage. */

@@ -1,0 +1,23 @@
+import {readFile,writeFile} from 'node:fs/promises';
+import {resolve} from 'node:path';
+import {validateSvg} from '../worker/icon-registry.ts';
+const base='http://127.0.0.1:3001';
+const report=JSON.parse(await readFile('svg-icon-import-local-report.json','utf8'));
+const manifest=JSON.parse(await readFile('svg-icon-import-manifest.json','utf8'));
+const response=await fetch(base+'/api/admin/icons?status=all');
+if(!response.ok)throw Error('Registry unavailable');
+const registryData=await response.json();const registry=registryData.items;const categories=registryData.categories;
+const image=svg=>'data:image/svg+xml;base64,'+Buffer.from(svg).toString('base64');
+const rows=[];
+for(const row of report.filter(x=>x.status==='review')){
+ const item=manifest.find(x=>x.file===row.file);if(!item)throw Error('Missing manifest entry');
+ const svg=validateSvg(await readFile(resolve('public/assets/icons',item.file),'utf8'));if(!svg)throw Error('Invalid SVG');
+ const matches=[];
+ for(const match of row.matches){const icon=registry.find(x=>x.id===match.id);if(!icon)continue;
+ const url=base+'/api/icons/'+icon.id+'.svg'+(icon.is_global?'':'?location='+encodeURIComponent(icon.locationIds[0]||''));
+ const res=await fetch(url);matches.push({...match,hash:icon.svg_hash,preview:res.ok?image(await res.text()):null});}
+ rows.push({item,preview:image(svg.sanitized),matches});
+}
+const data=JSON.stringify(rows).replace(/</g,'\\u003c');
+const html=`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SVG import review</title><style>body{font:15px system-ui;background:#f5f4f0;color:#222;max-width:1100px;margin:30px auto;padding:0 20px}header{position:sticky;top:0;background:#f5f4f0;padding:12px 0;z-index:1}article{background:white;border:1px solid #ddd;border-radius:10px;padding:20px;margin:16px 0}.comparison{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:16px}.asset{border:1px solid #ddd;padding:12px;overflow-wrap:anywhere}.asset img{width:100%;height:160px;object-fit:contain;background:#eee}button,select{font:inherit;padding:9px;margin:8px 8px 0 0}small{display:block;color:#666}h2{font-size:17px}</style><header><h1>SVG import review</h1><p id="progress"></p><button id="export" disabled>Export approved manifest</button></header><main id="rows"></main><script>const rows=${data};const categories=${JSON.stringify(categories).replace(/</g,"\\u003c")};const classifications=new Map();const decisions=new Map();const el=(tag,text,parent)=>{const n=document.createElement(tag);if(text)n.textContent=text;if(parent)parent.append(n);return n};function refresh(){document.getElementById('progress').textContent=decisions.size+' / '+rows.length+' reviewed';document.getElementById('export').disabled=decisions.size!==rows.length;}function asset(parent,title,sub,src){const a=el('div','',parent);a.className='asset';if(src){const img=el('img','',a);img.src=src;img.alt=title;}else el('p','Preview unavailable',a);el('strong',title,a);el('small',sub,a);}for(const [i,row] of rows.entries()){const a=el('article','',document.getElementById('rows'));el('h2',(i+1)+'. '+row.item.name,a);const c=el('div','',a);c.className='comparison';asset(c,'Incoming',row.item.file,row.preview);for(const m of row.matches)asset(c,m.name,m.slug,m.preview);const cat=el('select','',a);cat.setAttribute('aria-label','Category for '+row.item.name);for(const category of categories){const option=el('option',category.name,cat);option.value=category.code;}cat.value=row.item.category;classifications.set(i,cat.value);cat.onchange=()=>classifications.set(i,cat.value);const select=el('select','',a);select.setAttribute('aria-label','Decision for '+row.item.name);for(const [value,label] of [['','Choose action'],['new','Import as new'],['skip','Skip'],...row.matches.filter(m=>m.preview).map(m=>['replace:'+m.id,'Replace '+m.name])]){const o=el('option',label,select);o.value=value;}select.onchange=()=>{if(!select.value)decisions.delete(i);else decisions.set(i,select.value);refresh();};}document.getElementById('export').onclick=()=>{const result=rows.flatMap((r,i)=>{const d=decisions.get(i);if(d==='skip')return [];if(d==='new')return [{...r.item,category:classifications.get(i),decision:'new'}];const m=r.matches.find(m=>'replace:'+m.id===d);return [{...r.item,category:classifications.get(i),decision:'replace',targetId:m.id,expectedHash:m.hash}];});const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(result,null,2)],{type:'application/json'}));a.download='svg-icon-approved-manifest.json';a.click();};refresh();</script></html>`;
+await writeFile('svg-icon-review.html',html);console.log('Review page generated:',rows.length,'icons');

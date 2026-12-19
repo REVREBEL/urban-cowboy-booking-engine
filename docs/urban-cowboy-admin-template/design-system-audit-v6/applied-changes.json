@@ -1,0 +1,356 @@
+{
+  "mode": "fix",
+  "changes": [
+    {
+      "file": "../urban-cowboy-admin-blueprint_compliance-v6.html",
+      "rule": "DS-005",
+      "offset": 124500,
+      "line": 693,
+      "column": 3004,
+      "before": "<button type=\"button\">",
+      "after": "<button class=\"button primary\" type=\"button\">"
+    },
+    {
+      "file": "../urban-cowboy-admin-blueprint_compliance-v6.html",
+      "rule": "DS-005",
+      "offset": 126397,
+      "line": 693,
+      "column": 4901,
+      "before": "<button type=\"button\" id=\"tenantLogoRemove\">",
+      "after": "<button class=\"button destructive\" type=\"button\" id=\"tenantLogoRemove\">"
+    },
+    {
+      "file": "../urban-cowboy-admin-blueprint_compliance-v6.html",
+      "rule": "DS-005",
+      "offset": 127205,
+      "line": 693,
+      "column": 5709,
+      "before": "<button type=\"button\">",
+      "after": "<button class=\"button secondary\" type=\"button\">"
+    },
+    {
+      "file": "../urban-cowboy-admin-blueprint_compliance-v6.html",
+      "rule": "DS-005",
+      "offset": 127901,
+      "line": 693,
+      "column": 6405,
+      "before": "<button type=\"button\">",
+      "after": "<button class=\"button primary\" type=\"button\">"
+    },
+    {
+      "file": "../urban-cowboy-admin-blueprint_compliance-v6.html",
+      "rule": "DS-005",
+      "offset": 128116,
+      "line": 693,
+      "column": 6620,
+      "before": "<button type=\"button\">",
+      "after": "<button class=\"button secondary\" type=\"button\">"
+    },
+    {
+      "file": "../urban-cowboy-admin-blueprint_compliance-v6.html",
+      "rule": "DS-005",
+      "offset": 130669,
+      "line": 693,
+      "column": 9173,
+      "before": "<button type=\"button\">",
+      "after": "<button class=\"button primary\" type=\"button\">"
+    },
+    {
+      "file": "../urban-cowboy-admin-blueprint_compliance-v6.html",
+      "rule": "DS-005",
+      "offset": 130987,
+      "line": 693,
+      "column": 9491,
+      "before": "<button type=\"button\">",
+      "after": "<button class=\"button primary\" type=\"button\">"
+    },
+    {
+      "file": "../urban-cowboy-admin-blueprint_compliance-v6.html",
+      "rule": "DS-005",
+      "offset": 131906,
+      "line": 693,
+      "column": 10410,
+      "before": "<button data-page-action=\"0\" type=\"button\">",
+      "after": "<button class=\"button ghost\" data-page-action=\"0\" type=\"button\">"
+    },
+    {
+      "file": "../urban-cowboy-admin-blueprint_compliance-v6.html",
+      "rule": "DS-005",
+      "offset": 132409,
+      "line": 693,
+      "column": 10913,
+      "before": "<button type=\"button\">",
+      "after": "<button class=\"button secondary\" type=\"button\">"
+    },
+    {
+      "file": "../urban-cowboy-admin-blueprint_compliance-v6.html",
+      "rule": "DS-005",
+      "offset": 132524,
+      "line": 693,
+      "column": 11028,
+      "before": "<button type=\"button\">",
+      "after": "<button class=\"button secondary\" type=\"button\">"
+    },
+    {
+      "file": "../urban-cowboy-admin-blueprint_compliance-v6.html",
+      "rule": "DS-005",
+      "offset": 132633,
+      "line": 693,
+      "column": 11137,
+      "before": "<button type=\"button\">",
+      "after": "<button class=\"button secondary\" type=\"button\">"
+    },
+    {
+      "file": "../urban-cowboy-admin-blueprint_compliance-v6.html",
+      "rule": "DS-005",
+      "offset": 132709,
+      "line": 693,
+      "column": 11213,
+      "before": "<button data-page-action=\"2\" type=\"button\">",
+      "after": "<button class=\"button primary\" data-page-action=\"2\" type=\"button\">"
+    },
+    {
+      "file": "../urban-cowboy-admin-blueprint_compliance-v6.html",
+      "rule": "DS-005",
+      "offset": 132813,
+      "line": 693,
+      "column": 11317,
+      "before": "<button data-page-action=\"0\" type=\"button\">",
+      "after": "<button class=\"button secondary\" data-page-action=\"0\" type=\"button\">"
+    },
+    {
+      "file": "../urban-cowboy-admin-blueprint_compliance-v6.html",
+      "rule": "DS-005",
+      "offset": 133198,
+      "line": 693,
+      "column": 11702,
+      "before": "<button data-page-action=\"1\" type=\"button\">",
+      "after": "<button class=\"button secondary\" data-page-action=\"1\" type=\"button\">"
+    },
+    {
+      "file": "../urban-cowboy-admin-blueprint_compliance-v6.html",
+      "rule": "DS-005",
+      "offset": 1350875,
+      "line": 769,
+      "column": 5931,
+      "before": "<button>",
+      "after": "<button class=\"button ghost\">"
+    },
+    {
+      "file": "../urban-cowboy-admin-blueprint_compliance-v6.html",
+      "rule": "DS-005",
+      "offset": 1351373,
+      "line": 770,
+      "column": 254,
+      "before": "<button type=\"button\">",
+      "after": "<button class=\"button secondary\" type=\"button\">"
+    },
+    {
+      "file": "../urban-cowboy-admin-blueprint_compliance-v6.html",
+      "rule": "DS-005",
+      "offset": 1351411,
+      "line": 770,
+      "column": 292,
+      "before": "<button type=\"button\">",
+      "after": "<button class=\"button secondary\" type=\"button\">"
+    },
+    {
+      "file": "../urban-cowboy-admin-blueprint_compliance-v6.html",
+      "rule": "DS-005",
+      "offset": 1353674,
+      "line": 776,
+      "column": 987,
+      "before": "<button type=\"submit\">",
+      "after": "<button class=\"button secondary\" type=\"submit\">"
+    },
+    {
+      "file": "../urban-cowboy-admin-blueprint_compliance-v6.html",
+      "rule": "DS-005",
+      "offset": 1355802,
+      "line": 777,
+      "column": 1983,
+      "before": "<button>",
+      "after": "<button class=\"button ghost\">"
+    },
+    {
+      "file": "../urban-cowboy-admin-blueprint_compliance-v6.html",
+      "rule": "DS-005",
+      "offset": 1359771,
+      "line": 778,
+      "column": 3694,
+      "before": "<button type=\"button\" data-wordsmith-link>",
+      "after": "<button class=\"button secondary\" type=\"button\" data-wordsmith-link>"
+    },
+    {
+      "file": "../urban-cowboy-admin-blueprint_compliance-v6.html",
+      "rule": "DS-005",
+      "offset": 1366110,
+      "line": 800,
+      "column": 551,
+      "before": "<button>",
+      "after": "<button class=\"button ghost\">"
+    },
+    {
+      "file": "../urban-cowboy-admin-blueprint_compliance-v6.html",
+      "rule": "DS-005",
+      "offset": 1391316,
+      "line": 839,
+      "column": 618,
+      "before": "<button type=\"submit\">",
+      "after": "<button class=\"button primary\" type=\"submit\">"
+    },
+    {
+      "file": "../urban-cowboy-admin-blueprint_compliance-v6.html",
+      "rule": "DS-005",
+      "offset": 1396768,
+      "line": 840,
+      "column": 4342,
+      "before": "<button>",
+      "after": "<button class=\"button ghost\">"
+    },
+    {
+      "file": "../urban-cowboy-admin-blueprint_compliance-v6.html",
+      "rule": "DS-005",
+      "offset": 1404570,
+      "line": 851,
+      "column": 4039,
+      "before": "<button type=\"submit\">",
+      "after": "<button class=\"button secondary\" type=\"submit\">"
+    },
+    {
+      "file": "../urban-cowboy-admin-blueprint_compliance-v6.html",
+      "rule": "DS-005",
+      "offset": 1408789,
+      "line": 852,
+      "column": 4072,
+      "before": "<button>",
+      "after": "<button class=\"button ghost\">"
+    },
+    {
+      "file": "../urban-cowboy-admin-blueprint_compliance-v6.html",
+      "rule": "DS-005",
+      "offset": 1425840,
+      "line": 877,
+      "column": 1944,
+      "before": "<button type=\"submit\">",
+      "after": "<button class=\"button secondary\" type=\"submit\">"
+    },
+    {
+      "file": "../urban-cowboy-admin-blueprint_compliance-v6.html",
+      "rule": "DS-005",
+      "offset": 1429618,
+      "line": 889,
+      "column": 252,
+      "before": "<button type=\"button\" disabled>",
+      "after": "<button class=\"button primary\" type=\"button\" disabled>"
+    },
+    {
+      "file": "../urban-cowboy-admin-blueprint_compliance-v6.html",
+      "rule": "DS-005",
+      "offset": 1440630,
+      "line": 899,
+      "column": 1858,
+      "before": "<button type=\"submit\">",
+      "after": "<button class=\"button secondary\" type=\"submit\">"
+    },
+    {
+      "file": "../urban-cowboy-admin-blueprint_compliance-v6.html",
+      "rule": "DS-005",
+      "offset": 1444722,
+      "line": 901,
+      "column": 1761,
+      "before": "<button>",
+      "after": "<button class=\"button ghost\">"
+    },
+    {
+      "file": "../urban-cowboy-admin-blueprint_compliance-v6.html",
+      "rule": "DS-005",
+      "offset": 1445254,
+      "line": 901,
+      "column": 2293,
+      "before": "<button data-close>",
+      "after": "<button class=\"button ghost\" data-close>"
+    },
+    {
+      "file": "../urban-cowboy-admin-blueprint_compliance-v6.html",
+      "rule": "DS-005",
+      "offset": 1453680,
+      "line": 911,
+      "column": 2946,
+      "before": "<button type=\"submit\">",
+      "after": "<button class=\"button secondary\" type=\"submit\">"
+    },
+    {
+      "file": "../urban-cowboy-admin-blueprint_compliance-v6.html",
+      "rule": "DS-005",
+      "offset": 1458444,
+      "line": 915,
+      "column": 2267,
+      "before": "<button>",
+      "after": "<button class=\"button ghost\">"
+    },
+    {
+      "file": "../urban-cowboy-admin-blueprint_compliance-v6.html",
+      "rule": "DS-005",
+      "offset": 1461611,
+      "line": 921,
+      "column": 2218,
+      "before": "<button type=\"submit\">",
+      "after": "<button class=\"button secondary\" type=\"submit\">"
+    },
+    {
+      "file": "../urban-cowboy-admin-blueprint_compliance-v6.html",
+      "rule": "DS-005",
+      "offset": 1464729,
+      "line": 921,
+      "column": 5336,
+      "before": "<button type=\"button\">",
+      "after": "<button class=\"button ghost\" type=\"button\">"
+    },
+    {
+      "file": "../urban-cowboy-admin-blueprint_compliance-v6.html",
+      "rule": "DS-005",
+      "offset": 1467180,
+      "line": 928,
+      "column": 1382,
+      "before": "<button type=\"submit\">",
+      "after": "<button class=\"button secondary\" type=\"submit\">"
+    },
+    {
+      "file": "../urban-cowboy-admin-blueprint_compliance-v6.html",
+      "rule": "DS-005",
+      "offset": 1469053,
+      "line": 928,
+      "column": 3255,
+      "before": "<button>",
+      "after": "<button class=\"button ghost\">"
+    },
+    {
+      "file": "../urban-cowboy-admin-blueprint_compliance-v6.html",
+      "rule": "DS-005",
+      "offset": 1484056,
+      "line": 960,
+      "column": 1838,
+      "before": "<button type=\"submit\">",
+      "after": "<button class=\"button secondary\" type=\"submit\">"
+    },
+    {
+      "file": "../urban-cowboy-admin-blueprint_compliance-v6.html",
+      "rule": "DS-005",
+      "offset": 1514459,
+      "line": 1003,
+      "column": 1758,
+      "before": "<button type=\"submit\">",
+      "after": "<button class=\"button secondary\" type=\"submit\">"
+    },
+    {
+      "file": "../urban-cowboy-admin-blueprint_compliance-v6.html",
+      "rule": "DS-005",
+      "offset": 1755172,
+      "line": 1253,
+      "column": 154,
+      "before": "<button type=\"button\" id=\"assetWorkflowClose\">",
+      "after": "<button class=\"button secondary\" type=\"button\" id=\"assetWorkflowClose\">"
+    }
+  ]
+}

@@ -1,0 +1,241 @@
+{
+  "summary": {
+    "routesTraversed": 32,
+    "totalBrowserFindings": 0,
+    "violations": 0,
+    "manualReviews": 0,
+    "pageErrors": 0
+  },
+  "viewport": {
+    "width": 1440,
+    "height": 1000
+  },
+  "routes": [
+    {
+      "route": "Locations",
+      "level": "section",
+      "placeholder": false,
+      "visible": false,
+      "headings": []
+    },
+    {
+      "route": "Buildings",
+      "level": "section",
+      "placeholder": false,
+      "visible": false,
+      "headings": []
+    },
+    {
+      "route": "Highlights",
+      "level": "section",
+      "placeholder": false,
+      "visible": false,
+      "headings": []
+    },
+    {
+      "route": "Rooms",
+      "level": "section",
+      "placeholder": false,
+      "visible": false,
+      "headings": []
+    },
+    {
+      "route": "Hotspots",
+      "level": "section",
+      "placeholder": false,
+      "visible": false,
+      "headings": []
+    },
+    {
+      "route": "Amenities",
+      "level": "section",
+      "placeholder": false,
+      "visible": false,
+      "headings": []
+    },
+    {
+      "route": "Rates",
+      "level": "section",
+      "placeholder": false,
+      "visible": false,
+      "headings": []
+    },
+    {
+      "route": "Targeting",
+      "level": "section",
+      "placeholder": false,
+      "visible": false,
+      "headings": []
+    },
+    {
+      "route": "Policies",
+      "level": "section",
+      "placeholder": false,
+      "visible": false,
+      "headings": []
+    },
+    {
+      "route": "Upgrades",
+      "level": "section",
+      "placeholder": false,
+      "visible": false,
+      "headings": []
+    },
+    {
+      "route": "Add-ons",
+      "level": "section",
+      "placeholder": false,
+      "visible": false,
+      "headings": []
+    },
+    {
+      "route": "Booking Recovery",
+      "level": "section",
+      "placeholder": false,
+      "visible": false,
+      "headings": []
+    },
+    {
+      "route": "Outlets",
+      "level": "section",
+      "placeholder": false,
+      "visible": false,
+      "headings": []
+    },
+    {
+      "route": "Menu Builder",
+      "level": "section",
+      "placeholder": false,
+      "visible": false,
+      "headings": []
+    },
+    {
+      "route": "Wordsmith",
+      "level": "section",
+      "placeholder": false,
+      "visible": false,
+      "headings": []
+    },
+    {
+      "route": "Design + Layout",
+      "level": "section",
+      "placeholder": false,
+      "visible": false,
+      "headings": []
+    },
+    {
+      "route": "Rate Cards",
+      "level": "section",
+      "placeholder": false,
+      "visible": false,
+      "headings": []
+    },
+    {
+      "route": "Themes",
+      "level": "section",
+      "placeholder": false,
+      "visible": false,
+      "headings": []
+    },
+    {
+      "route": "Messaging",
+      "level": "section",
+      "placeholder": false,
+      "visible": false,
+      "headings": []
+    },
+    {
+      "route": "Media",
+      "level": "section",
+      "placeholder": false,
+      "visible": false,
+      "headings": []
+    },
+    {
+      "route": "Icon Library",
+      "level": "section",
+      "placeholder": false,
+      "visible": false,
+      "headings": []
+    },
+    {
+      "route": "Social Feed",
+      "level": "section",
+      "placeholder": false,
+      "visible": false,
+      "headings": []
+    },
+    {
+      "route": "Events",
+      "level": "section",
+      "placeholder": false,
+      "visible": false,
+      "headings": []
+    },
+    {
+      "route": "Local Insights",
+      "level": "section",
+      "placeholder": false,
+      "visible": false,
+      "headings": []
+    },
+    {
+      "route": "Performance Insights",
+      "level": "section",
+      "placeholder": false,
+      "visible": false,
+      "headings": []
+    },
+    {
+      "route": "Guest Behavior",
+      "level": "section",
+      "placeholder": false,
+      "visible": false,
+      "headings": []
+    },
+    {
+      "route": "Users & Access",
+      "level": "section",
+      "placeholder": false,
+      "visible": false,
+      "headings": []
+    },
+    {
+      "route": "Engine Options",
+      "level": "section",
+      "placeholder": false,
+      "visible": false,
+      "headings": []
+    },
+    {
+      "route": "Data Sync",
+      "level": "section",
+      "placeholder": false,
+      "visible": false,
+      "headings": []
+    },
+    {
+      "route": "Tenants",
+      "level": "section",
+      "placeholder": false,
+      "visible": false,
+      "headings": []
+    },
+    {
+      "route": "System Users & Access",
+      "level": "section",
+      "placeholder": false,
+      "visible": false,
+      "headings": []
+    },
+    {
+      "route": "Audit Logs",
+      "level": "section",
+      "placeholder": false,
+      "visible": false,
+      "headings": []
+    }
+  ],
+  "findings": [],
+  "pageErrors": []
+}

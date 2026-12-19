@@ -96,6 +96,7 @@ export default defineConfig(({ mode }) => {
         ADMIN_TOKEN: bindings.secret(),
         ...(process.env.UC_CF_HAS_WEBFLOW_SECRET === "1" ? { WEBFLOW_CMS_API_TOKEN: bindings.secret() } : {}),
         DB: bindings.d1({ name: target.dbName, id: target.databaseId }),
+        ...(local ? { MEDIA_BUCKET: bindings.r2({ name: "urban-cowboy-media-local" }) } : {}),
         CALENDAR_CACHE: bindings.kv({ id: staging ? "c94ac8389aa84282991859c8935e0df8" : "3bfe21477c2640289fb9af878b965706" }),
         ASSETS: bindings.assets(),
       },

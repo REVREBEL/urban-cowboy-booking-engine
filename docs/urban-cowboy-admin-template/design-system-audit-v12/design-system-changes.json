@@ -1,0 +1,95 @@
+{
+  "mode": "audit",
+  "changes": [
+    {
+      "file": "../urban-cowboy-admin-blueprint.html",
+      "rule": "DS-005",
+      "offset": 1350488,
+      "line": 762,
+      "column": 962,
+      "before": "<button type=\"submit\">",
+      "after": "<button class=\"button outline\" type=\"submit\">"
+    },
+    {
+      "file": "../urban-cowboy-admin-blueprint.html",
+      "rule": "DS-005",
+      "offset": 1401203,
+      "line": 837,
+      "column": 3918,
+      "before": "<button type=\"submit\">",
+      "after": "<button class=\"button outline\" type=\"submit\">"
+    },
+    {
+      "file": "../urban-cowboy-admin-blueprint.html",
+      "rule": "DS-005",
+      "offset": 1422339,
+      "line": 863,
+      "column": 1919,
+      "before": "<button type=\"submit\">",
+      "after": "<button class=\"button outline\" type=\"submit\">"
+    },
+    {
+      "file": "../urban-cowboy-admin-blueprint.html",
+      "rule": "DS-005",
+      "offset": 1436938,
+      "line": 885,
+      "column": 1808,
+      "before": "<button type=\"submit\">",
+      "after": "<button class=\"button outline\" type=\"submit\">"
+    },
+    {
+      "file": "../urban-cowboy-admin-blueprint.html",
+      "rule": "DS-005",
+      "offset": 1441512,
+      "line": 887,
+      "column": 2293,
+      "before": "<button data-close>",
+      "after": "<button class=\"button ghost\" data-close>"
+    },
+    {
+      "file": "../urban-cowboy-admin-blueprint.html",
+      "rule": "DS-005",
+      "offset": 1449886,
+      "line": 897,
+      "column": 2894,
+      "before": "<button type=\"submit\">",
+      "after": "<button class=\"button outline\" type=\"submit\">"
+    },
+    {
+      "file": "../urban-cowboy-admin-blueprint.html",
+      "rule": "DS-005",
+      "offset": 1457663,
+      "line": 907,
+      "column": 2114,
+      "before": "<button type=\"submit\">",
+      "after": "<button class=\"button outline\" type=\"submit\">"
+    },
+    {
+      "file": "../urban-cowboy-admin-blueprint.html",
+      "rule": "DS-005",
+      "offset": 1463105,
+      "line": 914,
+      "column": 1278,
+      "before": "<button type=\"submit\">",
+      "after": "<button class=\"button outline\" type=\"submit\">"
+    },
+    {
+      "file": "../urban-cowboy-admin-blueprint.html",
+      "rule": "DS-005",
+      "offset": 1479860,
+      "line": 946,
+      "column": 1786,
+      "before": "<button type=\"submit\">",
+      "after": "<button class=\"button outline\" type=\"submit\">"
+    },
+    {
+      "file": "../urban-cowboy-admin-blueprint.html",
+      "rule": "DS-005",
+      "offset": 1510129,
+      "line": 989,
+      "column": 1733,
+      "before": "<button type=\"submit\">",
+      "after": "<button class=\"button outline\" type=\"submit\">"
+    }
+  ]
+}

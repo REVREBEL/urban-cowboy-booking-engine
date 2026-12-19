@@ -326,6 +326,7 @@ export function ThemesAndTypographyPanel({ api }: ThemesPanelProps) {
     const file = e.target.files?.[0];
     if (!file) return;
     setFontUploadFile(file);
+    setUploadedFilePath(null);
     setIsUploadingFont(true);
     setError(null);
 
@@ -363,6 +364,10 @@ export function ThemesAndTypographyPanel({ api }: ThemesPanelProps) {
   // Create new font
   const handleCreateFont = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isUploadingFont || !uploadedFilePath) {
+      setError("Upload a font file successfully before registering it.");
+      return;
+    }
     if (!newFontName.trim() || !newFontCode.trim() || !newFontCssFamily.trim()) {
       setError("Font name, code, and CSS family are required.");
       return;
@@ -373,7 +378,7 @@ export function ThemesAndTypographyPanel({ api }: ThemesPanelProps) {
         code: newFontCode.trim().toLowerCase(),
         name: newFontName.trim(),
         css_family: newFontCssFamily.trim(),
-        file_path: uploadedFilePath || undefined,
+        file_path: uploadedFilePath,
         fallback_font_code: newFontFallback,
       });
       showSuccess(`Font "${newFontName}" registered.`);
@@ -1277,7 +1282,7 @@ export function ThemesAndTypographyPanel({ api }: ThemesPanelProps) {
                 variant="outline"
                 size="sm"
                 disabled={!canMutate}
-                onClick={() => setIsAddingFont(!isAddingFont)}
+                onClick={() => { if (isUploadingFont) return; setUploadedFilePath(null); setFontUploadFile(null); setIsAddingFont(!isAddingFont); }}
               >
                 <Plus className="mr-1.5 h-3.5 w-3.5" />
                 {isAddingFont ? "Cancel" : "Register Font"}
@@ -1372,10 +1377,10 @@ export function ThemesAndTypographyPanel({ api }: ThemesPanelProps) {
                 </div>
 
                 <div className="mt-4 flex justify-end gap-2">
-                  <Button type="button" variant="ghost" size="sm" onClick={() => setIsAddingFont(false)}>
+                  <Button type="button" variant="ghost" size="sm" disabled={isUploadingFont} onClick={() => { setUploadedFilePath(null); setFontUploadFile(null); setIsAddingFont(false); }}>
                     Cancel
                   </Button>
-                  <Button type="submit" size="sm" disabled={!canMutate}>
+                  <Button type="submit" size="sm" disabled={!canMutate || isUploadingFont || !uploadedFilePath}>
                     Register Font
                   </Button>
                 </div>
@@ -1396,6 +1401,7 @@ export function ThemesAndTypographyPanel({ api }: ThemesPanelProps) {
                     <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
                       <span>CSS Family: <strong className="text-foreground">{f.css_family}</strong></span>
                       <span>Fallback: <strong className="text-foreground">{f.fallback_font_name || f.fallback_font_code}</strong></span>
+                      {!f.file_path && !f.source_uri && <><span className="text-destructive">Font file missing</span><Button type="button" size="sm" variant="outline" disabled={!canMutate || isUploadingFont} onClick={() => { setNewFontName(f.name); setNewFontCode(f.code); setNewFontCssFamily(f.css_family); setNewFontFallback(f.fallback_font_code || "sans_serif"); setUploadedFilePath(null); setFontUploadFile(null); setIsAddingFont(true); }}>Attach font file</Button></>}
                       {f.file_path && (
                         <span className="font-mono text-[11px] text-primary">
                           Path: {f.file_path}

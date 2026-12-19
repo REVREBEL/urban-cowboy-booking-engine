@@ -1,0 +1,972 @@
+[
+  {
+    "file": "amenities/bowling_lane.svg",
+    "slug": "bowling-lane",
+    "status": "skipped",
+    "reason": "duplicate_svg"
+  },
+  {
+    "file": "badges/features/direct_trail_access.svg",
+    "slug": "direct-trail-access",
+    "status": "skipped",
+    "reason": "duplicate_svg"
+  },
+  {
+    "file": "badges/features/esopus_creek_access.svg",
+    "slug": "esopus-creek-access",
+    "status": "skipped",
+    "reason": "duplicate_svg"
+  },
+  {
+    "file": "badges/features/family_friendly.svg",
+    "slug": "family-friendly",
+    "status": "skipped",
+    "reason": "duplicate_svg"
+  },
+  {
+    "file": "badges/features/wifi_badge.svg",
+    "slug": "wifi-badge",
+    "status": "skipped",
+    "reason": "duplicate_svg"
+  },
+  {
+    "file": "badges/policy/21plus.svg",
+    "slug": "21plus",
+    "status": "skipped",
+    "reason": "duplicate_svg"
+  },
+  {
+    "file": "badges/policy/adults-only-opt2.svg",
+    "slug": "adults-only-opt2",
+    "status": "skipped",
+    "reason": "duplicate_svg"
+  },
+  {
+    "file": "badges/policy/adults-only-opt3.svg",
+    "slug": "adults-only-opt3",
+    "status": "skipped",
+    "reason": "duplicate_svg"
+  },
+  {
+    "file": "badges/policy/adults-only_opt1.svg",
+    "slug": "adults-only-opt1",
+    "status": "skipped",
+    "reason": "duplicate_svg"
+  },
+  {
+    "file": "badges/policy/cancellation_badge/02_day.svg",
+    "slug": "02-day",
+    "status": "skipped",
+    "reason": "duplicate_svg"
+  },
+  {
+    "file": "badges/policy/cancellation_badge/04_day.svg",
+    "slug": "04-day",
+    "status": "skipped",
+    "reason": "duplicate_svg"
+  },
+  {
+    "file": "badges/policy/cancellation_badge/07_day.svg",
+    "slug": "07-day",
+    "status": "skipped",
+    "reason": "duplicate_svg"
+  },
+  {
+    "file": "badges/policy/cancellation_badge/30_day.svg",
+    "slug": "30-day",
+    "status": "skipped",
+    "reason": "duplicate_svg"
+  },
+  {
+    "file": "badges/policy/cancellation_badge/full_prepay.svg",
+    "slug": "full-prepay",
+    "status": "skipped",
+    "reason": "duplicate_svg"
+  },
+  {
+    "file": "badges/policy/dog_friendly.svg",
+    "slug": "dog-friendly",
+    "status": "skipped",
+    "reason": "duplicate_svg"
+  },
+  {
+    "file": "buildings/alpine.svg",
+    "slug": "alpine",
+    "status": "rejected",
+    "reason": "over_api_limit"
+  },
+  {
+    "file": "buildings/cabin.svg",
+    "slug": "cabin",
+    "status": "rejected",
+    "reason": "over_api_limit"
+  },
+  {
+    "file": "buildings/chalet.svg",
+    "slug": "chalet",
+    "status": "rejected",
+    "reason": "over_api_limit"
+  },
+  {
+    "file": "buildings/estonian_sauna.svg",
+    "slug": "estonian-sauna",
+    "status": "skipped",
+    "reason": "duplicate_svg"
+  },
+  {
+    "file": "buildings/forest_haus.svg",
+    "slug": "forest-haus",
+    "status": "skipped",
+    "reason": "duplicate_svg"
+  },
+  {
+    "file": "buildings/lodge.svg",
+    "slug": "lodge",
+    "status": "rejected",
+    "reason": "over_api_limit"
+  },
+  {
+    "file": "buildings/mountian_view_haus.svg",
+    "slug": "mountian-view-haus",
+    "status": "rejected",
+    "reason": "over_api_limit"
+  },
+  {
+    "file": "buildings/opas_cabin.svg",
+    "slug": "opas-cabin",
+    "status": "rejected",
+    "reason": "over_api_limit"
+  },
+  {
+    "file": "buildings/ralphs_bar_bowling.svg",
+    "slug": "ralphs-bar-bowling",
+    "status": "rejected",
+    "reason": "invalid_svg"
+  },
+  {
+    "file": "buildings/slide_mountain_haus.svg",
+    "slug": "slide-mountain-haus",
+    "status": "rejected",
+    "reason": "over_api_limit"
+  },
+  {
+    "file": "buildings/walden.svg",
+    "slug": "walden",
+    "status": "rejected",
+    "reason": "over_api_limit"
+  },
+  {
+    "file": "detailed/adults_only.svg",
+    "slug": "adults-only",
+    "status": "rejected",
+    "reason": "over_api_limit"
+  },
+  {
+    "file": "detailed/alcove.svg",
+    "slug": "alcove",
+    "status": "rejected",
+    "reason": "over_api_limit"
+  },
+  {
+    "file": "detailed/architectural_diamond_window.svg",
+    "slug": "architectural-diamond-window",
+    "status": "rejected",
+    "reason": "over_api_limit"
+  },
+  {
+    "file": "detailed/architectural_diamond_window_full.svg",
+    "slug": "architectural-diamond-window-full",
+    "status": "rejected",
+    "reason": "over_api_limit"
+  },
+  {
+    "file": "detailed/cast_iron_wood_stove.svg",
+    "slug": "cast-iron-wood-stove",
+    "status": "rejected",
+    "reason": "over_api_limit"
+  },
+  {
+    "file": "detailed/copper_clawfoot_soaking_tub.svg",
+    "slug": "copper-clawfoot-soaking-tub",
+    "status": "rejected",
+    "reason": "over_api_limit"
+  },
+  {
+    "file": "detailed/direct_trail_head_access.svg",
+    "slug": "direct-trail-head-access",
+    "status": "rejected",
+    "reason": "over_api_limit"
+  },
+  {
+    "file": "detailed/dog_friendly.svg",
+    "slug": "dog-friendly",
+    "status": "rejected",
+    "reason": "over_api_limit"
+  },
+  {
+    "file": "detailed/feature_headboard.svg",
+    "slug": "feature-headboard",
+    "status": "rejected",
+    "reason": "over_api_limit"
+  },
+  {
+    "file": "detailed/full_kitchen.svg",
+    "slug": "full-kitchen",
+    "status": "rejected",
+    "reason": "over_api_limit"
+  },
+  {
+    "file": "detailed/full_kitchen_with_breakfast_bar.svg",
+    "slug": "full-kitchen-with-breakfast-bar",
+    "status": "rejected",
+    "reason": "over_api_limit"
+  },
+  {
+    "file": "detailed/kitchen_with_breakfast_bar.svg",
+    "slug": "kitchen-with-breakfast-bar",
+    "status": "rejected",
+    "reason": "over_api_limit"
+  },
+  {
+    "file": "detailed/letter_writing_desk.svg",
+    "slug": "letter-writing-desk",
+    "status": "rejected",
+    "reason": "over_api_limit"
+  },
+  {
+    "file": "detailed/outdoor_cedar_soaking_tub.svg",
+    "slug": "outdoor-cedar-soaking-tub",
+    "status": "rejected",
+    "reason": "over_api_limit"
+  },
+  {
+    "file": "detailed/peak_balcony.svg",
+    "slug": "peak-balcony",
+    "status": "rejected",
+    "reason": "over_api_limit"
+  },
+  {
+    "file": "detailed/peak_balcony_mountians copy.svg",
+    "slug": "peak-balcony-mountians-copy",
+    "status": "rejected",
+    "reason": "over_api_limit"
+  },
+  {
+    "file": "detailed/peak_balcony_mountians.svg",
+    "slug": "peak-balcony-mountians",
+    "status": "rejected",
+    "reason": "over_api_limit"
+  },
+  {
+    "file": "detailed/private_balcony_for_two.svg",
+    "slug": "private-balcony-for-two",
+    "status": "skipped",
+    "reason": "duplicate_svg"
+  },
+  {
+    "file": "detailed/sitting_area.svg",
+    "slug": "sitting-area",
+    "status": "rejected",
+    "reason": "over_api_limit"
+  },
+  {
+    "file": "detailed/walk_in_rain_shower.svg",
+    "slug": "walk-in-rain-shower",
+    "status": "rejected",
+    "reason": "over_api_limit"
+  },
+  {
+    "file": "detailed/walk_in_rain_shower_front_entrance.svg",
+    "slug": "walk-in-rain-shower-front-entrance",
+    "status": "skipped",
+    "reason": "duplicate_svg"
+  },
+  {
+    "file": "icons-simple/alcove.svg",
+    "slug": "alcove",
+    "status": "skipped",
+    "reason": "duplicate_svg"
+  },
+  {
+    "file": "icons-simple/alpine_bathing_suite_den.svg",
+    "slug": "alpine-bathing-suite-den",
+    "status": "skipped",
+    "reason": "duplicate_svg"
+  },
+  {
+    "file": "icons-simple/alpine_bed_bear_pattern.svg",
+    "slug": "alpine-bed-bear-pattern",
+    "status": "skipped",
+    "reason": "duplicate_svg"
+  },
+  {
+    "file": "icons-simple/alpine_bed_southwest_pattern.svg",
+    "slug": "alpine-bed-southwest-pattern",
+    "status": "skipped",
+    "reason": "duplicate_svg"
+  },
+  {
+    "file": "icons-simple/architectural_diamond_window.svg",
+    "slug": "architectural-diamond-window",
+    "status": "skipped",
+    "reason": "duplicate_svg"
+  },
+  {
+    "file": "icons-simple/bathroom_amenities.svg",
+    "slug": "bathroom-amenities",
+    "status": "skipped",
+    "reason": "duplicate_svg"
+  },
+  {
+    "file": "icons-simple/bathroom_amenities_basic.svg",
+    "slug": "bathroom-amenities-basic",
+    "status": "skipped",
+    "reason": "duplicate_svg"
+  },
+  {
+    "file": "icons-simple/beacon_rock_blanket.svg",
+    "slug": "beacon-rock-blanket",
+    "status": "skipped",
+    "reason": "duplicate_svg"
+  },
+  {
+    "file": "icons-simple/bed_cabin.svg",
+    "slug": "bed-cabin",
+    "status": "rejected",
+    "reason": "over_api_limit"
+  },
+  {
+    "file": "icons-simple/bed_double.svg",
+    "slug": "bed-double",
+    "status": "skipped",
+    "reason": "duplicate_svg"
+  },
+  {
+    "file": "icons-simple/bed_double_headboard.svg",
+    "slug": "bed-double-headboard",
+    "status": "review",
+    "reason": "similar_name",
+    "matches": [
+      {
+        "id": "098f32df-187a-471d-ac37-8785ebb0b2e9",
+        "name": "Bed Double",
+        "slug": "bed-double",
+        "matchType": "similar_name"
+      },
+      {
+        "id": "52fb786d-9293-4382-bc04-adb241661bfd",
+        "name": "Bed Double Noheadboard",
+        "slug": "bed-double-noheadboard",
+        "matchType": "similar_name"
+      },
+      {
+        "id": "5815ee37-80e3-41f1-8de3-50b978dab729",
+        "name": "Bed Single Headboard",
+        "slug": "bed-single-headboard",
+        "matchType": "similar_name"
+      }
+    ]
+  },
+  {
+    "file": "icons-simple/bed_double_noheadboard.svg",
+    "slug": "bed-double-noheadboard",
+    "status": "skipped",
+    "reason": "duplicate_svg"
+  },
+  {
+    "file": "icons-simple/bed_lodge_penthouse.svg",
+    "slug": "bed-lodge-penthouse",
+    "status": "skipped",
+    "reason": "duplicate_svg"
+  },
+  {
+    "file": "icons-simple/bed_single.svg",
+    "slug": "bed-single",
+    "status": "skipped",
+    "reason": "duplicate_svg"
+  },
+  {
+    "file": "icons-simple/bed_single_headboard.svg",
+    "slug": "bed-single-headboard",
+    "status": "skipped",
+    "reason": "duplicate_svg"
+  },
+  {
+    "file": "icons-simple/best-rate-dark.svg",
+    "slug": "best-rate-dark",
+    "status": "rejected",
+    "reason": "invalid_svg"
+  },
+  {
+    "file": "icons-simple/best-rate-light.svg",
+    "slug": "best-rate-light",
+    "status": "skipped",
+    "reason": "duplicate_svg"
+  },
+  {
+    "file": "icons-simple/cabin_bedroom.svg",
+    "slug": "cabin-bedroom",
+    "status": "rejected",
+    "reason": "over_api_limit"
+  },
+  {
+    "file": "icons-simple/cabin_sitting_area.svg",
+    "slug": "cabin-sitting-area",
+    "status": "skipped",
+    "reason": "duplicate_svg"
+  },
+  {
+    "file": "icons-simple/cactus.svg",
+    "slug": "cactus",
+    "status": "skipped",
+    "reason": "duplicate_svg"
+  },
+  {
+    "file": "icons-simple/campfire.svg",
+    "slug": "campfire",
+    "status": "skipped",
+    "reason": "duplicate_svg"
+  },
+  {
+    "file": "icons-simple/cast_iron_wood_stove.svg",
+    "slug": "cast-iron-wood-stove",
+    "status": "skipped",
+    "reason": "duplicate_svg"
+  },
+  {
+    "file": "icons-simple/chalet_full_kitchen.svg",
+    "slug": "chalet-full-kitchen",
+    "status": "skipped",
+    "reason": "duplicate_svg"
+  },
+  {
+    "file": "icons-simple/chalet_living_room.svg",
+    "slug": "chalet-living-room",
+    "status": "skipped",
+    "reason": "duplicate_svg"
+  },
+  {
+    "file": "icons-simple/copper_clawfoot_soaking_tub.svg",
+    "slug": "copper-clawfoot-soaking-tub",
+    "status": "skipped",
+    "reason": "duplicate_svg"
+  },
+  {
+    "file": "icons-simple/copper_clawfoot_tub.svg",
+    "slug": "copper-clawfoot-tub",
+    "status": "skipped",
+    "reason": "duplicate_svg"
+  },
+  {
+    "file": "icons-simple/cowboy-robe-dark.svg",
+    "slug": "cowboy-robe-dark",
+    "status": "rejected",
+    "reason": "invalid_svg"
+  },
+  {
+    "file": "icons-simple/cowboy-robe-light.svg",
+    "slug": "cowboy-robe-light",
+    "status": "rejected",
+    "reason": "over_api_limit"
+  },
+  {
+    "file": "icons-simple/cowboy_robe.svg",
+    "slug": "cowboy-robe",
+    "status": "skipped",
+    "reason": "duplicate_svg"
+  },
+  {
+    "file": "icons-simple/cowboy_robe_dark.svg",
+    "slug": "cowboy-robe-dark",
+    "status": "rejected",
+    "reason": "invalid_svg"
+  },
+  {
+    "file": "icons-simple/cowboy_robe_light.svg",
+    "slug": "cowboy-robe-light",
+    "status": "rejected",
+    "reason": "over_api_limit"
+  },
+  {
+    "file": "icons-simple/direct_trail_head_access_copy.svg",
+    "slug": "direct-trail-head-access-copy",
+    "status": "review",
+    "reason": "similar_name",
+    "matches": [
+      {
+        "id": "9f391c52-466d-469f-89b9-5f47f56ff655",
+        "name": "Direct Trail Access",
+        "slug": "direct-trail-access",
+        "matchType": "similar_name"
+      }
+    ]
+  },
+  {
+    "file": "icons-simple/double_beds.svg",
+    "slug": "double-beds",
+    "status": "review",
+    "reason": "similar_name",
+    "matches": [
+      {
+        "id": "098f32df-187a-471d-ac37-8785ebb0b2e9",
+        "name": "Bed Double",
+        "slug": "bed-double",
+        "matchType": "similar_name"
+      },
+      {
+        "id": "4aa741ce-7019-400a-a4d8-f46b2616c9dd",
+        "name": "Double Beds No Background",
+        "slug": "double-beds-no-background",
+        "matchType": "similar_name"
+      }
+    ]
+  },
+  {
+    "file": "icons-simple/double_beds_no_background.svg",
+    "slug": "double-beds-no-background",
+    "status": "skipped",
+    "reason": "duplicate_svg"
+  },
+  {
+    "file": "icons-simple/enameled_gas_fireplace.svg",
+    "slug": "enameled-gas-fireplace",
+    "status": "skipped",
+    "reason": "duplicate_svg"
+  },
+  {
+    "file": "icons-simple/estonian-sauna.svg",
+    "slug": "estonian-sauna",
+    "status": "conflict",
+    "reason": "slug_exists"
+  },
+  {
+    "file": "icons-simple/estonian_sauna.svg",
+    "slug": "estonian-sauna",
+    "status": "rejected",
+    "reason": "invalid_svg"
+  },
+  {
+    "file": "icons-simple/estonian_sauna_more_detailed.svg",
+    "slug": "estonian-sauna-more-detailed",
+    "status": "skipped",
+    "reason": "duplicate_svg"
+  },
+  {
+    "file": "icons-simple/external_bull_skull.svg",
+    "slug": "external-bull-skull",
+    "status": "skipped",
+    "reason": "duplicate_svg"
+  },
+  {
+    "file": "icons-simple/feature_headboard.svg",
+    "slug": "feature-headboard",
+    "status": "skipped",
+    "reason": "duplicate_svg"
+  },
+  {
+    "file": "icons-simple/forest_haus_king_sitting_area.svg",
+    "slug": "forest-haus-king-sitting-area",
+    "status": "rejected",
+    "reason": "over_api_limit"
+  },
+  {
+    "file": "icons-simple/forest_haus_king_sitting_area_edit.jpeg.svg",
+    "slug": "forest-haus-king-sitting-area-edit-jpeg",
+    "status": "rejected",
+    "reason": "over_api_limit"
+  },
+  {
+    "file": "icons-simple/forest_haus_king_sitting_chair.svg",
+    "slug": "forest-haus-king-sitting-chair",
+    "status": "skipped",
+    "reason": "duplicate_svg"
+  },
+  {
+    "file": "icons-simple/full-living-room.svg",
+    "slug": "full-living-room",
+    "status": "skipped",
+    "reason": "duplicate_svg"
+  },
+  {
+    "file": "icons-simple/full_kitchen.svg",
+    "slug": "full-kitchen",
+    "status": "skipped",
+    "reason": "duplicate_svg"
+  },
+  {
+    "file": "icons-simple/game_tables.svg",
+    "slug": "game-tables",
+    "status": "skipped",
+    "reason": "duplicate_svg"
+  },
+  {
+    "file": "icons-simple/hammock.svg",
+    "slug": "hammock",
+    "status": "skipped",
+    "reason": "duplicate_svg"
+  },
+  {
+    "file": "icons-simple/harding_jacquard_blanket.svg",
+    "slug": "harding-jacquard-blanket",
+    "status": "skipped",
+    "reason": "duplicate_svg"
+  },
+  {
+    "file": "icons-simple/harding_thyme_blaney.svg",
+    "slug": "harding-thyme-blaney",
+    "status": "skipped",
+    "reason": "duplicate_svg"
+  },
+  {
+    "file": "icons-simple/heated_floors.svg",
+    "slug": "heated-floors",
+    "status": "skipped",
+    "reason": "duplicate_svg"
+  },
+  {
+    "file": "icons-simple/jacquard_saddle_blanket.svg",
+    "slug": "jacquard-saddle-blanket",
+    "status": "rejected",
+    "reason": "over_api_limit"
+  },
+  {
+    "file": "icons-simple/kitchen_with_breakfast_bar.svg",
+    "slug": "kitchen-with-breakfast-bar",
+    "status": "skipped",
+    "reason": "duplicate_svg"
+  },
+  {
+    "file": "icons-simple/letter_writing_desk.svg",
+    "slug": "letter-writing-desk",
+    "status": "skipped",
+    "reason": "duplicate_svg"
+  },
+  {
+    "file": "icons-simple/lodge_penthouse_architectural_diamond_window.svg",
+    "slug": "lodge-penthouse-architectural-diamond-window",
+    "status": "review",
+    "reason": "similar_name",
+    "matches": [
+      {
+        "id": "102a7c10-3474-464a-8da0-93e3d6dc7ef2",
+        "name": "Architectural Diamond Window",
+        "slug": "architectural-diamond-window",
+        "matchType": "similar_name"
+      }
+    ]
+  },
+  {
+    "file": "icons-simple/lodge_penthouse_livingroom.svg",
+    "slug": "lodge-penthouse-livingroom",
+    "status": "rejected",
+    "reason": "invalid_svg"
+  },
+  {
+    "file": "icons-simple/lodge_penthouse_sitting_chair.svg",
+    "slug": "lodge-penthouse-sitting-chair",
+    "status": "skipped",
+    "reason": "duplicate_svg"
+  },
+  {
+    "file": "icons-simple/lost_trail_blanket.svg",
+    "slug": "lost-trail-blanket",
+    "status": "skipped",
+    "reason": "duplicate_svg"
+  },
+  {
+    "file": "icons-simple/marshall-speaker.svg",
+    "slug": "marshall-speaker",
+    "status": "skipped",
+    "reason": "duplicate_svg"
+  },
+  {
+    "file": "icons-simple/marshall_speaker.svg",
+    "slug": "marshall-speaker",
+    "status": "conflict",
+    "reason": "slug_exists"
+  },
+  {
+    "file": "icons-simple/mini_bar.svg",
+    "slug": "mini-bar",
+    "status": "skipped",
+    "reason": "duplicate_svg"
+  },
+  {
+    "file": "icons-simple/minibar.svg",
+    "slug": "minibar",
+    "status": "rejected",
+    "reason": "invalid_svg"
+  },
+  {
+    "file": "icons-simple/one_bed.svg",
+    "slug": "one-bed",
+    "status": "skipped",
+    "reason": "duplicate_svg"
+  },
+  {
+    "file": "icons-simple/one_bed_no_background.svg",
+    "slug": "one-bed-no-background",
+    "status": "review",
+    "reason": "similar_name",
+    "matches": [
+      {
+        "id": "4aa741ce-7019-400a-a4d8-f46b2616c9dd",
+        "name": "Double Beds No Background",
+        "slug": "double-beds-no-background",
+        "matchType": "similar_name"
+      }
+    ]
+  },
+  {
+    "file": "icons-simple/opas_cabin_livingroom.svg",
+    "slug": "opas-cabin-livingroom",
+    "status": "skipped",
+    "reason": "duplicate_svg"
+  },
+  {
+    "file": "icons-simple/opas_kitchen.svg",
+    "slug": "opas-kitchen",
+    "status": "skipped",
+    "reason": "duplicate_svg"
+  },
+  {
+    "file": "icons-simple/opas_kitchen_full.svg",
+    "slug": "opas-kitchen-full",
+    "status": "rejected",
+    "reason": "invalid_svg"
+  },
+  {
+    "file": "icons-simple/opas_kitchen_full_table.svg",
+    "slug": "opas-kitchen-full-table",
+    "status": "skipped",
+    "reason": "duplicate_svg"
+  },
+  {
+    "file": "icons-simple/opas_living_room.svg",
+    "slug": "opas-living-room",
+    "status": "skipped",
+    "reason": "duplicate_svg"
+  },
+  {
+    "file": "icons-simple/outdoor_cedar_soaking_tub.svg",
+    "slug": "outdoor-cedar-soaking-tub",
+    "status": "skipped",
+    "reason": "duplicate_svg"
+  },
+  {
+    "file": "icons-simple/outdoor_pool.svg",
+    "slug": "outdoor-pool",
+    "status": "skipped",
+    "reason": "duplicate_svg"
+  },
+  {
+    "file": "icons-simple/patio_chairs_round.svg",
+    "slug": "patio-chairs-round",
+    "status": "skipped",
+    "reason": "duplicate_svg"
+  },
+  {
+    "file": "icons-simple/patio_chairs_square.svg",
+    "slug": "patio-chairs-square",
+    "status": "skipped",
+    "reason": "duplicate_svg"
+  },
+  {
+    "file": "icons-simple/peak_balcony.svg",
+    "slug": "peak-balcony",
+    "status": "skipped",
+    "reason": "duplicate_svg"
+  },
+  {
+    "file": "icons-simple/pendleton_thunderbird_mountain_blanket.svg",
+    "slug": "pendleton-thunderbird-mountain-blanket",
+    "status": "skipped",
+    "reason": "duplicate_svg"
+  },
+  {
+    "file": "icons-simple/pine_lodge_blanket.svg",
+    "slug": "pine-lodge-blanket",
+    "status": "skipped",
+    "reason": "duplicate_svg"
+  },
+  {
+    "file": "icons-simple/pool.svg",
+    "slug": "pool",
+    "status": "review",
+    "reason": "similar_name",
+    "matches": [
+      {
+        "id": "e29f48e7-43f8-4c02-9cb8-9959d1ee2fe1",
+        "name": "Outdoor Pool",
+        "slug": "outdoor-pool",
+        "matchType": "similar_name"
+      },
+      {
+        "id": "923f26ce-6fed-40a4-a16c-4ffc85fd4e59",
+        "name": "Pool Simple",
+        "slug": "pool-simple",
+        "matchType": "similar_name"
+      }
+    ]
+  },
+  {
+    "file": "icons-simple/pool_simple.svg",
+    "slug": "pool-simple",
+    "status": "skipped",
+    "reason": "duplicate_svg"
+  },
+  {
+    "file": "icons-simple/private_balcony.svg",
+    "slug": "private-balcony",
+    "status": "review",
+    "reason": "similar_name",
+    "matches": [
+      {
+        "id": "f64baaef-d0cf-43d1-a3a6-784aa4e643cc",
+        "name": "Peak Balcony",
+        "slug": "peak-balcony",
+        "matchType": "similar_name"
+      },
+      {
+        "id": "d1118002-06eb-4ddf-bc88-f862fb264fa2",
+        "name": "Private Balcony For Two",
+        "slug": "private-balcony-for-two",
+        "matchType": "similar_name"
+      },
+      {
+        "id": "64c8d229-7a8c-4dbf-a88b-984f6d2484c2",
+        "name": "Private Bar",
+        "slug": "private-bar",
+        "matchType": "similar_name"
+      }
+    ]
+  },
+  {
+    "file": "icons-simple/private_bar.svg",
+    "slug": "private-bar",
+    "status": "skipped",
+    "reason": "duplicate_svg"
+  },
+  {
+    "file": "icons-simple/river_stone_hearth_fireplace.svg",
+    "slug": "river-stone-hearth-fireplace",
+    "status": "skipped",
+    "reason": "duplicate_svg"
+  },
+  {
+    "file": "icons-simple/separate_living_room.svg",
+    "slug": "separate-living-room",
+    "status": "skipped",
+    "reason": "duplicate_svg"
+  },
+  {
+    "file": "icons-simple/sitting_area.svg",
+    "slug": "sitting-area",
+    "status": "skipped",
+    "reason": "duplicate_svg"
+  },
+  {
+    "file": "icons-simple/slide_mountain_downstairs_livingroom.svg",
+    "slug": "slide-mountain-downstairs-livingroom",
+    "status": "skipped",
+    "reason": "duplicate_svg"
+  },
+  {
+    "file": "icons-simple/slide_mountain_haus_livingroom_partial.svg",
+    "slug": "slide-mountain-haus-livingroom-partial",
+    "status": "rejected",
+    "reason": "invalid_svg"
+  },
+  {
+    "file": "icons-simple/thunderbird_mountain_blanket.svg",
+    "slug": "thunderbird-mountain-blanket",
+    "status": "skipped",
+    "reason": "duplicate_svg"
+  },
+  {
+    "file": "icons-simple/two_beds.svg",
+    "slug": "two-beds",
+    "status": "skipped",
+    "reason": "duplicate_svg"
+  },
+  {
+    "file": "icons-simple/view.svg",
+    "slug": "view",
+    "status": "skipped",
+    "reason": "duplicate_svg"
+  },
+  {
+    "file": "icons-simple/walden_balcony.svg",
+    "slug": "walden-balcony",
+    "status": "review",
+    "reason": "similar_name",
+    "matches": [
+      {
+        "id": "f64baaef-d0cf-43d1-a3a6-784aa4e643cc",
+        "name": "Peak Balcony",
+        "slug": "peak-balcony",
+        "matchType": "similar_name"
+      }
+    ]
+  },
+  {
+    "file": "icons-simple/walden_bathing_suite_den_alcove.svg",
+    "slug": "walden-bathing-suite-den-alcove",
+    "status": "skipped",
+    "reason": "duplicate_svg"
+  },
+  {
+    "file": "icons-simple/walkin_rain_shower.svg",
+    "slug": "walkin-rain-shower",
+    "status": "skipped",
+    "reason": "duplicate_svg"
+  },
+  {
+    "file": "icons-simple/wallpaper_alpine.svg",
+    "slug": "wallpaper-alpine",
+    "status": "rejected",
+    "reason": "over_api_limit"
+  },
+  {
+    "file": "icons-simple/wallpaper_chalet.svg",
+    "slug": "wallpaper-chalet",
+    "status": "rejected",
+    "reason": "over_api_limit"
+  },
+  {
+    "file": "icons-simple/wallpaper_lodge_pattern.svg",
+    "slug": "wallpaper-lodge-pattern",
+    "status": "rejected",
+    "reason": "over_api_limit"
+  },
+  {
+    "file": "icons-simple/wallpaper_opas_cabin.svg",
+    "slug": "wallpaper-opas-cabin",
+    "status": "rejected",
+    "reason": "over_api_limit"
+  },
+  {
+    "file": "icons-simple/wallpaper_slide_mountain_simple.svg",
+    "slug": "wallpaper-slide-mountain-simple",
+    "status": "rejected",
+    "reason": "over_api_limit"
+  },
+  {
+    "file": "icons-simple/wallpaper_slide_mountian_trees.svg",
+    "slug": "wallpaper-slide-mountian-trees",
+    "status": "skipped",
+    "reason": "duplicate_svg"
+  },
+  {
+    "file": "icons-simple/wallpaper_walden.svg",
+    "slug": "wallpaper-walden",
+    "status": "rejected",
+    "reason": "over_api_limit"
+  },
+  {
+    "file": "icons-simple/wifi_router.svg",
+    "slug": "wifi-router",
+    "status": "skipped",
+    "reason": "duplicate_svg"
+  }
+]

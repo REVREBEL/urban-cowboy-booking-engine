@@ -1,0 +1,3823 @@
+{
+  "summary": {
+    "totalActiveFindings": 52,
+    "violations": 0,
+    "manualReviews": 52,
+    "staticExclusions": 57,
+    "plannedCorrections": 0,
+    "renderedRoutesTraversed": 49,
+    "renderedVisibleRoutes": 49,
+    "renderedVerifiedRoutes": 47,
+    "renderedFailedOrIncompleteRoutes": 2,
+    "renderedNestedEditorsInspected": 17,
+    "renderedInconclusive": true,
+    "renderedViolations": 75,
+    "renderedFindingsTotal": 93,
+    "renderedCoverageTotals": {
+      "containers": 156,
+      "fields": 146,
+      "controls": 1523,
+      "breadcrumbs": 53,
+      "actionBars": 14
+    }
+  },
+  "mode": "static audit (violations + manual review)",
+  "files": [
+    "urban-cowboy-admin-blueprint-v15.html"
+  ],
+  "rules": 15,
+  "violations": [],
+  "reviews": [
+    {
+      "rule": "DS-014",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 241,
+      "column": 140,
+      "actual": "border:1px dotted",
+      "context": "Selector: #amenityWorkspace :is(#status,#contentStatus,#workflowBtn),#amenityWorkspace :is(#iconPath,#iconName),#createDialog :is(#newPath,#newIcon)",
+      "expected": "Guide-only border; verify production intent",
+      "status": "review"
+    },
+    {
+      "rule": "DS-014",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 248,
+      "column": 41,
+      "actual": "border:1px dotted",
+      "context": "Selector: #contentView #catalogList .catalog-item",
+      "expected": "Guide-only border; verify production intent",
+      "status": "review"
+    },
+    {
+      "rule": "DS-014",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 251,
+      "column": 102,
+      "actual": "border:1px dotted",
+      "context": "Selector: .collection-toolbar select:is([data-c-status],[data-c-sort])",
+      "expected": "Guide-only border; verify production intent",
+      "status": "review"
+    },
+    {
+      "rule": "DS-014",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 252,
+      "column": 70,
+      "actual": "border:1px dotted",
+      "context": "Selector: </style><style id=\"assignment-tile-revision\">#tileGrid .amenity-tile",
+      "expected": "Guide-only border; verify production intent",
+      "status": "review"
+    },
+    {
+      "rule": "DS-004",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 282,
+      "column": 21,
+      "actual": "input,.collection-toolbar select,.collection-toolbar>button,.collection-toolbar .collection-switch button{box-sizing:border-box;font:inherit;line-height:20px;min-height:54px",
+      "expected": "var(--ap-control-height); review special controls",
+      "status": "review"
+    },
+    {
+      "rule": "DS-004",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 305,
+      "column": 6,
+      "actual": "select:not([multiple]):not([size]),body select[size=\"1\"]{appearance:none!important;-webkit-appearance:none!important;box-sizing:border-box;min-height:54px",
+      "expected": "var(--ap-control-height); review special controls",
+      "status": "review"
+    },
+    {
+      "rule": "DS-014",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 309,
+      "column": 150,
+      "actual": "border:1px dotted",
+      "context": "Selector: #componentLibrary .lib-section",
+      "expected": "Guide-only border; verify production intent",
+      "status": "review"
+    },
+    {
+      "rule": "DS-014",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 309,
+      "column": 716,
+      "actual": "border:1px dotted",
+      "context": "Selector: #componentLibrary .lib-tokens div",
+      "expected": "Guide-only border; verify production intent",
+      "status": "review"
+    },
+    {
+      "rule": "DS-014",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 309,
+      "column": 820,
+      "actual": "border:1px dotted",
+      "context": "Selector: #componentLibrary .lib-guide",
+      "expected": "Guide-only border; verify production intent",
+      "status": "review"
+    },
+    {
+      "rule": "DS-014",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 309,
+      "column": 1317,
+      "actual": "border:1px dotted",
+      "context": "Selector: .layout-gallery-stage",
+      "expected": "Guide-only border; verify production intent",
+      "status": "review"
+    },
+    {
+      "rule": "DS-014",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 311,
+      "column": 204,
+      "actual": "border:1px dotted",
+      "context": "Selector: #componentLibrary .lib-theme-preview",
+      "expected": "Guide-only border; verify production intent",
+      "status": "review"
+    },
+    {
+      "rule": "DS-004",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 319,
+      "column": 38,
+      "actual": "select{width:100%;min-height:44px",
+      "expected": "var(--ap-control-height); review special controls",
+      "status": "review"
+    },
+    {
+      "rule": "DS-014",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 323,
+      "column": 70,
+      "actual": "border:1px dotted",
+      "context": "Selector: #componentLibrary .lib-contract-details",
+      "expected": "Guide-only border; verify production intent",
+      "status": "review"
+    },
+    {
+      "rule": "DS-014",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 349,
+      "column": 60,
+      "actual": "border:1px dotted",
+      "context": "Selector: #componentLibrary .lib-tokens>div",
+      "expected": "Guide-only border; verify production intent",
+      "status": "review"
+    },
+    {
+      "rule": "DS-014",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 352,
+      "column": 75,
+      "actual": "border:1px dotted",
+      "context": "Selector: #componentLibrary [data-theme-token-readout]>div",
+      "expected": "Guide-only border; verify production intent",
+      "status": "review"
+    },
+    {
+      "rule": "DS-014",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 384,
+      "column": 54,
+      "actual": "border:1px dotted",
+      "context": "Selector: .lib-form-contract",
+      "expected": "Guide-only border; verify production intent",
+      "status": "review"
+    },
+    {
+      "rule": "DS-004",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 417,
+      "column": 26,
+      "actual": "select-trigger{width:100%;min-height:44px",
+      "expected": "var(--ap-control-height); review special controls",
+      "status": "review"
+    },
+    {
+      "rule": "DS-014",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 440,
+      "column": 232,
+      "actual": "border:1px dotted",
+      "context": "Selector: .bp-record .stepper",
+      "expected": "Guide-only border; verify production intent",
+      "status": "review"
+    },
+    {
+      "rule": "DS-004",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 477,
+      "column": 18,
+      "actual": "select-row .room-type-picker{display:flex;align-items:center;gap:12px;min-height:54px",
+      "expected": "var(--ap-control-height); review special controls",
+      "status": "review"
+    },
+    {
+      "rule": "DS-014",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 526,
+      "column": 238,
+      "actual": "border:1px dotted",
+      "context": "Selector: .record-information-grid details",
+      "expected": "Guide-only border; verify production intent",
+      "status": "review"
+    },
+    {
+      "rule": "DS-014",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 573,
+      "column": 53,
+      "actual": "border:1px dotted",
+      "context": "Selector: .location-booking-settings .location-layout-setting",
+      "expected": "Guide-only border; verify production intent",
+      "status": "review"
+    },
+    {
+      "rule": "DS-014",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 594,
+      "column": 79,
+      "actual": "border:1px dotted",
+      "context": "Selector: [data-icon-record]>.admin-card",
+      "expected": "Guide-only border; verify production intent",
+      "status": "review"
+    },
+    {
+      "rule": "DS-014",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 611,
+      "column": 120,
+      "actual": "border:1px dotted",
+      "context": "Selector: [data-icon-record] .icon-svg-row>[data-icon-preview]",
+      "expected": "Guide-only border; verify production intent",
+      "status": "review"
+    },
+    {
+      "rule": "DS-014",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 623,
+      "column": 191,
+      "actual": "border:1px dotted",
+      "context": "Selector: .stepper[data-component=\"number-stepper\"]",
+      "expected": "Guide-only border; verify production intent",
+      "status": "review"
+    },
+    {
+      "rule": "DS-014",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 697,
+      "column": 134,
+      "actual": "border:1px dotted",
+      "context": "Selector: html body .side button.button.nav-btn",
+      "expected": "Guide-only border; verify production intent",
+      "status": "review"
+    },
+    {
+      "rule": "DS-002",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 707,
+      "column": 145,
+      "actual": "<h1>",
+      "expected": "Review shared page-head wrapper",
+      "status": "review"
+    },
+    {
+      "rule": "DS-002",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 708,
+      "column": 297,
+      "actual": "<h1>",
+      "expected": "Review shared page-head wrapper",
+      "status": "review"
+    },
+    {
+      "rule": "DS-001",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 711,
+      "column": 159,
+      "actual": "class=\"eyebrow\"",
+      "expected": "Shared breadcrumb class and navigation semantics",
+      "status": "review"
+    },
+    {
+      "rule": "DS-002",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 711,
+      "column": 215,
+      "actual": "<h1>",
+      "expected": "Review shared page-head wrapper",
+      "status": "review"
+    },
+    {
+      "rule": "DS-001",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 718,
+      "column": 604,
+      "actual": "class=\"eyebrow\"",
+      "expected": "Shared breadcrumb class and navigation semantics",
+      "status": "review"
+    },
+    {
+      "rule": "DS-010",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 718,
+      "column": 3378,
+      "actual": "style=\"display:flex;gap:8px\"",
+      "expected": "Shared layout or component token; review exceptions",
+      "status": "review"
+    },
+    {
+      "rule": "DS-010",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 720,
+      "column": 57,
+      "actual": "style=\"width:min(680px,92vw);max-height:90vh;overflow:auto;border:1px solid #888;padding:24px\"",
+      "expected": "Shared layout or component token; review exceptions",
+      "status": "review"
+    },
+    {
+      "rule": "DS-001",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 721,
+      "column": 188,
+      "actual": "class=\"eyebrow\"",
+      "expected": "Shared breadcrumb class and navigation semantics",
+      "status": "review"
+    },
+    {
+      "rule": "DS-001",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 722,
+      "column": 189,
+      "actual": "class=\"eyebrow\"",
+      "expected": "Shared breadcrumb class and navigation semantics",
+      "status": "review"
+    },
+    {
+      "rule": "DS-010",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 722,
+      "column": 365,
+      "actual": "style=\"margin-top:18px;display:flex;justify-content:space-between;gap:12px;align-items:center\"",
+      "expected": "Shared layout or component token; review exceptions",
+      "status": "review"
+    },
+    {
+      "rule": "DS-001",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 861,
+      "column": 85,
+      "actual": "class=\"eyebrow\"",
+      "expected": "Shared breadcrumb class and navigation semantics",
+      "status": "review"
+    },
+    {
+      "rule": "DS-002",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 861,
+      "column": 136,
+      "actual": "<h1>",
+      "expected": "Review shared page-head wrapper",
+      "status": "review"
+    },
+    {
+      "rule": "DS-001",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 863,
+      "column": 72,
+      "actual": "class=\"eyebrow\"",
+      "expected": "Shared breadcrumb class and navigation semantics",
+      "status": "review"
+    },
+    {
+      "rule": "DS-001",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 876,
+      "column": 87,
+      "actual": "class=\"eyebrow\"",
+      "expected": "Shared breadcrumb class and navigation semantics",
+      "status": "review"
+    },
+    {
+      "rule": "DS-002",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 876,
+      "column": 191,
+      "actual": "<h1>",
+      "expected": "Review shared page-head wrapper",
+      "status": "review"
+    },
+    {
+      "rule": "DS-002",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 884,
+      "column": 229,
+      "actual": "<h1>",
+      "expected": "Review shared page-head wrapper",
+      "status": "review"
+    },
+    {
+      "rule": "DS-010",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 914,
+      "column": 76,
+      "actual": "style=\"aspect-ratio:500/675;max-height:310px\"",
+      "expected": "Shared layout or component token; review exceptions",
+      "status": "review"
+    },
+    {
+      "rule": "DS-010",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 914,
+      "column": 127,
+      "actual": "style=\"padding:16px;text-align:center\"",
+      "expected": "Shared layout or component token; review exceptions",
+      "status": "review"
+    },
+    {
+      "rule": "DS-010",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 936,
+      "column": 2212,
+      "actual": "style=\"border:1px dashed #999;padding:16px\"",
+      "expected": "Shared layout or component token; review exceptions",
+      "status": "review"
+    },
+    {
+      "rule": "DS-010",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 946,
+      "column": 910,
+      "actual": "style=\"min-height:160px;overflow-wrap:anywhere\"",
+      "expected": "Shared layout or component token; review exceptions",
+      "status": "review"
+    },
+    {
+      "rule": "DS-010",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 1031,
+      "column": 47,
+      "actual": "style=\"width:48px;height:48px;object-fit:contain\"",
+      "expected": "Shared layout or component token; review exceptions",
+      "status": "review"
+    },
+    {
+      "rule": "DS-001",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 1104,
+      "column": 53,
+      "actual": "class=\"eyebrow\"",
+      "expected": "Shared breadcrumb class and navigation semantics",
+      "status": "review"
+    },
+    {
+      "rule": "DS-002",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 1104,
+      "column": 116,
+      "actual": "<h1>",
+      "expected": "Review shared page-head wrapper",
+      "status": "review"
+    },
+    {
+      "rule": "DS-010",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 1278,
+      "column": 79,
+      "actual": "style=\"margin:16px;padding:12px;border:1px solid #aaa\"",
+      "expected": "Shared layout or component token; review exceptions",
+      "status": "review"
+    },
+    {
+      "rule": "DS-005",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 926,
+      "column": 2210,
+      "actual": "<button>",
+      "label": "",
+      "hasTemplateExpr": true,
+      "markup": "<button>${esc((configurableCardsEnabled()&&cardPublished[obj.rate_card_id]?.cta)||'Book now')}</button>",
+      "context": "Function: wireCommercial · Nearby record: ${key} · Nearby heading: ${esc((configurableCardsEnabled()&&cardPublished[obj.rate_card_id]?.headline)||obj.name)}",
+      "expected": "Missing or unverified shared variant; manual review",
+      "status": "review"
+    },
+    {
+      "rule": "DS-005",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 988,
+      "column": 1680,
+      "actual": "<button data-c-workspace>",
+      "label": "",
+      "hasTemplateExpr": true,
+      "markup": "<button data-c-workspace>Open ${key==='Rates'?'themes':'assignment and library tools'}</button>",
+      "context": "Function: drawCollection · Nearby record: ${key} · Nearby heading: ${esc(x.portal_name||x.slug||'New item')}",
+      "expected": "Missing or unverified shared variant; manual review",
+      "status": "review"
+    },
+    {
+      "rule": "DS-005",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 1055,
+      "column": 1323,
+      "actual": "<button type=\"submit\">",
+      "label": "",
+      "hasTemplateExpr": true,
+      "markup": "<button type=\"submit\">${t==='users'?'Save User':'Save locally'}</button>",
+      "context": "Function: auditEditor · Nearby heading: ${existing?'Edit':'Add'} ${esc(t==='users'?'user':auditLabel(t))}",
+      "expected": "Missing or unverified shared variant; manual review",
+      "status": "review"
+    }
+  ],
+  "findings": [
+    {
+      "rule": "DS-014",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 241,
+      "column": 140,
+      "actual": "border:1px dotted",
+      "context": "Selector: #amenityWorkspace :is(#status,#contentStatus,#workflowBtn),#amenityWorkspace :is(#iconPath,#iconName),#createDialog :is(#newPath,#newIcon)",
+      "expected": "Guide-only border; verify production intent",
+      "status": "review"
+    },
+    {
+      "rule": "DS-014",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 248,
+      "column": 41,
+      "actual": "border:1px dotted",
+      "context": "Selector: #contentView #catalogList .catalog-item",
+      "expected": "Guide-only border; verify production intent",
+      "status": "review"
+    },
+    {
+      "rule": "DS-014",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 251,
+      "column": 102,
+      "actual": "border:1px dotted",
+      "context": "Selector: .collection-toolbar select:is([data-c-status],[data-c-sort])",
+      "expected": "Guide-only border; verify production intent",
+      "status": "review"
+    },
+    {
+      "rule": "DS-014",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 252,
+      "column": 70,
+      "actual": "border:1px dotted",
+      "context": "Selector: </style><style id=\"assignment-tile-revision\">#tileGrid .amenity-tile",
+      "expected": "Guide-only border; verify production intent",
+      "status": "review"
+    },
+    {
+      "rule": "DS-004",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 282,
+      "column": 21,
+      "actual": "input,.collection-toolbar select,.collection-toolbar>button,.collection-toolbar .collection-switch button{box-sizing:border-box;font:inherit;line-height:20px;min-height:54px",
+      "expected": "var(--ap-control-height); review special controls",
+      "status": "review"
+    },
+    {
+      "rule": "DS-004",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 305,
+      "column": 6,
+      "actual": "select:not([multiple]):not([size]),body select[size=\"1\"]{appearance:none!important;-webkit-appearance:none!important;box-sizing:border-box;min-height:54px",
+      "expected": "var(--ap-control-height); review special controls",
+      "status": "review"
+    },
+    {
+      "rule": "DS-014",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 309,
+      "column": 150,
+      "actual": "border:1px dotted",
+      "context": "Selector: #componentLibrary .lib-section",
+      "expected": "Guide-only border; verify production intent",
+      "status": "review"
+    },
+    {
+      "rule": "DS-014",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 309,
+      "column": 716,
+      "actual": "border:1px dotted",
+      "context": "Selector: #componentLibrary .lib-tokens div",
+      "expected": "Guide-only border; verify production intent",
+      "status": "review"
+    },
+    {
+      "rule": "DS-014",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 309,
+      "column": 820,
+      "actual": "border:1px dotted",
+      "context": "Selector: #componentLibrary .lib-guide",
+      "expected": "Guide-only border; verify production intent",
+      "status": "review"
+    },
+    {
+      "rule": "DS-014",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 309,
+      "column": 1317,
+      "actual": "border:1px dotted",
+      "context": "Selector: .layout-gallery-stage",
+      "expected": "Guide-only border; verify production intent",
+      "status": "review"
+    },
+    {
+      "rule": "DS-014",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 311,
+      "column": 204,
+      "actual": "border:1px dotted",
+      "context": "Selector: #componentLibrary .lib-theme-preview",
+      "expected": "Guide-only border; verify production intent",
+      "status": "review"
+    },
+    {
+      "rule": "DS-004",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 319,
+      "column": 38,
+      "actual": "select{width:100%;min-height:44px",
+      "expected": "var(--ap-control-height); review special controls",
+      "status": "review"
+    },
+    {
+      "rule": "DS-014",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 323,
+      "column": 70,
+      "actual": "border:1px dotted",
+      "context": "Selector: #componentLibrary .lib-contract-details",
+      "expected": "Guide-only border; verify production intent",
+      "status": "review"
+    },
+    {
+      "rule": "DS-014",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 349,
+      "column": 60,
+      "actual": "border:1px dotted",
+      "context": "Selector: #componentLibrary .lib-tokens>div",
+      "expected": "Guide-only border; verify production intent",
+      "status": "review"
+    },
+    {
+      "rule": "DS-014",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 352,
+      "column": 75,
+      "actual": "border:1px dotted",
+      "context": "Selector: #componentLibrary [data-theme-token-readout]>div",
+      "expected": "Guide-only border; verify production intent",
+      "status": "review"
+    },
+    {
+      "rule": "DS-014",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 384,
+      "column": 54,
+      "actual": "border:1px dotted",
+      "context": "Selector: .lib-form-contract",
+      "expected": "Guide-only border; verify production intent",
+      "status": "review"
+    },
+    {
+      "rule": "DS-004",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 417,
+      "column": 26,
+      "actual": "select-trigger{width:100%;min-height:44px",
+      "expected": "var(--ap-control-height); review special controls",
+      "status": "review"
+    },
+    {
+      "rule": "DS-014",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 440,
+      "column": 232,
+      "actual": "border:1px dotted",
+      "context": "Selector: .bp-record .stepper",
+      "expected": "Guide-only border; verify production intent",
+      "status": "review"
+    },
+    {
+      "rule": "DS-004",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 477,
+      "column": 18,
+      "actual": "select-row .room-type-picker{display:flex;align-items:center;gap:12px;min-height:54px",
+      "expected": "var(--ap-control-height); review special controls",
+      "status": "review"
+    },
+    {
+      "rule": "DS-014",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 526,
+      "column": 238,
+      "actual": "border:1px dotted",
+      "context": "Selector: .record-information-grid details",
+      "expected": "Guide-only border; verify production intent",
+      "status": "review"
+    },
+    {
+      "rule": "DS-014",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 573,
+      "column": 53,
+      "actual": "border:1px dotted",
+      "context": "Selector: .location-booking-settings .location-layout-setting",
+      "expected": "Guide-only border; verify production intent",
+      "status": "review"
+    },
+    {
+      "rule": "DS-014",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 594,
+      "column": 79,
+      "actual": "border:1px dotted",
+      "context": "Selector: [data-icon-record]>.admin-card",
+      "expected": "Guide-only border; verify production intent",
+      "status": "review"
+    },
+    {
+      "rule": "DS-014",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 611,
+      "column": 120,
+      "actual": "border:1px dotted",
+      "context": "Selector: [data-icon-record] .icon-svg-row>[data-icon-preview]",
+      "expected": "Guide-only border; verify production intent",
+      "status": "review"
+    },
+    {
+      "rule": "DS-014",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 623,
+      "column": 191,
+      "actual": "border:1px dotted",
+      "context": "Selector: .stepper[data-component=\"number-stepper\"]",
+      "expected": "Guide-only border; verify production intent",
+      "status": "review"
+    },
+    {
+      "rule": "DS-014",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 697,
+      "column": 134,
+      "actual": "border:1px dotted",
+      "context": "Selector: html body .side button.button.nav-btn",
+      "expected": "Guide-only border; verify production intent",
+      "status": "review"
+    },
+    {
+      "rule": "DS-002",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 707,
+      "column": 145,
+      "actual": "<h1>",
+      "expected": "Review shared page-head wrapper",
+      "status": "review"
+    },
+    {
+      "rule": "DS-002",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 708,
+      "column": 297,
+      "actual": "<h1>",
+      "expected": "Review shared page-head wrapper",
+      "status": "review"
+    },
+    {
+      "rule": "DS-001",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 711,
+      "column": 159,
+      "actual": "class=\"eyebrow\"",
+      "expected": "Shared breadcrumb class and navigation semantics",
+      "status": "review"
+    },
+    {
+      "rule": "DS-002",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 711,
+      "column": 215,
+      "actual": "<h1>",
+      "expected": "Review shared page-head wrapper",
+      "status": "review"
+    },
+    {
+      "rule": "DS-001",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 718,
+      "column": 604,
+      "actual": "class=\"eyebrow\"",
+      "expected": "Shared breadcrumb class and navigation semantics",
+      "status": "review"
+    },
+    {
+      "rule": "DS-010",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 718,
+      "column": 3378,
+      "actual": "style=\"display:flex;gap:8px\"",
+      "expected": "Shared layout or component token; review exceptions",
+      "status": "review"
+    },
+    {
+      "rule": "DS-010",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 720,
+      "column": 57,
+      "actual": "style=\"width:min(680px,92vw);max-height:90vh;overflow:auto;border:1px solid #888;padding:24px\"",
+      "expected": "Shared layout or component token; review exceptions",
+      "status": "review"
+    },
+    {
+      "rule": "DS-001",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 721,
+      "column": 188,
+      "actual": "class=\"eyebrow\"",
+      "expected": "Shared breadcrumb class and navigation semantics",
+      "status": "review"
+    },
+    {
+      "rule": "DS-001",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 722,
+      "column": 189,
+      "actual": "class=\"eyebrow\"",
+      "expected": "Shared breadcrumb class and navigation semantics",
+      "status": "review"
+    },
+    {
+      "rule": "DS-010",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 722,
+      "column": 365,
+      "actual": "style=\"margin-top:18px;display:flex;justify-content:space-between;gap:12px;align-items:center\"",
+      "expected": "Shared layout or component token; review exceptions",
+      "status": "review"
+    },
+    {
+      "rule": "DS-001",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 861,
+      "column": 85,
+      "actual": "class=\"eyebrow\"",
+      "expected": "Shared breadcrumb class and navigation semantics",
+      "status": "review"
+    },
+    {
+      "rule": "DS-002",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 861,
+      "column": 136,
+      "actual": "<h1>",
+      "expected": "Review shared page-head wrapper",
+      "status": "review"
+    },
+    {
+      "rule": "DS-001",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 863,
+      "column": 72,
+      "actual": "class=\"eyebrow\"",
+      "expected": "Shared breadcrumb class and navigation semantics",
+      "status": "review"
+    },
+    {
+      "rule": "DS-001",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 876,
+      "column": 87,
+      "actual": "class=\"eyebrow\"",
+      "expected": "Shared breadcrumb class and navigation semantics",
+      "status": "review"
+    },
+    {
+      "rule": "DS-002",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 876,
+      "column": 191,
+      "actual": "<h1>",
+      "expected": "Review shared page-head wrapper",
+      "status": "review"
+    },
+    {
+      "rule": "DS-002",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 884,
+      "column": 229,
+      "actual": "<h1>",
+      "expected": "Review shared page-head wrapper",
+      "status": "review"
+    },
+    {
+      "rule": "DS-010",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 914,
+      "column": 76,
+      "actual": "style=\"aspect-ratio:500/675;max-height:310px\"",
+      "expected": "Shared layout or component token; review exceptions",
+      "status": "review"
+    },
+    {
+      "rule": "DS-010",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 914,
+      "column": 127,
+      "actual": "style=\"padding:16px;text-align:center\"",
+      "expected": "Shared layout or component token; review exceptions",
+      "status": "review"
+    },
+    {
+      "rule": "DS-010",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 936,
+      "column": 2212,
+      "actual": "style=\"border:1px dashed #999;padding:16px\"",
+      "expected": "Shared layout or component token; review exceptions",
+      "status": "review"
+    },
+    {
+      "rule": "DS-010",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 946,
+      "column": 910,
+      "actual": "style=\"min-height:160px;overflow-wrap:anywhere\"",
+      "expected": "Shared layout or component token; review exceptions",
+      "status": "review"
+    },
+    {
+      "rule": "DS-010",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 1031,
+      "column": 47,
+      "actual": "style=\"width:48px;height:48px;object-fit:contain\"",
+      "expected": "Shared layout or component token; review exceptions",
+      "status": "review"
+    },
+    {
+      "rule": "DS-001",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 1104,
+      "column": 53,
+      "actual": "class=\"eyebrow\"",
+      "expected": "Shared breadcrumb class and navigation semantics",
+      "status": "review"
+    },
+    {
+      "rule": "DS-002",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 1104,
+      "column": 116,
+      "actual": "<h1>",
+      "expected": "Review shared page-head wrapper",
+      "status": "review"
+    },
+    {
+      "rule": "DS-010",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 1278,
+      "column": 79,
+      "actual": "style=\"margin:16px;padding:12px;border:1px solid #aaa\"",
+      "expected": "Shared layout or component token; review exceptions",
+      "status": "review"
+    },
+    {
+      "rule": "DS-005",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 926,
+      "column": 2210,
+      "actual": "<button>",
+      "label": "",
+      "hasTemplateExpr": true,
+      "markup": "<button>${esc((configurableCardsEnabled()&&cardPublished[obj.rate_card_id]?.cta)||'Book now')}</button>",
+      "context": "Function: wireCommercial · Nearby record: ${key} · Nearby heading: ${esc((configurableCardsEnabled()&&cardPublished[obj.rate_card_id]?.headline)||obj.name)}",
+      "expected": "Missing or unverified shared variant; manual review",
+      "status": "review"
+    },
+    {
+      "rule": "DS-005",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 988,
+      "column": 1680,
+      "actual": "<button data-c-workspace>",
+      "label": "",
+      "hasTemplateExpr": true,
+      "markup": "<button data-c-workspace>Open ${key==='Rates'?'themes':'assignment and library tools'}</button>",
+      "context": "Function: drawCollection · Nearby record: ${key} · Nearby heading: ${esc(x.portal_name||x.slug||'New item')}",
+      "expected": "Missing or unverified shared variant; manual review",
+      "status": "review"
+    },
+    {
+      "rule": "DS-005",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 1055,
+      "column": 1323,
+      "actual": "<button type=\"submit\">",
+      "label": "",
+      "hasTemplateExpr": true,
+      "markup": "<button type=\"submit\">${t==='users'?'Save User':'Save locally'}</button>",
+      "context": "Function: auditEditor · Nearby heading: ${existing?'Edit':'Add'} ${esc(t==='users'?'user':auditLabel(t))}",
+      "expected": "Missing or unverified shared variant; manual review",
+      "status": "review"
+    }
+  ],
+  "exceptions": [
+    {
+      "rule": "DS-011",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 1132,
+      "column": 326,
+      "actual": "<button class=\"button outline\" data-size=\"medium\">Edit</button>",
+      "label": "Edit",
+      "hasTemplateExpr": false,
+      "markup": "<button class=\"button outline\" data-size=\"medium\">Edit</button>",
+      "context": "Function: openComponentLibrary · Nearby heading: Component Library",
+      "expected": "Outline or secondary button variant (verify list hover independence in browser)",
+      "status": "excluded-from-static-review",
+      "reason": "Already uses approved shared button variant (outline/secondary); verify list hover at runtime"
+    },
+    {
+      "rule": "DS-011",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 1132,
+      "column": 209,
+      "actual": "<button class=\"button outline\" data-size=\"medium\">Edit</button>",
+      "label": "Edit",
+      "hasTemplateExpr": false,
+      "markup": "<button class=\"button outline\" data-size=\"medium\">Edit</button>",
+      "context": "Function: openComponentLibrary · Nearby heading: Component Library",
+      "expected": "Outline or secondary button variant (verify list hover independence in browser)",
+      "status": "excluded-from-static-review",
+      "reason": "Already uses approved shared button variant (outline/secondary); verify list hover at runtime"
+    },
+    {
+      "rule": "DS-012",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 1114,
+      "column": 174,
+      "actual": "data-component=\"number-stepper\"",
+      "expected": "Verify identity against Component Registry",
+      "status": "excluded-from-static-review",
+      "reason": "Verified in Component Registry (number-stepper)"
+    },
+    {
+      "rule": "DS-011",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 1074,
+      "column": 401,
+      "actual": "<button type=\"button\" class=\"button outline\" data-log-view=\"${i}\">View</button>",
+      "label": "View",
+      "hasTemplateExpr": false,
+      "markup": "<button type=\"button\" class=\"button outline\" data-log-view=\"${i}\">View</button>",
+      "context": "Function: drawEventLogs · Nearby heading: Record details",
+      "expected": "Outline or secondary button variant (verify list hover independence in browser)",
+      "status": "excluded-from-static-review",
+      "reason": "Already uses approved shared button variant (outline/secondary); verify list hover at runtime"
+    },
+    {
+      "rule": "DS-012",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 1050,
+      "column": 636,
+      "actual": "data-component=\"shadcn-switch\"",
+      "expected": "Verify identity against Component Registry",
+      "status": "excluded-from-static-review",
+      "reason": "Verified in Component Registry (shadcn-switch)"
+    },
+    {
+      "rule": "DS-011",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 1032,
+      "column": 2572,
+      "actual": "<button class=\"button outline\" data-icon-edit=\"${esc(i.id)}\">Edit</button>",
+      "label": "Edit",
+      "hasTemplateExpr": false,
+      "markup": "<button class=\"button outline\" data-icon-edit=\"${esc(i.id)}\">Edit</button>",
+      "context": "Function: drawIcons · Nearby heading: ${esc(x.name||'New Instagram post')}",
+      "expected": "Outline or secondary button variant (verify list hover independence in browser)",
+      "status": "excluded-from-static-review",
+      "reason": "Already uses approved shared button variant (outline/secondary); verify list hover at runtime"
+    },
+    {
+      "rule": "DS-011",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 1027,
+      "column": 2563,
+      "actual": "<button class=\"button outline\" data-ig-edit=\"${esc(x.id)}\">Edit</button>",
+      "label": "Edit",
+      "hasTemplateExpr": false,
+      "markup": "<button class=\"button outline\" data-ig-edit=\"${esc(x.id)}\">Edit</button>",
+      "context": "Function: drawInstagram · Nearby heading: ${esc(group)}",
+      "expected": "Outline or secondary button variant (verify list hover independence in browser)",
+      "status": "excluded-from-static-review",
+      "reason": "Already uses approved shared button variant (outline/secondary); verify list hover at runtime"
+    },
+    {
+      "rule": "DS-011",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 989,
+      "column": 1359,
+      "actual": "<button class=\"button outline\" data-c-open=\"${i}\">Edit</button>",
+      "label": "Edit",
+      "hasTemplateExpr": false,
+      "markup": "<button class=\"button outline\" data-c-open=\"${i}\">Edit</button>",
+      "context": "Function: drawCollection · Nearby record: ${key} · Nearby heading: ${esc(x.portal_name||x.slug||'New item')}",
+      "expected": "Outline or secondary button variant (verify list hover independence in browser)",
+      "status": "excluded-from-static-review",
+      "reason": "Already uses approved shared button variant (outline/secondary); verify list hover at runtime"
+    },
+    {
+      "rule": "DS-011",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 984,
+      "column": 2265,
+      "actual": "<button class=\"button outline\" data-word-item=\"${esc(x.id)}\">Edit</button>",
+      "label": "Edit",
+      "hasTemplateExpr": false,
+      "markup": "<button class=\"button outline\" data-word-item=\"${esc(x.id)}\">Edit</button>",
+      "context": "Function: openWordGroup · Nearby record: ${key} · Nearby heading: ${esc(group)}",
+      "expected": "Outline or secondary button variant (verify list hover independence in browser)",
+      "status": "excluded-from-static-review",
+      "reason": "Already uses approved shared button variant (outline/secondary); verify list hover at runtime"
+    },
+    {
+      "rule": "DS-012",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 891,
+      "column": 49,
+      "actual": "data-component=\"shadcn-switch\"",
+      "expected": "Verify identity against Component Registry",
+      "status": "excluded-from-static-review",
+      "reason": "Verified in Component Registry (shadcn-switch)"
+    },
+    {
+      "rule": "DS-012",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 863,
+      "column": 2537,
+      "actual": "data-component=\"shadcn-switch\"",
+      "expected": "Verify identity against Component Registry",
+      "status": "excluded-from-static-review",
+      "reason": "Verified in Component Registry (shadcn-switch)"
+    },
+    {
+      "rule": "DS-011",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 833,
+      "column": 348,
+      "actual": "<button class=\"button outline\" data-edit-pin=\"${i}\">Edit</button>",
+      "label": "Edit",
+      "hasTemplateExpr": false,
+      "markup": "<button class=\"button outline\" data-edit-pin=\"${i}\">Edit</button>",
+      "context": "Function: renderPhoto · Nearby record: ${name} · Nearby heading: Record preview",
+      "expected": "Outline or secondary button variant (verify list hover independence in browser)",
+      "status": "excluded-from-static-review",
+      "reason": "Already uses approved shared button variant (outline/secondary); verify list hover at runtime"
+    },
+    {
+      "rule": "DS-012",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 804,
+      "column": 3416,
+      "actual": "data-component=\"shadcn-switch\"",
+      "expected": "Verify identity against Component Registry",
+      "status": "excluded-from-static-review",
+      "reason": "Verified in Component Registry (shadcn-switch)"
+    },
+    {
+      "rule": "DS-012",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 804,
+      "column": 3023,
+      "actual": "data-component=\"shadcn-switch\"",
+      "expected": "Verify identity against Component Registry",
+      "status": "excluded-from-static-review",
+      "reason": "Verified in Component Registry (shadcn-switch)"
+    },
+    {
+      "rule": "DS-012",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 804,
+      "column": 2604,
+      "actual": "data-component=\"shadcn-switch\"",
+      "expected": "Verify identity against Component Registry",
+      "status": "excluded-from-static-review",
+      "reason": "Verified in Component Registry (shadcn-switch)"
+    },
+    {
+      "rule": "DS-012",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 795,
+      "column": 1122,
+      "actual": "data-component=\"shadcn-switch\"",
+      "expected": "Verify identity against Component Registry",
+      "status": "excluded-from-static-review",
+      "reason": "Verified in Component Registry (shadcn-switch)"
+    },
+    {
+      "rule": "DS-013",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 790,
+      "column": 1279,
+      "actual": "Layout not yet developed.",
+      "expected": "Review route coverage; fallback alone does not prove a broken route",
+      "status": "excluded-from-static-review",
+      "reason": "Fallback definition; route traversal required"
+    },
+    {
+      "rule": "DS-011",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 719,
+      "column": 11369,
+      "actual": "<button class=\"button outline\" type=\"button\">Edit</button>",
+      "label": "Edit",
+      "hasTemplateExpr": false,
+      "markup": "<button class=\"button outline\" type=\"button\">Edit</button>",
+      "context": "Nearby record: Outlets · Nearby heading: Edit photo",
+      "expected": "Outline or secondary button variant (verify list hover independence in browser)",
+      "status": "excluded-from-static-review",
+      "reason": "Already uses approved shared button variant (outline/secondary); verify list hover at runtime"
+    },
+    {
+      "rule": "DS-011",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 719,
+      "column": 11237,
+      "actual": "<button class=\"button outline\" type=\"button\">Edit</button>",
+      "label": "Edit",
+      "hasTemplateExpr": false,
+      "markup": "<button class=\"button outline\" type=\"button\">Edit</button>",
+      "context": "Nearby record: Outlets · Nearby heading: Edit photo",
+      "expected": "Outline or secondary button variant (verify list hover independence in browser)",
+      "status": "excluded-from-static-review",
+      "reason": "Already uses approved shared button variant (outline/secondary); verify list hover at runtime"
+    },
+    {
+      "rule": "DS-011",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 719,
+      "column": 11099,
+      "actual": "<button class=\"button outline\" type=\"button\">Edit</button>",
+      "label": "Edit",
+      "hasTemplateExpr": false,
+      "markup": "<button class=\"button outline\" type=\"button\">Edit</button>",
+      "context": "Nearby record: Outlets · Nearby heading: Edit photo",
+      "expected": "Outline or secondary button variant (verify list hover independence in browser)",
+      "status": "excluded-from-static-review",
+      "reason": "Already uses approved shared button variant (outline/secondary); verify list hover at runtime"
+    },
+    {
+      "rule": "DS-011",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 719,
+      "column": 5759,
+      "actual": "<button class=\"button outline\" type=\"button\">Edit</button>",
+      "label": "Edit",
+      "hasTemplateExpr": false,
+      "markup": "<button class=\"button outline\" type=\"button\">Edit</button>",
+      "context": "Nearby record: Locations · Nearby heading: Contact &amp; address",
+      "expected": "Outline or secondary button variant (verify list hover independence in browser)",
+      "status": "excluded-from-static-review",
+      "reason": "Already uses approved shared button variant (outline/secondary); verify list hover at runtime"
+    },
+    {
+      "rule": "DS-008",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 697,
+      "column": 23,
+      "actual": ".button.nav-btn{width:100%;display:flex;justify-content:flex-start;text-align:left;padding:11px 12px!important;border:1px",
+      "expected": "Component border-width token",
+      "status": "excluded-from-static-review",
+      "reason": "Dotted blueprint guide border; tracked separately under DS-014"
+    },
+    {
+      "rule": "DS-004",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 672,
+      "column": 769,
+      "actual": "input[type=checkbox]{width:16px;height:16px",
+      "expected": "var(--ap-control-height); review special controls",
+      "status": "excluded-from-static-review",
+      "reason": "Specialized dimensions; not standard single-line control"
+    },
+    {
+      "rule": "DS-012",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 626,
+      "column": 10,
+      "actual": "data-component=\"number-stepper\"",
+      "expected": "Verify identity against Component Registry",
+      "status": "excluded-from-static-review",
+      "reason": "Verified in Component Registry (number-stepper)"
+    },
+    {
+      "rule": "DS-012",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 625,
+      "column": 10,
+      "actual": "data-component=\"number-stepper\"",
+      "expected": "Verify identity against Component Registry",
+      "status": "excluded-from-static-review",
+      "reason": "Verified in Component Registry (number-stepper)"
+    },
+    {
+      "rule": "DS-012",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 624,
+      "column": 10,
+      "actual": "data-component=\"number-stepper\"",
+      "expected": "Verify identity against Component Registry",
+      "status": "excluded-from-static-review",
+      "reason": "Verified in Component Registry (number-stepper)"
+    },
+    {
+      "rule": "DS-012",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 623,
+      "column": 10,
+      "actual": "data-component=\"number-stepper\"",
+      "expected": "Verify identity against Component Registry",
+      "status": "excluded-from-static-review",
+      "reason": "Verified in Component Registry (number-stepper)"
+    },
+    {
+      "rule": "DS-008",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 594,
+      "column": 20,
+      "actual": ".admin-card{padding:var(--ap-card-padding, 24px)!important;border:1px",
+      "expected": "Component border-width token",
+      "status": "excluded-from-static-review",
+      "reason": "Dotted blueprint guide border; tracked separately under DS-014"
+    },
+    {
+      "rule": "DS-012",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 591,
+      "column": 575,
+      "actual": "data-component=\"shadcn-switch\"",
+      "expected": "Verify identity against Component Registry",
+      "status": "excluded-from-static-review",
+      "reason": "Verified in Component Registry (shadcn-switch)"
+    },
+    {
+      "rule": "DS-012",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 591,
+      "column": 435,
+      "actual": "data-component=\"shadcn-switch\"",
+      "expected": "Verify identity against Component Registry",
+      "status": "excluded-from-static-review",
+      "reason": "Verified in Component Registry (shadcn-switch)"
+    },
+    {
+      "rule": "DS-012",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 591,
+      "column": 334,
+      "actual": "data-component=\"shadcn-switch\"",
+      "expected": "Verify identity against Component Registry",
+      "status": "excluded-from-static-review",
+      "reason": "Verified in Component Registry (shadcn-switch)"
+    },
+    {
+      "rule": "DS-012",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 589,
+      "column": 20,
+      "actual": "data-component=\"shadcn-switch\"",
+      "expected": "Verify identity against Component Registry",
+      "status": "excluded-from-static-review",
+      "reason": "Verified in Component Registry (shadcn-switch)"
+    },
+    {
+      "rule": "DS-012",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 588,
+      "column": 20,
+      "actual": "data-component=\"shadcn-switch\"",
+      "expected": "Verify identity against Component Registry",
+      "status": "excluded-from-static-review",
+      "reason": "Verified in Component Registry (shadcn-switch)"
+    },
+    {
+      "rule": "DS-012",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 587,
+      "column": 20,
+      "actual": "data-component=\"shadcn-switch\"",
+      "expected": "Verify identity against Component Registry",
+      "status": "excluded-from-static-review",
+      "reason": "Verified in Component Registry (shadcn-switch)"
+    },
+    {
+      "rule": "DS-004",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 512,
+      "column": 27,
+      "actual": "textarea[data-long-description]{min-height:150px",
+      "expected": "var(--ap-control-height); review special controls",
+      "status": "excluded-from-static-review",
+      "reason": "Specialized dimensions; not standard single-line control"
+    },
+    {
+      "rule": "DS-012",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 489,
+      "column": 20,
+      "actual": "data-component=\"shadcn-switch\"",
+      "expected": "Verify identity against Component Registry",
+      "status": "excluded-from-static-review",
+      "reason": "Verified in Component Registry (shadcn-switch)"
+    },
+    {
+      "rule": "DS-012",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 488,
+      "column": 20,
+      "actual": "data-component=\"shadcn-switch\"",
+      "expected": "Verify identity against Component Registry",
+      "status": "excluded-from-static-review",
+      "reason": "Verified in Component Registry (shadcn-switch)"
+    },
+    {
+      "rule": "DS-012",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 487,
+      "column": 20,
+      "actual": "data-component=\"shadcn-switch\"",
+      "expected": "Verify identity against Component Registry",
+      "status": "excluded-from-static-review",
+      "reason": "Verified in Component Registry (shadcn-switch)"
+    },
+    {
+      "rule": "DS-004",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 474,
+      "column": 12,
+      "actual": "textarea[data-long-description]{min-height:150px",
+      "expected": "var(--ap-control-height); review special controls",
+      "status": "excluded-from-static-review",
+      "reason": "Specialized dimensions; not standard single-line control"
+    },
+    {
+      "rule": "DS-003",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 473,
+      "column": 12,
+      "actual": ".admin-field-label{display:flex;align-items:center;gap:6px",
+      "expected": "var(--ap-form-row-gap) or appropriate label/column token",
+      "status": "excluded-from-static-review",
+      "reason": "Approved inline label/icon micro-gap; not a form row or field-stack gap"
+    },
+    {
+      "rule": "DS-003",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 464,
+      "column": 12,
+      "actual": ".admin-field-label{display:flex;align-items:center;gap:6px",
+      "expected": "var(--ap-form-row-gap) or appropriate label/column token",
+      "status": "excluded-from-static-review",
+      "reason": "Approved inline label/icon micro-gap; not a form row or field-stack gap"
+    },
+    {
+      "rule": "DS-004",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 444,
+      "column": 21,
+      "actual": "input{position:absolute;opacity:0;pointer-events:none;width:1px;height:1px",
+      "expected": "var(--ap-control-height); review special controls",
+      "status": "excluded-from-static-review",
+      "reason": "Specialized dimensions; not standard single-line control"
+    },
+    {
+      "rule": "DS-003",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 436,
+      "column": 12,
+      "actual": ".admin-field-label{display:flex;align-items:center;gap:6px",
+      "expected": "var(--ap-form-row-gap) or appropriate label/column token",
+      "status": "excluded-from-static-review",
+      "reason": "Approved inline label/icon micro-gap; not a form row or field-stack gap"
+    },
+    {
+      "rule": "DS-004",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 434,
+      "column": 133,
+      "actual": "selected=\"true\"]::after{content:\"\";position:absolute;left:0;right:0;bottom:0;height:3px",
+      "expected": "var(--ap-control-height); review special controls",
+      "status": "excluded-from-static-review",
+      "reason": "Specialized dimensions; not standard single-line control"
+    },
+    {
+      "rule": "DS-003",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 363,
+      "column": 1,
+      "actual": ".user-field-row .user-field-label{display:inline-flex!important;align-items:center!important;gap:6px",
+      "expected": "var(--ap-form-row-gap) or appropriate label/column token",
+      "status": "excluded-from-static-review",
+      "reason": "Approved inline label/icon micro-gap; not a form row or field-stack gap"
+    },
+    {
+      "rule": "DS-014",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 229,
+      "column": 44,
+      "actual": "border:1px dotted",
+      "context": "Selector: .side .nav-btn[data-border-intent=\"guide\"]",
+      "expected": "Guide-only border; verify production intent",
+      "status": "excluded-from-static-review",
+      "reason": "Explicit blueprint guide border intent"
+    },
+    {
+      "rule": "DS-004",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 219,
+      "column": 72,
+      "actual": "textarea{min-height:80px",
+      "expected": "var(--ap-control-height); review special controls",
+      "status": "excluded-from-static-review",
+      "reason": "Specialized dimensions; not standard single-line control"
+    },
+    {
+      "rule": "DS-007",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 211,
+      "column": 439,
+      "actual": ".admin-field input[type=color]{height:42px;padding:4px",
+      "expected": "Component padding token",
+      "status": "excluded-from-static-review",
+      "reason": "Sub-element or specialized color-swatch control; not outer card or text-input padding"
+    },
+    {
+      "rule": "DS-004",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 211,
+      "column": 452,
+      "actual": "input[type=color]{height:42px",
+      "expected": "var(--ap-control-height); review special controls",
+      "status": "excluded-from-static-review",
+      "reason": "Specialized dimensions; not standard single-line control"
+    },
+    {
+      "rule": "DS-004",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 211,
+      "column": 151,
+      "actual": "input{position:absolute;opacity:0;width:1px;height:1px",
+      "expected": "var(--ap-control-height); review special controls",
+      "status": "excluded-from-static-review",
+      "reason": "Specialized dimensions; not standard single-line control"
+    },
+    {
+      "rule": "DS-004",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 203,
+      "column": 2036,
+      "actual": "input{position:absolute;opacity:0;pointer-events:none;width:1px;height:1px",
+      "expected": "var(--ap-control-height); review special controls",
+      "status": "excluded-from-static-review",
+      "reason": "Specialized dimensions; not standard single-line control"
+    },
+    {
+      "rule": "DS-004",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 202,
+      "column": 41,
+      "actual": "input{width:16px;height:16px",
+      "expected": "var(--ap-control-height); review special controls",
+      "status": "excluded-from-static-review",
+      "reason": "Specialized dimensions; not standard single-line control"
+    },
+    {
+      "rule": "DS-007",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 194,
+      "column": 1158,
+      "actual": ".admin-card-header{display:flex;justify-content:space-between;gap:10px;padding:8px",
+      "expected": "Component padding token",
+      "status": "excluded-from-static-review",
+      "reason": "Sub-element or specialized color-swatch control; not outer card or text-input padding"
+    },
+    {
+      "rule": "DS-004",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 194,
+      "column": 1100,
+      "actual": "textarea{min-height:75px",
+      "expected": "var(--ap-control-height); review special controls",
+      "status": "excluded-from-static-review",
+      "reason": "Specialized dimensions; not standard single-line control"
+    },
+    {
+      "rule": "DS-004",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 174,
+      "column": 30,
+      "actual": "textarea{resize:vertical;min-height:82px",
+      "expected": "var(--ap-control-height); review special controls",
+      "status": "excluded-from-static-review",
+      "reason": "Specialized dimensions; not standard single-line control"
+    },
+    {
+      "rule": "DS-004",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 85,
+      "column": 9,
+      "actual": "input{width:16px;height:16px",
+      "expected": "var(--ap-control-height); review special controls",
+      "status": "excluded-from-static-review",
+      "reason": "Specialized dimensions; not standard single-line control"
+    },
+    {
+      "rule": "DS-004",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "line": 82,
+      "column": 8,
+      "actual": "textarea{resize:vertical;min-height:92px",
+      "expected": "var(--ap-control-height); review special controls",
+      "status": "excluded-from-static-review",
+      "reason": "Specialized dimensions; not standard single-line control"
+    }
+  ],
+  "browserSummary": {
+    "routesTraversed": 49,
+    "visibleRoutes": 49,
+    "verifiedRoutes": 47,
+    "failedOrIncompleteRoutes": 2,
+    "nestedEditorsInspected": 17,
+    "totalBrowserFindings": 92,
+    "violations": 74,
+    "manualReviews": 18,
+    "pageErrors": 0,
+    "loginGatePassed": true,
+    "loginGateError": null,
+    "workspaceEnteredFromHome": true,
+    "homeGateInfo": {
+      "clickedTag": "button",
+      "clickedText": "Manage collection",
+      "dataHomeNav": "Locations"
+    },
+    "inconclusive": true,
+    "coverageTotals": {
+      "containers": 156,
+      "fields": 146,
+      "controls": 1523,
+      "breadcrumbs": 53,
+      "actionBars": 14
+    }
+  },
+  "browserRoutes": [
+    {
+      "route": "Locations",
+      "level": "section",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Locations"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 2,
+        "inspectedFields": 0,
+        "inspectedControls": 10,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 13
+      },
+      "navChanged": true
+    },
+    {
+      "route": "Locations -> Image placeholder Catskills Draft",
+      "level": "record-editor",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Catskills",
+        "Property details",
+        "Contact & address",
+        "Booking engine",
+        "Property status",
+        "Location content"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 7,
+        "inspectedFields": 9,
+        "inspectedControls": 34,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 1,
+        "totalInspectedTargets": 43
+      }
+    },
+    {
+      "route": "Buildings",
+      "level": "section",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Buildings"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 2,
+        "inspectedFields": 0,
+        "inspectedControls": 10,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 13
+      },
+      "navChanged": true
+    },
+    {
+      "route": "Buildings -> Image placeholder Sample building Proper",
+      "level": "record-editor",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Buildings",
+        "Building library",
+        "Sample building",
+        "Basic information",
+        "Description",
+        "Rooms & policies",
+        "Media",
+        "Publication"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 8,
+        "inspectedFields": 17,
+        "inspectedControls": 114,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 1,
+        "totalInspectedTargets": 124
+      }
+    },
+    {
+      "route": "Highlights",
+      "level": "section",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Highlights"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 2,
+        "inspectedFields": 0,
+        "inspectedControls": 18,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 21
+      },
+      "navChanged": true
+    },
+    {
+      "route": "Highlights -> Icon 40-Foot Suspended Forest Treenet Ac",
+      "level": "record-editor",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Highlights",
+        "Feature library",
+        "40-Foot Suspended Forest Treenet"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 1,
+        "inspectedFields": 0,
+        "inspectedControls": 37,
+        "inspectedBreadcrumbs": 2,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 40
+      }
+    },
+    {
+      "route": "Rooms",
+      "level": "section",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Rooms"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 2,
+        "inspectedFields": 0,
+        "inspectedControls": 31,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 34
+      },
+      "navChanged": true
+    },
+    {
+      "route": "Rooms -> Image placeholder Alpine Bathing Suite R",
+      "level": "record-editor",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Alpine Bathing Suite",
+        "Names & descriptions",
+        "Room specifications",
+        "Property & associations",
+        "Hero Room photo",
+        "Record information"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 9,
+        "inspectedFields": 24,
+        "inspectedControls": 140,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 1,
+        "totalInspectedTargets": 151
+      }
+    },
+    {
+      "route": "Hotspots",
+      "level": "section",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Visual Features"
+      ],
+      "headingMatched": false,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 2,
+        "inspectedFields": 0,
+        "inspectedControls": 12,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 15
+      },
+      "navChanged": true
+    },
+    {
+      "route": "Hotspots -> Image placeholder Chalet exterior The Ch",
+      "level": "record-editor",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "The Chalet",
+        "Edit photo",
+        "Hotspots (2)"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 2,
+        "inspectedFields": 0,
+        "inspectedControls": 18,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 1,
+        "totalInspectedTargets": 22
+      }
+    },
+    {
+      "route": "Amenities",
+      "level": "section",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "The Benefits"
+      ],
+      "headingMatched": false,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 2,
+        "inspectedFields": 0,
+        "inspectedControls": 79,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 82
+      },
+      "navChanged": true
+    },
+    {
+      "route": "Amenities -> Icon Alpine Bathing Suite Den Active",
+      "level": "record-editor",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "The Benefits",
+        "Amenity library",
+        "Alpine Bathing Suite Den"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 1,
+        "inspectedFields": 0,
+        "inspectedControls": 101,
+        "inspectedBreadcrumbs": 2,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 104
+      }
+    },
+    {
+      "route": "Rates",
+      "level": "section",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Rates + Offers"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 2,
+        "inspectedFields": 0,
+        "inspectedControls": 10,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 13
+      },
+      "navChanged": true
+    },
+    {
+      "route": "Rates -> Image placeholder Sample flexible rate P",
+      "level": "record-editor",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Rates + Offers",
+        "Rate library",
+        "Sample flexible rate",
+        "Basic information",
+        "Descriptions",
+        "Pricing & ordering",
+        "Cancellation policies",
+        "Visibility"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 10,
+        "inspectedFields": 13,
+        "inspectedControls": 75,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 1,
+        "totalInspectedTargets": 87
+      }
+    },
+    {
+      "route": "Targeting",
+      "level": "section",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Targeting"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 2,
+        "inspectedFields": 0,
+        "inspectedControls": 9,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 12
+      },
+      "navChanged": true
+    },
+    {
+      "route": "Targeting -> Edit",
+      "level": "record-editor",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Targeting",
+        "Rate library",
+        "Sample flexible rate",
+        "Audience eligibility",
+        "Domestic geo-fencing",
+        "International geo-fencing",
+        "Selected rate",
+        "Publication"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 7,
+        "inspectedFields": 1,
+        "inspectedControls": 23,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 1,
+        "totalInspectedTargets": 32
+      }
+    },
+    {
+      "route": "Policies",
+      "level": "section",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Policies"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 2,
+        "inspectedFields": 0,
+        "inspectedControls": 17,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 20
+      },
+      "navChanged": true
+    },
+    {
+      "route": "Policies -> Edit",
+      "level": "record-editor",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Policies",
+        "Policy library",
+        "Catskills Escape cancellation"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 2,
+        "inspectedFields": 0,
+        "inspectedControls": 118,
+        "inspectedBreadcrumbs": 3,
+        "inspectedActionBars": 1,
+        "totalInspectedTargets": 124
+      }
+    },
+    {
+      "route": "Upgrades",
+      "level": "section",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Upgrades"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 1,
+        "inspectedFields": 0,
+        "inspectedControls": 5,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 7
+      },
+      "navChanged": true
+    },
+    {
+      "route": "Add-ons",
+      "level": "section",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Extras"
+      ],
+      "headingMatched": false,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 2,
+        "inspectedFields": 0,
+        "inspectedControls": 10,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 13
+      },
+      "navChanged": true
+    },
+    {
+      "route": "Add-ons -> Image placeholder Welcome treat Quantity",
+      "level": "record-editor",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Extras",
+        "Sample welcome treat",
+        "Basic information",
+        "Description",
+        "Quantity settings",
+        "Media",
+        "Integration",
+        "Settings"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 9,
+        "inspectedFields": 13,
+        "inspectedControls": 79,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 1,
+        "totalInspectedTargets": 90
+      }
+    },
+    {
+      "route": "Booking Recovery",
+      "level": "section",
+      "placeholder": true,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Booking Recovery"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 1,
+        "inspectedFields": 0,
+        "inspectedControls": 0,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 2
+      },
+      "navChanged": true
+    },
+    {
+      "route": "Outlets",
+      "level": "section",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Outlets"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 2,
+        "inspectedFields": 0,
+        "inspectedControls": 10,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 13
+      },
+      "navChanged": true
+    },
+    {
+      "route": "Outlets -> Image placeholder Ralph’s Bar & Bowling ",
+      "level": "record-editor",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Ralph’s Bar & Bowling",
+        "Outlet details",
+        "Property",
+        "Outlet image",
+        "Publishing"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 6,
+        "inspectedFields": 10,
+        "inspectedControls": 28,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 1,
+        "totalInspectedTargets": 36
+      }
+    },
+    {
+      "route": "Menu Builder",
+      "level": "section",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Menu Builder"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 1,
+        "inspectedFields": 0,
+        "inspectedControls": 8,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 10
+      },
+      "navChanged": true
+    },
+    {
+      "route": "Wordsmith",
+      "level": "section",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Wordsmith"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 2,
+        "inspectedFields": 0,
+        "inspectedControls": 4,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 7
+      },
+      "navChanged": true
+    },
+    {
+      "route": "Wordsmith -> Policy Language 10 definitions",
+      "level": "record-editor",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Wordsmith",
+        "Policy Language",
+        "Refundable Language",
+        "Refundable Language Subtitle",
+        "Partially Refundable Language",
+        "Partially Refundable Language Subtitle",
+        "Non-Refundable Language",
+        "Non-Refundable Language Subtitle"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 11,
+        "inspectedFields": 10,
+        "inspectedControls": 83,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 95
+      }
+    },
+    {
+      "route": "Design + Layout",
+      "level": "section",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Design + Layout"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 1,
+        "inspectedFields": 0,
+        "inspectedControls": 0,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 2
+      },
+      "navChanged": true
+    },
+    {
+      "route": "Rate Cards",
+      "level": "section",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Design + Layout"
+      ],
+      "headingMatched": false,
+      "traversalStatus": "traversal-failed",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 1,
+        "inspectedFields": 0,
+        "inspectedControls": 0,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 2
+      },
+      "navChanged": false,
+      "error": "Stuck on Home Hub or route did not activate (main#.main::nav=[Design + Layout]::Design + Layout)"
+    },
+    {
+      "route": "Themes",
+      "level": "section",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Design + Layout"
+      ],
+      "headingMatched": false,
+      "traversalStatus": "traversal-failed",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 1,
+        "inspectedFields": 0,
+        "inspectedControls": 0,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 2
+      },
+      "navChanged": false,
+      "error": "Stuck on Home Hub or route did not activate (main#.main::nav=[Design + Layout]::Design + Layout)"
+    },
+    {
+      "route": "Messaging",
+      "level": "section",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Messaging"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 1,
+        "inspectedFields": 0,
+        "inspectedControls": 7,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 9
+      },
+      "navChanged": true
+    },
+    {
+      "route": "Media",
+      "level": "section",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Media Library"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 1,
+        "inspectedFields": 0,
+        "inspectedControls": 10,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 12
+      },
+      "navChanged": true
+    },
+    {
+      "route": "Icon Library",
+      "level": "section",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Icon Library"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 2,
+        "inspectedFields": 3,
+        "inspectedControls": 12,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 15
+      },
+      "navChanged": true
+    },
+    {
+      "route": "Icon Library -> pendleton thunderbird mountain blanket r",
+      "level": "record-editor",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Icon Library",
+        "pendleton thunderbird mountain blanket",
+        "Icon details",
+        "SVG",
+        "Publication & Availability"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 7,
+        "inspectedFields": 7,
+        "inspectedControls": 48,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 1,
+        "totalInspectedTargets": 57
+      }
+    },
+    {
+      "route": "Social Feed",
+      "level": "section",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Social Feed"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 1,
+        "inspectedFields": 3,
+        "inspectedControls": 11,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 13
+      },
+      "navChanged": true
+    },
+    {
+      "route": "Events",
+      "level": "section",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Events"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 2,
+        "inspectedFields": 0,
+        "inspectedControls": 10,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 13
+      },
+      "navChanged": true
+    },
+    {
+      "route": "Events -> Image placeholder Sample evening event 2",
+      "level": "record-editor",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Events",
+        "Sample evening event",
+        "Basic information",
+        "Date & time",
+        "Recurrence",
+        "Location",
+        "Images",
+        "Additional details"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 11,
+        "inspectedFields": 22,
+        "inspectedControls": 147,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 1,
+        "totalInspectedTargets": 160
+      }
+    },
+    {
+      "route": "Local Insights",
+      "level": "section",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Local Insights"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 1,
+        "inspectedFields": 0,
+        "inspectedControls": 7,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 9
+      },
+      "navChanged": true
+    },
+    {
+      "route": "Performance Insights",
+      "level": "section",
+      "placeholder": true,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Performance Insights"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 1,
+        "inspectedFields": 0,
+        "inspectedControls": 0,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 2
+      },
+      "navChanged": true
+    },
+    {
+      "route": "Guest Behavior",
+      "level": "section",
+      "placeholder": true,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Guest Behavior"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 1,
+        "inspectedFields": 0,
+        "inspectedControls": 0,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 2
+      },
+      "navChanged": true
+    },
+    {
+      "route": "Users & Access",
+      "level": "section",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Users & Access"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 2,
+        "inspectedFields": 0,
+        "inspectedControls": 8,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 11
+      },
+      "navChanged": true
+    },
+    {
+      "route": "Users & Access -> GS Gary Stringham gary@revrebel.io admin",
+      "level": "record-editor",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Users & Access",
+        "Edit user"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 6,
+        "inspectedFields": 10,
+        "inspectedControls": 89,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 1,
+        "totalInspectedTargets": 97
+      }
+    },
+    {
+      "route": "Engine Options",
+      "level": "section",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Engine Options",
+        "Icons",
+        "Rates",
+        "Booking Engine"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 4,
+        "inspectedFields": 0,
+        "inspectedControls": 18,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 1,
+        "totalInspectedTargets": 24
+      },
+      "navChanged": true
+    },
+    {
+      "route": "Data Sync",
+      "level": "section",
+      "placeholder": true,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Data Sync"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 1,
+        "inspectedFields": 0,
+        "inspectedControls": 0,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 2
+      },
+      "navChanged": true
+    },
+    {
+      "route": "Tenants",
+      "level": "section",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Tenants"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 2,
+        "inspectedFields": 0,
+        "inspectedControls": 5,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 8
+      },
+      "navChanged": true
+    },
+    {
+      "route": "Tenants -> Edit",
+      "level": "record-editor",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Tenants",
+        "Edit Tenants"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 4,
+        "inspectedFields": 4,
+        "inspectedControls": 22,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 1,
+        "totalInspectedTargets": 28
+      }
+    },
+    {
+      "route": "System Users & Access",
+      "level": "section",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "System Users & Access"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 1,
+        "inspectedFields": 0,
+        "inspectedControls": 10,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 12
+      },
+      "navChanged": true
+    },
+    {
+      "route": "Audit Logs",
+      "level": "section",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Audit Logs"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 2,
+        "inspectedFields": 0,
+        "inspectedControls": 17,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 20
+      },
+      "navChanged": true
+    },
+    {
+      "route": "Audit Logs -> View",
+      "level": "record-editor",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Audit Logs",
+        "Record details"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 3,
+        "inspectedFields": 0,
+        "inspectedControls": 19,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 23
+      }
+    }
+  ],
+  "browserFindings": [
+    {
+      "rule": "TRAVERSAL",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "location": "browser-report.json",
+      "context": "Visible routes: 49/49 · Nested editors: 17",
+      "actual": "Incomplete or unverified browser traversal (2 failed/incomplete route(s))",
+      "expected": "Every traversed route must be visible with verified headings and inspected DOM targets before reporting compliance"
+    },
+    {
+      "rule": "DS-001",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Locations",
+      "context": "Route: Locations · Element: div.eyebrow.admin-breadcrumb (\"The Collection / Locations\")",
+      "actual": "\"The Collection / Locations\" (0 clickable parent link(s) for 2 segments; nav wrapper: false)",
+      "expected": "Shared <nav aria-label=\"Breadcrumb\"> with clickable parent links/buttons and non-clickable current page",
+      "location": "urban-cowboy-admin-blueprint-v15.html (Locations)"
+    },
+    {
+      "rule": "DS-001",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Locations -> Image placeholder Catskills Draft",
+      "context": "Route: Locations -> Image placeholder Catskills Draft · Element: nav.admin-breadcrumb (\"Locations / Catskills\")",
+      "actual": "\"Locations / Catskills\" (0 clickable parent link(s) for 2 segments; nav wrapper: true)",
+      "expected": "Shared <nav aria-label=\"Breadcrumb\"> with clickable parent links/buttons and non-clickable current page",
+      "location": "urban-cowboy-admin-blueprint-v15.html (Locations -> Image placeholder Catskills Draft)"
+    },
+    {
+      "rule": "DS-003",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Locations -> Image placeholder Catskills Draft",
+      "context": "Route: Locations -> Image placeholder Catskills Draft · Stacked fields: div.admin-field (\"Admin branding logo (optional)Tenant-level\") -> div.admin-field (\"Property name\")",
+      "actual": "0px vertical gap between stacked field blocks",
+      "expected": ">= 16px (canonical --ap-form-row-gap: 24px)",
+      "location": "urban-cowboy-admin-blueprint-v15.html (Locations -> Image placeholder Catskills Draft)"
+    },
+    {
+      "rule": "DS-015",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Locations -> Image placeholder Catskills Draft",
+      "context": "Route: Locations -> Image placeholder Catskills Draft · Action bar: div.admin-actions (\"PreviewSave draft\")",
+      "label": "Preview | Save draft",
+      "actual": "Buttons stacked/wrapped across multiple rows (vertical top delta: 66px) on 1440px desktop",
+      "expected": "Single-row horizontal action bar alignment (top delta <= 6px)",
+      "location": "urban-cowboy-admin-blueprint-v15.html (Locations -> Image placeholder Catskills Draft)"
+    },
+    {
+      "rule": "DS-015",
+      "status": "review",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Locations -> Image placeholder Catskills Draft",
+      "context": "Route: Locations -> Image placeholder Catskills Draft · Container: div.admin-actions (\"PreviewSave draft\")",
+      "label": "Preview | Save draft",
+      "actual": "Ad-hoc action container <div class=\"admin-actions\">",
+      "expected": "Shared action-bar wrapper (.action-bar / [data-action-bar])",
+      "location": "urban-cowboy-admin-blueprint-v15.html (Locations -> Image placeholder Catskills Draft)"
+    },
+    {
+      "rule": "DS-001",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Buildings",
+      "context": "Route: Buildings · Element: div.eyebrow.admin-breadcrumb (\"The Collection / Buildings\")",
+      "actual": "\"The Collection / Buildings\" (0 clickable parent link(s) for 2 segments; nav wrapper: false)",
+      "expected": "Shared <nav aria-label=\"Breadcrumb\"> with clickable parent links/buttons and non-clickable current page",
+      "location": "urban-cowboy-admin-blueprint-v15.html (Buildings)"
+    },
+    {
+      "rule": "DS-001",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Buildings -> Image placeholder Sample building Proper",
+      "context": "Route: Buildings -> Image placeholder Sample building Proper · Element: div.eyebrow.admin-breadcrumb (\"The Collection / Buildings\")",
+      "actual": "\"The Collection / Buildings\" (0 clickable parent link(s) for 2 segments; nav wrapper: false)",
+      "expected": "Shared <nav aria-label=\"Breadcrumb\"> with clickable parent links/buttons and non-clickable current page",
+      "location": "urban-cowboy-admin-blueprint-v15.html (Buildings -> Image placeholder Sample building Proper)"
+    },
+    {
+      "rule": "DS-003",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Buildings -> Image placeholder Sample building Proper",
+      "context": "Route: Buildings -> Image placeholder Sample building Proper · Collision: button.button.primary (\"Create building\") -> input.search-input",
+      "actual": "0px vertical clearance between unrelated controls",
+      "expected": "Non-colliding control spacing (>= 4px; group spacing 24px)",
+      "location": "urban-cowboy-admin-blueprint-v15.html (Buildings -> Image placeholder Sample building Proper)"
+    },
+    {
+      "rule": "DS-003",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Buildings -> Image placeholder Sample building Proper",
+      "context": "Route: Buildings -> Image placeholder Sample building Proper · Collision: label.admin-field (\"Replace image\") -> button.button.destructive (\"Remove image\")",
+      "actual": "0px vertical clearance between unrelated controls",
+      "expected": "Non-colliding control spacing (>= 4px; group spacing 24px)",
+      "location": "urban-cowboy-admin-blueprint-v15.html (Buildings -> Image placeholder Sample building Proper)"
+    },
+    {
+      "rule": "DS-003",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Buildings -> Image placeholder Sample building Proper",
+      "context": "Route: Buildings -> Image placeholder Sample building Proper · Collision: input -> button.button.destructive (\"Remove image\")",
+      "actual": "0px vertical clearance between unrelated controls",
+      "expected": "Non-colliding control spacing (>= 4px; group spacing 24px)",
+      "location": "urban-cowboy-admin-blueprint-v15.html (Buildings -> Image placeholder Sample building Proper)"
+    },
+    {
+      "rule": "DS-003",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Buildings -> Image placeholder Sample building Proper",
+      "context": "Route: Buildings -> Image placeholder Sample building Proper · Collision: button.button.destructive (\"Remove image\") -> label.admin-field (\"Alt text (portal field)\")",
+      "actual": "0px vertical clearance between unrelated controls",
+      "expected": "Non-colliding control spacing (>= 4px; group spacing 24px)",
+      "location": "urban-cowboy-admin-blueprint-v15.html (Buildings -> Image placeholder Sample building Proper)"
+    },
+    {
+      "rule": "DS-015",
+      "status": "review",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Buildings -> Image placeholder Sample building Proper",
+      "context": "Route: Buildings -> Image placeholder Sample building Proper · Container: div.footer-actions (\"PreviewCancelSave draftPublish changesDele\")",
+      "label": "Preview | Cancel | Save draft | Publish changes | Delete",
+      "actual": "Ad-hoc action container <div class=\"footer-actions\">",
+      "expected": "Shared action-bar wrapper (.action-bar / [data-action-bar])",
+      "location": "urban-cowboy-admin-blueprint-v15.html (Buildings -> Image placeholder Sample building Proper)"
+    },
+    {
+      "rule": "DS-001",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Highlights",
+      "context": "Route: Highlights · Element: div.eyebrow.admin-breadcrumb (\"The Collection / Highlights\")",
+      "actual": "\"The Collection / Highlights\" (0 clickable parent link(s) for 2 segments; nav wrapper: false)",
+      "expected": "Shared <nav aria-label=\"Breadcrumb\"> with clickable parent links/buttons and non-clickable current page",
+      "location": "urban-cowboy-admin-blueprint-v15.html (Highlights)"
+    },
+    {
+      "rule": "DS-001",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Highlights -> Icon 40-Foot Suspended Forest Treenet Ac",
+      "context": "Route: Highlights -> Icon 40-Foot Suspended Forest Treenet Ac · Element: div.eyebrow (\"The Collection / Highlights / Property\")",
+      "actual": "\"The Collection / Highlights / Property\" (0 clickable parent link(s) for 3 segments; nav wrapper: false)",
+      "expected": "Shared <nav aria-label=\"Breadcrumb\"> with clickable parent links/buttons and non-clickable current page",
+      "location": "urban-cowboy-admin-blueprint-v15.html (Highlights -> Icon 40-Foot Suspended Forest Treenet Ac)"
+    },
+    {
+      "rule": "DS-001",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Highlights -> Icon 40-Foot Suspended Forest Treenet Ac",
+      "context": "Route: Highlights -> Icon 40-Foot Suspended Forest Treenet Ac · Element: div.eyebrow (\"Feature / Content editor\")",
+      "actual": "\"Feature / Content editor\" (0 clickable parent link(s) for 2 segments; nav wrapper: false)",
+      "expected": "Shared <nav aria-label=\"Breadcrumb\"> with clickable parent links/buttons and non-clickable current page",
+      "location": "urban-cowboy-admin-blueprint-v15.html (Highlights -> Icon 40-Foot Suspended Forest Treenet Ac)"
+    },
+    {
+      "rule": "DS-001",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Rooms",
+      "context": "Route: Rooms · Element: div.eyebrow.admin-breadcrumb (\"Stay / Rooms\")",
+      "actual": "\"Stay / Rooms\" (0 clickable parent link(s) for 2 segments; nav wrapper: false)",
+      "expected": "Shared <nav aria-label=\"Breadcrumb\"> with clickable parent links/buttons and non-clickable current page",
+      "location": "urban-cowboy-admin-blueprint-v15.html (Rooms)"
+    },
+    {
+      "rule": "DS-015",
+      "status": "review",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Rooms -> Image placeholder Alpine Bathing Suite R",
+      "context": "Route: Rooms -> Image placeholder Alpine Bathing Suite R · Container: div.footer-actions (\"CancelPreviewSave draftPublish changes\")",
+      "label": "Cancel | Preview | Save draft | Publish changes",
+      "actual": "Ad-hoc action container <div class=\"footer-actions\">",
+      "expected": "Shared action-bar wrapper (.action-bar / [data-action-bar])",
+      "location": "urban-cowboy-admin-blueprint-v15.html (Rooms -> Image placeholder Alpine Bathing Suite R)"
+    },
+    {
+      "rule": "DS-001",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Hotspots",
+      "context": "Route: Hotspots · Element: div.eyebrow.admin-breadcrumb (\"Stay / Visual Features\")",
+      "actual": "\"Stay / Visual Features\" (0 clickable parent link(s) for 2 segments; nav wrapper: false)",
+      "expected": "Shared <nav aria-label=\"Breadcrumb\"> with clickable parent links/buttons and non-clickable current page",
+      "location": "urban-cowboy-admin-blueprint-v15.html (Hotspots)"
+    },
+    {
+      "rule": "DS-015",
+      "status": "review",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Hotspots -> Image placeholder Chalet exterior The Ch",
+      "context": "Route: Hotspots -> Image placeholder Chalet exterior The Ch · Container: div.actions (\"CancelSave changes\")",
+      "label": "Cancel | Save changes",
+      "actual": "Ad-hoc action container <div class=\"actions\">",
+      "expected": "Shared action-bar wrapper (.action-bar / [data-action-bar])",
+      "location": "urban-cowboy-admin-blueprint-v15.html (Hotspots -> Image placeholder Chalet exterior The Ch)"
+    },
+    {
+      "rule": "DS-001",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Amenities",
+      "context": "Route: Amenities · Element: div.eyebrow.admin-breadcrumb (\"Stay / The Benefits\")",
+      "actual": "\"Stay / The Benefits\" (0 clickable parent link(s) for 2 segments; nav wrapper: false)",
+      "expected": "Shared <nav aria-label=\"Breadcrumb\"> with clickable parent links/buttons and non-clickable current page",
+      "location": "urban-cowboy-admin-blueprint-v15.html (Amenities)"
+    },
+    {
+      "rule": "DS-001",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Amenities -> Icon Alpine Bathing Suite Den Active",
+      "context": "Route: Amenities -> Icon Alpine Bathing Suite Den Active · Element: div.eyebrow (\"Stay / The Benefits / Amenity Library\")",
+      "actual": "\"Stay / The Benefits / Amenity Library\" (0 clickable parent link(s) for 3 segments; nav wrapper: false)",
+      "expected": "Shared <nav aria-label=\"Breadcrumb\"> with clickable parent links/buttons and non-clickable current page",
+      "location": "urban-cowboy-admin-blueprint-v15.html (Amenities -> Icon Alpine Bathing Suite Den Active)"
+    },
+    {
+      "rule": "DS-001",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Amenities -> Icon Alpine Bathing Suite Den Active",
+      "context": "Route: Amenities -> Icon Alpine Bathing Suite Den Active · Element: div.eyebrow (\"Amenity / Content editor\")",
+      "actual": "\"Amenity / Content editor\" (0 clickable parent link(s) for 2 segments; nav wrapper: false)",
+      "expected": "Shared <nav aria-label=\"Breadcrumb\"> with clickable parent links/buttons and non-clickable current page",
+      "location": "urban-cowboy-admin-blueprint-v15.html (Amenities -> Icon Alpine Bathing Suite Den Active)"
+    },
+    {
+      "rule": "DS-001",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Rates",
+      "context": "Route: Rates · Element: div.eyebrow.admin-breadcrumb (\"Commercial Engine / Rates + Offers\")",
+      "actual": "\"Commercial Engine / Rates + Offers\" (0 clickable parent link(s) for 2 segments; nav wrapper: false)",
+      "expected": "Shared <nav aria-label=\"Breadcrumb\"> with clickable parent links/buttons and non-clickable current page",
+      "location": "urban-cowboy-admin-blueprint-v15.html (Rates)"
+    },
+    {
+      "rule": "DS-001",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Rates -> Image placeholder Sample flexible rate P",
+      "context": "Route: Rates -> Image placeholder Sample flexible rate P · Element: div.eyebrow.admin-breadcrumb (\"Commercial Engine / Rates + Offers\")",
+      "actual": "\"Commercial Engine / Rates + Offers\" (0 clickable parent link(s) for 2 segments; nav wrapper: false)",
+      "expected": "Shared <nav aria-label=\"Breadcrumb\"> with clickable parent links/buttons and non-clickable current page",
+      "location": "urban-cowboy-admin-blueprint-v15.html (Rates -> Image placeholder Sample flexible rate P)"
+    },
+    {
+      "rule": "DS-003",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Rates -> Image placeholder Sample flexible rate P",
+      "context": "Route: Rates -> Image placeholder Sample flexible rate P · Collision: button.button.primary (\"Create rate / offer\") -> input.search-input",
+      "actual": "0px vertical clearance between unrelated controls",
+      "expected": "Non-colliding control spacing (>= 4px; group spacing 24px)",
+      "location": "urban-cowboy-admin-blueprint-v15.html (Rates -> Image placeholder Sample flexible rate P)"
+    },
+    {
+      "rule": "DS-015",
+      "status": "review",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Rates -> Image placeholder Sample flexible rate P",
+      "context": "Route: Rates -> Image placeholder Sample flexible rate P · Container: div.footer-actions (\"PreviewCancelSave draftPublish changesDele\")",
+      "label": "Preview | Cancel | Save draft | Publish changes | Delete",
+      "actual": "Ad-hoc action container <div class=\"footer-actions\">",
+      "expected": "Shared action-bar wrapper (.action-bar / [data-action-bar])",
+      "location": "urban-cowboy-admin-blueprint-v15.html (Rates -> Image placeholder Sample flexible rate P)"
+    },
+    {
+      "rule": "DS-001",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Targeting",
+      "context": "Route: Targeting · Element: div.eyebrow.admin-breadcrumb (\"Commercial Engine / Targeting\")",
+      "actual": "\"Commercial Engine / Targeting\" (0 clickable parent link(s) for 2 segments; nav wrapper: false)",
+      "expected": "Shared <nav aria-label=\"Breadcrumb\"> with clickable parent links/buttons and non-clickable current page",
+      "location": "urban-cowboy-admin-blueprint-v15.html (Targeting)"
+    },
+    {
+      "rule": "DS-001",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Targeting -> Edit",
+      "context": "Route: Targeting -> Edit · Element: div.eyebrow.admin-breadcrumb (\"Commercial Engine / Targeting\")",
+      "actual": "\"Commercial Engine / Targeting\" (0 clickable parent link(s) for 2 segments; nav wrapper: false)",
+      "expected": "Shared <nav aria-label=\"Breadcrumb\"> with clickable parent links/buttons and non-clickable current page",
+      "location": "urban-cowboy-admin-blueprint-v15.html (Targeting -> Edit)"
+    },
+    {
+      "rule": "DS-003",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Targeting -> Edit",
+      "context": "Route: Targeting -> Edit · Collision: button.button.primary (\"Create rate / offer\") -> input.search-input",
+      "actual": "0px vertical clearance between unrelated controls",
+      "expected": "Non-colliding control spacing (>= 4px; group spacing 24px)",
+      "location": "urban-cowboy-admin-blueprint-v15.html (Targeting -> Edit)"
+    },
+    {
+      "rule": "DS-015",
+      "status": "review",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Targeting -> Edit",
+      "context": "Route: Targeting -> Edit · Container: div.footer-actions (\"PreviewCancelSave draftPublish changesDele\")",
+      "label": "Preview | Cancel | Save draft | Publish changes | Delete",
+      "actual": "Ad-hoc action container <div class=\"footer-actions\">",
+      "expected": "Shared action-bar wrapper (.action-bar / [data-action-bar])",
+      "location": "urban-cowboy-admin-blueprint-v15.html (Targeting -> Edit)"
+    },
+    {
+      "rule": "DS-001",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Policies",
+      "context": "Route: Policies · Element: div.eyebrow.admin-breadcrumb (\"Commercial Engine / Policies\")",
+      "actual": "\"Commercial Engine / Policies\" (0 clickable parent link(s) for 2 segments; nav wrapper: false)",
+      "expected": "Shared <nav aria-label=\"Breadcrumb\"> with clickable parent links/buttons and non-clickable current page",
+      "location": "urban-cowboy-admin-blueprint-v15.html (Policies)"
+    },
+    {
+      "rule": "DS-001",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Policies -> Edit",
+      "context": "Route: Policies -> Edit · Element: div.eyebrow (\"Content management / Policies\")",
+      "actual": "\"Content management / Policies\" (0 clickable parent link(s) for 2 segments; nav wrapper: false)",
+      "expected": "Shared <nav aria-label=\"Breadcrumb\"> with clickable parent links/buttons and non-clickable current page",
+      "location": "urban-cowboy-admin-blueprint-v15.html (Policies -> Edit)"
+    },
+    {
+      "rule": "DS-001",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Policies -> Edit",
+      "context": "Route: Policies -> Edit · Element: div.eyebrow (\"Policy / Content editor\")",
+      "actual": "\"Policy / Content editor\" (0 clickable parent link(s) for 2 segments; nav wrapper: false)",
+      "expected": "Shared <nav aria-label=\"Breadcrumb\"> with clickable parent links/buttons and non-clickable current page",
+      "location": "urban-cowboy-admin-blueprint-v15.html (Policies -> Edit)"
+    },
+    {
+      "rule": "DS-001",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Policies -> Edit",
+      "context": "Route: Policies -> Edit · Element: div.top-controls (\"PropertyRoom TypeRatePropertyUrban Cowboy \")",
+      "actual": "\"PropertyRoom TypeRatePropertyUrban Cowboy LodgePublished / no saved changes\" (3 clickable parent link(s) for 2 segments; nav wrapper: false)",
+      "expected": "Shared <nav aria-label=\"Breadcrumb\"> with clickable parent links/buttons and non-clickable current page",
+      "location": "urban-cowboy-admin-blueprint-v15.html (Policies -> Edit)"
+    },
+    {
+      "rule": "DS-015",
+      "status": "review",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Policies -> Edit",
+      "context": "Route: Policies -> Edit · Container: div.footer-actions (\"PreviewCancelSave draftPublish changes\")",
+      "label": "Preview | Cancel | Save draft | Publish changes",
+      "actual": "Ad-hoc action container <div class=\"footer-actions\">",
+      "expected": "Shared action-bar wrapper (.action-bar / [data-action-bar])",
+      "location": "urban-cowboy-admin-blueprint-v15.html (Policies -> Edit)"
+    },
+    {
+      "rule": "DS-001",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Upgrades",
+      "context": "Route: Upgrades · Element: div.eyebrow.admin-breadcrumb (\"Commercial Engine / Upgrades\")",
+      "actual": "\"Commercial Engine / Upgrades\" (0 clickable parent link(s) for 2 segments; nav wrapper: false)",
+      "expected": "Shared <nav aria-label=\"Breadcrumb\"> with clickable parent links/buttons and non-clickable current page",
+      "location": "urban-cowboy-admin-blueprint-v15.html (Upgrades)"
+    },
+    {
+      "rule": "DS-001",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Add-ons",
+      "context": "Route: Add-ons · Element: div.eyebrow.admin-breadcrumb (\"Commercial Engine / Extras\")",
+      "actual": "\"Commercial Engine / Extras\" (0 clickable parent link(s) for 2 segments; nav wrapper: false)",
+      "expected": "Shared <nav aria-label=\"Breadcrumb\"> with clickable parent links/buttons and non-clickable current page",
+      "location": "urban-cowboy-admin-blueprint-v15.html (Add-ons)"
+    },
+    {
+      "rule": "DS-001",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Add-ons -> Image placeholder Welcome treat Quantity",
+      "context": "Route: Add-ons -> Image placeholder Welcome treat Quantity · Element: div.eyebrow.admin-breadcrumb (\"Commercial Engine / Extras\")",
+      "actual": "\"Commercial Engine / Extras\" (0 clickable parent link(s) for 2 segments; nav wrapper: false)",
+      "expected": "Shared <nav aria-label=\"Breadcrumb\"> with clickable parent links/buttons and non-clickable current page",
+      "location": "urban-cowboy-admin-blueprint-v15.html (Add-ons -> Image placeholder Welcome treat Quantity)"
+    },
+    {
+      "rule": "DS-003",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Add-ons -> Image placeholder Welcome treat Quantity",
+      "context": "Route: Add-ons -> Image placeholder Welcome treat Quantity · Collision: label.admin-field (\"Choose / replace image\") -> button.button.destructive (\"Remove image\")",
+      "actual": "0px vertical clearance between unrelated controls",
+      "expected": "Non-colliding control spacing (>= 4px; group spacing 24px)",
+      "location": "urban-cowboy-admin-blueprint-v15.html (Add-ons -> Image placeholder Welcome treat Quantity)"
+    },
+    {
+      "rule": "DS-003",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Add-ons -> Image placeholder Welcome treat Quantity",
+      "context": "Route: Add-ons -> Image placeholder Welcome treat Quantity · Collision: input -> button.button.destructive (\"Remove image\")",
+      "actual": "0px vertical clearance between unrelated controls",
+      "expected": "Non-colliding control spacing (>= 4px; group spacing 24px)",
+      "location": "urban-cowboy-admin-blueprint-v15.html (Add-ons -> Image placeholder Welcome treat Quantity)"
+    },
+    {
+      "rule": "DS-003",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Add-ons -> Image placeholder Welcome treat Quantity",
+      "context": "Route: Add-ons -> Image placeholder Welcome treat Quantity · Collision: button.button.destructive (\"Remove image\") -> label.admin-field (\"Alt text (for accessibility)\")",
+      "actual": "0px vertical clearance between unrelated controls",
+      "expected": "Non-colliding control spacing (>= 4px; group spacing 24px)",
+      "location": "urban-cowboy-admin-blueprint-v15.html (Add-ons -> Image placeholder Welcome treat Quantity)"
+    },
+    {
+      "rule": "DS-015",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Add-ons -> Image placeholder Welcome treat Quantity",
+      "context": "Route: Add-ons -> Image placeholder Welcome treat Quantity · Action bar: div.admin-actions (\"DeletePreview Cancel Save draft Publish ch\")",
+      "label": "Delete | Preview | Cancel | Save draft | Publish changes",
+      "actual": "Buttons stacked/wrapped across multiple rows (vertical top delta: 66px) on 1440px desktop",
+      "expected": "Single-row horizontal action bar alignment (top delta <= 6px)",
+      "location": "urban-cowboy-admin-blueprint-v15.html (Add-ons -> Image placeholder Welcome treat Quantity)"
+    },
+    {
+      "rule": "DS-015",
+      "status": "review",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Add-ons -> Image placeholder Welcome treat Quantity",
+      "context": "Route: Add-ons -> Image placeholder Welcome treat Quantity · Container: div.admin-actions (\"DeletePreview Cancel Save draft Publish ch\")",
+      "label": "Delete | Preview | Cancel | Save draft | Publish changes",
+      "actual": "Ad-hoc action container <div class=\"admin-actions\">",
+      "expected": "Shared action-bar wrapper (.action-bar / [data-action-bar])",
+      "location": "urban-cowboy-admin-blueprint-v15.html (Add-ons -> Image placeholder Welcome treat Quantity)"
+    },
+    {
+      "rule": "DS-013",
+      "status": "review",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Booking Recovery",
+      "context": "Route: Booking Recovery",
+      "actual": "Layout not yet developed.",
+      "expected": "Developed route layout or intentional placeholder acknowledgment",
+      "location": "urban-cowboy-admin-blueprint-v15.html (Booking Recovery)"
+    },
+    {
+      "rule": "DS-001",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Booking Recovery",
+      "context": "Route: Booking Recovery · Element: div.eyebrow.admin-breadcrumb (\"Commercial Engine / Booking Recovery\")",
+      "actual": "\"Commercial Engine / Booking Recovery\" (0 clickable parent link(s) for 2 segments; nav wrapper: false)",
+      "expected": "Shared <nav aria-label=\"Breadcrumb\"> with clickable parent links/buttons and non-clickable current page",
+      "location": "urban-cowboy-admin-blueprint-v15.html (Booking Recovery)"
+    },
+    {
+      "rule": "DS-001",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Outlets",
+      "context": "Route: Outlets · Element: div.eyebrow.admin-breadcrumb (\"Eat & Drink / Outlets\")",
+      "actual": "\"Eat & Drink / Outlets\" (0 clickable parent link(s) for 2 segments; nav wrapper: false)",
+      "expected": "Shared <nav aria-label=\"Breadcrumb\"> with clickable parent links/buttons and non-clickable current page",
+      "location": "urban-cowboy-admin-blueprint-v15.html (Outlets)"
+    },
+    {
+      "rule": "DS-001",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Outlets -> Image placeholder Ralph’s Bar & Bowling ",
+      "context": "Route: Outlets -> Image placeholder Ralph’s Bar & Bowling  · Element: nav.admin-breadcrumb (\"Outlets / Ralph’s Bar & Bowling\")",
+      "actual": "\"Outlets / Ralph’s Bar & Bowling\" (0 clickable parent link(s) for 2 segments; nav wrapper: true)",
+      "expected": "Shared <nav aria-label=\"Breadcrumb\"> with clickable parent links/buttons and non-clickable current page",
+      "location": "urban-cowboy-admin-blueprint-v15.html (Outlets -> Image placeholder Ralph’s Bar & Bowling )"
+    },
+    {
+      "rule": "DS-015",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Outlets -> Image placeholder Ralph’s Bar & Bowling ",
+      "context": "Route: Outlets -> Image placeholder Ralph’s Bar & Bowling  · Action bar: div.admin-actions (\"PreviewSave draft\")",
+      "label": "Preview | Save draft",
+      "actual": "Buttons stacked/wrapped across multiple rows (vertical top delta: 66px) on 1440px desktop",
+      "expected": "Single-row horizontal action bar alignment (top delta <= 6px)",
+      "location": "urban-cowboy-admin-blueprint-v15.html (Outlets -> Image placeholder Ralph’s Bar & Bowling )"
+    },
+    {
+      "rule": "DS-015",
+      "status": "review",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Outlets -> Image placeholder Ralph’s Bar & Bowling ",
+      "context": "Route: Outlets -> Image placeholder Ralph’s Bar & Bowling  · Container: div.admin-actions (\"PreviewSave draft\")",
+      "label": "Preview | Save draft",
+      "actual": "Ad-hoc action container <div class=\"admin-actions\">",
+      "expected": "Shared action-bar wrapper (.action-bar / [data-action-bar])",
+      "location": "urban-cowboy-admin-blueprint-v15.html (Outlets -> Image placeholder Ralph’s Bar & Bowling )"
+    },
+    {
+      "rule": "DS-001",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Menu Builder",
+      "context": "Route: Menu Builder · Element: div.eyebrow.admin-breadcrumb (\"Eat & Drink / Menu Builder\")",
+      "actual": "\"Eat & Drink / Menu Builder\" (0 clickable parent link(s) for 2 segments; nav wrapper: false)",
+      "expected": "Shared <nav aria-label=\"Breadcrumb\"> with clickable parent links/buttons and non-clickable current page",
+      "location": "urban-cowboy-admin-blueprint-v15.html (Menu Builder)"
+    },
+    {
+      "rule": "DS-001",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Wordsmith",
+      "context": "Route: Wordsmith · Element: div.eyebrow.admin-breadcrumb (\"Content Studio / Wordsmith\")",
+      "actual": "\"Content Studio / Wordsmith\" (0 clickable parent link(s) for 2 segments; nav wrapper: false)",
+      "expected": "Shared <nav aria-label=\"Breadcrumb\"> with clickable parent links/buttons and non-clickable current page",
+      "location": "urban-cowboy-admin-blueprint-v15.html (Wordsmith)"
+    },
+    {
+      "rule": "DS-001",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Wordsmith -> Policy Language 10 definitions",
+      "context": "Route: Wordsmith -> Policy Language 10 definitions · Element: div.eyebrow.admin-breadcrumb (\"Content Studio / Wordsmith\")",
+      "actual": "\"Content Studio / Wordsmith\" (0 clickable parent link(s) for 2 segments; nav wrapper: false)",
+      "expected": "Shared <nav aria-label=\"Breadcrumb\"> with clickable parent links/buttons and non-clickable current page",
+      "location": "urban-cowboy-admin-blueprint-v15.html (Wordsmith -> Policy Language 10 definitions)"
+    },
+    {
+      "rule": "DS-001",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Design + Layout",
+      "context": "Route: Design + Layout · Element: div.eyebrow.admin-breadcrumb (\"Content Studio / Design + Layout\")",
+      "actual": "\"Content Studio / Design + Layout\" (0 clickable parent link(s) for 2 segments; nav wrapper: false)",
+      "expected": "Shared <nav aria-label=\"Breadcrumb\"> with clickable parent links/buttons and non-clickable current page",
+      "location": "urban-cowboy-admin-blueprint-v15.html (Design + Layout)"
+    },
+    {
+      "rule": "DS-001",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Rate Cards",
+      "context": "Route: Rate Cards · Element: div.eyebrow.admin-breadcrumb (\"Content Studio / Design + Layout\")",
+      "actual": "\"Content Studio / Design + Layout\" (0 clickable parent link(s) for 2 segments; nav wrapper: false)",
+      "expected": "Shared <nav aria-label=\"Breadcrumb\"> with clickable parent links/buttons and non-clickable current page",
+      "location": "urban-cowboy-admin-blueprint-v15.html (Rate Cards)"
+    },
+    {
+      "rule": "DS-001",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Themes",
+      "context": "Route: Themes · Element: div.eyebrow.admin-breadcrumb (\"Content Studio / Design + Layout\")",
+      "actual": "\"Content Studio / Design + Layout\" (0 clickable parent link(s) for 2 segments; nav wrapper: false)",
+      "expected": "Shared <nav aria-label=\"Breadcrumb\"> with clickable parent links/buttons and non-clickable current page",
+      "location": "urban-cowboy-admin-blueprint-v15.html (Themes)"
+    },
+    {
+      "rule": "DS-001",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Messaging",
+      "context": "Route: Messaging · Element: div.eyebrow.admin-breadcrumb (\"Content Studio / Messaging\")",
+      "actual": "\"Content Studio / Messaging\" (0 clickable parent link(s) for 2 segments; nav wrapper: false)",
+      "expected": "Shared <nav aria-label=\"Breadcrumb\"> with clickable parent links/buttons and non-clickable current page",
+      "location": "urban-cowboy-admin-blueprint-v15.html (Messaging)"
+    },
+    {
+      "rule": "DS-001",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Media",
+      "context": "Route: Media · Element: div.eyebrow.admin-breadcrumb (\"Content Studio / Media Library\")",
+      "actual": "\"Content Studio / Media Library\" (0 clickable parent link(s) for 2 segments; nav wrapper: false)",
+      "expected": "Shared <nav aria-label=\"Breadcrumb\"> with clickable parent links/buttons and non-clickable current page",
+      "location": "urban-cowboy-admin-blueprint-v15.html (Media)"
+    },
+    {
+      "rule": "DS-001",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Icon Library",
+      "context": "Route: Icon Library · Element: div.eyebrow.admin-breadcrumb (\"Content Studio / Icon Library\")",
+      "actual": "\"Content Studio / Icon Library\" (0 clickable parent link(s) for 2 segments; nav wrapper: false)",
+      "expected": "Shared <nav aria-label=\"Breadcrumb\"> with clickable parent links/buttons and non-clickable current page",
+      "location": "urban-cowboy-admin-blueprint-v15.html (Icon Library)"
+    },
+    {
+      "rule": "DS-001",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Icon Library -> pendleton thunderbird mountain blanket r",
+      "context": "Route: Icon Library -> pendleton thunderbird mountain blanket r · Element: div.eyebrow.admin-breadcrumb (\"Content Studio / Icon Library\")",
+      "actual": "\"Content Studio / Icon Library\" (0 clickable parent link(s) for 2 segments; nav wrapper: false)",
+      "expected": "Shared <nav aria-label=\"Breadcrumb\"> with clickable parent links/buttons and non-clickable current page",
+      "location": "urban-cowboy-admin-blueprint-v15.html (Icon Library -> pendleton thunderbird mountain blanket r)"
+    },
+    {
+      "rule": "DS-015",
+      "status": "review",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Icon Library -> pendleton thunderbird mountain blanket r",
+      "context": "Route: Icon Library -> pendleton thunderbird mountain blanket r · Container: div.footer-save (\"CancelSave draftUnpublish IconDiscard Draf\")",
+      "label": "Cancel | Save draft",
+      "actual": "Ad-hoc action container <div class=\"footer-save\">",
+      "expected": "Shared action-bar wrapper (.action-bar / [data-action-bar])",
+      "location": "urban-cowboy-admin-blueprint-v15.html (Icon Library -> pendleton thunderbird mountain blanket r)"
+    },
+    {
+      "rule": "DS-001",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Social Feed",
+      "context": "Route: Social Feed · Element: div.eyebrow.admin-breadcrumb (\"Content Studio / Social Feed\")",
+      "actual": "\"Content Studio / Social Feed\" (0 clickable parent link(s) for 2 segments; nav wrapper: false)",
+      "expected": "Shared <nav aria-label=\"Breadcrumb\"> with clickable parent links/buttons and non-clickable current page",
+      "location": "urban-cowboy-admin-blueprint-v15.html (Social Feed)"
+    },
+    {
+      "rule": "DS-001",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Events",
+      "context": "Route: Events · Element: div.eyebrow.admin-breadcrumb (\"Experiences / Events\")",
+      "actual": "\"Experiences / Events\" (0 clickable parent link(s) for 2 segments; nav wrapper: false)",
+      "expected": "Shared <nav aria-label=\"Breadcrumb\"> with clickable parent links/buttons and non-clickable current page",
+      "location": "urban-cowboy-admin-blueprint-v15.html (Events)"
+    },
+    {
+      "rule": "DS-001",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Events -> Image placeholder Sample evening event 2",
+      "context": "Route: Events -> Image placeholder Sample evening event 2 · Element: div.eyebrow (\"Content management / Events / Sample eveni\")",
+      "actual": "\"Content management / Events / Sample evening event\" (0 clickable parent link(s) for 3 segments; nav wrapper: false)",
+      "expected": "Shared <nav aria-label=\"Breadcrumb\"> with clickable parent links/buttons and non-clickable current page",
+      "location": "urban-cowboy-admin-blueprint-v15.html (Events -> Image placeholder Sample evening event 2)"
+    },
+    {
+      "rule": "DS-003",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Events -> Image placeholder Sample evening event 2",
+      "context": "Route: Events -> Image placeholder Sample evening event 2 · Collision: label.admin-field (\"Event locationOnsiteOffsite event\") -> label.admin-field (\"Onsite event locationSelect outletSample o\")",
+      "actual": "0px vertical clearance between unrelated controls",
+      "expected": "Non-colliding control spacing (>= 4px; group spacing 24px)",
+      "location": "urban-cowboy-admin-blueprint-v15.html (Events -> Image placeholder Sample evening event 2)"
+    },
+    {
+      "rule": "DS-003",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Events -> Image placeholder Sample evening event 2",
+      "context": "Route: Events -> Image placeholder Sample evening event 2 · Collision: select (\"OnsiteOffsite event\") -> label.admin-field (\"Onsite event locationSelect outletSample o\")",
+      "actual": "0px vertical clearance between unrelated controls",
+      "expected": "Non-colliding control spacing (>= 4px; group spacing 24px)",
+      "location": "urban-cowboy-admin-blueprint-v15.html (Events -> Image placeholder Sample evening event 2)"
+    },
+    {
+      "rule": "DS-003",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Events -> Image placeholder Sample evening event 2",
+      "context": "Route: Events -> Image placeholder Sample evening event 2 · Collision: label.admin-field (\"Onsite event locationSelect outletSample o\") -> label.admin-field (\"Onsite custom location (portal field)\")",
+      "actual": "0px vertical clearance between unrelated controls",
+      "expected": "Non-colliding control spacing (>= 4px; group spacing 24px)",
+      "location": "urban-cowboy-admin-blueprint-v15.html (Events -> Image placeholder Sample evening event 2)"
+    },
+    {
+      "rule": "DS-003",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Events -> Image placeholder Sample evening event 2",
+      "context": "Route: Events -> Image placeholder Sample evening event 2 · Collision: select (\"Select outletSample outletCustom location\") -> label.admin-field (\"Onsite custom location (portal field)\")",
+      "actual": "0px vertical clearance between unrelated controls",
+      "expected": "Non-colliding control spacing (>= 4px; group spacing 24px)",
+      "location": "urban-cowboy-admin-blueprint-v15.html (Events -> Image placeholder Sample evening event 2)"
+    },
+    {
+      "rule": "DS-003",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Events -> Image placeholder Sample evening event 2",
+      "context": "Route: Events -> Image placeholder Sample evening event 2 · Collision: button.button.destructive (\"Remove image\") -> label.admin-field (\"Alt text (portal field)\")",
+      "actual": "0px vertical clearance between unrelated controls",
+      "expected": "Non-colliding control spacing (>= 4px; group spacing 24px)",
+      "location": "urban-cowboy-admin-blueprint-v15.html (Events -> Image placeholder Sample evening event 2)"
+    },
+    {
+      "rule": "DS-003",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Events -> Image placeholder Sample evening event 2",
+      "context": "Route: Events -> Image placeholder Sample evening event 2 · Stacked fields: label.admin-field (\"Event locationOnsiteOffsite event\") -> label.admin-field (\"Onsite event locationSelect outletSample o\")",
+      "actual": "0px vertical gap between stacked field blocks",
+      "expected": ">= 16px (canonical --ap-form-row-gap: 24px)",
+      "location": "urban-cowboy-admin-blueprint-v15.html (Events -> Image placeholder Sample evening event 2)"
+    },
+    {
+      "rule": "DS-003",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Events -> Image placeholder Sample evening event 2",
+      "context": "Route: Events -> Image placeholder Sample evening event 2 · Stacked fields: label.admin-field (\"Onsite event locationSelect outletSample o\") -> label.admin-field (\"Onsite custom location (portal field)\")",
+      "actual": "0px vertical gap between stacked field blocks",
+      "expected": ">= 16px (canonical --ap-form-row-gap: 24px)",
+      "location": "urban-cowboy-admin-blueprint-v15.html (Events -> Image placeholder Sample evening event 2)"
+    },
+    {
+      "rule": "DS-015",
+      "status": "review",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Events -> Image placeholder Sample evening event 2",
+      "context": "Route: Events -> Image placeholder Sample evening event 2 · Container: div.footer-actions (\"DeleteCancelPreviewSave draftPublish chang\")",
+      "label": "Delete | Cancel | Preview | Save draft | Publish changes",
+      "actual": "Ad-hoc action container <div class=\"footer-actions\">",
+      "expected": "Shared action-bar wrapper (.action-bar / [data-action-bar])",
+      "location": "urban-cowboy-admin-blueprint-v15.html (Events -> Image placeholder Sample evening event 2)"
+    },
+    {
+      "rule": "DS-001",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Local Insights",
+      "context": "Route: Local Insights · Element: div.eyebrow.admin-breadcrumb (\"Experiences / Local Insights\")",
+      "actual": "\"Experiences / Local Insights\" (0 clickable parent link(s) for 2 segments; nav wrapper: false)",
+      "expected": "Shared <nav aria-label=\"Breadcrumb\"> with clickable parent links/buttons and non-clickable current page",
+      "location": "urban-cowboy-admin-blueprint-v15.html (Local Insights)"
+    },
+    {
+      "rule": "DS-013",
+      "status": "review",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Performance Insights",
+      "context": "Route: Performance Insights",
+      "actual": "Layout not yet developed.",
+      "expected": "Developed route layout or intentional placeholder acknowledgment",
+      "location": "urban-cowboy-admin-blueprint-v15.html (Performance Insights)"
+    },
+    {
+      "rule": "DS-001",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Performance Insights",
+      "context": "Route: Performance Insights · Element: div.eyebrow.admin-breadcrumb (\"Signals / Performance Insights\")",
+      "actual": "\"Signals / Performance Insights\" (0 clickable parent link(s) for 2 segments; nav wrapper: false)",
+      "expected": "Shared <nav aria-label=\"Breadcrumb\"> with clickable parent links/buttons and non-clickable current page",
+      "location": "urban-cowboy-admin-blueprint-v15.html (Performance Insights)"
+    },
+    {
+      "rule": "DS-013",
+      "status": "review",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Guest Behavior",
+      "context": "Route: Guest Behavior",
+      "actual": "Layout not yet developed.",
+      "expected": "Developed route layout or intentional placeholder acknowledgment",
+      "location": "urban-cowboy-admin-blueprint-v15.html (Guest Behavior)"
+    },
+    {
+      "rule": "DS-001",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Guest Behavior",
+      "context": "Route: Guest Behavior · Element: div.eyebrow.admin-breadcrumb (\"Signals / Guest Behavior\")",
+      "actual": "\"Signals / Guest Behavior\" (0 clickable parent link(s) for 2 segments; nav wrapper: false)",
+      "expected": "Shared <nav aria-label=\"Breadcrumb\"> with clickable parent links/buttons and non-clickable current page",
+      "location": "urban-cowboy-admin-blueprint-v15.html (Guest Behavior)"
+    },
+    {
+      "rule": "DS-001",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Users & Access",
+      "context": "Route: Users & Access · Element: div.eyebrow.admin-breadcrumb (\"Controls / Users & Access\")",
+      "actual": "\"Controls / Users & Access\" (0 clickable parent link(s) for 2 segments; nav wrapper: false)",
+      "expected": "Shared <nav aria-label=\"Breadcrumb\"> with clickable parent links/buttons and non-clickable current page",
+      "location": "urban-cowboy-admin-blueprint-v15.html (Users & Access)"
+    },
+    {
+      "rule": "DS-001",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Users & Access -> GS Gary Stringham gary@revrebel.io admin",
+      "context": "Route: Users & Access -> GS Gary Stringham gary@revrebel.io admin · Element: div.eyebrow.admin-breadcrumb (\"Controls / Users & Access\")",
+      "actual": "\"Controls / Users & Access\" (0 clickable parent link(s) for 2 segments; nav wrapper: false)",
+      "expected": "Shared <nav aria-label=\"Breadcrumb\"> with clickable parent links/buttons and non-clickable current page",
+      "location": "urban-cowboy-admin-blueprint-v15.html (Users & Access -> GS Gary Stringham gary@revrebel.io admin)"
+    },
+    {
+      "rule": "DS-015",
+      "status": "review",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Users & Access -> GS Gary Stringham gary@revrebel.io admin",
+      "context": "Route: Users & Access -> GS Gary Stringham gary@revrebel.io admin · Container: div.footer-save (\"Last sign-in at: 2026-12-17 19:50:02Cancel\")",
+      "label": "Cancel | Save draft",
+      "actual": "Ad-hoc action container <div class=\"footer-save\">",
+      "expected": "Shared action-bar wrapper (.action-bar / [data-action-bar])",
+      "location": "urban-cowboy-admin-blueprint-v15.html (Users & Access -> GS Gary Stringham gary@revrebel.io admin)"
+    },
+    {
+      "rule": "DS-001",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Engine Options",
+      "context": "Route: Engine Options · Element: div.eyebrow.admin-breadcrumb (\"Controls / Engine Options\")",
+      "actual": "\"Controls / Engine Options\" (0 clickable parent link(s) for 2 segments; nav wrapper: false)",
+      "expected": "Shared <nav aria-label=\"Breadcrumb\"> with clickable parent links/buttons and non-clickable current page",
+      "location": "urban-cowboy-admin-blueprint-v15.html (Engine Options)"
+    },
+    {
+      "rule": "DS-015",
+      "status": "review",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Engine Options",
+      "context": "Route: Engine Options · Container: div.footer-actions (\"CancelSave draft\")",
+      "label": "Cancel | Save draft",
+      "actual": "Ad-hoc action container <div class=\"footer-actions\">",
+      "expected": "Shared action-bar wrapper (.action-bar / [data-action-bar])",
+      "location": "urban-cowboy-admin-blueprint-v15.html (Engine Options)"
+    },
+    {
+      "rule": "DS-013",
+      "status": "review",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Data Sync",
+      "context": "Route: Data Sync",
+      "actual": "Layout not yet developed.",
+      "expected": "Developed route layout or intentional placeholder acknowledgment",
+      "location": "urban-cowboy-admin-blueprint-v15.html (Data Sync)"
+    },
+    {
+      "rule": "DS-001",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Data Sync",
+      "context": "Route: Data Sync · Element: div.eyebrow.admin-breadcrumb (\"Controls / Data Sync\")",
+      "actual": "\"Controls / Data Sync\" (0 clickable parent link(s) for 2 segments; nav wrapper: false)",
+      "expected": "Shared <nav aria-label=\"Breadcrumb\"> with clickable parent links/buttons and non-clickable current page",
+      "location": "urban-cowboy-admin-blueprint-v15.html (Data Sync)"
+    },
+    {
+      "rule": "DS-001",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Tenants",
+      "context": "Route: Tenants · Element: div.eyebrow.admin-breadcrumb (\"System Administration / Tenants\")",
+      "actual": "\"System Administration / Tenants\" (0 clickable parent link(s) for 2 segments; nav wrapper: false)",
+      "expected": "Shared <nav aria-label=\"Breadcrumb\"> with clickable parent links/buttons and non-clickable current page",
+      "location": "urban-cowboy-admin-blueprint-v15.html (Tenants)"
+    },
+    {
+      "rule": "DS-001",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Tenants -> Edit",
+      "context": "Route: Tenants -> Edit · Element: div.eyebrow.admin-breadcrumb (\"System Administration / Tenants\")",
+      "actual": "\"System Administration / Tenants\" (0 clickable parent link(s) for 2 segments; nav wrapper: false)",
+      "expected": "Shared <nav aria-label=\"Breadcrumb\"> with clickable parent links/buttons and non-clickable current page",
+      "location": "urban-cowboy-admin-blueprint-v15.html (Tenants -> Edit)"
+    },
+    {
+      "rule": "DS-003",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Tenants -> Edit",
+      "context": "Route: Tenants -> Edit · Collision: label.admin-field (\"Slug\") -> label.admin-field (\"Name\")",
+      "actual": "0px vertical clearance between unrelated controls",
+      "expected": "Non-colliding control spacing (>= 4px; group spacing 24px)",
+      "location": "urban-cowboy-admin-blueprint-v15.html (Tenants -> Edit)"
+    },
+    {
+      "rule": "DS-003",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Tenants -> Edit",
+      "context": "Route: Tenants -> Edit · Collision: input -> label.admin-field (\"Name\")",
+      "actual": "0px vertical clearance between unrelated controls",
+      "expected": "Non-colliding control spacing (>= 4px; group spacing 24px)",
+      "location": "urban-cowboy-admin-blueprint-v15.html (Tenants -> Edit)"
+    },
+    {
+      "rule": "DS-003",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Tenants -> Edit",
+      "context": "Route: Tenants -> Edit · Stacked fields: label.admin-field (\"Slug\") -> label.admin-field (\"Name\")",
+      "actual": "0px vertical gap between stacked field blocks",
+      "expected": ">= 16px (canonical --ap-form-row-gap: 24px)",
+      "location": "urban-cowboy-admin-blueprint-v15.html (Tenants -> Edit)"
+    },
+    {
+      "rule": "DS-015",
+      "status": "review",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Tenants -> Edit",
+      "context": "Route: Tenants -> Edit · Container: div.footer-save (\"CancelSave draft\")",
+      "label": "Cancel | Save draft",
+      "actual": "Ad-hoc action container <div class=\"footer-save\">",
+      "expected": "Shared action-bar wrapper (.action-bar / [data-action-bar])",
+      "location": "urban-cowboy-admin-blueprint-v15.html (Tenants -> Edit)"
+    },
+    {
+      "rule": "DS-001",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "System Users & Access",
+      "context": "Route: System Users & Access · Element: div.eyebrow.admin-breadcrumb (\"System Administration / System Users & Acc\")",
+      "actual": "\"System Administration / System Users & Access\" (0 clickable parent link(s) for 2 segments; nav wrapper: false)",
+      "expected": "Shared <nav aria-label=\"Breadcrumb\"> with clickable parent links/buttons and non-clickable current page",
+      "location": "urban-cowboy-admin-blueprint-v15.html (System Users & Access)"
+    },
+    {
+      "rule": "DS-001",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Audit Logs",
+      "context": "Route: Audit Logs · Element: div.eyebrow.admin-breadcrumb (\"System Administration / Audit Logs\")",
+      "actual": "\"System Administration / Audit Logs\" (0 clickable parent link(s) for 2 segments; nav wrapper: false)",
+      "expected": "Shared <nav aria-label=\"Breadcrumb\"> with clickable parent links/buttons and non-clickable current page",
+      "location": "urban-cowboy-admin-blueprint-v15.html (Audit Logs)"
+    },
+    {
+      "rule": "DS-001",
+      "status": "violation",
+      "file": "urban-cowboy-admin-blueprint-v15.html",
+      "route": "Audit Logs -> View",
+      "context": "Route: Audit Logs -> View · Element: div.eyebrow.admin-breadcrumb (\"System Administration / Audit Logs\")",
+      "actual": "\"System Administration / Audit Logs\" (0 clickable parent link(s) for 2 segments; nav wrapper: false)",
+      "expected": "Shared <nav aria-label=\"Breadcrumb\"> with clickable parent links/buttons and non-clickable current page",
+      "location": "urban-cowboy-admin-blueprint-v15.html (Audit Logs -> View)"
+    }
+  ],
+  "limitations": [
+    "Violations indicate missing tokens, legacy token aliases, unregistered components, or unclassified native buttons.",
+    "Review candidates require human or browser verification for CSS cascade, blueprint guide borders, and route coverage.",
+    "No runtime, route traversal or computed-style validation in static mode."
+  ]
+}

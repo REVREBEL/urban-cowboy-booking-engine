@@ -1,0 +1,181 @@
+{
+  "rules": [
+    {
+      "id": "DS-001",
+      "description": "Legacy breadcrumb markup",
+      "pattern": "class=\"eyebrow\"",
+      "expected": "Shared breadcrumb class and navigation semantics",
+      "severity": "review"
+    },
+    {
+      "id": "DS-002",
+      "description": "Local page header",
+      "pattern": "<h1[^>]*>",
+      "expected": "Review shared page-head wrapper",
+      "severity": "review"
+    },
+    {
+      "id": "DS-003",
+      "description": "Hardcoded form gap",
+      "pattern": "(?:\\.admin-fields|\\.admin-field|\\.user-field-row)[^{}\\n]*\\{[^{}]*?\\bgap\\s*:\\s*\\d+px",
+      "expected": "var(--ap-form-row-gap) or appropriate label/column token",
+      "severity": "violation"
+    },
+    {
+      "id": "DS-004",
+      "description": "Hardcoded control height",
+      "pattern": "(?:input|select|textarea)[^{}\\n]*\\{[^{}]*?(?<![\\w-])(?:min-height|height)\\s*:\\s*\\d+px",
+      "expected": "var(--ap-control-height); review special controls",
+      "severity": "review"
+    },
+    {
+      "id": "DS-005",
+      "description": "Unclassified native action button",
+      "pattern": "<button(?![^>]*(?:class=|data-component=))[^>]*>",
+      "expected": "Shared button variant or documented exception",
+      "severity": "violation"
+    },
+    {
+      "id": "DS-006",
+      "description": "Literal component radius",
+      "pattern": "(?:\\.admin-card|\\.admin-field|\\.button)[^{}\\n]*\\{[^{}]*?border-radius\\s*:\\s*\\d+px",
+      "expected": "Component radius token",
+      "severity": "violation"
+    },
+    {
+      "id": "DS-007",
+      "description": "Hardcoded form padding",
+      "pattern": "(?:\\.admin-field|\\.admin-card)[^{}\\n]*\\{[^{}]*?\\bpadding\\s*:\\s*\\d+px",
+      "expected": "Component padding token",
+      "severity": "violation"
+    },
+    {
+      "id": "DS-008",
+      "description": "Literal component border",
+      "pattern": "(?:\\.admin-card|\\.admin-field|\\.button)[^{}\\n]*\\{[^{}]*?border(?:-width)?\\s*:\\s*\\d+px",
+      "expected": "Component border-width token",
+      "severity": "violation"
+    },
+    {
+      "id": "DS-009",
+      "description": "Legacy radius token reference",
+      "pattern": "var\\(--(?:admin-field-radius|admin-card-radius|field-radius|button-radius)\\b",
+      "expected": "Canonical --ap-component-radius token",
+      "severity": "violation"
+    },
+    {
+      "id": "DS-010",
+      "description": "Inline styling",
+      "pattern": "style=\"[^\"\n]*(?:padding|border-radius|height|gap)\\s*:[^\"\n]+\"",
+      "expected": "Shared layout or component token; review exceptions",
+      "severity": "review"
+    },
+    {
+      "id": "DS-011",
+      "description": "List action candidate",
+      "pattern": "<button[^>]*>\\s*(?:Edit|View)\\s*</button>",
+      "expected": "Outline or secondary button variant (verify list hover independence in browser)",
+      "severity": "violation"
+    },
+    {
+      "id": "DS-012",
+      "description": "Component identity candidate",
+      "pattern": "data-component=\"[^\"]+\"",
+      "expected": "Verify identity against Component Registry",
+      "severity": "violation"
+    },
+    {
+      "id": "DS-013",
+      "description": "Placeholder route fallback",
+      "pattern": "Layout not yet developed\\.",
+      "expected": "Review route coverage; fallback alone does not prove a broken route",
+      "severity": "review"
+    },
+    {
+      "id": "DS-014",
+      "description": "Guide border candidate",
+      "pattern": "border(?:-style)?\\s*:[^;{}\\n]*dotted",
+      "expected": "Guide-only border; verify production intent",
+      "severity": "review"
+    }
+  ],
+  "remediation": {
+    "radiusAliases": {
+      "--admin-field-radius": "--ap-input-radius",
+      "--field-radius": "--ap-input-radius",
+      "--button-radius": "--ap-button-radius",
+      "--admin-card-radius": "--ap-card-radius"
+    },
+    "radiusFallback": "--ap-component-radius",
+    "gaps": {
+      "field": {
+        "gap": "--ap-form-label-gap",
+        "row-gap": "--ap-form-label-gap"
+      },
+      "fields": {
+        "gap": "--ap-form-row-gap",
+        "row-gap": "--ap-form-row-gap",
+        "column-gap": "--ap-form-column-gap"
+      }
+    },
+    "padding": {
+      "card": "--ap-card-padding",
+      "cardCompact": "--ap-card-padding-compact",
+      "input": "--ap-input-padding",
+      "textarea": "--ap-textarea-padding"
+    },
+    "borders": {
+      "button": "--ap-button-border-width",
+      "buttonPrimary": "--ap-button-primary-border-width",
+      "input": "--ap-input-border-width",
+      "card": "--ap-card-border-width",
+      "fallback": "--ap-border-width"
+    }
+  },
+  "registry": {
+    "components": [
+      "shadcn-switch",
+      "number-stepper"
+    ],
+    "specializedButtonClasses": [
+      "stepper-btn",
+      "admin-tab",
+      "tab",
+      "theme-select-option",
+      "theme-select-trigger",
+      "lib-tab",
+      "collection-card",
+      "catalog-item",
+      "tile",
+      "tile-mini",
+      "admin-image",
+      "available",
+      "lock-badge",
+      "context-link"
+    ],
+    "specializedButtonAttributes": [
+      "data-word-view",
+      "data-c-view",
+      "data-ig-view",
+      "data-icon-view",
+      "data-audit-view",
+      "data-engine-tab",
+      "data-copy-tab",
+      "data-user-status",
+      "data-r-pmove",
+      "data-e-everyday",
+      "data-match-table"
+    ],
+    "specializedButtonIds": [
+      "sidebarToggle"
+    ],
+    "guideBorderHints": [
+      "data-border-intent=\"guide\"",
+      "data-border-intent='guide'",
+      "[data-border-intent=\"guide\"]",
+      ".guide",
+      ".photo",
+      ".wireframe"
+    ]
+  }
+}
