@@ -112,7 +112,8 @@ CLICK_SIDEBAR_NAV_JS = r"""(navName) => {
   }
   if (!candidates.length) return { found: false };
 
-  let target = candidates.find(isVis) || candidates[0];
+  let target = candidates.find(isVis);
+  if (!target) return { found: true, hidden: true };
   let p = target.parentElement;
   while (p && p !== document.body) {
     if (p.tagName === 'DETAILS' && !p.open) p.open = true;
@@ -646,112 +647,42 @@ with sync_playwright() as p:
     except Exception as e:
         home_gate_info = {"error": str(e)}
 
-    # Step 2.5: Explicitly enable & save Configurable Rate Cards in Engine Options using real Playwright clicks
-    # so feature-flagged sidebar routes (Rate Cards, Themes) are unlocked and auditable in every session.
-    engine_setup_info = {
-        "visitedEngineOptions": False,
-        "tabsChecked": [],
-        "toggledControls": [],
-        "saved": False,
-        "savedButtonsClicked": [],
-        "configurableCardsEnabledNow": None,
-    }
+    # DS-013: use the registered global setting and its actual save action.
+    engine_setup_info = {"visitedEngineOptions": False, "toggledControls": [],
+                         "saved": False, "configurableCardsEnabledNow": False}
+    crc_selector = '.main [data-engine-scope="global"] input[data-engine-key="booking.configurable_rate_cards"][aria-label="Configurable Rate Cards"]'
+    def crc_visibility():
+        return {name: page.locator(f'.side [data-nav="{name}"]').is_visible()
+                for name in ("Rate Cards", "Themes")}
+    def set_crc(value):
+        page.evaluate(CLICK_SIDEBAR_NAV_JS, "Engine Options")
+        page.locator('.main [data-engine-tab="global"]').click(timeout=3000)
+        control = page.locator(crc_selector)
+        if control.count() != 1:
+            raise RuntimeError("Expected exactly one Configurable Rate Cards setting")
+        if control.is_checked() != value:
+            control.locator('..').click(timeout=3000)
+            if control.is_checked() != value:
+                raise RuntimeError("Configurable Rate Cards switch did not change")
+            engine_setup_info["toggledControls"].append(value)
+            page.locator('.main [data-engine-save]').click(timeout=3000)
+            engine_setup_info["saved"] = True
+        for name in ("Rate Cards", "Themes"):
+            page.locator(f'.side [data-nav="{name}"]').wait_for(state="visible" if value else "hidden", timeout=3000)
+        return crc_visibility()
+    original_crc = None
     if workspace_entered:
         try:
-            nav_eo = page.evaluate(CLICK_SIDEBAR_NAV_JS, "Engine Options")
-            page.wait_for_timeout(180)
-            engine_setup_info["visitedEngineOptions"] = Boolean(nav_eo.get("found"))
-
-            tab_count = page.locator(".main [data-engine-tab]").count()
-            tab_indices = list(range(tab_count)) if tab_count > 0 else [None]
-
-            for t_idx in tab_indices:
-                tab_label = "default"
-                if t_idx is not None:
-                    tab_loc = page.locator(".main [data-engine-tab]").nth(t_idx)
-                    if tab_loc.is_visible():
-                        tab_label = (tab_loc.inner_text() or f"tab-{t_idx}").strip()
-                        tab_loc.click(timeout=2000)
-                        page.wait_for_timeout(140)
-
-                mark_info = page.evaluate(MARK_CONFIGURABLE_CARDS_SWITCH_JS)
-                engine_setup_info["tabsChecked"].append({"tab": tab_label, **mark_info})
-                if not mark_info.get("found"):
-                    page.evaluate(CLEANUP_CRC_MARKERS_JS)
-                    continue
-
-                if not mark_info.get("alreadyOn"):
-                    # 1) Primary attempt: real Playwright pointer click on the visible switch widget / label
-                    target_loc = page.locator('[data-audit-crc-target="1"]').first
-                    try:
-                        target_loc.scroll_into_view_if_needed(timeout=1500)
-                        target_loc.click(timeout=2000)
-                    except Exception:
-                        target_loc.click(timeout=2000, force=True)
-                    page.wait_for_timeout(150)
-
-                    state_after = page.evaluate(READ_CRC_ROW_STATE_JS)
-
-                    # 2) Fallback attempt if custom switch wrapper needed direct checkbox / label / event activation
-                    if state_after.get("isOn") is not True:
-                        page.evaluate(r'''() => {
-                            const row = document.querySelector('[data-audit-crc-row="1"]');
-                            if (!row) return;
-                            const sw = row.querySelector('[data-component="shadcn-switch"], [role="switch"], button[aria-checked]');
-                            const cb = row.querySelector('input[type="checkbox"]');
-                            if (sw) sw.click();
-                            if (cb && !cb.checked) {
-                                cb.click();
-                                if (!cb.checked) cb.checked = true;
-                                cb.dispatchEvent(new Event('input', { bubbles: true }));
-                                cb.dispatchEvent(new Event('change', { bubbles: true }));
-                            }
-                        }''')
-                        page.wait_for_timeout(150)
-                        state_after = page.evaluate(READ_CRC_ROW_STATE_JS)
-
-                    desc = f"{tab_label}:{mark_info.get('targetComponent') or mark_info.get('targetTag')}#{mark_info.get('targetId') or mark_info.get('targetName') or 'configurable-rate-cards'}"
-                    engine_setup_info["toggledControls"].append(desc)
-                    engine_setup_info["postToggleState"] = state_after
-                else:
-                    engine_setup_info["toggledControls"].append(f"{tab_label}:already-on")
-
-                page.evaluate(CLEANUP_CRC_MARKERS_JS)
-
-                # Click Save draft (and any follow-up Publish / Apply / Confirm button) using real Playwright clicks
-                for _pass in range(2):
-                    clicked_in_pass = False
-                    for btn_label in ["Save draft", "Publish changes", "Publish", "Save changes", "Save", "Apply", "Confirm"]:
-                        # Check inside .main and any open confirmation modal/dialog
-                        candidates_loc = page.locator(f".main button:has-text('{btn_label}'), dialog button:has-text('{btn_label}'), .modal button:has-text('{btn_label}')")
-                        cnt = candidates_loc.count()
-                        for b_i in range(cnt):
-                            b_loc = candidates_loc.nth(b_i)
-                            if b_loc.is_visible() and b_loc.is_enabled():
-                                txt_exact = (b_loc.inner_text() or "").strip().lower()
-                                if txt_exact == btn_label.lower():
-                                    b_loc.scroll_into_view_if_needed(timeout=1500)
-                                    b_loc.click(timeout=2000)
-                                    page.wait_for_timeout(180)
-                                    engine_setup_info["saved"] = True
-                                    engine_setup_info["savedButtonsClicked"].append(f"{tab_label}:{btn_label}")
-                                    clicked_in_pass = True
-                                    break
-                        if clicked_in_pass:
-                            break
-                    if not clicked_in_pass:
-                        break
-
-            final_check = page.evaluate(READ_CRC_ROW_STATE_JS)
-            engine_setup_info["configurableCardsEnabledNow"] = final_check.get("configurableCardsEnabled")
-            engine_setup_info["finalActionButtons"] = final_check.get("actionBtns")
-
-            # Return cleanly to initial section before starting ordered route traversal
-            page.evaluate(ENSURE_WORKSPACE_JS, "Locations")
+            page.evaluate(CLICK_SIDEBAR_NAV_JS, "Engine Options")
+            page.locator('.main [data-engine-tab="global"]').click(timeout=3000)
+            original_crc = page.locator(crc_selector).is_checked()
+            engine_setup_info["visitedEngineOptions"] = True
+            engine_setup_info["originalValue"] = original_crc
+            engine_setup_info["disabledVisibility"] = set_crc(False)
+            engine_setup_info["enabledVisibility"] = set_crc(True)
+            engine_setup_info["configurableCardsEnabledNow"] = True
             page.evaluate(CLICK_SIDEBAR_NAV_JS, "Locations")
-            page.wait_for_timeout(140)
         except Exception as e:
-            page.evaluate(CLEANUP_CRC_MARKERS_JS)
             engine_setup_info["error"] = str(e)
 
     # Collect sidebar routes strictly from `.side [data-nav]` (excluding breadcrumb `[data-nav]` buttons inside `.main`)
@@ -802,9 +733,9 @@ with sync_playwright() as p:
             if not nav_changed:
                 try:
                     side_loc = page.locator(f'.side [data-nav="{name}"]').first
-                    if side_loc.count() > 0:
+                    if side_loc.count() > 0 and side_loc.is_visible():
                         side_loc.scroll_into_view_if_needed(timeout=1000)
-                        side_loc.click(timeout=1500, force=True)
+                        side_loc.click(timeout=1500)
                         page.wait_for_timeout(180)
                         retry_rec = page.evaluate(ENSURE_WORKSPACE_JS, name)
                         if retry_rec.get("recovered"):
@@ -879,7 +810,9 @@ with sync_playwright() as p:
                     page.wait_for_timeout(160)
                     # Verify the sub-click didn't bounce to Home Hub before inspecting
                     sub_rec = page.evaluate(ENSURE_WORKSPACE_JS, name)
-                    if not sub_rec.get("recovered"):
+                    if sub_rec.get("recovered"):
+                        routes.append({"route": f"{name} -> {sub_click.get('hint')}", "level": "record-editor", "visible": False, "traversalStatus": "traversal-failed", "error": "Record click returned to Home Hub"})
+                    else:
                         opened_sub = f"{name} -> {sub_click.get('hint') or sub_click.get('selector')}"
 
             if opened_sub:
@@ -914,6 +847,12 @@ with sync_playwright() as p:
                 "error": str(e),
             })
 
+    if original_crc is not None:
+        try:
+            engine_setup_info["restoredVisibility"] = set_crc(original_crc)
+            engine_setup_info["restored"] = True
+        except Exception as e:
+            engine_setup_info["restoreError"] = str(e)
     browser.close()
 
 visible_routes = sum(1 for r in routes if r.get("visible") is True)
@@ -930,7 +869,7 @@ totals = {
 
 violations = [f for f in all_findings if f.get("status") == "violation"]
 reviews = [f for f in all_findings if f.get("status") != "violation"]
-inconclusive = len(routes) == 0 or visible_routes == 0 or failed_routes > 0 or not workspace_entered
+inconclusive = len(routes) == 0 or visible_routes == 0 or failed_routes > 0 or not workspace_entered or not engine_setup_info.get("configurableCardsEnabledNow") or not engine_setup_info.get("restored")
 
 report = {
     "summary": {

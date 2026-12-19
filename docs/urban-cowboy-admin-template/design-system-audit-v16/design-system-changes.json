@@ -1,4 +1,4 @@
 {
-  "mode": "audit",
+  "mode": "dry-run",
   "changes": []
 }
