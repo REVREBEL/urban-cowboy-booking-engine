@@ -5,14 +5,12 @@
 import { spawn } from "node:child_process";
 import { readdirSync, watch } from "node:fs";
 import { join } from "node:path";
-import { prepareDocsAssets } from "./prepare-docs-assets.mjs";
 import { buildSearchIndex } from "./build-search-index.mjs";
 import { generateDesignTokens } from "./generate-design-tokens.mjs";
 import { writeFileSync } from "node:fs";
 
 const root = process.cwd();
 const contentRoot = join(root, "docs-app", "content", "docs");
-const assetsRoot = join(root, "public", "assets");
 // The generator reads declarations from src/styles and missing-token references
 // from every source file, so watch the whole tree rather than just the CSS.
 const sourceRoot = join(root, "src");
@@ -22,7 +20,6 @@ function refreshTokens() {
   writeFileSync(tokenOutput, `${JSON.stringify(generateDesignTokens(root), null, 2)}\n`);
 }
 
-prepareDocsAssets(root);
 refreshTokens();
 await buildSearchIndex(root);
 
@@ -70,7 +67,6 @@ function refresh(kind) {
   clearTimeout(timer);
   timer = setTimeout(async () => {
     try {
-      if (kind === "assets") prepareDocsAssets(root);
       if (kind === "tokens") refreshTokens();
       await buildSearchIndex(root);
     } catch (error) {
@@ -80,7 +76,6 @@ function refresh(kind) {
 }
 
 watchTree(contentRoot, () => refresh("content"));
-watchTree(assetsRoot, () => refresh("assets"));
 watchTree(sourceRoot, () => refresh("tokens"));
 
 function shutdown(signal) {

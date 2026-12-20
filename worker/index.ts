@@ -1121,11 +1121,63 @@ async function handleRequest(request: Request, env: Env, ctx: ExecutionContext):
     return env.ASSETS.fetch(request);
 }
 
+/** 
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     // Admin API access uses the same-origin server-side proxy in admin-app;
     // the browser never calls this Worker cross-origin with credentials.
     return handleRequest(request, env, ctx);
+  },
+
+  async scheduled(
+    controller: ScheduledController,
+    env: Env,
+    ctx: ExecutionContext,
+  ): Promise<void> {
+    ctx.waitUntil(
+      runScheduledCalendarRefresh(env, controller.scheduledTime).catch(() => undefined),
+    );
+  },
+};
+*/
+
+const ALLOWED_ORIGINS = new Set([
+  "https://ais-dev-3egsfzsmrpsyu3k3v4xusq-164220514668.us-east1.run.app",
+]);
+
+function applyCors(response: Response, origin: string | null): Response {
+  if (!origin || !ALLOWED_ORIGINS.has(origin)) return response;
+  const headers = new Headers(response.headers);
+  headers.set("Access-Control-Allow-Origin", origin);
+  headers.set("Access-Control-Allow-Credentials", "true");
+  headers.set("Vary", "Origin");
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+}
+
+export default {
+  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+    const origin = request.headers.get("Origin");
+
+    if (request.method === "OPTIONS" && origin && ALLOWED_ORIGINS.has(origin)) {
+      return new Response(null, {
+        status: 204,
+        headers: {
+          "Access-Control-Allow-Origin": origin,
+          "Access-Control-Allow-Credentials": "true",
+          "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
+          "Access-Control-Allow-Headers": "Content-Type, Authorization, CF-Access-Client-Id, CF-Access-Client-Secret",
+          "Access-Control-Max-Age": "86400",
+          "Vary": "Origin",
+        },
+      });
+    }
+
+    const response = await handleRequest(request, env, ctx);
+    return applyCors(response, origin);
   },
 
   async scheduled(

@@ -2,7 +2,7 @@
 // production build, and the generated search index must follow MDX edits.
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
@@ -11,12 +11,6 @@ const root = fileURLToPath(new URL("..", import.meta.url));
 const publicDir = join(root, "docs-app", "public");
 const generated = [
   "search-index.json",
-  "fonts",
-  "assets/icons/buildings",
-  "assets/icons/icons-simple",
-  "assets/icons/ui",
-  "assets/illustrations",
-  "assets/labels",
 ];
 
 function removeGenerated() {
@@ -40,16 +34,8 @@ test("docs:prepare regenerates assets and search index from a clean checkout", (
   const index = JSON.parse(readFileSync(indexPath, "utf8"));
   assert.equal(index.docs.count, countMdx(join(root, "docs-app", "content", "docs")));
 
-  for (const asset of [
-    "fonts/Brothers/Brothers-Regular.woff2",
-    "assets/icons/buildings/lodge.svg",
-    "assets/icons/ui/ui-arrow-up.svg",
-    "assets/illustrations/interaction/find-your-stay/your_own_hideaway.svg",
-    "assets/labels/top_match.svg",
-  ]) {
-    const path = join(publicDir, asset);
-    assert.ok(existsSync(path) && statSync(path).size > 0, `prepared ${asset}`);
-  }
+  assert.equal(existsSync(join(publicDir, "assets")), false, "root assets are not copied into the docs workspace");
+  assert.equal(existsSync(join(publicDir, "fonts")), false, "root fonts are not copied into the docs workspace");
 });
 
 test("search index refresh changes with MDX content", async () => {
@@ -68,7 +54,7 @@ test("search index refresh changes with MDX content", async () => {
   }
 });
 
-test("docs:dev serves search and representative assets without a prior build", async () => {
+test("docs:dev serves search without staging duplicate root assets", async () => {
   removeGenerated();
   const port = 4319;
   const child = spawn("pnpm", ["run", "docs:dev"], {
@@ -94,14 +80,12 @@ test("docs:dev serves search and representative assets without a prior build", a
     }
     assert.ok(ready, `docs dev server did not start:\n${output.slice(-2000)}`);
 
-    for (const path of [
-      "/search-index.json",
-      "/assets/icons/buildings/lodge.svg",
-      "/fonts/Brothers/Brothers-Regular.woff2",
-    ]) {
+    for (const path of ["/search-index.json"]) {
       const response = await fetch(`http://127.0.0.1:${port}${path}`);
       assert.equal(response.status, 200, `${path} served by docs:dev`);
     }
+    assert.equal(existsSync(join(publicDir, "assets")), false, "docs dev does not copy root assets");
+    assert.equal(existsSync(join(publicDir, "fonts")), false, "docs dev does not copy root fonts");
   } finally {
     if (child.exitCode === null) {
       if (process.platform === "win32") child.kill("SIGTERM");

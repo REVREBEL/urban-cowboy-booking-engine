@@ -44,7 +44,7 @@
     "test:docs": "node --test tests/cow69DocsPoc.test.ts tests/docsLiveVerifier.test.mjs tests/designTokens.test.mjs",
     "docs:tokens": "node scripts/fumadocs/generate-design-tokens.mjs",
     "docs:tokens:check": "node scripts/fumadocs/generate-design-tokens.mjs --check",
-    "docs:prepare": "node scripts/fumadocs/generate-design-tokens.mjs && node scripts/fumadocs/prepare-docs-assets.mjs && node scripts/fumadocs/build-search-index.mjs",
+    "docs:prepare": "node scripts/fumadocs/generate-design-tokens.mjs && node scripts/fumadocs/build-search-index.mjs",
     "docs:dev": "node scripts/fumadocs/dev-docs.mjs",
     "docs:build": "node scripts/fumadocs/build-docs.mjs",
     "docs:smoke": "node scripts/fumadocs/smoke-docs.mjs docs-app/out",

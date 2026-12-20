@@ -25,16 +25,15 @@ test("docs tables align left, story blocks keep a 2rem rhythm and share one left
   assert.match(css, /--fd-layout-width: calc\(100vw - 6rem\)/);
 });
 
-test("docs export publishes and prefixes root-relative component icons", () => {
-  const prepare = read("../scripts/fumadocs/prepare-docs-assets.mjs");
+test("docs export does not duplicate root assets into the docs workspace", () => {
   const finalize = read("../scripts/fumadocs/finalize-docs-assets.mjs");
+  const dev = read("../scripts/fumadocs/dev-docs.mjs");
   const pkg = JSON.parse(read("../package.json"));
   const build = read("../scripts/fumadocs/build-docs.mjs");
-  assert.match(prepare, /assets\/icons\/detailed\/dog_friendly\.svg/);
-  assert.match(prepare, /assets\/icons\/badges\/features\/dog_friendly\.svg/);
+  assert.doesNotMatch(pkg.scripts["docs:prepare"], /prepare-docs-assets/);
+  assert.doesNotMatch(dev, /prepareDocsAssets|assetsRoot/);
   assert.match(finalize, /basePath/);
-  assert.match(finalize, /\/assets\//);
-  assert.match(pkg.scripts["docs:prepare"], /prepare-docs-assets\.mjs/);
+  assert.match(pkg.scripts["docs:prepare"], /build-search-index\.mjs/);
   assert.equal(pkg.scripts["docs:build"], "node scripts/fumadocs/build-docs.mjs");
   assert.match(build, /\["run", "docs:prepare"\]/);
   assert.match(build, /finalize-docs-assets\.mjs/);

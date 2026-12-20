@@ -1,0 +1,1345 @@
+{
+  "summary": {
+    "routesTraversed": 49,
+    "visibleRoutes": 49,
+    "verifiedRoutes": 47,
+    "failedOrIncompleteRoutes": 2,
+    "nestedEditorsInspected": 17,
+    "totalBrowserFindings": 4,
+    "violations": 0,
+    "manualReviews": 4,
+    "pageErrors": 0,
+    "loginGatePassed": true,
+    "loginGateError": null,
+    "workspaceEnteredFromHome": true,
+    "homeGateInfo": {
+      "recovered": true,
+      "clickedHomeNav": "Locations",
+      "inWorkspace": true
+    },
+    "engineOptionsSetup": {
+      "visitedEngineOptions": false,
+      "toggledControls": [],
+      "saved": false,
+      "configurableCardsEnabledNow": false,
+      "error": "Locator.click: Timeout 3000ms exceeded.\nCall log:\n  - waiting for locator(\".main [data-engine-tab=\\\"global\\\"]\")\n    - locator resolved to <button type=\"button\" aria-pressed=\"true\" data-engine-tab=\"global\" data-border-intent=\"component\">Global settings</button>\n  - attempting click action\n    2 \u00d7 waiting for element to be visible, enabled and stable\n      - element is visible, enabled and stable\n      - scrolling into view if needed\n      - done scrolling\n      - <dialog open=\"\" id=\"actionFeedback\" data-border-intent=\"component\" aria-labelledby=\"actionFeedbackTitle\" aria-describedby=\"actionFeedbackDetail\">\u2026</dialog> intercepts pointer events\n    - retrying click action\n    - waiting 20ms\n    2 \u00d7 waiting for element to be visible, enabled and stable\n      - element is visible, enabled and stable\n      - scrolling into view if needed\n      - done scrolling\n      - <dialog open=\"\" id=\"actionFeedback\" data-border-intent=\"component\" aria-labelledby=\"actionFeedbackTitle\" aria-describedby=\"actionFeedbackDetail\">\u2026</dialog> intercepts pointer events\n    - retrying click action\n      - waiting 100ms\n    4 \u00d7 waiting for element to be visible, enabled and stable\n      - element is visible, enabled and stable\n      - scrolling into view if needed\n      - done scrolling\n      - <dialog open=\"\" id=\"actionFeedback\" data-border-intent=\"component\" aria-labelledby=\"actionFeedbackTitle\" aria-describedby=\"actionFeedbackDetail\">\u2026</dialog> intercepts pointer events\n    - retrying click action\n      - waiting 500ms\n    2 \u00d7 waiting for element to be visible, enabled and stable\n      - element is not visible\n    - retrying click action\n      - waiting 500ms\n"
+    },
+    "inconclusive": true,
+    "coverageTotals": {
+      "containers": 156,
+      "fields": 148,
+      "controls": 1241,
+      "breadcrumbs": 52,
+      "actionBars": 14
+    }
+  },
+  "viewport": {
+    "width": 1440,
+    "height": 1000
+  },
+  "navDiagnostics": [
+    {
+      "route": "Locations",
+      "navChanged": true,
+      "beforeSig": "main#.main::nav=[Locations]::Locations",
+      "afterSig": "main#.main::nav=[Locations]::Locations",
+      "clickMeta": {
+        "found": true,
+        "wasAlreadyCurrent": true,
+        "isNowCurrent": true,
+        "disabled": false,
+        "tag": "button",
+        "className": "button link nav-btn current"
+      }
+    },
+    {
+      "route": "Buildings",
+      "navChanged": true,
+      "beforeSig": "main#.main::nav=[Locations]::Catskills|Property details|Contact & address|Booking engine|Property status",
+      "afterSig": "main#.main::nav=[Buildings]::Buildings",
+      "clickMeta": {
+        "found": true,
+        "wasAlreadyCurrent": false,
+        "isNowCurrent": true,
+        "disabled": false,
+        "tag": "button",
+        "className": "button link nav-btn current"
+      }
+    },
+    {
+      "route": "Highlights",
+      "navChanged": true,
+      "beforeSig": "main#.main::nav=[Buildings]::Buildings|Building library|Sample building|Basic information|Description",
+      "afterSig": "main#.main::nav=[Highlights]::Highlights",
+      "clickMeta": {
+        "found": true,
+        "wasAlreadyCurrent": false,
+        "isNowCurrent": true,
+        "disabled": false,
+        "tag": "button",
+        "className": "button link nav-btn current"
+      }
+    },
+    {
+      "route": "Rooms",
+      "navChanged": true,
+      "beforeSig": "main#.main::nav=[Highlights]::Highlights|Feature library|40-Foot Suspended Forest Treenet",
+      "afterSig": "main#.main::nav=[Rooms]::Rooms",
+      "clickMeta": {
+        "found": true,
+        "wasAlreadyCurrent": false,
+        "isNowCurrent": true,
+        "disabled": false,
+        "tag": "button",
+        "className": "button link nav-btn current"
+      }
+    },
+    {
+      "route": "Rate Cards",
+      "navChanged": false,
+      "beforeSig": "main#.main::nav=[Design + Layout]::Design + Layout",
+      "afterSig": "main#.main::nav=[Design + Layout]::Design + Layout",
+      "clickMeta": {
+        "found": true,
+        "hidden": true
+      }
+    },
+    {
+      "route": "Themes",
+      "navChanged": false,
+      "beforeSig": "main#.main::nav=[Design + Layout]::Design + Layout",
+      "afterSig": "main#.main::nav=[Design + Layout]::Design + Layout",
+      "clickMeta": {
+        "found": true,
+        "hidden": true
+      }
+    }
+  ],
+  "routes": [
+    {
+      "route": "Locations",
+      "level": "section",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Locations"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 2,
+        "inspectedFields": 0,
+        "inspectedControls": 10,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 13
+      },
+      "navChanged": true
+    },
+    {
+      "route": "Locations -> Image placeholder Catskills Draft",
+      "level": "record-editor",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Catskills",
+        "Property details",
+        "Contact & address",
+        "Booking engine",
+        "Property status",
+        "Location content"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 7,
+        "inspectedFields": 9,
+        "inspectedControls": 34,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 1,
+        "totalInspectedTargets": 43
+      }
+    },
+    {
+      "route": "Buildings",
+      "level": "section",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Buildings"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 2,
+        "inspectedFields": 0,
+        "inspectedControls": 10,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 13
+      },
+      "navChanged": true
+    },
+    {
+      "route": "Buildings -> Image placeholder Sample building Proper",
+      "level": "record-editor",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Buildings",
+        "Building library",
+        "Sample building",
+        "Basic information",
+        "Description",
+        "Rooms & policies",
+        "Media",
+        "Publication"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 8,
+        "inspectedFields": 17,
+        "inspectedControls": 71,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 1,
+        "totalInspectedTargets": 81
+      }
+    },
+    {
+      "route": "Highlights",
+      "level": "section",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Highlights"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 2,
+        "inspectedFields": 0,
+        "inspectedControls": 18,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 21
+      },
+      "navChanged": true
+    },
+    {
+      "route": "Highlights -> Icon 40-Foot Suspended Forest Treenet Ac",
+      "level": "record-editor",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Highlights",
+        "Feature library",
+        "40-Foot Suspended Forest Treenet"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 1,
+        "inspectedFields": 0,
+        "inspectedControls": 37,
+        "inspectedBreadcrumbs": 2,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 40
+      }
+    },
+    {
+      "route": "Rooms",
+      "level": "section",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Rooms"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 2,
+        "inspectedFields": 0,
+        "inspectedControls": 31,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 34
+      },
+      "navChanged": true
+    },
+    {
+      "route": "Rooms -> Image placeholder Alpine Bathing Suite R",
+      "level": "record-editor",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Alpine Bathing Suite",
+        "Names & descriptions",
+        "Room specifications",
+        "Property & associations",
+        "Hero Room photo",
+        "Record information"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 9,
+        "inspectedFields": 24,
+        "inspectedControls": 92,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 1,
+        "totalInspectedTargets": 103
+      }
+    },
+    {
+      "route": "Hotspots",
+      "level": "section",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Visual Features"
+      ],
+      "headingMatched": false,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 2,
+        "inspectedFields": 0,
+        "inspectedControls": 12,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 15
+      },
+      "navChanged": true
+    },
+    {
+      "route": "Hotspots -> Image placeholder Chalet exterior The Ch",
+      "level": "record-editor",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "The Chalet",
+        "Edit photo",
+        "Hotspots (2)"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 2,
+        "inspectedFields": 0,
+        "inspectedControls": 18,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 1,
+        "totalInspectedTargets": 22
+      }
+    },
+    {
+      "route": "Amenities",
+      "level": "section",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "The Benefits"
+      ],
+      "headingMatched": false,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 2,
+        "inspectedFields": 0,
+        "inspectedControls": 79,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 82
+      },
+      "navChanged": true
+    },
+    {
+      "route": "Amenities -> Icon Alpine Bathing Suite Den Active",
+      "level": "record-editor",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "The Benefits",
+        "Amenity library",
+        "Alpine Bathing Suite Den"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 1,
+        "inspectedFields": 0,
+        "inspectedControls": 101,
+        "inspectedBreadcrumbs": 2,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 104
+      }
+    },
+    {
+      "route": "Rates",
+      "level": "section",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Rates + Offers"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 2,
+        "inspectedFields": 0,
+        "inspectedControls": 10,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 13
+      },
+      "navChanged": true
+    },
+    {
+      "route": "Rates -> Image placeholder Sample flexible rate P",
+      "level": "record-editor",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Rates + Offers",
+        "Rate library",
+        "Sample flexible rate",
+        "Basic information",
+        "Descriptions",
+        "Pricing & ordering",
+        "Cancellation policies",
+        "Visibility"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 10,
+        "inspectedFields": 13,
+        "inspectedControls": 48,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 1,
+        "totalInspectedTargets": 60
+      }
+    },
+    {
+      "route": "Targeting",
+      "level": "section",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Targeting"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 2,
+        "inspectedFields": 0,
+        "inspectedControls": 9,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 12
+      },
+      "navChanged": true
+    },
+    {
+      "route": "Targeting -> Edit",
+      "level": "record-editor",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Targeting",
+        "Rate library",
+        "Sample flexible rate",
+        "Audience eligibility",
+        "Domestic geo-fencing",
+        "International geo-fencing",
+        "Selected rate",
+        "Publication"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 7,
+        "inspectedFields": 1,
+        "inspectedControls": 20,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 1,
+        "totalInspectedTargets": 29
+      }
+    },
+    {
+      "route": "Policies",
+      "level": "section",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Policies"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 2,
+        "inspectedFields": 0,
+        "inspectedControls": 17,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 20
+      },
+      "navChanged": true
+    },
+    {
+      "route": "Policies -> Edit",
+      "level": "record-editor",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Policies",
+        "Policy library",
+        "Catskills Escape cancellation"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 2,
+        "inspectedFields": 0,
+        "inspectedControls": 118,
+        "inspectedBreadcrumbs": 2,
+        "inspectedActionBars": 1,
+        "totalInspectedTargets": 123
+      }
+    },
+    {
+      "route": "Upgrades",
+      "level": "section",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Upgrades"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 1,
+        "inspectedFields": 0,
+        "inspectedControls": 5,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 7
+      },
+      "navChanged": true
+    },
+    {
+      "route": "Add-ons",
+      "level": "section",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Extras"
+      ],
+      "headingMatched": false,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 2,
+        "inspectedFields": 0,
+        "inspectedControls": 10,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 13
+      },
+      "navChanged": true
+    },
+    {
+      "route": "Add-ons -> Image placeholder Welcome treat Quantity",
+      "level": "record-editor",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Extras",
+        "Sample welcome treat",
+        "Basic information",
+        "Description",
+        "Quantity settings",
+        "Media",
+        "Integration",
+        "Settings"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 9,
+        "inspectedFields": 13,
+        "inspectedControls": 46,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 1,
+        "totalInspectedTargets": 57
+      }
+    },
+    {
+      "route": "Booking Recovery",
+      "level": "section",
+      "placeholder": true,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Booking Recovery"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 1,
+        "inspectedFields": 0,
+        "inspectedControls": 0,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 2
+      },
+      "navChanged": true
+    },
+    {
+      "route": "Outlets",
+      "level": "section",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Outlets"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 2,
+        "inspectedFields": 0,
+        "inspectedControls": 10,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 13
+      },
+      "navChanged": true
+    },
+    {
+      "route": "Outlets -> Image placeholder Ralph\u2019s Bar & Bowling ",
+      "level": "record-editor",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Ralph\u2019s Bar & Bowling",
+        "Outlet details",
+        "Property",
+        "Outlet image",
+        "Publishing"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 6,
+        "inspectedFields": 10,
+        "inspectedControls": 28,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 1,
+        "totalInspectedTargets": 36
+      }
+    },
+    {
+      "route": "Menu Builder",
+      "level": "section",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Menu Builder"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 1,
+        "inspectedFields": 0,
+        "inspectedControls": 8,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 10
+      },
+      "navChanged": true
+    },
+    {
+      "route": "Wordsmith",
+      "level": "section",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Wordsmith"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 2,
+        "inspectedFields": 0,
+        "inspectedControls": 4,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 7
+      },
+      "navChanged": true
+    },
+    {
+      "route": "Wordsmith -> Policy Language 10 definitions",
+      "level": "record-editor",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Wordsmith",
+        "Policy Language",
+        "Refundable Language",
+        "Refundable Language Subtitle",
+        "Partially Refundable Language",
+        "Partially Refundable Language Subtitle",
+        "Non-Refundable Language",
+        "Non-Refundable Language Subtitle"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 11,
+        "inspectedFields": 10,
+        "inspectedControls": 63,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 75
+      }
+    },
+    {
+      "route": "Design + Layout",
+      "level": "section",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Design + Layout"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 1,
+        "inspectedFields": 0,
+        "inspectedControls": 0,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 2
+      },
+      "navChanged": true
+    },
+    {
+      "route": "Rate Cards",
+      "level": "section",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Design + Layout"
+      ],
+      "headingMatched": false,
+      "traversalStatus": "traversal-failed",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 1,
+        "inspectedFields": 0,
+        "inspectedControls": 0,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 2
+      },
+      "navChanged": false,
+      "error": "Stuck on Home Hub or route did not activate (main#.main::nav=[Design + Layout]::Design + Layout)"
+    },
+    {
+      "route": "Themes",
+      "level": "section",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Design + Layout"
+      ],
+      "headingMatched": false,
+      "traversalStatus": "traversal-failed",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 1,
+        "inspectedFields": 0,
+        "inspectedControls": 0,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 2
+      },
+      "navChanged": false,
+      "error": "Stuck on Home Hub or route did not activate (main#.main::nav=[Design + Layout]::Design + Layout)"
+    },
+    {
+      "route": "Messaging",
+      "level": "section",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Messaging"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 1,
+        "inspectedFields": 0,
+        "inspectedControls": 7,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 9
+      },
+      "navChanged": true
+    },
+    {
+      "route": "Media",
+      "level": "section",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Media Library"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 1,
+        "inspectedFields": 0,
+        "inspectedControls": 10,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 12
+      },
+      "navChanged": true
+    },
+    {
+      "route": "Icon Library",
+      "level": "section",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Icon Library"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 2,
+        "inspectedFields": 3,
+        "inspectedControls": 9,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 12
+      },
+      "navChanged": true
+    },
+    {
+      "route": "Icon Library -> pendleton thunderbird mountain blanket r",
+      "level": "record-editor",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Icon Library",
+        "pendleton thunderbird mountain blanket",
+        "Icon details",
+        "SVG",
+        "Publication & Availability"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 7,
+        "inspectedFields": 7,
+        "inspectedControls": 41,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 1,
+        "totalInspectedTargets": 50
+      }
+    },
+    {
+      "route": "Social Feed",
+      "level": "section",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Social Feed"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 1,
+        "inspectedFields": 3,
+        "inspectedControls": 8,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 10
+      },
+      "navChanged": true
+    },
+    {
+      "route": "Events",
+      "level": "section",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Events"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 2,
+        "inspectedFields": 0,
+        "inspectedControls": 10,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 13
+      },
+      "navChanged": true
+    },
+    {
+      "route": "Events -> Image placeholder Sample evening event 2",
+      "level": "record-editor",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Events",
+        "Sample evening event",
+        "Basic information",
+        "Date & time",
+        "Recurrence",
+        "Location",
+        "Images",
+        "Additional details"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 11,
+        "inspectedFields": 24,
+        "inspectedControls": 85,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 1,
+        "totalInspectedTargets": 98
+      }
+    },
+    {
+      "route": "Local Insights",
+      "level": "section",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Local Insights"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 1,
+        "inspectedFields": 0,
+        "inspectedControls": 7,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 9
+      },
+      "navChanged": true
+    },
+    {
+      "route": "Performance Insights",
+      "level": "section",
+      "placeholder": true,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Performance Insights"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 1,
+        "inspectedFields": 0,
+        "inspectedControls": 0,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 2
+      },
+      "navChanged": true
+    },
+    {
+      "route": "Guest Behavior",
+      "level": "section",
+      "placeholder": true,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Guest Behavior"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 1,
+        "inspectedFields": 0,
+        "inspectedControls": 0,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 2
+      },
+      "navChanged": true
+    },
+    {
+      "route": "Users & Access",
+      "level": "section",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Users & Access"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 2,
+        "inspectedFields": 0,
+        "inspectedControls": 8,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 11
+      },
+      "navChanged": true
+    },
+    {
+      "route": "Users & Access -> GS Gary Stringham gary@revrebel.io admin",
+      "level": "record-editor",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Users & Access",
+        "Edit user"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 6,
+        "inspectedFields": 10,
+        "inspectedControls": 64,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 1,
+        "totalInspectedTargets": 72
+      }
+    },
+    {
+      "route": "Engine Options",
+      "level": "section",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Engine Options",
+        "Icons",
+        "Rates",
+        "Booking Engine"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 4,
+        "inspectedFields": 0,
+        "inspectedControls": 18,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 1,
+        "totalInspectedTargets": 24
+      },
+      "navChanged": true
+    },
+    {
+      "route": "Data Sync",
+      "level": "section",
+      "placeholder": true,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Data Sync"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 1,
+        "inspectedFields": 0,
+        "inspectedControls": 0,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 2
+      },
+      "navChanged": true
+    },
+    {
+      "route": "Tenants",
+      "level": "section",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Tenants"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 2,
+        "inspectedFields": 0,
+        "inspectedControls": 5,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 8
+      },
+      "navChanged": true
+    },
+    {
+      "route": "Tenants -> Edit",
+      "level": "record-editor",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Tenants",
+        "Edit Tenants"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 4,
+        "inspectedFields": 4,
+        "inspectedControls": 14,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 1,
+        "totalInspectedTargets": 20
+      }
+    },
+    {
+      "route": "System Users & Access",
+      "level": "section",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "System Users & Access"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 1,
+        "inspectedFields": 0,
+        "inspectedControls": 10,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 12
+      },
+      "navChanged": true
+    },
+    {
+      "route": "Audit Logs",
+      "level": "section",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Audit Logs"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 2,
+        "inspectedFields": 0,
+        "inspectedControls": 17,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 20
+      },
+      "navChanged": true
+    },
+    {
+      "route": "Audit Logs -> View",
+      "level": "record-editor",
+      "placeholder": false,
+      "visible": true,
+      "containerSelector": ".main",
+      "headings": [
+        "Audit Logs",
+        "Record details"
+      ],
+      "headingMatched": true,
+      "traversalStatus": "verified",
+      "coverage": {
+        "containerSelector": ".main",
+        "isHomeScreen": false,
+        "inspectedContainers": 3,
+        "inspectedFields": 0,
+        "inspectedControls": 19,
+        "inspectedBreadcrumbs": 1,
+        "inspectedActionBars": 0,
+        "totalInspectedTargets": 23
+      }
+    }
+  ],
+  "findings": [
+    {
+      "rule": "DS-013",
+      "status": "review",
+      "file": "urban-cowboy-admin-blueprint-v17-ds001.html",
+      "route": "Booking Recovery",
+      "context": "Route: Booking Recovery",
+      "actual": "Layout not yet developed.",
+      "expected": "Developed route layout or intentional placeholder acknowledgment"
+    },
+    {
+      "rule": "DS-013",
+      "status": "review",
+      "file": "urban-cowboy-admin-blueprint-v17-ds001.html",
+      "route": "Performance Insights",
+      "context": "Route: Performance Insights",
+      "actual": "Layout not yet developed.",
+      "expected": "Developed route layout or intentional placeholder acknowledgment"
+    },
+    {
+      "rule": "DS-013",
+      "status": "review",
+      "file": "urban-cowboy-admin-blueprint-v17-ds001.html",
+      "route": "Guest Behavior",
+      "context": "Route: Guest Behavior",
+      "actual": "Layout not yet developed.",
+      "expected": "Developed route layout or intentional placeholder acknowledgment"
+    },
+    {
+      "rule": "DS-013",
+      "status": "review",
+      "file": "urban-cowboy-admin-blueprint-v17-ds001.html",
+      "route": "Data Sync",
+      "context": "Route: Data Sync",
+      "actual": "Layout not yet developed.",
+      "expected": "Developed route layout or intentional placeholder acknowledgment"
+    }
+  ],
+  "pageErrors": []
+}
