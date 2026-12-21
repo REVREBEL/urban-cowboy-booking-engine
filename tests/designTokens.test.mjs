@@ -33,7 +33,7 @@ test("token generation is deterministic and leaves the tracked file unchanged", 
   }
 });
 
-test("generated values resolve from the CSS sources and no font asset is missing", () => {
+test("generated values resolve from the CSS sources", () => {
   const data = JSON.parse(read("docs-app/lib/design-tokens.generated.json"));
   const css = [
     "theme.css", "colors.css", "typography.css", "utilities.css", "index.css",

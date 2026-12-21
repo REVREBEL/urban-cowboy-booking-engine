@@ -205,7 +205,13 @@ test("COW-143 admin browser: direct routes, responsive shell, focus trap and sco
       const tenantId = "urban-cowboy";
       const loc = new URL(request.url()).searchParams.get("location");
       const rows = (pairs: string[][]) => pairs.map(([id,name])=>({id,name,tenant_id:tenantId,active:1}));
-      return route.fulfill({json:{tenantId,domains:{locations:rows([["catskills","Urban Cowboy Catskills"],["nashville","Urban Cowboy Nashville"]].filter(r=>!loc || r[0]===loc)),buildings:loc==="catskills"?rows([["building-a","The Lodge"],["building-b","The Cabin"]]):[],room_types:[],...(loc?{}:{amenity_feature_categories:rows([["rooms","Rooms"],["property","Property"],["outlet","Outlet"],["location","Location"],["other","Other"]]),amenity_feature_types:rows([["feature","Feature"],["amenity","Amenity"]])})}}});
+      return route.fulfill({json:{tenantId,domains:{locations:rows([["catskills","Urban Cowboy Catskills"],["nashville","Urban Cowboy Nashville"]].filter(r=>!loc || r[0]===loc)),buildings:!loc||loc==="catskills"?rows([["building-a","The Lodge"],["building-b","The Cabin"]]).map(row=>({...row,location_id:"catskills"})):[],room_types:[],...(loc?{}:{amenity_feature_categories:rows([["rooms","Rooms"],["property","Property"],["outlet","Outlet"],["location","Location"],["other","Other"]]),amenity_feature_types:rows([["feature","Feature"],["amenity","Amenity"]])})}}});
+    }
+    if (path === "/api/admin/site-settings") {
+      const settings = { productionLayout: "card", demoLayout: "card", enableDemoEngine: false,
+        enableEventDatesQuickSelection: false, enableFeatureSection: false, multiRoomLayout: "list" };
+      return route.fulfill({ json: { itemId: "fixture-settings", source: "fixture", published: settings,
+        working: settings, workingRevisionId: "fixture-settings-revision", revisions: [] } });
     }
     if (path === "/api/admin/property-editor/locations/catskills") {
       return route.fulfill({
@@ -356,8 +362,11 @@ test("COW-143 admin browser: direct routes, responsive shell, focus trap and sco
   try {
     await navigate("/locations", "Locations");
     await page.getByRole("button", { name: /property scope/i }).waitFor();
+    await page.getByRole("button", { name: "Open location Urban Cowboy Catskills" }).click();
+    await page.getByRole("heading", { name: "Urban Cowboy Catskills", exact: true }).waitFor();
+    await page.getByRole("tab", { name: "Booking Settings" }).click();
     await page.getByText("Location feature stories", { exact: true }).waitFor();
-    await page.getByText("Location feature icons", { exact: true }).waitFor();
+    await page.getByRole("tab", { name: "Overview" }).click();
     await page.getByRole("complementary", { name: "Property media" }).waitFor();
     assert.equal(await page.locator("[data-slot=record-layout]").count(), 1);
     assert.equal(await page.getByRole("button", { name: /property scope/i }).isDisabled(), false);
@@ -387,9 +396,11 @@ test("COW-143 admin browser: direct routes, responsive shell, focus trap and sco
     await page.getByRole("heading", { name: "Highlights", exact: true }).waitFor();
 
     await navigate("/buildings", "Buildings");
-    await page.getByText("Building editor", { exact: true }).waitFor();
-    assert.equal(await page.locator("select").nth(1).inputValue(), "building-a");
-    await page.getByText("Building details", { exact: true }).waitFor();
+    await page.getByRole("button", { name: "Open building The Lodge" }).click();
+    await page.getByRole("heading", { name: "The Lodge", exact: true }).waitFor();
+    const buildingName = page.getByLabel("Building name", { exact: true });
+    await buildingName.waitFor();
+    assert.equal(await buildingName.inputValue(), "The Lodge");
     await page.getByRole("heading", { name: "Building gallery", exact: true }).waitFor();
 
     await navigate("/highlights", "Highlights");

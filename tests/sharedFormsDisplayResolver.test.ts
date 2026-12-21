@@ -448,6 +448,8 @@ test("interactive component verification: CardSelect roving tabindex, HexColorFi
   globalThis.NodeFilter = dom.window.NodeFilter as any;
   globalThis.Element = dom.window.Element as any;
   globalThis.HTMLElement = dom.window.HTMLElement as any;
+  const originalEventTarget = globalThis.EventTarget;
+  globalThis.EventTarget = dom.window.EventTarget as any;
   globalThis.Event = dom.window.Event as any;
   globalThis.CustomEvent = dom.window.CustomEvent as any;
   globalThis.MouseEvent = dom.window.MouseEvent as any;
@@ -763,6 +765,7 @@ test("interactive component verification: CardSelect roving tabindex, HexColorFi
 
     unmountAdminPanel();
   } finally {
+    globalThis.EventTarget = originalEventTarget;
     rmSync(tmpDir, { recursive: true, force: true });
   }
 });
