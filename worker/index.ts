@@ -130,6 +130,19 @@ import {
   uploadFont,
   getFontFile,
 } from "./themes-admin.ts";
+
+// COW-188 — Custom Theme API (NEW prefix /api/themes/..., distinct from /api/admin/themes/...)
+import {
+  listCustomThemes,
+  createCustomTheme,
+  getCustomTheme,
+  patchCustomTheme,
+  putCustomThemeDraft,
+  deleteCustomThemeDraft,
+  publishCustomTheme,
+  listCustomThemeRevisions,
+  rollbackCustomTheme,
+} from "./theme-api.ts";
 import {
   listAdminRates,
   getAdminRate,
@@ -223,7 +236,7 @@ const ROUTES: Record<string, Partial<Record<string, Handler>>> = {
   content: { GET: h(contentList) },
 };
 
-const json = (data: unknown, status: number) =>
+const json = (data: unknown, status: number = 200) =>
   new Response(JSON.stringify(data), {
     status,
     headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
@@ -525,6 +538,58 @@ async function handleRequest(request: Request, env: Env, ctx: ExecutionContext):
       if (request.method === "GET") return listThemes(adminCtx);
       if (request.method === "POST") return createTheme(adminCtx);
       return json({ error: "not_found" }, 404);
+    }
+    // COW-188 — Custom Theme API (NEW prefix /api/themes/..., distinct from /api/admin/themes/...)
+    // Distinguish with regex: ^/api/themes(?:/|$)
+    // Routes registered from most specific to least specific.
+    const themeIdDraft = url.pathname.match(/^\/api\/themes\/([^/]+)\/draft\/?$/);
+    if (themeIdDraft) {
+      let id: string;
+      try { id = decodeURIComponent(themeIdDraft[1]); }
+      catch { return json({ error: "invalid_theme_id" }, 400); }
+      if (request.method === "PUT") return putCustomThemeDraft(adminCtx, undefined, id);
+      if (request.method === "DELETE") return deleteCustomThemeDraft(adminCtx, undefined, id);
+      return json({ error: "method_not_allowed" }, 405);
+    }
+    const themeIdPublish = url.pathname.match(/^\/api\/themes\/([^/]+)\/publish\/?$/);
+    if (themeIdPublish && request.method === "POST") {
+      let id: string;
+      try { id = decodeURIComponent(themeIdPublish[1]); }
+      catch { return json({ error: "invalid_theme_id" }, 400); }
+      return publishCustomTheme(adminCtx, undefined, id);
+    }
+    const themeIdRevisions = url.pathname.match(/^\/api\/themes\/([^/]+)\/revisions\/?$/);
+    if (themeIdRevisions && request.method === "GET") {
+      let id: string;
+      try { id = decodeURIComponent(themeIdRevisions[1]); }
+      catch { return json({ error: "invalid_theme_id" }, 400); }
+      return listCustomThemeRevisions(adminCtx, undefined, id);
+    }
+    const themeIdRollback = url.pathname.match(/^\/api\/themes\/([^/]+)\/rollback\/?$/);
+    if (themeIdRollback && request.method === "POST") {
+      let id: string;
+      try { id = decodeURIComponent(themeIdRollback[1]); }
+      catch { return json({ error: "invalid_theme_id" }, 400); }
+      return rollbackCustomTheme(adminCtx, undefined, id);
+    }
+    const themeIdItem = url.pathname.match(/^\/api\/themes\/([^/]+)\/?$/);
+    if (themeIdItem) {
+      let id: string;
+      try { id = decodeURIComponent(themeIdItem[1]); }
+      catch { return json({ error: "invalid_theme_id" }, 400); }
+      // GET — read theme detail
+      if (request.method === "GET") return getCustomTheme(adminCtx, undefined, id);
+      // PATCH — sys admin only, update name
+      if (request.method === "PATCH") return patchCustomTheme(adminCtx, undefined, id);
+      return json({ error: "method_not_allowed" }, 405);
+    }
+    const themeCollection = url.pathname.match(/^\/api\/themes\/?$/);
+    if (themeCollection) {
+      // GET — list themes (sys admin/support: all; tenant admin: only effective published)
+      if (request.method === "GET") return listCustomThemes(adminCtx);
+      // POST — sys admin only, create custom theme
+      if (request.method === "POST") return createCustomTheme(adminCtx);
+      return json({ error: "method_not_allowed" }, 405);
     }
     // COW-155 Rates and Rate Cards admin API
     if (url.pathname.match(/^\/api\/admin\/rate-cards\/lookups\/?$/)) {
