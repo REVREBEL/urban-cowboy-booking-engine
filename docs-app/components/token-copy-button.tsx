@@ -50,7 +50,7 @@ export function TokenCopyButton({ value, label }: { value: string; label: string
       onClick={copy}
       aria-label={`Copy ${label}: ${value}`}
       title={`Copy ${value}`}
-      className="inline-flex shrink-0 cursor-pointer items-center rounded-field border border-paper-700 bg-paper px-2 py-1 font-label text-[11px] uppercase tracking-wider text-lake-forest hover:bg-alpine-linen-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-copper"
+      className="relative inline-flex shrink-0 cursor-pointer items-center rounded-field border border-paper-700 bg-paper px-2 py-1 font-label text-[11px] uppercase tracking-wider text-lake-forest hover:bg-alpine-linen-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-copper"
     >
       <span aria-hidden="true">{state === "copied" ? "✓" : state === "error" ? "!" : "Copy"}</span>
       <span aria-live="polite" className="sr-only">

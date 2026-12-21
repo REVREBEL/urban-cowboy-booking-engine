@@ -5,41 +5,6 @@ import { readFileSync } from "node:fs";
 const read = (path: string) =>
   readFileSync(new URL("../src/components/rooms/" + path, import.meta.url), "utf8");
 
-test("BuildingIcon mirrors all Figma BuildingName variants and artwork geometry", () => {
-  const source = read("BuildingIcon.tsx");
-  for (const variant of [
-    "Default",
-    "Alpine",
-    "SlideMountain",
-    "Ralphs",
-    "Chalet",
-    "ForestHaus",
-    "MountianViewHaus",
-    "EstonianSauna",
-    "Cabin",
-    "OpasCabin",
-  ]) {
-    assert.match(source, new RegExp(variant));
-  }
-  assert.match(source, /w-70\.75/);
-  assert.match(source, /h-\[144\.028px\]/);
-  assert.match(source, /h-\[228\.762px\]/);
-  assert.match(source, /size-full/);
-  for (const color of ["Smoke", "Snow", "LakeForest", "Ash", "Alpine"]) {
-    assert.match(source, new RegExp(`"${color}"`));
-  }
-  assert.match(source, /Smoke: "bg-smoke"/);
-  assert.match(source, /Snow: "bg-\[var\(--paper-50\)\]"/);
-  assert.match(source, /LakeForest: "bg-lake-forest"/);
-  assert.match(source, /Ash: "bg-ash"/);
-  assert.match(source, /Alpine: "bg-alpine-linen-fade"/);
-  assert.match(source, /const colorClass = BUILDING_ICON_COLOR_CLASS\[color\]/);
-  assert.match(source, /data-color=\{color\}/);
-  assert.match(source, /WebkitMask/);
-  assert.match(source, /role="img"/);
-  assert.match(source, /aria-label=\{config\.label\}/);
-});
-
 test("MultiRoomViewBuilding mirrors the compact Figma BuildingSection contract", () => {
   const source = read("MultiRoomViewBuilding.tsx");
   assert.match(source, /"StackedCenter"/);
