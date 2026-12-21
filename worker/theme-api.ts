@@ -389,7 +389,7 @@ export async function patchCustomTheme(
   try {
     await db.batch([
       db.prepare(`UPDATE custom_themes SET name = ?1, updated_at = datetime('now') WHERE id = ?2`).bind(name, id),
-      db.prepare(`INSERT INTO audit_logs (id, tenant_id, actor, action, target_type, target_id, metadata_json) VALUES (?1, ?2, ?3, 'theme_updated', 'custom_theme', ?4, ?5)`)
+      db.prepare(`INSERT INTO audit_logs (id, tenant_id, actor, action, target_type, target_id, metadata_json) SELECT ?1, ?2, ?3, 'theme_updated', 'custom_theme', ?4, ?5 WHERE changes() = 1`)
         .bind(crypto.randomUUID(), existing.tenant_id, principal.email || principal.sub || "system", id, JSON.stringify({ updatedAt: new Date().toISOString() })),
     ]);
   } catch (err: unknown) {
@@ -482,8 +482,11 @@ export async function putCustomThemeDraft(
     const results = await db.batch([
       db.prepare(`
         INSERT INTO custom_theme_revisions (theme_id, version, light_tokens_json, dark_tokens_json, dimensions_json, actor, note)
-        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
-      `).bind(id, newVersion, lightJson, darkJson, dimensionsJson, principal.email || principal.sub || "system", note ?? ""),
+        SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7
+        WHERE EXISTS (SELECT 1 FROM custom_themes
+          WHERE id = ?8 AND published_version IS ?9 AND draft_version IS ?10)
+      `).bind(id, newVersion, lightJson, darkJson, dimensionsJson, principal.email || principal.sub || "system", note ?? "",
+        id, observedPublished, observedDraft),
       db.prepare(`
         UPDATE custom_themes SET draft_version = ?1, updated_at = datetime('now')
         WHERE id = ?2 AND published_version IS ?3 AND draft_version IS ?4
@@ -616,13 +619,16 @@ export async function publishCustomTheme(
   if (!themeRow) return errorResponse("id", "Theme not found", 404);
 
   // Observe current state
-  const observedPublishedVersion = themeRow.published_version as number;
+  const observedPublishedVersion = themeRow.published_version as number | null;
   const observedDraftVersion = themeRow.draft_version as number | null;
+  if (observedDraftVersion === null || observedDraftVersion <= 0) {
+    return errorResponse("draft", "No draft to publish", 409);
+  }
 
   try {
-    // Guarded batch: set published_version=draft_version, published_at=now, draft_version=NULL
-    // Guard: published_version and draft_version must still match observed values
-    await db.batch([
+    // Guarded batch: set published_version=draft_version, published_at=now, draft_version=NULL.
+    // The audit row is gated on the guarded UPDATE's change count.
+    const results = await db.batch([
       db.prepare(`
         UPDATE custom_themes SET
           published_version = ?1,
@@ -631,17 +637,19 @@ export async function publishCustomTheme(
           updated_at = datetime('now')
         WHERE id = ?2 AND published_version IS ?3 AND draft_version IS ?4
       `).bind(observedDraftVersion, id, observedPublishedVersion, observedDraftVersion),
-      // Insert audit log row
       db.prepare(`
         INSERT INTO audit_logs (id, tenant_id, actor, action, target_type, target_id, metadata_json)
-        VALUES (?1, ?2, ?3, ?4, 'custom_theme', ?5, ?6)
-      `).bind(crypto.randomUUID(), id, principal.email || principal.sub || "system", "theme_published",
-        id, JSON.stringify({
+        SELECT ?1, ?2, ?3, 'theme_published', 'custom_theme', ?4, ?5 WHERE changes() = 1
+      `).bind(crypto.randomUUID(), themeRow.tenant_id, principal.email || principal.sub || "system", id,
+        JSON.stringify({
           publishedVersion: observedDraftVersion,
           previousPublishedVersion: observedPublishedVersion,
           draftVersionBefore: observedDraftVersion,
         })),
     ]);
+    if (((results[0] as { meta?: { changes?: number } })?.meta?.changes ?? 0) !== 1) {
+      return errorResponse("publish", "Concurrent modification detected", 409);
+    }
   } catch (err: unknown) {
     if (err instanceof Error && err.message.includes("UNIQUE constraint failed")) {
       return errorResponse("publish", "Concurrent modification detected", 409);
@@ -693,21 +701,30 @@ export async function listCustomThemeRevisions(
   const themeRow = await db.prepare("SELECT id, theme_key, name FROM custom_themes WHERE id = ?1").bind(id).first();
   if (!themeRow) return errorResponse("id", "Theme not found", 404);
 
-  const includeTokens = new URL(ctx.request.url).searchParams.get("include") === "tokens";
+  // Token snapshots are only exposed to system admins; support stays metadata-only.
+  const includeTokens = isSystemAdmin(principal)
+    && new URL(ctx.request.url).searchParams.get("include") === "tokens";
 
   const rows = await db.prepare(`
-    SELECT version, actor, note, created_at
+    SELECT version, actor, note, created_at, light_tokens_json, dark_tokens_json, dimensions_json
     FROM custom_theme_revisions
     WHERE theme_id = ?1
     ORDER BY version DESC
   `).bind(id).all();
 
-  const revisions: ThemeRevisionSummary[] = (rows.results ?? []).map((r: any) => ({
+  const revisions: Array<ThemeRevisionSummary & { tokens?: ThemePayload }> = (rows.results ?? []).map((r: any) => ({
     themeId: id,
     version: r.version,
     actor: r.actor,
     note: r.note,
     createdAt: r.created_at,
+    ...(includeTokens ? {
+      tokens: {
+        light: parseTokenMap(r.light_tokens_json),
+        dark: parseTokenMap(r.dark_tokens_json),
+        dimensions: parseTokenMap(r.dimensions_json),
+      },
+    } : {}),
   }));
 
   return respond({ revisions }, 200);
@@ -771,8 +788,11 @@ export async function rollbackCustomTheme(
     const results = await db.batch([
       db.prepare(`
         INSERT INTO custom_theme_revisions (theme_id, version, light_tokens_json, dark_tokens_json, dimensions_json, actor, note)
-        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
-      `).bind(id, newVersion, revisionRow.light_tokens_json, revisionRow.dark_tokens_json, revisionRow.dimensions_json, principal.email || principal.sub || "system", note || `Rollback to version ${version}`),
+        SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7
+        WHERE EXISTS (SELECT 1 FROM custom_themes
+          WHERE id = ?8 AND published_version IS ?9 AND draft_version IS ?10)
+      `).bind(id, newVersion, revisionRow.light_tokens_json, revisionRow.dark_tokens_json, revisionRow.dimensions_json, principal.email || principal.sub || "system", note || `Rollback to version ${version}`,
+        id, observedPublished, observedDraft),
       db.prepare(`
         UPDATE custom_themes SET
           published_version = ?1,

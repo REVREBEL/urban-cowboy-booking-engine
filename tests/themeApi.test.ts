@@ -774,7 +774,8 @@ test("8. CAS/no partial writes: inject failBatch and assert a publish/rollback r
   // Revision count should be unchanged (failed publish should not append a new revision)
   const revListBefore = await listCustomThemeRevisions(ctx(db, "GET", undefined), allowSysAdmin, themeId);
   const revBeforeJson = await revListBefore.json();
-  // The number of revisions should still be 1 (just the initial version)
+  const revisionsBefore = revBeforeJson.revisions.length;
+  assert.equal(revisionsBefore, 2, "Setup should have the initial v1 plus draft v2 revision");
 
   // Audit logs count should be unchanged (failed publish should NOT append audit_log row)
   const auditBefore = (await db.prepare("SELECT COUNT(*) AS n FROM audit_logs").get() as any).n;
@@ -793,6 +794,8 @@ test("8. CAS/no partial writes: inject failBatch and assert a publish/rollback r
   // Audit logs should be unchanged after failed rollback too
   const auditAfter = (await db.prepare("SELECT COUNT(*) AS n FROM audit_logs").get() as any).n;
   assert.equal(auditAfter, auditBefore, "Audit logs should be unchanged after failed writes");
+  const revAfter = await listCustomThemeRevisions(ctx(db, "GET", undefined), allowSysAdmin, themeId);
+  assert.equal((await revAfter.json()).revisions.length, revisionsBefore, "Failed writes must not append revisions");
 
   db.close();
 });
@@ -846,4 +849,60 @@ test("9. Theme creation is atomic and audited", async () => {
 
   db.close();
   dbFail.close();
+});
+
+// ==================== TEST 10: lost CAS race commits nothing ====================
+test("10. A lost publication race returns 409 without partial writes", async () => {
+  const db = makeDb();
+
+  const createRes = await createCustomTheme(ctx(db, "POST", {
+    tenantId: TENANT, name: "Race Theme", themeKey: "custom",
+  }), allowSysAdmin);
+  const themeId = (await createRes.json()).theme.id;
+
+  await putCustomThemeDraft(ctx(db, "PUT", {
+    light: { ...themeDefaultLight, "--background": "oklch(0.5 0.1 200)" },
+    dark: { ...themeDefaultDark },
+    dimensions: { ...themeDefaultDimensions, height: "12" },
+  }), allowSysAdmin, themeId);
+
+  const auditBefore = (db.prepare("SELECT COUNT(*) AS n FROM audit_logs").get() as any).n;
+  const revisionsBefore = (db.prepare("SELECT COUNT(*) AS n FROM custom_theme_revisions WHERE theme_id = ?").get(themeId) as any).n;
+
+  // A shim that simulates a concurrent draft clear between the handler's
+  // observation and its guarded batch.
+  const racingD1 = (() => {
+    const base = d1(db);
+    return {
+      ...base,
+      async batch(statements: Array<{ sql: string; params: unknown[] }>) {
+        db.prepare("UPDATE custom_themes SET draft_version = NULL WHERE id = ?").run(themeId);
+        return base.batch(statements);
+      },
+    };
+  })();
+  const raceCtx = {
+    request: req("POST"),
+    env: { DB: racingD1 } as any,
+    waitUntil: () => {},
+  };
+
+  const res = await publishCustomTheme(raceCtx, allowSysAdmin, themeId);
+  assert.equal(res.status, 409, "Lost publication race must return 409");
+
+  const state = db.prepare("SELECT published_version, draft_version FROM custom_themes WHERE id = ?").get(themeId) as any;
+  assert.equal(state.published_version, 1, "Published pointer must not advance on a lost race");
+  assert.equal(state.draft_version, null, "Concurrent draft change must remain");
+  assert.equal(
+    (db.prepare("SELECT COUNT(*) AS n FROM audit_logs").get() as any).n,
+    auditBefore,
+    "Lost race must not append an audit row",
+  );
+  assert.equal(
+    (db.prepare("SELECT COUNT(*) AS n FROM custom_theme_revisions WHERE theme_id = ?").get(themeId) as any).n,
+    revisionsBefore,
+    "Lost race must not append a revision",
+  );
+
+  db.close();
 });
