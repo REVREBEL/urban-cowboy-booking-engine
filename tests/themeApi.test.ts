@@ -823,13 +823,32 @@ test("9. Theme creation is atomic and audited", async () => {
   const revisionCount = (db.prepare("SELECT COUNT(*) AS n FROM custom_theme_revisions WHERE theme_id = ?").get(themeId) as any).n;
   assert.equal(revisionCount, 1, "Initial immutable revision must exist");
 
-  // A batch failure during creation rolls back the identity, revision and audit.
+  // A failure on the LAST statement (audit INSERT) after the theme and
+  // revision INSERTs have already run must roll back all three writes.
   const dbFail = makeDb();
-  const failRes = await createCustomTheme(ctx(dbFail, "POST", {
-    tenantId: TENANT,
-    name: "Rolled-back Theme",
-    themeKey: "custom",
-  }, true), allowSysAdmin);
+  const base = d1(dbFail);
+  const midBatchD1 = {
+    ...base,
+    async batch(statements: Array<{ sql: string; params: unknown[] }>) {
+      dbFail.exec("BEGIN");
+      try {
+        for (const statement of statements) {
+          if (statement.sql.includes("audit_logs")) throw new Error("injected mid-batch failure");
+          dbFail.prepare(statement.sql).run(...statement.params);
+        }
+        dbFail.exec("COMMIT");
+        return statements.map(() => ({ success: true, meta: { changes: 1 } }));
+      } catch (err) {
+        dbFail.exec("ROLLBACK");
+        throw err;
+      }
+    },
+  };
+  const failRes = await createCustomTheme({
+    request: req("POST", { tenantId: TENANT, name: "Rolled-back Theme", themeKey: "custom" }),
+    env: { DB: midBatchD1 } as any,
+    waitUntil: () => {},
+  }, allowSysAdmin);
   assert.ok(failRes.status >= 400, "Creation with a failing batch must return non-2xx");
   assert.equal(
     (dbFail.prepare("SELECT COUNT(*) AS n FROM custom_themes WHERE tenant_id = ?").get(TENANT) as any).n,
