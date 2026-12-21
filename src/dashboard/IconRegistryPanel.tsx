@@ -4,7 +4,7 @@ import { Search, UploadCloud, Image as ImageIcon } from "lucide-react";
 import { Input } from "../components/ui/input";
 import { Label } from "../components/ui/label";
 import { Checkbox } from "../components/ui/checkbox";
-import { Switch } from "../components/ui/switch";
+import { Switch } from "../components/ui/switch.tsx";
 import { Badge } from "../components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
 import type { DashboardApi } from "./api";
