@@ -796,3 +796,54 @@ test("8. CAS/no partial writes: inject failBatch and assert a publish/rollback r
 
   db.close();
 });
+
+// ==================== TEST 9: creation atomicity + audit ====================
+test("9. Theme creation is atomic and audited", async () => {
+  const db = makeDb();
+
+  // Successful creation writes exactly one theme_created audit row.
+  const createRes = await createCustomTheme(ctx(db, "POST", {
+    tenantId: TENANT,
+    name: "Audited Theme",
+    themeKey: "custom",
+  }), allowSysAdmin);
+  assert.equal(createRes.status, 201, "Create should succeed");
+  const themeId = (await createRes.json()).theme.id;
+
+  const auditRows = db.prepare(
+    "SELECT actor, target_id, metadata_json FROM audit_logs WHERE action = 'theme_created' AND target_id = ?"
+  ).all(themeId) as any[];
+  assert.equal(auditRows.length, 1, "Successful creation must append exactly one audit row");
+  assert.equal(auditRows[0].target_id, themeId);
+  assert.ok(auditRows[0].actor, "Audit actor must be recorded");
+
+  const revisionCount = (db.prepare("SELECT COUNT(*) AS n FROM custom_theme_revisions WHERE theme_id = ?").get(themeId) as any).n;
+  assert.equal(revisionCount, 1, "Initial immutable revision must exist");
+
+  // A batch failure during creation rolls back the identity, revision and audit.
+  const dbFail = makeDb();
+  const failRes = await createCustomTheme(ctx(dbFail, "POST", {
+    tenantId: TENANT,
+    name: "Rolled-back Theme",
+    themeKey: "custom",
+  }, true), allowSysAdmin);
+  assert.ok(failRes.status >= 400, "Creation with a failing batch must return non-2xx");
+  assert.equal(
+    (dbFail.prepare("SELECT COUNT(*) AS n FROM custom_themes WHERE tenant_id = ?").get(TENANT) as any).n,
+    0,
+    "Failed creation must not leave a partial theme",
+  );
+  assert.equal(
+    (dbFail.prepare("SELECT COUNT(*) AS n FROM custom_theme_revisions").get() as any).n,
+    1,
+    "Failed creation must not append a revision",
+  );
+  assert.equal(
+    (dbFail.prepare("SELECT COUNT(*) AS n FROM audit_logs").get() as any).n,
+    0,
+    "Failed creation must not append an audit row",
+  );
+
+  db.close();
+  dbFail.close();
+});

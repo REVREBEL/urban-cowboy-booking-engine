@@ -202,14 +202,7 @@ export async function createCustomTheme(
   ).bind(tenantId).first();
   if (existing) return errorResponse("body", "A custom theme already exists for this tenant", 409);
 
-  // Create the custom theme row
-  const themeId = crypto.randomUUID();
-  await db.prepare(`
-    INSERT INTO custom_themes (id, tenant_id, theme_key, name, created_by, updated_by)
-    VALUES (?1, ?2, ?3, ?4, ?5, ?6)
-  `).bind(themeId, tenantId, themeKey, name, principal.email || principal.sub || "system", principal.email || principal.sub || "system").run();
-
-  // Create initial revision (version 1) based on theme_default v1
+  // Seed the initial revision from the platform default's published snapshot.
   const defaultRev = await db.prepare(
     "SELECT light_tokens_json, dark_tokens_json, dimensions_json FROM custom_theme_revisions WHERE theme_id = 'theme_default' AND version = 1"
   ).first();
@@ -217,32 +210,41 @@ export async function createCustomTheme(
   const defDark = defaultRev?.dark_tokens_json ?? "{}";
   const defDim = defaultRev?.dimensions_json ?? "{}";
 
-  await db.prepare(`
-    INSERT INTO custom_theme_revisions (theme_id, version, light_tokens_json, dark_tokens_json, dimensions_json, actor, note)
-    VALUES (?1, 1, ?2, ?3, ?4, ?5, ?6)
-  `).bind(
-    themeId,
-    defLight,
-    defDark,
-    defDim,
-    principal.email || principal.sub || "system",
-    "Initial theme creation",
-  ).run();
-
-  // Set published_version=1, published_at=now, draft_version=NULL for the new theme
-  await db.prepare(`
-    UPDATE custom_themes SET published_version=1, published_at=datetime('now'), draft_version=NULL
-    WHERE id=?1
-  `).bind(themeId).run();
-
-  // Audit log for theme creation
-  await db.prepare(`
-    INSERT INTO audit_logs (id, tenant_id, actor, action, target_type, target_id, metadata_json)
-    VALUES (?1, ?2, ?3, 'theme_created', 'custom_theme', ?4, ?5)
-  `).bind(crypto.randomUUID(), tenantId, principal.email || principal.sub || "system", themeId, JSON.stringify({
-    publishedVersion: 1,
-    initialVersion: 1,
-  }));
+  // One atomic batch: theme identity, immutable initial revision, published
+  // pointer, and audit row. A failure in any statement rolls back all of them.
+  const themeId = crypto.randomUUID();
+  const actor = principal.email || principal.sub || "system";
+  try {
+    const results = await db.batch([
+      db.prepare(`
+        INSERT INTO custom_themes (id, tenant_id, theme_key, name, created_by, updated_by)
+        VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+      `).bind(themeId, tenantId, themeKey, name, actor, actor),
+      db.prepare(`
+        INSERT INTO custom_theme_revisions (theme_id, version, light_tokens_json, dark_tokens_json, dimensions_json, actor, note)
+        VALUES (?1, 1, ?2, ?3, ?4, ?5, ?6)
+      `).bind(themeId, defLight, defDark, defDim, actor, "Initial theme creation"),
+      db.prepare(`
+        UPDATE custom_themes SET published_version=1, published_at=datetime('now'), draft_version=NULL
+        WHERE id=?1
+      `).bind(themeId),
+      db.prepare(`
+        INSERT INTO audit_logs (id, tenant_id, actor, action, target_type, target_id, metadata_json)
+        SELECT ?1, ?2, ?3, 'theme_created', 'custom_theme', ?4, ?5 WHERE changes() = 1
+      `).bind(crypto.randomUUID(), tenantId, actor, themeId, JSON.stringify({
+        publishedVersion: 1,
+        initialVersion: 1,
+      })),
+    ]);
+    if (((results[2] as { meta?: { changes?: number } })?.meta?.changes ?? 0) !== 1) {
+      return errorResponse("theme", "Failed to create theme", 500);
+    }
+  } catch (err: unknown) {
+    if (err instanceof Error && err.message.includes("UNIQUE constraint failed")) {
+      return errorResponse("theme", "A custom theme already exists for this tenant", 409);
+    }
+    return errorResponse("theme", "Failed to create theme", 500);
+  }
 
   const theme: ThemeSummary = {
     id: themeId,
