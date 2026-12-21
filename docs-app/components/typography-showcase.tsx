@@ -14,12 +14,12 @@ const HIDDEN_FONT_FAMILIES = new Set(hiddenFontFamilies);
 
 function TokenMeta({ token, value }: { token: string; value?: string | null }) {
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <code className="text-xs">{token}</code>
+    <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
+      <code className="min-w-0 max-w-full [overflow-wrap:anywhere] text-xs">{token}</code>
       <TokenCopyButton value={token} label={`token ${token}`} />
       {value && value !== token ? (
         <>
-          <code className="text-xs text-lake-forest-200">{value}</code>
+          <code className="min-w-0 max-w-full [overflow-wrap:anywhere] text-xs text-lake-forest-200">{value}</code>
           <TokenCopyButton value={value} label={`value of ${token}`} />
         </>
       ) : null}
@@ -37,8 +37,8 @@ export function TypographyShowcase() {
   const shownRoles = familyTokens.filter((token) => !HIDDEN_FONT_FAMILIES.has(token.primaryFamily));
 
   return (
-    <div className="flex flex-col gap-10">
-      <section aria-labelledby="font-families-heading" className="flex flex-col gap-4">
+    <div className="flex min-w-0 max-w-full flex-col gap-10">
+      <section aria-labelledby="font-families-heading" className="flex min-w-0 flex-col gap-4">
         <div>
           <h3 id="font-families-heading" className="font-label text-sm uppercase tracking-wider">
             Font families
@@ -55,10 +55,10 @@ export function TypographyShowcase() {
               .map((face) => `${face.weight}${face.style === "italic" ? " italic" : ""}`)
               .join(" · ");
             return (
-              <article key={group.family} className="rounded-card border border-paper-700 bg-paper p-4">
+              <article key={group.family} className="min-w-0 rounded-card border border-paper-700 bg-paper p-4">
                 <p className="font-label text-xs uppercase tracking-wider">{group.family}</p>
                 <p
-                  className="my-3 break-words text-2xl leading-tight"
+                  className="my-3 [overflow-wrap:anywhere] text-2xl leading-tight"
                   style={{ fontFamily: `"${group.family}"` }}
                 >
                   {SPECIMEN}
@@ -73,9 +73,9 @@ export function TypographyShowcase() {
                 </div>
                 <ul className="mt-3 flex flex-col gap-2">
                   {group.faces.map((face) => (
-                    <li key={`${face.family}-${face.weight}-${face.style}-${face.src}`} className="flex flex-wrap items-center gap-2 text-xs">
+                    <li key={`${face.family}-${face.weight}-${face.style}-${face.src}`} className="flex min-w-0 flex-wrap items-center gap-2 text-xs">
                       <code>{face.weight} {face.style}</code>
-                      <code className="break-all text-lake-forest-200">{face.src}</code>
+                      <code className="min-w-0 max-w-full break-all text-lake-forest-200">{face.src}</code>
                       <TokenCopyButton value={face.src} label={`${face.family} asset ${face.weight}`} />
                       {!face.assetExists ? <span className="text-bandana-red">asset missing</span> : null}
                     </li>
@@ -87,7 +87,7 @@ export function TypographyShowcase() {
         </div>
       </section>
 
-      <section aria-labelledby="font-roles-heading" className="flex flex-col gap-4">
+      <section aria-labelledby="font-roles-heading" className="flex min-w-0 flex-col gap-4">
         <div>
           <h3 id="font-roles-heading" className="font-label text-sm uppercase tracking-wider">
             Font roles
@@ -96,7 +96,7 @@ export function TypographyShowcase() {
             The component library's <code>--font-*</code> tokens. Specimens use the token itself, so a theme change is reflected here.
           </p>
         </div>
-        <div className="overflow-x-auto">
+        <div className="min-w-0 max-w-full overflow-x-auto">
           <table className="w-full min-w-[40rem] border-collapse text-left text-sm">
             <thead>
               <tr className="border-b border-paper-700">
@@ -122,7 +122,7 @@ export function TypographyShowcase() {
         </div>
       </section>
 
-      <section aria-labelledby="type-scale-heading" className="flex flex-col gap-4">
+      <section aria-labelledby="type-scale-heading" className="flex min-w-0 flex-col gap-4">
         <div>
           <h3 id="type-scale-heading" className="font-label text-sm uppercase tracking-wider">
             Type scale and tracking
@@ -133,19 +133,19 @@ export function TypographyShowcase() {
         </div>
         <div className="flex flex-col gap-3">
           {sizes.map((size) => (
-            <div key={size.name} className="flex flex-wrap items-baseline justify-between gap-3 border-b border-paper-300 pb-3">
-              <span className="break-words" style={{ fontSize: size.cssValue, fontFamily: roleValue("body") }}>
+            <div key={size.name} className="flex min-w-0 flex-wrap items-baseline justify-between gap-3 border-b border-paper-300 pb-3">
+              <span className="min-w-0 max-w-full [overflow-wrap:anywhere]" style={{ fontSize: size.cssValue, fontFamily: roleValue("body") }}>
                 {SENTENCE}
               </span>
-              <div className="flex flex-col gap-1">
+              <div className="flex min-w-0 max-w-full flex-col gap-1">
                 <TokenMeta token={size.name} value={size.value} />
                 {size.alias ? <TokenMeta token={size.alias} value={size.value} /> : null}
               </div>
             </div>
           ))}
           {tracking.map((item) => (
-            <div key={item.name} className="flex flex-wrap items-baseline justify-between gap-3">
-              <span className="text-base" style={{ letterSpacing: item.cssValue, fontFamily: roleValue("label") }}>
+            <div key={item.name} className="flex min-w-0 flex-wrap items-baseline justify-between gap-3">
+              <span className="min-w-0 max-w-full [overflow-wrap:anywhere] text-base" style={{ letterSpacing: item.cssValue, fontFamily: roleValue("label") }}>
                 {SENTENCE}
               </span>
               <TokenMeta token={item.name} value={item.value} />
@@ -154,7 +154,7 @@ export function TypographyShowcase() {
         </div>
       </section>
 
-      <section aria-labelledby="text-case-heading" className="flex flex-col gap-4">
+      <section aria-labelledby="text-case-heading" className="flex min-w-0 flex-col gap-4">
         <div>
           <h3 id="text-case-heading" className="font-label text-sm uppercase tracking-wider">
             Case treatments
@@ -165,7 +165,7 @@ export function TypographyShowcase() {
         </div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           {textCases.map((item) => (
-            <div key={item.name} className="rounded-field border border-paper-700 bg-paper p-3">
+            <div key={item.name} className="min-w-0 rounded-field border border-paper-700 bg-paper p-3">
               <p className="text-base" style={{ textTransform: item.value as CSSProperties["textTransform"], fontFamily: roleValue("label") }}>
                 find your next stay
               </p>
@@ -177,11 +177,11 @@ export function TypographyShowcase() {
         </div>
       </section>
 
-      <section aria-labelledby="typography-usage-heading" className="flex flex-col gap-4">
+      <section aria-labelledby="typography-usage-heading" className="flex min-w-0 flex-col gap-4">
         <h3 id="typography-usage-heading" className="font-label text-sm uppercase tracking-wider">
           Intended usage
         </h3>
-        <div className="flex flex-col gap-3 rounded-card border border-paper-700 bg-paper p-4">
+        <div className="flex flex-col gap-3 min-w-0 rounded-card border border-paper-700 bg-paper p-4">
           <p className="text-xs uppercase tracking-wider text-lake-forest-200">Heading · --font-heading</p>
           <p className="text-xl" style={{ fontFamily: roleValue("heading") }}>
             Stay a while in the Catskills
