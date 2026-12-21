@@ -123,6 +123,40 @@ function cssCtx(shim: D1Shim, hostname: string, url = `/api/theme.css`) {
   };
 }
 
+// Minimal Cache API stand-in so the L2 path (and cross-isolate invalidation)
+// can be exercised under `node --test`, where the Workers `caches` global is
+// undefined. Clones keep a stored response readable across multiple matches.
+function fakeCacheApi() {
+  const store = new Map<string, Response>();
+  return {
+    async match(request: Request): Promise<Response | undefined> {
+      const found = store.get(request.url);
+      return found ? found.clone() : undefined;
+    },
+    async put(request: Request, response: Response): Promise<void> {
+      store.set(request.url, response.clone());
+    },
+    async delete(request: Request): Promise<boolean> {
+      return store.delete(request.url);
+    },
+    _store: store,
+  };
+}
+
+function cssCtxWithCache(
+  shim: D1Shim,
+  hostname: string,
+  pending: Promise<unknown>[],
+  url = `/api/theme.css`,
+  headers: Record<string, string> = {},
+) {
+  return {
+    request: new Request(`https://${hostname}${url}`, { headers }),
+    env: { DB: shim } as any,
+    waitUntil: (p: Promise<unknown>) => { pending.push(p); },
+  };
+}
+
 const principalSysAdmin = {
   sub: "sys-admin",
   email: "admin@example.test",
@@ -218,7 +252,7 @@ test("1. Tenant A and B hostnames serve only their own published tokens with cor
   assert.equal(aRes.status, 200);
   assert.equal(bRes.status, 200);
   assert.equal(aRes.headers.get("content-type"), "text/css; charset=utf-8");
-  assert.match(aRes.headers.get("cache-control") ?? "", /^public, max-age=3600/);
+  assert.equal(aRes.headers.get("cache-control"), "public, max-age=0, must-revalidate");
 
   assert.equal(aRes.headers.get("x-theme-id"), idA);
   assert.equal(aRes.headers.get("x-theme-version"), "2");
@@ -363,7 +397,7 @@ test("6. A fresh cache hit returns identical CSS without issuing any D1 prepare(
   assert.equal(second.status, 200);
   assert.equal(await second.text(), firstCss);
   assert.equal(shim.prepareCount, 0, "a cache hit must not query D1");
-  assert.match(second.headers.get("cache-control") ?? "", /^public, max-age=3600/);
+  assert.equal(second.headers.get("cache-control"), "public, max-age=0, must-revalidate");
   assert.equal(second.headers.get("x-theme-id"), "theme_default");
 
   db.close();
@@ -595,5 +629,92 @@ test("13. A non-numeric dimension in a stored revision is rejected before CSS em
     (err: unknown) => err instanceof Error && /dimensions\.height/.test(err.message),
   );
   db.close();
+});
+
+// ===========================================================================
+// 14. Cross-isolate invalidation: a missing shared pointer is a cache miss
+// ===========================================================================
+test("14. A publish in another isolate refreshes this isolate's fresh L1 via the shared L2 pointer", async () => {
+  clearThemeCssCache();
+  const db = makeDb();
+  const shim = d1(db);
+  const cache = fakeCacheApi();
+  (globalThis as any).caches = { default: cache };
+  const pending: Promise<unknown>[] = [];
+  try {
+    const idA = await createTheme(shim, TENANT_A, "Cross Isolate");
+    await saveDraft(db, shim, idA, { light: { "--background": "V2_MARKER" } });
+    await publish(shim, idA);
+
+    // Isolate 1 serves the request and populates both tiers.
+    const first = await getThemeCss(cssCtxWithCache(shim, HOST_A, pending));
+    assert.equal(first.headers.get("x-theme-version"), "2");
+    assert.match(await first.text(), /V2_MARKER/);
+    await Promise.all(pending.splice(0));
+
+    // Isolate 2 advances the published revision. Its invalidation cannot clear
+    // isolate 1's memory; it can only remove the shared L2 pointer. Replicate
+    // the D1 side of publish here so isolate 1's L1 entry stays populated.
+    await saveDraft(db, shim, idA, { light: { "--background": "V3_MARKER" } });
+    db.prepare(
+      "UPDATE custom_themes SET published_version = 3, draft_version = NULL, updated_at = datetime('now') WHERE id = ?",
+    ).run(idA);
+    await cache.delete(new Request("https://theme-css.internal/a.theme.test/current.json"));
+
+    const second = await getThemeCss(cssCtxWithCache(shim, HOST_A, pending));
+    assert.equal(second.headers.get("x-theme-version"), "3");
+    assert.match(await second.text(), /V3_MARKER/);
+    await Promise.all(pending.splice(0));
+  } finally {
+    delete (globalThis as any).caches;
+    db.close();
+  }
+});
+
+// ===========================================================================
+// 15. Browser revalidation: 304 while current, fresh CSS immediately on publish
+// ===========================================================================
+test("15. Browser revalidation gets a 304 for the current revision and fresh CSS after publish", async () => {
+  clearThemeCssCache();
+  const db = makeDb();
+  const shim = d1(db);
+  const cache = fakeCacheApi();
+  (globalThis as any).caches = { default: cache };
+  const pending: Promise<unknown>[] = [];
+  try {
+    const idA = await createTheme(shim, TENANT_A, "Browser Cache");
+    await saveDraft(db, shim, idA, { light: { "--background": "BROWSER_V2" } });
+    await publish(shim, idA);
+
+    const first = await getThemeCss(cssCtxWithCache(shim, HOST_A, pending));
+    assert.equal(first.status, 200);
+    const etag = first.headers.get("etag");
+    assert.equal(etag, `"${idA}:2"`);
+    assert.equal(first.headers.get("cache-control"), "public, max-age=0, must-revalidate");
+    await Promise.all(pending.splice(0));
+
+    // A browser holding that revision revalidates and gets a cheap 304.
+    const revalidated = await getThemeCss(cssCtxWithCache(shim, HOST_A, pending, "/api/theme.css", {
+      "if-none-match": etag ?? "",
+    }));
+    assert.equal(revalidated.status, 304);
+    assert.equal(revalidated.headers.get("etag"), etag);
+
+    // After a publish, that same conditional request must yield the new CSS.
+    await saveDraft(db, shim, idA, { light: { "--background": "BROWSER_V3" } });
+    await publish(shim, idA);
+
+    const afterPublish = await getThemeCss(cssCtxWithCache(shim, HOST_A, pending, "/api/theme.css", {
+      "if-none-match": etag ?? "",
+    }));
+    assert.equal(afterPublish.status, 200);
+    assert.equal(afterPublish.headers.get("x-theme-version"), "3");
+    assert.equal(afterPublish.headers.get("etag"), `"${idA}:3"`);
+    assert.match(await afterPublish.text(), /BROWSER_V3/);
+    await Promise.all(pending.splice(0));
+  } finally {
+    delete (globalThis as any).caches;
+    db.close();
+  }
 });
 

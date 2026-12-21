@@ -44,8 +44,11 @@ export interface ThemeCssCtx {
 /** The only theme identity allowed to own a NULL tenant_id (migration 0033). */
 const DEFAULT_THEME_ID = "theme_default";
 
-const CSS_CACHE_CONTROL =
-  `public, max-age=${THEME_CSS_CACHE_TTL_SECONDS}, stale-while-revalidate=86400`;
+// A publish cannot invalidate a visitor's browser cache, so the public URL must
+// be revalidated on every use instead of being served from a long max-age (or
+// stale-while-revalidate) window. Worker L1/L2 caching keeps origin lookups
+// cheap; unchanged themes still answer the revalidation with a cheap 304.
+const CSS_CACHE_CONTROL = "public, max-age=0, must-revalidate";
 
 // Mirrors the tenant_hostnames CHECK in migrations/0033_add_sys_theme.sql:
 // lowercase a-z0-9.-, no leading/trailing dot, no "..", no leading/trailing
@@ -142,19 +145,25 @@ function themeSource(themeId: string): "custom" | "default" {
 
 function cssResponse(
   entry: CachedThemeCss,
+  request: Request,
   sourceOverride?: "custom" | "default",
 ): Response {
-  return new Response(entry.css, {
-    status: 200,
-    headers: {
-      "Content-Type": "text/css; charset=utf-8",
-      "Cache-Control": CSS_CACHE_CONTROL,
-      "x-theme-id": entry.themeId,
-      "x-theme-version": String(entry.version),
-      "x-theme-tenant-id": entry.tenantId ?? "",
-      "x-theme-source": sourceOverride ?? themeSource(entry.themeId),
-    },
-  });
+  // Revision-stamped validator: a browser revalidation resolves to a 304 only
+  // while it still holds the exact published revision served by this Worker.
+  const etag = `"${entry.themeId}:${entry.version}"`;
+  const headers: Record<string, string> = {
+    "Cache-Control": CSS_CACHE_CONTROL,
+    ETag: etag,
+    "x-theme-id": entry.themeId,
+    "x-theme-version": String(entry.version),
+    "x-theme-tenant-id": entry.tenantId ?? "",
+    "x-theme-source": sourceOverride ?? themeSource(entry.themeId),
+  };
+  if (request.headers.get("if-none-match") === etag) {
+    return new Response(null, { status: 304, headers });
+  }
+  headers["Content-Type"] = "text/css; charset=utf-8";
+  return new Response(entry.css, { status: 200, headers });
 }
 
 // ---------------------------------------------------------------------------
@@ -190,13 +199,18 @@ export async function getThemeCss(ctx: ThemeCssCtx): Promise<Response> {
   if (l1 && isFresh(l1)) {
     if (cache) {
       const pointer = await l2Read<L2Pointer>(cache, pointerRequest(hostname));
-      if (pointer && (pointer.themeId !== l1.themeId || pointer.version !== l1.version)) {
+      // A missing pointer is a deliberate cross-isolate invalidation: another
+      // isolate cannot clear this one's memory, but it can delete the shared L2
+      // pointer. Treating `null` as a hit would keep serving the old revision
+      // until this entry's TTL expires. Likewise a changed pointer means a new
+      // revision was published. Both cases fall through to D1 re-resolution.
+      if (!pointer || pointer.themeId !== l1.themeId || pointer.version !== l1.version) {
         memoryCache.delete(key);
       } else {
-        return cssResponse(l1);
+        return cssResponse(l1, ctx.request);
       }
     } else {
-      return cssResponse(l1);
+      return cssResponse(l1, ctx.request);
     }
   }
 
@@ -211,7 +225,7 @@ export async function getThemeCss(ctx: ThemeCssCtx): Promise<Response> {
       );
       if (stored && stored.themeId === pointer.themeId && stored.version === pointer.version && isFresh(stored)) {
         memoryCache.set(key, stored);
-        return cssResponse(stored);
+        return cssResponse(stored, ctx.request);
       }
     }
   }
@@ -300,7 +314,7 @@ export async function getThemeCss(ctx: ThemeCssCtx): Promise<Response> {
 
   // The freshly resolved revision uses the view column as the authoritative
   // discriminator; cache hits derive the same value from the theme identity.
-  return cssResponse(entry, effective.theme_tenant_id == null ? "default" : "custom");
+  return cssResponse(entry, ctx.request, effective.theme_tenant_id == null ? "default" : "custom");
 }
 
 // ---------------------------------------------------------------------------
