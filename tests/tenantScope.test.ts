@@ -1,6 +1,7 @@
 // Tenant scope for the private analytics and recovery routes.
 import assert from "node:assert/strict";
 import { generateKeyPairSync, sign } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
 import { analyticsSummary } from "../worker/d1-analytics.ts";
@@ -63,6 +64,7 @@ function request(path: string, jwt: string): Request {
 function fixture() {
   const db = new DatabaseSync(":memory:");
   db.exec(`
+    CREATE TABLE tenants (id TEXT PRIMARY KEY);
     CREATE TABLE locations (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL);
     CREATE TABLE analytics_daily (location_id TEXT, tenant_id TEXT NOT NULL, day TEXT NOT NULL, metric TEXT NOT NULL, value REAL NOT NULL, currency TEXT NOT NULL DEFAULT '');
     CREATE TABLE analytics_events (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, location_id TEXT, session_id TEXT, event_type TEXT NOT NULL, payload_json TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now')));
@@ -72,6 +74,7 @@ function fixture() {
     CREATE TABLE user_locations (tenant_id TEXT NOT NULL, user_id TEXT NOT NULL, location_id TEXT NOT NULL, PRIMARY KEY (tenant_id, user_id, location_id));
     CREATE TABLE audit_logs (id TEXT PRIMARY KEY, tenant_id TEXT, actor TEXT, action TEXT NOT NULL, target_type TEXT, target_id TEXT, metadata_json TEXT, created_at TEXT DEFAULT (datetime('now')));
   `);
+  db.exec(readFileSync(new URL("../migrations/0029_system_administration.sql", import.meta.url), "utf8"));
   // Use relative dates so tests don't become flaky when the 30-day window shifts.
   const testDay = new Date();
   testDay.setUTCDate(testDay.getUTCDate() - 5);
