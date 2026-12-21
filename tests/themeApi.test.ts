@@ -490,7 +490,7 @@ test("4. Publish: publish moves draft_version -> published_version, clears draft
 });
 
 // ==================== TEST 5: Rollback ====================
-test("5. Rollback: POST rollback to an earlier version appends a NEW revision (version count increases by 1) copying that version's tokens rather than repointing to the old version; effective view uses the new version; references to a nonexistent version → 404; revisions cannot be UPDATEd/DELETEd (assert DB rejects direct mutation)", async () => {
+test("5. Rollback: POST rollback appends a MAX+1 revision copying the source tokens, advances the effective view, and rejects unknown versions", async () => {
   const db = makeDb();
   const authSys = allowSysAdmin;
 
@@ -524,9 +524,21 @@ test("5. Rollback: POST rollback to an earlier version appends a NEW revision (v
   }), authSys, themeId);
   assert.equal(rollbackRes.status, 200, "Rollback should succeed");
   const rollbackJson = await rollbackRes.json();
-  assert.ok(rollbackJson.theme.version, "Rollback should return new version info");
-  // The key: a NEW revision is appended (version count increases by 1)
-  // It should not just repoint published_version to 1
+  assert.equal(rollbackJson.theme.version, 3, "Rollback must append MAX+1 (v3), not repoint to v1");
+  assert.equal(rollbackJson.theme.publishedVersion, 3, "Published pointer must advance to the new copy");
+
+  // The new revision must be a token copy of v1, and history must be append-only.
+  const v1 = db.prepare("SELECT light_tokens_json, dark_tokens_json, dimensions_json FROM custom_theme_revisions WHERE theme_id = ? AND version = 1").get(themeId) as any;
+  const v3 = db.prepare("SELECT light_tokens_json, dark_tokens_json, dimensions_json FROM custom_theme_revisions WHERE theme_id = ? AND version = 3").get(themeId) as any;
+  assert.deepEqual(v3, v1, "Rolled-back revision must copy the source version's tokens");
+  assert.equal(
+    (db.prepare("SELECT COUNT(*) AS n FROM custom_theme_revisions WHERE theme_id = ?").get(themeId) as any).n,
+    3,
+    "Rollback must append exactly one new revision",
+  );
+  const workerSource = readFileSync(new URL("../worker/theme-api.ts", import.meta.url), "utf8");
+  assert.doesNotMatch(workerSource, /\b(?:UPDATE|DELETE)\s+FROM?\s+custom_theme_revisions\b/i,
+    "Worker must never UPDATE or DELETE immutable revisions");
 
   // Effective view should use the new version (copy of v1's tokens)
   const listRes = await listCustomThemes(ctx(db, "GET", undefined), authSys);
@@ -708,6 +720,17 @@ test("7. Authorization: sys admin can write; sys support can GET/list/revisions 
   // GET own theme
   const tenantGet = await getCustomTheme(ctx(db, "GET", undefined), authTenant, themeId);
   assert.equal(tenantGet.status, 200, "Tenant admin can GET own theme");
+
+  // Tenant admin cannot read another tenant's theme or revision history.
+  const otherThemeId = (await adminCreate.json()).theme.id;
+  const crossTenantGet = await getCustomTheme(ctx(db, "GET", undefined), authTenant, otherThemeId);
+  assert.equal(crossTenantGet.status, 403, "Tenant admin must not read another tenant's theme");
+  const tenantRevisions = await listCustomThemeRevisions(ctx(db, "GET", undefined), authTenant, themeId);
+  assert.equal(tenantRevisions.status, 403, "Tenant admin must not read revision history");
+
+  // Support keeps read-only revision access.
+  const supportRevisions = await listCustomThemeRevisions(ctx(db, "GET", undefined), authSupp, themeId);
+  assert.equal(supportRevisions.status, 200, "Sys support can read revisions");
 
   // Tenant admin cannot create (403) — use TENANT_B so second create also returns 201 for a different tenant
   const tenantCreate = await createCustomTheme(ctx(db, "POST", {

@@ -552,21 +552,24 @@ async function handleRequest(request: Request, env: Env, ctx: ExecutionContext):
       return json({ error: "method_not_allowed" }, 405);
     }
     const themeIdPublish = url.pathname.match(/^\/api\/themes\/([^/]+)\/publish\/?$/);
-    if (themeIdPublish && request.method === "POST") {
+    if (themeIdPublish) {
+      if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
       let id: string;
       try { id = decodeURIComponent(themeIdPublish[1]); }
       catch { return json({ error: "invalid_theme_id" }, 400); }
       return publishCustomTheme(adminCtx, undefined, id);
     }
     const themeIdRevisions = url.pathname.match(/^\/api\/themes\/([^/]+)\/revisions\/?$/);
-    if (themeIdRevisions && request.method === "GET") {
+    if (themeIdRevisions) {
+      if (request.method !== "GET") return json({ error: "method_not_allowed" }, 405);
       let id: string;
       try { id = decodeURIComponent(themeIdRevisions[1]); }
       catch { return json({ error: "invalid_theme_id" }, 400); }
       return listCustomThemeRevisions(adminCtx, undefined, id);
     }
     const themeIdRollback = url.pathname.match(/^\/api\/themes\/([^/]+)\/rollback\/?$/);
-    if (themeIdRollback && request.method === "POST") {
+    if (themeIdRollback) {
+      if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
       let id: string;
       try { id = decodeURIComponent(themeIdRollback[1]); }
       catch { return json({ error: "invalid_theme_id" }, 400); }

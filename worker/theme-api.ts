@@ -93,6 +93,12 @@ function isSystemAdmin(principal: Principal): boolean {
   return principal.systemRole === "system_admin";
 }
 
+/** Only explicit system roles may read across tenants; an identity with no
+ * tenant scope and no system role is denied rather than treated as system-level. */
+function isSystemLevel(principal: Principal): boolean {
+  return principal.systemRole === "system_admin" || principal.systemRole === "system_support";
+}
+
 // ---------------------------------------------------------------------------
 // 1. listCustomThemes
 // ---------------------------------------------------------------------------
@@ -132,6 +138,7 @@ export async function listCustomThemes(
   }
 
   // Sys admin & sys support: all themes
+  if (!isSystemLevel(principal)) return errorResponse("auth", "tenant_scope_not_configured", 503);
   const rows = await db.prepare(`
     SELECT c.id, c.tenant_id, c.theme_key, c.name,
            c.draft_version, c.published_version, c.published_at
@@ -246,14 +253,18 @@ export async function createCustomTheme(
     return errorResponse("theme", "Failed to create theme", 500);
   }
 
+  const created = await db.prepare(
+    "SELECT published_version, published_at FROM custom_themes WHERE id = ?1"
+  ).bind(themeId).first();
+
   const theme: ThemeSummary = {
     id: themeId,
     tenantId,
     themeKey,
     name,
     draftVersion: null,
-    publishedVersion: 1,
-    publishedAt: new Date().toISOString(),
+    publishedVersion: (created?.published_version as number | null) ?? 1,
+    publishedAt: (created?.published_at as string | null) ?? null,
   };
 
   return respond({ theme }, 201);
@@ -280,6 +291,10 @@ export async function getCustomTheme(
   // Check if theme exists
   const themeRow = await db.prepare("SELECT id, tenant_id, theme_key, name, draft_version, published_version, published_at FROM custom_themes WHERE id = ?1").bind(id).first();
   if (!themeRow) return errorResponse("id", "Theme not found", 404);
+
+  if (!isSystemLevel(principal) && !isTenantAdmin(principal)) {
+    return errorResponse("auth", "tenant_scope_not_configured", 503);
+  }
 
   // Tenant admin: only if id is its effective theme, published tokens only, NO draft/revisions
   if (isTenantAdmin(principal)) {
@@ -658,7 +673,7 @@ export async function publishCustomTheme(
   }
 
   // Check guard: if the UPDATE didn't affect 1 row, a concurrent write moved a pointer
-  const guardCheck = await db.prepare("SELECT published_version, draft_version FROM custom_themes WHERE id = ?1").bind(id).first();
+  const guardCheck = await db.prepare("SELECT published_version, draft_version, published_at FROM custom_themes WHERE id = ?1").bind(id).first();
   if (!guardCheck || guardCheck.published_version as number !== observedDraftVersion || guardCheck.draft_version as number !== null) {
     return errorResponse("publish", "Concurrent modification detected - theme was modified during publish", 409);
   }
@@ -670,7 +685,7 @@ export async function publishCustomTheme(
     name: themeRow.name as string,
     draftVersion: null as number | null,
     publishedVersion: observedDraftVersion as number,
-    publishedAt: new Date().toISOString(),
+    publishedAt: (guardCheck.published_at as string | null) ?? null,
   };
 
   return respond({ theme }, 200);
@@ -691,8 +706,8 @@ export async function listCustomThemeRevisions(
   const principal = await authFn(ctx.request, ctx.env, "viewer");
   if (principal instanceof Response) return principal;
 
-  // Check role: tenant admin gets 403, sys admin/support allowed
-  if (isTenantAdmin(principal)) return errorResponse("auth", "tenant_admin_forbidden", 403);
+  // Check role: tenant admin and unscoped principals get 403; sys admin/support allowed
+  if (!isSystemLevel(principal)) return errorResponse("auth", "tenant_admin_forbidden", 403);
 
   const db = getDb(ctx.env);
   if (!db) return errorResponse("D1", "D1 not configured", 503);
