@@ -160,6 +160,16 @@
       "id": 32,
       "file": "0032_policy_content_category.sql",
       "sha256": "a0cc5e42a867adcab413c964b65e138c5f4522edffe3ec9e13f25c92ddedde9c"
+    },
+    {
+      "id": 33,
+      "file": "0033_add_sys_theme.sql",
+      "sha256": "b4428678bc3771e0beeee844bab0dd13623f3fc0bb2d9cbcf94a2268ba6ab691"
+    },
+    {
+      "id": 34,
+      "file": "0034_retire_cow164_support_tables.sql",
+      "sha256": "b500e6e81246e8e9012c99acbeae8e0608efd0349affa6c538fd19ce447ce1aa"
     }
   ]
 }
