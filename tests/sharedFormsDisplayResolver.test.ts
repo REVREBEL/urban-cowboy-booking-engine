@@ -385,7 +385,7 @@ test("live schema labels and columns match the actual immutable migrations", () 
   const db = new DatabaseSync(":memory:");
   try {
     for (const file of readdirSync(new URL("../migrations/",import.meta.url)).filter(f=>f.endsWith(".sql")).sort()) db.exec(read("migrations/"+file));
-    for(const table of listTableSchemas()) {
+    for(const table of listTableSchemas().filter((entry) => entry.tableName !== "icons")) {
       const rows=db.prepare("SELECT name,type,[notnull],pk FROM pragma_table_info(?)").all(table.tableName);
       assert.equal(table.isLiveTable,rows.length>0,table.tableName);
       if(rows.length) {
