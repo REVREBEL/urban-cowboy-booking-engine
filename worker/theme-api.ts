@@ -39,6 +39,7 @@ import {
   DARK_TOKEN_NAMES,
   DIMENSION_KEYS,
 } from "../src/shared/theme-api.ts";
+import { invalidateThemeCssForTheme } from "./theme-css.ts";
 
 // ---------------------------------------------------------------------------
 // Exported types/contract (matching the contract spec)
@@ -688,6 +689,13 @@ export async function publishCustomTheme(
     publishedAt: (guardCheck.published_at as string | null) ?? null,
   };
 
+  // COW-189 (M2): a new published revision changes the public stylesheet for
+  // the theme's hostnames (and, for the default theme, every inheritor).
+  await invalidateThemeCssForTheme(ctx.env, {
+    id,
+    tenantId: themeRow.tenant_id as string | null,
+  });
+
   return respond({ theme }, 200);
 }
 
@@ -849,6 +857,13 @@ export async function rollbackCustomTheme(
     publishedAt: updated.published_at as string | null,
     version: newVersion,
   };
+
+  // COW-189 (M2): a rollback advances the published pointer, so every hostname
+  // resolving to this theme must stop serving the previous revision.
+  await invalidateThemeCssForTheme(ctx.env, {
+    id: updated.id as string,
+    tenantId: themeRow.tenant_id as string | null,
+  });
 
   return respond({ theme }, 200);
 }

@@ -143,6 +143,9 @@ import {
   listCustomThemeRevisions,
   rollbackCustomTheme,
 } from "./theme-api.ts";
+
+// COW-189 (M2) — public per-hostname theme stylesheet
+import { getThemeCss } from "./theme-css.ts";
 import {
   listAdminRates,
   getAdminRate,
@@ -538,6 +541,11 @@ async function handleRequest(request: Request, env: Env, ctx: ExecutionContext):
       if (request.method === "GET") return listThemes(adminCtx);
       if (request.method === "POST") return createTheme(adminCtx);
       return json({ error: "not_found" }, 404);
+    }
+    // COW-189 (M2) — public theme stylesheet, resolved from the trusted request hostname.
+    if (url.pathname === "/api/theme.css") {
+      if (request.method === "GET") return getThemeCss(adminCtx);
+      return json({ error: "method_not_allowed" }, 405);
     }
     // COW-188 — Custom Theme API (NEW prefix /api/themes/..., distinct from /api/admin/themes/...)
     // Distinguish with regex: ^/api/themes(?:/|$)
