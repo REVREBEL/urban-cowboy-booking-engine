@@ -26,6 +26,349 @@ import { NativeSelect } from "../ui/native-select.tsx";
 import { Input } from "../ui/input.tsx";
 
 
+type AppThemeTokenRow = { token: string; mapping: string; purpose: string };
+
+const appThemeTokenRows: AppThemeTokenRow[] = [
+  {
+    "token": "--ap-border",
+    "mapping": "`var(--border, #e5e5e5)`",
+    "purpose": "Border color fallback used by blueprint sections and separators."
+  },
+  {
+    "token": "--ap-button-accent",
+    "mapping": "`var(--accent)`",
+    "purpose": "Accent button background."
+  },
+  {
+    "token": "--ap-button-accent-foreground",
+    "mapping": "`var(--accent-foreground)`",
+    "purpose": "Text/icon color on accent buttons."
+  },
+  {
+    "token": "--ap-button-border-width",
+    "mapping": "`1px`",
+    "purpose": "Button border thickness."
+  },
+  {
+    "token": "--ap-button-destructive",
+    "mapping": "`var(--destructive)`",
+    "purpose": "Destructive button background."
+  },
+  {
+    "token": "--ap-button-destructive-foreground",
+    "mapping": "`var(--destructive-foreground)`",
+    "purpose": "Text/icon color on destructive buttons."
+  },
+  {
+    "token": "--ap-button-disabled",
+    "mapping": "`var(--muted)`",
+    "purpose": "Disabled button background."
+  },
+  {
+    "token": "--ap-button-disabled-foreground",
+    "mapping": "`var(--muted-foreground)`",
+    "purpose": "Disabled button text/icon color."
+  },
+  {
+    "token": "--ap-button-icon-padding",
+    "mapping": "`8px`",
+    "purpose": "Button icon spacing/padding."
+  },
+  {
+    "token": "--ap-button-outline",
+    "mapping": "`var(--background, #fff)`",
+    "purpose": "Outline button surface."
+  },
+  {
+    "token": "--ap-button-outline-border",
+    "mapping": "`var(--input, #aaa)`",
+    "purpose": "Outline button border color."
+  },
+  {
+    "token": "--ap-button-outline-foreground",
+    "mapping": "`var(--foreground, #171717)`",
+    "purpose": "Outline button text/icon color."
+  },
+  {
+    "token": "--ap-button-padding",
+    "mapping": "`calc(var(--spacing) * 4)`",
+    "purpose": "Standard button padding scale."
+  },
+  {
+    "token": "--ap-button-primary",
+    "mapping": "`var(--primary)`",
+    "purpose": "Primary button background."
+  },
+  {
+    "token": "--ap-button-primary-foreground",
+    "mapping": "`var(--primary-foreground)`",
+    "purpose": "Text/icon color on primary buttons."
+  },
+  {
+    "token": "--ap-button-radius",
+    "mapping": "`var(--radius)`",
+    "purpose": "Button corner radius."
+  },
+  {
+    "token": "--ap-button-secondary",
+    "mapping": "`var(--secondary)`",
+    "purpose": "Secondary button background."
+  },
+  {
+    "token": "--ap-button-secondary-foreground",
+    "mapping": "`var(--secondary-foreground)`",
+    "purpose": "Text/icon color on secondary buttons."
+  },
+  {
+    "token": "--ap-card-border-width",
+    "mapping": "`1px`",
+    "purpose": "Card border thickness."
+  },
+  {
+    "token": "--ap-card-padding",
+    "mapping": "`calc(var(--spacing) * 9)`",
+    "purpose": "Standard card padding."
+  },
+  {
+    "token": "--ap-card-padding-compact",
+    "mapping": "`12px` fallback at use site",
+    "purpose": "Compact card padding; referenced with a local fallback rather than a global token declaration."
+  },
+  {
+    "token": "--ap-card-radius",
+    "mapping": "`var(--radius)`",
+    "purpose": "Card corner radius."
+  },
+  {
+    "token": "--ap-control-height",
+    "mapping": "`54px` fallback at use site; a local rule also uses `calc(var(--spacing) * 10)`",
+    "purpose": "Shared minimum/target height for form controls and toggles."
+  },
+  {
+    "token": "--ap-control-py",
+    "mapping": "`calc(var(--spacing) * 2)`",
+    "purpose": "Vertical control padding."
+  },
+  {
+    "token": "--ap-font-body",
+    "mapping": "`var(--font-sans)`",
+    "purpose": "Body copy font."
+  },
+  {
+    "token": "--ap-font-button",
+    "mapping": "`var(--font-serif)`",
+    "purpose": "Button text font."
+  },
+  {
+    "token": "--ap-font-eyebrow",
+    "mapping": "`var(--font-mono)`",
+    "purpose": "Eyebrow/overline font."
+  },
+  {
+    "token": "--ap-font-headline",
+    "mapping": "`var(--font-display)`",
+    "purpose": "Headline/display font."
+  },
+  {
+    "token": "--ap-font-label",
+    "mapping": "`var(--font-serif)`",
+    "purpose": "Form and interface label font."
+  },
+  {
+    "token": "--ap-font-number",
+    "mapping": "`var(--font-mono)`",
+    "purpose": "Numeric/data font."
+  },
+  {
+    "token": "--ap-font-subheading",
+    "mapping": "`var(--font-serif)`",
+    "purpose": "Subheading font."
+  },
+  {
+    "token": "--ap-form-column-gap",
+    "mapping": "`calc(var(--spacing) * 6)`",
+    "purpose": "Horizontal gap between form columns."
+  },
+  {
+    "token": "--ap-form-label-gap",
+    "mapping": "`calc(var(--spacing) * 2)`",
+    "purpose": "Gap between a field label and its control."
+  },
+  {
+    "token": "--ap-form-row-gap",
+    "mapping": "`calc(var(--spacing) * 6)`",
+    "purpose": "Vertical gap between form rows."
+  },
+  {
+    "token": "--ap-input-border-width",
+    "mapping": "`1px`",
+    "purpose": "Input/select/textarea border thickness."
+  },
+  {
+    "token": "--ap-input-padding",
+    "mapping": "`calc(var(--spacing) * 3)`",
+    "purpose": "Input content padding."
+  },
+  {
+    "token": "--ap-input-radius",
+    "mapping": "`var(--radius)`",
+    "purpose": "Input/select/textarea corner radius."
+  },
+  {
+    "token": "--ap-list-hover-multiplier",
+    "mapping": "`2`",
+    "purpose": "Multiplier used by list-item hover treatment."
+  },
+  {
+    "token": "--ap-muted",
+    "mapping": "`#777` fallback at use site",
+    "purpose": "Muted helper/status text where no explicit alias is declared in the blueprint. Semantically align with `--muted-foreground`."
+  },
+  {
+    "token": "--ap-muted-foreground",
+    "mapping": "`#737373` fallback at use site",
+    "purpose": "Muted secondary text; semantically aligns with `--muted-foreground`."
+  },
+  {
+    "token": "--ap-secondary-hover-strength",
+    "mapping": "`10%`",
+    "purpose": "Strength of secondary-surface hover adjustment."
+  },
+  {
+    "token": "--ap-secondary-ink",
+    "mapping": "`var(--foreground, #171717)`",
+    "purpose": "Foreground/ink color on secondary surfaces."
+  },
+  {
+    "token": "--ap-secondary-surface",
+    "mapping": "`var(--background, #fff)`",
+    "purpose": "Secondary surface background."
+  },
+  {
+    "token": "--ap-section-gap",
+    "mapping": "`calc(var(--spacing) * 6)`",
+    "purpose": "Standard spacing between section elements."
+  },
+  {
+    "token": "--ap-section-major-gap",
+    "mapping": "`calc(var(--spacing) * 18)`",
+    "purpose": "Larger separation between major sections."
+  }
+];
+
+const legacyAppThemeTokenRows: AppThemeTokenRow[] = [
+  {
+    "token": "--ap-action-primary",
+    "mapping": "Primary action; nearest current token `--ap-button-primary` → `--primary`.",
+    "purpose": "Archived only"
+  },
+  {
+    "token": "--ap-action-primary-text",
+    "mapping": "Primary action foreground; nearest `--ap-button-primary-foreground` → `--primary-foreground`.",
+    "purpose": "Archived only"
+  },
+  {
+    "token": "--ap-action-emphasis",
+    "mapping": "Emphasized action; nearest `--ap-button-accent` → `--accent`.",
+    "purpose": "Archived only"
+  },
+  {
+    "token": "--ap-action-emphasis-text",
+    "mapping": "Emphasized action foreground; nearest `--ap-button-accent-foreground` → `--accent-foreground`.",
+    "purpose": "Archived only"
+  },
+  {
+    "token": "--ap-bg-surface",
+    "mapping": "Surface background; nearest `--card` or `--background` depending on component layer.",
+    "purpose": "Archived only; confirm per component"
+  },
+  {
+    "token": "--ap-bg-surface-dark",
+    "mapping": "Dark navigation/surface background; no direct current semantic alias.",
+    "purpose": "Archived only"
+  },
+  {
+    "token": "--ap-bg-surface-subtle",
+    "mapping": "Subtle surface; nearest `--muted` or `--secondary`.",
+    "purpose": "Archived only; confirm per component"
+  },
+  {
+    "token": "--ap-border-subtle",
+    "mapping": "Subtle border; nearest `--border`.",
+    "purpose": "Archived only"
+  },
+  {
+    "token": "--ap-focus",
+    "mapping": "Focus indicator; nearest `--ring`.",
+    "purpose": "Archived only"
+  },
+  {
+    "token": "--ap-overlay-backdrop",
+    "mapping": "Overlay backdrop; no direct semantic theme-editor token.",
+    "purpose": "Archived only"
+  },
+  {
+    "token": "--ap-radius-full",
+    "mapping": "Fully rounded radius; no direct current semantic token (could be a fixed full-pill radius).",
+    "purpose": "Archived only"
+  },
+  {
+    "token": "--ap-radius-lg",
+    "mapping": "Large radius; nearest `--radius` only if a single global radius is intended.",
+    "purpose": "Archived only; scale lost"
+  },
+  {
+    "token": "--ap-radius-md",
+    "mapping": "Medium radius; nearest `--radius` only if a single global radius is intended.",
+    "purpose": "Archived only; scale lost"
+  },
+  {
+    "token": "--ap-status-danger-text",
+    "mapping": "Danger status foreground; nearest `--destructive-foreground` only where contrast semantics match.",
+    "purpose": "Archived only"
+  },
+  {
+    "token": "--ap-status-error-text",
+    "mapping": "Error status foreground; nearest `--destructive-foreground` only where contrast semantics match.",
+    "purpose": "Archived only"
+  },
+  {
+    "token": "--ap-status-success-bg",
+    "mapping": "Success status background; no direct current semantic token.",
+    "purpose": "Archived only"
+  },
+  {
+    "token": "--ap-status-success-text",
+    "mapping": "Success status foreground; no direct current semantic token.",
+    "purpose": "Archived only"
+  },
+  {
+    "token": "--ap-status-warning-bg",
+    "mapping": "Warning status background; no direct current semantic token.",
+    "purpose": "Archived only"
+  },
+  {
+    "token": "--ap-text-inverse",
+    "mapping": "Inverse text; no direct current semantic token.",
+    "purpose": "Archived only"
+  },
+  {
+    "token": "--ap-text-muted",
+    "mapping": "Muted text; nearest `--muted-foreground`.",
+    "purpose": "Archived only"
+  },
+  {
+    "token": "--ap-text-primary",
+    "mapping": "Primary text; nearest `--foreground`.",
+    "purpose": "Archived only"
+  },
+  {
+    "token": "--ap-text-secondary",
+    "mapping": "Secondary text; nearest `--muted-foreground`.",
+    "purpose": "Archived only"
+  }
+];
+
 export interface ThemeLookups {
   borderStyles: Array<{ code: string; label: string; description: string }>;
   buttonStyles: Array<{ code: string; label: string; description: string }>;
@@ -86,7 +429,7 @@ export function ThemesAndTypographyPanel({ api }: ThemesPanelProps) {
   const canMutate = canEdit && isPortfolioAdmin;
   const { rateCardsEnabled, loading: rateCardsFlagLoading } = useRateCardsFlag();
 
-  const [activeTab, setActiveTab] = useState<"appearance" | "fonts">("appearance");
+  const [activeTab, setActiveTab] = useState<"appearance" | "fonts" | "app-tokens">("appearance");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
@@ -531,7 +874,7 @@ export function ThemesAndTypographyPanel({ api }: ThemesPanelProps) {
       )}
 
       {/* Main Tabs: Appearance & Fonts */}
-      <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as "appearance" | "fonts")}>
+      <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as "appearance" | "fonts" | "app-tokens")}>
         <div className="flex items-center justify-between border-b border-border pb-3">
           <TabsList className="bg-muted/40">
             <TabsTrigger value="appearance" className="flex items-center gap-2">
@@ -541,6 +884,9 @@ export function ThemesAndTypographyPanel({ api }: ThemesPanelProps) {
             <TabsTrigger value="fonts" className="flex items-center gap-2">
               <Type className="h-4 w-4" />
               <span>Fonts & Typography</span>
+            </TabsTrigger>
+            <TabsTrigger value="app-tokens" className="flex items-center gap-2">
+              <span>App Tokens</span>
             </TabsTrigger>
           </TabsList>
 
@@ -1424,6 +1770,83 @@ export function ThemesAndTypographyPanel({ api }: ThemesPanelProps) {
               ))}
             </div>
           </div>
+        </TabsContent>
+
+        {/* ============================================================== */}
+        {/* APPLICATION TOKENS TAB                                        */}
+        {/* ============================================================== */}
+        <TabsContent value="app-tokens" className="space-y-6 pt-4">
+          <section className="rounded-xl border border-border bg-card p-5 shadow-xs">
+            <div className="flex flex-wrap items-start justify-between gap-4 border-b border-border pb-4">
+              <div>
+                <h2 className="text-base font-semibold text-foreground">Application-specific theme tokens</h2>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Reference for the admin application's <code>--ap-*</code> tokens, their semantic theme mappings, and intended use.
+                </p>
+              </div>
+              <a
+                href="/downloads/APP-THEME-TOKEN-MAP.md"
+                download="APP-THEME-TOKEN-MAP.md"
+                className="inline-flex h-9 shrink-0 items-center justify-center rounded-md border border-input bg-background px-3 text-sm font-medium text-foreground shadow-xs transition-colors hover:bg-accent hover:text-accent-foreground"
+              >
+                Download token map (.md)
+              </a>
+            </div>
+
+            <div className="pt-5">
+              <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+                <h3 className="text-sm font-semibold text-foreground">Current blueprint tokens</h3>
+                <span className="text-xs text-muted-foreground">{appThemeTokenRows.length} tokens</span>
+              </div>
+              <div className="overflow-x-auto rounded-lg border border-border">
+                <table className="w-full min-w-[760px] border-collapse text-left text-sm">
+                  <thead className="bg-muted/50 text-xs text-muted-foreground">
+                    <tr>
+                      <th scope="col" className="px-3 py-2.5 font-semibold">Application token</th>
+                      <th scope="col" className="px-3 py-2.5 font-semibold">Theme mapping / default</th>
+                      <th scope="col" className="px-3 py-2.5 font-semibold">Purpose</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {appThemeTokenRows.map((row) => (
+                      <tr key={row.token} className="align-top">
+                        <td className="whitespace-nowrap px-3 py-2.5 font-mono text-xs text-foreground">{row.token}</td>
+                        <td className="px-3 py-2.5 font-mono text-xs text-muted-foreground">{row.mapping}</td>
+                        <td className="px-3 py-2.5 text-sm text-muted-foreground">{row.purpose}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div className="pt-6">
+              <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+                <h3 className="text-sm font-semibold text-foreground">Archived migration tokens</h3>
+                <span className="text-xs text-muted-foreground">{legacyAppThemeTokenRows.length} legacy references</span>
+              </div>
+              <div className="overflow-x-auto rounded-lg border border-border">
+                <table className="w-full min-w-[760px] border-collapse text-left text-sm">
+                  <thead className="bg-muted/50 text-xs text-muted-foreground">
+                    <tr>
+                      <th scope="col" className="px-3 py-2.5 font-semibold">Legacy token</th>
+                      <th scope="col" className="px-3 py-2.5 font-semibold">Historical intent / nearest equivalent</th>
+                      <th scope="col" className="px-3 py-2.5 font-semibold">Purpose / status</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {legacyAppThemeTokenRows.map((row) => (
+                      <tr key={row.token} className="align-top">
+                        <td className="whitespace-nowrap px-3 py-2.5 font-mono text-xs text-foreground">{row.token}</td>
+                        <td className="px-3 py-2.5 text-sm text-muted-foreground">{row.mapping}</td>
+                        <td className="px-3 py-2.5 text-sm text-muted-foreground">{row.purpose}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </section>
         </TabsContent>
       </Tabs>
     </div>

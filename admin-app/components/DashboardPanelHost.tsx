@@ -32,6 +32,7 @@ import { Sparkles, Building } from "lucide-react";
 type HostApi = ReturnType<typeof createAdminDashboardApi>;
 type PanelComponent = (props: {
   api: HostApi;
+  referenceApi?: HostApi;
   collectionScope?: CollectionScope;
 }) => React.JSX.Element;
 
@@ -58,10 +59,10 @@ const REUSED_PANELS: Partial<Record<DashboardRouteId, PanelComponent>> = {
       <AdminResourcePanel api={api} section="policies" />
     </PageStack>
   ),
-  events: ({ api }) => (
+  events: ({ api, referenceApi }) => (
     <PageStack>
       <EventsCalendarPanel api={api} />
-      <EventsAdminPanel api={api} />
+      <EventsAdminPanel api={api} referenceApi={referenceApi} />
       <AdminResourcePanel api={api} section="events" />
     </PageStack>
   ),
@@ -95,6 +96,7 @@ export function DashboardPanelHost({
     () => (collectionScope ? scopeAmenityApi(rawApi, collectionScope) : rawApi),
     [rawApi, collectionScope],
   );
+  const referenceApi = useMemo(() => createAdminDashboardApi(), []);
 
   const Panel = REUSED_PANELS[route];
   // Read-only panels and resource sections with verified server filtering are delivered for selected properties.
@@ -133,7 +135,7 @@ export function DashboardPanelHost({
       )}
 
       {Panel ? (
-        <Panel key={tenantId + ":" + currentProperty.id} api={api} collectionScope={collectionScope} />
+        <Panel key={tenantId + ":" + currentProperty.id} api={api} referenceApi={referenceApi} collectionScope={collectionScope} />
       ) : RESOURCE_SECTIONS[route] ? (
         <AdminResourcePanel key={tenantId + ":" + currentProperty.id} api={api} section={route} />
       ) : (

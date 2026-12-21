@@ -25,7 +25,7 @@ export async function listAdminReferences(request: Request, env: AuthEnv & { DB?
   const denied = await verifyLocationAuthorized(principal, location, db);
   if (denied) return denied;
   const tenant = principal.tenantId;
-  const locations = await db.prepare("SELECT id, name, tenant_id FROM locations WHERE tenant_id=?1 AND (?2 IS NULL OR id=?2)").bind(tenant,location).all();
+  const locations = await db.prepare("SELECT id, name, slug, tenant_id FROM locations WHERE tenant_id=?1 AND (?2 IS NULL OR id=?2)").bind(tenant,location).all();
   const rooms = await db.prepare("SELECT id,name,tenant_id FROM room_types WHERE tenant_id=?1 AND (?2 IS NULL OR location_id=?2) AND (location_id IS NULL OR EXISTS (SELECT 1 FROM locations l WHERE l.id=room_types.location_id AND l.tenant_id=room_types.tenant_id))").bind(tenant,location).all();
   // Buildings domain: id, name, tenant_id, location_id — scoped like room_types.
   const buildings = await db.prepare("SELECT id, name, tenant_id, location_id FROM buildings WHERE tenant_id=?1 AND (?2 IS NULL OR location_id=?2) AND EXISTS (SELECT 1 FROM locations l WHERE l.tenant_id=?1 AND l.id=buildings.location_id)").bind(tenant,location).all();

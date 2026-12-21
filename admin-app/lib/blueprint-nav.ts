@@ -586,6 +586,8 @@ export interface PropertyScope {
   readonly name: string;
   readonly shortName: string;
   readonly location: string;
+  readonly timeZone?: string;
+  readonly locationSlug?: string;
   readonly isPortfolio?: boolean;
 }
 
@@ -595,6 +597,8 @@ export const PORTFOLIO_PROPERTIES: readonly PropertyScope[] = [
     name: "All Properties (Portfolio)",
     shortName: "All Properties",
     location: "Portfolio-wide",
+    timeZone: "America/New_York",
+    locationSlug: "catskills",
     isPortfolio: true,
   },
   {
@@ -602,23 +606,31 @@ export const PORTFOLIO_PROPERTIES: readonly PropertyScope[] = [
     name: "Urban Cowboy Catskills",
     shortName: "Catskills",
     location: "Big Indian, NY",
+    timeZone: "America/New_York",
+    locationSlug: "catskills",
   },
   {
     id: "nashville",
     name: "Urban Cowboy Nashville",
     shortName: "Nashville",
     location: "Nashville, TN",
+    timeZone: "America/Chicago",
+    locationSlug: "nashville-downtown",
   },
   {
     id: "dive-motel",
     name: "The Dive Motel",
     shortName: "The Dive Motel",
     location: "Nashville, TN",
+    timeZone: "America/Chicago",
+    locationSlug: "nashville-east",
   },
   {
     id: "denver",
     name: "Urban Cowboy Denver",
     shortName: "Denver",
     location: "Denver, CO",
+    timeZone: "America/Denver",
+    locationSlug: "denver",
   },
 ];

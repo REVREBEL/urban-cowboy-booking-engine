@@ -4,6 +4,7 @@ import * as React from "react";
 import type { DashboardApi } from "../../../src/dashboard/api.ts";
 import { createAdminDashboardApi } from "../../lib/dashboard-api.ts";
 import { useAdminProperty } from "../../lib/property-context.tsx";
+import { EVENT_TIME_ZONE } from "../../../src/types/event-contracts.ts";
 import { AdminResourcePanel } from "../AdminResourcePanel.tsx";
 import { Button } from "../ui/button.tsx";
 import {
@@ -21,6 +22,41 @@ import { Textarea } from "../ui/textarea.tsx";
 
 const INPUT_CLASS =
   "w-full";
+
+function toDateTimeLocal(value: string, timeZone: string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(date);
+  const part = (type: string) => parts.find((item) => item.type === type)?.value ?? "";
+  return `${part("year")}-${part("month")}-${part("day")}T${part("hour")}:${part("minute")}`;
+}
+
+function fromDateTimeLocal(value: string, timeZone: string): string {
+  const match = value.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/);
+  if (!match) throw new Error("Choose a valid event date and time.");
+  const [, year, month, day, hour, minute] = match;
+  const desired = Date.UTC(Number(year), Number(month) - 1, Number(day), Number(hour), Number(minute));
+  let timestamp = desired;
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    const rendered = toDateTimeLocal(new Date(timestamp).toISOString(), timeZone);
+    const renderedMatch = rendered.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/);
+    if (!renderedMatch) break;
+    const [, ry, rm, rd, rh, rmin] = renderedMatch;
+    const represented = Date.UTC(Number(ry), Number(rm) - 1, Number(rd), Number(rh), Number(rmin));
+    const difference = desired - represented;
+    if (difference === 0) return new Date(timestamp).toISOString();
+    timestamp += difference;
+  }
+  throw new Error("That local time does not exist because of a daylight-saving clock change.");
+}
 
 const WEEKDAY_LABELS = [
   { value: 0, label: "Sun" },
@@ -319,7 +355,7 @@ export function OutletsAdminPanel({ api: externalApi }: { api?: DashboardApi }) 
   );
 }
 
-export function EventsAdminPanel({ api: externalApi }: { api?: DashboardApi }) {
+export function EventsAdminPanel({ api: externalApi, referenceApi: externalReferenceApi }: { api?: DashboardApi; referenceApi?: DashboardApi }) {
   const { currentProperty } = useAdminProperty();
   const defaultApi = React.useMemo(
     () =>
@@ -329,15 +365,19 @@ export function EventsAdminPanel({ api: externalApi }: { api?: DashboardApi }) {
     [currentProperty.id, currentProperty.isPortfolio],
   );
   const api = externalApi ?? defaultApi;
+  const unscopedReferenceApi = React.useMemo(() => createAdminDashboardApi(), []);
+  const referenceApi = externalReferenceApi ?? unscopedReferenceApi;
 
   const [events, setEvents] = React.useState<any[]>([]);
   const [selectedId, setSelectedId] = React.useState<string>("");
+  const [selectedLocationId, setSelectedLocationId] = React.useState<string>("");
   const [title, setTitle] = React.useState("");
   const [slug, setSlug] = React.useState("");
   const [venueType, setVenueType] = React.useState<"onsite" | "offsite" | "custom" | "unknown">("custom");
   const [venueName, setVenueName] = React.useState("");
   const [venueAddress, setVenueAddress] = React.useState("");
-  const [startsAt, setStartsAt] = React.useState("2026-07-01T19:00:00");
+  const [startsAt, setStartsAt] = React.useState("");
+  const [timeZone, setTimeZone] = React.useState(currentProperty.timeZone ?? EVENT_TIME_ZONE);
   const [recurrenceType, setRecurrenceType] = React.useState<"one_time" | "daily" | "weekly" | "monthly">("one_time");
   const [weekdays, setWeekdays] = React.useState<number[]>([]);
   const [status, setStatus] = React.useState<"draft" | "published" | "archived">("published");
@@ -359,12 +399,15 @@ export function EventsAdminPanel({ api: externalApi }: { api?: DashboardApi }) {
 
   const selectEvent = (evt: any) => {
     setSelectedId(String(evt.id ?? ""));
+    setSelectedLocationId(String(evt.location_id ?? evt.locationId ?? ""));
     setTitle(String(evt.title ?? ""));
     setSlug(String(evt.slug ?? ""));
     setVenueType((evt.venue_type ?? evt.venueType ?? "custom") as "onsite" | "offsite" | "custom" | "unknown");
     setVenueName(String(evt.venue_name ?? evt.venueName ?? ""));
     setVenueAddress(String(evt.venue_address ?? evt.venueAddress ?? ""));
-    setStartsAt(String(evt.starts_at ?? evt.startsAt ?? "2026-07-01T19:00:00"));
+    const eventTimeZone = String(evt.time_zone ?? evt.timeZone ?? currentProperty.timeZone ?? EVENT_TIME_ZONE);
+    setTimeZone(eventTimeZone);
+    setStartsAt(toDateTimeLocal(String(evt.starts_at ?? evt.startsAt ?? ""), eventTimeZone));
     setRecurrenceType((evt.recurrence_type ?? evt.recurrenceType ?? "one_time") as "one_time" | "daily" | "weekly" | "monthly");
     setWeekdays(Array.isArray(evt.weekdays) ? evt.weekdays.map(Number) : []);
     setStatus((evt.status ?? "published") as "draft" | "published" | "archived");
@@ -383,14 +426,25 @@ export function EventsAdminPanel({ api: externalApi }: { api?: DashboardApi }) {
     setMessage(null);
     setError(null);
     try {
+      let locationId = selectedLocationId;
+      if (!locationId) {
+        const references = await referenceApi.get<{ tenantId: string; domains?: Record<string, any[]> }>("/api/admin/references");
+        const locations = (references.domains?.locations ?? []).filter((item: any) => item.tenant_id === references.tenantId);
+        const desiredSlug = currentProperty.locationSlug ?? (currentProperty.isPortfolio ? "catskills" : currentProperty.id);
+        const match = locations.find((item: any) => item.slug === desiredSlug);
+        if (!match?.id) throw new Error(`No database location is configured for ${currentProperty.shortName}.`);
+        locationId = String(match.id);
+        setSelectedLocationId(locationId);
+      }
       const payload = {
-        locationId: currentProperty.isPortfolio ? "loc-catskills" : currentProperty.id,
+        locationId,
         title,
         slug: slug || null,
         venueType,
         venueName: venueName || null,
         venueAddress: venueAddress || null,
-        startsAt,
+        timeZone,
+        startsAt: fromDateTimeLocal(startsAt, timeZone),
         recurrenceType,
         weekdays: recurrenceType === "weekly" ? weekdays : [],
         status,
@@ -442,7 +496,8 @@ export function EventsAdminPanel({ api: externalApi }: { api?: DashboardApi }) {
                   venue_type: "custom",
                   venue_name: "",
                   venue_address: "",
-                  starts_at: "2026-07-01T19:00:00",
+                  time_zone: currentProperty.timeZone ?? EVENT_TIME_ZONE,
+                  starts_at: "",
                   recurrence_type: "one_time",
                   weekdays: [],
                   status: "published",
@@ -506,14 +561,16 @@ export function EventsAdminPanel({ api: externalApi }: { api?: DashboardApi }) {
             />
           </label>
           <label className="grid gap-1 text-xs">
-            <span className="font-medium">Starts At (ISO)</span>
+            <span className="font-medium">Event Date &amp; Time</span>
             <Input
-              aria-label="Starts At"
+              aria-label="Event Date and Time"
+              type="datetime-local"
               className={INPUT_CLASS}
               value={startsAt}
               onChange={(e) => setStartsAt(e.target.value)}
               required
             />
+            <span className="text-[11px] text-muted-foreground">Event local time · {timeZone}</span>
           </label>
           <label className="grid gap-1 text-xs">
             <span className="font-medium">Recurrence Type</span>

@@ -1609,6 +1609,9 @@ test("11. Admin UI editor round-trip for Outlets (latitude/longitude), Events (v
         const res = await listAdminOutlets(new Request(`https://admin.test${path}`), env, auth(portfolioAdmin));
         return res.json();
       }
+      if (path.startsWith("/api/admin/references")) {
+        return { tenantId: TENANT_A, domains: { locations: [{ id: "loc-catskills", name: "The Catskills", slug: "catskills", tenant_id: TENANT_A }] } };
+      }
       if (path.startsWith("/api/admin/events")) {
         const res = await listAdminEvents(new Request(`https://admin.test${path}`), env, auth(portfolioAdmin));
         return res.json();
@@ -1733,7 +1736,7 @@ test("11. Admin UI editor round-trip for Outlets (latitude/longitude), Events (v
       React.createElement(
         AdminPropertyProvider,
         { properties: PORTFOLIO_PROPERTIES, initialPropertyId: "all", isSwitchingDelivered: true },
-        React.createElement(EventsAdminPanel, { api }),
+        React.createElement(EventsAdminPanel, { api, referenceApi: api }),
       ),
     );
     await act(async () => {
@@ -1744,6 +1747,9 @@ test("11. Admin UI editor round-trip for Outlets (latitude/longitude), Events (v
     fireEvent.change(screen.getByLabelText("Event Slug"), { target: { value: "campfire-vinyl" } });
     fireEvent.change(screen.getByLabelText("Venue Name"), { target: { value: "Fire Pit" } });
     fireEvent.change(screen.getByLabelText("Venue Address"), { target: { value: "682 Big Indian Rd, Fire Pit Lawn" } });
+    const eventDateTime = screen.getByLabelText("Event Date and Time") as HTMLInputElement;
+    assert.equal(eventDateTime.type, "datetime-local");
+    fireEvent.change(eventDateTime, { target: { value: "2027-02-01T19:30" } });
     fireEvent.change(screen.getByLabelText("Recurrence Type"), { target: { value: "weekly" } });
 
     await act(async () => {
@@ -1758,6 +1764,8 @@ test("11. Admin UI editor round-trip for Outlets (latitude/longitude), Events (v
     const savedEvent = db.prepare("SELECT * FROM events WHERE slug = 'campfire-vinyl'").get() as any;
     assert.ok(savedEvent);
     assert.equal(savedEvent.venue_address, "682 Big Indian Rd, Fire Pit Lawn");
+    assert.equal(savedEvent.starts_at, "2027-02-02T00:30:00.000Z");
+    assert.equal(savedEvent.time_zone, "America/New_York");
     const savedEventWeekdays = db.prepare("SELECT weekday FROM event_recurrence_weekdays WHERE event_id = ?").all(savedEvent.id) as any[];
     assert.deepEqual(savedEventWeekdays.map((r) => r.weekday), [5]);
     eventView.unmount();
