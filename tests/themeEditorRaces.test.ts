@@ -337,6 +337,7 @@ test("CustomThemesPanel P1: a failed theme switch exposes no cross-theme mutatio
 
   for (const failRevisions of [false, true]) {
     let failB = true;
+    let bLoads = 0;
     const restoreFetch = installFetch((url, init) => {
       const method = init?.method ?? "GET";
       if (url === "/api/themes" && method === "GET") return jsonResponse({ themes: [summaryA, summaryB] });
@@ -345,6 +346,7 @@ test("CustomThemesPanel P1: a failed theme switch exposes no cross-theme mutatio
       }
       if (url === "/api/themes/theme_a/revisions?include=tokens") return jsonResponse({ revisions: [] });
       if (url === "/api/themes/theme_b" && method === "GET") {
+        bLoads += 1;
         if (failB) throw new Error("getTheme(B) failed");
         return jsonResponse({ theme: themeDetail("theme_b", "Theme B", payloadB) });
       }
@@ -365,6 +367,10 @@ test("CustomThemesPanel P1: a failed theme switch exposes no cross-theme mutatio
       assert.equal(screen.queryByRole("button", { name: "Publish" }), null);
       assert.equal(screen.queryByRole("button", { name: "Discard Draft" }), null);
       assert.ok(screen.getByRole("button", { name: /Retry loading theme/ }), "a retry path must be offered");
+
+      const loadsBeforeReclick = bLoads;
+      await act(async () => { fireEvent.click(screen.getByRole("button", { name: /Theme B/ })); });
+      assert.ok(bLoads > loadsBeforeReclick, "re-clicking the selected failed theme must retry its load");
 
       failB = false;
       await act(async () => { fireEvent.click(screen.getByRole("button", { name: /Retry loading theme/ })); });

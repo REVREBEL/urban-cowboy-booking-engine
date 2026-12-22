@@ -324,7 +324,10 @@ export function CustomThemesPanel({ permission }: CustomThemesPanelProps) {
               <button
                 key={theme.id}
                 type="button"
-                onClick={() => selectTheme(theme.id)}
+                onClick={() => {
+                  if (theme.id === selectedId && !locked && !detailMatches) retryDetail();
+                  else selectTheme(theme.id);
+                }}
                 disabled={locked}
                 aria-current={theme.id === selectedId ? "true" : undefined}
                 className={`w-full rounded-md border p-3 text-left text-sm transition-colors ${theme.id === selectedId ? "border-primary bg-primary/5" : "border-border hover:bg-muted"}`}
@@ -481,7 +484,7 @@ export function CustomThemesPanel({ permission }: CustomThemesPanelProps) {
                     <TabsContent value="history" className="space-y-2">
                       <div className="flex items-center justify-between gap-2">
                         <p className="text-xs text-muted-foreground">Immutable revisions, newest first. Restoring appends a new published revision.</p>
-                        {error?.includes("cache") && <Button type="button" size="sm" variant="outline" onClick={revalidate} disabled={!canManage || locked}>Retry CSS revalidation</Button>}
+                        {error?.includes("cache") && <Button type="button" size="sm" variant="outline" onClick={revalidate} disabled={!canEdit}>Retry CSS revalidation</Button>}
                       </div>
                       <ul className="divide-y divide-border rounded-md border border-border">
                         {revisions.map((revision) => (
@@ -502,7 +505,7 @@ export function CustomThemesPanel({ permission }: CustomThemesPanelProps) {
                               size="sm"
                               variant="outline"
                               onClick={() => restore(revision.version)}
-                              disabled={!canManage || locked || revision.version === detail.publishedVersion}
+                              disabled={!canEdit || revision.version === detail.publishedVersion}
                             >
                               Restore
                             </Button>
