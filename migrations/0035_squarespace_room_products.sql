@@ -27,8 +27,6 @@ CREATE TABLE squarespace_room_products (
   UNIQUE (tenant_id, squarespace_product_id)
 );
 
-CREATE INDEX idx_squarespace_room_products_room_type
-  ON squarespace_room_products(tenant_id, room_type_id);
 
 -- Register the mapping table in the active tenant-scoped schema catalog.
 INSERT INTO schema_tables(tenant_id,table_name,display_name,description)
