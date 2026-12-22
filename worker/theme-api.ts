@@ -700,7 +700,7 @@ export async function publishCustomTheme(
   } catch {
     return errorResponse(
       "cache",
-      "Theme published but the public CSS cache could not be invalidated; retry after cache recovery.",
+      `Theme published but the public CSS cache could not be invalidated; call POST /api/themes/${id}/revalidate after cache recovery.`,
       503,
     );
   }
@@ -877,10 +877,48 @@ export async function rollbackCustomTheme(
   } catch {
     return errorResponse(
       "cache",
-      "Theme rolled back but the public CSS cache could not be invalidated; retry after cache recovery.",
+      `Theme rolled back but the public CSS cache could not be invalidated; call POST /api/themes/${id}/revalidate after cache recovery.`,
       503,
     );
   }
 
   return respond({ theme }, 200);
+}
+
+// ---------------------------------------------------------------------------
+// 10. revalidateThemeCss — idempotent retry for a failed invalidation
+// ---------------------------------------------------------------------------
+
+/** Re-run public CSS invalidation for an already published theme. A publish or
+ * rollback that could not confirm the shared generation reports 503 and points
+ * system admins here; this operation is safe to repeat any number of times. */
+export async function revalidateThemeCss(
+  ctx: ThemeApiCtx,
+  authorize?: ThemeApiAuthorize,
+  id?: string,
+): Promise<Response> {
+  if (!id) return errorResponse("id", "Theme ID is required", 400);
+
+  const authFn = resolveAuthorize(authorize);
+  const principal = await authFn(ctx.request, ctx.env, "admin");
+  if (principal instanceof Response) return principal;
+  if (!isSystemAdmin(principal)) {
+    return errorResponse("auth", "system_admin_required", 403);
+  }
+
+  const db = getDb(ctx.env);
+  if (!db) return errorResponse("D1", "D1 not configured", 503);
+  const themeRow = await db.prepare("SELECT id, tenant_id FROM custom_themes WHERE id = ?1").bind(id).first();
+  if (!themeRow) return errorResponse("id", "Theme not found", 404);
+
+  try {
+    await invalidateThemeCssForTheme(ctx.env, {
+      id,
+      tenantId: themeRow.tenant_id as string | null,
+    });
+  } catch {
+    return errorResponse("cache", "CSS cache invalidation is still unavailable; retry after recovery.", 503);
+  }
+
+  return respond({ id, revalidated: true }, 200);
 }

@@ -18,6 +18,7 @@ import {
   createCustomTheme,
   putCustomThemeDraft,
   publishCustomTheme,
+  revalidateThemeCss,
   rollbackCustomTheme,
 } from "../worker/theme-api.ts";
 import {
@@ -917,9 +918,22 @@ test("19. A publish reports failure when the generation cannot be replaced or re
     };
     await saveDraft(db, shim, idA, { light: { "--background": "GENSTUCK_V3" } });
     const published = await publishCustomTheme(apiCtx(shim, "POST"), allowSysAdmin, idA);
+    const publishedBody = await published.text();
     assert.equal(published.status, 503);
-    assert.match(await published.text(), /cache could not be invalidated/);
+    assert.match(publishedBody, /cache could not be invalidated/);
+    assert.match(publishedBody, new RegExp(`/api/themes/${idA}/revalidate`));
     assert.ok(await base.match(new Request(generationUrl)), "the old stamp is still present");
+
+    // The documented recovery path is idempotent and actually re-invalidates.
+    (globalThis as any).caches = { default: base };
+    const revalidated = await revalidateThemeCss(apiCtx(shim, "POST"), allowSysAdmin, idA);
+    assert.equal(revalidated.status, 200);
+    clearThemeCssCache();
+
+    const after = await getThemeCss(cssCtxWithCache(shim, HOST_A, pending));
+    assert.equal(after.headers.get("x-theme-version"), "3");
+    assert.match(await after.text(), /GENSTUCK_V3/);
+    await Promise.all(pending.splice(0));
   } finally {
     delete (globalThis as any).caches;
     db.close();
