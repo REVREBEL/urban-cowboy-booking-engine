@@ -75,15 +75,18 @@ export function CustomThemesPanel({ permission }: CustomThemesPanelProps) {
   const [busy, setBusy] = React.useState<string | null>(null);
   const [message, setMessage] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
+  const requestTokenRef = React.useRef(0);
 
-  const loadDetail = React.useCallback(async (id: string) => {
+  const loadDetail = React.useCallback(async (id: string, isCurrent: () => boolean) => {
     const loaded = await themeApi.getTheme(id);
+    const revisions = await themeApi.listThemeRevisions(id);
+    if (!isCurrent()) return;
     const working = workingPayload(loaded);
     setDetail(loaded);
     setPayload(working);
     setBaseline(JSON.stringify(working));
     setNote("");
-    setRevisions(await themeApi.listThemeRevisions(id));
+    setRevisions(revisions);
   }, []);
 
   React.useEffect(() => {
@@ -105,14 +108,21 @@ export function CustomThemesPanel({ permission }: CustomThemesPanelProps) {
     if (!selectedId) return;
     let active = true;
     setError(null);
-    loadDetail(selectedId).catch((err: unknown) => { if (active) setError(describeError(err)); });
+    const token = ++requestTokenRef.current;
+    const isCurrent = () => active && token === requestTokenRef.current;
+    loadDetail(selectedId, isCurrent).catch((err: unknown) => {
+      if (isCurrent()) setError(describeError(err));
+    });
     return () => { active = false; };
   }, [selectedId, loadDetail]);
 
   const refresh = React.useCallback(async () => {
     const list = await themeApi.listThemes();
     setThemes(list);
-    if (selectedId) await loadDetail(selectedId);
+    if (selectedId) {
+      const token = ++requestTokenRef.current;
+      await loadDetail(selectedId, () => token === requestTokenRef.current);
+    }
   }, [selectedId, loadDetail]);
 
   const run = React.useCallback(async (label: string, action: () => Promise<void>) => {
