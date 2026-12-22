@@ -338,6 +338,7 @@ test("CustomThemesPanel P1: a failed theme switch exposes no cross-theme mutatio
   for (const failRevisions of [false, true]) {
     let failB = true;
     let bLoads = 0;
+    let bRevisionLoads = 0;
     const restoreFetch = installFetch((url, init) => {
       const method = init?.method ?? "GET";
       if (url === "/api/themes" && method === "GET") return jsonResponse({ themes: [summaryA, summaryB] });
@@ -347,10 +348,11 @@ test("CustomThemesPanel P1: a failed theme switch exposes no cross-theme mutatio
       if (url === "/api/themes/theme_a/revisions?include=tokens") return jsonResponse({ revisions: [] });
       if (url === "/api/themes/theme_b" && method === "GET") {
         bLoads += 1;
-        if (failB) throw new Error("getTheme(B) failed");
+        if (failB && !failRevisions) throw new Error("getTheme(B) failed");
         return jsonResponse({ theme: themeDetail("theme_b", "Theme B", payloadB) });
       }
       if (url === "/api/themes/theme_b/revisions?include=tokens") {
+        bRevisionLoads += 1;
         if (failB && failRevisions) throw new Error("revisions(B) failed");
         return jsonResponse({ revisions: [] });
       }
@@ -362,6 +364,11 @@ test("CustomThemesPanel P1: a failed theme switch exposes no cross-theme mutatio
 
       await act(async () => { fireEvent.click(screen.getByRole("button", { name: /Theme B/ })); });
       await screen.findByRole("alert");
+      assert.equal(
+        bRevisionLoads > 0,
+        failRevisions,
+        failRevisions ? "the revisions(B) failure path must be reached" : "a detail failure must stop before revisions(B)",
+      );
       assert.equal(screen.queryByLabelText("--background"), null, "A's payload must not remain editable under B");
       assert.equal(screen.queryByRole("button", { name: "Save Draft" }), null);
       assert.equal(screen.queryByRole("button", { name: "Publish" }), null);
