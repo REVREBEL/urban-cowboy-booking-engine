@@ -3,6 +3,9 @@ import { resolve, relative, basename } from 'node:path';
 import { createHash } from 'node:crypto';
 import { parseArgs } from 'node:util';
 import { optimize } from 'svgo';
+import { createD1Client } from './lib/d1-rest.mjs';
+import { assertApprovedTarget, D1_TARGET, D1_STAGING_TARGET } from './lib/d1-target.mjs';
+import { createIconImportApi } from './lib/icon-import-d1.mjs';
 import { validateSvg } from './lib/svg-validator.mjs';
 const { values: v } = parseArgs({ options: { env:{type:'string',default:'local'}, apply:{type:'boolean'}, manifest:{type:'string'}, report:{type:'string'}, 'confirm-production':{type:'boolean'}, 'allow-similar':{type:'boolean'}, replace:{type:'boolean'} } });
 const targets={local:'http://127.0.0.1:3001',staging:'https://book-staging.urbancowboy.revrebel.io',production:'https://be-admin.urbancowboy.revrebel.io'};
@@ -16,7 +19,7 @@ async function walk(dir){const result=[];for(const e of await readdir(dir,{withF
 const headers={'Content-Type':'application/json',Origin:base};
 if(process.env.ICON_IMPORT_COOKIE)headers.Cookie=process.env.ICON_IMPORT_COOKIE;
 if(process.env.CF_ACCESS_CLIENT_ID && process.env.CF_ACCESS_CLIENT_SECRET){headers['CF-Access-Client-Id']=process.env.CF_ACCESS_CLIENT_ID;headers['CF-Access-Client-Secret']=process.env.CF_ACCESS_CLIENT_SECRET;}
-async function api(path,body,method){
+async function localApi(path,body,method){
   const r=await fetch(base+path,{method:method||(body?'POST':'GET'),headers,body:body?JSON.stringify(body):undefined,redirect:'error',signal:AbortSignal.timeout(30000)});
   const isJson = r.headers.get('content-type')?.includes('application/json');
   let data;
@@ -27,6 +30,8 @@ async function api(path,body,method){
   }
   return {status:r.status,ok:r.ok,data};
 }
+const api=v.env==='local'?localApi:createIconImportApi(createD1Client(v.env==='production'?D1_TARGET:D1_STAGING_TARGET,assertApprovedTarget('.env').token),'urban-cowboy',Boolean(v.apply));
+if(v.env!=='local' && v.replace) throw Error('Remote replacement is not supported by direct import; existing icons are preserved');
 const eligible=new Set(['amenities','badges','buildings','detailed','icons-simple']);
 function prepareSvg(raw){
   // Never optimize unvalidated input into an accepted SVG.
@@ -34,7 +39,7 @@ function prepareSvg(raw){
   const optimized=optimize(initial.sanitized,{multipass:true,plugins:[{name:'preset-default',params:{overrides:{removeViewBox:false,cleanupIds:false,convertPathData:{floatPrecision:3},cleanupNumericValues:{floatPrecision:3}}}},'removeDimensions']}).data;
   return validateSvg(optimized)||initial;
 }
-const list=await api('/api/admin/icons?status=all');if(!list.ok||list.status!==200||!Array.isArray(list.data?.items))throw Error('Registry authentication failed: '+list.status);
+const list=await api('/api/admin/icons?status=all');if(!list.ok||list.status!==200||!Array.isArray(list.data?.items))throw Error('Registry read failed: '+list.status);
 const categoryCodes=new Set(list.data.categories.map(c=>c.code));
 const inventory=[];
 for(const path of await walk(root)){const file=relative(root,path);if(!eligible.has(file.split('/')[0])||file.toLowerCase().startsWith('badges/eligibility/'))continue;const raw=await readFile(path,'utf8');const valid=prepareSvg(raw);const slug=basename(path,'.svg').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');const category=classify(file);if(!categoryCodes.has(category))throw Error('Unknown system category: '+category);inventory.push({file,slug,name:slug.split('-').map(x=>x[0]?.toUpperCase()+x.slice(1)).join(' '),category,sourceHash:hash(raw),optimizedHash:valid?hash(valid.sanitized):null,originalSize:Buffer.byteLength(raw),size:valid?Buffer.byteLength(valid.sanitized):Buffer.byteLength(raw),reason:!valid?'invalid_svg':valid.sanitized.length>100000?'over_api_limit':null});}
