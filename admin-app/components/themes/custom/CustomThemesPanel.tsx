@@ -82,10 +82,21 @@ export function CustomThemesPanel({ permission }: CustomThemesPanelProps) {
   const coordinator = coordinatorRef.current;
   const loadsRef = React.useRef<PendingLoadTracker | null>(null);
   if (!loadsRef.current) loadsRef.current = new PendingLoadTracker(setLoadingDetail);
+  const selectedIdRef = React.useRef<string | null>(null);
 
   const selectTheme = React.useCallback((id: string | null) => {
     coordinator.select(id);
+    if (selectedIdRef.current === id) return;
+    selectedIdRef.current = id;
     setSelectedId(id);
+    // Never leave the previous theme's detail or payload editable against a new ID.
+    setDetail(null);
+    setPayload(null);
+    setBaseline("");
+    setRevisions([]);
+    setNote("");
+    setError(null);
+    setMessage(null);
   }, [coordinator]);
 
   const loadDetail = React.useCallback(async (id: string, isCurrent: () => boolean) => {
@@ -95,6 +106,7 @@ export function CustomThemesPanel({ permission }: CustomThemesPanelProps) {
       const loaded = await themeApi.getTheme(id);
       const revisions = await themeApi.listThemeRevisions(id);
       if (!isCurrent()) return;
+      if (loaded.id !== id) throw new Error(`Theme response mismatch: expected ${id}, received ${loaded.id}.`);
       const working = workingPayload(loaded);
       setDetail(loaded);
       setPayload(working);
@@ -133,6 +145,16 @@ export function CustomThemesPanel({ permission }: CustomThemesPanelProps) {
     return () => { active = false; };
   }, [selectedId, loadDetail, coordinator]);
 
+  const retryDetail = React.useCallback(() => {
+    const id = selectedIdRef.current;
+    if (!id) return;
+    setError(null);
+    const isCurrent = coordinator.beginDetail(id);
+    loadDetail(id, isCurrent).catch((err: unknown) => {
+      if (isCurrent()) setError(describeError(err));
+    });
+  }, [coordinator, loadDetail]);
+
   const refresh = React.useCallback(async (actionId: string | null) => {
     if (!actionId) return;
     await coordinator.refresh(
@@ -157,6 +179,9 @@ export function CustomThemesPanel({ permission }: CustomThemesPanelProps) {
 
   const dirty = payload !== null && JSON.stringify(payload) !== baseline;
   const locked = busy !== null || loadingDetail;
+  const detailMatches = detail !== null && payload !== null && detail.id === selectedId;
+  const canEdit = canManage && !locked && detailMatches;
+  const canPublish = canEdit && !dirty && detail?.draftVersion != null;
 
   const updateToken = (scope: "light" | "dark", token: string, value: string) => {
     setPayload((current) => current ? {
@@ -183,7 +208,7 @@ export function CustomThemesPanel({ permission }: CustomThemesPanelProps) {
   };
 
   const saveDraft = () => {
-    if (!payload || !selectedId) return;
+    if (!canEdit || !payload || !selectedId) return;
     try {
       validateThemePayload(payload);
     } catch (err) {
@@ -198,7 +223,7 @@ export function CustomThemesPanel({ permission }: CustomThemesPanelProps) {
   };
 
   const discardDraft = () => {
-    if (!selectedId) return;
+    if (!canEdit || !selectedId) return;
     void run("discard", async () => {
       await themeApi.discardThemeDraft(selectedId);
       await refresh(selectedId);
@@ -207,7 +232,7 @@ export function CustomThemesPanel({ permission }: CustomThemesPanelProps) {
   };
 
   const publish = () => {
-    if (!selectedId) return;
+    if (!canPublish || !selectedId || !detail || detail.id !== selectedId) return;
     void run("publish", async () => {
       await themeApi.publishTheme(selectedId);
       await refresh(selectedId);
@@ -216,7 +241,7 @@ export function CustomThemesPanel({ permission }: CustomThemesPanelProps) {
   };
 
   const revalidate = () => {
-    if (!selectedId) return;
+    if (!canEdit || !selectedId) return;
     void run("revalidate", async () => {
       await themeApi.revalidateThemeCss(selectedId);
       setMessage("Public CSS revalidation confirmed.");
@@ -224,7 +249,7 @@ export function CustomThemesPanel({ permission }: CustomThemesPanelProps) {
   };
 
   const restore = (version: number) => {
-    if (!selectedId) return;
+    if (!canEdit || !selectedId) return;
     void run(`restore-${version}`, async () => {
       const result = await themeApi.restoreThemeRevision(selectedId, version, note || `Restore version ${version}`);
       await refresh(selectedId);
@@ -233,7 +258,7 @@ export function CustomThemesPanel({ permission }: CustomThemesPanelProps) {
   };
 
   const applyImport = () => {
-    if (!payload) return;
+    if (!canEdit || !payload) return;
     setError(null);
     setMessage(null);
     try {
@@ -317,8 +342,19 @@ export function CustomThemesPanel({ permission }: CustomThemesPanelProps) {
           </CardContent>
         </Card>
 
-        {!detail || !payload ? (
-          <Card><CardContent className="p-6 text-sm text-muted-foreground">Select a theme to edit its tokens and publication state.</CardContent></Card>
+        {!detailMatches ? (
+          <Card>
+            <CardContent className="flex flex-col items-start gap-2 p-6 text-sm text-muted-foreground">
+              <span>
+                {loadingDetail ? "Loading selected theme…"
+                  : error && selectedId ? "The selected theme could not be loaded."
+                    : "Select a theme to edit its tokens and publication state."}
+              </span>
+              {!locked && error && selectedId && (
+                <Button type="button" size="sm" variant="outline" onClick={retryDetail}>Retry loading theme</Button>
+              )}
+            </CardContent>
+          </Card>
         ) : (
           <div className="flex min-w-0 flex-col gap-4">
             <Card>
@@ -339,9 +375,10 @@ export function CustomThemesPanel({ permission }: CustomThemesPanelProps) {
                 <div className="flex flex-wrap items-center gap-2">
                   <Button type="button" size="sm" onClick={saveDraft} disabled={!canManage || locked || !dirty}>Save Draft</Button>
                   <Button type="button" size="sm" variant="outline" onClick={discardDraft} disabled={!canManage || locked || !detail.draftVersion}>Discard Draft</Button>
-                  <Button type="button" size="sm" onClick={publish} disabled={!canManage || locked || !detail.draftVersion}>Publish</Button>
+                  <Button type="button" size="sm" onClick={publish} disabled={!canPublish}>Publish</Button>
                   {busy && <span className="text-xs text-muted-foreground">Working: {busy}…</span>}
                 </div>
+                {dirty && <p className="text-xs text-amber-700 dark:text-amber-300">Save Draft before publishing — unsaved edits are not published.</p>}
                 <div className="flex flex-col gap-2 border-t border-border pt-3">
                   <label className="flex flex-col gap-1 text-xs" htmlFor="theme-revision-note">
                     <span className="font-medium">Revision note</span>
@@ -429,8 +466,14 @@ export function CustomThemesPanel({ permission }: CustomThemesPanelProps) {
                         />
                         <div className="flex flex-wrap gap-2">
                           <Button type="button" size="sm" onClick={applyImport} disabled={!canManage || locked || !importText.trim()}>Import into editor</Button>
-                          <Button type="button" size="sm" variant="outline" onClick={() => downloadTextFile(`theme-${selectedId}.css`, exportThemeCss(payload, selectedId ?? "theme", detail.publishedVersion ?? 0), "text/css")}>Export CSS</Button>
-                          <Button type="button" size="sm" variant="outline" onClick={() => downloadTextFile(`theme-${selectedId}.json`, exportThemeJson(payload), "application/json")}>Export JSON</Button>
+                          <Button type="button" size="sm" variant="outline" onClick={() => {
+                            if (!detailMatches || detail.id !== selectedId) return;
+                            downloadTextFile(`theme-${selectedId}.css`, exportThemeCss(payload, selectedId ?? "theme", detail.publishedVersion ?? 0), "text/css");
+                          }}>Export CSS</Button>
+                          <Button type="button" size="sm" variant="outline" onClick={() => {
+                            if (!detailMatches || detail.id !== selectedId) return;
+                            downloadTextFile(`theme-${selectedId}.json`, exportThemeJson(payload), "application/json");
+                          }}>Export JSON</Button>
                         </div>
                         <p className="text-xs text-muted-foreground">Imports only change local editor state. Keys missing from an import keep their current value.</p>
                       </div>
