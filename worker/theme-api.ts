@@ -39,6 +39,7 @@ import {
   DARK_TOKEN_NAMES,
   DIMENSION_KEYS,
 } from "../src/shared/theme-api.ts";
+import { invalidateThemeCssForTheme } from "./theme-css.ts";
 
 // ---------------------------------------------------------------------------
 // Exported types/contract (matching the contract spec)
@@ -688,6 +689,22 @@ export async function publishCustomTheme(
     publishedAt: (guardCheck.published_at as string | null) ?? null,
   };
 
+  // COW-189 (M2): a new published revision changes the public stylesheet for
+  // the theme's hostnames (and, for the default theme, every inheritor).
+  // A failed invalidation is reported rather than silently claiming success.
+  try {
+    await invalidateThemeCssForTheme(ctx.env, {
+      id,
+      tenantId: themeRow.tenant_id as string | null,
+    });
+  } catch {
+    return errorResponse(
+      "cache",
+      `Theme published but the public CSS cache could not be invalidated; call POST /api/themes/${id}/revalidate after cache recovery.`,
+      503,
+    );
+  }
+
   return respond({ theme }, 200);
 }
 
@@ -850,5 +867,58 @@ export async function rollbackCustomTheme(
     version: newVersion,
   };
 
+  // COW-189 (M2): a rollback advances the published pointer, so every hostname
+  // resolving to this theme must stop serving the previous revision.
+  try {
+    await invalidateThemeCssForTheme(ctx.env, {
+      id: updated.id as string,
+      tenantId: themeRow.tenant_id as string | null,
+    });
+  } catch {
+    return errorResponse(
+      "cache",
+      `Theme rolled back but the public CSS cache could not be invalidated; call POST /api/themes/${id}/revalidate after cache recovery.`,
+      503,
+    );
+  }
+
   return respond({ theme }, 200);
+}
+
+// ---------------------------------------------------------------------------
+// 10. revalidateThemeCss — idempotent retry for a failed invalidation
+// ---------------------------------------------------------------------------
+
+/** Re-run public CSS invalidation for an already published theme. A publish or
+ * rollback that could not confirm the shared generation reports 503 and points
+ * system admins here; this operation is safe to repeat any number of times. */
+export async function revalidateThemeCss(
+  ctx: ThemeApiCtx,
+  authorize?: ThemeApiAuthorize,
+  id?: string,
+): Promise<Response> {
+  if (!id) return errorResponse("id", "Theme ID is required", 400);
+
+  const authFn = resolveAuthorize(authorize);
+  const principal = await authFn(ctx.request, ctx.env, "admin");
+  if (principal instanceof Response) return principal;
+  if (!isSystemAdmin(principal)) {
+    return errorResponse("auth", "system_admin_required", 403);
+  }
+
+  const db = getDb(ctx.env);
+  if (!db) return errorResponse("D1", "D1 not configured", 503);
+  const themeRow = await db.prepare("SELECT id, tenant_id FROM custom_themes WHERE id = ?1").bind(id).first();
+  if (!themeRow) return errorResponse("id", "Theme not found", 404);
+
+  try {
+    await invalidateThemeCssForTheme(ctx.env, {
+      id,
+      tenantId: themeRow.tenant_id as string | null,
+    });
+  } catch {
+    return errorResponse("cache", "CSS cache invalidation is still unavailable; retry after recovery.", 503);
+  }
+
+  return respond({ id, revalidated: true }, 200);
 }

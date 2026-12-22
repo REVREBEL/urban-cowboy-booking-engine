@@ -140,9 +140,13 @@ import {
   putCustomThemeDraft,
   deleteCustomThemeDraft,
   publishCustomTheme,
+  revalidateThemeCss,
   listCustomThemeRevisions,
   rollbackCustomTheme,
 } from "./theme-api.ts";
+
+// COW-189 (M2) — public per-hostname theme stylesheet
+import { getThemeCss } from "./theme-css.ts";
 import {
   listAdminRates,
   getAdminRate,
@@ -539,6 +543,11 @@ async function handleRequest(request: Request, env: Env, ctx: ExecutionContext):
       if (request.method === "POST") return createTheme(adminCtx);
       return json({ error: "not_found" }, 404);
     }
+    // COW-189 (M2) — public theme stylesheet, resolved from the trusted request hostname.
+    if (url.pathname === "/api/theme.css") {
+      if (request.method === "GET") return getThemeCss(adminCtx);
+      return json({ error: "method_not_allowed" }, 405);
+    }
     // COW-188 — Custom Theme API (NEW prefix /api/themes/..., distinct from /api/admin/themes/...)
     // Distinguish with regex: ^/api/themes(?:/|$)
     // Routes registered from most specific to least specific.
@@ -558,6 +567,14 @@ async function handleRequest(request: Request, env: Env, ctx: ExecutionContext):
       try { id = decodeURIComponent(themeIdPublish[1]); }
       catch { return json({ error: "invalid_theme_id" }, 400); }
       return publishCustomTheme(adminCtx, undefined, id);
+    }
+    const themeIdRevalidate = url.pathname.match(/^\/api\/themes\/([^/]+)\/revalidate\/?$/);
+    if (themeIdRevalidate) {
+      if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
+      let id: string;
+      try { id = decodeURIComponent(themeIdRevalidate[1]); }
+      catch { return json({ error: "invalid_theme_id" }, 400); }
+      return revalidateThemeCss(adminCtx, undefined, id);
     }
     const themeIdRevisions = url.pathname.match(/^\/api\/themes\/([^/]+)\/revisions\/?$/);
     if (themeIdRevisions) {
