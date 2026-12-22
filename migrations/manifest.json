@@ -159,7 +159,7 @@
     {
       "id": 32,
       "file": "0032_policy_content_category.sql",
-      "sha256": "a0cc5e42a867adcab413c964b65e138c5f4522edffe3ec9e13f25c92ddedde9c"
+      "sha256": "188f18984333dba341cd8974172e153a0054dc64cc736bf4b798274250f42c52"
     },
     {
       "id": 33,
@@ -173,12 +173,17 @@
     },
     {
       "id": 35,
-      "file": "0035_squarespace_room_products.sql",
-      "sha256": "62f0182aec6b620567035aab3c0145dead1e7ed565424cb73df3cd8eb12a80b5"
+      "file": "0035_socials_content_category.sql",
+      "sha256": "5b79913d274c7a9555d6b0c6170d4a8314a053f508dd20ddca2df4595895dfd9"
     },
     {
       "id": 36,
-      "file": "0036_squarespace_pending_images.sql",
+      "file": "0036_squarespace_room_products.sql",
+      "sha256": "62f0182aec6b620567035aab3c0145dead1e7ed565424cb73df3cd8eb12a80b5"
+    },
+    {
+      "id": 37,
+      "file": "0037_squarespace_pending_images.sql",
       "sha256": "080d25487624a3d0e06df211a207dc24c9292f2cc8e44eaaed3b9cd0c90f7af3"
     }
   ]

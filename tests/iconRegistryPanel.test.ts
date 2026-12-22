@@ -11,7 +11,15 @@ test("IconRegistryPanel filters the registry and retires an icon through the sta
   globalThis.Node = dom.window.Node as any;
   globalThis.Element = dom.window.Element as any;
   globalThis.HTMLElement = dom.window.HTMLElement as any;
+  globalThis.EventTarget = dom.window.EventTarget as any;
   globalThis.Event = dom.window.Event as any;
+  globalThis.CustomEvent = dom.window.CustomEvent as any;
+  globalThis.KeyboardEvent = dom.window.KeyboardEvent as any;
+  globalThis.NodeFilter = dom.window.NodeFilter as any;
+  globalThis.DocumentFragment = dom.window.DocumentFragment as any;
+  globalThis.HTMLFormElement = dom.window.HTMLFormElement as any;
+  globalThis.HTMLSelectElement = dom.window.HTMLSelectElement as any;
+  globalThis.HTMLElement.prototype.scrollIntoView = () => {};
   globalThis.MouseEvent = dom.window.MouseEvent as any;
   globalThis.getComputedStyle = dom.window.getComputedStyle.bind(dom.window) as any;
   globalThis.MutationObserver = dom.window.MutationObserver as any;
@@ -35,7 +43,7 @@ test("IconRegistryPanel filters the registry and retires an icon through the sta
   });
 
   const icon = {
-    id: "icon-1", name: "Copper Tub", slug: "copper-tub", category: "amenities", status: "active",
+    id: "icon-1", name: "Copper Tub", slug: "copper-tub", category: "rooms", status: "active",
     is_global: 1, locationIds: [], linked_ids: {},
   };
   const gets: Array<{ path: string; params: Record<string, unknown> }> = [];
@@ -46,7 +54,7 @@ test("IconRegistryPanel filters the registry and retires an icon through the sta
     get: async (url: string, params: Record<string, unknown> = {}) => {
       gets.push({ path: url, params });
       if (url === "/api/admin/app-settings") return { items: [], locations: [] };
-      return { items: [icon], categories: ["amenities"] };
+      return { items: [icon], categories: [{ id: "rooms", code: "rooms", name: "Rooms" }] };
     },
     post: async (url: string, body: any) => {
       posts.push({ url, body });
@@ -65,18 +73,15 @@ test("IconRegistryPanel filters the registry and retires an icon through the sta
     const { IconRegistryPanel } = await import(pathToFileURL(path.resolve(tmpDir, "bundle.js")).href);
 
     render(React.createElement(IconRegistryPanel, { api }));
-    const category = (await screen.findByLabelText("Category")) as HTMLSelectElement;
-    assert.ok(Array.from(category.options).some(option => option.value === "amenities"));
-    await act(async () => {
-      fireEvent.change(category, { target: { value: "amenities" } });
-    });
-    assert.ok(gets.some(call => call.path === "/api/admin/icons" && call.params.category === "amenities"));
+    const category = await screen.findByRole("combobox", { name: "Filter by category" });
+    await act(async () => { fireEvent.keyDown(category, { key: "ArrowDown" }); });
+    await act(async () => { fireEvent.click(await screen.findByRole("option", { name: "Rooms" })); });
+    assert.ok(gets.some(call => call.path === "/api/admin/icons" && call.params.category === "rooms"));
 
-    const status = screen.getByLabelText("Status") as HTMLSelectElement;
-    await act(async () => {
-      fireEvent.change(status, { target: { value: "inactive" } });
-    });
-    assert.ok(gets.some(call => call.path === "/api/admin/icons" && call.params.status === "inactive" && call.params.category === "amenities"));
+    const status = screen.getByRole("combobox", { name: "Filter by status" });
+    await act(async () => { fireEvent.keyDown(status, { key: "ArrowDown" }); });
+    await act(async () => { fireEvent.click(await screen.findByRole("option", { name: "Inactive" })); });
+    assert.ok(gets.some(call => call.path === "/api/admin/icons" && call.params.status === "inactive" && call.params.category === "rooms"));
 
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Retire" }));

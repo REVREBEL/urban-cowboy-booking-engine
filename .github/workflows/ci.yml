@@ -9,11 +9,32 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
-  validate:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      full: ${{ steps.scope.outputs.full }}
+      database: ${{ steps.scope.outputs.database }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: scope
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          python3 scripts/test-ci-scope.py
+          python3 scripts/ci-scope.py
+
+  application:
+    needs: changes
     runs-on: ubuntu-latest
     timeout-minutes: 25
-
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
@@ -37,7 +58,12 @@ jobs:
       - name: Typecheck
         run: pnpm run typecheck
 
+      - name: Presentation regression tests
+        if: needs.changes.outputs.full == 'false'
+        run: node --test tests/photoCssIntegration.test.ts tests/controlDesignContract.test.ts
+
       - name: Install Chromium for browser tests
+        if: needs.changes.outputs.full == 'true'
         run: pnpm exec playwright install --with-deps chromium
 
       # Vite proxies /api/* to the local Cloudflare Vite Worker at 127.0.0.1:8787. Start it before
@@ -46,6 +72,7 @@ jobs:
         run: pnpm run build
 
       - name: Start local Cloudflare Worker
+        if: needs.changes.outputs.full == 'true'
         run: |
           pnpm run dev:worker > /tmp/urban-cowboy-worker.log 2>&1 &
           echo $! > /tmp/urban-cowboy-worker.pid
@@ -65,10 +92,41 @@ jobs:
           exit 1
 
       - name: Prototype regression tests
+        if: needs.changes.outputs.full == 'true'
         run: pnpm run test:prototype
 
       - name: Test
+        if: needs.changes.outputs.full == 'true'
         run: pnpm test
+
+      - name: Stop local Cloudflare Worker
+        if: always()
+        run: |
+          if [ -f /tmp/urban-cowboy-worker.pid ]; then
+            kill "$(cat /tmp/urban-cowboy-worker.pid)" 2>/dev/null || true
+          fi
+
+  database:
+    needs: changes
+    if: needs.changes.outputs.database == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: pnpm/action-setup@v6
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
 
       - name: Validate D1 seed and foreign keys
         run: pnpm run test:seed
@@ -79,9 +137,23 @@ jobs:
           pnpm run test:migrate
           pnpm run d1:migrate:check
 
-      - name: Stop local Cloudflare Worker
-        if: always()
+
+  validate:
+    needs: [changes, application, database]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require selected checks to pass
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          APPLICATION: ${{ needs.application.result }}
+          DATABASE: ${{ needs.database.result }}
+          DATABASE_REQUIRED: ${{ needs.changes.outputs.database }}
         run: |
-          if [ -f /tmp/urban-cowboy-worker.pid ]; then
-            kill "$(cat /tmp/urban-cowboy-worker.pid)" 2>/dev/null || true
+          test "$CHANGES" = success
+          test "$APPLICATION" = success
+          if [ "$DATABASE_REQUIRED" = true ]; then
+            test "$DATABASE" = success
+          else
+            test "$DATABASE" = skipped
           fi

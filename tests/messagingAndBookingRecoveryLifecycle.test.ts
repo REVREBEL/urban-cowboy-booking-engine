@@ -1718,7 +1718,7 @@ test("7. Predecessor migration preservation & rollback safety (0024 up and down)
   db.exec("PRAGMA foreign_keys = ON");
 
   const migrationFiles = readdirSync(new URL("../migrations/", import.meta.url))
-    .filter((f) => f.endsWith(".sql") && !f.startsWith("0024_"))
+    .filter((f) => f.endsWith(".sql") && f < "0024_")
     .sort();
   for (const file of migrationFiles) {
     db.exec(read(`migrations/${file}`));

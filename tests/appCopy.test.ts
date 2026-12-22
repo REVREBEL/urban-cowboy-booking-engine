@@ -36,12 +36,12 @@ function makeDb() {
       ('${DENVER}','${TENANT}','denver','Denver','mews-config-denver'),
       ('foreign-location','${OTHER}','foreign','Foreign Place',NULL);
     INSERT INTO icons
-      (id, tenant_id, name, slug, category, svg_content, svg_hash, normalized_svg_hash, is_global, status)
+      (id, tenant_id, name, slug, category, category_id, svg_content, svg_hash, normalized_svg_hash, is_global, status)
     VALUES
-      ('icon-global','${TENANT}','Global Icon','global-icon','general','<svg/>','hash-global','norm-global',1,'active'),
-      ('icon-cats','${TENANT}','Cats Icon','cats-icon','general','<svg/>','hash-cats','norm-cats',0,'active'),
-      ('icon-denver','${TENANT}','Denver Icon','denver-icon','general','<svg/>','hash-denver','norm-denver',0,'active'),
-      ('icon-other','${OTHER}','Other Icon','other-icon','general','<svg/>','hash-other','norm-other',1,'active');
+      ('icon-global','${TENANT}','Global Icon','global-icon','other','other','<svg/>','hash-global','norm-global',1,'active'),
+      ('icon-cats','${TENANT}','Cats Icon','cats-icon','other','other','<svg/>','hash-cats','norm-cats',0,'active'),
+      ('icon-denver','${TENANT}','Denver Icon','denver-icon','other','other','<svg/>','hash-denver','norm-denver',0,'active'),
+      ('icon-other','${OTHER}','Other Icon','other-icon','other','other','<svg/>','hash-other','norm-other',1,'active');
     INSERT INTO icon_locations (tenant_id, icon_id, location_id) VALUES
       ('${TENANT}','icon-cats','${CATS}'),
       ('${TENANT}','icon-denver','${DENVER}');
@@ -379,7 +379,7 @@ function makeLegacyDb() {
   db.exec("PRAGMA foreign_keys = ON");
   const manifest = JSON.parse(read("migrations/manifest.json")) as { migrations: { file: string }[] };
   for (const entry of manifest.migrations) {
-    if (!entry.file.includes("wordsmith")) db.exec(read(`migrations/${entry.file}`));
+    if (entry.file < "0021_") db.exec(read(`migrations/${entry.file}`));
   }
   db.exec(`
     INSERT INTO tenants (id, slug, name) VALUES ('${TENANT}','urban-cowboy','Urban Cowboy');
