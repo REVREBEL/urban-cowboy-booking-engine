@@ -171,10 +171,11 @@ export function MediaUploadForm({
     setFiles((current) => current.map((entry, i) => (i === index ? { ...entry, ...patch } : entry)));
   }, []);
 
-  // `retriesLeft` is passed explicitly (not read back from state) because the
-  // recursive retry runs inside one closure where setFiles has not re-rendered
-  // yet; reading state there would never decrement and could retry forever.
-  const submitOne = useCallback(async (index: number, retriesLeft?: number): Promise<void> => {
+  // `retriesLeft` and `pendingImageId` are passed explicitly (not read back from
+  // state) because the recursive retry runs inside one closure where setFiles has
+  // not re-rendered yet; reading state there would never decrement and could
+  // retry forever or omit the updated pendingImageId.
+  const submitOne = useCallback(async (index: number, retriesLeft?: number, pendingImageId?: string): Promise<void> => {
     const entry = files[index];
     if (!entry) return;
     const remainingRetries = retriesLeft ?? entry.autoRetriesLeft;
@@ -190,7 +191,9 @@ export function MediaUploadForm({
     form.set("altText", altText.trim() ? altText.trim() : "");
     form.set("caption", caption.trim() ? caption.trim() : "");
     if (allowDuplicate) form.set("allowDuplicate", "true");
-    if (entry.pendingImageId) form.set("pendingImageId", entry.pendingImageId);
+    // Use explicitly passed pendingImageId (for retries) or fall back to entry's value
+    const activePendingImageId = pendingImageId ?? entry.pendingImageId;
+    if (activePendingImageId) form.set("pendingImageId", activePendingImageId);
     form.set("file", entry.file);
 
     try {
@@ -237,7 +240,7 @@ export function MediaUploadForm({
         if (remainingRetries > 0) {
           patchFile(index, { autoRetriesLeft: remainingRetries - 1 });
           await new Promise((resolve) => setTimeout(resolve, PENDING_RETRY_DELAY_MS));
-          await submitOne(index, remainingRetries - 1);
+          await submitOne(index, remainingRetries - 1, result.pendingImageId);
         }
         return;
       }
