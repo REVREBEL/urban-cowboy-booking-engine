@@ -34,6 +34,9 @@ test("proxy allows dashboard API families and rejects local, guest and traversal
     "/api/recovery",
     "/api/engine-options/flags",
     "/api/admin/engine-options",
+    "/api/themes",
+    "/api/themes/theme_default/draft",
+    "/api/themes/theme_default/revisions?include=tokens",
   ]) {
     assert.equal(isAllowedDashboardApiPath(path), true, path);
   }
@@ -44,6 +47,8 @@ test("proxy allows dashboard API families and rejects local, guest and traversal
     "/api/engine-options",
     "/api/engine-options/unknown",
     "/api/engine-options/flags/extra",
+    "/api/theme.css",
+    "/api/themes-extra",
     "/api/admin/../auth/session",
     "/api/admin/%2e%2e/auth/session",
     "/api/admin/%2Fauth/session",
