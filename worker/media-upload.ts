@@ -458,7 +458,7 @@ export async function uploadAdminMedia(
         // to ensure the same file content (sha256) is being registered.
         if (pendingImageId) {
           const binding = await db.prepare(
-            "SELECT sha256, squarespace_product_id FROM squarespace_pending_images WHERE tenant_id = ?1 AND pending_image_id = ?2 AND expires_at > datetime('now')"
+            "SELECT sha256, squarespace_product_id FROM squarespace_pending_images WHERE tenant_id = ?1 AND pending_image_id = ?2 AND datetime(expires_at) > datetime('now')"
           ).bind(scope, pendingImageId).first() as { sha256: string; squarespace_product_id: string } | null;
           if (!binding) {
             results.push({ ...result, status: "failed", error: "pending_image_expired", message: "Pending image ID expired or not found. Please re-upload the file." });
