@@ -175,6 +175,11 @@
       "id": 35,
       "file": "0035_squarespace_room_products.sql",
       "sha256": "2048d6b4e563a7f3e4ff42f9b85774ebdcd967e7c360fb1aa4b9abcfe2723e6a"
+    },
+    {
+      "id": 36,
+      "file": "0036_squarespace_pending_images.sql",
+      "sha256": "080d25487624a3d0e06df211a207dc24c9292f2cc8e44eaaed3b9cd0c90f7af3"
     }
   ]
 }

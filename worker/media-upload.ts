@@ -211,7 +211,7 @@ async function resolveReplaceTarget(
 
   let roomTypeId: string;
   if (explicitRoomTypeId) {
-    if (!roomTypeIds.includes(explicitRoomTypeId)) {
+    if (roomTypeIds.length > 0 && !roomTypeIds.includes(explicitRoomTypeId)) {
       return json({
         error: "room_type_not_placed",
         message: "replaceMediaId is not placed on the supplied room type; replacement must target one of the asset's rooms",
@@ -454,6 +454,26 @@ export async function uploadAdminMedia(
         const sha256 = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
 
         let imageId = pendingImageId;
+        // If retrying with a pendingImageId, validate it against the stored binding
+        // to ensure the same file content (sha256) is being registered.
+        if (pendingImageId) {
+          const binding = await db.prepare(
+            "SELECT sha256, squarespace_product_id FROM squarespace_pending_images WHERE tenant_id = ?1 AND pending_image_id = ?2 AND expires_at > datetime('now')"
+          ).bind(scope, pendingImageId).first() as { sha256: string; squarespace_product_id: string } | null;
+          if (!binding) {
+            results.push({ ...result, status: "failed", error: "pending_image_expired", message: "Pending image ID expired or not found. Please re-upload the file." });
+            continue;
+          }
+          if (binding.sha256 !== sha256) {
+            results.push({ ...result, status: "failed", error: "pending_image_mismatch", message: "Pending image ID does not match the uploaded file content. Please re-upload the file." });
+            continue;
+          }
+          if (binding.squarespace_product_id !== target.squarespaceProductId) {
+            results.push({ ...result, status: "failed", error: "pending_image_product_mismatch", message: "Pending image ID belongs to a different product. Please re-upload the file." });
+            continue;
+          }
+          // Binding valid; proceed to poll/register without re-upload
+        }
         // sha256 dedupe runs before any provider call (and again on a
         // pendingImageId retry): a create-path hit returns the existing asset
         // and no Squarespace upload or duplicate registration happens. The
@@ -496,6 +516,11 @@ export async function uploadAdminMedia(
           client, target.squarespaceProductId, imageId, pollDeadlineAt, doSleep, phaseController.signal,
         );
         if (settled.state === "budget") {
+          // Store the pending image binding for safe retry validation
+          const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+          await db.prepare(
+            "INSERT OR REPLACE INTO squarespace_pending_images (tenant_id, pending_image_id, sha256, squarespace_product_id, expires_at) VALUES (?1, ?2, ?3, ?4, ?5)"
+          ).bind(scope, imageId, sha256, target.squarespaceProductId, expiresAt).run();
           results.push({
             ...result,
             status: "processing",
