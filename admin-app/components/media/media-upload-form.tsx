@@ -139,6 +139,7 @@ export function MediaUploadForm({
   const [caption, setCaption] = useState("");
   const [allowDuplicate, setAllowDuplicate] = useState(false);
   const [files, setFiles] = useState<FileState[]>([]);
+  const submittingFileRef = useRef<number | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const cancelledRef = useRef(0);
@@ -168,7 +169,15 @@ export function MediaUploadForm({
   }, [api, lockedRoomTypeId, locationId]);
 
   const patchFile = useCallback((index: number, patch: Partial<FileState>) => {
-    setFiles((current) => current.map((entry, i) => (i === index ? { ...entry, ...patch } : entry)));
+    setFiles((current) => {
+      const inFlight = submittingFileRef.current;
+      if (inFlight !== null && inFlight !== index) {
+        // Another file is being submitted; only allow updates to that file
+        console.warn('Ignoring patchFile for different index during submission');
+        return current;
+      }
+      return current.map((entry, i) => (i === index ? { ...entry, ...patch } : entry));
+    });
   }, []);
 
   // `retriesLeft` and `pendingImageId` are passed explicitly (not read back from
@@ -465,8 +474,8 @@ export function MediaUploadForm({
                     type="button"
                     disabled={submitting}
                     onClick={() => {
-                      patchFile(index, { autoRetriesLeft: AUTO_PENDING_RETRIES });
-                      void submitOne(index, AUTO_PENDING_RETRIES);
+                      // Route manual retry through the same submission lock
+                      patchFile(index, { status: "queued", autoRetriesLeft: AUTO_PENDING_RETRIES });
                     }}
                   >
                     Retry

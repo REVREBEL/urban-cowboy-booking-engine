@@ -510,6 +510,16 @@ export async function uploadAdminMedia(
           );
           imageId = uploaded.imageId;
         }
+        // Persist the pending image binding immediately after receiving the
+        // provider image ID. This ensures the binding exists before any
+        // subsequent operation (polling, product read, registration) that might
+        // fail transiently. If a transient error occurs, the retry will use the
+        // existing binding instead of uploading a second binary.
+        const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+        await db.prepare(
+          "INSERT OR REPLACE INTO squarespace_pending_images (tenant_id, pending_image_id, sha256, squarespace_product_id, expires_at) VALUES (?1, ?2, ?3, ?4, ?5)"
+        ).bind(scope, imageId, sha256, target.squarespaceProductId, expiresAt).run();
+
         result.squarespaceImageId = imageId;
 
         const settled = await pollUntilSettled(
