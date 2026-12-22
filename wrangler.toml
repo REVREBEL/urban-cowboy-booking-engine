@@ -114,6 +114,12 @@ CONTENT_SOURCE_ROOM_GALLERIES = "__ENV_CONTENT_SOURCE_ROOM_GALLERIES__"
 
 PHOTO_HOTSPOT_SOURCE = "__ENV_PHOTO_HOTSPOT_SOURCE__"
 
+# COW-186 optional Squarespace Products API v2 overrides (omit from .env to use
+# the defaults: https://api.squarespace.com and a 5000ms poll budget). The API
+# key itself is a Worker secret, never a plaintext variable.
+SQUARESPACE_API_BASE_URL = "__ENV_SQUARESPACE_API_BASE_URL__"
+SQUARESPACE_UPLOAD_POLL_BUDGET_MS = "__ENV_SQUARESPACE_UPLOAD_POLL_BUDGET_MS__"
+
 # Secret binding names are declared here; their values are loaded from .env
 # and passed to Wrangler through --secrets-file, never as plaintext vars.
 

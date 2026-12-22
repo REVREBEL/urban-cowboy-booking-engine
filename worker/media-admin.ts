@@ -117,7 +117,7 @@ async function verifyAssetAccess(
   return verifyLocationAuthorized(authorization, locationId, db);
 }
 
-async function stableAliasId(
+export async function stableAliasId(
   tenantId: string,
   mediaId: string,
   aliasType: string,
@@ -154,7 +154,7 @@ function mutationFailure(operation: string, error: unknown): Response {
   return json({ error: `${operation}_failed`, message }, status, "no-store");
 }
 
-async function findDuplicateMedia(
+export async function findDuplicateMedia(
   db: D1Database,
   tenantId: string,
   metadataTable: string,
@@ -209,7 +209,7 @@ async function findDuplicateMedia(
   `).bind(tenantId, sha256, sourceUrl, filename, locationId).first();
 }
 
-function duplicateAssetPayload(row: any) {
+export function duplicateAssetPayload(row: any) {
   return {
     id: row.id,
     mediaId: row.id,

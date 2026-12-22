@@ -31,9 +31,11 @@ import {
   FileCode,
   ArrowUpRight,
   Archive,
+  Upload,
 } from "lucide-react";
 import { Input } from "../ui/input.tsx";
 import { NativeSelect } from "../ui/native-select.tsx";
+import { MediaUploadForm } from "./media-upload-form.tsx";
 
 
 function isHttpSourceUrl(value: string): boolean {
@@ -227,6 +229,9 @@ export function MediaLibraryPanel({ api }: { api: DashboardApi }) {
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
 
+  // COW-186 Squarespace upload dialog state
+  const [uploadOpen, setUploadOpen] = useState(false);
+
   // Load details when inspectingId changes
   useEffect(() => {
     const requestId = ++inspectRequestId.current;
@@ -401,10 +406,16 @@ export function MediaLibraryPanel({ api }: { api: DashboardApi }) {
           </Button>
         </div>
 
-        <Button variant="default" size="sm" onClick={() => setCreateOpen(true)} className="gap-1.5">
-          <Plus className="h-4 w-4" />
-          Add Media Asset
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button variant="default" size="sm" onClick={() => setUploadOpen(true)} className="gap-1.5">
+            <Upload className="h-4 w-4" />
+            Upload Images
+          </Button>
+          <Button variant="outline" size="sm" onClick={() => setCreateOpen(true)} className="gap-1.5">
+            <Plus className="h-4 w-4" />
+            Add Media Asset
+          </Button>
+        </div>
       </div>
 
       {/* Main Assets Grid / States */}
@@ -952,6 +963,35 @@ export function MediaLibraryPanel({ api }: { api: DashboardApi }) {
               onClick={handleCreateAsset}
             >
               {creating ? "Creating..." : "Create Asset (v1)"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* COW-186 SQUARESPACE UPLOAD MODAL */}
+      <Dialog open={uploadOpen} onOpenChange={setUploadOpen}>
+        <DialogContent className="max-w-xl max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Upload className="h-5 w-5 text-primary" />
+              Upload Images to Squarespace
+            </DialogTitle>
+            <DialogDescription>
+              Uploads each image to the hidden Squarespace product mapped to the
+              selected room type and registers it in this media library. Uploaded
+              images are not guest-visible until they are placed in a room gallery
+              and published.
+            </DialogDescription>
+          </DialogHeader>
+          <MediaUploadForm
+            api={api}
+            locationId={currentPropertyId}
+            allowDuplicateControl
+            onAsset={() => reload()}
+          />
+          <DialogFooter className="flex justify-end border-t border-border pt-3">
+            <Button variant="outline" size="sm" onClick={() => setUploadOpen(false)}>
+              Close
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -40,7 +40,7 @@ if (!renderOnly && configTemplate !== join(root, "wrangler.toml")) fail("CF depl
 const dryRun = args.has("--dry-run");
 const envArg = option("--env-file");
 const sourcePath = envArg ? resolve(root, envArg) : join(root, ".env");
-const workerSecretNames = ["WEBFLOW_CMS_API_TOKEN", "ADMIN_TOKEN"];
+const workerSecretNames = ["WEBFLOW_CMS_API_TOKEN", "ADMIN_TOKEN", "SQUARESPACE_API_KEY"];
 const requiredVars = [
   "MEWS_CLIENT",
   "MEWS_BASE_URL",

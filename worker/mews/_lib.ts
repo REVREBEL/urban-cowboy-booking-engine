@@ -82,6 +82,16 @@ export interface Env {
   // Optional outbound email dispatch webhook/provider endpoint and bearer token.
   RECOVERY_EMAIL_PROVIDER_URL?: string;
   RECOVERY_EMAIL_PROVIDER_TOKEN?: string;
+  // COW-186 Squarespace Products API v2 (admin image uploads only; guests
+  // never call Squarespace). Provision the key via
+  // `wrangler secret put SQUARESPACE_API_KEY`. An unset key makes the upload
+  // endpoint fail closed with 503 squarespace_not_configured.
+  SQUARESPACE_API_KEY?: string;
+  // Optional override for the Products API v2 base URL (defaults to
+  // https://api.squarespace.com) and the per-request status-poll budget in
+  // milliseconds (default 5000, clamped 500-25000).
+  SQUARESPACE_API_BASE_URL?: string;
+  SQUARESPACE_UPLOAD_POLL_BUDGET_MS?: string;
 }
 
 // POST best-effort d'un JSON vers une URL de webhook. No-op si l'URL est absente/invalide.

@@ -142,7 +142,10 @@ test("room gallery helpers call the admin routes without a client tenant scope",
 
 test("dashboard requests carry a bounded deadline so stalled calls reach the error state", () => {
   const source = readFileSync(new URL("../src/dashboard/api.ts", import.meta.url), "utf8");
-  assert.match(source, /AbortSignal\.timeout\(REQUEST_TIMEOUT_MS\)/);
+  // The deadline is parameterized (multipart uploads use a longer one), but the
+  // default must stay the standard request timeout.
+  assert.match(source, /timeoutMs: number = REQUEST_TIMEOUT_MS/);
+  assert.match(source, /AbortSignal\.timeout\(timeoutMs\)/);
   assert.match(source, /AbortSignal\.any\(existing \? \[existing, deadline\] : \[deadline\]\)/);
   assert.match(source, /new AbortController\(\)/, "runtimes without any() get a composed fallback");
   assert.match(source, /clearTimeout\(timer\)/, "the fallback timer is released on settle");

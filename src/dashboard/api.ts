@@ -33,6 +33,10 @@ export interface DashboardApiOptions {
 // Bound every dashboard network call so a stalled connection rejects into the
 // panel's existing error/retry state instead of leaving it loading forever.
 const REQUEST_TIMEOUT_MS = 10_000;
+// Multipart uploads carry multi-megabyte binaries; match the maximum proxy
+// timeout (admin API_REQUEST_TIMEOUT_MS, 1-60s) so the client does not cut a
+// large upload the proxy would have accepted.
+const UPLOAD_TIMEOUT_MS = 60_000;
 
 interface DeadlineSignal {
   signal: AbortSignal;
@@ -45,9 +49,9 @@ interface DeadlineSignal {
  * but not any(), so composition must not depend on any() being present or the
  * caller's cancellation would be silently dropped.
  */
-function requestSignal(existing?: AbortSignal | null): DeadlineSignal {
+function requestSignal(existing?: AbortSignal | null, timeoutMs: number = REQUEST_TIMEOUT_MS): DeadlineSignal {
   if (typeof AbortSignal.timeout === "function" && typeof AbortSignal.any === "function") {
-    const deadline = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
+    const deadline = AbortSignal.timeout(timeoutMs);
     return {
       signal: AbortSignal.any(existing ? [existing, deadline] : [deadline]),
       dispose: () => {},
@@ -58,9 +62,9 @@ function requestSignal(existing?: AbortSignal | null): DeadlineSignal {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let deadline: AbortSignal | undefined;
   if (typeof AbortSignal.timeout === "function") {
-    deadline = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
+    deadline = AbortSignal.timeout(timeoutMs);
   } else {
-    timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+    timer = setTimeout(() => controller.abort(), timeoutMs);
   }
 
   const abortFromDeadline = () => controller.abort(deadline?.reason);
@@ -113,6 +117,8 @@ export interface DashboardApi {
   }>;
   getAdminMediaItem<T>(mediaId: string): Promise<T>;
   createAdminMedia<T>(input: unknown): Promise<T>;
+  /** COW-186: multipart Squarespace image upload (one file per call from the UI). */
+  uploadAdminMediaForm<T>(formData: FormData): Promise<T>;
   replaceAdminMediaVersion<T>(mediaId: string, input: unknown): Promise<T>;
   setAdminMediaPlacement<T>(mediaId: string, input: unknown): Promise<T>;
   retireAdminMedia<T>(mediaId: string, input?: unknown): Promise<T>;
@@ -217,6 +223,33 @@ export function createDashboardApi(options: DashboardApiOptions = {}): Dashboard
         credentials: "same-origin",
         signal: timed.signal,
         body: JSON.stringify(body),
+      });
+      if (!response.ok) {
+        const text = await response.text().catch(() => "");
+        throw errorFrom(response.status, text);
+      }
+      return (await response.json()) as T;
+    } finally {
+      timed.dispose();
+    }
+  }
+
+  /**
+   * COW-186 multipart upload. The browser sets the Content-Type (with the
+   * multipart boundary); passing it manually would corrupt the request body.
+   * Uploads may carry multi-megabyte binaries, so the client deadline is the
+   * maximum proxy timeout (API_REQUEST_TIMEOUT_MS allows 1-60s) instead of the
+   * standard JSON request timeout.
+   */
+  async function postForm<T>(path: string, formData: FormData): Promise<T> {
+    if (!path.startsWith("/api/")) throw new Error("Dashboard API paths must start with /api/");
+    const timed = requestSignal(null, UPLOAD_TIMEOUT_MS);
+    try {
+      const response = await doFetch(scopedPath(path), {
+        method: "POST",
+        credentials: "same-origin",
+        signal: timed.signal,
+        body: formData,
       });
       if (!response.ok) {
         const text = await response.text().catch(() => "");
@@ -371,6 +404,9 @@ export function createDashboardApi(options: DashboardApiOptions = {}): Dashboard
     },
     async createAdminMedia<T>(input: unknown): Promise<T> {
       return post<T>("/api/admin/media", input);
+    },
+    async uploadAdminMediaForm<T>(formData: FormData): Promise<T> {
+      return postForm<T>("/api/admin/media/upload", formData);
     },
     async replaceAdminMediaVersion<T>(mediaId: string, input: unknown): Promise<T> {
       return post<T>(`/api/admin/media/${encodeURIComponent(mediaId)}/replace`, input);
