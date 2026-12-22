@@ -1,6 +1,6 @@
 # SVG Icon Import and Review
 
-Bulk import existing SVG artwork into the Urban Cowboy Icon Registry through the admin API. Run all commands from the repository root. The workflow is local first, staging second, production only after explicit approval.
+Bulk import existing SVG artwork into the Urban Cowboy Icon Registry through the local admin API or direct remote D1 API. Run all commands from the repository root. The workflow is local first, staging second, production only after explicit approval.
 
 ## Prerequisites
 
@@ -97,10 +97,10 @@ The configured targets are:
 | Environment | Base URL |
 | --- | --- |
 | local | `http://127.0.0.1:3001` |
-| staging | `https://book-staging.urbancowboy.revrebel.io` |
-| production | `https://be-admin.urbancowboy.revrebel.io` |
+| staging | `urban-cowboy-content-staging` (D1) |
+| production | `urban-cowboy-content` (D1) |
 
-Remote imports require a manifest. Set authentication through `ICON_IMPORT_COOKIE` and, where applicable, both `CF_ACCESS_CLIENT_ID` and `CF_ACCESS_CLIENT_SECRET`. Do not commit credentials. Remote admin API connectivity and authentication have not yet been verified.
+Remote imports require a manifest and the existing project .env with CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN (D1 read/write permission). No Access cookie or service token is required. SVG content is stored in D1, not R2. Remote imports create new icons only; replacement remains available through the local/Admin workflow because published snapshots must be refreshed.
 
 ```sh
 node scripts/import-svg-icons.mjs --env staging --manifest svg-icon-import-manifest.json
