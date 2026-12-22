@@ -60,6 +60,12 @@ const HOSTNAME_PATTERN =
 interface L2Pointer {
   readonly themeId: string;
   readonly version: number;
+  /** Generation captured when the pointer was written; stale pointers fail closed. */
+  readonly generation: string;
+}
+
+interface L2Generation {
+  readonly generation: string;
 }
 
 // ---------------------------------------------------------------------------
@@ -68,9 +74,13 @@ interface L2Pointer {
 
 const memoryCache = new Map<string, CachedThemeCss>();
 
+/** Last known generation when no shared L2 is available (e.g. node --test). */
+let localGeneration: string | null = null;
+
 /** Test-only reset so module state never leaks between acceptance cases. */
 export function clearThemeCssCache(): void {
   memoryCache.clear();
+  localGeneration = null;
 }
 
 function isFresh(entry: CachedThemeCss, now: number = Date.now()): boolean {
@@ -87,6 +97,10 @@ function l2Cache(): Cache | null {
   return typeof caches !== "undefined" && typeof caches.default !== "undefined"
     ? caches.default
     : null;
+}
+
+function generationRequest(): Request {
+  return new Request(`${L2_ORIGIN}/__generation.json`);
 }
 
 function pointerRequest(hostname: string): Request {
@@ -123,6 +137,43 @@ async function l2Delete(cache: Cache, request: Request): Promise<void> {
     await cache.delete(request);
   } catch {
     // A failed cache delete must never fail a publish/rollback.
+  }
+}
+
+// A random generation is a shared invalidation stamp. Publishing bumps it, so
+// pointers written by *any* isolate in the previous generation fail closed on
+// the next read, even when hostname enumeration fails or cannot reach them.
+function newGeneration(): string {
+  return crypto.randomUUID();
+}
+
+async function readGeneration(cache: Cache | null): Promise<string | null> {
+  if (!cache) return localGeneration;
+  const stored = await l2Read<L2Generation>(cache, generationRequest());
+  return stored?.generation ?? null;
+}
+
+async function writeGeneration(cache: Cache | null, generation: string): Promise<void> {
+  if (!cache) {
+    localGeneration = generation;
+    return;
+  }
+  await l2Write(cache, generationRequest(), { generation } satisfies L2Generation);
+}
+
+async function ensureGeneration(cache: Cache | null): Promise<string> {
+  const existing = await readGeneration(cache);
+  if (existing) return existing;
+  const generation = newGeneration();
+  await writeGeneration(cache, generation);
+  return generation;
+}
+
+async function bumpGeneration(cache: Cache | null): Promise<void> {
+  try {
+    await writeGeneration(cache, newGeneration());
+  } catch {
+    // A failed generation write must not turn a successful publish into a 500.
   }
 }
 
@@ -191,6 +242,7 @@ export async function getThemeCss(ctx: ThemeCssCtx): Promise<Response> {
 
   const key = themeCssCacheKey(hostname);
   const cache = l2Cache();
+  const currentGeneration = await readGeneration(cache);
 
   // L1 hit — fresh entries are served with zero D1 queries. When L2 is active
   // the current pointer is consulted so a publish in another isolate cannot
@@ -204,7 +256,8 @@ export async function getThemeCss(ctx: ThemeCssCtx): Promise<Response> {
       // pointer. Treating `null` as a hit would keep serving the old revision
       // until this entry's TTL expires. Likewise a changed pointer means a new
       // revision was published. Both cases fall through to D1 re-resolution.
-      if (!pointer || pointer.themeId !== l1.themeId || pointer.version !== l1.version) {
+      if (!pointer || pointer.generation !== currentGeneration
+        || pointer.themeId !== l1.themeId || pointer.version !== l1.version) {
         memoryCache.delete(key);
       } else {
         return cssResponse(l1, ctx.request);
@@ -223,12 +276,17 @@ export async function getThemeCss(ctx: ThemeCssCtx): Promise<Response> {
         cache,
         cssRequest(hostname, pointer.themeId, pointer.version),
       );
-      if (stored && stored.themeId === pointer.themeId && stored.version === pointer.version && isFresh(stored)) {
+      if (pointer.generation === currentGeneration
+        && stored && stored.themeId === pointer.themeId && stored.version === pointer.version && isFresh(stored)) {
         memoryCache.set(key, stored);
         return cssResponse(stored, ctx.request);
       }
     }
   }
+
+  // Capture the generation at resolution time. A publish after this point bumps
+  // it, and the deferred write below must then refuse to publish a stale pointer.
+  const generationAtRead = currentGeneration ?? await ensureGeneration(cache);
 
   const db = getDb(ctx.env);
   if (!db) return errorResponse(503, "d1_unavailable", "D1 not configured.");
@@ -299,11 +357,13 @@ export async function getThemeCss(ctx: ThemeCssCtx): Promise<Response> {
   if (cache) {
     ctx.waitUntil((async () => {
       try {
-        // A publish between the D1 read and this deferred write removes the L1
-        // entry; do not resurrect the old revision in L2 in that case.
-        if (memoryCache.get(key) !== entry) return;
+        // A publish between the D1 read and this deferred write either removed
+        // this isolate's L1 entry or bumped the shared generation. In both cases
+        // the old revision must not be written back into the shared pointer.
+        if (memoryCache.get(key) !== entry
+          || (await readGeneration(cache)) !== generationAtRead) return;
         await Promise.all([
-          l2Write(cache, pointerRequest(hostname), { themeId, version } satisfies L2Pointer),
+          l2Write(cache, pointerRequest(hostname), { themeId, version, generation: generationAtRead } satisfies L2Pointer),
           l2Write(cache, cssRequest(hostname, themeId, version), entry),
         ]);
       } catch {
@@ -328,8 +388,15 @@ export async function invalidateThemeCssForTheme(
   const themeId = String(theme.id);
   const hostnamesFromDb = new Set<string>();
   let enumerationFailed = false;
-  const db = getDb(env);
+  const cache = l2Cache();
 
+  // Bump the shared generation unconditionally. Even when hostname enumeration
+  // fails or a pointer belongs to another isolate, every reader compares its
+  // pointer against this stamp and re-resolves from D1 instead of serving the
+  // previous revision for the rest of the TTL.
+  await bumpGeneration(cache);
+
+  const db = getDb(env);
   if (db) {
     try {
       const rows = theme.tenantId != null
@@ -367,7 +434,6 @@ export async function invalidateThemeCssForTheme(
     }
   }
 
-  const cache = l2Cache();
   if (!cache || affectedHostnames.size === 0) return;
   await Promise.all([
     ...[...affectedHostnames].map((hostname) => l2Delete(cache, pointerRequest(hostname))),

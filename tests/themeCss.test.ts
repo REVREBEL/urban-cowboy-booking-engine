@@ -9,7 +9,11 @@ import test from "node:test";
 import { DatabaseSync } from "node:sqlite";
 import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath, URL } from "node:url";
-import { getThemeCss, clearThemeCssCache } from "../worker/theme-css.ts";
+import {
+  getThemeCss,
+  clearThemeCssCache,
+  invalidateThemeCssForTheme,
+} from "../worker/theme-css.ts";
 import {
   createCustomTheme,
   putCustomThemeDraft,
@@ -711,6 +715,111 @@ test("15. Browser revalidation gets a 304 for the current revision and fresh CSS
     assert.equal(afterPublish.headers.get("x-theme-version"), "3");
     assert.equal(afterPublish.headers.get("etag"), `"${idA}:3"`);
     assert.match(await afterPublish.text(), /BROWSER_V3/);
+    await Promise.all(pending.splice(0));
+  } finally {
+    delete (globalThis as any).caches;
+    db.close();
+  }
+});
+
+// ===========================================================================
+// 16. Enumeration failure must still invalidate shared pointers across isolates
+// ===========================================================================
+test("16. A failed hostname enumeration cannot leave another isolate's stale pointer usable", async () => {
+  clearThemeCssCache();
+  const db = makeDb();
+  const shim = d1(db);
+  const cache = fakeCacheApi();
+  (globalThis as any).caches = { default: cache };
+  const pending: Promise<unknown>[] = [];
+  try {
+    const idA = await createTheme(shim, TENANT_A, "Enumeration Failure");
+    await saveDraft(db, shim, idA, { light: { "--background": "ENUM_V2" } });
+    await publish(shim, idA);
+
+    const first = await getThemeCss(cssCtxWithCache(shim, HOST_A, pending));
+    assert.equal(first.headers.get("x-theme-version"), "2");
+    await Promise.all(pending.splice(0));
+
+    // Another isolate advances the published revision in D1.
+    await saveDraft(db, shim, idA, { light: { "--background": "ENUM_V3" } });
+    db.prepare(
+      "UPDATE custom_themes SET published_version = 3, draft_version = NULL, updated_at = datetime('now') WHERE id = ?",
+    ).run(idA);
+
+    // This isolate cannot enumerate hostnames and has no local memory entry,
+    // so its pointer delete never reaches the shared pointer left by another
+    // isolate. Only the shared generation can fail it closed.
+    clearThemeCssCache();
+    const failing = Object.create(shim) as D1Shim;
+    failing.prepare = (sql: string) => {
+      if (sql.includes("SELECT hostname FROM tenant_hostnames")) {
+        throw new Error("injected hostname enumeration failure");
+      }
+      return shim.prepare(sql);
+    };
+    await invalidateThemeCssForTheme({ DB: failing } as any, { id: idA, tenantId: TENANT_A });
+
+    // The pointer is still present, but its generation is stale.
+    const pointer = await cache.match(new Request("https://theme-css.internal/a.theme.test/current.json"));
+    assert.ok(pointer, "the other isolate's pointer is untouched");
+
+    const after = await getThemeCss(cssCtxWithCache(shim, HOST_A, pending));
+    assert.equal(after.headers.get("x-theme-version"), "3");
+    assert.match(await after.text(), /ENUM_V3/);
+    await Promise.all(pending.splice(0));
+    const refreshedPointer = await cache.match(new Request("https://theme-css.internal/a.theme.test/current.json"));
+    assert.doesNotMatch(await refreshedPointer!.text(), /"version":2/);
+    await Promise.all(pending.splice(0));
+  } finally {
+    delete (globalThis as any).caches;
+    db.close();
+  }
+});
+
+// ===========================================================================
+// 17. A late in-flight write cannot resurrect an old pointer after publication
+// ===========================================================================
+test("17. A stale pointer recreated after a publish fails closed on the next request", async () => {
+  clearThemeCssCache();
+  const db = makeDb();
+  const shim = d1(db);
+  const cache = fakeCacheApi();
+  (globalThis as any).caches = { default: cache };
+  const pending: Promise<unknown>[] = [];
+  const pointerUrl = "https://theme-css.internal/a.theme.test/current.json";
+  try {
+    const idA = await createTheme(shim, TENANT_A, "Late Pointer");
+    await saveDraft(db, shim, idA, { light: { "--background": "LATE_V2" } });
+    await publish(shim, idA);
+
+    const first = await getThemeCss(cssCtxWithCache(shim, HOST_A, pending));
+    assert.equal(first.headers.get("x-theme-version"), "2");
+    await Promise.all(pending.splice(0));
+
+    // Capture exactly what an in-flight request would write back.
+    const stalePointer = await (await cache.match(new Request(pointerUrl)))!.text();
+    const staleCssUrl = `https://theme-css.internal/a.theme.test/${idA}/2.css`;
+    const staleCss = await (await cache.match(new Request(staleCssUrl)))!.text();
+
+    await saveDraft(db, shim, idA, { light: { "--background": "LATE_V3" } });
+    await publish(shim, idA);
+
+    // Simulate the interleaving: the old request's deferred write lands after
+    // the publish and recreates its pointer and stylesheet in shared L2.
+    await cache.put(new Request(pointerUrl), new Response(stalePointer, {
+      headers: { "Content-Type": "application/json" },
+    }));
+    await cache.put(new Request(staleCssUrl), new Response(staleCss, {
+      headers: { "Content-Type": "application/json" },
+    }));
+    clearThemeCssCache(); // this isolate has no local memory of the new revision
+
+    const after = await getThemeCss(cssCtxWithCache(shim, HOST_A, pending));
+    const afterCss = await after.text();
+    assert.equal(after.headers.get("x-theme-version"), "3");
+    assert.doesNotMatch(afterCss, /LATE_V2/);
+    assert.match(afterCss, /LATE_V3/);
     await Promise.all(pending.splice(0));
   } finally {
     delete (globalThis as any).caches;
