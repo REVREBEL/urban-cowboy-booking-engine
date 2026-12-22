@@ -290,9 +290,6 @@ test("delivered routes map to active panels with scoped category filters", () =>
   assert.equal(highlights.repoRoute, "/amenities");
   assert.deepEqual(highlights.filterCategories, [
     "Property",
-    "Outlet",
-    "Location",
-    "Other",
   ]);
 
   // The Benefits (amenities) maps to amenities panel with Rooms category scope & COW-151
@@ -308,7 +305,7 @@ test("delivered routes map to active panels with scoped category filters", () =>
   const sectionPage = read("admin-app/app/(admin)/[section]/page.tsx");
   assert.match(sectionPage, /collectionScope=\{highlightsScope\}/);
   assert.match(sectionPage, /collectionScope=\{benefitsScope\}/);
-  assert.match(sectionPage, /filterCategories:\s*\["Property", "Outlet", "Location", "Other"\]/);
+  assert.match(sectionPage, /filterCategories:\s*\["Property"\]/);
   assert.match(sectionPage, /filterCategories:\s*\["Rooms"\]/);
 });
 

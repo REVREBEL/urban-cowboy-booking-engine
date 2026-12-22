@@ -51,6 +51,7 @@ interface CatalogAmenity {
   // COW-151 shared-catalog metadata. Optional because older responses may
   // omit them; the editor degrades to the raw codes.
   categoryId?: string | null;
+  category_id?: string | null;
   categoryName?: string | null;
   typeId?: string | null;
   typeName?: string | null;
@@ -148,7 +149,7 @@ export function RoomAmenitiesPanel({
       collectionScope.filterCategories.map((category) => category.trim().toLowerCase()),
     );
     return items.filter((amenity) => {
-      const category = amenity.categoryId;
+      const category = amenity.categoryId ?? amenity.category_id;
       return typeof category === "string" && allowed.has(category.trim().toLowerCase());
     });
   }, [catalog.data, collectionScope]);

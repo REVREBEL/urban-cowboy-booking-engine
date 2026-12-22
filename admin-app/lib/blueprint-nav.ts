@@ -93,7 +93,7 @@ export const BLUEPRINT_PAGES: readonly BlueprintPage[] = [
     description: "Location-level feature highlights, grounds attractions, and signature estate amenities.",
     isDelivered: true,
     deliveredRouteId: "amenities",
-    filterCategories: ["Property", "Outlet", "Location", "Other"],
+    filterCategories: ["Property"],
   },
 
   // Stay
