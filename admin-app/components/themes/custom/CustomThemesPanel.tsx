@@ -25,6 +25,7 @@ import {
   type TokenGroup,
 } from "../../../lib/theme-editor.ts";
 import { validateThemePayload, type ThemeDetail, type ThemePayload, type ThemeSummary } from "../../../../src/shared/theme-api.ts";
+import { PendingLoadTracker, ThemeSelectionCoordinator } from "../../../lib/theme-editor-coordinator.ts";
 
 export interface CustomThemesPanelProps {
   readonly permission: ThemePermission;
@@ -73,20 +74,37 @@ export function CustomThemesPanel({ permission }: CustomThemesPanelProps) {
   const [format, setFormat] = React.useState<"css" | "json">("css");
   const [importText, setImportText] = React.useState("");
   const [busy, setBusy] = React.useState<string | null>(null);
+  const [loadingDetail, setLoadingDetail] = React.useState(false);
   const [message, setMessage] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
-  const requestTokenRef = React.useRef(0);
+  const coordinatorRef = React.useRef<ThemeSelectionCoordinator | null>(null);
+  if (!coordinatorRef.current) coordinatorRef.current = new ThemeSelectionCoordinator();
+  const coordinator = coordinatorRef.current;
+  const loadsRef = React.useRef<PendingLoadTracker | null>(null);
+  if (!loadsRef.current) loadsRef.current = new PendingLoadTracker(setLoadingDetail);
+
+  const selectTheme = React.useCallback((id: string | null) => {
+    coordinator.select(id);
+    setSelectedId(id);
+  }, [coordinator]);
 
   const loadDetail = React.useCallback(async (id: string, isCurrent: () => boolean) => {
-    const loaded = await themeApi.getTheme(id);
-    const revisions = await themeApi.listThemeRevisions(id);
-    if (!isCurrent()) return;
-    const working = workingPayload(loaded);
-    setDetail(loaded);
-    setPayload(working);
-    setBaseline(JSON.stringify(working));
-    setNote("");
-    setRevisions(revisions);
+    const loads = loadsRef.current!;
+    loads.begin();
+    try {
+      const loaded = await themeApi.getTheme(id);
+      const revisions = await themeApi.listThemeRevisions(id);
+      if (!isCurrent()) return;
+      const working = workingPayload(loaded);
+      setDetail(loaded);
+      setPayload(working);
+      setBaseline(JSON.stringify(working));
+      setNote("");
+      setRevisions(revisions);
+    } finally {
+      // Every acquired lock is released, even when this load was superseded.
+      loads.end();
+    }
   }, []);
 
   React.useEffect(() => {
@@ -95,35 +113,34 @@ export function CustomThemesPanel({ permission }: CustomThemesPanelProps) {
       .then((list) => {
         if (!active) return;
         setThemes(list);
-        setSelectedId((current) =>
-          current && list.some((theme) => theme.id === current)
-            ? current
-            : (list[0]?.id ?? null));
+        const current = coordinator.currentId;
+        selectTheme(current && list.some((theme) => theme.id === current)
+          ? current
+          : (list[0]?.id ?? null));
       })
-      .catch((err: unknown) => setError(describeError(err)));
+      .catch((err: unknown) => { if (active) setError(describeError(err)); });
     return () => { active = false; };
-  }, []);
+  }, [coordinator, selectTheme]);
 
   React.useEffect(() => {
     if (!selectedId) return;
     let active = true;
     setError(null);
-    const token = ++requestTokenRef.current;
-    const isCurrent = () => active && token === requestTokenRef.current;
-    loadDetail(selectedId, isCurrent).catch((err: unknown) => {
-      if (isCurrent()) setError(describeError(err));
+    const isCurrent = coordinator.beginDetail(selectedId);
+    loadDetail(selectedId, () => active && isCurrent()).catch((err: unknown) => {
+      if (active && isCurrent()) setError(describeError(err));
     });
     return () => { active = false; };
-  }, [selectedId, loadDetail]);
+  }, [selectedId, loadDetail, coordinator]);
 
-  const refresh = React.useCallback(async () => {
-    const list = await themeApi.listThemes();
-    setThemes(list);
-    if (selectedId) {
-      const token = ++requestTokenRef.current;
-      await loadDetail(selectedId, () => token === requestTokenRef.current);
-    }
-  }, [selectedId, loadDetail]);
+  const refresh = React.useCallback(async (actionId: string | null) => {
+    if (!actionId) return;
+    await coordinator.refresh(
+      actionId,
+      async () => { setThemes(await themeApi.listThemes()); },
+      (isCurrent) => loadDetail(actionId, isCurrent),
+    );
+  }, [coordinator, loadDetail]);
 
   const run = React.useCallback(async (label: string, action: () => Promise<void>) => {
     setBusy(label);
@@ -139,6 +156,7 @@ export function CustomThemesPanel({ permission }: CustomThemesPanelProps) {
   }, []);
 
   const dirty = payload !== null && JSON.stringify(payload) !== baseline;
+  const locked = busy !== null || loadingDetail;
 
   const updateToken = (scope: "light" | "dark", token: string, value: string) => {
     setPayload((current) => current ? {
@@ -174,7 +192,7 @@ export function CustomThemesPanel({ permission }: CustomThemesPanelProps) {
     }
     void run("save", async () => {
       const result = await themeApi.saveThemeDraft(selectedId, payload, note);
-      await refresh();
+      await refresh(selectedId);
       setMessage(`Draft revision ${result.version} saved. Publish when ready.`);
     });
   };
@@ -183,7 +201,7 @@ export function CustomThemesPanel({ permission }: CustomThemesPanelProps) {
     if (!selectedId) return;
     void run("discard", async () => {
       await themeApi.discardThemeDraft(selectedId);
-      await refresh();
+      await refresh(selectedId);
       setMessage("Draft discarded. The published theme is unchanged.");
     });
   };
@@ -192,7 +210,7 @@ export function CustomThemesPanel({ permission }: CustomThemesPanelProps) {
     if (!selectedId) return;
     void run("publish", async () => {
       await themeApi.publishTheme(selectedId);
-      await refresh();
+      await refresh(selectedId);
       setMessage("Theme published. The public stylesheet cache was invalidated.");
     });
   };
@@ -209,7 +227,7 @@ export function CustomThemesPanel({ permission }: CustomThemesPanelProps) {
     if (!selectedId) return;
     void run(`restore-${version}`, async () => {
       const result = await themeApi.restoreThemeRevision(selectedId, version, note || `Restore version ${version}`);
-      await refresh();
+      await refresh(selectedId);
       setMessage(`Restored revision ${version} as published revision ${result.version}.`);
     });
   };
@@ -233,7 +251,7 @@ export function CustomThemesPanel({ permission }: CustomThemesPanelProps) {
   const renderTokenGroup = (group: TokenGroup, scope: "light" | "dark") => {
     const values = scope === "light" ? payload?.light : payload?.dark;
     return (
-      <fieldset key={group.label} disabled={!canManage} className="space-y-2 rounded-md border border-border p-3">
+      <fieldset key={group.label} disabled={!canManage || locked} className="space-y-2 rounded-md border border-border p-3">
         <legend className="px-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{group.label}</legend>
         <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
           {group.tokens.map((token) => (
@@ -281,7 +299,8 @@ export function CustomThemesPanel({ permission }: CustomThemesPanelProps) {
               <button
                 key={theme.id}
                 type="button"
-                onClick={() => setSelectedId(theme.id)}
+                onClick={() => selectTheme(theme.id)}
+                disabled={locked}
                 aria-current={theme.id === selectedId ? "true" : undefined}
                 className={`w-full rounded-md border p-3 text-left text-sm transition-colors ${theme.id === selectedId ? "border-primary bg-primary/5" : "border-border hover:bg-muted"}`}
               >
@@ -318,15 +337,15 @@ export function CustomThemesPanel({ permission }: CustomThemesPanelProps) {
               </CardHeader>
               <CardContent className="flex flex-col gap-3">
                 <div className="flex flex-wrap items-center gap-2">
-                  <Button type="button" size="sm" onClick={saveDraft} disabled={!canManage || busy !== null || !dirty}>Save Draft</Button>
-                  <Button type="button" size="sm" variant="outline" onClick={discardDraft} disabled={!canManage || busy !== null || !detail.draftVersion}>Discard Draft</Button>
-                  <Button type="button" size="sm" onClick={publish} disabled={!canManage || busy !== null || !detail.draftVersion}>Publish</Button>
+                  <Button type="button" size="sm" onClick={saveDraft} disabled={!canManage || locked || !dirty}>Save Draft</Button>
+                  <Button type="button" size="sm" variant="outline" onClick={discardDraft} disabled={!canManage || locked || !detail.draftVersion}>Discard Draft</Button>
+                  <Button type="button" size="sm" onClick={publish} disabled={!canManage || locked || !detail.draftVersion}>Publish</Button>
                   {busy && <span className="text-xs text-muted-foreground">Working: {busy}…</span>}
                 </div>
                 <div className="flex flex-col gap-2 border-t border-border pt-3">
                   <label className="flex flex-col gap-1 text-xs" htmlFor="theme-revision-note">
                     <span className="font-medium">Revision note</span>
-                    <Input id="theme-revision-note" value={note} onChange={(event) => setNote(event.target.value)} disabled={!canManage} placeholder="Describe this change" />
+                    <Input id="theme-revision-note" value={note} onChange={(event) => setNote(event.target.value)} disabled={!canManage || locked} placeholder="Describe this change" />
                   </label>
                   <p className="text-xs text-muted-foreground">
                     Drafts and publications are written atomically by the Worker and recorded in the immutable revision history.
@@ -355,7 +374,7 @@ export function CustomThemesPanel({ permission }: CustomThemesPanelProps) {
                       {DARK_TOKEN_GROUPS.map((group) => renderTokenGroup(group, "dark"))}
                     </TabsContent>
                     <TabsContent value="typography">
-                      <fieldset disabled={!canManage} className="space-y-2 rounded-md border border-border p-3">
+                      <fieldset disabled={!canManage || locked} className="space-y-2 rounded-md border border-border p-3">
                         <legend className="px-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Shared font stacks</legend>
                         <p className="text-xs text-muted-foreground">These values are written to both light and dark token maps.</p>
                         <div className="grid gap-2 sm:grid-cols-2">
@@ -373,7 +392,7 @@ export function CustomThemesPanel({ permission }: CustomThemesPanelProps) {
                       </fieldset>
                     </TabsContent>
                     <TabsContent value="dimensions">
-                      <fieldset disabled={!canManage} className="space-y-2 rounded-md border border-border p-3">
+                      <fieldset disabled={!canManage || locked} className="space-y-2 rounded-md border border-border p-3">
                         <legend className="px-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Application dimensions</legend>
                         <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
                           {DIMENSION_FIELDS.map((field) => (
@@ -402,14 +421,14 @@ export function CustomThemesPanel({ permission }: CustomThemesPanelProps) {
                         <Textarea
                           value={importText}
                           onChange={(event) => setImportText(event.target.value)}
-                          disabled={!canManage}
+                          disabled={!canManage || locked}
                           rows={8}
                           aria-label={`Theme ${format} import`}
                           placeholder={format === "css" ? ":root { --background: ... } .dark { ... }" : '{"light": {}, "dark": {}, "dimensions": {}}'}
                           className="font-mono text-xs"
                         />
                         <div className="flex flex-wrap gap-2">
-                          <Button type="button" size="sm" onClick={applyImport} disabled={!canManage || !importText.trim()}>Import into editor</Button>
+                          <Button type="button" size="sm" onClick={applyImport} disabled={!canManage || locked || !importText.trim()}>Import into editor</Button>
                           <Button type="button" size="sm" variant="outline" onClick={() => downloadTextFile(`theme-${selectedId}.css`, exportThemeCss(payload, selectedId ?? "theme", detail.publishedVersion ?? 0), "text/css")}>Export CSS</Button>
                           <Button type="button" size="sm" variant="outline" onClick={() => downloadTextFile(`theme-${selectedId}.json`, exportThemeJson(payload), "application/json")}>Export JSON</Button>
                         </div>
@@ -419,7 +438,7 @@ export function CustomThemesPanel({ permission }: CustomThemesPanelProps) {
                     <TabsContent value="history" className="space-y-2">
                       <div className="flex items-center justify-between gap-2">
                         <p className="text-xs text-muted-foreground">Immutable revisions, newest first. Restoring appends a new published revision.</p>
-                        {error?.includes("cache") && <Button type="button" size="sm" variant="outline" onClick={revalidate} disabled={!canManage || busy !== null}>Retry CSS revalidation</Button>}
+                        {error?.includes("cache") && <Button type="button" size="sm" variant="outline" onClick={revalidate} disabled={!canManage || locked}>Retry CSS revalidation</Button>}
                       </div>
                       <ul className="divide-y divide-border rounded-md border border-border">
                         {revisions.map((revision) => (
@@ -440,7 +459,7 @@ export function CustomThemesPanel({ permission }: CustomThemesPanelProps) {
                               size="sm"
                               variant="outline"
                               onClick={() => restore(revision.version)}
-                              disabled={!canManage || busy !== null || revision.version === detail.publishedVersion}
+                              disabled={!canManage || locked || revision.version === detail.publishedVersion}
                             >
                               Restore
                             </Button>
