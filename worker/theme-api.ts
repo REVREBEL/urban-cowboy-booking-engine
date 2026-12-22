@@ -691,10 +691,19 @@ export async function publishCustomTheme(
 
   // COW-189 (M2): a new published revision changes the public stylesheet for
   // the theme's hostnames (and, for the default theme, every inheritor).
-  await invalidateThemeCssForTheme(ctx.env, {
-    id,
-    tenantId: themeRow.tenant_id as string | null,
-  });
+  // A failed invalidation is reported rather than silently claiming success.
+  try {
+    await invalidateThemeCssForTheme(ctx.env, {
+      id,
+      tenantId: themeRow.tenant_id as string | null,
+    });
+  } catch {
+    return errorResponse(
+      "cache",
+      "Theme published but the public CSS cache could not be invalidated; retry after cache recovery.",
+      503,
+    );
+  }
 
   return respond({ theme }, 200);
 }
@@ -860,10 +869,18 @@ export async function rollbackCustomTheme(
 
   // COW-189 (M2): a rollback advances the published pointer, so every hostname
   // resolving to this theme must stop serving the previous revision.
-  await invalidateThemeCssForTheme(ctx.env, {
-    id: updated.id as string,
-    tenantId: themeRow.tenant_id as string | null,
-  });
+  try {
+    await invalidateThemeCssForTheme(ctx.env, {
+      id: updated.id as string,
+      tenantId: themeRow.tenant_id as string | null,
+    });
+  } catch {
+    return errorResponse(
+      "cache",
+      "Theme rolled back but the public CSS cache could not be invalidated; retry after cache recovery.",
+      503,
+    );
+  }
 
   return respond({ theme }, 200);
 }

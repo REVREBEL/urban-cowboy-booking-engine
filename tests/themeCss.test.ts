@@ -147,6 +147,26 @@ function fakeCacheApi() {
   };
 }
 
+function failingGenerationCacheApi(
+  base: ReturnType<typeof fakeCacheApi>,
+  options: { failPut?: boolean; failDelete?: boolean },
+) {
+  const isGeneration = (request: Request) =>
+    request.url === "https://theme-css.internal/__generation.json";
+  return {
+    match: (request: Request) => base.match(request),
+    put: async (request: Request, response: Response) => {
+      if (isGeneration(request) && options.failPut) throw new Error("injected generation put failure");
+      return base.put(request, response);
+    },
+    delete: async (request: Request) => {
+      if (isGeneration(request) && options.failDelete) throw new Error("injected generation delete failure");
+      return base.delete(request);
+    },
+    _store: base._store,
+  };
+}
+
 function cssCtxWithCache(
   shim: D1Shim,
   hostname: string,
@@ -821,6 +841,85 @@ test("17. A stale pointer recreated after a publish fails closed on the next req
     assert.doesNotMatch(afterCss, /LATE_V2/);
     assert.match(afterCss, /LATE_V3/);
     await Promise.all(pending.splice(0));
+  } finally {
+    delete (globalThis as any).caches;
+    db.close();
+  }
+});
+
+// ===========================================================================
+// 18. A failed generation write fails closed by removing the generation key
+// ===========================================================================
+test("18. A failed generation put cannot leave an old pointer usable", async () => {
+  clearThemeCssCache();
+  const db = makeDb();
+  const shim = d1(db);
+  const base = fakeCacheApi();
+  const pending: Promise<unknown>[] = [];
+  const generationUrl = "https://theme-css.internal/__generation.json";
+  try {
+    const idA = await createTheme(shim, TENANT_A, "Generation Put Failure");
+    await saveDraft(db, shim, idA, { light: { "--background": "GENPUT_V2" } });
+    await publish(shim, idA);
+
+    (globalThis as any).caches = { default: base };
+    const first = await getThemeCss(cssCtxWithCache(shim, HOST_A, pending));
+    assert.equal(first.headers.get("x-theme-version"), "2");
+    await Promise.all(pending.splice(0));
+    assert.ok(await base.match(new Request(generationUrl)), "a generation stamp exists");
+
+    // Another isolate's publish cannot write the new generation, but can delete
+    // the old stamp: every pointer then fails closed.
+    (globalThis as any).caches = {
+      default: failingGenerationCacheApi(base, { failPut: true }),
+    };
+    await saveDraft(db, shim, idA, { light: { "--background": "GENPUT_V3" } });
+    const published = await publishCustomTheme(apiCtx(shim, "POST"), allowSysAdmin, idA);
+    assert.equal(published.status, 200);
+    assert.equal(await base.match(new Request(generationUrl)), undefined);
+
+    clearThemeCssCache();
+    (globalThis as any).caches = { default: base };
+    const after = await getThemeCss(cssCtxWithCache(shim, HOST_A, pending));
+    assert.equal(after.headers.get("x-theme-version"), "3");
+    assert.match(await after.text(), /GENPUT_V3/);
+    await Promise.all(pending.splice(0));
+  } finally {
+    delete (globalThis as any).caches;
+    db.close();
+  }
+});
+
+// ===========================================================================
+// 19. An unconfirmable generation stamp must not report successful invalidation
+// ===========================================================================
+test("19. A publish reports failure when the generation cannot be replaced or removed", async () => {
+  clearThemeCssCache();
+  const db = makeDb();
+  const shim = d1(db);
+  const base = fakeCacheApi();
+  const pending: Promise<unknown>[] = [];
+  const generationUrl = "https://theme-css.internal/__generation.json";
+  try {
+    const idA = await createTheme(shim, TENANT_A, "Generation Stuck");
+    await saveDraft(db, shim, idA, { light: { "--background": "GENSTUCK_V2" } });
+    await publish(shim, idA);
+
+    (globalThis as any).caches = { default: base };
+    const first = await getThemeCss(cssCtxWithCache(shim, HOST_A, pending));
+    assert.equal(first.headers.get("x-theme-version"), "2");
+    await Promise.all(pending.splice(0));
+
+    // Both the write and the fail-closed delete are rejected while the old
+    // stamp remains: invalidation is impossible, so publish must not claim it.
+    (globalThis as any).caches = {
+      default: failingGenerationCacheApi(base, { failPut: true, failDelete: true }),
+    };
+    await saveDraft(db, shim, idA, { light: { "--background": "GENSTUCK_V3" } });
+    const published = await publishCustomTheme(apiCtx(shim, "POST"), allowSysAdmin, idA);
+    assert.equal(published.status, 503);
+    assert.match(await published.text(), /cache could not be invalidated/);
+    assert.ok(await base.match(new Request(generationUrl)), "the old stamp is still present");
   } finally {
     delete (globalThis as any).caches;
     db.close();

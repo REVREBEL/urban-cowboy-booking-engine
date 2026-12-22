@@ -169,12 +169,36 @@ async function ensureGeneration(cache: Cache | null): Promise<string> {
   return generation;
 }
 
+/**
+ * Establish a new invalidation stamp. The write is confirmed by reading it
+ * back; if that is impossible, the generation key is deleted so every reader
+ * sees a mismatch and re-resolves from D1. Only when neither is possible is
+ * the failure propagated — a publish must never claim a confirmed invalidation
+ * while old pointers are still usable.
+ */
 async function bumpGeneration(cache: Cache | null): Promise<void> {
-  try {
-    await writeGeneration(cache, newGeneration());
-  } catch {
-    // A failed generation write must not turn a successful publish into a 500.
+  if (!cache) {
+    localGeneration = newGeneration();
+    return;
   }
+
+  const next = newGeneration();
+  const generationKey = generationRequest();
+  try {
+    await l2Write(cache, generationKey, { generation: next } satisfies L2Generation);
+  } catch {
+    // Fall through to read-back and the fail-closed delete below.
+  }
+  if ((await readGeneration(cache)) === next) return;
+
+  try {
+    await l2Delete(cache, generationKey);
+  } catch {
+    // Fall through to the confirmation check below.
+  }
+  if ((await readGeneration(cache)) === null) return;
+
+  throw new Error("Failed to invalidate the shared theme CSS generation");
 }
 
 // ---------------------------------------------------------------------------
