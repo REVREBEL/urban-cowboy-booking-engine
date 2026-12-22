@@ -1228,7 +1228,8 @@ export default {
 
 const ALLOWED_ORIGINS = new Set([
   "https://ais-dev-3egsfzsmrpsyu3k3v4xusq-164220514668.us-east1.run.app",
-  "https://ais-dev-seifebvmgrj4vem2s7if4l-870305483787.us-east1.run.app"
+  "https://ais-dev-seifebvmgrj4vem2s7if4l-870305483787.us-east1.run.app",
+  "https://ais-dev-v2nxmda3bwdnfvo7i4bwwc-164220514668.us-east1.run.app/"
 ]);
 
 function applyCors(response: Response, origin: string | null): Response {
