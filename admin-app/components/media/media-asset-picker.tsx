@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import { Input } from "../ui/input.tsx";
 import { NativeSelect } from "../ui/native-select.tsx";
+import { MediaUploadForm, type UploadedAssetSummary } from "./media-upload-form.tsx";
 
 
 function isHttpSourceUrl(value: string): boolean {
@@ -75,6 +76,13 @@ export interface MediaAssetPickerProps {
   initialOverrides?: PlacementOverrides;
   trigger?: React.ReactNode;
   disabled?: boolean;
+  /**
+   * COW-186: when set, the Upload tab uploads into the Squarespace product
+   * mapped to this room type instead of offering a room select. Leave unset in
+   * contexts that have no room (property hero, instagram, ...); the tab then
+   * lets the administrator pick the room type.
+   */
+  uploadRoomTypeId?: string | null;
 }
 
 export function MediaAssetPicker({
@@ -89,9 +97,10 @@ export function MediaAssetPicker({
   initialOverrides,
   trigger,
   disabled = false,
+  uploadRoomTypeId = null,
 }: MediaAssetPickerProps) {
   const [open, setOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState<"browse" | "upload">("browse");
+  const [activeTab, setActiveTab] = useState<"browse" | "upload" | "upload-image">("browse");
 
   // Catalog state
   const [catalog, setCatalog] = useState<MediaPickerAsset[]>([]);
@@ -312,6 +321,35 @@ export function MediaAssetPicker({
     setActiveTab("browse");
   };
 
+  // COW-186: a file uploaded into the room's Squarespace product becomes the
+  // picker's selection immediately; the catalog refresh is best-effort.
+  const handleUploadedAsset = (uploaded: UploadedAssetSummary) => {
+    const asset: MediaPickerAsset = {
+      id: uploaded.id,
+      mediaId: uploaded.id,
+      filename: uploaded.filename ?? null,
+      originalFilename: uploaded.filename ?? null,
+      sourceUrl: uploaded.sourceUrl ?? null,
+      width: uploaded.width ?? null,
+      height: uploaded.height ?? null,
+      altText: uploaded.altText ?? null,
+      description: null,
+      caption: uploaded.caption ?? null,
+      tags: [],
+      status: "active",
+      currentVersionId: uploaded.version ? `${uploaded.id}:v${uploaded.version}` : `${uploaded.id}:v1`,
+      version: uploaded.version ?? 1,
+      locationId: locationId && locationId !== "all" ? locationId : null,
+      kind: "image",
+      sha256: null,
+      byteSize: null,
+      mimeType: null,
+    };
+    setSelectedAsset(asset);
+    void fetchCatalog();
+    setActiveTab("browse");
+  };
+
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
@@ -336,11 +374,12 @@ export function MediaAssetPicker({
 
         <Tabs
           value={activeTab}
-          onValueChange={(val) => setActiveTab(val as "browse" | "upload")}
+          onValueChange={(val) => setActiveTab(val as "browse" | "upload" | "upload-image")}
           className="flex-1 flex flex-col overflow-hidden"
         >
-          <TabsList className="grid w-full grid-cols-2">
+          <TabsList className="grid w-full grid-cols-3">
             <TabsTrigger value="browse">Browse Library ({catalog.length})</TabsTrigger>
+            <TabsTrigger value="upload-image">Upload Image</TabsTrigger>
             <TabsTrigger value="upload">Register Webflow URL</TabsTrigger>
           </TabsList>
 
@@ -536,6 +575,23 @@ export function MediaAssetPicker({
                   </label>
                 </div>
               </div>
+            )}
+          </TabsContent>
+
+          {/* UPLOAD IMAGE TAB (COW-186 Squarespace product upload) */}
+          <TabsContent value="upload-image" className="flex-1 overflow-y-auto space-y-3 pt-2 text-xs">
+            {kind !== "all" && kind !== "image" ? (
+              <p className="text-muted-foreground">
+                Squarespace uploads are image-only. Use Register Webflow URL for other media kinds.
+              </p>
+            ) : (
+              <MediaUploadForm
+                api={api}
+                roomTypeId={uploadRoomTypeId}
+                locationId={locationId}
+                allowDuplicateControl
+                onAsset={handleUploadedAsset}
+              />
             )}
           </TabsContent>
 

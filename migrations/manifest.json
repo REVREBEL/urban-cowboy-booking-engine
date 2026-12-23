@@ -180,6 +180,16 @@
       "id": 36,
       "file": "0036_seed_tenant_image_settings.sql",
       "sha256": "107512e2ba16d69c550da76d374a24fd35a608d7f12761b36812d848f1bb90b2"
+    },
+    {
+      "id": 37,
+      "file": "0037_squarespace_room_products.sql",
+      "sha256": "62f0182aec6b620567035aab3c0145dead1e7ed565424cb73df3cd8eb12a80b5"
+    },
+    {
+      "id": 38,
+      "file": "0038_squarespace_pending_images.sql",
+      "sha256": "080d25487624a3d0e06df211a207dc24c9292f2cc8e44eaaed3b9cd0c90f7af3"
     }
   ]
 }

@@ -1301,6 +1301,7 @@ export function RoomsEditorPanel({ api }: RoomsEditorPanelProps) {
                       title="Select Photo from Media Library"
                       showPlacementOverrides={false}
                       disabled={!canEdit}
+                      uploadRoomTypeId={selectedRoomId || null}
                       onSelect={(asset, overrides) => {
                         setPhotosList(prev => [
                           ...prev,

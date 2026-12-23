@@ -114,6 +114,7 @@ import {
   retireAdminMedia,
   setAdminMediaPlacement,
 } from "./media-admin.ts";
+import { uploadAdminMedia } from "./media-upload.ts";
 import {
   getThemesLookups,
   listThemes,
@@ -471,6 +472,12 @@ async function handleRequest(request: Request, env: Env, ctx: ExecutionContext):
       return json({ error: "not_found" }, 404);
     }
     const adminCtx = { request, env, waitUntil: (p: Promise<unknown>) => ctx.waitUntil(p) };
+    // COW-186 Squarespace image upload (registered before the media item routes
+    // so "upload" is never captured as a media id).
+    if (url.pathname.match(/^\/api\/admin\/media\/upload\/?$/)) {
+      if (request.method !== "POST") return json({ error: "not_found" }, 404);
+      return uploadAdminMedia(adminCtx);
+    }
     // COW-84 & COW-147 media catalog and lifecycle management.
     const mediaItemAction = url.pathname.match(/^\/api\/admin\/media\/([^/]+)\/(replace|placements|retire|aliases)\/?$/);
     if (mediaItemAction) {
