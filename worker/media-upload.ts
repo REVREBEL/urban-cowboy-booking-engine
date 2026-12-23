@@ -515,10 +515,10 @@ export async function uploadAdminMedia(
         // subsequent operation (polling, product read, registration) that might
         // fail transiently. If a transient error occurs, the retry will use the
         // existing binding instead of uploading a second binary.
-        const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+        // Store expires_at in SQLite-native format: datetime('now', '+1 day')
         await db.prepare(
-          "INSERT OR REPLACE INTO squarespace_pending_images (tenant_id, pending_image_id, sha256, squarespace_product_id, expires_at) VALUES (?1, ?2, ?3, ?4, ?5)"
-        ).bind(scope, imageId, sha256, target.squarespaceProductId, expiresAt).run();
+          "INSERT OR REPLACE INTO squarespace_pending_images (tenant_id, pending_image_id, sha256, squarespace_product_id, expires_at) VALUES (?1, ?2, ?3, ?4, datetime('now', '+1 day'))"
+        ).bind(scope, imageId, sha256, target.squarespaceProductId).run();
 
         result.squarespaceImageId = imageId;
 
@@ -526,11 +526,7 @@ export async function uploadAdminMedia(
           client, target.squarespaceProductId, imageId, pollDeadlineAt, doSleep, phaseController.signal,
         );
         if (settled.state === "budget") {
-          // Store the pending image binding for safe retry validation
-          const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
-          await db.prepare(
-            "INSERT OR REPLACE INTO squarespace_pending_images (tenant_id, pending_image_id, sha256, squarespace_product_id, expires_at) VALUES (?1, ?2, ?3, ?4, ?5)"
-          ).bind(scope, imageId, sha256, target.squarespaceProductId, expiresAt).run();
+          // Binding already persisted immediately after upload POST above.
           results.push({
             ...result,
             status: "processing",

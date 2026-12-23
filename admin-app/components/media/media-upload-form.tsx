@@ -474,7 +474,7 @@ export function MediaUploadForm({
                     type="button"
                     disabled={submitting}
                     onClick={() => {
-                      // Route manual retry through the same submission lock
+                      // Queue the file for retry; handleSubmit will process it with the submission lock
                       patchFile(index, { status: "queued", autoRetriesLeft: AUTO_PENDING_RETRIES });
                     }}
                   >
