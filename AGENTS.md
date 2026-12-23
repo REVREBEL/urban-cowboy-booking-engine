@@ -1,7 +1,9 @@
 ### Execution Scope and Usage Efficiency
 
-For small, localized changes such as swapping icons, adjusting styling, modifying button labels, or updating a single component:
+> Do not launch a browser for routine, nonvisual changes. Perform targeted visual verification when changes affect rendered layouts, responsive behavior, or interactive workflows.
+Retain this section, except change the browser verification instruction to:
 
+For small, localized changes such as swapping icons, adjusting styling, modifying button labels, or updating a single component:
 - Inspect only the directly relevant files and dependencies.
 - Reuse existing components and design tokens.
 - Make the smallest necessary change.
@@ -16,11 +18,6 @@ For small, localized changes such as swapping icons, adjusting styling, modifyin
 For larger features, architectural changes, integrations, and critical fixes, use the full verification workflow appropriate to the task.
 
 **Optimize for correctness with proportional effort, not maximum activity.**
-### Webflow Room Amenities and FocusAmenity
-
-Before implementing or changing Room Type amenities, FocusAmenity hotspots, amenity icons, CMS descriptions, or photo hotspot mapping, **read [docs/application/webflow-photo-hotspots.md](docs/application/webflow-photo-hotspots.md)**, especially **“Amenity data contract and icon resolution.”**
-
-D1 `amenities_features`, `amenity_feature_locations`, `room_type_amenities` and the validated `icons` registry are authoritative for migrated, published room amenities and icon associations. Webflow remains the legacy fallback until each room publishes its D1 amenity document; do not write D1 admin edits back to Webflow. Render registry SVGs only via the Worker image endpoint, with checked-in local SVG paths as fallback; never inject raw SVG markup or create a separate hardcoded Figma icon catalog. The Worker already resolves `image-name` under `assets/icons/icons-simple/` when `image-path` is blank; retrying that filename after a provided path fails is **not yet implemented**. `RoomPhotoTour` renders `FocusAmenity` for desktop photo hotspots, while the separate compact numbered-dot control remains for mobile. The legacy `FeatureFocus` renderer and its global CSS have been retired. Distinguish requirements from existing functionality. Preserve published-only filtering, room/amenity eligibility, and photo-specific coordinates.
 
 ### Tailwind CSS v4 (Required)
 
@@ -32,10 +29,21 @@ This repository uses **Tailwind CSS v4**, not v3. Before changing UI classes or 
 - Before reusing the shared `Button`, account for its default hover opacity, pressed scaling, and rectangular focus ring. The photo hotspot medallion intentionally uses its own native accessible button and a **circular** keyboard-focus indicator.
 
 
+Both applications use Tailwind v4. The syntax and styling requirements remain valid.
+The stylesheet references should be application-specific:
+
+| Booking Engine             | Admin Portal                  |
+| -------------------------- | ----------------------------- |
+| `src/styles/index.css`     | `admin-app/styles/index.css`  |
+| `src/styles/colors.css`    | `admin-app/styles/colors.css` |
+| `src/styles/utilities.css` | `admin-app/styles/theme.css`  |
+| `src/styles/theme.css`     | `admin-app/app/globals.css`   |
+
+The FocusAmenity and photo hotspot instructions are Booking Engine-specific.
+
 ### Shared Control Design Contract (Required for All Agents)
 
 `src/components/ui/Button.tsx` and `src/components/ui/Pill.tsx` own all button and pill presentation. Screens, rate cards, and compositions only control placement, data, and callbacks.
-
 - Use approved control props for the appearance: `variant`, `colorScheme`, `size`, `textCase`, `borderColor`, and the documented icon/loading/disabled props.
 - **Do not override** radius, padding, border, fonts, tracking, colors, opacity, height, hover/focus, or pressed behavior with local classes, inline `style`, ancestor selectors, or important modifiers.
 - Use `className` on shared controls **only** for approved placement classes such as `w-full`, `shrink-0`, `self-end`, or grid order/span. Place other layout styles on a wrapper.
@@ -44,4 +52,78 @@ This repository uses **Tailwind CSS v4**, not v3. Before changing UI classes or 
 - An icon's own asset mask or dimensions belong on the icon child, not on the Button element.
 - Run `pnpm run lint:controls` before committing. CI compares changed TSX files against `main` and **rejects newly introduced** overrides. Existing violations elsewhere are technical debt, not precedent; use `pnpm run lint:controls:all` for a full audit.
 
+| Reference                    | Booking Engine | 
+| ---------------------------- | -------------- | 
+| Shared Button                | Exists         | 
+| Shared Pill                  | Exists         | 
+| `lint:controls`              | Configured     | 
+| `lint:controls:all`          | Configured     | 
+| `check-control-contract.mjs` | Exists         | 
+
 This is enforced by `scripts/check-control-contract.mjs`. Only scoped exceptions approved in the shared design-system implementation should bypass this contract.
+
+
+## Component Organization & Import Contracts (Required)
+### Component Directory Structure
+
+- All reusable React components must reside within `src/components/`, organized into logical, feature-specific subdirectories.
+- Do not create standalone component directories directly under `src/`, at the application root, or outside the designated components directory.
+- Shared, application-wide components belong in `components/global/`.
+- Foundational UI primitives belong in `components/ui/`.
+- Feature-specific components belong in their respective domain directories, such as `components/rooms/`, `components/rates/`, or `components/policies/`.
+- Framework-required pages, layouts, and route handlers may remain in their designated routing directories. Reusable components consumed by those files must reside within `components/`.
+- Before creating a component or directory, inspect the existing component library to prevent duplication.
+- For the Admin Portal, apply these same conventions relative to `admin-app/components/`.
+
+### Barrel Exports
+
+- Every component directory must maintain an `index.ts` barrel file defining its public exports.
+- The root `components/index.ts` must expose the public component library through its domain-level barrel files.
+- When creating, moving, renaming, or removing a component, update all affected barrel exports in the same change.
+- Use explicit named exports. Avoid wildcard exports that unintentionally expose internal implementation details.
+- Consumers must import components through their designated barrel files rather than directly referencing individual component implementation files.
+- Internal component dependencies may use direct relative imports within the same directory to prevent circular dependencies.
+- Do not import from a barrel file that re-exports the importing component itself.
+
+### Path Aliases
+Use the configured TypeScript path aliases for all cross-directory imports:
+
+| Alias | Directory |
+|---|---|
+| `@/*` | `src/*` |
+| `@components/*` | `src/components/*` |
+| `@data/*` | `src/data/*` |
+| `@icons/*` | `public/assets/icons/*` |
+| `@lib/*` | `src/lib/*` |
+| `@hooks/*` | `src/hooks/*` |
+| `@types/*` | `src/types/*` |
+
+**Required:**
+`import { SmartImage } from "@components/global";`
+
+**Prohibited:**
+`import { SmartImage } from "../../components/global/SmartImage";`
+`import { SmartImage } from "@components/global/SmartImage";`
+
+Relative imports are permitted for internal dependencies within the same directory. Cross-directory relative imports must not be introduced.
+
+Path aliases must remain consistent across TypeScript, application bundlers, development environments, and test configurations. Each application must resolve aliases against its own designated source directories.
+
+
+### Enforcement
+
+Before submitting changes:
+
+- Verify that all new components reside in their designated component directories.
+- Verify that all public components are exposed through their corresponding barrel files.
+- Verify that imports use the configured aliases and public export contracts.
+- Check for circular dependencies, duplicate components, broken imports, and orphaned exports.
+- Run TypeScript validation.
+- Correct violations within the scope of the current change before submission.
+
+These requirements are mandatory architectural conventions, not optional formatting preferences.
+
+> Architectural conventions must be enforced through automated linting and CI validation. Documentation alone is not sufficient enforcement. New violations must fail validation, while existing violations must be tracked and resolved through deliberate migration.
+
+**The primary outstanding issue is configuration and enforcement, not the architectural rules themselves.** The Admin Portal needs its own complete alias configuration and automated component/import contract validation.
+

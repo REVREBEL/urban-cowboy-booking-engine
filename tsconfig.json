@@ -24,8 +24,13 @@
     "noFallthroughCasesInSwitch": true,
     "paths": {
         "@/*":["./src/*"],
+        "@api/*": ["../src/api/*"],
         "@data/*":["./src/data/*"],
-        "@icons/*":["./public/assets/icons/*"]
+        "@icons/*":["./public/assets/icons/*"],
+        "@lib/*":["./src/lib/*"],
+        "@hooks/*":["./src/hooks/*"],
+        "@types/*":["./src/types/*"],
+        "@components/*":["./src/components/*"]        
       }
     },
   "include": ["src/**/*"],
