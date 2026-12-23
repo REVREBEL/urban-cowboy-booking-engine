@@ -3,12 +3,18 @@ import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { cloudflare } from "@cloudflare/vite-plugin";
 import { fileURLToPath } from "url";
+import { publishedThemeStylesheetPlugin } from "./scripts/lib/published-theme-stylesheet.mjs";
 
 // The browser build is a static multi-page Vite app. Webflow Cloud wraps the
 // project in its own SSR build, so HTML entry points must only be registered
 // for the normal client/static build.
 export default defineConfig(({ isSsrBuild }) => ({
-  plugins: [tailwindcss(), react(), ...(process.env.UC_CF_PROJECT === "booking" ? [cloudflare()] : [])],
+  plugins: [
+    tailwindcss(),
+    react(),
+    publishedThemeStylesheetPlugin(),
+    ...(process.env.UC_CF_PROJECT === "booking" ? [cloudflare()] : []),
+  ],
   resolve: {
     alias: {
       "@": fileURLToPath(new URL("./src", import.meta.url)),

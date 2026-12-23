@@ -17,6 +17,10 @@
       href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Noto+Emoji:wght@400&family=Urbanist:wght@300;400;500;600;700&display=swap"
       rel="stylesheet"
     />
+    <!-- COW-191 (M4): effective published theme for the trusted request hostname.
+         The post-order Vite transform keeps this render-blocking stylesheet last
+         in <head>, after the bundled CSS, so published tokens win before paint. -->
+    <link rel="stylesheet" href="/api/theme.css" data-published-theme="true" />
   </head>
   <body>
     <div id="root"></div>

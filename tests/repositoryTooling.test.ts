@@ -49,7 +49,7 @@ test("Admin Portal keeps its operational commands without visual-tool dependenci
 test("Vite, TypeScript and CI retain app checks without Storybook wiring", () => {
   const vite = read("vite.config.ts");
   assert.doesNotMatch(vite, /storybook|vitest/i);
-  assert.match(vite, /plugins: \[tailwindcss\(\), react\(\), \.\.\.\(process\.env\.UC_CF_PROJECT === "booking" \? \[cloudflare\(\)\] : \[\]\)\]/);
+  assert.match(vite, /plugins: \[\s*tailwindcss\(\),\s*react\(\),\s*publishedThemeStylesheetPlugin\(\),\s*\.\.\.\(process\.env\.UC_CF_PROJECT === "booking" \? \[cloudflare\(\)\] : \[\]\),\s*\]/);
   assert.doesNotMatch(vite, /components\.html/);
   assert.match(vite, /main: "index\.html",\s*dashboard: "dashboard\.html",/);
 

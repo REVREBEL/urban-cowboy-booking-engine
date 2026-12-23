@@ -20,21 +20,24 @@
    2. TAILWIND THEME
    Palette aliases and semantic roles, with no duplicate semantic :root layer.
    ========================================================================= */
+/* COW-191 (M4): Tailwind semantic aliases point at the semantic token contract
+   emitted by /api/theme.css. Component class references (bg-background,
+   text-foreground, ...) are unchanged; the published revision now drives them. */
 @theme inline {
 
   /* Semantic colors */
 
-  --color-foreground: var(--lake-forest);
-  --color-background: var(--paper);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
 
-  --color-primary: var(--paper);
-  --color-primary-foreground: var(--lake-forest);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
 
-  --color-secondary: var(--lake-forest);
-  --color-secondary-foreground: var(--alpine-linen);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
 
-  --color-accent: var(--lake-forest-fade);
-  --color-accent-foreground: var(--alpine-linen-fade);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
 
   --color-emphasis: var(--copper);
   --color-emphasis-foreground: var(--alpine-linen);
@@ -42,65 +45,64 @@
   --color-error: var(--bandana-red);
   --color-error-foreground: var(--alpine-linen-muted);
 
-  --color-popover: var(--paper);
-  --color-popover-foreground: var(--cowboy-umber);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
 
-  --color-card: var(--paper-muted);
+  --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
 
-  --color-muted: var(--alpine-linen-muted);
-  --color-muted-foreground: var(--lake-forest-muted);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
 
-  --color-input: var(--paper);
-  --color-input-foreground: var(--lake-forest);
+  --color-input: var(--input);
+  --color-input-foreground: var(--foreground);
 
-  --color-chart-1: var(--copper);
-  --color-chart-2: var(--cowboy-umber);
-  --color-chart-3: var(--alpine-linen);
-  --color-chart-4: var(--smoke-fade);
-  --color-chart-5: var(--lake-forest);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
 
-  --color-ring: var(--lake-forest);
+  --color-ring: var(--ring);
 
-  --color-sidebar: var(--lake-forest);
-  --color-sidebar-foreground: var(--paper-muted);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
 
-  --color-sidebar-primary: var(--paper-muted);
-  --color-sidebar-primary-foreground: var(--lake-forest);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
 
-  --color-sidebar-accent: var(--smoke);
-  --color-sidebar-accent-foreground: var(--paper);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
 
-  --color-sidebar-border: var(--paper);
-  --color-sidebar-ring: var(--paper);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
 
-  --card: var(--paper-muted);
-  --card-foreground: var(--smoke);
-  --shadow-card: 0 4px 20px -2px var(--paper-700);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
 
-  --color-destructive: var(--bandana-red);
-  --color-destructive-foreground: var(--paper);
-
-  --color-border: var(--lake-forest);
+  --color-border: var(--border);
 
 }
 
+/* Class-based dark mode, matching /api/theme.css (.dark) and the admin theme. */
+@custom-variant dark (&:is(.dark *));
 
+/* Baseline fallback only: /api/theme.css is loaded last in <head> and overrides
+   these values with the tenant's effective published revision before paint. */
 :root {
-  /* Semantic colors */
+  /* Semantic colors (seeded theme_default v1 baseline) */
 
+  --foreground: oklch(0.3569 0.0491 155.2226);
+  --background: oklch(0.8611 0.0101 87.4781);
 
-  --foreground: var(--lake-forest);
-  --background: var(--paper);
+  --primary: oklch(0.3569 0.0491 155.2226);
+  --primary-foreground: oklch(0.9311 0.0112 89.7258);
 
-  --primary: var(--paper);
-  --primary-foreground: var(--lake-forest);
+  --secondary: oklch(0.3351 0.0102 139.4366);
+  --secondary-foreground: oklch(0.9311 0.0112 89.7258);
 
-  --secondary: var(--lake-forest);
-  --secondary-foreground: var(--alpine-linen);
-
-  --accent: var(--lake-forest-fade);
-  --accent-foreground: var(--alpine-linen-fade);
+  --accent: oklch(0.6974 0.0223 156.5999);
+  --accent-foreground: oklch(0.9311 0.0112 89.7258);
 
   --emphasis: var(--copper);
   --emphasis-foreground: var(--alpine-linen);
@@ -108,46 +110,44 @@
   --error: var(--bandana-red);
   --error-foreground: var(--alpine-linen-muted);
 
-  --popover: var(--color-paper-fade);
-  --popover-foreground: var(--cowboy-umber);
+  --popover: oklch(0.9584 0.0029 84.5591);
+  --popover-foreground: oklch(0.3569 0.0491 155.2226);
 
-  --card: var(--color-paper-fade);
-  --card-foreground: var(--card-foreground);
+  --card: oklch(0.9460 0.0041 91.4475);
+  --card-foreground: oklch(0.3569 0.0491 155.2226);
 
-  --muted: var(--alpine-linen-muted);
-  --muted-foreground: var(--lake-forest-muted);
+  --muted: oklch(0.8611 0.0101 87.4781);
+  --muted-foreground: oklch(0.4638 0.0396 156.4351);
 
-  --input: var(--paper);
-  --input-foreground: var(--lake-forest);
+  --input: oklch(0.9584 0.0029 84.5591);
+  --input-foreground: oklch(0.3569 0.0491 155.2226);
 
-  --chart-1: var(--copper);
-  --chart-2: var(--cowboy-umber);
-  --chart-3: var(--alpine-linen);
-  --chart-4: var(--smoke-fade);
-  --chart-5: var(--lake-forest);
+  --chart-1: oklch(0.8978 0.1586 95.7864);
+  --chart-2: oklch(0.8063 0.0853 19.9987);
+  --chart-3: oklch(0.6111 0.1696 30.0440);
+  --chart-4: oklch(0.4917 0.0748 217.8240);
+  --chart-5: oklch(0.3513 0.0409 33.0150);
 
-  --ring: var(--lake-forest);
+  --ring: oklch(0.9859 0.0011 17.1780);
 
-  --sidebar: var(--lake-forest);
-  --sidebar-foreground: var(--paper-muted);
+  --sidebar: oklch(0.8893 0.0075 80.7199);
+  --sidebar-foreground: oklch(0.3569 0.0491 155.2226);
 
-  --sidebar-primary: var(--paper-muted);
-  --sidebar-primary-foreground: var(--lake-forest);
+  --sidebar-primary: oklch(0.3569 0.0491 155.2226);
+  --sidebar-primary-foreground: oklch(0.9311 0.0112 89.7258);
 
-  --sidebar-accent: var(--smoke);
-  --sidebar-accent-foreground: var(--paper);
+  --sidebar-accent: oklch(0.9163 0.0058 84.5672);
+  --sidebar-accent-foreground: oklch(0.3569 0.0491 155.2226);
 
-  --sidebar-border: var(--paper);
-  --sidebar-ring: var(--paper);
+  --sidebar-border: oklch(0.3569 0.0491 155.2226);
+  --sidebar-ring: oklch(0.9726 0.0026 106.4485);
 
-  --card: var(--paper);
-  --card-foreground: var(--smoke);
   --shadow-card: 0 4px 20px -2px var(--paper-700);
 
-  --destructive: var(--bandana-red);
-  --destructive-foreground: var(--paper);
+  --destructive: oklch(0.3513 0.0409 33.0150);
+  --destructive-foreground: oklch(0.9851 0 0);
 
-  --border: var(--lake-forest);
+  --border: oklch(0.3569 0.0491 155.2226);
 
 
 
