@@ -661,19 +661,16 @@ export async function uploadAdminMedia(
           });
         }
       } catch (error) {
+        // Any failure after a provider image ID was accepted must return that ID
+        // so the client resumes by polling rather than POSTing a second binary.
+        // Pre-accept failures have imageId == null and carry no pendingImageId.
+        const resume = imageId ? { pendingImageId: imageId } : {};
         if (error instanceof SquarespaceError) {
-          // Return pendingImageId on recoverable provider errors so client can retry
-          const failure = squarespaceFailure(error);
-          if (error.code === "rate_limited" || error.code === "provider_error" || error.code === "network_error") {
-            results.push({ ...result, ...failure, status: "failed", pendingImageId: imageId });
-          } else {
-            results.push({ ...result, ...failure });
-          }
+          results.push({ ...result, ...squarespaceFailure(error), status: "failed", ...resume });
           continue;
         }
-        // For other errors, return the bound pendingImageId so client can retry
         const message = error instanceof Error ? error.message : String(error);
-        results.push({ ...result, status: "failed", error: "upload_failed", message, pendingImageId: imageId ?? undefined });
+        results.push({ ...result, status: "failed", error: "upload_failed", message, ...resume });
       }
     }
   } finally {

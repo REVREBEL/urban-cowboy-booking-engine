@@ -256,10 +256,10 @@ export function MediaUploadForm({
       patchFile(index, {
         status: "failed",
         message: result.message ?? result.error ?? "Upload failed.",
-        // Preserve pendingImageId for recoverable failures so client can retry
-        pendingImageId: (result.error === "rate_limited" || result.error === "provider_error" || 
-          result.error === "network_error" || result.error === "upload_failed") 
-          ? result.pendingImageId ?? entry.pendingImageId : null,
+        // A server-returned pendingImageId is the explicit resume signal: a
+        // provider image already exists and retry must poll, never re-upload.
+        // Terminal failures carry none, so the ID is cleared.
+        pendingImageId: result.pendingImageId ?? null,
       });
     } catch (cause: unknown) {
       patchFile(index, {
@@ -289,7 +289,7 @@ export function MediaUploadForm({
         const entry = files[index];
         if (entry.status === "queued" || entry.status === "failed") {
           patchFile(index, { pendingImageId: entry.pendingImageId });
-          await submitOne(index);
+          await submitOne(index, undefined, entry.pendingImageId ?? undefined);
         }
       }
     } finally {

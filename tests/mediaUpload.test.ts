@@ -14,7 +14,7 @@ import {
   type MediaAdminAuthorize,
 } from "../worker/media-admin.ts";
 import { uploadAdminMedia, type MediaUploadCtx, type MediaUploadDeps } from "../worker/media-upload.ts";
-import type { SquarespaceClient, SquarespaceProductImage } from "../worker/squarespace-products.ts";
+import { SquarespaceError, type SquarespaceClient, type SquarespaceProductImage } from "../worker/squarespace-products.ts";
 import type { Principal } from "../worker/auth.ts";
 
 const root = new URL("../", import.meta.url);
@@ -538,4 +538,54 @@ test("missing SQUARESPACE_API_KEY fails closed with 503", async () => {
   );
   assert.equal(res.status, 503);
   assert.equal((await res.json() as any).error, "squarespace_not_configured");
+});
+
+test("typed provider failure after accepted POST returns pendingImageId and retries without re-upload", async () => {
+  const db = d1(makeDb());
+  let uploads = 0;
+  // First attempt: upload accepted, then a transient typed rate-limit on status.
+  const failingClient: SquarespaceClient = {
+    async uploadProductImage() {
+      uploads += 1;
+      return { imageId: "img-transient" };
+    },
+    async fetchImageStatus() {
+      throw new SquarespaceError("rate_limited", "Squarespace rate limit reached", { status: 429 });
+    },
+    async fetchProductImage(): Promise<SquarespaceProductImage> {
+      throw new Error("should not be called");
+    },
+  };
+  const first = await uploadAdminMedia(
+    uploadCtx(db, multipartRequest({ roomTypeId: "room-lodge-suite" }, [{ name: "file", file: fakeImageFile() }])),
+    makeAuth(adminPrincipal),
+    depsFor(failingClient),
+  );
+  assert.equal(first.status, 200);
+  const firstData = await first.json() as any;
+  assert.equal(firstData.results[0].status, "failed");
+  assert.equal(firstData.results[0].error, "squarespace_rate_limited");
+  assert.equal(firstData.results[0].pendingImageId, "img-transient");
+  assert.equal(uploads, 1);
+
+  // Retry with pendingImageId: registers from existing provider image, no second POST.
+  const retryClient = fakeClient({ imageId: "img-transient", statuses: ["READY"] });
+  const retry = await uploadAdminMedia(
+    uploadCtx(
+      db,
+      multipartRequest(
+        { roomTypeId: "room-lodge-suite", pendingImageId: "img-transient" },
+        [{ name: "file", file: fakeImageFile() }],
+      ),
+    ),
+    makeAuth(adminPrincipal),
+    depsFor(retryClient.client),
+  );
+  const retryData = await retry.json() as any;
+  assert.equal(retryData.results[0].status, "registered");
+  assert.equal(retryClient.uploads, 0, "retry must not POST the binary again");
+  assert.equal(
+    (db.raw.prepare("SELECT COUNT(*) AS n FROM media_assets WHERE id = 'sqsp-img-transient'").get() as any).n,
+    1,
+  );
 });
