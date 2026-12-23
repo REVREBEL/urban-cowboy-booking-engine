@@ -12,7 +12,7 @@
     "src/styles/colors.css": "f837c22af5316bd0c3b03f7d31d903a0fd700cc30b2da9e2c38891cc831b8b7e",
     "src/styles/typography.css": "c80310781793e6d864a2691f60bdf51ab6f2e44d79ea2325c53bd3a169ce2eb6",
     "src/styles/utilities.css": "da0b9f71e9e8a1c17c76188dc643464e2f6644bf9f7daa1d868358aebcbbd63d",
-    "src/styles/index.css": "ca002c8610ffbf52f1bc427557d2d08ff1c6eb57e737b288e0de0bf34319f9cf"
+    "src/styles/index.css": "5a2b1907059ecee37995c6df38e5e628f0eeeab12fbc1abd2ccff18ce1587752"
   },
   "typography": {
     "families": [
@@ -1786,53 +1786,53 @@
     "semantic": [
       {
         "name": "--accent",
-        "value": "var(--lake-forest-fade)",
-        "resolved": "oklch(51.426% 0.03691 157.484)"
+        "value": "oklch(0.6974 0.0223 156.5999)",
+        "resolved": "oklch(0.6974 0.0223 156.5999)"
       },
       {
         "name": "--accent-foreground",
-        "value": "var(--alpine-linen-fade)",
-        "resolved": "oklch(94.073% 0.00854 84.498)"
+        "value": "oklch(0.9311 0.0112 89.7258)",
+        "resolved": "oklch(0.9311 0.0112 89.7258)"
       },
       {
         "name": "--background",
-        "value": "var(--paper)",
-        "resolved": "oklch(98.2% 0.00 11.251)"
+        "value": "oklch(0.8611 0.0101 87.4781)",
+        "resolved": "oklch(0.8611 0.0101 87.4781)"
       },
       {
         "name": "--border",
-        "value": "var(--lake-forest)",
-        "resolved": "oklch(27.726% 0.05667 152.427)"
+        "value": "oklch(0.3569 0.0491 155.2226)",
+        "resolved": "oklch(0.3569 0.0491 155.2226)"
       },
       {
         "name": "--card",
-        "value": "var(--paper)",
-        "resolved": "oklch(98.2% 0.00 11.251)"
+        "value": "oklch(0.9460 0.0041 91.4475)",
+        "resolved": "oklch(0.9460 0.0041 91.4475)"
       },
       {
         "name": "--card-foreground",
-        "value": "var(--smoke)",
-        "resolved": "oklch(33.51% 0.0102 139.44)"
+        "value": "oklch(0.3569 0.0491 155.2226)",
+        "resolved": "oklch(0.3569 0.0491 155.2226)"
       },
       {
         "name": "--color-accent",
-        "value": "var(--lake-forest-fade)",
-        "resolved": "oklch(51.426% 0.03691 157.484)"
+        "value": "var(--accent)",
+        "resolved": "oklch(0.6974 0.0223 156.5999)"
       },
       {
         "name": "--color-accent-foreground",
-        "value": "var(--alpine-linen-fade)",
-        "resolved": "oklch(94.073% 0.00854 84.498)"
+        "value": "var(--accent-foreground)",
+        "resolved": "oklch(0.9311 0.0112 89.7258)"
       },
       {
         "name": "--color-background",
-        "value": "var(--paper)",
-        "resolved": "oklch(98.2% 0.00 11.251)"
+        "value": "var(--background)",
+        "resolved": "oklch(0.8611 0.0101 87.4781)"
       },
       {
         "name": "--color-border",
-        "value": "var(--lake-forest)",
-        "resolved": "oklch(27.726% 0.05667 152.427)"
+        "value": "var(--border)",
+        "resolved": "oklch(0.3569 0.0491 155.2226)"
       },
       {
         "name": "--color-button-primary",
@@ -1866,48 +1866,48 @@
       },
       {
         "name": "--color-card",
-        "value": "var(--paper-muted)",
-        "resolved": "oklch(99.7% 0.00 271.152)"
+        "value": "var(--card)",
+        "resolved": "oklch(0.9460 0.0041 91.4475)"
       },
       {
         "name": "--color-card-foreground",
         "value": "var(--card-foreground)",
-        "resolved": "oklch(33.51% 0.0102 139.44)"
+        "resolved": "oklch(0.3569 0.0491 155.2226)"
       },
       {
         "name": "--color-chart-1",
-        "value": "var(--copper)",
-        "resolved": "oklch(52.61% 0.1011 45.09)"
+        "value": "var(--chart-1)",
+        "resolved": "oklch(0.8978 0.1586 95.7864)"
       },
       {
         "name": "--color-chart-2",
-        "value": "var(--cowboy-umber)",
-        "resolved": "oklch(35.13% 0.0409 33.02)"
+        "value": "var(--chart-2)",
+        "resolved": "oklch(0.8063 0.0853 19.9987)"
       },
       {
         "name": "--color-chart-3",
-        "value": "var(--alpine-linen)",
-        "resolved": "oklch(93.112% 0.01107 89.719)"
+        "value": "var(--chart-3)",
+        "resolved": "oklch(0.6111 0.1696 30.0440)"
       },
       {
         "name": "--color-chart-4",
-        "value": "var(--smoke-fade)",
-        "resolved": "oklch(55.51% 0.0071 137.78)"
+        "value": "var(--chart-4)",
+        "resolved": "oklch(0.4917 0.0748 217.8240)"
       },
       {
         "name": "--color-chart-5",
-        "value": "var(--lake-forest)",
-        "resolved": "oklch(27.726% 0.05667 152.427)"
+        "value": "var(--chart-5)",
+        "resolved": "oklch(0.3513 0.0409 33.0150)"
       },
       {
         "name": "--color-destructive",
-        "value": "var(--bandana-red)",
-        "resolved": "oklch(61.112% 0.16959 30.026)"
+        "value": "var(--destructive)",
+        "resolved": "oklch(0.3513 0.0409 33.0150)"
       },
       {
         "name": "--color-destructive-foreground",
-        "value": "var(--paper)",
-        "resolved": "oklch(98.2% 0.00 11.251)"
+        "value": "var(--destructive-foreground)",
+        "resolved": "oklch(0.9851 0 0)"
       },
       {
         "name": "--color-emphasis",
@@ -1931,113 +1931,113 @@
       },
       {
         "name": "--color-foreground",
-        "value": "var(--lake-forest)",
-        "resolved": "oklch(27.726% 0.05667 152.427)"
+        "value": "var(--foreground)",
+        "resolved": "oklch(0.3569 0.0491 155.2226)"
       },
       {
         "name": "--color-input",
-        "value": "var(--paper)",
-        "resolved": "oklch(98.2% 0.00 11.251)"
+        "value": "var(--input)",
+        "resolved": "oklch(0.9584 0.0029 84.5591)"
       },
       {
         "name": "--color-input-foreground",
-        "value": "var(--lake-forest)",
-        "resolved": "oklch(27.726% 0.05667 152.427)"
+        "value": "var(--foreground)",
+        "resolved": "oklch(0.3569 0.0491 155.2226)"
       },
       {
         "name": "--color-muted",
-        "value": "var(--alpine-linen-muted)",
-        "resolved": "oklch(95.529% 0.00689 88.611)"
+        "value": "var(--muted)",
+        "resolved": "oklch(0.8611 0.0101 87.4781)"
       },
       {
         "name": "--color-muted-foreground",
-        "value": "var(--lake-forest-muted)",
-        "resolved": "oklch(66.287% 0.02518 157.442)"
+        "value": "var(--muted-foreground)",
+        "resolved": "oklch(0.4638 0.0396 156.4351)"
       },
       {
         "name": "--color-popover",
-        "value": "var(--paper)",
-        "resolved": "oklch(98.2% 0.00 11.251)"
+        "value": "var(--popover)",
+        "resolved": "oklch(0.9584 0.0029 84.5591)"
       },
       {
         "name": "--color-popover-foreground",
-        "value": "var(--cowboy-umber)",
-        "resolved": "oklch(35.13% 0.0409 33.02)"
+        "value": "var(--popover-foreground)",
+        "resolved": "oklch(0.3569 0.0491 155.2226)"
       },
       {
         "name": "--color-primary",
-        "value": "var(--paper)",
-        "resolved": "oklch(98.2% 0.00 11.251)"
+        "value": "var(--primary)",
+        "resolved": "oklch(0.3569 0.0491 155.2226)"
       },
       {
         "name": "--color-primary-foreground",
-        "value": "var(--lake-forest)",
-        "resolved": "oklch(27.726% 0.05667 152.427)"
+        "value": "var(--primary-foreground)",
+        "resolved": "oklch(0.9311 0.0112 89.7258)"
       },
       {
         "name": "--color-ring",
-        "value": "var(--lake-forest)",
-        "resolved": "oklch(27.726% 0.05667 152.427)"
+        "value": "var(--ring)",
+        "resolved": "oklch(0.9859 0.0011 17.1780)"
       },
       {
         "name": "--color-secondary",
-        "value": "var(--lake-forest)",
-        "resolved": "oklch(27.726% 0.05667 152.427)"
+        "value": "var(--secondary)",
+        "resolved": "oklch(0.3351 0.0102 139.4366)"
       },
       {
         "name": "--color-secondary-foreground",
-        "value": "var(--alpine-linen)",
-        "resolved": "oklch(93.112% 0.01107 89.719)"
+        "value": "var(--secondary-foreground)",
+        "resolved": "oklch(0.9311 0.0112 89.7258)"
       },
       {
         "name": "--color-sidebar",
-        "value": "var(--lake-forest)",
-        "resolved": "oklch(27.726% 0.05667 152.427)"
+        "value": "var(--sidebar)",
+        "resolved": "oklch(0.8893 0.0075 80.7199)"
       },
       {
         "name": "--color-sidebar-accent",
-        "value": "var(--smoke)",
-        "resolved": "oklch(33.51% 0.0102 139.44)"
+        "value": "var(--sidebar-accent)",
+        "resolved": "oklch(0.9163 0.0058 84.5672)"
       },
       {
         "name": "--color-sidebar-accent-foreground",
-        "value": "var(--paper)",
-        "resolved": "oklch(98.2% 0.00 11.251)"
+        "value": "var(--sidebar-accent-foreground)",
+        "resolved": "oklch(0.3569 0.0491 155.2226)"
       },
       {
         "name": "--color-sidebar-border",
-        "value": "var(--paper)",
-        "resolved": "oklch(98.2% 0.00 11.251)"
+        "value": "var(--sidebar-border)",
+        "resolved": "oklch(0.3569 0.0491 155.2226)"
       },
       {
         "name": "--color-sidebar-foreground",
-        "value": "var(--paper-muted)",
-        "resolved": "oklch(99.7% 0.00 271.152)"
+        "value": "var(--sidebar-foreground)",
+        "resolved": "oklch(0.3569 0.0491 155.2226)"
       },
       {
         "name": "--color-sidebar-primary",
-        "value": "var(--paper-muted)",
-        "resolved": "oklch(99.7% 0.00 271.152)"
+        "value": "var(--sidebar-primary)",
+        "resolved": "oklch(0.3569 0.0491 155.2226)"
       },
       {
         "name": "--color-sidebar-primary-foreground",
-        "value": "var(--lake-forest)",
-        "resolved": "oklch(27.726% 0.05667 152.427)"
+        "value": "var(--sidebar-primary-foreground)",
+        "resolved": "oklch(0.9311 0.0112 89.7258)"
       },
       {
         "name": "--color-sidebar-ring",
-        "value": "var(--paper)",
-        "resolved": "oklch(98.2% 0.00 11.251)"
+        "value": "var(--sidebar-ring)",
+        "resolved": "oklch(0.9726 0.0026 106.4485)"
       },
       {
         "name": "--destructive",
-        "value": "var(--bandana-red)",
-        "resolved": "oklch(61.112% 0.16959 30.026)"
+        "value": "oklch(0.3513 0.0409 33.0150)",
+        "resolved": "oklch(0.3513 0.0409 33.0150)"
       },
       {
         "name": "--destructive-foreground",
-        "value": "var(--paper)",
-        "resolved": "oklch(98.2% 0.00 11.251)"
+        "value": "oklch(0.9851 0 0)",
+        "resolved": "oklch(0.9851 0 0)"
       },
       {
         "name": "--emphasis",
@@ -2061,93 +2061,93 @@
       },
       {
         "name": "--foreground",
-        "value": "var(--lake-forest)",
-        "resolved": "oklch(27.726% 0.05667 152.427)"
+        "value": "oklch(0.3569 0.0491 155.2226)",
+        "resolved": "oklch(0.3569 0.0491 155.2226)"
       },
       {
         "name": "--input",
-        "value": "var(--paper)",
-        "resolved": "oklch(98.2% 0.00 11.251)"
+        "value": "oklch(0.9584 0.0029 84.5591)",
+        "resolved": "oklch(0.9584 0.0029 84.5591)"
       },
       {
         "name": "--input-foreground",
-        "value": "var(--lake-forest)",
-        "resolved": "oklch(27.726% 0.05667 152.427)"
+        "value": "oklch(0.3569 0.0491 155.2226)",
+        "resolved": "oklch(0.3569 0.0491 155.2226)"
       },
       {
         "name": "--muted",
-        "value": "var(--alpine-linen-muted)",
-        "resolved": "oklch(95.529% 0.00689 88.611)"
+        "value": "oklch(0.8611 0.0101 87.4781)",
+        "resolved": "oklch(0.8611 0.0101 87.4781)"
       },
       {
         "name": "--muted-foreground",
-        "value": "var(--lake-forest-muted)",
-        "resolved": "oklch(66.287% 0.02518 157.442)"
+        "value": "oklch(0.4638 0.0396 156.4351)",
+        "resolved": "oklch(0.4638 0.0396 156.4351)"
       },
       {
         "name": "--popover",
-        "value": "var(--color-paper-fade)",
-        "resolved": "oklch(98.8% 0.00 11.205)"
+        "value": "oklch(0.9584 0.0029 84.5591)",
+        "resolved": "oklch(0.9584 0.0029 84.5591)"
       },
       {
         "name": "--popover-foreground",
-        "value": "var(--cowboy-umber)",
-        "resolved": "oklch(35.13% 0.0409 33.02)"
+        "value": "oklch(0.3569 0.0491 155.2226)",
+        "resolved": "oklch(0.3569 0.0491 155.2226)"
       },
       {
         "name": "--primary",
-        "value": "var(--paper)",
-        "resolved": "oklch(98.2% 0.00 11.251)"
+        "value": "oklch(0.3569 0.0491 155.2226)",
+        "resolved": "oklch(0.3569 0.0491 155.2226)"
       },
       {
         "name": "--primary-foreground",
-        "value": "var(--lake-forest)",
-        "resolved": "oklch(27.726% 0.05667 152.427)"
+        "value": "oklch(0.9311 0.0112 89.7258)",
+        "resolved": "oklch(0.9311 0.0112 89.7258)"
       },
       {
         "name": "--ring",
-        "value": "var(--lake-forest)",
-        "resolved": "oklch(27.726% 0.05667 152.427)"
+        "value": "oklch(0.9859 0.0011 17.1780)",
+        "resolved": "oklch(0.9859 0.0011 17.1780)"
       },
       {
         "name": "--secondary",
-        "value": "var(--lake-forest)",
-        "resolved": "oklch(27.726% 0.05667 152.427)"
+        "value": "oklch(0.3351 0.0102 139.4366)",
+        "resolved": "oklch(0.3351 0.0102 139.4366)"
       },
       {
         "name": "--secondary-foreground",
-        "value": "var(--alpine-linen)",
-        "resolved": "oklch(93.112% 0.01107 89.719)"
+        "value": "oklch(0.9311 0.0112 89.7258)",
+        "resolved": "oklch(0.9311 0.0112 89.7258)"
       },
       {
         "name": "--sidebar",
-        "value": "var(--lake-forest)",
-        "resolved": "oklch(27.726% 0.05667 152.427)"
+        "value": "oklch(0.8893 0.0075 80.7199)",
+        "resolved": "oklch(0.8893 0.0075 80.7199)"
       },
       {
         "name": "--sidebar-accent",
-        "value": "var(--smoke)",
-        "resolved": "oklch(33.51% 0.0102 139.44)"
+        "value": "oklch(0.9163 0.0058 84.5672)",
+        "resolved": "oklch(0.9163 0.0058 84.5672)"
       },
       {
         "name": "--sidebar-border",
-        "value": "var(--paper)",
-        "resolved": "oklch(98.2% 0.00 11.251)"
+        "value": "oklch(0.3569 0.0491 155.2226)",
+        "resolved": "oklch(0.3569 0.0491 155.2226)"
       },
       {
         "name": "--sidebar-foreground",
-        "value": "var(--paper-muted)",
-        "resolved": "oklch(99.7% 0.00 271.152)"
+        "value": "oklch(0.3569 0.0491 155.2226)",
+        "resolved": "oklch(0.3569 0.0491 155.2226)"
       },
       {
         "name": "--sidebar-primary",
-        "value": "var(--paper-muted)",
-        "resolved": "oklch(99.7% 0.00 271.152)"
+        "value": "oklch(0.3569 0.0491 155.2226)",
+        "resolved": "oklch(0.3569 0.0491 155.2226)"
       },
       {
         "name": "--sidebar-ring",
-        "value": "var(--paper)",
-        "resolved": "oklch(98.2% 0.00 11.251)"
+        "value": "oklch(0.9726 0.0026 106.4485)",
+        "resolved": "oklch(0.9726 0.0026 106.4485)"
       }
     ],
     "controlColors": [
@@ -2636,7 +2636,7 @@
       },
       {
         "name": "--shadow-card",
-        "value": "0 4px 20px -2px var(--paper-700)",
+        "value": "0 4px 20px -2px rgba(78, 51, 45, 0.08)",
         "cssValue": "var(--shadow-card)"
       },
       {

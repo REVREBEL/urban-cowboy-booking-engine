@@ -69,12 +69,17 @@ async function saveDraft(
   themeId: string,
   lightOverride: string,
   darkOverride: string,
+  extra: {
+    light?: Record<string, string>;
+    dark?: Record<string, string>;
+    dimensions?: Record<string, string>;
+  } = {},
 ): Promise<void> {
   const base = defaultPayload(db);
   const res = await putCustomThemeDraft(apiCtx(shim, "PUT", {
-    light: { ...base.light, "--background": lightOverride },
-    dark: { ...base.dark, "--background": darkOverride },
-    dimensions: base.dimensions,
+    light: { ...base.light, "--background": lightOverride, ...extra.light },
+    dark: { ...base.dark, "--background": darkOverride, ...extra.dark },
+    dimensions: { ...base.dimensions, ...extra.dimensions },
     note: "M4 acceptance draft",
   }), allowSysAdmin, themeId);
   assert.equal(res.status, 200, `draft for ${themeId} must succeed`);
@@ -401,6 +406,163 @@ test("4. Browser acceptance: published CSS renders before paint and tracks publi
       themeId: "theme_default", tenantId: TENANTS.c, version: 1, ...defaultPayload(db),
     });
     assert.ok(block(expectedCss, ":root").includes(`--background: ${defaultPayload(db).light["--background"]};`));
+  } finally {
+    await browser.close();
+    await server.close();
+  }
+});
+
+// ---------------------------------------------------------------------------
+// 5. Real production booking components under a distinct published theme
+// ---------------------------------------------------------------------------
+
+const PRODUCTION_RATE_MARKUP = `
+  <section class="rc-production-page" aria-labelledby="rate-selection-title">
+    <div class="rc-production rc-grid-wrap">
+      <div class="rc-grid">
+        <article class="rc-rate is-member">
+          <div class="rc-card-heading"><p class="rc-eyebrow">Member rate</p><span class="rc-member-pill">Member rate</span></div>
+          <h2 class="rc-name">Catskills King</h2>
+          <p class="rc-policy-line">Free cancellation</p>
+          <div class="rc-rate-price"><span>Total</span><span class="rc-num">$499</span></div>
+        </article>
+        <article class="rc-rate is-chosen">
+          <div class="rc-card-heading"><p class="rc-eyebrow">Flexible rate</p></div>
+          <h2 class="rc-name">Catskills Queen</h2>
+        </article>
+      </div>
+    </div>
+    <div class="rc-unlock-layer"><div class="rc-unlock-dialog">
+      <form class="rc-unlock-form"><input aria-label="Access code" /></form>
+    </div></div>
+  </section>`;
+
+async function probeProductionRateCard(page: import("playwright").Page) {
+  return page.evaluate(() => {
+    const ref = (cssVar: string) => {
+      const el = document.createElement("div");
+      el.style.cssText = `position:fixed;left:-9999px;background:var(${cssVar})`;
+      document.body.appendChild(el);
+      const value = getComputedStyle(el).backgroundColor;
+      el.remove();
+      return value;
+    };
+    const rate = document.querySelector(".rc-production .rc-rate")!;
+    const rateStyle = getComputedStyle(rate);
+    const pill = getComputedStyle(document.querySelector(".rc-production .rc-member-pill")!);
+    const policy = getComputedStyle(document.querySelector(".rc-production .rc-policy-line")!);
+    const chosen = getComputedStyle(document.querySelector(".rc-production .rc-rate.is-chosen")!);
+    const input = getComputedStyle(document.querySelector(".rc-unlock-form input")!);
+    return {
+      background: rateStyle.backgroundColor,
+      color: rateStyle.color,
+      borderColor: rateStyle.borderTopColor,
+      chosenBorderColor: chosen.borderTopColor,
+      borderWidth: rateStyle.borderTopWidth,
+      radius: rateStyle.borderTopLeftRadius,
+      padding: rateStyle.paddingTop,
+      pillBackground: pill.backgroundColor,
+      policyColor: policy.color,
+      inputBackground: input.backgroundColor,
+      inputRadius: input.borderTopLeftRadius,
+      expectedCard: ref("--card"),
+      expectedCardForeground: ref("--card-foreground"),
+      expectedBorder: ref("--border"),
+      expectedRing: ref("--ring"),
+      expectedPrimary: ref("--primary"),
+      expectedMutedForeground: ref("--muted-foreground"),
+      expectedInput: ref("--input"),
+    };
+  });
+}
+
+test("5. Production rate-card components follow published semantic tokens and dimensions", async () => {
+  clearThemeCssCache();
+  const db = makeThemeDb();
+  const shim = d1Shim(db);
+  const themeId = await createTheme(shim, TENANTS.a);
+  const server = await startAcceptanceServer(shim);
+  const browser = await chromium.launch({ headless: true });
+
+  const first = {
+    light: {
+      "--card": "oklch(0.92 0.06 240)",
+      "--card-foreground": "oklch(0.25 0.08 240)",
+      "--border": "oklch(0.35 0.12 240)",
+      "--ring": "oklch(0.55 0.15 240)",
+      "--primary": "oklch(0.30 0.10 240)",
+      "--primary-foreground": "oklch(0.98 0.01 240)",
+      "--muted-foreground": "oklch(0.45 0.08 240)",
+      "--radius": "12px",
+    },
+    dark: {
+      "--card": "oklch(0.30 0.06 240)",
+      "--card-foreground": "oklch(0.95 0.02 240)",
+      "--radius": "12px",
+    },
+    dimensions: {
+      cardRadius: "default", cardRadiusMultiplier: "2", padding: "6", border: "3px",
+      inputRadius: "full",
+    },
+  };
+
+  try {
+    const context = await browser.newContext();
+    await context.route("**/*", async (route) => {
+      const url = new URL(route.request().url());
+      if (!Object.values(HOSTNAMES).includes(url.hostname)) {
+        await route.abort();
+        return;
+      }
+      try {
+        const response = await route.fetch({
+          url: `http://127.0.0.1:${server.port}${url.pathname}${url.search}`,
+          headers: { ...route.request().headers(), host: url.hostname },
+        });
+        await route.fulfill({ response });
+      } catch {
+        try { await route.abort(); } catch { /* already handled */ }
+      }
+    });
+    const page = await context.newPage();
+
+    // Baseline: the bundled default theme still drives production rate cards.
+    await page.goto(`http://${HOSTNAMES.a}/`, { waitUntil: "domcontentloaded" });
+    await page.evaluate((markup) => { document.body.innerHTML = markup; }, PRODUCTION_RATE_MARKUP);
+    const baseline = await probeProductionRateCard(page);
+    assert.equal(baseline.background, baseline.expectedCard);
+    assert.equal(baseline.color, baseline.expectedCardForeground);
+    assert.equal(baseline.borderColor, baseline.expectedBorder);
+    assert.equal(baseline.chosenBorderColor, baseline.expectedRing);
+    assert.equal(baseline.pillBackground, baseline.expectedPrimary);
+    assert.equal(baseline.policyColor, baseline.expectedMutedForeground);
+    assert.equal(baseline.inputBackground, baseline.expectedInput);
+
+    // Publish a distinct tenant theme including dimensional overrides.
+    await saveDraft(db, shim, themeId, first.light["--card"], first.dark["--card"], first);
+    await publish(shim, themeId);
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.evaluate((markup) => { document.body.innerHTML = markup; }, PRODUCTION_RATE_MARKUP);
+    const themed = await probeProductionRateCard(page);
+
+    assert.equal(themed.background, themed.expectedCard, "card surface uses published --card");
+    assert.equal(themed.color, themed.expectedCardForeground, "card ink uses published --card-foreground");
+    assert.equal(themed.borderColor, themed.expectedBorder, "card border uses published --border");
+    assert.equal(themed.chosenBorderColor, themed.expectedRing, "chosen card border uses published --ring");
+    assert.equal(themed.pillBackground, themed.expectedPrimary, "member pill uses published --primary");
+    assert.equal(themed.policyColor, themed.expectedMutedForeground, "policy copy uses published --muted-foreground");
+    assert.equal(themed.inputBackground, themed.expectedInput, "unlock input uses published --input");
+    assert.equal(themed.borderWidth, "3px", "card border width uses published --ap-card-border-width");
+    assert.equal(themed.radius, "24px", "card radius uses published --ap-card-radius (2x --radius)");
+    assert.equal(themed.padding, "24px", "card padding uses published --ap-card-padding");
+    assert.equal(themed.inputRadius, "9999px", "input radius uses published --ap-input-radius");
+    assert.notEqual(themed.background, baseline.background);
+
+    // A second tenant with the default published theme is unaffected.
+    await page.goto(`http://${HOSTNAMES.b}/`, { waitUntil: "domcontentloaded" });
+    await page.evaluate((markup) => { document.body.innerHTML = markup; }, PRODUCTION_RATE_MARKUP);
+    assert.deepEqual(await probeProductionRateCard(page), baseline,
+      "default-theme tenant keeps baseline production rate cards");
   } finally {
     await browser.close();
     await server.close();
