@@ -5,7 +5,7 @@ import {
   buildRegistryIconUrl,
   isSafeImageUrl,
   isSvgAsset,
-} from "../lib/imageConfig";
+} from "@lib/imageConfig";
 
 export interface RegistryIconProps
   extends Omit<HTMLAttributes<HTMLSpanElement>, "children"> {

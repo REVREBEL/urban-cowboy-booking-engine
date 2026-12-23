@@ -12,7 +12,7 @@ import {
   isSvgAsset,
   mergeImageConfig,
   resolveResponsiveWidths,
-} from "../lib/imageConfig";
+} from "@lib/imageConfig";
 
 const ImageConfigContext = createContext<ImageConfig>(DEFAULT_IMAGE_CONFIG);
 
