@@ -256,7 +256,10 @@ export function MediaUploadForm({
       patchFile(index, {
         status: "failed",
         message: result.message ?? result.error ?? "Upload failed.",
-        pendingImageId: null,
+        // Preserve pendingImageId for recoverable failures so client can retry
+        pendingImageId: (result.error === "rate_limited" || result.error === "provider_error" || 
+          result.error === "network_error" || result.error === "upload_failed") 
+          ? result.pendingImageId ?? entry.pendingImageId : null,
       });
     } catch (cause: unknown) {
       patchFile(index, {

@@ -438,6 +438,7 @@ export async function uploadAdminMedia(
     for (const file of files) {
       const filename = file.name || `upload-${crypto.randomUUID()}`;
       const result: Record<string, unknown> = { filename, ...outcomeBase };
+      let imageId: string | null = pendingImageId;
       try {
         const buffer = await file.arrayBuffer();
         const bytes = new Uint8Array(buffer);
@@ -452,8 +453,6 @@ export async function uploadAdminMedia(
         }
         const digest = await crypto.subtle.digest("SHA-256", bytes);
         const sha256 = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
-
-        let imageId = pendingImageId;
         // If retrying with a pendingImageId, validate it against the stored binding
         // to ensure the same file content (sha256) is being registered.
         if (pendingImageId) {
@@ -663,11 +662,18 @@ export async function uploadAdminMedia(
         }
       } catch (error) {
         if (error instanceof SquarespaceError) {
-          results.push({ ...result, ...squarespaceFailure(error) });
+          // Return pendingImageId on recoverable provider errors so client can retry
+          const failure = squarespaceFailure(error);
+          if (error.code === "rate_limited" || error.code === "provider_error" || error.code === "network_error") {
+            results.push({ ...result, ...failure, status: "failed", pendingImageId: imageId });
+          } else {
+            results.push({ ...result, ...failure });
+          }
           continue;
         }
+        // For other errors, return the bound pendingImageId so client can retry
         const message = error instanceof Error ? error.message : String(error);
-        results.push({ ...result, status: "failed", error: "upload_failed", message });
+        results.push({ ...result, status: "failed", error: "upload_failed", message, pendingImageId: imageId ?? undefined });
       }
     }
   } finally {
