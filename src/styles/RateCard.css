@@ -499,18 +499,21 @@
 @media (max-width: 639px) { .rc-rate, .rc-tray { padding: 22px 18px; } }
 
 
-/* ---------- Production rate selection using the RateCardLab full-width tray ---------- */
+/* ---------- Production rate selection using the RateCardLab full-width tray ----------
+   COW-191 (M4): production component roles resolve through the published semantic
+   token/dimension contract emitted by /api/theme.css. Brand-fixed photo overlays
+   and RateCardLab comparisons keep their own palettes. */
 .rc-production-page {
   min-height: 100%;
   padding: clamp(28px, 4vw, 56px) clamp(16px, 4vw, 48px) 96px;
-  background: var(--paper);
-  color: var(--lake-forest);
+  background: var(--background);
+  color: var(--foreground);
   font-family: var(--font-eyebrow);
 }
 
 [data-photo-rate-step] .rc-production-page {
   background: transparent;
-  color: var(--paper);
+  color: var(--primary-foreground);
 }
 
 .rc-production-head {
@@ -530,18 +533,20 @@
 }
 
 .rc-production-page {
-  --rc-ink: var(--lake-forest);
-  --rc-paper: var(--paper);
-  --rc-free: var(--lake-forest-fade);
-  --rc-kept: var(--copper);
-  --rc-locked: var(--oxblood);
-  --rc-line: color-mix(in oklab, var(--lake-forest) 18%, transparent);
+  --rc-ink: var(--card-foreground, var(--foreground));
+  --rc-paper: var(--card, var(--background));
+  --rc-free: var(--muted-foreground, var(--foreground));
+  --rc-kept: var(--accent, var(--primary));
+  --rc-locked: var(--destructive, var(--bandana-red));
+  --rc-line: color-mix(in oklab, var(--border, var(--foreground)) 28%, transparent);
+  --rc-card-radius: var(--ap-card-radius, var(--radius, 20px));
+  --rc-card-padding: var(--ap-card-padding, 28px);
+  --rc-card-border: var(--ap-card-border-width, 1px);
 }
 
 .rc-production .rc-rate {
   min-height: 430px;
-  border: 1px solid var(--rc-line);
-  box-shadow: 0 18px 50px color-mix(in oklab, var(--lake-forest) 8%, transparent);
+  box-shadow: 0 18px 50px color-mix(in oklab, var(--foreground) 8%, transparent);
 }
 
 .rc-production .rc-rate-spacer {
@@ -555,8 +560,8 @@
 }
 
 .rc-production .rc-tray {
-  border: 1px solid var(--rc-line);
-  box-shadow: 0 24px 70px color-mix(in oklab, var(--lake-forest) 10%, transparent);
+  border: var(--rc-card-border) solid var(--border);
+  box-shadow: 0 24px 70px color-mix(in oklab, var(--foreground) 10%, transparent);
 }
 
 .rc-production-tray-actions {
@@ -590,7 +595,7 @@
 }
 
 .rc-production .rc-action-slot:focus-visible {
-  outline: 2px solid var(--copper);
+  outline: 2px solid var(--ring, var(--copper));
   outline-offset: 3px;
 }
 
@@ -656,33 +661,33 @@
    Scoped to production so the RateCardLab comparisons retain their own layouts. */
 .rc-production .rc-grid { grid-template-columns: repeat(auto-fit,minmax(min(100%,360px),1fr)); gap: 20px; align-items: stretch; }
 .rc-production .rc-rate {
-  min-width: 0; min-height: 469px; padding: 28px; gap: 20px;
-  border: 1px solid var(--lake-forest-fade); border-radius: 20px;
-  background: var(--paper); color: var(--lake-forest);
+  min-width: 0; min-height: 469px; padding: var(--rc-card-padding); gap: 20px;
+  border: var(--rc-card-border) solid var(--border); border-radius: var(--rc-card-radius);
+  background: var(--rc-paper); color: var(--rc-ink);
   box-shadow: none; outline: 0;
 }
 .rc-production .rc-rate.is-member,
 .rc-production .rc-rate.has-perks {
-  border-color: var(--rc-line);
-  box-shadow: 0 18px 25px color-mix(in oklab,var(--lake-forest) 8%,transparent);
+  border-color: var(--border);
+  box-shadow: 0 18px 25px color-mix(in oklab,var(--foreground) 8%,transparent);
 }
 .rc-production .rc-rate.is-open,
-.rc-production .rc-rate.is-chosen { border-color: var(--lake-forest); outline: 2px solid var(--lake-forest-fade); outline-offset: 1px; }
+.rc-production .rc-rate.is-chosen { border-color: var(--ring, var(--foreground)); outline: 2px solid var(--rc-line); outline-offset: 1px; }
 .rc-production .rc-card-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; min-width: 0; }
 .rc-production .rc-eyebrow { font-family: var(--font-button); font-weight: 400; text-transform: uppercase; letter-spacing: 1.5px; font-size: 11px; line-height: 1.3; }
 .rc-production .rc-name { font-family: var(--font-headline); font-size: 40px; line-height: 1.06; letter-spacing: 2px; overflow-wrap: anywhere; }
 .rc-production .rc-rate-sub { font-family: var(--font-body); font-size: 16px; line-height: 1.5; opacity: .75; text-wrap: pretty; }
-.rc-production .rc-member-pill { flex-shrink: 0; background: var(--bandana-red); color: var(--paper); padding: 6px 8px; border-radius: 10px; font: 700 11px/1.1 var(--font-button); letter-spacing: .55px; text-transform: uppercase; }
+.rc-production .rc-member-pill { flex-shrink: 0; background: var(--primary); color: var(--primary-foreground); padding: 6px 8px; border-radius: var(--ap-button-radius, 10px); font: 700 11px/1.1 var(--font-button); letter-spacing: .55px; text-transform: uppercase; }
 .rc-production .rc-rate-supporting { font-family: var(--font-body); font-size: 15px; line-height: 1.5; opacity: .8; }
 .rc-production .rc-rate-supporting strong { display: block; font-family: var(--font-button); font-size: 12px; text-transform: uppercase; letter-spacing: 1.5px; margin-bottom: 8px; }
 .rc-production .rc-card-milestones { display: none; }
 .rc-production .rc-rate .rc-mini { display: none; }
-.rc-production .rc-policy-line { font-family: var(--font-body); font-weight: 700; font-size: 14px; color: var(--lake-forest-fade); line-height: 1.5; margin: 0; }
+.rc-production .rc-policy-line { font-family: var(--font-body); font-weight: 700; font-size: 14px; color: var(--muted-foreground); line-height: 1.5; margin: 0; }
 .rc-production .rc-rate-price { margin-top: 0; display: flex; align-items: center; gap: 16px; min-height: 58px; border-top: 1px solid var(--rc-line); padding: 12px 0 0; }
 .rc-production .rc-rate-price > span { font-family: var(--font-eyebrow); font-size: 14px; line-height: 1.5; min-width: 0; }
 .rc-production .rc-rate-price .rc-num { font-family: var(--font-eyebrow); font-size: 24px; font-weight: 700; white-space: nowrap; margin-left: auto; }
 .rc-production .rc-actions { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
-.rc-production-page .rc-drawer { background: var(--paper); border-radius: 16px 16px 0 0; padding: 28px clamp(20px,4vw,56px) 0; max-height: min(90dvh, 900px); }
+.rc-production-page .rc-drawer { background: var(--card, var(--background)); color: var(--card-foreground, var(--foreground)); border-radius: var(--rc-card-radius) var(--rc-card-radius) 0 0; padding: 28px clamp(20px,4vw,56px) 0; max-height: min(90dvh, 900px); }
 .rc-production-page .rc-drawer .rc-sheet-head { padding: 12px 0 20px; align-items: flex-start; }
 .rc-production-page .rc-drawer .rc-sheet-head .rc-name { font-size: 40px; }
 .rc-production-page .rc-drawer-body { padding-bottom: 28px; }
@@ -694,7 +699,7 @@
 .rc-production-page .rc-row { border-bottom: 1px solid var(--rc-line); font-family: var(--font-button); gap: 16px; }
 .rc-production-page .rc-row .rc-num { font-family: var(--font-eyebrow); font-weight: 700; white-space: nowrap; }
 .rc-production-page .rc-row.is-strong { border-bottom: none; }
-.rc-production-page .rc-timeline { border-top: 1px solid var(--alpine-linen-700,var(--rc-line)); }
+.rc-production-page .rc-timeline { border-top: 1px solid var(--rc-line); }
 .rc-production-page .rc-timeline .rc-h2 { margin: 0; }
 .rc-production-page .rc-tl-head { align-items: flex-start; }
 .rc-production-page .rc-date b { font-family: var(--font-headline); letter-spacing: 1px; }
@@ -703,7 +708,7 @@
 .rc-production-page .rc-charges .rc-num { font-family: var(--font-eyebrow); }
 .rc-production-page .rc-production-tray-actions .rc-num { font-family: var(--font-eyebrow); }
 @media (max-width: 767px) {
-  .rc-production .rc-rate { min-height: 0; padding: 22px 20px; gap: 16px; }
+  .rc-production .rc-rate { min-height: 0; padding: var(--rc-card-padding); gap: 16px; }
   .rc-production .rc-grid { grid-template-columns: minmax(0,1fr); }
   .rc-production .rc-rate .rc-name { font-size: clamp(32px,9vw,40px); }
   .rc-production .rc-rate-price { flex-wrap: wrap; align-items: baseline; }
@@ -721,8 +726,8 @@
 
 /* Membership verification sheet: layout only; action appearance remains in Button. */
 .rc-production-page .rc-unlock-layer { display: grid; place-items: center; padding: 16px; }
-.rc-production-page .rc-unlock-backdrop { position: absolute; inset: 0; background: color-mix(in oklab,var(--lake-forest) 55%,transparent); }
-.rc-production-page .rc-unlock-dialog { position: relative; width: min(100%,480px); max-height: 90dvh; overflow: auto; background: var(--paper); color: var(--lake-forest); padding: 28px; border-radius: 16px; }
+.rc-production-page .rc-unlock-backdrop { position: absolute; inset: 0; background: color-mix(in oklab,var(--foreground) 55%,transparent); }
+.rc-production-page .rc-unlock-dialog { position: relative; width: min(100%,480px); max-height: 90dvh; overflow: auto; background: var(--card, var(--background)); color: var(--card-foreground, var(--foreground)); padding: var(--rc-card-padding); border-radius: var(--rc-card-radius); }
 .rc-production-page .rc-unlock-form { display: grid; gap: 12px; margin-top: 20px; }
-.rc-production-page .rc-unlock-form input { width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid var(--lake-forest-fade); border-radius: 8px; background: var(--paper); color: var(--lake-forest); }
-.rc-production-page .rc-unlock-form [role="alert"] { color: var(--oxblood); }
+.rc-production-page .rc-unlock-form input { width: 100%; min-height: var(--ap-control-height, 44px); padding: var(--ap-input-padding, 10px 12px); border: var(--ap-input-border-width, 1px) solid var(--border); border-radius: var(--ap-input-radius, 8px); background: var(--input); color: var(--foreground); }
+.rc-production-page .rc-unlock-form [role="alert"] { color: var(--destructive); }

@@ -421,8 +421,9 @@ export function createDashboardApi(options: DashboardApiOptions = {}): Dashboard
       return post<T>(`/api/admin/media/${encodeURIComponent(mediaId)}/aliases`, input);
     },
     async getAdminAmenities<T>(): Promise<T[]> {
-      const data = await get<{ items?: T[] }>("/api/admin/amenities");
-      return data.items ?? [];
+      const data = await get<{ items: T[] }>("/api/admin/amenities-features");
+      if (!Array.isArray(data.items)) throw new Error("Invalid amenity catalog response");
+      return data.items;
     },
     async getRoomAmenities<T>(roomId: string): Promise<T> {
       return get<T>(`/api/admin/rooms/${encodeURIComponent(roomId)}/amenities`);

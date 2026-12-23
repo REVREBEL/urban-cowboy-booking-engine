@@ -50,7 +50,7 @@ export default async function SectionPage({
     const highlightsScope: CollectionScope = {
       slug: "highlights",
       label: "Highlights",
-      filterCategories: ["Property", "Outlet", "Location", "Other"],
+      filterCategories: ["Property"],
     };
 
     return (

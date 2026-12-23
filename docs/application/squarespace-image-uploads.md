@@ -145,7 +145,7 @@ enforced):
 |---|---|
 | Adapter (Products API v2) | `worker/squarespace-products.ts` |
 | Upload endpoint | `worker/media-upload.ts` (route: `worker/index.ts`) |
-| Mapping table | `migrations/0035_squarespace_room_products.sql` |
+| Mapping table | `migrations/0037_squarespace_room_products.sql` |
 | Backfill | `scripts/sync-squarespace-products.mjs` |
 | Upload UI (shared) | `admin-app/components/media/media-upload-form.tsx` |
 | Picker tab / Library dialog | `media-asset-picker.tsx`, `MediaLibraryPanel.tsx` |

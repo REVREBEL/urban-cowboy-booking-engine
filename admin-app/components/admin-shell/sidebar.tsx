@@ -173,11 +173,12 @@ export function AdminSidebar({
         </div>
       </nav>
 
-      {systemRole === "system_admin" && <div className="border-t border-sidebar-border px-[18px] py-3">
+      {(systemRole === "system_admin" || systemRole === "system_support") && <div className="border-t border-sidebar-border px-[18px] py-3">
         <div className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">REVREBEL Internal</div>
         <ul className="space-y-1 text-sm">
-          <li><Link href="/system-admin" onClick={onClose} className="block rounded px-3 py-2 hover:bg-muted">System Administration</Link></li>
-          <li><Link href="/system-access" onClick={onClose} className="block rounded px-3 py-2 hover:bg-muted">Internal Access</Link></li>
+          {systemRole === "system_admin" && <li><Link href="/system-admin" onClick={onClose} className="block rounded px-3 py-2 hover:bg-muted">System Administration</Link></li>}
+          <li><Link href="/system-configuration" onClick={onClose} className="block rounded px-3 py-2 hover:bg-muted">System Configuration</Link></li>
+          {systemRole === "system_admin" && <li><Link href="/system-access" onClick={onClose} className="block rounded px-3 py-2 hover:bg-muted">Internal Access</Link></li>}
         </ul>
       </div>}
 

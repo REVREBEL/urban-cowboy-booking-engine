@@ -50,8 +50,8 @@ function makeDb() {
     db.exec(read(file));
   }
   // The active COW-186 migration (schema catalog + product mapping table).
-  db.exec(read("migrations/0036_squarespace_room_products.sql"));
-  db.exec(read("migrations/0037_squarespace_pending_images.sql"));
+  db.exec(read("migrations/0037_squarespace_room_products.sql"));
+  db.exec(read("migrations/0038_squarespace_pending_images.sql"));
   db.exec(`
     INSERT INTO tenants (id, slug, name) VALUES ('${TENANT}', '${TENANT}', 'Urban Cowboy');
     INSERT INTO locations (id, tenant_id, slug, name) VALUES

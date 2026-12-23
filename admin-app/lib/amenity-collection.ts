@@ -19,7 +19,7 @@ export function scopeAmenityApi(rawApi: DashboardApi, collectionScope: Collectio
       // Strict category filtering: fail closed if category metadata is missing or unclassified
       return items.filter((item: unknown) => {
         const record = item as Record<string, unknown>;
-        const category = record?.categoryId;
+        const category = record?.categoryId ?? record?.category_id;
         if (typeof category !== "string" || !category.trim()) return false;
         return allowedCategories.includes(category.trim().toLowerCase());
       });

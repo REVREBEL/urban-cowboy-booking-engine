@@ -3,8 +3,19 @@ import { assertionFromHeaders, isSameOriginMutation } from "./auth.ts";
 import { getAdminRuntimeConfig, LOCAL_BOOKING_API_ORIGIN } from "./env.ts";
 import { isLocalPreviewEnabled } from "./preview-auth.ts";
 
-const ALLOWED_PREFIXES = ["/api/admin/", "/api/content/", "/api/d1/", "/api/analytics/"] as const;
-const ALLOWED_EXACT_PATHS = new Set(["/api/recovery", "/api/engine-options/flags"]);
+const ALLOWED_PREFIXES = [
+  "/api/admin/",
+  "/api/content/",
+  "/api/d1/",
+  "/api/analytics/",
+  // COW-190 (M3): custom theme editor writes go through the booking Worker.
+  "/api/themes/",
+] as const;
+const ALLOWED_EXACT_PATHS = new Set([
+  "/api/recovery",
+  "/api/engine-options/flags",
+  "/api/themes",
+]);
 const ALLOWED_METHODS = new Set(["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"]);
 const FORWARDED_REQUEST_HEADERS = ["accept", "content-type"] as const;
 const FORWARDED_RESPONSE_HEADERS = ["content-type", "x-content-source", "retry-after", "x-content-type-options", "content-security-policy"] as const;

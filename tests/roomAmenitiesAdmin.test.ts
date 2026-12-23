@@ -546,3 +546,14 @@ test("archiving a never-published draft leaves canonical records untouched", asy
     "a never-published draft must not deactivate canonical records",
   );
 });
+
+test("property catalog includes global and assigned records only", async () => {
+  const db = makeDb();
+  db.exec("UPDATE amenities_features SET is_global=0 WHERE id IN ('tub','fire-pit'); INSERT INTO amenity_feature_locations(tenant_id,amenity_feature_id,location_id,enabled) VALUES ('urban-cowboy','tub','catskills',1)");
+  const result = await listAdminAmenities(readCtx(db, "https://example.test/api/admin/amenities-features?location=catskills"), allowViewer);
+  assert.equal(result.status, 200);
+  const catalog = await jsonBody(result);
+  assert.ok(catalog.items.some((item: any) => item.id === "tub"));
+  assert.ok(!catalog.items.some((item: any) => item.id === "fire-pit"));
+  assert.ok(catalog.items.some((item: any) => item.id === "speaker"));
+});
