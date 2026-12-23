@@ -175,6 +175,11 @@
       "id": 35,
       "file": "0035_socials_content_category.sql",
       "sha256": "5b79913d274c7a9555d6b0c6170d4a8314a053f508dd20ddca2df4595895dfd9"
+    },
+    {
+      "id": 36,
+      "file": "0036_seed_tenant_image_settings.sql",
+      "sha256": "107512e2ba16d69c550da76d374a24fd35a608d7f12761b36812d848f1bb90b2"
     }
   ]
 }
