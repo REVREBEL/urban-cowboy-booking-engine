@@ -54,9 +54,6 @@ yarn-error.log*
 
 # Claude Code local settings (permissions machine-locales)
 .claude/settings.local.json
-.agents/
-
-/.agents
 
 # Generated output inside source directories
 src/**/dist/
