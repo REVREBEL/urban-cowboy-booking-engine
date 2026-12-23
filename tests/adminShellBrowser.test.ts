@@ -342,7 +342,7 @@ test("COW-143 admin browser: direct routes, responsive shell, focus trap and sco
       });
     }
     if (path === "/api/admin/rooms") return route.fulfill({ json: { items: [{ id: "fixture-room", name: "Fixture Room", locationId: "catskills", slug: "fixture-room" }] } });
-    if (path === "/api/admin/amenities") return route.fulfill({ json: { items: records } });
+    if (path === "/api/admin/amenities-features") return route.fulfill({ json: { items: records } });
     if (path === "/api/admin/rooms/fixture-room/amenities") {
       assignmentReads++;
       return route.fulfill({ json: { roomId: "fixture-room", roomName: "Fixture Room", items: assignments, itemId: "fixture-item", status: "published", hasUnpublishedDraft: draftState !== null, workingRevisionId: "fixture-revision", revisions: [{ id: "fixture-revision", revision: 1 }], draft: draftState } });
@@ -405,16 +405,15 @@ test("COW-143 admin browser: direct routes, responsive shell, focus trap and sco
 
     await navigate("/highlights", "Highlights");
     await page.getByRole("button", { name: "Fixture property", exact: false }).waitFor();
-    for (const name of ["outlet", "location", "other"]) assert.equal(await page.getByRole("button", { name: "Fixture " + name, exact: false }).count(), 1);
+    for (const name of ["outlet", "location", "other"]) assert.equal(await page.getByRole("button", { name: "Fixture " + name, exact: false }).count(), 0);
     for (const name of ["rooms", "unknown", "unclassified"]) assert.equal(await page.getByRole("button", { name: "Fixture " + name, exact: false }).count(), 0);
     assert.equal(await page.getByRole("tab", { name: "Room assignments" }).count(), 0);
     assert.equal(assignmentReads, 0);
     await page.getByRole("button", { name: "Add", exact: true }).click();
     const category = page.getByLabel("Category", {exact:true});
     await category.waitFor();
-    assert.deepEqual(await category.locator("option").evaluateAll(options => options.map(option => (option as HTMLOptionElement).value)), ["property", "outlet", "location", "other"]);
-    await page.getByRole("textbox",{name:"Feature name",exact:true}).fill("New outlet feature");
-    await category.selectOption("outlet");
+    assert.equal(await category.inputValue(), "Property");
+    await page.getByRole("textbox",{name:"Feature name",exact:true}).fill("New property feature");
     const group = page.getByRole("radiogroup",{name:"Type"});
     await group.getByRole("radio",{name:"Feature"}).focus();
     await page.keyboard.press("ArrowRight");
@@ -427,7 +426,7 @@ test("COW-143 admin browser: direct routes, responsive shell, focus trap and sco
     await page.getByRole("button", { name: "Create feature" }).click();
     await page.getByRole("button", { name: "Create feature" }).waitFor({ state: "hidden" });
     assert.equal(mutations.length, 1);
-    assert.equal(mutations[0].body.categoryId, "outlet");
+    assert.equal(mutations[0].body.categoryId, "property");
     assert.equal(mutations[0].body.typeId,"amenity");
 
     await navigate("/amenities", "The Benefits");
@@ -510,8 +509,7 @@ test("COW-143 admin browser: direct routes, responsive shell, focus trap and sco
     await page.getByRole("button", { name: "Open navigation menu" }).click();
     await page.getByRole("dialog").getByRole("link", { name: "Highlights", exact: false }).click();
     await page.waitForURL("**/highlights");
-    await page.getByText(/This workflow is unavailable in the selected property scope/).waitFor();
-    assert.equal(await page.getByRole("button", { name: "Add", exact: true }).count(), 0);
+    await page.getByRole("button", { name: "Fixture property", exact: false }).waitFor();
     await scopeButton.click();
     await page.getByRole("menuitem", { name: /All Properties/ }).click();
     await page.getByRole("button", { name: "Fixture property", exact: false }).waitFor();

@@ -377,6 +377,7 @@ async function handleRequest(request: Request, env: Env, ctx: ExecutionContext):
       return updateIconScope({request,env},editIconScope[1]);
     }
     if (url.pathname.match(/^\/api\/admin\/amenities-features\/?$/)) {
+      if (request.method === "GET") return listAdminAmenities({request,env,waitUntil: promise => ctx.waitUntil(promise)});
       if (request.method !== "POST") return json({error:"not_found"},404);
       return createAmenityFeature({request,env});
     }
