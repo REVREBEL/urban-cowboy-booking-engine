@@ -52,7 +52,10 @@ test("generated values resolve from the CSS sources", () => {
   assert.equal(aliases.get("--paper").value, "var(--paper-500)");
   assert.equal(aliases.get("--paper").resolved, primitives.get("--paper-500").resolved);
   const semantic = new Map(data.colors.semantic.map((color) => [color.name, color]));
-  assert.equal(semantic.get("--color-primary").resolved, primitives.get("--paper-500").resolved);
+  // COW-191 (M4): semantic aliases resolve through the published token contract
+  // rather than directly to hardcoded palette primitives.
+  assert.equal(semantic.get("--color-primary").value, "var(--primary)");
+  assert.equal(semantic.get("--color-primary").resolved, "oklch(0.3569 0.0491 155.2226)");
 
   for (const group of [
     ...data.colors.primitives, ...data.colors.familyAliases, ...data.colors.semantic,

@@ -22,14 +22,21 @@ test("production rate actions render named slots through the shared Button", () 
   }
 });
 
-test("production rate palette derives from global color tokens rather than hardcoded swatches", () => {
+test("production rate roles resolve through the published semantic token and dimension contract", () => {
   const css = read("styles/RateCard.css");
   const production = css.slice(css.indexOf("/* ---------- Production rate selection"));
-  assert.match(production, /--rc-paper: var\(--paper\)/);
-  assert.match(production, /--rc-free: var\(--lake-forest-fade\)/);
-  assert.match(production, /--rc-kept: var\(--copper\)/);
-  assert.match(production, /--rc-locked: var\(--oxblood\)/);
+  assert.match(production, /--rc-ink: var\(--card-foreground, var\(--foreground\)\)/);
+  assert.match(production, /--rc-paper: var\(--card, var\(--background\)\)/);
+  assert.match(production, /--rc-free: var\(--muted-foreground, var\(--foreground\)\)/);
+  assert.match(production, /--rc-kept: var\(--accent, var\(--primary\)\)/);
+  assert.match(production, /--rc-locked: var\(--destructive, var\(--bandana-red\)\)/);
+  assert.match(production, /--rc-card-radius: var\(--ap-card-radius/);
+  assert.match(production, /--rc-card-padding: var\(--ap-card-padding/);
+  assert.match(production, /--rc-card-border: var\(--ap-card-border-width/);
+  assert.match(production, /background: var\(--rc-paper\); color: var\(--rc-ink\)/);
+  assert.match(production, /border: var\(--rc-card-border\) solid var\(--border\); border-radius: var\(--rc-card-radius\)/);
   assert.match(production, /\.rc-production \.rc-action-primary/);
+  assert.doesNotMatch(production, /var\(--paper\)|var\(--lake-forest(?:-fade)?\)/);
   assert.doesNotMatch(production, /#[0-9a-fA-F]{3,8}\b/);
   assert.doesNotMatch(production, /\.rc-production \.rc-book/);
 });
