@@ -127,3 +127,30 @@ These requirements are mandatory architectural conventions, not optional formatt
 
 **The primary outstanding issue is configuration and enforcement, not the architectural rules themselves.** The Admin Portal needs its own complete alias configuration and automated component/import contract validation.
 
+## Canonical API Contract & Route Discovery (Required for All Agents)
+
+`docs/api/` is the single canonical API contract for the booking engine and `admin-app/`. Feature-specific API notes are not authoritative.
+
+- [`docs/api/openapi.yaml`](docs/api/openapi.yaml) — OpenAPI 3.1 specification (every discovered route/method).
+- [`docs/api/route-inventory.json`](docs/api/route-inventory.json) — machine-readable canonical inventory.
+- [`docs/api/route-matrix.md`](docs/api/route-matrix.md) — production / local-preview / admin-proxy availability and `file:line` source references.
+- [`docs/api/README.md`](docs/api/README.md) — auth, tenant/property scope, errors, storage, verification procedure.
+- [`docs/api/reference.html`](docs/api/reference.html) — self-hosted Scalar API Reference.
+
+Before implementing or calling any endpoint, **discover the route** in the matrix and read the referenced handler (`worker/index.ts`, nested handlers, or `admin-app/lib/api-proxy.ts`). Do not invent endpoint paths, methods, request bodies or response shapes. If the route is not in the inventory, add or fix the routing guard first, then regenerate; never document an unimplemented route as functional.
+
+Generated artifacts must not be hand-edited. After any API, migration, proxy-allowlist or handler change:
+
+```bash
+node scripts/api/generate-route-inventory.mjs
+node scripts/api/generate-openapi.mjs
+node scripts/api/generate-route-matrix.mjs
+node scripts/api/verify-api-contract.mjs
+```
+
+`node scripts/api/verify-api-contract.mjs` is the CI gate (`.github/workflows/api-contract.yml`). It rejects specification errors, undocumented routes, contract drift, stale source references, admin-proxy allowlist changes, and false-success fallback behaviour. **Unknown or unimplemented routes must return explicit errors; never fabricate successful mutations or mock success responses.** SVG upload/check routes are explicitly flagged in the matrix; their local availability is conditional and missing handlers must fail loudly.
+
+**End-to-end write / read-back verification is mandatory** before declaring an integration complete. A `200` from a write is not evidence of persistence. Using authorized test data, perform the write, then read the value back through the corresponding admin or guest read path and assert it persisted; also assert that an unsupported environment combination returns an explicit error. See `docs/api/README.md#end-to-end-write--read-back-verification` for the Wordsmith pilot procedure (group/subgroup metadata, database-driven character limits, tenant/property override persistence, local/production parity).
+
+For cross-stack work, define or verify shared TypeScript interfaces in `src/shared/` / `src/types/` and SQL migrations in `migrations/` before implementing UI, Worker or analytics layers. SQL migrations remain authoritative; the approved Drizzle/Zod/Hono+Chanfana/Orval toolchain is introduced incrementally, never as an automatic unrestricted table exposure or wholesale rewrite.
+

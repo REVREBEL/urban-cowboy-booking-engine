@@ -1,0 +1,288 @@
+#!/usr/bin/env node
+// CI gate for COW-211: specification validity, undocumented routes, contract
+// drift, admin-proxy consistency, source references and false-success fallback
+// behaviour. Runs with node builtins only (no install step required).
+//
+//   node scripts/api/verify-api-contract.mjs
+//
+// Exit code 0 = all checks pass; anything else lists every failure found.
+
+import { execFileSync } from "node:child_process";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { parse, stringify } from "./lib/yaml.mjs";
+import { extractRoutes, readSources, parseProxyAllowlist, isProxyAllowed } from "./lib/route-extractor.mjs";
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
+const read = (p) => readFileSync(resolve(root, p), "utf8");
+const failures = [];
+const passes = [];
+
+function ok(name) { passes.push(name); }
+function require_(condition, message) { if (!condition) failures.push(message); }
+function check(name, fn) {
+  try { const result = fn(); if (result === false) failures.push(name); else ok(name); }
+  catch (error) { failures.push(`${name}: ${error instanceof Error ? error.message : String(error)}`); }
+}
+
+// ---------------------------------------------------------------------------
+// 1. Regeneration checks (route inventory, spec, matrix are reproducible)
+// ---------------------------------------------------------------------------
+for (const script of [
+  "scripts/api/generate-route-inventory.mjs",
+  "scripts/api/generate-openapi.mjs",
+  "scripts/api/generate-route-matrix.mjs",
+]) {
+  const name = `regeneration: ${script}`;
+  try {
+    execFileSync(process.execPath, [resolve(root, script), "--check"], { cwd: root, stdio: "pipe" });
+    ok(name);
+  } catch (error) {
+    failures.push(`${name}: ${error.stderr?.toString().trim() || error.message}`);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 2. Specification validity: YAML parse + OpenAPI 3.1 structure
+// ---------------------------------------------------------------------------
+const specText = read("docs/api/openapi.yaml");
+const specBody = specText.split("\n").filter((l) => !l.startsWith("#")).join("\n");
+let spec;
+check("openapi.yaml parses as YAML", () => { spec = parse(specBody); });
+check("openapi.yaml round-trips through the emitter", () => stringify(spec) === specBody);
+check("openapi declares OpenAPI 3.1", () => /^3\.1\.\d+$/.test(spec?.openapi ?? ""));
+check("openapi has info, paths and components", () => Boolean(spec?.info?.title && spec?.info?.version && spec?.paths && spec?.components?.schemas));
+check("openapi declares JSON Schema 2020-12 dialect", () => spec?.jsonSchemaDialect?.includes("2020-12"));
+
+const inventory = JSON.parse(read("docs/api/route-inventory.json"));
+const specPaths = Object.keys(spec?.paths ?? {});
+const specOps = new Set();
+for (const [path, item] of Object.entries(spec?.paths ?? {})) {
+  for (const method of Object.keys(item)) if (method !== "parameters") specOps.add(`${method.toUpperCase()} ${path}`);
+}
+const inventoryOps = new Set(inventory.routes.flatMap((r) => r.methods.map((m) => `${m} ${r.path}`)));
+
+check("spec operation count matches inventory", () => specOps.size === inventoryOps.size);
+check("no undocumented routes (inventory ⊄ spec)", () => [...inventoryOps].every((op) => specOps.has(op)));
+check("no contract drift (spec ⊄ inventory)", () => [...specOps].every((op) => inventoryOps.has(op)));
+check("spec paths match inventory paths", () => specPaths.length === inventory.counts.paths);
+
+check("all $refs resolve", () => {
+  const refs = [];
+  const walk = (node) => {
+    if (!node || typeof node !== "object") return;
+    if (Array.isArray(node)) { node.forEach(walk); return; }
+    for (const [k, v] of Object.entries(node)) { if (k === "$ref") refs.push(v); else walk(v); }
+  };
+  walk(spec);
+  const missing = refs.filter((ref) => {
+    if (!ref.startsWith("#/")) return true;
+    return ref.slice(2).split("/").reduce((node, part) => node?.[part.replace(/~1/g, "/").replace(/~0/g, "~")], spec) === undefined;
+  });
+  require_(missing.length === 0, `unresolved $refs: ${missing.join(", ")}`);
+  return missing.length === 0;
+});
+
+check("every operation has responses, a unique operationId and a source ref", () => {
+  const seen = new Set();
+  let good = true;
+  for (const [path, item] of Object.entries(spec?.paths ?? {})) {
+    for (const [method, op] of Object.entries(item)) {
+      if (method === "parameters") continue;
+      if (!op.responses || !Object.keys(op.responses).length || !op.operationId || seen.has(op.operationId) || !op["x-source"]) { good = false; require_(false, `incomplete operation ${method.toUpperCase()} ${path}`); }
+      seen.add(op.operationId);
+    }
+  }
+  return good;
+});
+
+check("every path template parameter is declared", () => {
+  let good = true;
+  for (const [path, item] of Object.entries(spec?.paths ?? {})) {
+    const declared = new Set((item.parameters ?? []).filter((p) => p?.in === "path").map((p) => p.name));
+    for (const [, name] of path.matchAll(/\{([^}]+)\}/g)) {
+      if (!declared.has(name)) { good = false; require_(false, `{${name}} on ${path} is not a declared path parameter`); }
+    }
+  }
+  return good;
+});
+
+// ---------------------------------------------------------------------------
+// 3. Live route discovery vs the checked-in contract (independent of generators)
+// ---------------------------------------------------------------------------
+check("live route discovery matches the canonical inventory", () => {
+  const { workerSource, proxySource } = readSources();
+  const { entries } = extractRoutes(workerSource, proxySource);
+  const live = new Set(entries.flatMap((e) => e.methods.map((m) => `${m} ${e.path}`)));
+  const documented = new Set(inventory.routes.flatMap((r) => r.methods.map((m) => `${m} ${r.path}`)));
+  const undocumented = [...live].filter((op) => !documented.has(op));
+  const drifted = [...documented].filter((op) => !live.has(op));
+  require_(undocumented.length === 0, `undocumented routes found in source: ${undocumented.join(", ")}`);
+  require_(drifted.length === 0, `contract drift (documented but not in source): ${drifted.join(", ")}`);
+  return undocumented.length === 0 && drifted.length === 0;
+});
+
+check("admin proxy allowlist matches inventory", () => {
+  const { proxySource } = readSources();
+  const proxy = parseProxyAllowlist(proxySource);
+  require_(JSON.stringify(proxy.prefixes) === JSON.stringify(inventory.proxyAllowlist.prefixes), "ALLOWED_PREFIXES changed without regenerating the contract");
+  require_(JSON.stringify([...proxy.exact].sort()) === JSON.stringify([...inventory.proxyAllowlist.exactPaths].sort()), "ALLOWED_EXACT_PATHS changed without regenerating the contract");
+  require_(proxy.hasIconPattern === inventory.proxyAllowlist.publicIconRegex, "public icon regex changed without regenerating the contract");
+  for (const route of inventory.routes) {
+    require_(route.adminProxy === isProxyAllowed(route.path, proxy), `adminProxy flag is stale for ${route.path}`);
+  }
+  return true;
+});
+
+// ---------------------------------------------------------------------------
+// 4. Source references still point at real files/lines
+// ---------------------------------------------------------------------------
+check("source references resolve to existing files and lines", () => {
+  const refs = new Set();
+  for (const route of inventory.routes) for (const source of route.sources) refs.add(source);
+  refs.add(inventory.generator);
+  refs.add(inventory.canonicalSpec);
+  const lineCounts = new Map();
+  for (const ref of refs) {
+    if (!/:\d+$/.test(ref)) { require_(existsSync(resolve(root, ref)), `missing referenced file ${ref}`); continue; }
+    const [file, lineText] = ref.split(/:(?=\d+$)/);
+    const path = resolve(root, file);
+    if (!existsSync(path)) { require_(false, `missing referenced file ${file}`); continue; }
+    if (!lineCounts.has(file)) lineCounts.set(file, read(file).split("\n").length);
+    require_(Number(lineText) <= lineCounts.get(file), `stale source reference ${ref} (file has ${lineCounts.get(file)} lines)`);
+  }
+  return true;
+});
+
+// ---------------------------------------------------------------------------
+// 5. No false-success fallback / explicit errors for unknown routes
+// ---------------------------------------------------------------------------
+const workerIndex = read("worker/index.ts");
+const apiProxy = read("admin-app/lib/api-proxy.ts");
+
+check("unknown Mews routes return an explicit 404", () => /ROUTES\[match\[1\]\]\?\.\[request\.method\.toUpperCase\(\)\][\s\S]{0,160}not_found/.test(workerIndex));
+check("Worker falls through to ASSETS, never a fabricated success", () => /return env\.ASSETS\.fetch\(request\);/.test(workerIndex));
+check("admin proxy rejects disallowed paths explicitly", () => /isAllowedDashboardApiPath/.test(apiProxy) && /jsonError\(404, "not_found"\)/.test(apiProxy));
+check("admin proxy rejects disallowed methods explicitly", () => /jsonError\(405, "method_not_allowed"/.test(apiProxy));
+
+const FALSE_SUCCESS_SOURCES = [
+  "worker/index.ts",
+  "admin-app/lib/api-proxy.ts",
+  "admin-app/app/api/[...path]/route.ts",
+  "scripts/import-svg-icons.mjs",
+];
+check("no fabricated/mock success in API routing or proxy layers", () => {
+  let good = true;
+  for (const file of FALSE_SUCCESS_SOURCES) {
+    const text = read(file);
+    const hits = [];
+    for (const [index, line] of text.split("\n").entries()) {
+      if (/mock|simulat|fallback|placeholder/i.test(line) && /(?:ok|success)\s*:\s*true|\{ ?success: ?true/i.test(line)) hits.push(`${file}:${index + 1}`);
+      if (/(?:json|Response\.json)\(\{\s*(?:ok|success):\s*true/.test(line)) hits.push(`${file}:${index + 1}`);
+    }
+    for (const hit of hits) { good = false; require_(false, `possible false-success response at ${hit}`); }
+  }
+  return good;
+});
+
+check("error handlers do not swallow failures into success", () => {
+  // A `catch` block in an API handler must not return a success-shaped body.
+  const files = [
+    ...readdirSync(resolve(root, "worker")).filter((f) => f.endsWith(".ts")).map((f) => `worker/${f}`),
+    "admin-app/lib/api-proxy.ts",
+    "admin-app/app/api/[...path]/route.ts",
+    "scripts/import-svg-icons.mjs",
+  ];
+  let good = true;
+  for (const file of files) {
+    const text = read(file);
+    for (const match of text.matchAll(/catch\s*(?:\([^)]*\))?\s*\{([\s\S]{0,4000}?)\n\s*\}/g)) {
+      const body = match[1];
+      if (/(?:ok|success)\s*:\s*true/.test(body)) {
+        const line = text.slice(0, match.index).split("\n").length;
+        good = false;
+        require_(false, `catch block returns a success-shaped body at ${file}:${line}`);
+      }
+    }
+  }
+  return good;
+});
+
+check("Scalar reference bundle is version-pinned and SRI-verified", () => {
+  const html = read("docs/api/reference.html");
+  const script = /<script src="(https:\/\/cdn\.jsdelivr\.net\/npm\/@scalar\/api-reference@[0-9.]+[^"]*)"[^>]*>/i.exec(html);
+  require_(Boolean(script), "Scalar CDN script must pin an exact version");
+  require_(/integrity="sha384-[A-Za-z0-9+/=]+"/.test(html), "Scalar CDN script must carry an SRI integrity hash");
+  require_(/crossorigin="anonymous"/.test(html), "SRI on a cross-origin script requires crossorigin=anonymous");
+  require_(/data-url="\.\/openapi\.yaml"/.test(html), "reference must load the canonical local spec");
+  return true;
+});
+
+check("system-admin overlay still matches the Worker's nested-router guard", () => {
+  // systemAdminRoute is a nested router; extractRoutes replaces its guard with
+  // the curated NESTED_ROUTERS overlay. Fail if a second guard appears so a new
+  // platform route cannot be silently dropped from the inventory.
+  const guards = workerIndex.split("\n").filter((line) => /systemAdminRoute\(request, env\)/.test(line));
+  require_(guards.length === 1, `expected exactly one systemAdminRoute guard in worker/index.ts, found ${guards.length}; update NESTED_ROUTERS in scripts/api/lib/route-extractor.mjs`);
+  return guards.length === 1;
+});
+
+check("SVG upload/check routes are explicitly flagged, not documented as functional", () => {
+  const svgRoutes = [
+    "/api/admin/media/upload", "/api/admin/icons/check", "/api/admin/icons",
+    "/api/admin/icons/{iconId}/svg", "/api/icons/{iconId}.svg",
+  ];
+  let good = true;
+  for (const path of svgRoutes) {
+    const route = inventory.routes.find((r) => r.path === path);
+    if (!route) { good = false; require_(false, `SVG route ${path} missing from inventory`); continue; }
+    const item = spec.paths[path];
+    if (!item) { good = false; require_(false, `SVG route ${path} missing from OpenAPI spec`); continue; }
+    require_(Boolean(route.notes), `SVG route ${path} has no explicit availability note`);
+    if (path !== "/api/icons/{iconId}.svg") {
+      require_(route.availability.localPreview === "conditional", `SVG route ${path} local preview must be flagged conditional`);
+      for (const op of Object.values(item)) {
+        if (typeof op === "object" && op !== null && "x-availability" in op) {
+          require_(op["x-availability"].localPreview === "conditional", `SVG operation ${path} hides its conditional local availability`);
+        }
+      }
+    }
+  }
+  return good;
+});
+
+// ---------------------------------------------------------------------------
+// 6. Deliverables present and discoverable
+// ---------------------------------------------------------------------------
+check("canonical API deliverables exist", () => {
+  for (const file of [
+    "docs/api/openapi.yaml", "docs/api/README.md", "docs/api/route-matrix.md",
+    "docs/api/route-inventory.json", "docs/api/reference.html",
+  ]) require_(existsSync(resolve(root, file)) && statSync(resolve(root, file)).size > 0, `missing or empty ${file}`);
+  return true;
+});
+
+check("AGENTS.md points at the canonical contract and write/read-back verification", () => {
+  const agents = read("AGENTS.md");
+  require_(agents.includes("docs/api/openapi.yaml"), "AGENTS.md does not name the canonical contract");
+  require_(/read-back|read back/i.test(agents), "AGENTS.md does not require write/read-back verification");
+  require_(/route discovery|route inventory/i.test(agents), "AGENTS.md does not require route discovery");
+  return true;
+});
+
+check("route matrix documents every path", () => {
+  const matrix = read("docs/api/route-matrix.md");
+  const missing = inventory.routes.filter((r) => !matrix.includes(`\`${r.path}\``)).map((r) => r.path);
+  require_(missing.length === 0, `route matrix omits: ${missing.join(", ")}`);
+  return missing.length === 0;
+});
+
+// ---------------------------------------------------------------------------
+for (const name of passes) console.log(`  ok  ${name}`);
+if (failures.length) {
+  console.error(`\nAPI contract verification FAILED (${failures.length} issue${failures.length === 1 ? "" : "s"}):`);
+  for (const failure of failures) console.error(`  - ${failure}`);
+  process.exit(1);
+}
+console.log(`\nAPI contract verification passed (${passes.length} checks, ${inventory.counts.paths} paths, ${inventory.counts.operations} operations).`);

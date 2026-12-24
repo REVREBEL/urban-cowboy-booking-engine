@@ -41,6 +41,9 @@ jobs:
       - name: Control contract
         run: pnpm run lint:controls
 
+      - name: Verify canonical API contract
+        run: node scripts/api/verify-api-contract.mjs
+
       - name: Validate component documentation
         run: pnpm run test:docs
 
@@ -52,6 +55,13 @@ jobs:
 
       - name: Build static docs
         run: pnpm run docs:build
+
+      # Publish the canonical spec, inventory, matrix and self-hosted Scalar
+      # reference alongside the component docs on the same infrastructure.
+      - name: Publish canonical API reference
+        run: |
+          mkdir -p docs-app/out/api
+          cp docs/api/* docs-app/out/api/
 
       - name: Smoke check static output
         run: pnpm run docs:smoke
@@ -98,6 +108,13 @@ jobs:
 
       - name: Build static docs
         run: pnpm run docs:build
+
+      # Publish the canonical spec, inventory, matrix and self-hosted Scalar
+      # reference alongside the component docs on the same infrastructure.
+      - name: Publish canonical API reference
+        run: |
+          mkdir -p docs-app/out/api
+          cp docs/api/* docs-app/out/api/
 
       - name: Smoke check static output
         run: pnpm run docs:smoke

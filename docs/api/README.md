@@ -1,0 +1,162 @@
+# Canonical API contract
+
+This directory is the **single canonical API contract** for `urban-cowboy-booking-engine` and the Admin Portal (`admin-app/`). It replaces feature-specific, fragmented API notes. Builder agents must start here before implementing or calling any endpoint.
+
+| Artifact | Purpose |
+| --- | --- |
+| [`openapi.yaml`](./openapi.yaml) | OpenAPI 3.1 specification. Every discovered route/method, with security, tenant/property scope, storage, availability and source references. |
+| [`route-inventory.json`](./route-inventory.json) | Machine-readable canonical inventory. Generated from the Worker routing table. |
+| [`route-matrix.md`](./route-matrix.md) | Full route/method matrix with production / local-preview / admin-proxy availability and `file:line` source references. |
+| [`reference.html`](./reference.html) | Self-hosted [Scalar API Reference](https://github.com/scalar/scalar) for browsing and authorized testing. |
+
+Both repositories reference this directory: the root [`AGENTS.md`](../../AGENTS.md) and [`admin-app/AGENTS.md`](../../admin-app/AGENTS.md) require route discovery here. The admin portal is a **consumer** of these routes through a same-origin proxy; it is not a second router.
+
+## Discoverability and regeneration
+
+```bash
+node scripts/api/generate-route-inventory.mjs   # worker source -> docs/api/route-inventory.json
+node scripts/api/generate-openapi.mjs           # inventory     -> docs/api/openapi.yaml
+node scripts/api/generate-route-matrix.mjs      # inventory     -> docs/api/route-matrix.md
+node scripts/api/verify-api-contract.mjs        # CI gate (all checks)
+```
+
+Convenience scripts: `pnpm run api:generate`, `pnpm run api:verify`, `pnpm run api:test`. Use `--check` on any generator to verify the checked-in output is current. **Never hand-edit generated files**: add or change the route in `worker/index.ts` (or a nested handler), then regenerate. Generated output is byte-for-byte reproducible (no timestamps).
+
+The extractor (`scripts/api/lib/route-extractor.mjs`) reads `worker/index.ts`, expands the `/api/mews/*` `ROUTES` table into concrete paths, and reads the `ALLOWED_PREFIXES` / `ALLOWED_EXACT_PATHS` allowlist from `admin-app/lib/api-proxy.ts`. `worker/system-admin.ts` (a nested router behind `requireSystemAdmin`) and the two handler-enforced method guards in `worker/audit-sync.ts` are listed as explicit, source-referenced overlays. `scripts/api/lib/openapi-contract.mjs` holds the curated schemas and representative operation contracts.
+
+## What CI detects
+
+`node scripts/api/verify-api-contract.mjs` (wired into `.github/workflows/api-contract.yml`) checks:
+
+- **Specification validity** — YAML parse, OpenAPI 3.1 structure, JSON Schema 2020-12 dialect, resolvable `$ref`s, declared path parameters, unique `operationId`s, responses on every operation, plus an independent `@redocly/cli lint --extends=minimal` pass (open-source, self-hosted, no paid service).
+- **Undocumented routes** — live route discovery from `worker/index.ts` compared against the canonical inventory and the specification.
+- **Contract drift** — regeneration checks for the inventory, spec and matrix; spec-only operations; stale `x-source` references (file and line); admin-proxy allowlist changes.
+- **False-success fallback behaviour** — unknown Mews routes must return `not_found` (404), unmatched requests fall through to `ASSETS`, the proxy must reject disallowed paths/methods explicitly, and no API routing/proxy layer or `catch` block may return `ok: true` / `success: true` for a mutation that did not happen.
+- **Discoverability** — the deliverables exist, `AGENTS.md` names the contract, and the matrix lists every path.
+
+## Environments
+
+| Environment | Base | Notes |
+| --- | --- | --- |
+| Production Worker | `https://book.urbancowboy.revrebel.io` (also `https://book.urbancowboy.com`) | `BOOKING_API_ORIGIN` in `admin-app/lib/env.ts`; custom-domain routes in `wrangler.toml` on zone `revrebel.io`. `workers_dev = false`. Production D1, server-side Mews/Webflow/Squarespace credentials. |
+| Staging Worker | `https://book-staging.urbancowboy.com` | `cloudflare.config.ts` staging route, separate D1 database. |
+| Local Worker / preview | `http://localhost:8787` / `http://127.0.0.1:8787` | `scripts/dev-worker.mjs` runs the *same* `worker/index.ts` through `@cloudflare/vite-plugin`; the proxy uses `LOCAL_BOOKING_API_ORIGIN = http://localhost:8787`. Gated by `LOCAL_DEV_PREVIEW=1`, a loopback host and `x-local-preview: 1`; reads seeded local D1. |
+| Admin Portal proxy | `http://127.0.0.1:3001` (local) | `admin-app/app/api/[...path]/route.ts` → `admin-app/lib/api-proxy.ts`. Same-origin; requires a verified Cloudflare Access identity, then forwards the assertion server-side. |
+
+`conditional` in the matrix means the route is registered locally but a required binding (`DB`, upload credential or seeded data) may be absent. In that case the handler must return an explicit error. There is no mock API server and no local-only success shim.
+
+Unsupported combinations are explicit: `/api/mews/*` is **not** in the admin proxy allowlist; local preview never forwards an Access assertion, cookie or authorization header and its upstream origin is a constant loopback address; admin writes are not exposed on public guest origins.
+
+## Authentication
+
+| Scheme | Where | Detail |
+| --- | --- | --- |
+| `cloudflareAccessAssertion` | Worker | `cf-access-jwt-assertion` header. Set by the admin-shell proxy after `getAdminSession()` / `assertionFromHeaders()`; browsers never send it. Verified by `worker/auth.ts`. |
+| `adminBearerAssertion` | Admin Portal inbound | `Authorization: Bearer <cf-access-jwt-assertion>` alternative accepted by `assertionFromHeaders()` (`admin-app/lib/auth.ts:160`). `getAdminSession()` verifies the Access JWT with `verifyAccessJwt()` and hydrates scope from `GET /api/admin/property-scope`; there is no separate session cookie or identity provider. |
+| `localPreviewMarker` | Local preview only | `x-local-preview: 1`. Plain marker, never a signed assertion. Honoured only on loopback hosts when `LOCAL_DEV_PREVIEW=1`; absent from `wrangler.toml` and the deploy script so a deployed Worker never has it. |
+
+Roles are `viewer`, `editor`, `admin` (directory overlay, `Principal.directoryRole`) plus platform `system_admin` / `system_support` (`requireSystemAdmin`). `authorizeScopedRequest()` enforces the tier; `requireViewer` / `requireAdmin` are convenience wrappers. System-administration routes additionally require `systemRole === "system_admin"`.
+
+Public guest routes (`/api/content/*`, `/api/icons/*`, `/api/mews/*`, `/api/theme.css`) require no credential. A `Referer` of `/booking/studio` is blocked from live Mews handlers with `studio_live_api_disabled` (403).
+
+**CORS:** the Worker answers preflight only for three hardcoded `*.run.app` dev origins (`worker/index.ts:1237`), returning `Access-Control-Allow-Credentials: true` and allowing `Content-Type`, `Authorization`, `CF-Access-Client-Id`, `CF-Access-Client-Secret`. All other origins get no CORS headers, so browser consumers must use the same-origin admin proxy. Mutations through that proxy additionally require a same-origin `Origin` header (`admin-app/lib/auth.ts`).
+
+## Tenant / property scope
+
+- **Tenant is server-side bound.** `TENANT_ID` comes from `env` (`worker/auth.ts:196`), never from a request. `authorizeScopedRequest()` rejects `tenant_scope_not_configured` (503) when unset and `forbidden` (403) on mismatch.
+- **Property scope is requested** with `location`, `location_id`, or `locationId` (aliases handled by `requestedProperty()` at `worker/auth.ts:745`), or `property` for CMS-adapter guest reads. `isPropertyAuthorized()` / `verifyLocationAuthorized()` check `principal.authorizedProperties` (an array or `"all"`).
+- **Inheritance** is domain-specific. Wordsmith, for example, resolves `system → tenant → property`, with blank overrides treated as inheritance and `is_global` definitions having no property override (`worker/app-copy.ts`, `src/types/app-copy.ts`).
+- **RBAC is enforced in the Worker**, not the client. The admin proxy forwards only `accept` and `content-type` from the browser plus the server-side assertion; cookies, `authorization` and client-supplied assertion headers are never copied.
+
+## Errors
+
+Uniform envelope: `{ "error": "<code>" }`, optionally with `issues` (Zod validation) or an `Allow` header. Routing-layer errors use `json({ error }, status)` (`worker/index.ts:244`); handler errors use `fail(status, error)`. The full set of 252 codes actually returned by handlers is emitted as `x-error-codes` in [`openapi.yaml`](./openapi.yaml) and re-extracted from `worker/*.ts` on every regeneration.
+
+| Status | Typical codes | Meaning |
+| --- | --- | --- |
+| 400 | `invalid_json`, `invalid_input`, `invalid_override`, `invalid_location`, `invalid_media_id` | Malformed request or failed validation. |
+| 401 | `unauthorized` | No valid admin session / Access assertion. |
+| 403 | `forbidden`, `forbidden_property_scope`, `system_admin_required`, `studio_live_api_disabled` | Authenticated but outside scope, role or origin. |
+| 404 | `not_found`, `*_not_found` | Unknown route, method or resource. |
+| 405 | `method_not_allowed` | Method not allowed (proxy returns `Allow`). |
+| 409 | `conflict`, `duplicate_svg`, `concurrent_modification`, `edit_conflict`, `icon_not_available` | State/duplicate/concurrency conflict. |
+| 502 | `upstream_unavailable`, `local_preview_worker_unavailable`, `upstream_redirect_rejected` | Admin proxy upstream failure. |
+| 503 | `directory_unavailable`, `D1 not configured`, `api_proxy_not_configured`, `tenant_scope_not_configured` | Required binding missing. |
+| 201 | — | Created (e.g. `POST /api/admin/system-users`). |
+
+**Unknown or unimplemented routes must return an explicit error.** They must never return a fabricated successful mutation. The verifier enforces this statically.
+
+## Storage operations
+
+| Plane | Bindings / systems | Used by |
+| --- | --- | --- |
+| D1 (SQLite) | `env.DB`, Zod-validated contracts in `src/types/d1-contracts.ts` | Almost all `/api/admin/*`, `/api/content/*`, `/api/themes/*`, recovery, analytics, publication state. |
+| ASSETS / static | `env.ASSETS`, generated `theme.css`, rate-card artwork | `/api/theme.css`, `/assets/rate-cards/*`, SPA fallback. |
+| KV | `CALENDAR_CACHE` (`wrangler.toml`), `WEBFLOW_CONTENT_CACHE` (optional, commented out in `wrangler.toml`) | Calendar snapshots (`worker/mews/calendar-engine.ts`); Webflow CMS overlays for locations, buildings and room-type reviews (`worker/webflow/*`). |
+| R2 | `BUCKET` / `MEDIA_BUCKET` (`urban-cowboy-media-local`, local binding in `cloudflare.config.ts:99`) | Theme font files (`worker/themes-admin.ts`) and rate-card assets. Missing binding → `storage_binding_unavailable` (503). |
+| Mews API | Server-side `MEWS_*` credentials, 12s timeout (`worker/mews/_lib.ts`) | `/api/mews/*` (availability, pricing, reservations — the ARI authority). |
+| Webflow CMS / Squarespace | `WEBFLOW_CMS_API_TOKEN`, `SQUARESPACE_API_KEY` | Content source adapters and `/api/admin/media/upload`. |
+| Webhooks | `WEBHOOK_EVENTS` (n8n → Supabase) | Reservation/track handlers; side effect, not a route. |
+
+SQL migrations in `migrations/` remain authoritative; `scripts/lib/d1-rest.mjs` is a build-time Cloudflare D1 REST client used by seeding/migration tooling, **not** an application route.
+
+## SVG upload / check
+
+The SVG upload episode exposed missing local handlers and fabricated mock success responses. The matrix has a dedicated section and every related route carries an explicit availability note.
+
+| Operation | Path | Behaviour |
+| --- | --- | --- |
+| Check (read-only) | `POST /api/admin/icons/check` | `iconDuplicatePreview()` — duplicate/preview result, **no persistence**. |
+| Create icon | `POST /api/admin/icons` | `createIcon()` — persists an icon. |
+| Replace bytes | `PUT /api/admin/icons/{iconId}/svg` | `replaceIconSvg()` — existing icon only. |
+| Squarespace intake | `POST /api/admin/media/upload` | `uploadAdminMedia()` — real storage operation. |
+| Public read | `GET` / `HEAD /api/icons/{iconId}.svg` | `serveIcon()` — SVG bytes, optionally `?location=`. |
+
+There is **no** `POST /api/admin/icons/upload` and **no** mock/local-only success handler. Local availability of the admin SVG/media routes is `conditional`. If a handler, binding or credential is missing, the route returns an explicit error; it does not report a successful mutation.
+
+## End-to-end write / read-back verification
+
+Before declaring any integration complete, verify persistence rather than trusting a `200`:
+
+1. Discover the route in [`route-matrix.md`](./route-matrix.md) and read its `x-source` handler.
+2. Authenticate with an authorized test principal (Cloudflare Access assertion server-side; `x-local-preview: 1` on loopback for local preview).
+3. Write with authorized test data, then **read back** through the public/guest or admin read path and assert the value actually persisted.
+4. Assert the reverse case too: an unimplemented or unsupported environment combination returns an explicit error, not a success body.
+
+Wordsmith is the pilot with existing endpoint paths and tenant/property override persistence:
+
+```bash
+# Write a property-scoped override (admin path, authorized assertion)
+curl -X PUT 'http://127.0.0.1:3001/api/admin/app-copy/feature_section.headline_1' \
+  -H 'content-type: application/json' \
+  -d '{"scope":"property","locationId":"<authorized-location-id>","text":"Verified headline"}'
+
+# Read back through the admin definition view (tenant/property inheritance resolved)
+curl 'http://127.0.0.1:3001/api/admin/app-copy?location=<authorized-location-id>'
+
+# Read back through the published guest copy path
+curl 'http://127.0.0.1:8787/api/content/app-copy?location=<authorized-location-id>'
+```
+
+Group/subgroup metadata, database-driven character limits (`APP_COPY_TEXT_MAX_LENGTH = 2000`, Policy Language `75` UTF-16 code units, single-line) and `inherit` clearing are defined in `src/types/app-copy.ts` and `worker/app-copy.ts`, and mirrored in `AppCopyOverrideInput` / `AppCopyDefinitionView` in the specification.
+
+## Interactive reference
+
+[`reference.html`](./reference.html) is a self-hosted Scalar API Reference page: open it from the same origin as the spec (or serve `docs/api/` statically) and pick a server from the dropdown. It loads `./openapi.yaml` and a **version-pinned** (`@scalar/api-reference@1.89.0`), **SRI-verified** MIT browser bundle from jsDelivr — no paid SaaS, no dedicated infrastructure. `verify-api-contract.mjs` enforces the pin and integrity hash so an unpinned script cannot be merged. The GitHub Pages deploy job copies `docs/api/` to `/api/` so the reference and spec are published together.
+
+Access controls: the reference and the spec contain only public contract metadata (paths, schemas, handler locations), never credentials or tenant data, so publishing them on the existing docs origin is safe. Authorized testing still requires a real Cloudflare Access assertion / admin identity (or the loopback local-preview marker); the page never stores credentials and cannot bypass the Worker's RBAC. Deployments that require the reference itself to be private can place the same static `docs/api/` directory behind the existing Cloudflare Access application — no additional infrastructure is needed.
+
+## Toolchain status and rollout
+
+The approved automated toolchain is being rolled out incrementally; step 1 (inventory + baseline contracts) is what this directory establishes.
+
+| Tool | Status |
+| --- | --- |
+| Zod | Already used for handler validation (`worker/app-copy.ts`, `worker/system-admin.ts`, `src/types/*`); curated public request/response schemas are now explicit in `openapi.yaml`. |
+| Drizzle ORM / Drizzle Kit | Approved for introspecting D1-compatible SQLite schemas from migration-replayed databases. SQL migrations in `migrations/` stay authoritative. Not yet introduced. |
+| Hono + Chanfana | Approved for incrementally registering existing routes and generating OpenAPI from route definitions, with explicit authorization of exposed tables/fields/operations and preserved RBAC/inheritance. Not yet introduced; the current baseline is generated from the existing router so no behaviour changes. |
+| Orval | Approved for generating typed frontend clients from the canonical OpenAPI contract for both repositories. Not yet introduced. |
+| Scalar | Interactive reference provided (this directory). |
+| GitHub Actions | `api-contract.yml` regenerates and validates inventory/spec/matrix and rejects drift, undocumented routes and false-success fallback behaviour. |
+
+Remaining rollout: prove the toolchain on Wordsmith (above), incrementally migrate remaining endpoints without automatic unrestricted table exposure, then verify that a schema/contract change regenerates the spec and client, passes authenticated write/read/read-back tests and publishes matching documentation. Re-estimate effort after the inventory and pilot; the original documentation-only estimate did not cover this automation scope. Cost target: open-source/self-hosted editions, no new paid SaaS subscription.

@@ -1,0 +1,100 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import test from "node:test";
+import { extractRoutes, normalizePattern, parseProxyAllowlist, isProxyAllowed, readSources, HTTP_METHODS } from "../scripts/api/lib/route-extractor.mjs";
+import { stringify, parse } from "../scripts/api/lib/yaml.mjs";
+
+const root = resolve(import.meta.dirname, "..");
+const read = (p) => readFileSync(resolve(root, p), "utf8");
+const run = (script, args = []) => execFileSync(process.execPath, [resolve(root, script), ...args], { cwd: root, encoding: "utf8" });
+
+const inventory = JSON.parse(read("docs/api/route-inventory.json"));
+const { workerSource, proxySource } = readSources();
+const { entries, proxy } = extractRoutes(workerSource, proxySource);
+
+test("route discovery produces a stable, non-empty inventory", () => {
+  assert.ok(entries.length > 100);
+  assert.equal(new Set(entries.map((e) => e.path)).size, entries.length, "paths must be unique");
+  assert.equal(entries.length, inventory.counts.paths);
+  assert.ok(entries.every((e) => e.path.startsWith("/")));
+  assert.ok(entries.every((e) => e.methods.length && e.methods.every((m) => HTTP_METHODS.includes(m))));
+  assert.ok(entries.every((e) => e.source && /\.(ts|mjs):\d+$/.test(e.source)));
+});
+
+test("normalizePattern turns Worker regexes into OpenAPI path templates", () => {
+  assert.deepEqual(normalizePattern("^\\/api\\/admin\\/users\\/([^/]+)\\/locations\\/?$", "let userId: string;"), ["/api/admin/users/{userId}/locations"]);
+  assert.deepEqual(normalizePattern("^\\/api\\/admin\\/system-(users|roles)(?:\\/|$)"), ["/api/admin/system-users", "/api/admin/system-roles"]);
+  assert.deepEqual(normalizePattern("^\\/api\\/content\\/editor\\/items\\/([^/]+)\\/(publish|rollback)\\/?$"), [
+    "/api/content/editor/items/{itemId}/publish",
+    "/api/content/editor/items/{itemId}/rollback",
+  ]);
+});
+
+test("Mews ROUTES table is expanded into concrete callable paths", () => {
+  const mews = entries.filter((e) => e.path.startsWith("/api/mews/"));
+  assert.equal(mews.length, 13);
+  assert.ok(mews.some((e) => e.path === "/api/mews/hotel" && e.methods.includes("GET") && e.methods.includes("POST")));
+  assert.ok(mews.some((e) => e.path === "/api/mews/availability" && e.methods.includes("POST")));
+  assert.equal(mews.filter((e) => e.methodGuard === "routes-table").length, 13);
+});
+
+test("SVG upload/check routes are accounted for with correct methods", () => {
+  const byPath = new Map(entries.map((e) => [e.path, e]));
+  assert.deepEqual(byPath.get("/api/admin/media/upload")?.methods, ["POST"]);
+  assert.deepEqual(byPath.get("/api/admin/icons/check")?.methods, ["POST"]);
+  assert.deepEqual(byPath.get("/api/admin/icons")?.methods, ["GET", "POST"]);
+  assert.deepEqual(byPath.get("/api/admin/icons/{iconId}/svg")?.methods, ["PUT"]);
+  assert.deepEqual(byPath.get("/api/icons/{iconId}.svg")?.methods, ["GET", "HEAD"]);
+  assert.equal(byPath.has("/api/admin/icons/upload"), false, "no fabricated upload alias");
+});
+
+test("admin proxy allowlist matches the extracted flags", () => {
+  const parsed = parseProxyAllowlist(proxySource);
+  assert.deepEqual(parsed.prefixes, inventory.proxyAllowlist.prefixes);
+  assert.equal(parsed.hasIconPattern, true);
+  for (const route of inventory.routes) assert.equal(route.adminProxy, isProxyAllowed(route.path, parsed), route.path);
+  assert.equal(isProxyAllowed("/api/mews/hotel", parsed), false, "Mews proxy is not admin-proxy reachable");
+  assert.equal(isProxyAllowed("/api/icons/123e4567-e89b-12d3-a456-426614174000.svg", parsed), true);
+});
+
+test("a newly added route guard is detected by live route discovery", () => {
+  const injected = workerSource.replace(
+    "if (url.pathname === \"/api/studio/config\") {",
+    "if (url.pathname.match(/^\\/api\\/admin\\/brand\\/new\\/?$/)) {\n      if (request.method !== \"GET\") return json({ error: \"not_found\" }, 404);\n    }\n    if (url.pathname === \"/api/studio/config\") {",
+  );
+  const discovered = extractRoutes(injected, proxySource).entries;
+  const added = discovered.find((e) => e.path === "/api/admin/brand/new");
+  assert.ok(added, "new route must be discovered");
+  assert.deepEqual(added.methods, ["GET"]);
+  assert.equal(added.adminProxy, true);
+  assert.equal(inventory.routes.some((r) => r.path === "/api/admin/brand/new"), false, "and therefore be undocumented");
+});
+
+test("YAML emitter/parser round-trip", () => {
+  const value = {
+    openapi: "3.1.0",
+    info: { title: "Test: API", description: "line one\nline two" },
+    paths: { "/x/{id}": { get: { responses: { 200: { description: "OK" } } }, parameters: [{ name: "id", in: "path", required: true }] } },
+    list: [1, true, null, "a: b", "quoted \"value\""],
+  };
+  const yaml = stringify(value);
+  assert.deepEqual(parse(yaml), value);
+  assert.equal(stringify(parse(yaml)), yaml);
+});
+
+test("canonical openapi.yaml parses and round-trips", () => {
+  const body = read("docs/api/openapi.yaml").split("\n").filter((l) => !l.startsWith("#")).join("\n");
+  const spec = parse(body);
+  assert.equal(spec.openapi, "3.1.0");
+  assert.equal(Object.keys(spec.paths).length, inventory.counts.paths);
+  assert.equal(stringify(spec), body);
+});
+
+test("generators report current outputs and the verifier passes", () => {
+  assert.match(run("scripts/api/generate-route-inventory.mjs", ["--check"]), /current/);
+  assert.match(run("scripts/api/generate-openapi.mjs", ["--check"]), /current/);
+  assert.match(run("scripts/api/generate-route-matrix.mjs", ["--check"]), /current/);
+  assert.match(run("scripts/api/verify-api-contract.mjs"), /verification passed/);
+});

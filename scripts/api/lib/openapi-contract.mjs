@@ -1,0 +1,384 @@
+#!/usr/bin/env node
+// Curated parts of the canonical OpenAPI 3.1 contract: server list, security
+// schemes, reusable parameters, JSON Schema 2020-12 components, and the
+// representative operations whose request/response bodies were read from the
+// actual handlers. The remaining operations are emitted by
+// generate-openapi.mjs from the canonical route inventory.
+
+export const INFO = {
+  title: "Urban Cowboy Booking Engine API",
+  version: "1.0.0",
+  summary: "Canonical contract for the booking Worker, admin-shell proxy and local preview.",
+  description: [
+    "Generated from docs/api/route-inventory.json, which is itself extracted from worker/index.ts,",
+    "worker/system-admin.ts and admin-app/lib/api-proxy.ts. This is the single canonical API",
+    "contract for both repositories. Do not hand-edit openapi.yaml: run",
+    "`node scripts/api/generate-openapi.mjs` and let `verify-api-contract.mjs` check for drift.",
+    "",
+    "Two planes share these paths: the deployed Cloudflare Worker (production) and the local",
+    "Cloudflare Vite Worker on 127.0.0.1:8787 (local preview). The admin portal never calls",
+    "the Worker cross-origin with credentials; admin-app/app/api/[...path]/route.ts proxies",
+    "same-origin requests and forwards the Cloudflare Access assertion server-side.",
+    "",
+    "Tenant is bound server-side (TENANT_ID) and is never taken from a request. Property",
+    "scope is requested with location / location_id / locationId (aliases) and validated",
+    "against the principal's authorizedProperties. A missing or unsupported route returns",
+    "an explicit error response; no handler fabricates a successful mutation.",
+  ].join("\n"),
+  contact: { name: "Urban Cowboy platform", url: "https://github.com/REVREBEL/urban-cowboy-booking-engine" },
+  license: { name: "Proprietary", identifier: "LicenseRef-Urban-Cowboy" },
+};
+
+export const SERVERS = [
+  { url: "https://book.urbancowboy.revrebel.io", description: "Production booking Worker custom domain (BOOKING_API_ORIGIN in admin-app/lib/env.ts); the admin proxy targets this origin. workers_dev is disabled in wrangler.toml." },
+  { url: "https://book.urbancowboy.com", description: "Guest booking custom domain (wrangler.toml [[routes]] on zone revrebel.io)" },
+  { url: "https://book-staging.urbancowboy.com", description: "Staging booking Worker route (cloudflare.config.ts)" },
+  { url: "http://127.0.0.1:8787", description: "Local Cloudflare Vite Worker bound by scripts/dev-worker.mjs; admin-app/lib/env.ts LOCAL_BOOKING_API_ORIGIN resolves to http://localhost:8787 for local preview. Requires LOCAL_DEV_PREVIEW=1 and the x-local-preview: 1 header." },
+  { url: "http://127.0.0.1:3001", description: "Admin Portal same-origin proxy (admin-app, /api/[...path]); requires a verified Cloudflare Access identity" },
+];
+
+export const SECURITY_SCHEMES = {
+  cloudflareAccessAssertion: {
+    type: "apiKey",
+    in: "header",
+    name: "cf-access-jwt-assertion",
+    description: "Cloudflare Access JWT assertion. The admin-shell proxy sets this server-side after getAdminSession()/assertionFromHeaders(); browsers never send it.",
+  },
+  adminBearerAssertion: {
+    type: "http",
+    scheme: "bearer",
+    description: "Alternative admin-portal inbound form accepted by assertionFromHeaders() (admin-app/lib/auth.ts:160): Authorization: Bearer <cf-access-jwt-assertion>. The admin session is derived from the verified Access identity; there is no separate session cookie or identity provider.",
+  },
+  localPreviewMarker: {
+    type: "apiKey",
+    in: "header",
+    name: "x-local-preview",
+    description: "Plain marker (value 1) used by the local admin UI preview. Only honoured on loopback hosts when LOCAL_DEV_PREVIEW=1; never a signed assertion and never forwarded to production.",
+  },
+};
+
+export const PARAMETERS = {
+  location: {
+    name: "location",
+    in: "query",
+    required: false,
+    description: "Property/location id. Aliases location_id and locationId are accepted by requestedProperty(); resolved via propertyByKey and checked against authorizedProperties.",
+    schema: { type: "string", minLength: 1, maxLength: 200 },
+  },
+  location_id: {
+    name: "location_id",
+    in: "query",
+    required: false,
+    description: "Snake_case alias for location.",
+    schema: { type: "string" },
+  },
+  locationId: {
+    name: "locationId",
+    in: "query",
+    required: false,
+    description: "CamelCase alias for location.",
+    schema: { type: "string" },
+  },
+  property: {
+    name: "property",
+    in: "query",
+    required: false,
+    description: "Property key/slug accepted by content adapters and guest reads; resolved through propertyByKey.",
+    schema: { type: "string" },
+  },
+};
+
+export const SCHEMAS = {
+  Error: {
+    type: "object",
+    description: "Uniform error envelope: { error }. Routing-layer errors use json({ error }, status); handlers use fail(status, error, extra) which merges arbitrary extra fields (issues, details, invalidTypes, ...). Some 405 responses also set an Allow header. Codes are mostly snake_case but a few retain human-readable text (e.g. 'D1 not configured').",
+    required: ["error"],
+    properties: {
+      error: { type: "string", description: "Stable machine-readable error code." },
+      issues: { type: "array", items: { type: "object" }, description: "Zod validation issues, present on some invalid_override / invalid_input responses." },
+      details: { description: "Handler-specific validation or conflict detail." },
+    },
+    additionalProperties: true,
+  },
+  GenericObject: {
+    type: "object",
+    description: "Handler-specific JSON payload. The exact shape is owned by the referenced source handler and is not generalised here; see x-source / x-storage.",
+    additionalProperties: true,
+  },
+  ItemsEnvelope: {
+    type: "object",
+    required: ["items"],
+    properties: { items: { type: "array", items: { type: "object", additionalProperties: true } } },
+    additionalProperties: true,
+  },
+  MutationResult: {
+    type: "object",
+    description: "Typical mutation acknowledgement. Handlers return { ok: true }, { id }, { success: true } or the saved entity depending on the domain.",
+    properties: {
+      ok: { type: "boolean" },
+      id: { type: "string" },
+      success: { type: "boolean" },
+    },
+    additionalProperties: true,
+  },
+  LocationRef: {
+    type: "object",
+    properties: {
+      id: { type: "string" },
+      name: { type: "string" },
+      slug: { type: "string" },
+    },
+    additionalProperties: true,
+  },
+  // Wordsmith (COW-159) — shapes taken from src/types/app-copy.ts and
+  // worker/app-copy.ts (overrideInput zod schema). Retained endpoint paths.
+  AppCopyOverrideView: {
+    type: "object",
+    required: ["text", "iconId"],
+    properties: {
+      text: { type: ["string", "null"] },
+      iconId: { type: ["string", "null"] },
+    },
+  },
+  AppCopyDefinitionView: {
+    type: "object",
+    description: "Effective copy definition with system defaults plus tenant and property overrides, after inheritance resolution (worker/app-copy.ts mapDefinition).",
+    required: ["copyKey", "valueType", "source"],
+    properties: {
+      copyKey: { type: "string" },
+      groupName: { type: "string" },
+      portalName: { type: "string" },
+      description: { type: ["string", "null"] },
+      valueType: { type: "string", enum: ["text", "icon"] },
+      defaultText: { type: "string" },
+      defaultIconPath: { type: ["string", "null"] },
+      isGlobal: { type: "boolean" },
+      sortOrder: { type: "integer" },
+      tenantOverride: { $ref: "#/components/schemas/AppCopyOverrideView" },
+      propertyOverride: { $ref: "#/components/schemas/AppCopyOverrideView" },
+      effectiveText: { type: ["string", "null"] },
+      effectiveIconId: { type: ["string", "null"] },
+      effectiveIconPath: { type: ["string", "null"] },
+      source: { type: "string", enum: ["system", "tenant", "property"] },
+    },
+    additionalProperties: true,
+  },
+  AppCopyAdminList: {
+    type: "object",
+    required: ["definitions", "locations"],
+    properties: {
+      definitions: { type: "array", items: { $ref: "#/components/schemas/AppCopyDefinitionView" } },
+      locations: { type: "array", items: { $ref: "#/components/schemas/LocationRef" } },
+      selectedLocationId: { type: ["string", "null"] },
+    },
+  },
+  AppCopyOverrideInput: {
+    type: "object",
+    description: "worker/app-copy.ts overrideInput (zod .strict()). Scope selects app_copy (tenant) or app_copy_locations (property). `inherit` clears the override.",
+    required: ["scope"],
+    additionalProperties: false,
+    properties: {
+      scope: { type: "string", enum: ["tenant", "property"] },
+      locationId: { type: ["string", "null"], minLength: 1, maxLength: 200 },
+      text: { type: ["string", "null"], maxLength: 2000, description: "APP_COPY_TEXT_MAX_LENGTH = 2000; Policy Language group additionally caps at 75 UTF-16 code units and rejects CR/LF." },
+      iconId: { type: ["string", "null"], minLength: 1, maxLength: 200 },
+      inherit: { type: "boolean", default: false },
+    },
+  },
+  AppCopyMutationResult: {
+    type: "object",
+    properties: {
+      ok: { type: "boolean", enum: [true] },
+      copyKey: { type: "string" },
+      scope: { type: "string", enum: ["tenant", "property"] },
+      inherited: { type: "boolean" },
+      locationId: { type: ["string", "null"] },
+    },
+    additionalProperties: true,
+  },
+  GuestAppCopyItem: {
+    type: "object",
+    properties: {
+      copyKey: { type: "string" },
+      groupName: { type: "string" },
+      portalName: { type: "string" },
+      valueType: { type: "string", enum: ["text", "icon"] },
+      text: { type: ["string", "null"] },
+      iconPath: { type: ["string", "null"] },
+    },
+  },
+  GuestAppCopyResponse: {
+    type: "object",
+    required: ["items"],
+    properties: { items: { type: "array", items: { $ref: "#/components/schemas/GuestAppCopyItem" } } },
+  },
+  IconDuplicateCheck: {
+    type: "object",
+    description: "Read-only duplicate preview from iconDuplicatePreview. Never persists an icon.",
+    additionalProperties: true,
+  },
+  MediaUploadRequest: {
+    type: "object",
+    description: "Multipart or JSON upload envelope consumed by uploadAdminMedia; see worker/media-upload.ts. The Worker requires a file and a pending image id for resume.",
+    additionalProperties: true,
+  },
+  MediaUploadResult: {
+    type: "object",
+    description: "Created/updated media asset reference. A successful mutation is only returned after the storage operation succeeds.",
+    properties: {
+      mediaId: { type: "string" },
+      pendingImageId: { type: "string" },
+      squarespaceAssetId: { type: "string" },
+    },
+    additionalProperties: true,
+  },
+  SvgAsset: {
+    type: "string",
+    contentMediaType: "image/svg+xml",
+    contentEncoding: "8bit",
+    description: "Raw SVG bytes from the icon registry, optionally scoped with ?location=.",
+  },
+  ThemeStylesheet: {
+    type: "string",
+    contentMediaType: "text/css",
+    description: "Per-hostname generated theme stylesheet.",
+  },
+};
+
+export const RESPONSES = {
+  BadRequest: { description: "Malformed request / invalid input (invalid_json, invalid_input, invalid_override, invalid_location, ...).", content: { "application/json": { schema: { $ref: "#/components/schemas/Error" } } } },
+  Unauthorized: { description: "No valid admin session or Cloudflare Access assertion (unauthorized).", content: { "application/json": { schema: { $ref: "#/components/schemas/Error" } } } },
+  Forbidden: { description: "Authenticated but outside tenant/property scope or role (forbidden, forbidden_property_scope, system_admin_required, studio_live_api_disabled).", content: { "application/json": { schema: { $ref: "#/components/schemas/Error" } } } },
+  NotFound: { description: "Unknown route, method or resource (not_found). Unknown/unimplemented routes return an explicit error; they never fabricate a mutation.", content: { "application/json": { schema: { $ref: "#/components/schemas/Error" } } } },
+  MethodNotAllowed: { description: "Method not allowed for this route (method_not_allowed, with an Allow header where applicable).", content: { "application/json": { schema: { $ref: "#/components/schemas/Error" } } }, headers: { Allow: { description: "Comma-separated allowed methods", schema: { type: "string" } } } },
+  Conflict: { description: "Concurrency, duplicate or state conflict (conflict, duplicate_svg, concurrent_modification, edit_conflict, ...).", content: { "application/json": { schema: { $ref: "#/components/schemas/Error" } } } },
+  ServiceUnavailable: { description: "Required binding missing (directory_unavailable, D1 not configured, api_proxy_not_configured).", content: { "application/json": { schema: { $ref: "#/components/schemas/Error" } } } },
+  BadGateway: { description: "Admin proxy could not reach the upstream Worker (upstream_unavailable, local_preview_worker_unavailable).", content: { "application/json": { schema: { $ref: "#/components/schemas/Error" } } } },
+};
+
+/** Common error responses attached to every operation (via $ref). */
+export const COMMON_ERROR_CODES = ["400", "401", "403", "404", "405", "409", "502", "503"];
+const RESPONSE_BY_CODE = {
+  "400": "BadRequest", "401": "Unauthorized", "403": "Forbidden", "404": "NotFound",
+  "405": "MethodNotAllowed", "409": "Conflict", "502": "BadGateway", "503": "ServiceUnavailable",
+};
+export const COMMON_ERROR_RESPONSES = Object.fromEntries(
+  COMMON_ERROR_CODES.map((code) => [code, { $ref: `#/components/responses/${RESPONSE_BY_CODE[code]}` }]),
+);
+
+/**
+ * Representative operations with real request/response bodies, read from the
+ * handlers. Keys are "METHOD /path". Everything not listed here gets the
+ * generic, explicitly-labelled contract derived from the inventory.
+ */
+export const OPERATION_DETAILS = {
+  "GET /api/admin/app-copy": {
+    summary: "List Wordsmith copy definitions with tenant/property overrides",
+    description: "listAppCopy() resolves effective copy for the requested property, including group/subgroup metadata, sparse tenant/property overrides and icon availability. Requires viewer tier and an authorized location.",
+    security: [{ cloudflareAccessAssertion: [] }],
+    parameters: [{ $ref: "#/components/parameters/location" }, { $ref: "#/components/parameters/location_id" }, { $ref: "#/components/parameters/locationId" }],
+    responses: { "200": { description: "Effective definitions, visible locations and the selected location.", content: { "application/json": { schema: { $ref: "#/components/schemas/AppCopyAdminList" } } } } },
+  },
+  "PUT /api/admin/app-copy/{copyKey}": {
+    summary: "Write or clear one Wordsmith copy override",
+    description: "saveAppCopyOverride() validates overrideInput (zod .strict()), checks definition scope, icon availability and property authorization, then writes app_copy or app_copy_locations. `inherit: true` clears the override. Read back with GET /api/admin/app-copy and GET /api/content/app-copy.",
+    security: [{ cloudflareAccessAssertion: [] }],
+    parameters: [{ $ref: "#/components/parameters/location" }],
+    requestBody: { required: true, content: { "application/json": { schema: { $ref: "#/components/schemas/AppCopyOverrideInput" } } } },
+    responses: { "200": { description: "Override written or inheritance restored.", content: { "application/json": { schema: { $ref: "#/components/schemas/AppCopyMutationResult" } } } } },
+  },
+  "PATCH /api/admin/app-copy/{copyKey}": {
+    summary: "Write or clear one Wordsmith copy override (PATCH alias)",
+    description: "Same handler as PUT: saveAppCopyOverride().",
+    security: [{ cloudflareAccessAssertion: [] }],
+    parameters: [{ $ref: "#/components/parameters/location" }],
+    requestBody: { required: true, content: { "application/json": { schema: { $ref: "#/components/schemas/AppCopyOverrideInput" } } } },
+    responses: { "200": { description: "Override written or inheritance restored.", content: { "application/json": { schema: { $ref: "#/components/schemas/AppCopyMutationResult" } } } } },
+  },
+  "GET /api/content/app-copy": {
+    summary: "Published guest copy for a property",
+    description: "guestAppCopy() resolves system/tenant/property inheritance and returns guest-safe copy items. Public, cacheable (public, max-age=60, s-maxage=300). Use this for read-back verification of an admin override.",
+    security: [],
+    parameters: [{ $ref: "#/components/parameters/location" }, { $ref: "#/components/parameters/property" }],
+    responses: { "200": { description: "Effective guest copy items.", content: { "application/json": { schema: { $ref: "#/components/schemas/GuestAppCopyResponse" } } } } },
+  },
+  "GET /api/content/events": {
+    summary: "List published events for the tenant/property",
+    description: "eventsList() = makeList('events') in worker/d1-modules.ts. Requires a viewer-tier principal, resolves requestedProperty() aliases, verifies location authorization, then returns { items } of published event rows.",
+    security: [{ cloudflareAccessAssertion: [] }],
+    parameters: [{ $ref: "#/components/parameters/location" }, { $ref: "#/components/parameters/locationId" }],
+    responses: { "200": { description: "Published event rows.", content: { "application/json": { schema: { $ref: "#/components/schemas/ItemsEnvelope" } } } } },
+  },
+  "POST /api/admin/icons/check": {
+    summary: "Check an SVG for duplicates before upload (read-only)",
+    description: "iconDuplicatePreview() returns a duplicate/preview result and does NOT persist anything. This is the 'check' half of the SVG upload/check pair; create the icon with POST /api/admin/icons only after inspecting the preview.",
+    security: [{ cloudflareAccessAssertion: [] }],
+    requestBody: { required: true, content: { "application/json": { schema: { $ref: "#/components/schemas/GenericObject" } } } },
+    responses: { "200": { description: "Duplicate preview (no mutation).", content: { "application/json": { schema: { $ref: "#/components/schemas/IconDuplicateCheck" } } } } },
+  },
+  "POST /api/admin/media/upload": {
+    summary: "Upload an image (COW-186 Squarespace image upload)",
+    description: "uploadAdminMedia() performs the real storage operation. Registered before the media item route so 'upload' is never captured as a media id. If credentials or local handlers are missing the route must return an explicit error, never a fabricated success.",
+    security: [{ cloudflareAccessAssertion: [] }],
+    requestBody: { required: true, content: { "multipart/form-data": { schema: { $ref: "#/components/schemas/MediaUploadRequest" } }, "application/json": { schema: { $ref: "#/components/schemas/MediaUploadRequest" } } } },
+    responses: { "200": { description: "Media asset created/updated after successful storage.", content: { "application/json": { schema: { $ref: "#/components/schemas/MediaUploadResult" } } } } },
+  },
+  "PUT /api/admin/icons/{iconId}/svg": {
+    summary: "Replace the SVG bytes for an existing icon",
+    description: "replaceIconSvg() replaces registry SVG bytes. This is not the Squarespace intake endpoint; use POST /api/admin/media/upload for that.",
+    security: [{ cloudflareAccessAssertion: [] }],
+    requestBody: { required: true, content: { "image/svg+xml": { schema: { type: "string" } } } },
+    responses: { "200": { description: "SVG replaced.", content: { "application/json": { schema: { $ref: "#/components/schemas/MutationResult" } } } } },
+  },
+  "GET /api/icons/{iconId}.svg": {
+    summary: "Serve public SVG bytes for an icon",
+    description: "serveIcon() resolves the tenant/location-scoped icon registry entry. GET and HEAD only; admin proxy rejects other methods with 405.",
+    security: [],
+    parameters: [{ $ref: "#/components/parameters/location" }],
+    responses: { "200": { description: "SVG bytes.", content: { "image/svg+xml": { schema: { $ref: "#/components/schemas/SvgAsset" } } } } },
+  },
+  "HEAD /api/icons/{iconId}.svg": {
+    summary: "Headers for the public SVG asset",
+    description: "The Worker replies with the GET response's status and headers and a null body.",
+    security: [],
+    responses: { "200": { description: "SVG headers only." } },
+  },
+  "GET /api/theme.css": {
+    summary: "Public per-hostname theme stylesheet (COW-189 M2)",
+    description: "getThemeCss() resolves the stylesheet from the trusted request hostname. Non-GET returns method_not_allowed (405).",
+    security: [],
+    responses: { "200": { description: "Generated stylesheet.", content: { "text/css": { schema: { $ref: "#/components/schemas/ThemeStylesheet" } } } } },
+  },
+};
+
+/** Tags derived from inventory groups. */
+export const TAGS = [
+  ["admin", "General admin endpoints"],
+  ["wordsmith", "Wordsmith copy catalog and tenant/property overrides (COW-159 pilot)"],
+  ["social-feed", "Curated property-scoped Instagram feed"],
+  ["outlets-events", "Outlets, events and local insights"],
+  ["property-scope", "Property-scope references, property editor and publication bundles"],
+  ["property-settings", "Site settings"],
+  ["amenities", "Amenity features and editorial overlays"],
+  ["system-administration", "Platform directory, roles, permissions, tenants (system_admin only)"],
+  ["users-access", "Users & Access administration"],
+  ["audit-sync", "Audit log and Mews reference data sync"],
+  ["icons-svg", "Icon registry, SVG assets and duplicate checks"],
+  ["media", "Media asset catalog, versions and uploads"],
+  ["themes-typography", "Themes, colors, fonts and font pairs"],
+  ["custom-themes", "Custom theme editor (COW-188) and public theme.css"],
+  ["rooms", "Room administration, galleries, reviews, hotspots and matching"],
+  ["rates-rate-cards", "Rates, rate cards, artwork and geo targeting"],
+  ["policies", "Policy definitions, assignments, availability and targeting"],
+  ["content-editor", "Editorial drafts, publication and rollback"],
+  ["guest-content", "Guest-facing published content read models"],
+  ["published-snapshots", "Published snapshots, parity and refresh"],
+  ["booking-recovery", "Cart recovery, campaigns, contacts, consent and deliveries"],
+  ["mews-proxy", "Server-side Mews API proxy (booking ARI authority)"],
+  ["d1-preview", "D1 read-model preview endpoints"],
+  ["analytics", "Reporting read model"],
+  ["engine-options", "Engine option flags and typed overrides"],
+  ["studio", "Studio configuration"],
+  ["static-assets", "Static assets served by the Worker"],
+  ["other", "Unclassified routes"],
+];
