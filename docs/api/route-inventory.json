@@ -1,0 +1,4368 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "contractVersion": "1.0.0",
+  "generator": "scripts/api/generate-route-inventory.mjs",
+  "canonicalSpec": "docs/api/openapi.yaml",
+  "description": "Canonical route inventory for the Urban Cowboy booking Worker. Generated from the Worker routing table; do not hand-edit.",
+  "sources": [
+    "worker/index.ts",
+    "admin-app/lib/api-proxy.ts",
+    "worker/system-admin.ts",
+    "worker/audit-sync.ts"
+  ],
+  "nestedRouter": {
+    "source": "worker/system-admin.ts",
+    "sha256": "9700262f6ab5a7716af3c4a6c3567e1da85930b1a31b7e293b7688e8bb104318",
+    "note": "Curated NESTED_ROUTERS overlay in scripts/api/lib/route-extractor.mjs. Any change to this file must be reviewed against the overlay and the contract regenerated."
+  },
+  "environments": {
+    "production": "Deployed Cloudflare Worker (wrangler.toml / cloudflare.config.ts), backed by production D1 and server-side Mews/Webflow/Squarespace credentials.",
+    "localPreview": "Local Cloudflare Vite Worker on 127.0.0.1:8787 (scripts/dev-worker.mjs). Gated by LOCAL_DEV_PREVIEW=1, a loopback host and the x-local-preview marker header; reads seeded local D1. 'conditional' means the route exists but a required binding (DB, upload credential, or seed data) may be absent.",
+    "adminPortal": "admin-app same-origin server-side proxy at /api/[...path]. Requires an admin session and a Cloudflare Access assertion; allowlisted prefixes only."
+  },
+  "authTiers": [
+    "cloudflare-access (admin/editor/system admin) - cf-access-jwt-assertion forwarded server-side by admin-app",
+    "public (guest) - no credential; scoped by tenant/location derived from env and query parameters",
+    "local-preview marker - loopback only, LOCAL_DEV_PREVIEW binding + x-local-preview header, never production credentials"
+  ],
+  "errorShape": {
+    "error": "string error code",
+    "optional detail": "see docs/api/README.md#errors"
+  },
+  "counts": {
+    "paths": 165,
+    "operations": 243,
+    "writes": 146,
+    "adminProxyReachable": 149,
+    "flagged": 0
+  },
+  "httpMethods": [
+    "GET",
+    "HEAD",
+    "POST",
+    "PUT",
+    "PATCH",
+    "DELETE",
+    "OPTIONS"
+  ],
+  "proxyAllowlist": {
+    "prefixes": [
+      "/api/admin/",
+      "/api/content/",
+      "/api/d1/",
+      "/api/analytics/",
+      "/api/themes/"
+    ],
+    "exactPaths": [
+      "/api/recovery",
+      "/api/engine-options/flags",
+      "/api/themes"
+    ],
+    "publicIconRegex": true
+  },
+  "routes": [
+    {
+      "path": "/api/admin/activities",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "group": "outlets-events",
+      "auth": "cloudflare-access (admin)",
+      "scope": "tenant + location",
+      "storage": "D1 (activities, activity locations)",
+      "writes": [
+        "POST"
+      ],
+      "source": "worker/index.ts:713",
+      "sources": [
+        "worker/index.ts:713"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/activities/{activityId}",
+      "methods": [
+        "GET",
+        "POST",
+        "PUT",
+        "PATCH",
+        "DELETE"
+      ],
+      "group": "outlets-events",
+      "auth": "cloudflare-access (admin)",
+      "scope": "tenant + location",
+      "storage": "D1 (activities, activity locations)",
+      "writes": [
+        "POST",
+        "PUT",
+        "PATCH",
+        "DELETE"
+      ],
+      "source": "worker/index.ts:701",
+      "sources": [
+        "worker/index.ts:701"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/activities/{activityId}/locations/{locationId}",
+      "methods": [
+        "POST",
+        "PUT"
+      ],
+      "group": "outlets-events",
+      "auth": "cloudflare-access (admin)",
+      "scope": "tenant + location",
+      "storage": "D1 (activities, activity locations)",
+      "writes": [
+        "POST",
+        "PUT"
+      ],
+      "source": "worker/index.ts:688",
+      "sources": [
+        "worker/index.ts:688"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/amenities",
+      "methods": [
+        "GET"
+      ],
+      "group": "amenities",
+      "auth": "cloudflare-access (admin)",
+      "scope": "tenant + location",
+      "storage": "D1 (amenities_features, editorial overlays)",
+      "writes": [],
+      "source": "worker/index.ts:765",
+      "sources": [
+        "worker/index.ts:765"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/amenities-features",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "group": "amenities",
+      "auth": "cloudflare-access (admin)",
+      "scope": "tenant + location",
+      "storage": "D1 (amenities_features, editorial overlays)",
+      "writes": [
+        "POST"
+      ],
+      "source": "worker/index.ts:380",
+      "sources": [
+        "worker/index.ts:380"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/amenities-features/{featureId}/icon",
+      "methods": [
+        "PATCH"
+      ],
+      "group": "amenities",
+      "auth": "cloudflare-access (admin)",
+      "scope": "tenant + location",
+      "storage": "D1 (amenities_features, editorial overlays)",
+      "writes": [
+        "PATCH"
+      ],
+      "source": "worker/index.ts:385",
+      "sources": [
+        "worker/index.ts:385"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/amenities-features/{featureId}/scope",
+      "methods": [
+        "PATCH"
+      ],
+      "group": "amenities",
+      "auth": "cloudflare-access (admin)",
+      "scope": "tenant + location",
+      "storage": "D1 (amenities_features, editorial overlays)",
+      "writes": [
+        "PATCH"
+      ],
+      "source": "worker/index.ts:385",
+      "sources": [
+        "worker/index.ts:385"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/app-copy",
+      "methods": [
+        "GET"
+      ],
+      "group": "wordsmith",
+      "auth": "cloudflare-access (admin/viewer)",
+      "scope": "tenant + property override",
+      "storage": "D1 (sys_app_copy, app_copy, app_copy_locations)",
+      "writes": [],
+      "source": "worker/index.ts:336",
+      "sources": [
+        "worker/index.ts:336"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/app-copy/{copyKey}",
+      "methods": [
+        "PUT",
+        "PATCH"
+      ],
+      "group": "wordsmith",
+      "auth": "cloudflare-access (admin/viewer)",
+      "scope": "tenant + property override",
+      "storage": "D1 (sys_app_copy, app_copy, app_copy_locations)",
+      "writes": [
+        "PUT",
+        "PATCH"
+      ],
+      "source": "worker/index.ts:328",
+      "sources": [
+        "worker/index.ts:328"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/app-settings",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "group": "engine-options",
+      "auth": "cloudflare-access (admin)",
+      "scope": "tenant",
+      "storage": "D1 (app_settings registry)",
+      "writes": [
+        "POST"
+      ],
+      "source": "worker/index.ts:422",
+      "sources": [
+        "worker/index.ts:422"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/app-settings/{settingKey}",
+      "methods": [
+        "PATCH"
+      ],
+      "group": "engine-options",
+      "auth": "cloudflare-access (admin)",
+      "scope": "tenant",
+      "storage": "D1 (app_settings registry)",
+      "writes": [
+        "PATCH"
+      ],
+      "source": "worker/index.ts:417",
+      "sources": [
+        "worker/index.ts:417"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/audit-logs",
+      "methods": [
+        "GET"
+      ],
+      "group": "audit-sync",
+      "auth": "cloudflare-access (admin)",
+      "scope": "tenant",
+      "storage": "D1 (audit_logs)",
+      "writes": [],
+      "source": "worker/audit-sync.ts:844",
+      "sources": [
+        "worker/audit-sync.ts:844"
+      ],
+      "methodGuard": "handler",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/data-sync",
+      "methods": [
+        "GET"
+      ],
+      "group": "audit-sync",
+      "auth": "cloudflare-access (admin)",
+      "scope": "tenant",
+      "storage": "D1 + Mews reference sync",
+      "writes": [],
+      "source": "worker/index.ts:288",
+      "sources": [
+        "worker/index.ts:288"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/data-sync/mews-references",
+      "methods": [
+        "POST"
+      ],
+      "group": "audit-sync",
+      "auth": "cloudflare-access (admin)",
+      "scope": "tenant",
+      "storage": "D1 + Mews reference sync",
+      "writes": [
+        "POST"
+      ],
+      "source": "worker/audit-sync.ts:2004",
+      "sources": [
+        "worker/audit-sync.ts:2004"
+      ],
+      "methodGuard": "handler",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/engine-options",
+      "methods": [
+        "GET",
+        "PATCH"
+      ],
+      "group": "engine-options",
+      "auth": "cloudflare-access (admin)",
+      "scope": "tenant",
+      "storage": "D1 (app_settings)",
+      "writes": [
+        "PATCH"
+      ],
+      "source": "worker/index.ts:411",
+      "sources": [
+        "worker/index.ts:411"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/events",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "group": "outlets-events",
+      "auth": "cloudflare-access (admin)",
+      "scope": "tenant + location",
+      "storage": "D1 (events)",
+      "writes": [
+        "POST"
+      ],
+      "source": "worker/index.ts:730",
+      "sources": [
+        "worker/index.ts:730"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/events/{eventId}",
+      "methods": [
+        "GET",
+        "POST",
+        "PUT",
+        "PATCH",
+        "DELETE"
+      ],
+      "group": "outlets-events",
+      "auth": "cloudflare-access (admin)",
+      "scope": "tenant + location",
+      "storage": "D1 (events)",
+      "writes": [
+        "POST",
+        "PUT",
+        "PATCH",
+        "DELETE"
+      ],
+      "source": "worker/index.ts:718",
+      "sources": [
+        "worker/index.ts:718"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/icons",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "group": "icons-svg",
+      "auth": "cloudflare-access (admin)",
+      "scope": "tenant + location overrides",
+      "storage": "D1 (icons, amenities_features) + asset registry",
+      "writes": [
+        "POST"
+      ],
+      "source": "worker/index.ts:400",
+      "sources": [
+        "worker/index.ts:400"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": "GET lists icons; POST creates an icon (createIcon). The 'check' route above must be called first for duplicate preview.",
+      "annotationReason": "worker/index.ts:400-404; worker/icon-registry.ts"
+    },
+    {
+      "path": "/api/admin/icons/{iconId}/scope",
+      "methods": [
+        "PATCH"
+      ],
+      "group": "icons-svg",
+      "auth": "cloudflare-access (admin)",
+      "scope": "tenant + location overrides",
+      "storage": "D1 (icons, amenities_features) + asset registry",
+      "writes": [
+        "PATCH"
+      ],
+      "source": "worker/index.ts:375",
+      "sources": [
+        "worker/index.ts:375"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/icons/{iconId}/status",
+      "methods": [
+        "PATCH"
+      ],
+      "group": "icons-svg",
+      "auth": "cloudflare-access (admin)",
+      "scope": "tenant + location overrides",
+      "storage": "D1 (icons, amenities_features) + asset registry",
+      "writes": [
+        "PATCH"
+      ],
+      "source": "worker/index.ts:395",
+      "sources": [
+        "worker/index.ts:395"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/icons/{iconId}/svg",
+      "methods": [
+        "PUT"
+      ],
+      "group": "icons-svg",
+      "auth": "cloudflare-access (admin)",
+      "scope": "tenant + location overrides",
+      "storage": "D1 (icons, amenities_features) + asset registry",
+      "writes": [
+        "PUT"
+      ],
+      "source": "worker/index.ts:370",
+      "sources": [
+        "worker/index.ts:370"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": "PUT replaces the SVG bytes for an existing icon (replaceIconSvg). No 'upload' alias exists on this path; clients must use /api/admin/media/upload for Squarespace asset intake.",
+      "annotationReason": "worker/index.ts:370-374; worker/icon-registry.ts"
+    },
+    {
+      "path": "/api/admin/icons/check",
+      "methods": [
+        "POST"
+      ],
+      "group": "icons-svg",
+      "auth": "cloudflare-access (admin)",
+      "scope": "tenant + location overrides",
+      "storage": "D1 (icons, amenities_features) + asset registry",
+      "writes": [
+        "POST"
+      ],
+      "source": "worker/index.ts:391",
+      "sources": [
+        "worker/index.ts:391"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": "Duplicate/preview check for an SVG icon (iconDuplicatePreview). Returns a read-only duplicate preview; it does NOT persist an icon. The check and the upload/create are separate operations.",
+      "annotationReason": "worker/index.ts:391-394; worker/icon-registry.ts"
+    },
+    {
+      "path": "/api/admin/instagram-posts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "group": "social-feed",
+      "auth": "cloudflare-access (admin)",
+      "scope": "tenant + location",
+      "storage": "D1 (instagram_posts)",
+      "writes": [
+        "POST"
+      ],
+      "source": "worker/index.ts:755",
+      "sources": [
+        "worker/index.ts:755"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/instagram-posts/{postId}",
+      "methods": [
+        "GET",
+        "POST",
+        "PUT",
+        "PATCH",
+        "DELETE"
+      ],
+      "group": "social-feed",
+      "auth": "cloudflare-access (admin)",
+      "scope": "tenant + location",
+      "storage": "D1 (instagram_posts)",
+      "writes": [
+        "POST",
+        "PUT",
+        "PATCH",
+        "DELETE"
+      ],
+      "source": "worker/index.ts:743",
+      "sources": [
+        "worker/index.ts:743"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/instagram-posts/{postId}/status",
+      "methods": [
+        "POST"
+      ],
+      "group": "social-feed",
+      "auth": "cloudflare-access (admin)",
+      "scope": "tenant + location",
+      "storage": "D1 (instagram_posts)",
+      "writes": [
+        "POST"
+      ],
+      "source": "worker/index.ts:736",
+      "sources": [
+        "worker/index.ts:736"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/media",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "group": "media",
+      "auth": "cloudflare-access (admin)",
+      "scope": "tenant + location",
+      "storage": "D1 (media_assets, versions) + Squarespace asset URL",
+      "writes": [
+        "POST"
+      ],
+      "source": "worker/index.ts:503",
+      "sources": [
+        "worker/index.ts:503"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/media/{mediaId}",
+      "methods": [
+        "GET"
+      ],
+      "group": "media",
+      "auth": "cloudflare-access (admin)",
+      "scope": "tenant + location",
+      "storage": "D1 (media_assets, versions) + Squarespace asset URL",
+      "writes": [],
+      "source": "worker/index.ts:495",
+      "sources": [
+        "worker/index.ts:495"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/media/{mediaId}/aliases",
+      "methods": [
+        "POST"
+      ],
+      "group": "media",
+      "auth": "cloudflare-access (admin)",
+      "scope": "tenant + location",
+      "storage": "D1 (media_assets, versions) + Squarespace asset URL",
+      "writes": [
+        "POST"
+      ],
+      "source": "worker/index.ts:482",
+      "sources": [
+        "worker/index.ts:482"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/media/{mediaId}/placements",
+      "methods": [
+        "POST"
+      ],
+      "group": "media",
+      "auth": "cloudflare-access (admin)",
+      "scope": "tenant + location",
+      "storage": "D1 (media_assets, versions) + Squarespace asset URL",
+      "writes": [
+        "POST"
+      ],
+      "source": "worker/index.ts:482",
+      "sources": [
+        "worker/index.ts:482"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/media/{mediaId}/replace",
+      "methods": [
+        "POST"
+      ],
+      "group": "media",
+      "auth": "cloudflare-access (admin)",
+      "scope": "tenant + location",
+      "storage": "D1 (media_assets, versions) + Squarespace asset URL",
+      "writes": [
+        "POST"
+      ],
+      "source": "worker/index.ts:482",
+      "sources": [
+        "worker/index.ts:482"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/media/{mediaId}/retire",
+      "methods": [
+        "POST"
+      ],
+      "group": "media",
+      "auth": "cloudflare-access (admin)",
+      "scope": "tenant + location",
+      "storage": "D1 (media_assets, versions) + Squarespace asset URL",
+      "writes": [
+        "POST"
+      ],
+      "source": "worker/index.ts:482",
+      "sources": [
+        "worker/index.ts:482"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/media/upload",
+      "methods": [
+        "POST"
+      ],
+      "group": "media",
+      "auth": "cloudflare-access (admin)",
+      "scope": "tenant + location",
+      "storage": "D1 (media_assets, versions) + Squarespace asset URL",
+      "writes": [
+        "POST"
+      ],
+      "source": "worker/index.ts:477",
+      "sources": [
+        "worker/index.ts:477"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": "COW-186 Squarespace image upload. Registered before the media item route so 'upload' is never read as a media id. Local preview depends on seeded local D1 and the Squarespace upload credentials; missing credentials must produce an explicit error, never a fabricated success.",
+      "annotationReason": "worker/index.ts:475-480; worker/media-upload.ts"
+    },
+    {
+      "path": "/api/admin/outlet-types",
+      "methods": [
+        "GET"
+      ],
+      "group": "outlets-events",
+      "auth": "cloudflare-access (admin)",
+      "scope": "tenant + location",
+      "storage": "D1 (outlets, outlet_types, activities)",
+      "writes": [],
+      "source": "worker/index.ts:667",
+      "sources": [
+        "worker/index.ts:667"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/outlets",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "group": "outlets-events",
+      "auth": "cloudflare-access (admin)",
+      "scope": "tenant + location",
+      "storage": "D1 (outlets, outlet_types, activities)",
+      "writes": [
+        "POST"
+      ],
+      "source": "worker/index.ts:683",
+      "sources": [
+        "worker/index.ts:683"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/outlets/{outletId}",
+      "methods": [
+        "GET",
+        "POST",
+        "PUT",
+        "PATCH",
+        "DELETE"
+      ],
+      "group": "outlets-events",
+      "auth": "cloudflare-access (admin)",
+      "scope": "tenant + location",
+      "storage": "D1 (outlets, outlet_types, activities)",
+      "writes": [
+        "POST",
+        "PUT",
+        "PATCH",
+        "DELETE"
+      ],
+      "source": "worker/index.ts:671",
+      "sources": [
+        "worker/index.ts:671"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/policies",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "group": "policies",
+      "auth": "cloudflare-access (admin)",
+      "scope": "tenant + location",
+      "storage": "D1 (policies, assignments, ref_geo_rules)",
+      "writes": [
+        "POST"
+      ],
+      "source": "worker/index.ts:1010",
+      "sources": [
+        "worker/index.ts:1010"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/policies/{policyId}",
+      "methods": [
+        "GET",
+        "PUT",
+        "PATCH",
+        "DELETE"
+      ],
+      "group": "policies",
+      "auth": "cloudflare-access (admin)",
+      "scope": "tenant + location",
+      "storage": "D1 (policies, assignments, ref_geo_rules)",
+      "writes": [
+        "PUT",
+        "PATCH",
+        "DELETE"
+      ],
+      "source": "worker/index.ts:999",
+      "sources": [
+        "worker/index.ts:999"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/policies/{policyId}/assignments",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "group": "policies",
+      "auth": "cloudflare-access (admin)",
+      "scope": "tenant + location",
+      "storage": "D1 (policies, assignments, ref_geo_rules)",
+      "writes": [
+        "POST"
+      ],
+      "source": "worker/index.ts:980",
+      "sources": [
+        "worker/index.ts:980"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/policies/{policyId}/assignments/{assignmentId}",
+      "methods": [
+        "PATCH",
+        "DELETE"
+      ],
+      "group": "policies",
+      "auth": "cloudflare-access (admin)",
+      "scope": "tenant + location",
+      "storage": "D1 (policies, assignments, ref_geo_rules)",
+      "writes": [
+        "PATCH",
+        "DELETE"
+      ],
+      "source": "worker/index.ts:967",
+      "sources": [
+        "worker/index.ts:967"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/policies/{policyId}/availability",
+      "methods": [
+        "PUT"
+      ],
+      "group": "policies",
+      "auth": "cloudflare-access (admin)",
+      "scope": "tenant + location",
+      "storage": "D1 (policies, assignments, ref_geo_rules)",
+      "writes": [
+        "PUT"
+      ],
+      "source": "worker/index.ts:990",
+      "sources": [
+        "worker/index.ts:990"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/policies/lookups",
+      "methods": [
+        "GET"
+      ],
+      "group": "policies",
+      "auth": "cloudflare-access (admin)",
+      "scope": "tenant + location",
+      "storage": "D1 (policies, assignments, ref_geo_rules)",
+      "writes": [],
+      "source": "worker/index.ts:963",
+      "sources": [
+        "worker/index.ts:963"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/policy-targets/{targetType}/{targetId}/assignments",
+      "methods": [
+        "GET",
+        "PUT"
+      ],
+      "group": "policies",
+      "auth": "cloudflare-access (admin)",
+      "scope": "tenant + location",
+      "storage": "D1 (policies, assignments, ref_geo_rules)",
+      "writes": [
+        "PUT"
+      ],
+      "source": "worker/index.ts:1015",
+      "sources": [
+        "worker/index.ts:1015"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/property-editor/buildings/{entityId}",
+      "methods": [
+        "GET"
+      ],
+      "group": "property-scope",
+      "auth": "cloudflare-access (admin)",
+      "scope": "tenant + location",
+      "storage": "D1 (locations, buildings, property editor)",
+      "writes": [],
+      "source": "worker/index.ts:299",
+      "sources": [
+        "worker/index.ts:299"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/property-editor/locations/{entityId}",
+      "methods": [
+        "GET"
+      ],
+      "group": "property-scope",
+      "auth": "cloudflare-access (admin)",
+      "scope": "tenant + location",
+      "storage": "D1 (locations, buildings, property editor)",
+      "writes": [],
+      "source": "worker/index.ts:299",
+      "sources": [
+        "worker/index.ts:299"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/property-editor/locations/{locationId}/publish",
+      "methods": [
+        "POST"
+      ],
+      "group": "property-scope",
+      "auth": "cloudflare-access (admin)",
+      "scope": "tenant + location",
+      "storage": "D1 (locations, buildings, property editor)",
+      "writes": [
+        "POST"
+      ],
+      "source": "worker/index.ts:292",
+      "sources": [
+        "worker/index.ts:292"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/property-scope",
+      "methods": [
+        "GET"
+      ],
+      "group": "property-scope",
+      "auth": "cloudflare-access (admin)",
+      "scope": "tenant + location",
+      "storage": "D1 (locations, buildings, property editor)",
+      "writes": [],
+      "source": "worker/index.ts:253",
+      "sources": [
+        "worker/index.ts:253"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/rate-cards",
+      "methods": [
+        "GET"
+      ],
+      "group": "rates-rate-cards",
+      "auth": "cloudflare-access (admin)",
+      "scope": "tenant + location",
+      "storage": "D1 (rates, rate_cards) + ASSETS artwork",
+      "writes": [],
+      "source": "worker/index.ts:647",
+      "sources": [
+        "worker/index.ts:647"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/rate-cards/{rateId}",
+      "methods": [
+        "GET",
+        "POST",
+        "PUT",
+        "PATCH",
+        "DELETE"
+      ],
+      "group": "rates-rate-cards",
+      "auth": "cloudflare-access (admin)",
+      "scope": "tenant + location",
+      "storage": "D1 (rates, rate_cards) + ASSETS artwork",
+      "writes": [
+        "POST",
+        "PUT",
+        "PATCH",
+        "DELETE"
+      ],
+      "source": "worker/index.ts:635",
+      "sources": [
+        "worker/index.ts:635"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/rate-cards/artwork/{file}",
+      "methods": [
+        "GET",
+        "HEAD",
+        "POST"
+      ],
+      "group": "rates-rate-cards",
+      "auth": "cloudflare-access (admin)",
+      "scope": "tenant + location",
+      "storage": "D1 (rates, rate_cards) + ASSETS artwork",
+      "writes": [
+        "POST"
+      ],
+      "source": "worker/index.ts:627",
+      "sources": [
+        "worker/index.ts:627",
+        "worker/index.ts:631"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/rate-cards/artwork/upload",
+      "methods": [
+        "POST"
+      ],
+      "group": "rates-rate-cards",
+      "auth": "cloudflare-access (admin)",
+      "scope": "tenant + location",
+      "storage": "D1 (rates, rate_cards) + ASSETS artwork",
+      "writes": [
+        "POST"
+      ],
+      "source": "worker/index.ts:627",
+      "sources": [
+        "worker/index.ts:627"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/rate-cards/lookups",
+      "methods": [
+        "GET"
+      ],
+      "group": "rates-rate-cards",
+      "auth": "cloudflare-access (admin)",
+      "scope": "tenant + location",
+      "storage": "D1 (rates, rate_cards) + ASSETS artwork",
+      "writes": [],
+      "source": "worker/index.ts:623",
+      "sources": [
+        "worker/index.ts:623"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/rates",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "group": "rates-rate-cards",
+      "auth": "cloudflare-access (admin)",
+      "scope": "tenant + location",
+      "storage": "D1 (rates, ref_geo_rules)",
+      "writes": [
+        "POST"
+      ],
+      "source": "worker/index.ts:661",
+      "sources": [
+        "worker/index.ts:661"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/rates/{rateId}",
+      "methods": [
+        "GET",
+        "PUT",
+        "PATCH",
+        "DELETE"
+      ],
+      "group": "rates-rate-cards",
+      "auth": "cloudflare-access (admin)",
+      "scope": "tenant + location",
+      "storage": "D1 (rates, ref_geo_rules)",
+      "writes": [
+        "PUT",
+        "PATCH",
+        "DELETE"
+      ],
+      "source": "worker/index.ts:651",
+      "sources": [
+        "worker/index.ts:651"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/rates/{rateId}/geo-targeting",
+      "methods": [
+        "GET",
+        "PUT"
+      ],
+      "group": "rates-rate-cards",
+      "auth": "cloudflare-access (admin)",
+      "scope": "tenant + location",
+      "storage": "D1 (rates, ref_geo_rules)",
+      "writes": [
+        "PUT"
+      ],
+      "source": "worker/index.ts:1025",
+      "sources": [
+        "worker/index.ts:1025"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/recovery/campaigns",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "group": "booking-recovery",
+      "auth": "cloudflare-access (admin)",
+      "scope": "tenant + location",
+      "storage": "D1 (recovery state)",
+      "writes": [
+        "POST"
+      ],
+      "source": "worker/index.ts:1085",
+      "sources": [
+        "worker/index.ts:1085"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/recovery/campaigns/{campaignId}",
+      "methods": [
+        "GET",
+        "PUT",
+        "PATCH",
+        "DELETE"
+      ],
+      "group": "booking-recovery",
+      "auth": "cloudflare-access (admin)",
+      "scope": "tenant + location",
+      "storage": "D1 (recovery state)",
+      "writes": [
+        "PUT",
+        "PATCH",
+        "DELETE"
+      ],
+      "source": "worker/index.ts:1090",
+      "sources": [
+        "worker/index.ts:1090"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/recovery/carts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "group": "booking-recovery",
+      "auth": "cloudflare-access (admin)",
+      "scope": "tenant + location",
+      "storage": "D1 (recovery state)",
+      "writes": [
+        "POST"
+      ],
+      "source": "worker/index.ts:1100",
+      "sources": [
+        "worker/index.ts:1100"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/recovery/carts/{cartId}",
+      "methods": [
+        "GET",
+        "PUT",
+        "PATCH",
+        "DELETE"
+      ],
+      "group": "booking-recovery",
+      "auth": "cloudflare-access (admin)",
+      "scope": "tenant + location",
+      "storage": "D1 (recovery state)",
+      "writes": [
+        "PUT",
+        "PATCH",
+        "DELETE"
+      ],
+      "source": "worker/index.ts:1140",
+      "sources": [
+        "worker/index.ts:1140"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/recovery/carts/{cartId}/reservation-link",
+      "methods": [
+        "POST",
+        "PUT"
+      ],
+      "group": "booking-recovery",
+      "auth": "cloudflare-access (admin)",
+      "scope": "tenant + location",
+      "storage": "D1 (recovery state)",
+      "writes": [
+        "POST",
+        "PUT"
+      ],
+      "source": "worker/index.ts:1124",
+      "sources": [
+        "worker/index.ts:1124"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/recovery/carts/{cartId}/revalidate",
+      "methods": [
+        "POST"
+      ],
+      "group": "booking-recovery",
+      "auth": "cloudflare-access (admin)",
+      "scope": "tenant + location",
+      "storage": "D1 (recovery state)",
+      "writes": [
+        "POST"
+      ],
+      "source": "worker/index.ts:1132",
+      "sources": [
+        "worker/index.ts:1132"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/recovery/carts/{cartId}/tokens",
+      "methods": [
+        "POST"
+      ],
+      "group": "booking-recovery",
+      "auth": "cloudflare-access (admin)",
+      "scope": "tenant + location",
+      "storage": "D1 (recovery state)",
+      "writes": [
+        "POST"
+      ],
+      "source": "worker/index.ts:1116",
+      "sources": [
+        "worker/index.ts:1116"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/recovery/carts/{cartId}/tokens/{tokenId}",
+      "methods": [
+        "DELETE"
+      ],
+      "group": "booking-recovery",
+      "auth": "cloudflare-access (admin)",
+      "scope": "tenant + location",
+      "storage": "D1 (recovery state)",
+      "writes": [
+        "DELETE"
+      ],
+      "source": "worker/index.ts:1105",
+      "sources": [
+        "worker/index.ts:1105"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/recovery/consent",
+      "methods": [
+        "POST"
+      ],
+      "group": "booking-recovery",
+      "auth": "cloudflare-access (admin)",
+      "scope": "tenant + location",
+      "storage": "D1 (recovery state)",
+      "writes": [
+        "POST"
+      ],
+      "source": "worker/index.ts:1154",
+      "sources": [
+        "worker/index.ts:1154"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/recovery/contacts",
+      "methods": [
+        "POST"
+      ],
+      "group": "booking-recovery",
+      "auth": "cloudflare-access (admin)",
+      "scope": "tenant + location",
+      "storage": "D1 (recovery state)",
+      "writes": [
+        "POST"
+      ],
+      "source": "worker/index.ts:1150",
+      "sources": [
+        "worker/index.ts:1150"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/recovery/deliveries",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "group": "booking-recovery",
+      "auth": "cloudflare-access (admin)",
+      "scope": "tenant + location",
+      "storage": "D1 (recovery state)",
+      "writes": [
+        "POST"
+      ],
+      "source": "worker/index.ts:1158",
+      "sources": [
+        "worker/index.ts:1158"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/recovery/deliveries/{deliveryId}/dispatch",
+      "methods": [
+        "POST"
+      ],
+      "group": "booking-recovery",
+      "auth": "cloudflare-access (admin)",
+      "scope": "tenant + location",
+      "storage": "D1 (recovery state)",
+      "writes": [
+        "POST"
+      ],
+      "source": "worker/index.ts:1163",
+      "sources": [
+        "worker/index.ts:1163"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/recovery/redeem",
+      "methods": [
+        "POST"
+      ],
+      "group": "booking-recovery",
+      "auth": "cloudflare-access (admin)",
+      "scope": "tenant + location",
+      "storage": "D1 (recovery state)",
+      "writes": [
+        "POST"
+      ],
+      "source": "worker/index.ts:1171",
+      "sources": [
+        "worker/index.ts:1171"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/references",
+      "methods": [
+        "GET"
+      ],
+      "group": "property-scope",
+      "auth": "cloudflare-access (admin)",
+      "scope": "tenant + authorized properties",
+      "storage": "D1 reference lookups",
+      "writes": [],
+      "source": "worker/index.ts:252",
+      "sources": [
+        "worker/index.ts:252"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/room-lookups",
+      "methods": [
+        "GET"
+      ],
+      "group": "rooms",
+      "auth": "cloudflare-access (admin)",
+      "scope": "tenant + location",
+      "storage": "D1 (room_types, lookups)",
+      "writes": [],
+      "source": "worker/index.ts:769",
+      "sources": [
+        "worker/index.ts:769"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/rooms",
+      "methods": [
+        "GET"
+      ],
+      "group": "rooms",
+      "auth": "cloudflare-access (admin)",
+      "scope": "tenant + location",
+      "storage": "D1 (room_types, galleries, hotspots)",
+      "writes": [],
+      "source": "worker/index.ts:876",
+      "sources": [
+        "worker/index.ts:876"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/rooms/{roomId}",
+      "methods": [
+        "GET",
+        "PATCH"
+      ],
+      "group": "rooms",
+      "auth": "cloudflare-access (admin)",
+      "scope": "tenant + location",
+      "storage": "D1 (room_types, galleries, hotspots)",
+      "writes": [
+        "PATCH"
+      ],
+      "source": "worker/index.ts:952",
+      "sources": [
+        "worker/index.ts:952"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/rooms/{roomId}/amenities",
+      "methods": [
+        "GET",
+        "PUT"
+      ],
+      "group": "rooms",
+      "auth": "cloudflare-access (admin)",
+      "scope": "tenant + location",
+      "storage": "D1 (room_types, galleries, hotspots)",
+      "writes": [
+        "PUT"
+      ],
+      "source": "worker/index.ts:773",
+      "sources": [
+        "worker/index.ts:773"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/rooms/{roomId}/components",
+      "methods": [
+        "POST"
+      ],
+      "group": "rooms",
+      "auth": "cloudflare-access (admin)",
+      "scope": "tenant + location",
+      "storage": "D1 (room_types, galleries, hotspots)",
+      "writes": [
+        "POST"
+      ],
+      "source": "worker/index.ts:867",
+      "sources": [
+        "worker/index.ts:867"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/rooms/{roomId}/components/{parentId}/{compId}",
+      "methods": [
+        "DELETE"
+      ],
+      "group": "rooms",
+      "auth": "cloudflare-access (admin)",
+      "scope": "tenant + location",
+      "storage": "D1 (room_types, galleries, hotspots)",
+      "writes": [
+        "DELETE"
+      ],
+      "source": "worker/index.ts:853",
+      "sources": [
+        "worker/index.ts:853"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/rooms/{roomId}/hotspots",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "group": "rooms",
+      "auth": "cloudflare-access (admin)",
+      "scope": "tenant + location",
+      "storage": "D1 (room_types, galleries, hotspots)",
+      "writes": [
+        "POST"
+      ],
+      "source": "worker/index.ts:928",
+      "sources": [
+        "worker/index.ts:928"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/rooms/{roomId}/hotspots/{mappingId}",
+      "methods": [
+        "PATCH",
+        "DELETE"
+      ],
+      "group": "rooms",
+      "auth": "cloudflare-access (admin)",
+      "scope": "tenant + location",
+      "storage": "D1 (room_types, galleries, hotspots)",
+      "writes": [
+        "PATCH",
+        "DELETE"
+      ],
+      "source": "worker/index.ts:911",
+      "sources": [
+        "worker/index.ts:911"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/rooms/{roomId}/hotspots/apply",
+      "methods": [
+        "POST"
+      ],
+      "group": "rooms",
+      "auth": "cloudflare-access (admin)",
+      "scope": "tenant + location",
+      "storage": "D1 (room_types, galleries, hotspots)",
+      "writes": [
+        "POST"
+      ],
+      "source": "worker/index.ts:897",
+      "sources": [
+        "worker/index.ts:897"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/rooms/{roomId}/hotspots/plan",
+      "methods": [
+        "POST"
+      ],
+      "group": "rooms",
+      "auth": "cloudflare-access (admin)",
+      "scope": "tenant + location",
+      "storage": "D1 (room_types, galleries, hotspots)",
+      "writes": [
+        "POST"
+      ],
+      "source": "worker/index.ts:897",
+      "sources": [
+        "worker/index.ts:897"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/rooms/{roomId}/hotspots/publish",
+      "methods": [
+        "POST"
+      ],
+      "group": "rooms",
+      "auth": "cloudflare-access (admin)",
+      "scope": "tenant + location",
+      "storage": "D1 (room_types, galleries, hotspots)",
+      "writes": [
+        "POST"
+      ],
+      "source": "worker/index.ts:897",
+      "sources": [
+        "worker/index.ts:897"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/rooms/{roomId}/hotspots/rollback",
+      "methods": [
+        "POST"
+      ],
+      "group": "rooms",
+      "auth": "cloudflare-access (admin)",
+      "scope": "tenant + location",
+      "storage": "D1 (room_types, galleries, hotspots)",
+      "writes": [
+        "POST"
+      ],
+      "source": "worker/index.ts:897",
+      "sources": [
+        "worker/index.ts:897"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/rooms/{roomId}/matching",
+      "methods": [
+        "PUT"
+      ],
+      "group": "rooms",
+      "auth": "cloudflare-access (admin)",
+      "scope": "tenant + location",
+      "storage": "D1 (room_types, galleries, hotspots)",
+      "writes": [
+        "PUT"
+      ],
+      "source": "worker/index.ts:801",
+      "sources": [
+        "worker/index.ts:801"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/rooms/{roomId}/mews-category",
+      "methods": [
+        "POST"
+      ],
+      "group": "rooms",
+      "auth": "cloudflare-access (admin)",
+      "scope": "tenant + location",
+      "storage": "D1 (room_types, galleries, hotspots)",
+      "writes": [
+        "POST"
+      ],
+      "source": "worker/index.ts:942",
+      "sources": [
+        "worker/index.ts:942"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/rooms/{roomId}/photos",
+      "methods": [
+        "GET",
+        "PUT"
+      ],
+      "group": "rooms",
+      "auth": "cloudflare-access (admin)",
+      "scope": "tenant + location",
+      "storage": "D1 (room_types, galleries, hotspots)",
+      "writes": [
+        "PUT"
+      ],
+      "source": "worker/index.ts:883",
+      "sources": [
+        "worker/index.ts:883"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/rooms/{roomId}/physical-rooms",
+      "methods": [
+        "POST"
+      ],
+      "group": "rooms",
+      "auth": "cloudflare-access (admin)",
+      "scope": "tenant + location",
+      "storage": "D1 (room_types, galleries, hotspots)",
+      "writes": [
+        "POST"
+      ],
+      "source": "worker/index.ts:844",
+      "sources": [
+        "worker/index.ts:844"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/rooms/{roomId}/physical-rooms/{unitId}",
+      "methods": [
+        "DELETE"
+      ],
+      "group": "rooms",
+      "auth": "cloudflare-access (admin)",
+      "scope": "tenant + location",
+      "storage": "D1 (room_types, galleries, hotspots)",
+      "writes": [
+        "DELETE"
+      ],
+      "source": "worker/index.ts:832",
+      "sources": [
+        "worker/index.ts:832"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/rooms/{roomId}/policies",
+      "methods": [
+        "PUT"
+      ],
+      "group": "rooms",
+      "auth": "cloudflare-access (admin)",
+      "scope": "tenant + location",
+      "storage": "D1 (room_types, galleries, hotspots)",
+      "writes": [
+        "PUT"
+      ],
+      "source": "worker/index.ts:783",
+      "sources": [
+        "worker/index.ts:783"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/rooms/{roomId}/publish",
+      "methods": [
+        "POST"
+      ],
+      "group": "rooms",
+      "auth": "cloudflare-access (admin)",
+      "scope": "tenant + location",
+      "storage": "D1 (room_types, galleries, hotspots)",
+      "writes": [
+        "POST"
+      ],
+      "source": "worker/index.ts:792",
+      "sources": [
+        "worker/index.ts:792"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/rooms/{roomId}/reviews",
+      "methods": [
+        "POST"
+      ],
+      "group": "rooms",
+      "auth": "cloudflare-access (admin)",
+      "scope": "tenant + location",
+      "storage": "D1 (room_types, galleries, hotspots)",
+      "writes": [
+        "POST"
+      ],
+      "source": "worker/index.ts:823",
+      "sources": [
+        "worker/index.ts:823"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/rooms/{roomId}/reviews/{reviewId}",
+      "methods": [
+        "PATCH",
+        "DELETE"
+      ],
+      "group": "rooms",
+      "auth": "cloudflare-access (admin)",
+      "scope": "tenant + location",
+      "storage": "D1 (room_types, galleries, hotspots)",
+      "writes": [
+        "PATCH",
+        "DELETE"
+      ],
+      "source": "worker/index.ts:810",
+      "sources": [
+        "worker/index.ts:810"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/site-settings",
+      "methods": [
+        "GET"
+      ],
+      "group": "property-settings",
+      "auth": "cloudflare-access (admin)",
+      "scope": "tenant + location",
+      "storage": "D1 + CMS site settings adapter",
+      "writes": [],
+      "source": "worker/index.ts:427",
+      "sources": [
+        "worker/index.ts:427"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/system-permissions",
+      "methods": [
+        "GET"
+      ],
+      "group": "system-administration",
+      "auth": "cloudflare-access + system_admin role",
+      "scope": "platform (no tenant scope)",
+      "storage": "D1 (directory, audit_logs)",
+      "writes": [],
+      "source": "worker/system-admin.ts:22",
+      "sources": [
+        "worker/system-admin.ts:22"
+      ],
+      "methodGuard": "nested-router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/system-roles",
+      "methods": [
+        "GET"
+      ],
+      "group": "system-administration",
+      "auth": "cloudflare-access + system_admin role",
+      "scope": "platform (no tenant scope)",
+      "storage": "D1 (directory, audit_logs)",
+      "writes": [],
+      "source": "worker/system-admin.ts:22",
+      "sources": [
+        "worker/system-admin.ts:22"
+      ],
+      "methodGuard": "nested-router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/system-tenants",
+      "methods": [
+        "GET"
+      ],
+      "group": "system-administration",
+      "auth": "cloudflare-access + system_admin role",
+      "scope": "platform (no tenant scope)",
+      "storage": "D1 (directory, audit_logs)",
+      "writes": [],
+      "source": "worker/system-admin.ts:22",
+      "sources": [
+        "worker/system-admin.ts:22"
+      ],
+      "methodGuard": "nested-router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/system-users",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "group": "system-administration",
+      "auth": "cloudflare-access + system_admin role",
+      "scope": "platform (no tenant scope)",
+      "storage": "D1 (directory, audit_logs)",
+      "writes": [
+        "POST"
+      ],
+      "source": "worker/system-admin.ts:21",
+      "sources": [
+        "worker/system-admin.ts:21"
+      ],
+      "methodGuard": "nested-router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/system-users/{id}",
+      "methods": [
+        "PATCH"
+      ],
+      "group": "system-administration",
+      "auth": "cloudflare-access + system_admin role",
+      "scope": "platform (no tenant scope)",
+      "storage": "D1 (directory, audit_logs)",
+      "writes": [
+        "PATCH"
+      ],
+      "source": "worker/system-admin.ts:30",
+      "sources": [
+        "worker/system-admin.ts:30"
+      ],
+      "methodGuard": "nested-router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/system-users/{id}/access",
+      "methods": [
+        "PUT"
+      ],
+      "group": "system-administration",
+      "auth": "cloudflare-access + system_admin role",
+      "scope": "platform (no tenant scope)",
+      "storage": "D1 (directory, audit_logs)",
+      "writes": [
+        "PUT"
+      ],
+      "source": "worker/system-admin.ts:30",
+      "sources": [
+        "worker/system-admin.ts:30"
+      ],
+      "methodGuard": "nested-router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/system-users/audit",
+      "methods": [
+        "GET"
+      ],
+      "group": "system-administration",
+      "auth": "cloudflare-access + system_admin role",
+      "scope": "platform (no tenant scope)",
+      "storage": "D1 (directory, audit_logs)",
+      "writes": [],
+      "source": "worker/system-admin.ts:22",
+      "sources": [
+        "worker/system-admin.ts:22"
+      ],
+      "methodGuard": "nested-router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/themes",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "group": "themes-typography",
+      "auth": "cloudflare-access (admin)",
+      "scope": "tenant",
+      "storage": "D1 (themes, colors, fonts) + R2 BUCKET/MEDIA_BUCKET font files + ASSETS",
+      "writes": [
+        "POST"
+      ],
+      "source": "worker/index.ts:549",
+      "sources": [
+        "worker/index.ts:549"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/themes/{themeId}",
+      "methods": [
+        "PUT",
+        "PATCH",
+        "DELETE"
+      ],
+      "group": "themes-typography",
+      "auth": "cloudflare-access (admin)",
+      "scope": "tenant",
+      "storage": "D1 (themes, colors, fonts) + R2 BUCKET/MEDIA_BUCKET font files + ASSETS",
+      "writes": [
+        "PUT",
+        "PATCH",
+        "DELETE"
+      ],
+      "source": "worker/index.ts:542",
+      "sources": [
+        "worker/index.ts:542"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/themes/colors",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "group": "themes-typography",
+      "auth": "cloudflare-access (admin)",
+      "scope": "tenant",
+      "storage": "D1 (themes, colors, fonts) + R2 BUCKET/MEDIA_BUCKET font files + ASSETS",
+      "writes": [
+        "POST"
+      ],
+      "source": "worker/index.ts:537",
+      "sources": [
+        "worker/index.ts:537"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/themes/colors/{code}",
+      "methods": [
+        "PUT",
+        "PATCH"
+      ],
+      "group": "themes-typography",
+      "auth": "cloudflare-access (admin)",
+      "scope": "tenant",
+      "storage": "D1 (themes, colors, fonts) + R2 BUCKET/MEDIA_BUCKET font files + ASSETS",
+      "writes": [
+        "PUT",
+        "PATCH"
+      ],
+      "source": "worker/index.ts:531",
+      "sources": [
+        "worker/index.ts:531"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/themes/font-pairs",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "group": "themes-typography",
+      "auth": "cloudflare-access (admin)",
+      "scope": "tenant",
+      "storage": "D1 (themes, colors, fonts) + R2 BUCKET/MEDIA_BUCKET font files + ASSETS",
+      "writes": [
+        "POST"
+      ],
+      "source": "worker/index.ts:526",
+      "sources": [
+        "worker/index.ts:526"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/themes/fonts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "group": "themes-typography",
+      "auth": "cloudflare-access (admin)",
+      "scope": "tenant",
+      "storage": "D1 (themes, colors, fonts) + R2 BUCKET/MEDIA_BUCKET font files + ASSETS",
+      "writes": [
+        "POST"
+      ],
+      "source": "worker/index.ts:521",
+      "sources": [
+        "worker/index.ts:521"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/themes/fonts/file",
+      "methods": [
+        "GET"
+      ],
+      "group": "themes-typography",
+      "auth": "cloudflare-access (admin)",
+      "scope": "tenant",
+      "storage": "D1 (themes, colors, fonts) + R2 BUCKET/MEDIA_BUCKET font files + ASSETS",
+      "writes": [],
+      "source": "worker/index.ts:513",
+      "sources": [
+        "worker/index.ts:513"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/themes/fonts/upload",
+      "methods": [
+        "POST"
+      ],
+      "group": "themes-typography",
+      "auth": "cloudflare-access (admin)",
+      "scope": "tenant",
+      "storage": "D1 (themes, colors, fonts) + R2 BUCKET/MEDIA_BUCKET font files + ASSETS",
+      "writes": [
+        "POST"
+      ],
+      "source": "worker/index.ts:517",
+      "sources": [
+        "worker/index.ts:517"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/themes/lookups",
+      "methods": [
+        "GET"
+      ],
+      "group": "themes-typography",
+      "auth": "cloudflare-access (admin)",
+      "scope": "tenant",
+      "storage": "D1 (themes, colors, fonts) + R2 BUCKET/MEDIA_BUCKET font files + ASSETS",
+      "writes": [],
+      "source": "worker/index.ts:509",
+      "sources": [
+        "worker/index.ts:509"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/users",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "group": "users-access",
+      "auth": "cloudflare-access (admin)",
+      "scope": "tenant + location grants",
+      "storage": "D1 (directory, grants)",
+      "writes": [
+        "POST"
+      ],
+      "source": "worker/index.ts:276",
+      "sources": [
+        "worker/index.ts:276"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/users/{userId}",
+      "methods": [
+        "PATCH"
+      ],
+      "group": "users-access",
+      "auth": "cloudflare-access (admin)",
+      "scope": "tenant + location grants",
+      "storage": "D1 (directory, grants)",
+      "writes": [
+        "PATCH"
+      ],
+      "source": "worker/index.ts:268",
+      "sources": [
+        "worker/index.ts:268"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/users/{userId}/locations",
+      "methods": [
+        "PUT"
+      ],
+      "group": "users-access",
+      "auth": "cloudflare-access (admin)",
+      "scope": "tenant + location grants",
+      "storage": "D1 (directory, grants)",
+      "writes": [
+        "PUT"
+      ],
+      "source": "worker/index.ts:260",
+      "sources": [
+        "worker/index.ts:260"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/admin/users/audit",
+      "methods": [
+        "GET"
+      ],
+      "group": "users-access",
+      "auth": "cloudflare-access (admin)",
+      "scope": "tenant + location grants",
+      "storage": "D1 (directory, grants)",
+      "writes": [],
+      "source": "worker/index.ts:256",
+      "sources": [
+        "worker/index.ts:256"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/analytics/summary",
+      "methods": [
+        "GET"
+      ],
+      "group": "analytics",
+      "auth": "cloudflare-access (admin)",
+      "scope": "tenant",
+      "storage": "D1 reporting read model",
+      "writes": [],
+      "source": "worker/index.ts:1175",
+      "sources": [
+        "worker/index.ts:1175"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": true,
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/content/add-ons",
+      "methods": [
+        "GET"
+      ],
+      "group": "guest-content",
+      "auth": "public (guest)",
+      "scope": "tenant + location",
+      "storage": "D1 read model / Webflow CMS adapter + KV WEBFLOW_CONTENT_CACHE",
+      "writes": [],
+      "source": "worker/index.ts:344",
+      "sources": [
+        "worker/index.ts:344"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": true,
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/content/app-copy",
+      "methods": [
+        "GET"
+      ],
+      "group": "guest-content",
+      "auth": "public (guest)",
+      "scope": "tenant + location",
+      "storage": "D1 read model / Webflow CMS adapter + KV WEBFLOW_CONTENT_CACHE",
+      "writes": [],
+      "source": "worker/index.ts:324",
+      "sources": [
+        "worker/index.ts:324"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": true,
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/content/buildings",
+      "methods": [
+        "GET"
+      ],
+      "group": "guest-content",
+      "auth": "public (guest)",
+      "scope": "tenant + location",
+      "storage": "D1 read model / Webflow CMS adapter + KV WEBFLOW_CONTENT_CACHE",
+      "writes": [],
+      "source": "worker/index.ts:356",
+      "sources": [
+        "worker/index.ts:356"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": true,
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/content/editor/items",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "group": "content-editor",
+      "auth": "cloudflare-access (editor/admin)",
+      "scope": "tenant + location",
+      "storage": "D1 (content_items, content_revisions, editorial_entity_links)",
+      "writes": [
+        "POST"
+      ],
+      "source": "worker/index.ts:468",
+      "sources": [
+        "worker/index.ts:468"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": true,
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/content/editor/items/{itemId}",
+      "methods": [
+        "GET",
+        "PATCH"
+      ],
+      "group": "content-editor",
+      "auth": "cloudflare-access (editor/admin)",
+      "scope": "tenant + location",
+      "storage": "D1 (content_items, content_revisions, editorial_entity_links)",
+      "writes": [
+        "PATCH"
+      ],
+      "source": "worker/index.ts:461",
+      "sources": [
+        "worker/index.ts:461"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": true,
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/content/editor/items/{itemId}/archive",
+      "methods": [
+        "PATCH"
+      ],
+      "group": "content-editor",
+      "auth": "cloudflare-access (editor/admin)",
+      "scope": "tenant + location",
+      "storage": "D1 (content_items, content_revisions, editorial_entity_links)",
+      "writes": [
+        "PATCH"
+      ],
+      "source": "worker/index.ts:450",
+      "sources": [
+        "worker/index.ts:450"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": true,
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/content/editor/items/{itemId}/discard",
+      "methods": [
+        "DELETE"
+      ],
+      "group": "content-editor",
+      "auth": "cloudflare-access (editor/admin)",
+      "scope": "tenant + location",
+      "storage": "D1 (content_items, content_revisions, editorial_entity_links)",
+      "writes": [
+        "DELETE"
+      ],
+      "source": "worker/index.ts:444",
+      "sources": [
+        "worker/index.ts:444"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": true,
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/content/editor/items/{itemId}/metadata",
+      "methods": [
+        "PATCH"
+      ],
+      "group": "content-editor",
+      "auth": "cloudflare-access (editor/admin)",
+      "scope": "tenant + location",
+      "storage": "D1 (content_items, content_revisions, editorial_entity_links)",
+      "writes": [
+        "PATCH"
+      ],
+      "source": "worker/index.ts:456",
+      "sources": [
+        "worker/index.ts:456"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": true,
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/content/editor/items/{itemId}/publish",
+      "methods": [
+        "POST"
+      ],
+      "group": "content-editor",
+      "auth": "cloudflare-access (editor/admin)",
+      "scope": "tenant + location",
+      "storage": "D1 (content_items, content_revisions, editorial_entity_links)",
+      "writes": [
+        "POST"
+      ],
+      "source": "worker/index.ts:436",
+      "sources": [
+        "worker/index.ts:436"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": true,
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/content/editor/items/{itemId}/rollback",
+      "methods": [
+        "POST"
+      ],
+      "group": "content-editor",
+      "auth": "cloudflare-access (editor/admin)",
+      "scope": "tenant + location",
+      "storage": "D1 (content_items, content_revisions, editorial_entity_links)",
+      "writes": [
+        "POST"
+      ],
+      "source": "worker/index.ts:436",
+      "sources": [
+        "worker/index.ts:436"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": true,
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/content/events",
+      "methods": [
+        "GET"
+      ],
+      "group": "guest-content",
+      "auth": "public (guest)",
+      "scope": "tenant + location",
+      "storage": "D1 read model / Webflow CMS adapter + KV WEBFLOW_CONTENT_CACHE",
+      "writes": [],
+      "source": "worker/index.ts:1065",
+      "sources": [
+        "worker/index.ts:1065"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": true,
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/content/events/occurrences",
+      "methods": [
+        "GET"
+      ],
+      "group": "guest-content",
+      "auth": "public (guest)",
+      "scope": "tenant + location",
+      "storage": "D1 read model / Webflow CMS adapter + KV WEBFLOW_CONTENT_CACHE",
+      "writes": [],
+      "source": "worker/index.ts:1061",
+      "sources": [
+        "worker/index.ts:1061"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": true,
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/content/events/preview",
+      "methods": [
+        "POST"
+      ],
+      "group": "guest-content",
+      "auth": "public (guest)",
+      "scope": "tenant + location",
+      "storage": "D1 read model / Webflow CMS adapter + KV WEBFLOW_CONTENT_CACHE",
+      "writes": [
+        "POST"
+      ],
+      "source": "worker/index.ts:1057",
+      "sources": [
+        "worker/index.ts:1057"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": true,
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/content/events/venues",
+      "methods": [
+        "GET"
+      ],
+      "group": "guest-content",
+      "auth": "public (guest)",
+      "scope": "tenant + location",
+      "storage": "D1 read model / Webflow CMS adapter + KV WEBFLOW_CONTENT_CACHE",
+      "writes": [],
+      "source": "worker/index.ts:1053",
+      "sources": [
+        "worker/index.ts:1053"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": true,
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/content/instagram-posts",
+      "methods": [
+        "GET"
+      ],
+      "group": "guest-content",
+      "auth": "public (guest)",
+      "scope": "tenant + location",
+      "storage": "D1 read model / Webflow CMS adapter + KV WEBFLOW_CONTENT_CACHE",
+      "writes": [],
+      "source": "worker/index.ts:760",
+      "sources": [
+        "worker/index.ts:760"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": true,
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/content/items",
+      "methods": [
+        "GET"
+      ],
+      "group": "guest-content",
+      "auth": "public (guest)",
+      "scope": "tenant + location",
+      "storage": "D1 read model / Webflow CMS adapter + KV WEBFLOW_CONTENT_CACHE",
+      "writes": [],
+      "source": "worker/index.ts:431",
+      "sources": [
+        "worker/index.ts:431"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": true,
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/content/locations",
+      "methods": [
+        "GET"
+      ],
+      "group": "guest-content",
+      "auth": "public (guest)",
+      "scope": "tenant + location",
+      "storage": "D1 read model / Webflow CMS adapter + KV WEBFLOW_CONTENT_CACHE",
+      "writes": [],
+      "source": "worker/index.ts:352",
+      "sources": [
+        "worker/index.ts:352"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": true,
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/content/offers",
+      "methods": [
+        "GET"
+      ],
+      "group": "guest-content",
+      "auth": "public (guest)",
+      "scope": "tenant + location",
+      "storage": "D1 read model / Webflow CMS adapter + KV WEBFLOW_CONTENT_CACHE",
+      "writes": [],
+      "source": "worker/index.ts:1073",
+      "sources": [
+        "worker/index.ts:1073"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": true,
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/content/parity",
+      "methods": [
+        "GET"
+      ],
+      "group": "guest-content",
+      "auth": "public (guest)",
+      "scope": "tenant + location",
+      "storage": "D1 read model / Webflow CMS adapter + KV WEBFLOW_CONTENT_CACHE",
+      "writes": [],
+      "source": "worker/index.ts:1049",
+      "sources": [
+        "worker/index.ts:1049"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": true,
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/content/policy-language",
+      "methods": [
+        "GET"
+      ],
+      "group": "guest-content",
+      "auth": "public (guest)",
+      "scope": "tenant + location",
+      "storage": "D1 read model / Webflow CMS adapter + KV WEBFLOW_CONTENT_CACHE",
+      "writes": [],
+      "source": "worker/index.ts:319",
+      "sources": [
+        "worker/index.ts:319"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": true,
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/content/rate-cards",
+      "methods": [
+        "GET"
+      ],
+      "group": "guest-content",
+      "auth": "public (guest)",
+      "scope": "tenant + location",
+      "storage": "D1 read model / Webflow CMS adapter + KV WEBFLOW_CONTENT_CACHE",
+      "writes": [],
+      "source": "worker/index.ts:340",
+      "sources": [
+        "worker/index.ts:340"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": true,
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/content/room-type-reviews",
+      "methods": [
+        "GET"
+      ],
+      "group": "guest-content",
+      "auth": "public (guest)",
+      "scope": "tenant + location",
+      "storage": "D1 read model / Webflow CMS adapter + KV WEBFLOW_CONTENT_CACHE",
+      "writes": [],
+      "source": "worker/index.ts:348",
+      "sources": [
+        "worker/index.ts:348"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": true,
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/content/site-settings",
+      "methods": [
+        "GET"
+      ],
+      "group": "guest-content",
+      "auth": "public (guest)",
+      "scope": "tenant + location",
+      "storage": "D1 read model / Webflow CMS adapter + KV WEBFLOW_CONTENT_CACHE",
+      "writes": [],
+      "source": "worker/index.ts:360",
+      "sources": [
+        "worker/index.ts:360"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": true,
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/content/snapshots",
+      "methods": [
+        "POST"
+      ],
+      "group": "published-snapshots",
+      "auth": "cloudflare-access (admin) / signed snapshot read",
+      "scope": "tenant",
+      "storage": "D1 + published snapshots",
+      "writes": [
+        "POST"
+      ],
+      "source": "worker/index.ts:1040",
+      "sources": [
+        "worker/index.ts:1040"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": true,
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/content/snapshots/{snapshotKey}",
+      "methods": [
+        "GET"
+      ],
+      "group": "published-snapshots",
+      "auth": "cloudflare-access (admin) / signed snapshot read",
+      "scope": "tenant",
+      "storage": "D1 + published snapshots",
+      "writes": [],
+      "source": "worker/index.ts:1044",
+      "sources": [
+        "worker/index.ts:1044"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": true,
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/content/snapshots/rollback",
+      "methods": [
+        "POST"
+      ],
+      "group": "published-snapshots",
+      "auth": "cloudflare-access (admin) / signed snapshot read",
+      "scope": "tenant",
+      "storage": "D1 + published snapshots",
+      "writes": [
+        "POST"
+      ],
+      "source": "worker/index.ts:1036",
+      "sources": [
+        "worker/index.ts:1036"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": true,
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/content/upgrades",
+      "methods": [
+        "GET"
+      ],
+      "group": "guest-content",
+      "auth": "public (guest)",
+      "scope": "tenant + location",
+      "storage": "D1 read model / Webflow CMS adapter + KV WEBFLOW_CONTENT_CACHE",
+      "writes": [],
+      "source": "worker/index.ts:1077",
+      "sources": [
+        "worker/index.ts:1077"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": true,
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/d1/add-ons",
+      "methods": [
+        "GET"
+      ],
+      "group": "d1-preview",
+      "auth": "local-preview marker / cloudflare-access",
+      "scope": "tenant + location",
+      "storage": "D1 read model",
+      "writes": [],
+      "source": "worker/index.ts:1069",
+      "sources": [
+        "worker/index.ts:1069"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": true,
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/engine-options/flags",
+      "methods": [
+        "GET"
+      ],
+      "group": "engine-options",
+      "auth": "public flags / cloudflare-access admin",
+      "scope": "tenant",
+      "storage": "D1 (app_settings)",
+      "writes": [],
+      "source": "worker/index.ts:406",
+      "sources": [
+        "worker/index.ts:406"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": true,
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/icons/{iconId}.svg",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "group": "icons-svg",
+      "auth": "public (guest)",
+      "scope": "tenant + location override",
+      "storage": "D1 icon registry (SVG bytes)",
+      "writes": [],
+      "source": "worker/index.ts:364",
+      "sources": [
+        "worker/index.ts:364"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": true,
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": "Public SVG bytes. GET and HEAD only; admin proxy enforces GET/HEAD via method_not_allowed. The proxy allowlist has an explicit UUID-shaped regex for this path.",
+      "annotationReason": "worker/index.ts:364-369; admin-app/lib/api-proxy.ts:61,108"
+    },
+    {
+      "path": "/api/mews/availability",
+      "methods": [
+        "POST"
+      ],
+      "group": "mews-proxy",
+      "auth": "public (guest); studio referer blocked",
+      "scope": "Mews enterprise/hotel ids from env",
+      "storage": "Mews API proxy (server-side credentials)",
+      "writes": [
+        "POST"
+      ],
+      "source": "worker/index.ts:228",
+      "sources": [
+        "worker/index.ts:228"
+      ],
+      "methodGuard": "routes-table",
+      "adminProxy": false,
+      "availability": {
+        "production": true,
+        "localPreview": true,
+        "adminPortal": false
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/mews/calendar",
+      "methods": [
+        "POST"
+      ],
+      "group": "mews-proxy",
+      "auth": "public (guest); studio referer blocked",
+      "scope": "Mews enterprise/hotel ids from env",
+      "storage": "Mews API proxy + KV CALENDAR_CACHE snapshots",
+      "writes": [
+        "POST"
+      ],
+      "source": "worker/index.ts:228",
+      "sources": [
+        "worker/index.ts:228"
+      ],
+      "methodGuard": "routes-table",
+      "adminProxy": false,
+      "availability": {
+        "production": true,
+        "localPreview": true,
+        "adminPortal": false
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/mews/content",
+      "methods": [
+        "GET"
+      ],
+      "group": "mews-proxy",
+      "auth": "public (guest); studio referer blocked",
+      "scope": "Mews enterprise/hotel ids from env",
+      "storage": "Mews API proxy (server-side credentials)",
+      "writes": [],
+      "source": "worker/index.ts:228",
+      "sources": [
+        "worker/index.ts:228"
+      ],
+      "methodGuard": "routes-table",
+      "adminProxy": false,
+      "availability": {
+        "production": true,
+        "localPreview": true,
+        "adminPortal": false
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/mews/geo",
+      "methods": [
+        "GET"
+      ],
+      "group": "mews-proxy",
+      "auth": "public (guest); studio referer blocked",
+      "scope": "Mews enterprise/hotel ids from env",
+      "storage": "Mews API proxy (server-side credentials)",
+      "writes": [],
+      "source": "worker/index.ts:228",
+      "sources": [
+        "worker/index.ts:228"
+      ],
+      "methodGuard": "routes-table",
+      "adminProxy": false,
+      "availability": {
+        "production": true,
+        "localPreview": true,
+        "adminPortal": false
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/mews/hotel",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "group": "mews-proxy",
+      "auth": "public (guest); studio referer blocked",
+      "scope": "Mews enterprise/hotel ids from env",
+      "storage": "Mews API proxy (server-side credentials)",
+      "writes": [
+        "POST"
+      ],
+      "source": "worker/index.ts:228",
+      "sources": [
+        "worker/index.ts:228"
+      ],
+      "methodGuard": "routes-table",
+      "adminProxy": false,
+      "availability": {
+        "production": true,
+        "localPreview": true,
+        "adminPortal": false
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/mews/payment-link",
+      "methods": [
+        "POST"
+      ],
+      "group": "mews-proxy",
+      "auth": "public (guest); studio referer blocked",
+      "scope": "Mews enterprise/hotel ids from env",
+      "storage": "Mews API proxy (server-side credentials)",
+      "writes": [
+        "POST"
+      ],
+      "source": "worker/index.ts:228",
+      "sources": [
+        "worker/index.ts:228"
+      ],
+      "methodGuard": "routes-table",
+      "adminProxy": false,
+      "availability": {
+        "production": true,
+        "localPreview": true,
+        "adminPortal": false
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/mews/pricing",
+      "methods": [
+        "POST"
+      ],
+      "group": "mews-proxy",
+      "auth": "public (guest); studio referer blocked",
+      "scope": "Mews enterprise/hotel ids from env",
+      "storage": "Mews API proxy (server-side credentials)",
+      "writes": [
+        "POST"
+      ],
+      "source": "worker/index.ts:228",
+      "sources": [
+        "worker/index.ts:228"
+      ],
+      "methodGuard": "routes-table",
+      "adminProxy": false,
+      "availability": {
+        "production": true,
+        "localPreview": true,
+        "adminPortal": false
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/mews/products-debug",
+      "methods": [
+        "GET"
+      ],
+      "group": "mews-proxy",
+      "auth": "public (guest); studio referer blocked",
+      "scope": "Mews enterprise/hotel ids from env",
+      "storage": "Mews API proxy (server-side credentials)",
+      "writes": [],
+      "source": "worker/index.ts:228",
+      "sources": [
+        "worker/index.ts:228"
+      ],
+      "methodGuard": "routes-table",
+      "adminProxy": false,
+      "availability": {
+        "production": true,
+        "localPreview": true,
+        "adminPortal": false
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/mews/reservation",
+      "methods": [
+        "POST"
+      ],
+      "group": "mews-proxy",
+      "auth": "public (guest); studio referer blocked",
+      "scope": "Mews enterprise/hotel ids from env",
+      "storage": "Mews API proxy (server-side credentials)",
+      "writes": [
+        "POST"
+      ],
+      "source": "worker/index.ts:228",
+      "sources": [
+        "worker/index.ts:228"
+      ],
+      "methodGuard": "routes-table",
+      "adminProxy": false,
+      "availability": {
+        "production": true,
+        "localPreview": true,
+        "adminPortal": false
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/mews/reservation-price",
+      "methods": [
+        "POST"
+      ],
+      "group": "mews-proxy",
+      "auth": "public (guest); studio referer blocked",
+      "scope": "Mews enterprise/hotel ids from env",
+      "storage": "Mews API proxy (server-side credentials)",
+      "writes": [
+        "POST"
+      ],
+      "source": "worker/index.ts:228",
+      "sources": [
+        "worker/index.ts:228"
+      ],
+      "methodGuard": "routes-table",
+      "adminProxy": false,
+      "availability": {
+        "production": true,
+        "localPreview": true,
+        "adminPortal": false
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/mews/reservation-status",
+      "methods": [
+        "POST"
+      ],
+      "group": "mews-proxy",
+      "auth": "public (guest); studio referer blocked",
+      "scope": "Mews enterprise/hotel ids from env",
+      "storage": "Mews API proxy (server-side credentials)",
+      "writes": [
+        "POST"
+      ],
+      "source": "worker/index.ts:228",
+      "sources": [
+        "worker/index.ts:228"
+      ],
+      "methodGuard": "routes-table",
+      "adminProxy": false,
+      "availability": {
+        "production": true,
+        "localPreview": true,
+        "adminPortal": false
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/mews/track",
+      "methods": [
+        "POST"
+      ],
+      "group": "mews-proxy",
+      "auth": "public (guest); studio referer blocked",
+      "scope": "Mews enterprise/hotel ids from env",
+      "storage": "Mews API proxy (server-side credentials)",
+      "writes": [
+        "POST"
+      ],
+      "source": "worker/index.ts:228",
+      "sources": [
+        "worker/index.ts:228"
+      ],
+      "methodGuard": "routes-table",
+      "adminProxy": false,
+      "availability": {
+        "production": true,
+        "localPreview": true,
+        "adminPortal": false
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/mews/voucher",
+      "methods": [
+        "POST"
+      ],
+      "group": "mews-proxy",
+      "auth": "public (guest); studio referer blocked",
+      "scope": "Mews enterprise/hotel ids from env",
+      "storage": "Mews API proxy (server-side credentials)",
+      "writes": [
+        "POST"
+      ],
+      "source": "worker/index.ts:228",
+      "sources": [
+        "worker/index.ts:228"
+      ],
+      "methodGuard": "routes-table",
+      "adminProxy": false,
+      "availability": {
+        "production": true,
+        "localPreview": true,
+        "adminPortal": false
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/recovery",
+      "methods": [
+        "GET"
+      ],
+      "group": "booking-recovery",
+      "auth": "public (token-scoped read)",
+      "scope": "tenant",
+      "storage": "D1 read model",
+      "writes": [],
+      "source": "worker/index.ts:1081",
+      "sources": [
+        "worker/index.ts:1081"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": true,
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/studio/config",
+      "methods": [
+        "GET"
+      ],
+      "group": "studio",
+      "auth": "public (studio config only)",
+      "scope": "none",
+      "storage": "static config",
+      "writes": [],
+      "source": "worker/index.ts:315",
+      "sources": [
+        "worker/index.ts:315"
+      ],
+      "methodGuard": "router",
+      "adminProxy": false,
+      "availability": {
+        "production": true,
+        "localPreview": true,
+        "adminPortal": false
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/theme.css",
+      "methods": [
+        "GET"
+      ],
+      "group": "custom-themes",
+      "auth": "public (hostname-resolved)",
+      "scope": "trusted request hostname",
+      "storage": "generated CSS asset",
+      "writes": [],
+      "source": "worker/index.ts:555",
+      "sources": [
+        "worker/index.ts:555"
+      ],
+      "methodGuard": "router",
+      "adminProxy": false,
+      "availability": {
+        "production": true,
+        "localPreview": true,
+        "adminPortal": false
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/themes",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "group": "custom-themes",
+      "auth": "cloudflare-access (admin/sys-admin)",
+      "scope": "tenant / platform",
+      "storage": "D1 (custom themes, revisions) + generated CSS asset",
+      "writes": [
+        "POST"
+      ],
+      "source": "worker/index.ts:614",
+      "sources": [
+        "worker/index.ts:614"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/themes/{id}",
+      "methods": [
+        "GET",
+        "PATCH"
+      ],
+      "group": "custom-themes",
+      "auth": "cloudflare-access (admin/sys-admin)",
+      "scope": "tenant / platform",
+      "storage": "D1 (custom themes, revisions) + generated CSS asset",
+      "writes": [
+        "PATCH"
+      ],
+      "source": "worker/index.ts:603",
+      "sources": [
+        "worker/index.ts:603"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/themes/{id}/draft",
+      "methods": [
+        "PUT",
+        "DELETE"
+      ],
+      "group": "custom-themes",
+      "auth": "cloudflare-access (admin/sys-admin)",
+      "scope": "tenant / platform",
+      "storage": "D1 (custom themes, revisions) + generated CSS asset",
+      "writes": [
+        "PUT",
+        "DELETE"
+      ],
+      "source": "worker/index.ts:562",
+      "sources": [
+        "worker/index.ts:562"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/themes/{id}/publish",
+      "methods": [
+        "POST"
+      ],
+      "group": "custom-themes",
+      "auth": "cloudflare-access (admin/sys-admin)",
+      "scope": "tenant / platform",
+      "storage": "D1 (custom themes, revisions) + generated CSS asset",
+      "writes": [
+        "POST"
+      ],
+      "source": "worker/index.ts:571",
+      "sources": [
+        "worker/index.ts:571"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/themes/{id}/revalidate",
+      "methods": [
+        "POST"
+      ],
+      "group": "custom-themes",
+      "auth": "cloudflare-access (admin/sys-admin)",
+      "scope": "tenant / platform",
+      "storage": "D1 (custom themes, revisions) + generated CSS asset",
+      "writes": [
+        "POST"
+      ],
+      "source": "worker/index.ts:579",
+      "sources": [
+        "worker/index.ts:579"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/themes/{id}/revisions",
+      "methods": [
+        "GET"
+      ],
+      "group": "custom-themes",
+      "auth": "cloudflare-access (admin/sys-admin)",
+      "scope": "tenant / platform",
+      "storage": "D1 (custom themes, revisions) + generated CSS asset",
+      "writes": [],
+      "source": "worker/index.ts:587",
+      "sources": [
+        "worker/index.ts:587"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/themes/{id}/rollback",
+      "methods": [
+        "POST"
+      ],
+      "group": "custom-themes",
+      "auth": "cloudflare-access (admin/sys-admin)",
+      "scope": "tenant / platform",
+      "storage": "D1 (custom themes, revisions) + generated CSS asset",
+      "writes": [
+        "POST"
+      ],
+      "source": "worker/index.ts:595",
+      "sources": [
+        "worker/index.ts:595"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": "conditional",
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/assets/rate-cards/{rateCardId}",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "group": "static-assets",
+      "auth": "public (guest)",
+      "scope": "none",
+      "storage": "ASSETS binding / rate-card artwork",
+      "writes": [],
+      "source": "worker/index.ts:631",
+      "sources": [
+        "worker/index.ts:631"
+      ],
+      "methodGuard": "router",
+      "adminProxy": false,
+      "availability": {
+        "production": true,
+        "localPreview": true,
+        "adminPortal": false
+      },
+      "status": "implemented",
+      "notes": null
+    }
+  ]
+}

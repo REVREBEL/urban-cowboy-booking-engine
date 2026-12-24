@@ -65,7 +65,10 @@
     "d1:migrate:verify:staging": "node scripts/migrate-d1.mjs --verify-staging",
     "test:prototype": "vitest run --config vitest.prototype.config.ts",
     "match:audit": "node scripts/audit-match-config.ts",
-    "d1:migrate:local": "node scripts/migrate-d1.mjs --local"
+    "d1:migrate:local": "node scripts/migrate-d1.mjs --local",
+    "api:generate": "node scripts/api/generate-route-inventory.mjs && node scripts/api/generate-openapi.mjs && node scripts/api/generate-route-matrix.mjs",
+    "api:verify": "node scripts/api/verify-api-contract.mjs",
+    "api:test": "node --test tests/apiContract.test.mjs"
   },
   "dependencies": {
     "@fontsource/inter": "5.3.0",

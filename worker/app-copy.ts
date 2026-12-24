@@ -41,6 +41,11 @@ const overrideInput = z.object({
 interface DefinitionRow {
   copy_key: string;
   group_name: string;
+  group_id: string | null;
+  subgroup: string | null;
+  subgroup_description: string | null;
+  max_characters: number | null;
+  content_slot: string | null;
   portal_name: string;
   description: string | null;
   default_text: string;
@@ -144,6 +149,14 @@ function mapDefinition(
   return {
     copyKey: definition.copy_key,
     groupName: definition.group_name,
+    // Catalog metadata is part of the admin read so the admin counter and the
+    // server enforce the same database-driven limit, and slot metadata is
+    // available to consumers without another round trip.
+    groupId: definition.group_id,
+    subgroup: definition.subgroup,
+    subgroupDescription: definition.subgroup_description,
+    maxCharacters: definition.max_characters,
+    contentSlot: definition.content_slot,
     portalName: definition.portal_name,
     description: definition.description,
     valueType,
@@ -291,7 +304,8 @@ export async function saveAppCopyOverride(
     if (typeof input.text !== "string" || (input.iconId !== undefined && input.iconId !== null)) {
       return json({ error: "text_override_required" }, 400);
     }
-    const problem = validateAppCopyText(definition.group_name, input.text);
+    // Enforce the per-record catalog limit, not a hardcoded client hint.
+    const problem = validateAppCopyText(definition.group_name, input.text, definition.max_characters);
     if (problem) return json({ error: problem }, 400);
     text = input.text;
   } else {

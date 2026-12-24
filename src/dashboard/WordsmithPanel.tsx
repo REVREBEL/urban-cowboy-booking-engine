@@ -6,6 +6,7 @@ import { ErrorPanel, LoadingPanel } from "./states";
 import { useDashboardResource } from "./useDashboardResource";
 import { IconPicker } from "./IconPicker";
 import {
+  APP_COPY_TEXT_MAX_LENGTH,
   POLICY_LANGUAGE_GROUP,
   POLICY_LANGUAGE_MAX_LENGTH,
   validateAppCopyText,
@@ -44,6 +45,10 @@ function CopyFieldCard({
 }) {
   const isText = definition.valueType === "text";
   const isPolicy = definition.groupName === POLICY_LANGUAGE_GROUP;
+  // The catalog owns the per-record limit; without metadata fall back to the
+  // same group-aware legacy rules as validateAppCopyText so the counter and
+  // the server can never disagree.
+  const maxCharacters = definition.maxCharacters ?? (isPolicy ? POLICY_LANGUAGE_MAX_LENGTH : APP_COPY_TEXT_MAX_LENGTH);
   const [tenantValue, setTenantValue] = useState(
     isText ? definition.tenantOverride?.text ?? "" : definition.tenantOverride?.iconId ?? "",
   );
@@ -69,7 +74,7 @@ function CopyFieldCard({
   async function write(scope: "tenant" | "property", kind: "save" | "inherit") {
     const value = scope === "tenant" ? tenantValue : propertyValue;
     if (kind === "save" && isText) {
-      const problem = validateAppCopyText(definition.groupName, value);
+      const problem = validateAppCopyText(definition.groupName, value, definition.maxCharacters);
       if (problem) { setStatus(problem.replaceAll("_", " ")); return; }
     }
     if (kind === "save" && !isText && !value) {
@@ -106,13 +111,13 @@ function CopyFieldCard({
             className="oc-input w-full"
             aria-label={label}
             type="text"
-            maxLength={POLICY_LANGUAGE_MAX_LENGTH}
+            maxLength={maxCharacters}
             value={value}
             disabled={disabled}
             onChange={(event) => onChange(event.target.value.replace(/[\r\n]/g, " "))}
           />
-          <p className={`text-right text-xs ${value.length > POLICY_LANGUAGE_MAX_LENGTH ? "text-destructive" : "text-muted-foreground"}`}>
-            {value.length}/{POLICY_LANGUAGE_MAX_LENGTH}
+          <p className={`text-right text-xs ${value.length > maxCharacters ? "text-destructive" : "text-muted-foreground"}`}>
+            {value.length}/{maxCharacters}
           </p>
         </div>
       );
@@ -140,6 +145,12 @@ function CopyFieldCard({
         </div>
         <p className="text-xs text-muted-foreground">{definition.description}</p>
         <code className="block text-[11px] text-muted-foreground">{definition.copyKey}</code>
+        {(definition.subgroup || definition.contentSlot || definition.groupId) && (
+          <p className="text-[11px] text-muted-foreground">
+            {[definition.groupId, definition.subgroup, definition.contentSlot].filter(Boolean).join(" · ")}
+            {definition.subgroupDescription ? ` — ${definition.subgroupDescription}` : ""}
+          </p>
+        )}
       </header>
 
       <div className="rounded-md border border-border bg-muted/20 p-2 text-sm">
@@ -275,7 +286,7 @@ export function WordsmithPanel({ api }: { api: DashboardApi }) {
             <span className="text-xs text-muted-foreground">{definitions.length} field{definitions.length === 1 ? "" : "s"}</span>
             {groupName === POLICY_LANGUAGE_GROUP && (
               <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">
-                Single line · {POLICY_LANGUAGE_MAX_LENGTH} character limit
+                Single line · {definitions.find((entry) => entry.maxCharacters != null)?.maxCharacters ?? POLICY_LANGUAGE_MAX_LENGTH} character limit
               </span>
             )}
           </div>

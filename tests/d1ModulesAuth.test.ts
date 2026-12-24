@@ -701,7 +701,27 @@ test("real Worker and admin proxy enforce canonical property grants and deny uns
     }
     assert.equal(count(), before);
     assert.equal((await direct("/api/admin/icons?location=nashville", restricted)).status,403);
-    assert.equal((await direct("/api/admin/amenities?location=catskills", adminJwt)).status,403);
+    // Portfolio administrators and property-granted users may read scoped amenities.
+    for (const [id, tenant, global, location] of [
+      ["scope-cat", TENANT, 0, "catskills"],
+      ["scope-nash", TENANT, 0, "nashville"],
+      ["scope-other", OTHER_TENANT, 1, null],
+    ] as const) {
+      f.db.prepare("INSERT INTO amenities_features (id,tenant_id,name,is_global) VALUES (?1,?2,?3,?4)").run(id,tenant,id,global);
+      if (location) f.db.prepare("INSERT INTO amenity_feature_locations (tenant_id,location_id,amenity_feature_id) VALUES (?1,?2,?3)").run(tenant,location,id);
+    }
+    for (const endpoint of ["/api/admin/amenities", "/api/admin/amenities-features"]) {
+      for (const jwt of [adminJwt, restricted]) {
+        const response = await direct(`${endpoint}?location=catskills`, jwt);
+        assert.equal(response.status, 200);
+        const items = (await response.json() as any).items;
+        assert.ok(items.some((row:any) => row.id === "scope-cat"));
+        assert.ok(items.some((row:any) => row.name === "verified-feature"));
+        assert.ok(!items.some((row:any) => ["scope-nash", "scope-other"].includes(row.id)));
+      }
+      assert.equal((await direct(`${endpoint}?location=nashville`, restricted)).status, 403);
+      assert.equal((await direct(`${endpoint}?location=foreign-loc`, adminJwt)).status, 403);
+    }
     const attempt = { method: "POST", headers: {"content-type":"application/json"}, body: JSON.stringify({kind:"policy",slug:"forbidden-scope",locationId:"nashville",payload:{title:"Rejected"}}) };
     assert.equal((await direct("/api/content/editor/items", restricted, attempt)).status, 403);
     assert.equal(count(), before);
