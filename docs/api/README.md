@@ -112,7 +112,15 @@ The SVG upload episode exposed missing local handlers and fabricated mock succes
 | Squarespace intake | `POST /api/admin/media/upload` | `uploadAdminMedia()` — real storage operation. |
 | Public read | `GET` / `HEAD /api/icons/{iconId}.svg` | `serveIcon()` — SVG bytes, optionally `?location=`. |
 
+The pair is a **two-step flow**: `POST /api/admin/icons/check` (`{name, slug, category, svgContent}` → `{matches, hash, normalizedHash, viewBox}`, no persistence), then `POST /api/admin/icons` with `confirmUnique: true` (201) or `PUT /api/admin/icons/{iconId}/svg` with `expectedHash` for an optimistic-concurrency replace. `scripts/import-svg-icons.mjs:53` implements exactly this.
+
 There is **no** `POST /api/admin/icons/upload` and **no** mock/local-only success handler. Local availability of the admin SVG/media routes is `conditional`. If a handler, binding or credential is missing, the route returns an explicit error; it does not report a successful mutation.
+
+Explicitly unsupported combinations (also in the matrix):
+
+- **SVG through `/api/admin/media/upload` is impossible** — `sniffImageMime()` accepts only JPEG/PNG/WebP, so SVG gets `invalid_file_type` (400). SVG intake uses the icon-registry JSON routes above.
+- **Local media upload fails closed** without `SQUARESPACE_API_KEY` (`503 squarespace_not_configured`) or a `squarespace_room_products` mapping (`400 room_product_mapping_not_found`).
+- **Remote staging/production SVG import bypasses the Worker.** `scripts/import-svg-icons.mjs:33` uses `createIconImportApi(createD1Client(...))` from `scripts/lib/icon-import-d1.mjs` — a client-side D1 reimplementation, not these HTTP routes. Its `/check` is computed locally, `PUT /svg` is refused with 409, and create does a real D1 INSERT while skipping the Worker's audit log, slug-batch uniqueness and amenity-snapshot refresh. Remote replacement is rejected up front. This is flagged as an unsupported environment combination, never documented as an equivalent API.
 
 ## End-to-end write / read-back verification
 

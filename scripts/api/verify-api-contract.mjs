@@ -198,10 +198,19 @@ check("error handlers do not swallow failures into success", () => {
   let good = true;
   for (const file of files) {
     const text = read(file);
-    for (const match of text.matchAll(/catch\s*(?:\([^)]*\))?\s*\{([\s\S]{0,4000}?)\n\s*\}/g)) {
-      const body = match[1];
-      if (/(?:ok|success)\s*:\s*true/.test(body)) {
+    // Multi-line catch blocks ... and single-line ones such as
+    // `catch (e) { return { ok: true }; }`, which have no `\n }` terminator.
+    const patterns = [
+      /catch\s*(?:\([^)]*\))?\s*\{([\s\S]{0,4000}?)\n\s*\}/g,
+      /catch\s*(?:\([^)]*\))?\s*\{([^}\n]*)\}/g,
+    ];
+    const seen = new Set();
+    for (const pattern of patterns) {
+      for (const match of text.matchAll(pattern)) {
+        if (!/(?:ok|success)\s*:\s*true/.test(match[1])) continue;
         const line = text.slice(0, match.index).split("\n").length;
+        if (seen.has(line)) continue;
+        seen.add(line);
         good = false;
         require_(false, `catch block returns a success-shaped body at ${file}:${line}`);
       }

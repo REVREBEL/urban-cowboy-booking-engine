@@ -1867,19 +1867,23 @@ paths:
       operationId: post_api_admin_icons
       tags:
         - icons-svg
-      summary: "POST /api/admin/icons"
-      description: "Handler-accurate route registered in worker/index.ts:400. Auth: cloudflare-access (admin). Scope: tenant + location overrides. Storage: D1 (icons, amenities_features) + asset registry. GET lists icons; POST creates an icon (createIcon). The 'check' route above must be called first for duplicate preview. The response body is domain-specific and owned by the referenced handler; see x-source and x-storage before assuming a shape."
+      summary: "Create an icon after reviewing the duplicate check"
+      description: "createIcon() validates iconUploadSchema, sanitizes the SVG, checks category/location/feature scope, then performs a real D1 batch INSERT with audit-safe duplicate detection. Requires confirmUnique when the check returned matches; otherwise 409 possible_duplicate. Returns 201."
       security:
         - cloudflareAccessAssertion: []
-      parameters:
-        - "$ref": "#/components/parameters/location"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/IconCreateRequest"
       responses:
-        200:
-          description: "Successful response from the referenced handler."
+        201:
+          description: "Icon created."
           content:
             application/json:
               schema:
-                "$ref": "#/components/schemas/GenericObject"
+                "$ref": "#/components/schemas/IconCreateResult"
         400:
           "$ref": "#/components/responses/BadRequest"
         401:
@@ -1896,6 +1900,8 @@ paths:
           "$ref": "#/components/responses/BadGateway"
         503:
           "$ref": "#/components/responses/ServiceUnavailable"
+      parameters:
+        - "$ref": "#/components/parameters/location"
       x-source: worker/index.ts:400
       x-sources:
         - worker/index.ts:400
@@ -1907,12 +1913,6 @@ paths:
         production: true
         localPreview: conditional
         adminPortal: true
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              "$ref": "#/components/schemas/GenericObject"
       x-notes: "GET lists icons; POST creates an icon (createIcon). The 'check' route above must be called first for duplicate preview."
       x-annotation-reason: "worker/index.ts:400-404; worker/icon-registry.ts"
   "/api/admin/icons/{iconId}/scope":
@@ -2061,18 +2061,18 @@ paths:
       tags:
         - icons-svg
       summary: "Replace the SVG bytes for an existing icon"
-      description: "replaceIconSvg() replaces registry SVG bytes. This is not the Squarespace intake endpoint; use POST /api/admin/media/upload for that."
+      description: "replaceIconSvg() replaces registry SVG bytes with optimistic concurrency (expectedHash against svg_hash). This is the SVG replace path, not the Squarespace image intake endpoint; POST /api/admin/media/upload accepts only JPEG/PNG/WebP."
       security:
         - cloudflareAccessAssertion: []
       requestBody:
         required: true
         content:
-          "image/svg+xml":
+          application/json:
             schema:
-              type: string
+              "$ref": "#/components/schemas/IconSvgReplaceRequest"
       responses:
         200:
-          description: "SVG replaced."
+          description: "SVG replaced (or unchanged when bytes match)."
           content:
             application/json:
               schema:
@@ -2121,7 +2121,7 @@ paths:
       tags:
         - icons-svg
       summary: "Check an SVG for duplicates before upload (read-only)"
-      description: "iconDuplicatePreview() returns a duplicate/preview result and does NOT persist anything. This is the 'check' half of the SVG upload/check pair; create the icon with POST /api/admin/icons only after inspecting the preview."
+      description: "iconDuplicatePreview() returns { matches, hash, normalizedHash, viewBox } and does NOT persist anything. This is the 'check' half of the SVG upload/check pair; create the icon with POST /api/admin/icons (confirmUnique: true) only after inspecting the preview, or replace with PUT /api/admin/icons/{iconId}/svg (expectedHash)."
       security:
         - cloudflareAccessAssertion: []
       requestBody:
@@ -2129,7 +2129,7 @@ paths:
         content:
           application/json:
             schema:
-              "$ref": "#/components/schemas/GenericObject"
+              "$ref": "#/components/schemas/IconCheckRequest"
       responses:
         200:
           description: "Duplicate preview (no mutation)."
@@ -3036,7 +3036,7 @@ paths:
       tags:
         - media
       summary: "Upload an image (COW-186 Squarespace image upload)"
-      description: "uploadAdminMedia() performs the real storage operation. Registered before the media item route so 'upload' is never captured as a media id. If credentials or local handlers are missing the route must return an explicit error, never a fabricated success."
+      description: "uploadAdminMedia() performs the real Squarespace storage operation (JPEG/PNG/WebP only — SVG is rejected with invalid_file_type). Registered before the media item route so 'upload' is never captured as a media id. If credentials or local handlers are missing the route returns an explicit error (503 squarespace_not_configured, 400 room_product_mapping_not_found), never a fabricated success."
       security:
         - cloudflareAccessAssertion: []
       requestBody:
@@ -13609,13 +13609,111 @@ components:
           type: array
           items:
             "$ref": "#/components/schemas/GuestAppCopyItem"
+    IconCheckRequest:
+      type: object
+      description: "iconUploadSchema.pick({name,slug,category,svgContent}) in worker/icon-registry.ts."
+      required:
+        - name
+        - slug
+        - category
+        - svgContent
+      properties:
+        name:
+          type: string
+        slug:
+          type: string
+        category:
+          type: string
+          description: "Code from sys_content_categories."
+        svgContent:
+          type: string
+          description: "Sanitized SVG source, validated by validateSvg()."
     IconDuplicateCheck:
       type: object
-      description: "Read-only duplicate preview from iconDuplicatePreview. Never persists an icon."
+      description: "Read-only duplicate preview from iconDuplicatePreview (checkIconDuplicates). Never persists an icon."
+      required:
+        - matches
+        - hash
+        - normalizedHash
+        - viewBox
+      properties:
+        matches:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+          description: "Duplicate candidates with matchType (similar_name, exact_svg, ...)."
+        hash:
+          type: string
+        normalizedHash:
+          type: string
+        viewBox:
+          type:
+            - string
+            - "null"
       additionalProperties: true
+    IconCreateRequest:
+      type: object
+      description: "iconUploadSchema for createIcon(). A duplicate check must precede this; confirmUnique is required when the check returned any matches."
+      required:
+        - name
+        - slug
+        - category
+        - svgContent
+        - locationIds
+      properties:
+        name:
+          type: string
+        slug:
+          type: string
+        category:
+          type: string
+        svgContent:
+          type: string
+        isGlobal:
+          type: boolean
+        locationIds:
+          type: array
+          items:
+            type: string
+          description: "Must be empty for global icons, non-empty for property-scoped icons."
+        amenitiesFeaturesId:
+          type: string
+        confirmUnique:
+          type: boolean
+          description: "Set true after reviewing the duplicate preview; otherwise 409 possible_duplicate."
+    IconCreateResult:
+      type: object
+      description: "createIcon() 201 response after a real D1 batch INSERT, feature linkage and optional amenity snapshot refresh."
+      properties:
+        id:
+          type: string
+        slug:
+          type: string
+        isGlobal:
+          type: boolean
+        linkedFeatureId:
+          type:
+            - string
+            - "null"
+        snapshotRefreshed:
+          type: boolean
+    IconSvgReplaceRequest:
+      type: object
+      description: "replaceIconSvg() uses expectedHash for optimistic concurrency against the existing svg_hash."
+      required:
+        - svgContent
+        - expectedHash
+      properties:
+        svgContent:
+          type: string
+        expectedHash:
+          type: string
+        category:
+          type: string
     MediaUploadRequest:
       type: object
-      description: "Multipart or JSON upload envelope consumed by uploadAdminMedia; see worker/media-upload.ts. The Worker requires a file and a pending image id for resume."
+      description: "Multipart or JSON upload envelope consumed by uploadAdminMedia (worker/media-upload.ts). sniffImageMime() accepts JPEG/PNG/WebP only; SVG returns invalid_file_type (400) and must use the icon-registry routes instead. Local runs require SQUARESPACE_API_KEY (else 503 squarespace_not_configured) and a squarespace_room_products mapping (else 400 room_product_mapping_not_found)."
       additionalProperties: true
     MediaUploadResult:
       type: object
@@ -13716,6 +13814,7 @@ x-error-codes:
   - component_unit_not_found
   - concurrent_change
   - concurrent_modification
+  - config_failed
   - conflict
   - conflicting_location_scope
   - contact_expired
@@ -13742,6 +13841,7 @@ x-error-codes:
   - edit_conflict
   - empty_file
   - event_not_found
+  - exceeding_availability
   - failed_to_create_rate
   - failed_to_delete_rate
   - failed_to_delete_rate_card
@@ -13877,6 +13977,7 @@ x-error-codes:
   - policy_not_available_at_target_property
   - possible_duplicate
   - post_not_found
+  - pricing_failed
   - property_mismatch
   - property_scope_required
   - publish_conflict
@@ -13887,6 +13988,8 @@ x-error-codes:
   - rate_product_id_required
   - reason_required
   - reload_required
+  - reservation_price_failed
+  - reservation_price_missing
   - review_not_found
   - review_required
   - revision_not_found
@@ -13906,6 +14009,7 @@ x-error-codes:
   - squarespace_client_failed
   - squarespace_not_configured
   - stale_source_version
+  - status_failed
   - storage_binding_unavailable
   - storage_fetch_failed
   - storage_read_failed

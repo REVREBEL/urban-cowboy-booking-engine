@@ -83,7 +83,16 @@ for (const path of ["/api/admin/media/upload", "/api/admin/icons/check", "/api/a
   lines.push(`- \`${path}\` — ${route.notes} _(source: \`${route.annotationReason ?? route.source}\`)_`);
 }
 lines.push("");
-lines.push("There is **no** `POST /api/admin/icons/upload` route and **no** mock/local-only success handler. `POST /api/admin/icons/check` is a read-only preview, not an upload; `PUT /api/admin/icons/{iconId}/svg` replaces bytes for an existing icon only. Clients needing Squarespace intake must call `POST /api/admin/media/upload`. If a local handler or credential is missing, the route returns an explicit error (`not_found`, `method_not_allowed`, `503` or a domain error) — never `{ ok: true }` / `{ success: true }` for an unperformed mutation.");
+lines.push("The SVG upload/check pair is a **two-step flow**, not an upload route: `POST /api/admin/icons/check` (`{name, slug, category, svgContent}` → `{matches, hash, normalizedHash, viewBox}`, no persistence), then `POST /api/admin/icons` with `confirmUnique: true` (201) or `PUT /api/admin/icons/{iconId}/svg` with `expectedHash` for an optimistic-concurrency replace. `scripts/import-svg-icons.mjs:53` implements exactly this flow.");
+lines.push("");
+lines.push("There is **no** `POST /api/admin/icons/upload` route and **no** mock/local-only success handler. `POST /api/admin/icons/check` is a read-only preview, not an upload; `PUT /api/admin/icons/{iconId}/svg` replaces bytes for an existing icon only. If a local handler or credential is missing, the route returns an explicit error (`not_found`, `method_not_allowed`, `503` or a domain error) — never `{ ok: true }` / `{ success: true }` for an unperformed mutation.");
+lines.push("");
+lines.push("### Explicitly unsupported SVG/environment combinations");
+lines.push("");
+lines.push("- **SVG via `/api/admin/media/upload` is structurally impossible.** `sniffImageMime()` (`worker/media-upload.ts:91-109`) accepts only JPEG/PNG/WebP; SVG returns `invalid_file_type` (400). SVG intake belongs to the icon-registry JSON routes above, not the Squarespace image upload.");
+lines.push("- **Local `/api/admin/media/upload` fails closed.** Without `SQUARESPACE_API_KEY` it returns `503 squarespace_not_configured` (`worker/media-upload.ts:406-413`); without a `squarespace_room_products` mapping it returns `400 room_product_mapping_not_found` (`worker/media-upload.ts:156-159`). Local icon-registry routes are `conditional` on seeded local D1.");
+lines.push("- **Remote (staging/production) SVG import bypasses the Worker.** `scripts/import-svg-icons.mjs:33` swaps in `createIconImportApi(createD1Client(...))` from `scripts/lib/icon-import-d1.mjs` — a client-side D1 reimplementation, not these HTTP routes. Its `/check` is computed locally, `PUT /svg` is refused with 409 (line 34), and create performs a real D1 INSERT (line 43) while skipping the Worker's `audit_logs`, slug-batch uniqueness and `refreshAmenitySnapshots` behaviour (`worker/icon-registry.ts:298-314`). Remote replacement is rejected up front (`scripts/import-svg-icons.mjs:35`). This is a **flagged, unsupported environment combination**, not a functional equivalent of the Worker API.");
+lines.push("- **Proxy test gap.** `tests/adminProxyAccessIntegration.test.ts` has no icon/SVG/media-upload cases; `tests/adminApiProxy.test.ts:251-266` covers only the public UUID-regex path and its 405. Tracked as a follow-up, not documented as coverage that exists.");
 lines.push("");
 lines.push("## Full matrix");
 lines.push("");

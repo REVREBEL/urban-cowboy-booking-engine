@@ -33,6 +33,16 @@ test("normalizePattern turns Worker regexes into OpenAPI path templates", () => 
   ]);
 });
 
+test("reject-others method guards resolve to the allowed method set", () => {
+  const byPath = new Map(entries.map((e) => [e.path, e]));
+  // `if (request.method !== "POST") return 404; return handler` -> POST only.
+  assert.deepEqual(byPath.get("/api/admin/media/upload")?.methods, ["POST"]);
+  // `if (method !== "GET" && method !== "HEAD") return 404` -> GET/HEAD only.
+  assert.deepEqual(byPath.get("/api/icons/{iconId}.svg")?.methods, ["GET", "HEAD"]);
+  // Mixed === dispatch and a trailing reject-others guard.
+  assert.deepEqual(byPath.get("/api/admin/themes")?.methods, ["GET", "POST"]);
+});
+
 test("Mews ROUTES table is expanded into concrete callable paths", () => {
   const mews = entries.filter((e) => e.path.startsWith("/api/mews/"));
   assert.equal(mews.length, 13);

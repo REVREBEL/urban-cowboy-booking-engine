@@ -243,6 +243,11 @@ function methodsFor(block) {
   }
   // `request.method.toUpperCase()` means the ROUTES table decides (Mews proxy).
   if (/request\.method\.toUpperCase\(\)/.test(block)) return ["TABLE"];
+  // Guard semantics in worker/index.ts: `!==` guards are always reject-others
+  // (`if (method !== "POST") return 404; return handler`), so the negated
+  // methods are the ALLOWED ones, not the excluded ones. `===` guards dispatch
+  // to distinct handlers in the same block. The allowed set is therefore the
+  // union of both. Verified by tests/apiContract.test.mjs against real routes.
   const methods = new Set([...positive, ...negative]);
   return methods.size ? HTTP_METHODS.filter((m) => methods.has(m)) : ["ALL"];
 }

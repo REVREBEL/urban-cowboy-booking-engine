@@ -138,12 +138,19 @@ function curatedOperation(method, route, pathParams, detail) {
 function workerErrorCodes() {
   const codes = new Set();
   const dir = resolve(root, "worker");
-  for (const file of readdirSync(dir, { withFileTypes: true })) {
-    if (!file.isFile() || !file.name.endsWith(".ts")) continue;
-    const text = readFileSync(resolve(dir, file.name), "utf8");
-    for (const match of text.matchAll(/json\(\{\s*error:\s*"([^"]+)"/g)) codes.add(match[1]);
-    for (const match of text.matchAll(/\bfail\(\s*\d+\s*,\s*"([^"]+)"/g)) codes.add(match[1]);
-  }
+  // Walk subdirectories too (worker/mews/, worker/webflow/, ...) so the
+  // documented error inventory is complete.
+  const walk = (relative) => {
+    for (const file of readdirSync(resolve(dir, relative), { withFileTypes: true })) {
+      const next = relative ? `${relative}/${file.name}` : file.name;
+      if (file.isDirectory()) { walk(next); continue; }
+      if (!file.isFile() || !file.name.endsWith(".ts")) continue;
+      const text = readFileSync(resolve(dir, next), "utf8");
+      for (const match of text.matchAll(/json\(\{\s*error:\s*"([^"]+)"/g)) codes.add(match[1]);
+      for (const match of text.matchAll(/\bfail\(\s*\d+\s*,\s*"([^"]+)"/g)) codes.add(match[1]);
+    }
+  };
+  walk("");
   return [...codes].sort();
 }
 
