@@ -116,6 +116,19 @@ test("nested-router dispatch changes are pinned by the contract", () => {
   }
 });
 
+test("nested-router dispatch paths and methods are covered by the overlay", () => {
+  const source = read("worker/system-admin.ts");
+  const overlay = inventory.routes.filter((r) => r.methodGuard === "nested-router");
+  const documentedPaths = new Set(overlay.map((r) => r.path));
+  for (const match of source.matchAll(/"(\/api\/admin\/system-[^"{}]+)"/g)) {
+    assert.ok(documentedPaths.has(match[1].replace(/\/$/, "")), `undocumented nested path ${match[1]}`);
+  }
+  const documentedMethods = new Set(overlay.flatMap((r) => r.methods));
+  for (const match of source.matchAll(/\bmethod\s*===\s*"(GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS)"/g)) {
+    assert.ok(documentedMethods.has(match[1]), `undocumented nested method ${match[1]}`);
+  }
+});
+
 test("generators report current outputs and the verifier passes", () => {
   assert.match(run("scripts/api/generate-route-inventory.mjs", ["--check"]), /current/);
   assert.match(run("scripts/api/generate-openapi.mjs", ["--check"]), /current/);

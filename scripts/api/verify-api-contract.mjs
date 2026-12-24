@@ -239,9 +239,21 @@ check("system-admin overlay still matches the Worker's nested-router guard", () 
   const digest = createHash("sha256").update(nested).digest("hex");
   require_(digest === inventory.nestedRouter?.sha256, "worker/system-admin.ts changed: review the NESTED_ROUTERS overlay in scripts/api/lib/route-extractor.mjs, then run pnpm run api:generate");
   // The overlay's path prefixes must still be present in the nested dispatch table.
-  for (const route of inventory.routes.filter((r) => r.methodGuard === "nested-router")) {
+  const overlay = inventory.routes.filter((r) => r.methodGuard === "nested-router");
+  for (const route of overlay) {
     const prefix = route.path.split("/{")[0];
     require_(nested.includes(prefix), `system-admin.ts no longer dispatches ${route.path} (prefix ${prefix}); update NESTED_ROUTERS`);
+  }
+  // Dispatch-specific coverage: a NEW path or method inside the nested router
+  // must fail verification even if the source hash was regenerated alongside it.
+  const documentedPaths = new Set(overlay.map((r) => r.path));
+  for (const match of nested.matchAll(/"(\/api\/admin\/system-[^"{}]+)"/g)) {
+    const literal = match[1].replace(/\/$/, "");
+    require_(documentedPaths.has(literal), `system-admin.ts dispatches an undocumented path ${literal}; update NESTED_ROUTERS`);
+  }
+  const documentedMethods = new Set(overlay.flatMap((r) => r.methods));
+  for (const match of nested.matchAll(/\bmethod\s*===\s*"(GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS)"/g)) {
+    require_(documentedMethods.has(match[1]), `system-admin.ts dispatches an undocumented method ${match[1]}; update NESTED_ROUTERS`);
   }
   return guards.length === 1 && digest === inventory.nestedRouter?.sha256;
 });

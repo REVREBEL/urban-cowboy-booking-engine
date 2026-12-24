@@ -142,11 +142,16 @@ export const SCHEMAS = {
   },
   AppCopyDefinitionView: {
     type: "object",
-    description: "Effective copy definition with system defaults plus tenant and property overrides, after inheritance resolution (worker/app-copy.ts mapDefinition).",
+    description: "Effective copy definition with system defaults plus tenant and property overrides, after inheritance resolution (worker/app-copy.ts mapDefinition). Catalog metadata is surfaced here so the admin counter and the Worker enforce the same database-driven limit.",
     required: ["copyKey", "valueType", "source"],
     properties: {
       copyKey: { type: "string" },
       groupName: { type: "string" },
+      groupId: { type: ["string", "null"], description: "Canonical sys_app_copy_groups.id, e.g. policy-language / feature-section." },
+      subgroup: { type: ["string", "null"], description: "Optional subdivision inside the group." },
+      subgroupDescription: { type: ["string", "null"] },
+      maxCharacters: { type: ["integer", "null"], description: "Database-driven per-record text limit from sys_app_copy.max_characters; null for icon definitions. Enforced on writes and shown by the admin character counter." },
+      contentSlot: { type: ["string", "null"], description: "Placement in a reusable component (headline, body, icon, subheadline); null means no component binding yet." },
       portalName: { type: "string" },
       description: { type: ["string", "null"] },
       valueType: { type: "string", enum: ["text", "icon"] },
@@ -180,7 +185,7 @@ export const SCHEMAS = {
     properties: {
       scope: { type: "string", enum: ["tenant", "property"] },
       locationId: { type: ["string", "null"], minLength: 1, maxLength: 200 },
-      text: { type: ["string", "null"], maxLength: 2000, description: "APP_COPY_TEXT_MAX_LENGTH = 2000; Policy Language group additionally caps at 75 UTF-16 code units and rejects CR/LF." },
+      text: { type: ["string", "null"], maxLength: 2000, description: "Global bound APP_COPY_TEXT_MAX_LENGTH = 2000. The effective limit is the per-record sys_app_copy.max_characters from the catalog (currently 100 for Policy Language text fields), enforced by validateAppCopyText() on the Worker; Policy Language also rejects CR/LF (single line). The admin counter reads the same value from AppCopyDefinitionView.maxCharacters." },
       iconId: { type: ["string", "null"], minLength: 1, maxLength: 200 },
       inherit: { type: "boolean", default: false },
     },
@@ -328,7 +333,7 @@ export const COMMON_ERROR_RESPONSES = Object.fromEntries(
 export const OPERATION_DETAILS = {
   "GET /api/admin/app-copy": {
     summary: "List Wordsmith copy definitions with tenant/property overrides",
-    description: "listAppCopy() resolves effective copy for the requested property, including group/subgroup metadata, sparse tenant/property overrides and icon availability. Requires viewer tier and an authorized location.",
+    description: "listAppCopy() resolves effective copy for the requested property, including catalog metadata (groupId, subgroup, subgroupDescription, maxCharacters, contentSlot), sparse tenant/property overrides and icon availability. Requires viewer tier and an authorized location.",
     security: [{ cloudflareAccessAssertion: [] }],
     parameters: [{ $ref: "#/components/parameters/location" }, { $ref: "#/components/parameters/location_id" }, { $ref: "#/components/parameters/locationId" }],
     responses: { "200": { description: "Effective definitions, visible locations and the selected location.", content: { "application/json": { schema: { $ref: "#/components/schemas/AppCopyAdminList" } } } } },

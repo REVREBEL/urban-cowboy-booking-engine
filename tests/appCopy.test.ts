@@ -157,15 +157,49 @@ test("property override wins over tenant override, then system default; clearing
   } finally { db.close(); }
 });
 
-test("Policy Language enforces 75 UTF-16 code units, single line, and explicit empty text", async () => {
+test("catalog metadata is surfaced by the admin definition read", async () => {
   const db = makeDb();
   try {
-    for (const [text, expected] of [["x".repeat(75), 200], ["x".repeat(76), 400], ["line\r\nbreak", 400]] as const) {
+    const list = await bodyOf(await listAppCopy(ctx(db, undefined, `https://example.test/api/admin/app-copy?location=${CATS}`), admin));
+    const policy = list.definitions.find((entry: any) => entry.copyKey === POLICY_KEY);
+    assert.equal(policy.groupId, "policy-language");
+    assert.equal(policy.maxCharacters, 100, "database-driven per-record limit");
+    assert.equal(policy.contentSlot, "headline");
+    assert.equal(policy.subgroup, "Refundable");
+    assert.ok(policy.subgroupDescription);
+    const feature = list.definitions.find((entry: any) => entry.copyKey === "feature_section.headline_1");
+    assert.equal(feature.groupId, "feature-section");
+    assert.equal(feature.contentSlot, "headline");
+    assert.equal(feature.subgroup, "Feature 1");
+    assert.ok(feature.subgroupDescription);
+  } finally { db.close(); }
+});
+
+test("authorized write/read-back at 100 vs 101 characters uses the catalog limit", async () => {
+  const db = makeDb();
+  const adminList = async () => bodyOf(await listAppCopy(ctx(db, undefined, `https://example.test/api/admin/app-copy?location=${CATS}`), admin));
+  const guestList = async () => bodyOf(await guestAppCopy(ctx(db, undefined, `https://example.test/api/content/app-copy?location=${CATS}`)));
+  try {
+    const accepted = "x".repeat(100);
+    const write = await saveAppCopyOverride(ctx(db, { scope: "tenant", text: accepted }), POLICY_KEY, admin);
+    assert.equal(write.status, 200, "100 characters is allowed by max_characters = 100");
+    // Read back through both the admin definition view and the published guest path.
+    const adminPolicy = (await adminList()).definitions.find((entry: any) => entry.copyKey === POLICY_KEY);
+    assert.equal(adminPolicy.effectiveText, accepted);
+    assert.equal(adminPolicy.source, "tenant");
+    assert.equal((await guestList()).items.find((entry: any) => entry.copyKey === POLICY_KEY).text, accepted);
+
+    // One over the catalog limit is rejected and cannot overwrite persisted copy.
+    const rejected = await saveAppCopyOverride(ctx(db, { scope: "tenant", text: "x".repeat(101) }), POLICY_KEY, admin);
+    assert.equal(rejected.status, 400);
+    assert.equal((await bodyOf(rejected)).error, "policy_language_too_long");
+    assert.equal((await adminList()).definitions.find((entry: any) => entry.copyKey === POLICY_KEY).effectiveText, accepted);
+    assert.equal((await guestList()).items.find((entry: any) => entry.copyKey === POLICY_KEY).text, accepted);
+
+    for (const [text, expected] of [["line\r\nbreak", 400], ["", 200]] as const) {
       const response = await saveAppCopyOverride(ctx(db, { scope: "tenant", text }), POLICY_KEY, admin);
       assert.equal(response.status, expected, JSON.stringify(text));
     }
-    const empty = await saveAppCopyOverride(ctx(db, { scope: "tenant", text: "" }), POLICY_KEY, admin);
-    assert.equal(empty.status, 200);
     const row = db.prepare("SELECT custom_text FROM app_copy WHERE copy_key=?").get(POLICY_KEY) as any;
     assert.equal(row.custom_text, "");
     const overrides = await loadPolicyLanguageOverrides(d1(db), TENANT, CATS);

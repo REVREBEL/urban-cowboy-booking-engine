@@ -157,7 +157,7 @@ curl -sS -o /dev/null -w '%{http_code}\n' \
 # /api/mews/* is not in ALLOWED_PREFIXES -> explicit 404, never a fabricated success.
 ```
 
-Group/subgroup metadata, database-driven character limits (`APP_COPY_TEXT_MAX_LENGTH = 2000`, Policy Language `75` UTF-16 code units, single-line) and `inherit` clearing are defined in `src/types/app-copy.ts` and `worker/app-copy.ts`, and mirrored in `AppCopyOverrideInput` / `AppCopyDefinitionView` in the specification.
+Catalog metadata is surfaced by `GET /api/admin/app-copy` (`groupId`, `subgroup`, `subgroupDescription`, `maxCharacters`, `contentSlot` in `AppCopyDefinitionView`). The per-record limit comes from `sys_app_copy.max_characters` (currently **100** for Policy Language text fields, set by migration `0039`), is enforced on writes by `worker/app-copy.ts` via `validateAppCopyText(groupName, text, maxCharacters)`, and drives the admin character counter in `src/dashboard/WordsmithPanel.tsx`. `APP_COPY_TEXT_MAX_LENGTH = 2000` is the global bound; `POLICY_LANGUAGE_MAX_LENGTH = 75` is only a legacy fallback for responses without catalog metadata. Policy Language remains single-line (CR/LF rejected). `0040` adds `content_slot` placement metadata. `inherit` clearing is unchanged. Authorized write/read-back is validated at 100 (accepted) versus 101 (`policy_language_too_long`) characters in `tests/appCopy.test.ts`.
 
 ## Interactive reference
 

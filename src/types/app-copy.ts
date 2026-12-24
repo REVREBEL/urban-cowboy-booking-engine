@@ -43,6 +43,15 @@ export interface AppCopyOverride {
 export interface AppCopyDefinitionView {
   copyKey: string;
   groupName: string;
+  /** Canonical catalog group id (sys_app_copy_groups.id), e.g. "policy-language". */
+  groupId: string | null;
+  /** Optional subdivision inside the group, e.g. "Feature 1". */
+  subgroup: string | null;
+  subgroupDescription: string | null;
+  /** Database-driven per-record text limit for text definitions; null for icons. */
+  maxCharacters: number | null;
+  /** Placement inside a reusable component: headline, body, icon, subheadline. */
+  contentSlot: string | null;
   portalName: string;
   description: string | null;
   valueType: AppCopyValueType;
@@ -68,16 +77,27 @@ export interface GuestAppCopyItem {
 }
 
 /**
- * Validate a text override. Policy Language rejects CR/LF and counts JS
- * UTF-16 code units (string.length), matching the admin counter and server.
+ * Validate a text override. The per-record limit comes from the catalog
+ * (`sys_app_copy.max_characters`) when supplied. With no catalog metadata the
+ * legacy rules apply: 75 for Policy Language, APP_COPY_TEXT_MAX_LENGTH for
+ * everything else. Policy Language fields reject CR/LF regardless of the
+ * limit, and JS UTF-16 code units (string.length) match the admin counter and
+ * the server.
  */
-export function validateAppCopyText(groupName: string, text: string): string | null {
+export function validateAppCopyText(
+  groupName: string,
+  text: string,
+  maxCharacters: number | null = null,
+): string | null {
   if (typeof text !== "string") return "text_required";
   if (text.length > APP_COPY_TEXT_MAX_LENGTH) return "text_too_long";
-  if (groupName === POLICY_LANGUAGE_GROUP) {
-    if (text.length > POLICY_LANGUAGE_MAX_LENGTH) return "policy_language_too_long";
-    if (/[\r\n]/.test(text)) return "policy_language_single_line";
-  }
+  const limit = typeof maxCharacters === "number" && maxCharacters > 0
+    ? Math.min(maxCharacters, APP_COPY_TEXT_MAX_LENGTH)
+    : groupName === POLICY_LANGUAGE_GROUP ? POLICY_LANGUAGE_MAX_LENGTH : APP_COPY_TEXT_MAX_LENGTH;
+  if (text.length > limit) return groupName === POLICY_LANGUAGE_GROUP
+    ? "policy_language_too_long"
+    : "text_too_long";
+  if (groupName === POLICY_LANGUAGE_GROUP && /[\r\n]/.test(text)) return "policy_language_single_line";
   return null;
 }
 

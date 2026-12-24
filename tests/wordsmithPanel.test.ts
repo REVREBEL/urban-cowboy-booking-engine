@@ -1,5 +1,6 @@
 // COW-159 Wordsmith panel: definitions render by group, the policy field is
-// single-line with a live 75-character count, and writes carry the chosen scope.
+// single-line with a live catalog-driven character count, and writes carry the
+// chosen scope.
 import assert from "node:assert/strict";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import test from "node:test";
@@ -33,7 +34,9 @@ test("WordsmithPanel renders system groups and writes tenant/property overrides"
   });
 
   const base = {
-    groupName: "Policy Language", description: "Guest copy", defaultText: "Full refund",
+    groupName: "Policy Language", groupId: "policy-language", subgroup: "Refundable Language",
+    subgroupDescription: "Guest-facing refund labels.", maxCharacters: 100, contentSlot: "headline",
+    description: "Guest copy", defaultText: "Full refund",
     defaultIconPath: null, isGlobal: false, sortOrder: 10,
     tenantOverride: null, propertyOverride: null,
     effectiveText: "Full refund", effectiveIconId: null, effectiveIconPath: null, source: "system",
@@ -74,6 +77,7 @@ test("WordsmithPanel renders system groups and writes tenant/property overrides"
     await screen.findByText("Refundable Language", {}, { timeout: 15_000 });
     assert.ok(screen.getByText("Policy Language"));
     assert.ok(screen.getByText("Feature Section"));
+    assert.ok(screen.getByText("Single line · 100 character limit"), "group limit comes from catalog metadata");
 
     // Reacquire live nodes before every interaction: under parallel-suite load
     // a captured node can be replaced by a re-render before events dispatch.
@@ -92,9 +96,9 @@ test("WordsmithPanel renders system groups and writes tenant/property overrides"
     };
 
     const tenantInput = within(freshCard("Refundable Language")).getByLabelText("Refundable Language tenant override") as HTMLInputElement;
-    assert.equal(tenantInput.maxLength, 75);
+    assert.equal(tenantInput.maxLength, 100, "input uses maxCharacters from the API response");
     await setFieldValue("Refundable Language", "Refundable Language tenant override", "New refund");
-    assert.ok(await screen.findByText("10/75", {}, { timeout: 15_000 }));
+    assert.ok(await screen.findByText("10/100", {}, { timeout: 15_000 }));
     await clickSave("Refundable Language", "Save tenant");
     await waitFor(() => assert.equal(responses.length, 1), { timeout: 15_000 });
     assert.deepEqual(responses[0], {
