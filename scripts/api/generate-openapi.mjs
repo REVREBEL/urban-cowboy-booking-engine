@@ -179,6 +179,7 @@ const spec = {
   },
   "x-error-codes": errorCodes,
   "x-environments": inventory.environments,
+  "x-nested-router": inventory.nestedRouter,
   "x-proxy-allowlist": inventory.proxyAllowlist,
 };
 

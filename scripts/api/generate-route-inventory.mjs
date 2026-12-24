@@ -10,6 +10,7 @@
 // and every curated exception carries a reason. CI runs --check so a new route
 // cannot be merged without regenerating the contract.
 
+import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -139,6 +140,12 @@ const routes = entries.map((entry) => {
   };
 });
 
+// The system-admin nested router is described by a curated overlay rather than
+// extracted. Pin its content so any change to its dispatch table fails
+// verification until the overlay is reviewed and regenerated.
+const nestedRouterSource = readFileSync(resolve(root, "worker/system-admin.ts"), "utf8");
+const nestedRouterSha256 = createHash("sha256").update(nestedRouterSource).digest("hex");
+
 const inventory = {
   $schema: "https://json-schema.org/draft/2020-12/schema",
   contractVersion: "1.0.0",
@@ -146,6 +153,7 @@ const inventory = {
   canonicalSpec: "docs/api/openapi.yaml",
   description: "Canonical route inventory for the Urban Cowboy booking Worker. Generated from the Worker routing table; do not hand-edit.",
   sources: [WORKER_SOURCE, PROXY_SOURCE, "worker/system-admin.ts", "worker/audit-sync.ts"],
+  nestedRouter: { source: "worker/system-admin.ts", sha256: nestedRouterSha256, note: "Curated NESTED_ROUTERS overlay in scripts/api/lib/route-extractor.mjs. Any change to this file must be reviewed against the overlay and the contract regenerated." },
   environments: {
     production: "Deployed Cloudflare Worker (wrangler.toml / cloudflare.config.ts), backed by production D1 and server-side Mews/Webflow/Squarespace credentials.",
     localPreview: "Local Cloudflare Vite Worker on 127.0.0.1:8787 (scripts/dev-worker.mjs). Gated by LOCAL_DEV_PREVIEW=1, a loopback host and the x-local-preview marker header; reads seeded local D1. 'conditional' means the route exists but a required binding (DB, upload credential, or seed data) may be absent.",

@@ -8,6 +8,7 @@
 // Exit code 0 = all checks pass; anything else lists every failure found.
 
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -225,7 +226,15 @@ check("system-admin overlay still matches the Worker's nested-router guard", () 
   // platform route cannot be silently dropped from the inventory.
   const guards = workerIndex.split("\n").filter((line) => /systemAdminRoute\(request, env\)/.test(line));
   require_(guards.length === 1, `expected exactly one systemAdminRoute guard in worker/index.ts, found ${guards.length}; update NESTED_ROUTERS in scripts/api/lib/route-extractor.mjs`);
-  return guards.length === 1;
+  const nested = read(inventory.nestedRouter?.source ?? "worker/system-admin.ts");
+  const digest = createHash("sha256").update(nested).digest("hex");
+  require_(digest === inventory.nestedRouter?.sha256, "worker/system-admin.ts changed: review the NESTED_ROUTERS overlay in scripts/api/lib/route-extractor.mjs, then run pnpm run api:generate");
+  // The overlay's path prefixes must still be present in the nested dispatch table.
+  for (const route of inventory.routes.filter((r) => r.methodGuard === "nested-router")) {
+    const prefix = route.path.split("/{")[0];
+    require_(nested.includes(prefix), `system-admin.ts no longer dispatches ${route.path} (prefix ${prefix}); update NESTED_ROUTERS`);
+  }
+  return guards.length === 1 && digest === inventory.nestedRouter?.sha256;
 });
 
 check("SVG upload/check routes are explicitly flagged, not documented as functional", () => {

@@ -13948,6 +13948,10 @@ x-environments:
   production: "Deployed Cloudflare Worker (wrangler.toml / cloudflare.config.ts), backed by production D1 and server-side Mews/Webflow/Squarespace credentials."
   localPreview: "Local Cloudflare Vite Worker on 127.0.0.1:8787 (scripts/dev-worker.mjs). Gated by LOCAL_DEV_PREVIEW=1, a loopback host and the x-local-preview marker header; reads seeded local D1. 'conditional' means the route exists but a required binding (DB, upload credential, or seed data) may be absent."
   adminPortal: "admin-app same-origin server-side proxy at /api/[...path]. Requires an admin session and a Cloudflare Access assertion; allowlisted prefixes only."
+x-nested-router:
+  source: worker/system-admin.ts
+  sha256: "9700262f6ab5a7716af3c4a6c3567e1da85930b1a31b7e293b7688e8bb104318"
+  note: "Curated NESTED_ROUTERS overlay in scripts/api/lib/route-extractor.mjs. Any change to this file must be reviewed against the overlay and the contract regenerated."
 x-proxy-allowlist:
   prefixes:
     - "/api/admin/"

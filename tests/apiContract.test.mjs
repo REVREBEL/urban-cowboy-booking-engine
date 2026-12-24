@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import test from "node:test";
@@ -90,6 +91,19 @@ test("canonical openapi.yaml parses and round-trips", () => {
   assert.equal(spec.openapi, "3.1.0");
   assert.equal(Object.keys(spec.paths).length, inventory.counts.paths);
   assert.equal(stringify(spec), body);
+});
+
+test("nested-router dispatch changes are pinned by the contract", () => {
+  const source = read("worker/system-admin.ts");
+  const digest = createHash("sha256").update(source).digest("hex");
+  assert.equal(digest, inventory.nestedRouter.sha256);
+  assert.ok(read("docs/api/openapi.yaml").includes(digest), "spec must carry the nested-router fingerprint");
+  // Any change to the dispatcher changes the pin, so the verifier's hash gate
+  // fails until the NESTED_ROUTERS overlay is reviewed and regenerated.
+  assert.notEqual(createHash("sha256").update(source + "\n// dispatch change\n").digest("hex"), inventory.nestedRouter.sha256);
+  for (const route of inventory.routes.filter((r) => r.methodGuard === "nested-router")) {
+    assert.ok(source.includes(route.path.split("/{")[0]), `${route.path} prefix must exist in system-admin.ts`);
+  }
 });
 
 test("generators report current outputs and the verifier passes", () => {

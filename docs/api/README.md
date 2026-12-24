@@ -126,16 +126,27 @@ Before declaring any integration complete, verify persistence rather than trusti
 Wordsmith is the pilot with existing endpoint paths and tenant/property override persistence:
 
 ```bash
-# Write a property-scoped override (admin path, authorized assertion)
-curl -X PUT 'http://127.0.0.1:3001/api/admin/app-copy/feature_section.headline_1' \
+# Write a property-scoped override through the admin proxy. Mutations require a
+# same-origin Origin header (isSameOriginMutation() in admin-app/lib/auth.ts);
+# without it the proxy returns 403 origin_not_allowed before reaching the Worker.
+curl --fail-with-body -X PUT 'http://127.0.0.1:3001/api/admin/app-copy/feature_section.headline_1' \
+  -H 'origin: http://127.0.0.1:3001' \
   -H 'content-type: application/json' \
   -d '{"scope":"property","locationId":"<authorized-location-id>","text":"Verified headline"}'
+# Assert the write succeeded: expect {"ok":true,...} and HTTP 200, not a mock success.
 
-# Read back through the admin definition view (tenant/property inheritance resolved)
-curl 'http://127.0.0.1:3001/api/admin/app-copy?location=<authorized-location-id>'
+# Read back through the admin definition view (tenant/property inheritance resolved).
+# Expect definitions[copyKey="feature_section.headline_1"].effectiveText === "Verified headline".
+curl --fail-with-body 'http://127.0.0.1:3001/api/admin/app-copy?location=<authorized-location-id>'
 
-# Read back through the published guest copy path
-curl 'http://127.0.0.1:8787/api/content/app-copy?location=<authorized-location-id>'
+# Read back through the published guest copy path.
+# Expect items[copyKey="feature_section.headline_1"].text === "Verified headline".
+curl --fail-with-body 'http://127.0.0.1:8787/api/content/app-copy?location=<authorized-location-id>'
+
+# Negative case: an unsupported environment combination must fail loudly.
+curl -sS -o /dev/null -w '%{http_code}\n' \
+  -X POST 'http://127.0.0.1:3001/api/mews/hotel' -H 'origin: http://127.0.0.1:3001'
+# /api/mews/* is not in ALLOWED_PREFIXES -> explicit 404, never a fabricated success.
 ```
 
 Group/subgroup metadata, database-driven character limits (`APP_COPY_TEXT_MAX_LENGTH = 2000`, Policy Language `75` UTF-16 code units, single-line) and `inherit` clearing are defined in `src/types/app-copy.ts` and `worker/app-copy.ts`, and mirrored in `AppCopyOverrideInput` / `AppCopyDefinitionView` in the specification.
