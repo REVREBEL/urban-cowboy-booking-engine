@@ -6,6 +6,7 @@ import { ErrorPanel, LoadingPanel } from "./states";
 import { useDashboardResource } from "./useDashboardResource";
 import { IconPicker } from "./IconPicker";
 import {
+  APP_COPY_TEXT_MAX_LENGTH,
   POLICY_LANGUAGE_GROUP,
   POLICY_LANGUAGE_MAX_LENGTH,
   validateAppCopyText,
@@ -44,9 +45,10 @@ function CopyFieldCard({
 }) {
   const isText = definition.valueType === "text";
   const isPolicy = definition.groupName === POLICY_LANGUAGE_GROUP;
-  // The catalog owns the per-record limit; the constant is only a fallback for
-  // legacy responses that predate the metadata fields.
-  const maxCharacters = definition.maxCharacters ?? POLICY_LANGUAGE_MAX_LENGTH;
+  // The catalog owns the per-record limit; without metadata fall back to the
+  // same group-aware legacy rules as validateAppCopyText so the counter and
+  // the server can never disagree.
+  const maxCharacters = definition.maxCharacters ?? (isPolicy ? POLICY_LANGUAGE_MAX_LENGTH : APP_COPY_TEXT_MAX_LENGTH);
   const [tenantValue, setTenantValue] = useState(
     isText ? definition.tenantOverride?.text ?? "" : definition.tenantOverride?.iconId ?? "",
   );
