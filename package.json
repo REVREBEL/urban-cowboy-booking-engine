@@ -132,7 +132,7 @@
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
     "@vitejs/plugin-react": "catalog:",
-    "camelcase": "6.3.0",
+    "camelcase": "10.0.1",
     "cf": "1.1.0",
     "concurrently": "^10.1.0",
     "detect-port": "^2.1.0",
