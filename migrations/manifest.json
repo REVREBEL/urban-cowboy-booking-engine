@@ -195,6 +195,11 @@
       "id": 39,
       "file": "0039_wordsmith_group_metadata.sql",
       "sha256": "90384b6ecde880e44c53f35e3c01648d1826e3ec1ed02032c22c85c791373241"
+    },
+    {
+      "id": 40,
+      "file": "0040_wordsmith_content_slots.sql",
+      "sha256": "0ec81aa8998d5892f44aed93dd3b6ffc927f702d13c26eb142c632a548836003"
     }
   ]
 }
