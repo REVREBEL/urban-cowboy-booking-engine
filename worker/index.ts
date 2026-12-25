@@ -249,8 +249,14 @@ const json = (data: unknown, status: number = 200) =>
 
 async function handleRequest(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
-    if (url.pathname === "/api/admin/references" && request.method === "GET") return listAdminReferences(request, env);
-    if (url.pathname === "/api/admin/property-scope" && request.method === "GET") return listAuthorizedProperties(request, env);
+    if (url.pathname === "/api/admin/references") {
+      if (request.method !== "GET") return json({ error: "not_found" }, 404);
+      return listAdminReferences(request, env);
+    }
+    if (url.pathname === "/api/admin/property-scope") {
+      if (request.method !== "GET") return json({ error: "not_found" }, 404);
+      return listAuthorizedProperties(request, env);
+    }
     if (/^\/api\/admin\/system-(users|roles|permissions|tenants)(?:\/|$)/.test(url.pathname)) return systemAdminRoute(request, env);
     // COW-163 — Users & Access administration. Specific paths before :id.
     if (url.pathname.match(/^\/api\/admin\/users\/audit\/?$/)) {
@@ -290,14 +296,16 @@ async function handleRequest(request: Request, env: Env, ctx: ExecutionContext):
       return json({ error: "not_found" }, 404);
     }
     const locationPublishBundle = url.pathname.match(/^\/api\/admin\/property-editor\/locations\/([^/]+)\/publish\/?$/);
-    if (locationPublishBundle && request.method === "POST") {
+    if (locationPublishBundle) {
+      if (request.method !== "POST") return json({ error: "not_found" }, 404);
       let locationId: string;
       try { locationId = decodeURIComponent(locationPublishBundle[1]); }
       catch { return json({ error: "invalid_location_id" }, 400); }
       return publishLocationBundle({ request, env, waitUntil: (promise) => ctx.waitUntil(promise) }, locationId);
     }
     const propertyEditorRecord = url.pathname.match(/^\/api\/admin\/property-editor\/(locations|buildings)\/([^/]+)\/?$/);
-    if (propertyEditorRecord && request.method === "GET") {
+    if (propertyEditorRecord) {
+      if (request.method !== "GET") return json({ error: "not_found" }, 404);
       let entityId: string;
       try { entityId = decodeURIComponent(propertyEditorRecord[2]); }
       catch { return json({ error: "invalid_entity_id" }, 400); }
@@ -734,7 +742,8 @@ async function handleRequest(request: Request, env: Env, ctx: ExecutionContext):
     }
     // COW-160 Curated property-scoped Instagram feed admin API
     const adminInstagramPostStatus = url.pathname.match(/^\/api\/admin\/instagram-posts\/([^/]+)\/status\/?$/);
-    if (adminInstagramPostStatus && request.method === "POST") {
+    if (adminInstagramPostStatus) {
+      if (request.method !== "POST") return json({ error: "not_found" }, 404);
       let postId: string;
       try { postId = decodeURIComponent(adminInstagramPostStatus[1]); }
       catch { return json({ error: "invalid_post_id" }, 400); }
@@ -1209,6 +1218,11 @@ async function handleRequest(request: Request, env: Env, ctx: ExecutionContext):
         console.warn("[rate-geo] availability filtering failed; serving unfiltered rates", error);
         return response;
       }
+    }
+    // Unknown /api/* paths and unsupported methods must fail explicitly instead of
+    // falling through to the static SPA fallback (which would answer 200 HTML).
+    if (url.pathname === "/api" || url.pathname.startsWith("/api/")) {
+      return json({ error: "not_found" }, 404);
     }
     // Front statique + fallback SPA (géré par le binding ASSETS).
     return env.ASSETS.fetch(request);
