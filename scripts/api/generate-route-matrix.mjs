@@ -37,7 +37,7 @@ lines.push("");
 lines.push("> GENERATED FILE — do not edit by hand. Regenerate with `node scripts/api/generate-route-matrix.mjs`.");
 lines.push("> Source of truth: `docs/api/route-inventory.json`, extracted from `worker/index.ts`, `worker/system-admin.ts`, `worker/audit-sync.ts` and `admin-app/lib/api-proxy.ts`.");
 lines.push("");
-lines.push("Canonical contract: [`openapi.yaml`](./openapi.yaml) · machine-readable inventory: [`route-inventory.json`](./route-inventory.json) · usage: [`README.md`](./README.md) · interactive reference: [`reference.html`](./reference.html).");
+lines.push("Canonical contract: [`openapi.yaml`](./openapi.yaml) · machine-readable inventory: [`route-inventory.json`](./route-inventory.json) · runtime evidence: [`route-evidence.md`](./route-evidence.md) · usage: [`README.md`](./README.md) · interactive reference: [`reference.html`](./reference.html).");
 lines.push("");
 lines.push(`**${inventory.counts.paths} paths / ${inventory.counts.operations} operations / ${inventory.counts.writes} write operations.**`);
 lines.push("");
@@ -49,7 +49,7 @@ lines.push("| **Prod** | Deployed Cloudflare Worker (`wrangler.toml`, `cloudflar
 lines.push("| **Local** | Local Cloudflare Vite Worker on `127.0.0.1:8787` (`scripts/dev-worker.mjs`), reached through the admin local-preview proxy. `conditional` = the route is registered but a required binding (`DB`, upload credential or seeded data) may be absent; the handler must then return an explicit error. |");
 lines.push("| **Admin** | `admin-app/app/api/[...path]/route.ts` same-origin proxy allows the path (requires admin session + Cloudflare Access assertion). |");
 lines.push("");
-lines.push("Unsupported combinations are called out explicitly: `/api/mews/*` is **not** reachable through the admin proxy (not in `ALLOWED_PREFIXES`); the local preview never forwards an Access assertion, cookies or authorization headers and its upstream origin is a constant loopback address; administrative writes are not exposed on public guest origins.");
+lines.push("Unsupported combinations are called out explicitly: `/api/mews/*` is **not** reachable through the admin proxy (not in `ALLOWED_PREFIXES`); the local preview never forwards an Access assertion, cookies or authorization headers and its upstream origin is a constant loopback address; administrative writes are not exposed on public guest origins. Unmatched `/api/*` paths and unsupported methods fail explicitly with `404 not_found` (or `405 method_not_allowed` where a handler owns the guard) before the ASSETS/SPA fallback; the per-operation runtime evidence is in [`route-evidence.md`](./route-evidence.md).");
 lines.push("");
 lines.push("**Availability key:** `yes` = implemented and available; `conditional` = registered but depends on a local binding; `no` = not exposed in that environment.");
 lines.push("");

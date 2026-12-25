@@ -57,7 +57,7 @@ const SEGMENT_PARAMS = {
   icons: "iconId",
   "app-copy": "copyKey",
   "app-settings": "settingKey",
-  snapshots: "snapshotKey",
+  snapshots: "collection",
   items: "itemId",
   campaigns: "campaignId",
   carts: "cartId",

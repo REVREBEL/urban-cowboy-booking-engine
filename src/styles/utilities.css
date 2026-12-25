@@ -22,6 +22,7 @@
   --color-button-secondary: var(--alpine-linen);
   --color-button-secondary-foreground: var(--lake-forest);
   --color-button-secondary-hover: var(--alpine-linen-fade);
+}
 
 /* Palette color combinations are implemented below as control-color-* utilities. */
 

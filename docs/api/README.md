@@ -7,6 +7,7 @@ This directory is the **single canonical API contract** for `urban-cowboy-bookin
 | [`openapi.yaml`](./openapi.yaml) | OpenAPI 3.1 specification. Every discovered route/method, with security, tenant/property scope, storage, availability and source references. |
 | [`route-inventory.json`](./route-inventory.json) | Machine-readable canonical inventory. Generated from the Worker routing table. |
 | [`route-matrix.md`](./route-matrix.md) | Full route/method matrix with production / local-preview / admin-proxy availability and `file:line` source references. |
+| [`route-evidence.md`](./route-evidence.md) | Runtime exercise runs every operation against the bundled Worker and a migrated SQLite fixture: identity, representative request, observed status and response shape, source reference, and explicit unsupported-environment outcomes. |
 | [`reference.html`](./reference.html) | Self-hosted [Scalar API Reference](https://github.com/scalar/scalar) for browsing and authorized testing. |
 
 Both repositories reference this directory: the root [`AGENTS.md`](../../AGENTS.md) and [`admin-app/AGENTS.md`](../../admin-app/AGENTS.md) require route discovery here. The admin portal is a **consumer** of these routes through a same-origin proxy; it is not a second router.
@@ -17,10 +18,11 @@ Both repositories reference this directory: the root [`AGENTS.md`](../../AGENTS.
 node scripts/api/generate-route-inventory.mjs   # worker source -> docs/api/route-inventory.json
 node scripts/api/generate-openapi.mjs           # inventory     -> docs/api/openapi.yaml
 node scripts/api/generate-route-matrix.mjs      # inventory     -> docs/api/route-matrix.md
-node scripts/api/verify-api-contract.mjs        # CI gate (all checks)
+node scripts/api/generate-route-evidence.mjs    # runtime probe -> docs/api/route-evidence.md
+node scripts/api/verify-api-contract.mjs        # CI gate (static checks)
 ```
 
-Convenience scripts: `pnpm run api:generate`, `pnpm run api:verify`, `pnpm run api:test`. Use `--check` on any generator to verify the checked-in output is current. **Never hand-edit generated files**: add or change the route in `worker/index.ts` (or a nested handler), then regenerate. Generated output is byte-for-byte reproducible (no timestamps).
+Convenience scripts: `pnpm run api:generate`, `pnpm run api:evidence`, `pnpm run api:verify`, `pnpm run api:test`. Use `--check` on any generator to verify the checked-in output is current. **Never hand-edit generated files**: add or change the route in `worker/index.ts` (or a nested handler), then regenerate. Generated output is byte-for-byte reproducible (no timestamps). The evidence generator requires `esbuild` and Node's `node:sqlite` (installed dev dependencies); the runtime test exercises every operation, all unsupported path/method pairs, unknown `/api/*` paths, handler guards, nested-router authorization and admin-proxy exposure.
 
 The extractor (`scripts/api/lib/route-extractor.mjs`) reads `worker/index.ts`, expands the `/api/mews/*` `ROUTES` table into concrete paths, and reads the `ALLOWED_PREFIXES` / `ALLOWED_EXACT_PATHS` allowlist from `admin-app/lib/api-proxy.ts`. `worker/system-admin.ts` (a nested router behind `requireSystemAdmin`) and the two handler-enforced method guards in `worker/audit-sync.ts` are listed as explicit, source-referenced overlays. `scripts/api/lib/openapi-contract.mjs` holds the curated schemas and representative operation contracts.
 
@@ -31,8 +33,12 @@ The extractor (`scripts/api/lib/route-extractor.mjs`) reads `worker/index.ts`, e
 - **Specification validity** — YAML parse, OpenAPI 3.1 structure, JSON Schema 2020-12 dialect, resolvable `$ref`s, declared path parameters, unique `operationId`s, responses on every operation, plus an independent `@redocly/cli lint --extends=minimal` pass (open-source, self-hosted, no paid service).
 - **Undocumented routes** — live route discovery from `worker/index.ts` compared against the canonical inventory and the specification.
 - **Contract drift** — regeneration checks for the inventory, spec and matrix; spec-only operations; stale `x-source` references (file and line); admin-proxy allowlist changes.
-- **False-success fallback behaviour** — unknown Mews routes must return `not_found` (404), unmatched requests fall through to `ASSETS`, the proxy must reject disallowed paths/methods explicitly, and no API routing/proxy layer or `catch` block may return `ok: true` / `success: true` for a mutation that did not happen.
-- **Discoverability** — the deliverables exist, `AGENTS.md` names the contract, and the matrix lists every path.
+- **False-success fallback behaviour** — unknown Mews routes must return `not_found` (404), unmatched `/api/*` paths and unsupported API methods return explicit `404`/`405` JSON errors before the `ASSETS` fallback (only non-API paths reach `ASSETS`), the proxy must reject disallowed paths/methods explicitly, and no API routing/proxy layer or `catch` block may return `ok: true` / `success: true` for a mutation that did not happen.
+- **Discoverability** — the deliverables exist (including the per-operation evidence matrix), `AGENTS.md` names the contract, the matrix lists every path, and the evidence lists every operation with its explicit unsupported-environment outcome.
+
+`tests/apiRouteAudit.test.ts` runs the independent runtime audit: it bundles the real Worker, replays every migration, invokes every supported path/method with a representative request and identity, verifies 912 unsupported path/method pairs plus unknown `/api/*` paths fail explicitly with no `ASSETS` fallthrough, checks handler method guards and the nested system-admin router, exercises the Mews `ROUTES` table and studio `Referer` block, and compares admin-proxy allowlist exposure for every discovered route.
+
+**Scope boundary:** this runtime exercise is dispatch/status/response-shape evidence only; it does **not** certify domain correctness, persistence, configured external-provider behavior or frontend data binding, and must not be represented as exhaustive functional certification. D1 reads/mutations/persistence are tracked under COW-215; runtime parity and false-success elimination under COW-216; external-provider operations under COW-217 (including `POST /api/admin/recovery/redeem`, which cannot currently succeed because no live Mews cart validator is wired to the Worker route and returns an explicit 409); and Wordsmith group catalog/frontend binding under COW-218 (`GET /api/admin/app-copy` currently returns `definitions`, `locations` and `selectedLocationId` only, not group catalog metadata or frontend binding). Nested-router completeness is exercised for every overlay operation and independently scanned against `worker/system-admin.ts` literal path/method guards, while dynamic handler dispatch beyond those literals still relies on the reviewed overlay and pinned source hash.
 
 ## Environments
 
@@ -57,9 +63,9 @@ Unsupported combinations are explicit: `/api/mews/*` is **not** in the admin pro
 
 Roles are `viewer`, `editor`, `admin` (directory overlay, `Principal.directoryRole`) plus platform `system_admin` / `system_support` (`requireSystemAdmin`). `authorizeScopedRequest()` enforces the tier; `requireViewer` / `requireAdmin` are convenience wrappers. System-administration routes additionally require `systemRole === "system_admin"`.
 
-Public guest routes (`/api/content/*`, `/api/icons/*`, `/api/mews/*`, `/api/theme.css`) require no credential. A `Referer` of `/booking/studio` is blocked from live Mews handlers with `studio_live_api_disabled` (403).
+Most `/api/content/*`, `/api/icons/*`, `/api/mews/*` and `/api/theme.css` routes are public guest routes requiring no credential. Exceptions in the canonical inventory are authoritative: `/api/content/events*` (`eventOccurrences` viewer, `preview`/`venues` admin), `/api/content/offers`, `/api/content/upgrades`, `/api/content/parity`, `/api/content/editor/*`, `/api/content/snapshots` refresh/rollback, `/api/d1/add-ons` and admin-surface routes require a verified Cloudflare Access assertion (viewer/admin as recorded per route); `/api/recovery` requires admin. `/api/content/snapshots/{collection}` is a public read in `d1` content mode. A `Referer` of `/booking/studio` is blocked from live Mews handlers with `studio_live_api_disabled` (403).
 
-**CORS:** the Worker answers preflight only for three hardcoded `*.run.app` dev origins (`worker/index.ts:1237`), returning `Access-Control-Allow-Credentials: true` and allowing `Content-Type`, `Authorization`, `CF-Access-Client-Id`, `CF-Access-Client-Secret`. All other origins get no CORS headers, so browser consumers must use the same-origin admin proxy. Mutations through that proxy additionally require a same-origin `Origin` header (`admin-app/lib/auth.ts`).
+**CORS:** the Worker answers preflight only for three hardcoded `*.run.app` dev origins (`worker/index.ts:1274`), returning `Access-Control-Allow-Credentials: true` and allowing `Content-Type`, `Authorization`, `CF-Access-Client-Id`, `CF-Access-Client-Secret`. All other origins get no CORS headers, so browser consumers must use the same-origin admin proxy. Mutations through that proxy additionally require a same-origin `Origin` header (`admin-app/lib/auth.ts`).
 
 ## Tenant / property scope
 
@@ -70,7 +76,7 @@ Public guest routes (`/api/content/*`, `/api/icons/*`, `/api/mews/*`, `/api/them
 
 ## Errors
 
-Uniform envelope: `{ "error": "<code>" }`, optionally with `issues` (Zod validation) or an `Allow` header. Routing-layer errors use `json({ error }, status)` (`worker/index.ts:244`); handler errors use `fail(status, error)`. The full set of 252 codes actually returned by handlers is emitted as `x-error-codes` in [`openapi.yaml`](./openapi.yaml) and re-extracted from `worker/*.ts` on every regeneration.
+Uniform envelope: `{ "error": "<code>" }`, optionally with `issues` (Zod validation) or an `Allow` header. Routing-layer errors use `json({ error }, status)` (`worker/index.ts:244`); handler errors use `fail(status, error)`. The full set of error codes actually returned by handlers is emitted as `x-error-codes` in [`openapi.yaml`](./openapi.yaml) and re-extracted from `worker/*.ts` on every regeneration.
 
 | Status | Typical codes | Meaning |
 | --- | --- | --- |

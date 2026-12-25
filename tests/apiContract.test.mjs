@@ -129,6 +129,56 @@ test("nested-router dispatch paths and methods are covered by the overlay", () =
   }
 });
 
+test("contract records corrected auth tiers and handler-owned snapshot collection parameter", () => {
+  const byPath = new Map(inventory.routes.map((route) => [route.path, route]));
+  const authOf = (path) => byPath.get(path)?.auth ?? "";
+  assert.match(authOf("/api/content/events"), /viewer/);
+  assert.match(authOf("/api/content/events/occurrences"), /viewer/);
+  assert.match(authOf("/api/content/events/preview"), /admin/);
+  assert.match(authOf("/api/content/events/venues"), /admin/);
+  assert.match(authOf("/api/content/offers"), /viewer/);
+  assert.match(authOf("/api/content/upgrades"), /viewer/);
+  assert.match(authOf("/api/content/parity"), /admin/);
+  assert.match(authOf("/api/d1/add-ons"), /viewer/);
+  assert.match(authOf("/api/recovery"), /admin/);
+  assert.deepEqual(byPath.get("/api/content/snapshots/{collection}")?.methods, ["GET"]);
+  assert.equal(byPath.has("/api/content/snapshots/{snapshotKey}"), false, "handler parameter is the collection name");
+});
+
+test("unmatched /api paths and method-only guards fail explicitly before ASSETS", () => {
+  const apiFallback = workerSource.indexOf('if (url.pathname === "/api" || url.pathname.startsWith("/api/"))');
+  const assetsFallback = workerSource.lastIndexOf("return env.ASSETS.fetch(request);");
+  assert.ok(apiFallback > 0, "explicit /api/* 404 guard exists");
+  assert.ok(assetsFallback > apiFallback, "explicit /api/* 404 guard runs before ASSETS");
+  for (const pattern of [
+    /if \(url\.pathname === "\/api\/admin\/references"\) \{\s*if \(request\.method !== "GET"\)/,
+    /if \(url\.pathname === "\/api\/admin\/property-scope"\) \{\s*if \(request\.method !== "GET"\)/,
+    /if \(locationPublishBundle\) \{\s*if \(request\.method !== "POST"\)/,
+    /if \(propertyEditorRecord\) \{\s*if \(request\.method !== "GET"\)/,
+    /if \(adminInstagramPostStatus\) \{\s*if \(request\.method !== "POST"\)/,
+  ]) {
+    assert.match(workerSource, pattern);
+  }
+});
+
+test("runtime evidence matrix covers every operation", () => {
+  const evidence = read("docs/api/route-evidence.md");
+  for (const route of inventory.routes) {
+    for (const method of route.methods) {
+      assert.ok(evidence.includes(`| ${method} | \`${route.path}\` |`), `missing evidence for ${method} ${route.path}`);
+    }
+  }
+  assert.match(evidence, /Unsupported environments and explicit failure boundaries/);
+  assert.match(evidence, /912 path\/method pairs/);
+  assert.match(evidence, /Scope and limits/);
+  assert.match(evidence, /must not be represented as exhaustive functional certification/);
+  for (const issue of ["COW-215", "COW-216", "COW-217", "COW-218"]) {
+    assert.ok(evidence.includes(issue), `evidence matrix must reference open follow-up ${issue}`);
+  }
+  assert.match(evidence, /cannot currently succeed through the Worker route/);
+  assert.match(evidence, /group catalog metadata and reusable-content frontend binding remain missing/);
+});
+
 test("generators report current outputs and the verifier passes", () => {
   assert.match(run("scripts/api/generate-route-inventory.mjs", ["--check"]), /current/);
   assert.match(run("scripts/api/generate-openapi.mjs", ["--check"]), /current/);

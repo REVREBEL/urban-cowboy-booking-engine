@@ -63,7 +63,7 @@
   --chart-4: var(--oxidized-teal-200);
   --chart-5: var(--copper-500);
 
-    --ring: var(--color-paper-500)
+  --ring: var(--color-paper-500);
 
   --sidebar: var(--alpine-linen-100);
   --sidebar-foreground: var(--lake-forest-500);

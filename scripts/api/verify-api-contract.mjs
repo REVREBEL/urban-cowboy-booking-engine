@@ -164,6 +164,25 @@ const apiProxy = read("admin-app/lib/api-proxy.ts");
 
 check("unknown Mews routes return an explicit 404", () => /ROUTES\[match\[1\]\]\?\.\[request\.method\.toUpperCase\(\)\][\s\S]{0,160}not_found/.test(workerIndex));
 check("Worker falls through to ASSETS, never a fabricated success", () => /return env\.ASSETS\.fetch\(request\);/.test(workerIndex));
+
+check("unmatched /api/* paths return an explicit 404 before the ASSETS fallback", () => {
+  const apiFallback = workerIndex.indexOf('if (url.pathname === "/api" || url.pathname.startsWith("/api/"))');
+  const assetsFallback = workerIndex.lastIndexOf("return env.ASSETS.fetch(request);");
+  require_(apiFallback > 0, "worker/index.ts is missing the explicit unmatched /api/* 404 guard");
+  require_(assetsFallback > apiFallback, "the explicit /api/* 404 guard must run before the ASSETS fallback");
+  require_(/startsWith\("\/api\/"\)\)\s*\{\s*return json\(\{\s*error:\s*"not_found"\s*\},\s*404\)/.test(workerIndex), "the /api/* guard must return { error: \"not_found\" } with 404");
+  const guarded = [
+    [/if \(url\.pathname === "\/api\/admin\/references"\) \{\s*if \(request\.method !== "GET"\)/, "/api/admin/references"],
+    [/if \(url\.pathname === "\/api\/admin\/property-scope"\) \{\s*if \(request\.method !== "GET"\)/, "/api/admin/property-scope"],
+    [/if \(locationPublishBundle\) \{\s*if \(request\.method !== "POST"\)/, "/api/admin/property-editor/locations/{locationId}/publish"],
+    [/if \(propertyEditorRecord\) \{\s*if \(request\.method !== "GET"\)/, "/api/admin/property-editor/{kind}/{entityId}"],
+    [/if \(adminInstagramPostStatus\) \{\s*if \(request\.method !== "POST"\)/, "/api/admin/instagram-posts/{postId}/status"],
+  ];
+  for (const [pattern, label] of guarded) {
+    require_(pattern.test(workerIndex), `${label} must reject unsupported methods explicitly instead of falling through to ASSETS`);
+  }
+  return true;
+});
 check("admin proxy rejects disallowed paths explicitly", () => /isAllowedDashboardApiPath/.test(apiProxy) && /jsonError\(404, "not_found"\)/.test(apiProxy));
 check("admin proxy rejects disallowed methods explicitly", () => /jsonError\(405, "method_not_allowed"/.test(apiProxy));
 
@@ -288,7 +307,7 @@ check("SVG upload/check routes are explicitly flagged, not documented as functio
 check("canonical API deliverables exist", () => {
   for (const file of [
     "docs/api/openapi.yaml", "docs/api/README.md", "docs/api/route-matrix.md",
-    "docs/api/route-inventory.json", "docs/api/reference.html",
+    "docs/api/route-inventory.json", "docs/api/route-evidence.md", "docs/api/reference.html",
   ]) require_(existsSync(resolve(root, file)) && statSync(resolve(root, file)).size > 0, `missing or empty ${file}`);
   return true;
 });
@@ -306,6 +325,23 @@ check("route matrix documents every path", () => {
   const missing = inventory.routes.filter((r) => !matrix.includes(`\`${r.path}\``)).map((r) => r.path);
   require_(missing.length === 0, `route matrix omits: ${missing.join(", ")}`);
   return missing.length === 0;
+});
+
+check("per-operation runtime evidence matrix covers every operation and unsupported environments", () => {
+  const evidence = read("docs/api/route-evidence.md");
+  let good = true;
+  for (const route of inventory.routes) {
+    for (const method of route.methods) {
+      if (!evidence.includes(`| ${method} | \`${route.path}\` |`)) {
+        good = false;
+        require_(false, `evidence matrix omits ${method} ${route.path}`);
+      }
+    }
+  }
+  require_(/Unsupported environments and explicit failure boundaries/.test(evidence), "evidence matrix must document explicit unsupported environments");
+  require_(/912 path\/method pairs/.test(evidence), "evidence matrix must reference the unsupported path/method matrix coverage");
+  require_(/ASSETS fallthrough hits: 0/.test(evidence), "evidence matrix must record no ASSETS fallthrough");
+  return good;
 });
 
 // ---------------------------------------------------------------------------
