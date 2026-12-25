@@ -51,6 +51,13 @@ function loadRoomTypes(raw) {
   }));
 }
 
+function metadataTableFor(db) {
+  const row = db.prepare(
+    "SELECT name FROM sqlite_master WHERE type IN ('table','view') AND name = 'media_assets_metadata'",
+  ).get();
+  return row ? "media_assets_metadata" : "media_asset_metadata";
+}
+
 function makeDb(path, roomTypes) {
   if (path) {
     // A supplied export is read-only: a dry run must never migrate or mutate it.
@@ -58,12 +65,15 @@ function makeDb(path, roomTypes) {
     db.exec("PRAGMA foreign_keys = ON");
     const required = [
       "tenants", "locations", "room_types", "media_assets", "media_aliases",
-      "media_versions", "media_asset_metadata", "media_placements",
+      "media_versions", "media_placements",
     ];
     const tables = new Set(
       db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all().map((row) => row.name),
     );
     const missing = required.filter((table) => !tables.has(table));
+    if (!tables.has("media_assets_metadata") && !tables.has("media_asset_metadata")) {
+      missing.push("media_assets_metadata");
+    }
     if (missing.length) {
       db.close();
       throw new Error(`--db is missing required tables: ${missing.join(", ")}`);
@@ -113,6 +123,7 @@ function d1Like(db) {
  */
 function snapshotRefreshStatements(db, tenantId, changedMediaIds, plannedUrls) {
   if (!changedMediaIds.size) return [];
+  const metadataTable = metadataTableFor(db);
   const pointer = db.prepare(
     "SELECT current_version, previous_version FROM snapshot_pointers WHERE tenant_id=?1 AND location_id='' AND collection='roomGallery'",
   ).get(tenantId);
@@ -128,7 +139,7 @@ function snapshotRefreshStatements(db, tenantId, changedMediaIds, plannedUrls) {
   const urls = new Map(db.prepare(
     `SELECT a.id AS id, COALESCE(v.squarespace_url, a.squarespace_url) AS source_url
        FROM media_assets a
-       LEFT JOIN media_asset_metadata md ON md.media_asset_id=a.id AND md.tenant_id=a.tenant_id
+       LEFT JOIN ${metadataTable} md ON md.media_asset_id=a.id AND md.tenant_id=a.tenant_id
        LEFT JOIN media_versions v ON v.id=md.current_version_id
       WHERE a.tenant_id=?1`,
   ).all(tenantId).map((row) => [row.id, row.source_url]));

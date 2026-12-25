@@ -135,6 +135,7 @@ These requirements are mandatory architectural conventions, not optional formatt
 - [`docs/api/route-inventory.json`](docs/api/route-inventory.json) — machine-readable canonical inventory.
 - [`docs/api/route-matrix.md`](docs/api/route-matrix.md) — production / local-preview / admin-proxy availability and `file:line` source references.
 - [`docs/api/route-evidence.md`](docs/api/route-evidence.md) — per-operation runtime evidence (request identity, observed status/response shape, explicit unsupported environments).
+- [`docs/api/d1-audit-evidence.md`](docs/api/d1-audit-evidence.md) — per-operation D1 read and mutation evidence (seeded fixture surfaced, canonical tables changed, independent read-back, persistence, fail-closed outcomes).
 - [`docs/api/README.md`](docs/api/README.md) — auth, tenant/property scope, errors, storage, verification procedure.
 - [`docs/api/reference.html`](docs/api/reference.html) — self-hosted Scalar API Reference.
 
@@ -147,10 +148,11 @@ node scripts/api/generate-route-inventory.mjs
 node scripts/api/generate-openapi.mjs
 node scripts/api/generate-route-matrix.mjs
 node scripts/api/generate-route-evidence.mjs
+node scripts/api/generate-d1-evidence.mjs
 node scripts/api/verify-api-contract.mjs
 ```
 
-`node scripts/api/verify-api-contract.mjs` is the CI gate (`.github/workflows/api-contract.yml`). It rejects specification errors, undocumented routes, contract drift, stale source references, admin-proxy allowlist changes, and false-success fallback behaviour. `tests/apiRouteAudit.test.ts` independently exercises every discovered operation for dispatch/status/response shape (not domain persistence or external-provider correctness), every unsupported path/method pair, unknown `/api/*` paths, nested-router authorization and admin-proxy exposure against the bundled Worker; domain/persistence gaps remain tracked under COW-215/216/217/218. **Unknown or unimplemented routes must return explicit errors; unsupported API methods must fail before the ASSETS/SPA fallback; never fabricate successful mutations or mock success responses.** SVG upload/check routes are explicitly flagged in the matrix; their local availability is conditional and missing handlers must fail loudly.
+`node scripts/api/verify-api-contract.mjs` is the CI gate (`.github/workflows/api-contract.yml`). It rejects specification errors, undocumented routes, contract drift, stale source references, admin-proxy allowlist changes, and false-success fallback behaviour. `tests/apiRouteAudit.test.ts` independently exercises every discovered operation for dispatch/status/response shape (not domain persistence or external-provider correctness), every unsupported path/method pair, unknown `/api/*` paths, nested-router authorization and admin-proxy exposure against the bundled Worker; D1 domain read/mutation/persistence is audited by `tests/d1ApiAudit.test.ts` and `node scripts/api/generate-d1-evidence.mjs` (see `docs/api/d1-audit-evidence.md`), while runtime parity and external-provider gaps remain tracked under COW-216/217/218. **Unknown or unimplemented routes must return explicit errors; unsupported API methods must fail before the ASSETS/SPA fallback; never fabricate successful mutations or mock success responses.** SVG upload/check routes are explicitly flagged in the matrix; their local availability is conditional and missing handlers must fail loudly.
 
 **End-to-end write / read-back verification is mandatory** before declaring an integration complete. A `200` from a write is not evidence of persistence. Using authorized test data, perform the write, then read the value back through the corresponding admin or guest read path and assert it persisted; also assert that an unsupported environment combination returns an explicit error. See `docs/api/README.md#end-to-end-write--read-back-verification` for the Wordsmith pilot procedure (group/subgroup metadata, database-driven character limits, tenant/property override persistence, local/production parity).
 

@@ -102,7 +102,18 @@ function literal(value: unknown): string {
   return `'${String(value).replace(/'/g, "''")}'`;
 }
 
+type MediaMetadataTable = "media_assets_metadata" | "media_asset_metadata";
+
+/** Canonical migrations use `media_assets_metadata`; legacy snapshots use the singular name. */
+async function resolveMediaMetadataTable(db: D1Like): Promise<MediaMetadataTable> {
+  const rows = await db.prepare(
+    "SELECT name FROM sqlite_master WHERE type IN ('table','view') AND name = 'media_assets_metadata'",
+  ).bind().all<{ name: string }>();
+  return rows.results?.length ? "media_assets_metadata" : "media_asset_metadata";
+}
+
 async function loadState(db: D1Like, tenantId: string) {
+  const metadataTable = await resolveMediaMetadataTable(db);
   const aliasRows = await db.prepare(
     `SELECT a.alias_type AS alias_type, a.alias_value AS alias_value, a.media_asset_id AS media_asset_id
        FROM media_aliases a
@@ -113,7 +124,7 @@ async function loadState(db: D1Like, tenantId: string) {
     "SELECT id, squarespace_url AS url FROM media_assets WHERE tenant_id = ?1",
   ).bind(tenantId).all<{ id: string; url: string | null }>();
   const metadataRows = await db.prepare(
-    "SELECT media_asset_id, current_version_id FROM media_asset_metadata WHERE tenant_id = ?1",
+    `SELECT media_asset_id, current_version_id FROM ${metadataTable} WHERE tenant_id = ?1`,
   ).bind(tenantId).all<{ media_asset_id: string; current_version_id: string | null }>();
   const roomRows = await db.prepare(
     "SELECT id FROM room_types WHERE tenant_id = ?1",
@@ -127,6 +138,7 @@ async function loadState(db: D1Like, tenantId: string) {
       row.media_asset_id, row.current_version_id,
     ])),
     roomTypes: new Set(roomRows.results.map((row) => row.id)),
+    metadataTable,
   };
 }
 
@@ -151,6 +163,7 @@ function assetStatements(
   mediaId: string,
   isNew: boolean,
   currentVersionId: string | null,
+  metadataTable: MediaMetadataTable,
 ): SqlStatement[] {
   const now = input.now ?? "";
   const sourceAssetId = `${photo.aliases[0].aliasType}:${photo.aliases[0].aliasValue}`;
@@ -185,7 +198,7 @@ function assetStatements(
       params: [`${mediaId}:v1`, mediaId, sourceAssetId, photo.url, photo.width, photo.height, now],
     });
     statements.push({
-      sql: `INSERT INTO media_asset_metadata
+      sql: `INSERT INTO ${metadataTable}
               (media_asset_id, tenant_id, current_version_id, created_at, updated_at)
             VALUES (?1, ?2, ?3, ?4, ?4)`,
       params: [mediaId, input.tenantId, `${mediaId}:v1`, now],
@@ -275,7 +288,7 @@ export async function planPhotoImport(
       createdInPlan.add(mediaId);
     }
     statements.push(...assetStatements(
-      input, photo, mediaId, !exists, state.currentVersions.get(mediaId) ?? null,
+      input, photo, mediaId, !exists, state.currentVersions.get(mediaId) ?? null, state.metadataTable,
     ));
 
     const existing = await existingPlacements(db, input.tenantId, photo.roomTypeRef);

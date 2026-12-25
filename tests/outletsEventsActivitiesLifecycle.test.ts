@@ -216,12 +216,9 @@ test("1. Outlet types lookup and Outlet CRUD with slug uniqueness & property sco
       status: "draft",
     }),
   });
-  await assert.rejects(
-    async () => {
-      await saveAdminOutlet(dupSlugReq, env, undefined, auth(portfolioAdmin));
-    },
-    /UNIQUE constraint failed/i,
-  );
+  const dupSlugRes = await saveAdminOutlet(dupSlugReq, env, undefined, auth(portfolioAdmin));
+  assert.equal(dupSlugRes.status, 409);
+  assert.equal((await dupSlugRes.json()).error, "slug_conflict");
 
   // 1d. Property authorization enforcement
   const unauthorizedReq = new Request("https://admin.test/api/admin/outlets/outlet-public-house", {

@@ -60,6 +60,24 @@ function normalizeOutletInput(raw: any) {
   };
 }
 
+/** A portfolio principal may name any location; only this tenant's rows qualify. */
+async function locationBelongsToTenant(db: D1Database, tenantId: string, locationId: string): Promise<boolean> {
+  const row = await db.prepare(
+    "SELECT id FROM locations WHERE tenant_id = ?1 AND id = ?2",
+  ).bind(tenantId, locationId).first();
+  return Boolean(row);
+}
+
+/** Map outlet unique-index violations without mislabelling an id collision as a slug conflict. */
+function outletUniqueConflictResponse(error: unknown): Response | null {
+  const message = error instanceof Error ? error.message : String(error);
+  if (!/UNIQUE constraint failed/i.test(message)) return null;
+  if (/outlets\.slug/i.test(message)) {
+    return json({ error: "slug_conflict", message: "An outlet with this slug already exists" }, 409);
+  }
+  return json({ error: "conflict", message: "An outlet with this ID already exists" }, 409);
+}
+
 function normalizeActivityInput(raw: any) {
   if (!raw || typeof raw !== "object") return raw;
   return {
@@ -195,7 +213,7 @@ export async function saveAdminOutlet(
     const targetId = (rawBody as any)?.id || crypto.randomUUID();
     const locationId = rawLocationId ?? null;
     if (locationId) {
-      if (!isPropertyAuthorized(principal, locationId)) {
+      if (!isPropertyAuthorized(principal, locationId) || !(await locationBelongsToTenant(db, principal.tenantId, locationId))) {
         return json({ error: "forbidden" }, 403);
       }
     } else if (principal.authorizedProperties !== "all") {
@@ -216,7 +234,7 @@ export async function saveAdminOutlet(
       return json({ error: "conflict", message: "An outlet with this ID already exists" }, 409);
     }
 
-    await db.prepare(
+    const insertStatement = db.prepare(
       `INSERT INTO outlets (
          id, tenant_id, location_id, name, outlet_name, short_name, slug, status,
          outlet_type_id, short_description, long_description, hours_of_operation,
@@ -230,36 +248,43 @@ export async function saveAdminOutlet(
          ?20, ?21, ?22, ?23, ?24, ?25, ?26,
          ?27, ?28, datetime('now'), datetime('now')
        )`,
-    ).bind(
-      targetId,
-      principal.tenantId,
-      locationId,
-      value.name,
-      value.outletName ?? null,
-      value.shortName ?? null,
-      value.slug,
-      value.status,
-      value.outletTypeId ?? null,
-      value.shortDescription ?? null,
-      value.longDescription ?? null,
-      value.hoursOfOperation ?? null,
-      value.addressLine1 ?? null,
-      value.addressLine2 ?? null,
-      value.city ?? null,
-      value.state ?? null,
-      value.postalCode ?? null,
-      value.latitude ?? null,
-      value.longitude ?? null,
-      value.phone ?? null,
-      value.email ?? null,
-      value.website ?? null,
-      value.instagram ?? null,
-      value.facebook ?? null,
-      value.yelp ?? null,
-      value.reservationsUrl ?? null,
-      value.googleMapsUrl ?? null,
-      value.imageMediaAssetId ?? null,
-    ).run();
+    );
+    try {
+      await insertStatement.bind(
+        targetId,
+        principal.tenantId,
+        locationId,
+        value.name,
+        value.outletName ?? null,
+        value.shortName ?? null,
+        value.slug,
+        value.status,
+        value.outletTypeId ?? null,
+        value.shortDescription ?? null,
+        value.longDescription ?? null,
+        value.hoursOfOperation ?? null,
+        value.addressLine1 ?? null,
+        value.addressLine2 ?? null,
+        value.city ?? null,
+        value.state ?? null,
+        value.postalCode ?? null,
+        value.latitude ?? null,
+        value.longitude ?? null,
+        value.phone ?? null,
+        value.email ?? null,
+        value.website ?? null,
+        value.instagram ?? null,
+        value.facebook ?? null,
+        value.yelp ?? null,
+        value.reservationsUrl ?? null,
+        value.googleMapsUrl ?? null,
+        value.imageMediaAssetId ?? null,
+      ).run();
+    } catch (error) {
+      const conflict = outletUniqueConflictResponse(error);
+      if (conflict) return conflict;
+      throw error;
+    }
 
     const saved = await db.prepare(
       "SELECT * FROM outlets WHERE tenant_id = ?1 AND id = ?2",
@@ -287,74 +312,81 @@ export async function saveAdminOutlet(
 
   const locationId = rawLocationId !== undefined ? rawLocationId : existing.location_id;
   if (locationId) {
-    if (!isPropertyAuthorized(principal, locationId)) {
+    if (!isPropertyAuthorized(principal, locationId) || !(await locationBelongsToTenant(db, principal.tenantId, locationId))) {
       return json({ error: "forbidden" }, 403);
     }
   } else if (principal.authorizedProperties !== "all") {
     return json({ error: "forbidden" }, 403);
   }
 
-  const updateRes = (await db.prepare(
-    `UPDATE outlets SET
-       location_id = ?3,
-       name = ?4,
-       outlet_name = ?5,
-       short_name = ?6,
-       slug = ?7,
-       status = ?8,
-       outlet_type_id = ?9,
-       short_description = ?10,
-       long_description = ?11,
-       hours_of_operation = ?12,
-       address_line_1 = ?13,
-       address_line_2 = ?14,
-       city = ?15,
-       state = ?16,
-       postal_code = ?17,
-       latitude = ?18,
-       longitude = ?19,
-       phone = ?20,
-       email = ?21,
-       website = ?22,
-       instagram = ?23,
-       facebook = ?24,
-       yelp = ?25,
-       reservations_url = ?26,
-       google_maps_url = ?27,
-       image_media_asset_id = ?28,
-       updated_at = datetime('now')
-     WHERE tenant_id = ?1 AND id = ?2 AND location_id IS ?29`,
-  ).bind(
-    principal.tenantId,
-    outletId,
-    locationId,
-    value.name,
-    value.outletName ?? null,
-    value.shortName ?? null,
-    value.slug,
-    value.status,
-    value.outletTypeId ?? null,
-    value.shortDescription ?? null,
-    value.longDescription ?? null,
-    value.hoursOfOperation ?? null,
-    value.addressLine1 ?? null,
-    value.addressLine2 ?? null,
-    value.city ?? null,
-    value.state ?? null,
-    value.postalCode ?? null,
-    value.latitude ?? null,
-    value.longitude ?? null,
-    value.phone ?? null,
-    value.email ?? null,
-    value.website ?? null,
-    value.instagram ?? null,
-    value.facebook ?? null,
-    value.yelp ?? null,
-    value.reservationsUrl ?? null,
-    value.googleMapsUrl ?? null,
-    value.imageMediaAssetId ?? null,
-    existing.location_id ?? null,
-  ).run()) as { meta?: { changes?: number } };
+  let updateRes: { meta?: { changes?: number } };
+  try {
+    updateRes = (await db.prepare(
+      `UPDATE outlets SET
+         location_id = ?3,
+         name = ?4,
+         outlet_name = ?5,
+         short_name = ?6,
+         slug = ?7,
+         status = ?8,
+         outlet_type_id = ?9,
+         short_description = ?10,
+         long_description = ?11,
+         hours_of_operation = ?12,
+         address_line_1 = ?13,
+         address_line_2 = ?14,
+         city = ?15,
+         state = ?16,
+         postal_code = ?17,
+         latitude = ?18,
+         longitude = ?19,
+         phone = ?20,
+         email = ?21,
+         website = ?22,
+         instagram = ?23,
+         facebook = ?24,
+         yelp = ?25,
+         reservations_url = ?26,
+         google_maps_url = ?27,
+         image_media_asset_id = ?28,
+         updated_at = datetime('now')
+       WHERE tenant_id = ?1 AND id = ?2 AND location_id IS ?29`,
+    ).bind(
+      principal.tenantId,
+      outletId,
+      locationId,
+      value.name,
+      value.outletName ?? null,
+      value.shortName ?? null,
+      value.slug,
+      value.status,
+      value.outletTypeId ?? null,
+      value.shortDescription ?? null,
+      value.longDescription ?? null,
+      value.hoursOfOperation ?? null,
+      value.addressLine1 ?? null,
+      value.addressLine2 ?? null,
+      value.city ?? null,
+      value.state ?? null,
+      value.postalCode ?? null,
+      value.latitude ?? null,
+      value.longitude ?? null,
+      value.phone ?? null,
+      value.email ?? null,
+      value.website ?? null,
+      value.instagram ?? null,
+      value.facebook ?? null,
+      value.yelp ?? null,
+      value.reservationsUrl ?? null,
+      value.googleMapsUrl ?? null,
+      value.imageMediaAssetId ?? null,
+      existing.location_id ?? null,
+    ).run()) as { meta?: { changes?: number } };
+  } catch (error) {
+    const conflict = outletUniqueConflictResponse(error);
+    if (conflict) return conflict;
+    throw error;
+  }
 
   if ((updateRes.meta?.changes ?? 0) === 0) {
     const current = (await db.prepare(

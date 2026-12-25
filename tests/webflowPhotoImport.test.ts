@@ -142,6 +142,51 @@ test("first import creates permanent master IDs, aliases and ordered placements"
   db.close();
 });
 
+test("importing against the canonical plural media metadata table targets media_assets_metadata", async () => {
+  const db = makeDb();
+  db.exec("ALTER TABLE media_asset_metadata RENAME TO media_assets_metadata");
+  const plan = await planPhotoImport(d1(db), input(snapshot()));
+  assert.ok(plan.statements.some((s) => s.sql.includes("INSERT INTO media_assets_metadata")));
+  assert.equal(plan.statements.some((s) => s.sql.includes("media_asset_metadata")), false);
+  await applyPhotoImport(executor(db), plan);
+  const count = db.prepare("SELECT COUNT(*) AS n FROM media_assets_metadata").get() as { n: number };
+  assert.ok(count.n > 0);
+  db.close();
+});
+
+test("published gallery URL refresh resolves the canonical plural metadata table", async () => {
+  const db = makeDb();
+  db.exec("ALTER TABLE media_asset_metadata RENAME TO media_assets_metadata");
+  const api = d1Db(db);
+  const snap = snapshot();
+  await applyPhotoImport(executor(db), await planPhotoImport(d1(db), input(snap)));
+  db.exec(`
+    INSERT INTO content_items (id, tenant_id, location_id, kind, slug, status)
+      VALUES ('gallery-ci','${TENANT}','${LOCATION}','room_gallery','rt-alpine','published');
+    INSERT INTO content_revisions (id, content_item_id, revision, payload_json, created_by)
+      VALUES ('gallery-r','gallery-ci',1,'{"items":[]}','test');
+  `);
+  const records = await loadPublishedCollection(api, { tenantId: TENANT }, "roomGallery");
+  const built = await buildSnapshot("roomGallery", records);
+  await saveSnapshot(api, { tenantId: TENANT }, "roomGallery", built);
+  const mediaId = (db.prepare(
+    "SELECT media_asset_id FROM media_aliases WHERE alias_value='aaaaaaaaaaaaaaaaaaaaaaaa'",
+  ).get() as { media_asset_id: string }).media_asset_id;
+  const changedUrl = "https://cdn.prod.website-files.com/site/aaaaaaaaaaaaaaaaaaaaaaaa_canonical.jpg";
+  const changed = snapshot({
+    photos: snap.photos.map((photo) =>
+      photo.sourceAssetId === "webflow_file_id:aaaaaaaaaaaaaaaaaaaaaaaa"
+        ? { ...photo, url: changedUrl }
+        : photo),
+  });
+  await applyPhotoImport(executor(db), await planPhotoImport(d1(db), input(changed)));
+  const refresh = await refreshPublishedGalleryUrls(api, TENANT, new Set([mediaId]));
+  assert.equal(refresh.refreshed, true);
+  const guest = await loadPublishedGalleries(api, TENANT);
+  assert.ok(Object.values(guest).some((gallery) => gallery.images.includes(changedUrl)));
+  db.close();
+});
+
 test("a URL change updates the same master ID and placement", async () => {
   const db = makeDb();
   const original = snapshot();

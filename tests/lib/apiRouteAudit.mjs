@@ -396,6 +396,14 @@ export function seedBaseline(db) {
       '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M0 0h24v24H0z"/></svg>',
       '${"1".repeat(64)}', '${"2".repeat(64)}', '0 0 24 24', 1, 'active'
     );
+    INSERT INTO icons (
+      id, tenant_id, name, slug, category, category_id, svg_content, svg_hash,
+      normalized_svg_hash, view_box, is_global, status
+    ) VALUES (
+      '22222222-2222-4222-8222-222222222222', '${TENANT}', 'Audit Icon Two', 'audit-icon-two', 'other', 'other',
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/></svg>',
+      '${"3".repeat(64)}', '${"4".repeat(64)}', '0 0 24 24', 1, 'active'
+    );
     INSERT INTO amenities_features (
       id, tenant_id, name, short_name, short_description, long_description, slug,
       type_id, category_id, active, sort_order, is_global, icon_id
@@ -516,8 +524,9 @@ export function seedBaseline(db) {
     INSERT INTO guest_email_deliveries (id, tenant_id, contact_id, campaign_id, cart_id, status, idempotency_key, scheduled_at, expires_at) VALUES
       ('delivery-1', '${TENANT}', 'contact-1', 'campaign-1', 'cart-1', 'queued', 'idem-1', datetime('now', '-1 day'), datetime('now', '+30 days'));
 
-    INSERT INTO mews_reference_sync (tenant_id, location_id, reference_type, reference_id, payload_json, source_system) VALUES
-      ('${TENANT}', '${LOCATION}', 'room_category', 'mews-cat-alpine', '{"id":"mews-cat-alpine","name":"Alpine Suite"}', 'mews');
+    INSERT INTO mews_reference_sync (id, tenant_id, location_id, reference_type, reference_id, payload_json, source_system) VALUES
+      ('mews-ref-cat-alpine', '${TENANT}', '${LOCATION}', 'room_category', 'mews-cat-alpine', '{"id":"mews-cat-alpine","name":"Alpine Suite"}', 'mews'),
+      ('mews-ref-cat-alpine-v2', '${TENANT}', '${LOCATION}', 'room_category', 'mews-cat-alpine-v2', '{"id":"mews-cat-alpine-v2","name":"Alpine Suite Deluxe"}', 'mews');
 
     INSERT INTO custom_theme_revisions (theme_id, version, light_tokens_json, dark_tokens_json, dimensions_json, actor, note)
       SELECT theme_id, 2, light_tokens_json, dark_tokens_json, dimensions_json, 'admin@example.com', 'Audit draft'
@@ -754,12 +763,102 @@ export function identityLabel(spec, concretePath) {
 }
 
 /**
+ * Dispatch one request against a caller-owned SQLite connection and environment.
+ * Used by both the isolated route audit and the D1 persistence audit so write
+ * and read-back share one migrated database. Does not close the connection.
+ */
+export async function dispatchRequest(db, spec, envOptions = {}) {
+  installFetchMock();
+  const workerInfo = await loadWorker();
+  const env = buildEnv(db, { localPreview: Boolean(spec.localPreview), env: spec.env, ...envOptions });
+  let assetsFetches = 0;
+  const originalAssetsFetch = env.ASSETS.fetch;
+  env.ASSETS.fetch = async (...args) => { assetsFetches += 1; return originalAssetsFetch(...args); };
+
+  const path = materializePath(spec.path, spec.params);
+  const url = new URL(path, BASE_URL);
+  if (spec.query) {
+    for (const [key, value] of Object.entries(spec.query)) {
+      if (Array.isArray(value)) value.forEach((v) => url.searchParams.append(key, String(v)));
+      else if (value !== undefined && value !== null) url.searchParams.set(key, String(value));
+    }
+  }
+
+  const headers = new Headers(spec.headers ?? {});
+  const jwt = resolveJwtForSpec(spec, path);
+  if (jwt) headers.set("cf-access-jwt-assertion", jwt);
+  if (spec.localPreview) headers.set("x-local-preview", "1");
+
+  let body = spec.body;
+  if (body !== undefined && !(body instanceof FormData) && !(body instanceof Uint8Array) && typeof body !== "string") {
+    headers.set("content-type", "application/json");
+    body = JSON.stringify(body);
+  } else if (body !== undefined && spec.contentType && !headers.has("content-type")) {
+    headers.set("content-type", spec.contentType);
+  }
+
+  resetUpstreamRequests();
+  const pending = [];
+  const ctx = {
+    waitUntil(promise) { pending.push(Promise.resolve(promise).catch(() => undefined)); },
+    passThroughOnException() {},
+  };
+  const request = new Request(url.toString(), {
+    method: spec.method ?? "GET",
+    headers,
+    ...(spec.method && ["POST", "PUT", "PATCH", "DELETE"].includes(spec.method) && body !== undefined ? { body } : {}),
+  });
+
+  let response;
+  let thrown = null;
+  try {
+    response = await workerInfo.worker.fetch(request, env, ctx);
+  } catch (error) {
+    thrown = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
+  }
+
+  if (pending.length) {
+    await Promise.race([
+      Promise.allSettled(pending),
+      new Promise((resolve) => setTimeout(resolve, 500)),
+    ]);
+  }
+
+  let text = "";
+  let json = null;
+  let contentType = "";
+  let status = 0;
+  let headersOut = {};
+  if (response) {
+    status = response.status;
+    contentType = response.headers.get("content-type") ?? "";
+    headersOut = Object.fromEntries(response.headers.entries());
+    if (spec.method !== "HEAD") {
+      text = await response.text();
+      if (contentType.includes("json")) {
+        try { json = JSON.parse(text); } catch { json = null; }
+      }
+    }
+  }
+
+  return {
+    method: spec.method ?? "GET",
+    status,
+    contentType,
+    headers: headersOut,
+    text,
+    json,
+    thrown,
+    assetsFetches,
+    upstream: getUpstreamRequests(),
+  };
+}
+
+/**
  * Run one request against a fresh copy of the seeded template database.
  * Spec: { method, path, params, query, body, rawBody, contentType, jwt, headers, localPreview }
  */
 export async function runRequest(spec) {
-  installFetchMock();
-  const workerInfo = await loadWorker();
   const template = ensureTemplateDb();
   const dir = mkdtempSync(join(tmpdir(), "cow214-run-"));
   const dbPath = join(dir, "db.sqlite");
@@ -768,88 +867,7 @@ export async function runRequest(spec) {
   db.exec("PRAGMA foreign_keys = ON");
 
   try {
-    const env = buildEnv(db, { localPreview: Boolean(spec.localPreview), env: spec.env });
-    let assetsFetches = 0;
-    const originalAssetsFetch = env.ASSETS.fetch;
-    env.ASSETS.fetch = async (...args) => { assetsFetches += 1; return originalAssetsFetch(...args); };
-
-    const path = materializePath(spec.path, spec.params);
-    const url = new URL(path, BASE_URL);
-    if (spec.query) {
-      for (const [key, value] of Object.entries(spec.query)) {
-        if (Array.isArray(value)) value.forEach((v) => url.searchParams.append(key, String(v)));
-        else if (value !== undefined && value !== null) url.searchParams.set(key, String(value));
-      }
-    }
-
-    const headers = new Headers(spec.headers ?? {});
-    const jwt = resolveJwtForSpec(spec, path);
-    if (jwt) headers.set("cf-access-jwt-assertion", jwt);
-    if (spec.localPreview) headers.set("x-local-preview", "1");
-
-    let body = spec.body;
-    if (body !== undefined && !(body instanceof FormData) && !(body instanceof Uint8Array) && typeof body !== "string") {
-      headers.set("content-type", "application/json");
-      body = JSON.stringify(body);
-    } else if (body !== undefined && spec.contentType && !headers.has("content-type")) {
-      headers.set("content-type", spec.contentType);
-    }
-
-    resetUpstreamRequests();
-    const pending = [];
-    const ctx = {
-      waitUntil(promise) { pending.push(Promise.resolve(promise).catch(() => undefined)); },
-      passThroughOnException() {},
-    };
-    const request = new Request(url.toString(), {
-      method: spec.method ?? "GET",
-      headers,
-      ...(spec.method && ["POST", "PUT", "PATCH", "DELETE"].includes(spec.method) && body !== undefined ? { body } : {}),
-    });
-
-    let response;
-    let thrown = null;
-    try {
-      response = await workerInfo.worker.fetch(request, env, ctx);
-    } catch (error) {
-      thrown = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
-    }
-
-    if (pending.length) {
-      await Promise.race([
-        Promise.allSettled(pending),
-        new Promise((resolve) => setTimeout(resolve, 500)),
-      ]);
-    }
-
-    let text = "";
-    let json = null;
-    let contentType = "";
-    let status = 0;
-    let headersOut = {};
-    if (response) {
-      status = response.status;
-      contentType = response.headers.get("content-type") ?? "";
-      headersOut = Object.fromEntries(response.headers.entries());
-      if (spec.method !== "HEAD") {
-        text = await response.text();
-        if (contentType.includes("json")) {
-          try { json = JSON.parse(text); } catch { json = null; }
-        }
-      }
-    }
-
-    return {
-      method: spec.method ?? "GET",
-      status,
-      contentType,
-      headers: headersOut,
-      text,
-      json,
-      thrown,
-      assetsFetches,
-      upstream: getUpstreamRequests(),
-    };
+    return await dispatchRequest(db, spec);
   } finally {
     db.close();
     rmSync(dir, { recursive: true, force: true });

@@ -307,9 +307,26 @@ check("SVG upload/check routes are explicitly flagged, not documented as functio
 check("canonical API deliverables exist", () => {
   for (const file of [
     "docs/api/openapi.yaml", "docs/api/README.md", "docs/api/route-matrix.md",
-    "docs/api/route-inventory.json", "docs/api/route-evidence.md", "docs/api/reference.html",
+    "docs/api/route-inventory.json", "docs/api/route-evidence.md", "docs/api/d1-audit-evidence.md", "docs/api/reference.html",
   ]) require_(existsSync(resolve(root, file)) && statSync(resolve(root, file)).size > 0, `missing or empty ${file}`);
   return true;
+});
+
+check("D1 audit evidence covers every D1-backed operation", () => {
+  const evidence = read("docs/api/d1-audit-evidence.md");
+  const d1Operations = inventory.routes
+    .filter((route) => (route.storage ?? "").toLowerCase().includes("d1"))
+    .flatMap((route) => route.methods.map((method) => ({ method, path: route.path })));
+  let good = true;
+  for (const { method, path } of d1Operations) {
+    if (!evidence.includes(`| ${method} | \`${path}\` |`)) {
+      good = false;
+      require_(false, `D1 audit evidence omits ${method} ${path}`);
+    }
+  }
+  require_(evidence.includes(`**${d1Operations.length} D1-backed operations**`), "D1 audit evidence operation count is stale");
+  require_(/Audit failures: 0/.test(evidence), "D1 audit evidence must record zero audit failures");
+  return good;
 });
 
 check("AGENTS.md points at the canonical contract and write/read-back verification", () => {

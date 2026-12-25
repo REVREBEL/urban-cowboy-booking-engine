@@ -130,7 +130,7 @@ async function main() {
       locationId,
       plan,
       source: { sourcePageUrl: sourceUrl, feedDigest: digest, fetchedAt: new Date().toISOString() },
-    });
+    }, "media_assets_metadata");
     await writeFile(sqlOut, renderSql(statements), "utf8");
     console.log(`\nwrote ${statements.length} statements to ${sqlOut}`);
     if (skippedRooms.length > 0) {

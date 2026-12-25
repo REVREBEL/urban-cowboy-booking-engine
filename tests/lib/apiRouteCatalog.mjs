@@ -274,11 +274,11 @@ export const SPECIFIC = {
   },
   "PATCH /api/admin/amenities-features/{featureId}/icon": {
     params: { featureId: "feature-1" },
-    body: { iconId: "11111111-1111-4111-8111-111111111111" },
+    body: { iconId: "22222222-2222-4222-8222-222222222222" },
   },
   "PATCH /api/admin/amenities-features/{featureId}/scope": {
     params: { featureId: "feature-1" },
-    body: { isGlobal: false, locationIds: ["catskills"] },
+    body: { isGlobal: false, locationIds: ["catskills", "nashville"] },
   },
   "GET /api/admin/icons": {},
   "POST /api/admin/icons": {
@@ -623,7 +623,7 @@ export const SPECIFIC = {
   "GET /api/admin/rooms/{roomId}/amenities": { params: { roomId: "room-alpine" } },
   "PUT /api/admin/rooms/{roomId}/amenities": {
     params: { roomId: "room-alpine" },
-    body: { items: [{ amenityId: "feature-1", displayOrder: 0, excluded: false }] },
+    body: { items: [{ amenityId: "feature-1", displayOrder: 2, excluded: true }] },
   },
   "PUT /api/admin/rooms/{roomId}/policies": {
     params: { roomId: "room-alpine" },
@@ -702,7 +702,7 @@ export const SPECIFIC = {
   },
   "POST /api/admin/rooms/{roomId}/mews-category": {
     params: { roomId: "room-alpine" },
-    body: { mewsRoomCategoryId: "mews-cat-alpine" },
+    body: { mewsRoomCategoryId: "mews-cat-alpine-v2" },
   },
   "POST /api/admin/rooms/{roomId}/publish": { params: { roomId: "room-alpine" }, body: { status: "published" } },
 
