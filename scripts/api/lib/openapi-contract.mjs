@@ -198,7 +198,7 @@ export const SCHEMAS = {
     properties: {
       scope: { type: "string", enum: ["tenant", "property"] },
       locationId: { type: ["string", "null"], minLength: 1, maxLength: 200 },
-      text: { type: ["string", "null"], maxLength: 2000, description: "Global bound APP_COPY_TEXT_MAX_LENGTH = 2000. The effective limit is the per-record sys_app_copy.max_characters from the catalog (currently 100 for Policy Language text fields), enforced by validateAppCopyText() on the Worker; Policy Language also rejects CR/LF (single line). The admin counter reads the same value from AppCopyDefinitionView.maxCharacters." },
+      text: { type: ["string", "null"], maxLength: 2000, description: "Global bound APP_COPY_TEXT_MAX_LENGTH = 2000. The effective limit is the per-record sys_app_copy.max_characters from the catalog (currently 75 for Policy Language text fields), enforced by validateAppCopyText() on the Worker; Policy Language also rejects CR/LF (single line). The admin counter reads the same value from AppCopyDefinitionView.maxCharacters." },
       iconId: { type: ["string", "null"], minLength: 1, maxLength: 200 },
       inherit: { type: "boolean", default: false },
     },
