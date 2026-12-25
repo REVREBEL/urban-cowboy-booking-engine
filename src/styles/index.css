@@ -16,6 +16,79 @@
 }
 
 
+/* Class-based dark mode, matching /api/theme.css (.dark) and the admin theme. */
+@custom-variant dark (&:is(.dark *));
+
+/* Baseline fallback only: /api/theme.css is loaded last in <head> and overrides
+   these values with the tenant's effective published revision before paint. */
+
+
+
+:root {
+  /* Semantic colors (seeded theme_default v1 baseline) */
+
+  --foreground: var(--lake-forest-500);
+  --background: var(--alpine-linen-500);
+
+  --primary: var(--lake-forest-500);
+  --primary-foreground: var(--alpine-linen-500);
+
+  --secondary: var(--lake-forest-500);
+  --secondary-foreground: var(--alpine-linen-500);
+
+  --accent: var(--lake-forest-50);
+  --accent-foreground: var(--alpine-linen-50);
+
+  --emphasis: var(--copper-500);
+  --emphasis-foreground: var(--alpine-linen-500);
+
+  --error: var(--bandana-red-500);
+  --error-foreground: var(--alpine-linen-50);
+
+  --popover: var(--alpine-linen-200);
+  --popover-foreground: var(--lake-forest-300);
+
+  --card: var(--alpine-linen-200);
+  --card-foreground: var(--lake-forest-300);
+
+  --muted: var(--alpine-linen-100);
+  --muted-foreground: var(--lake-forest-300);
+
+  --input: var(--alpine-linen-100);
+  --input-foreground: var(--lake-forest-300);
+
+  --chart-1: var(--lodge-yellow-500);
+  --chart-2: var(--nude-ember-500);
+  --chart-3: var(--bandana-red-500);
+  --chart-4: var(--oxidized-teal-200);
+  --chart-5: var(--copper-500);
+
+    --ring: var(--color-paper-500)
+
+  --sidebar: var(--alpine-linen-100);
+  --sidebar-foreground: var(--lake-forest-500);
+
+  --sidebar-primary: var(--lake-forest-500);
+  --sidebar-primary-foreground: var(--alpine-linen-100);
+
+  --sidebar-accent: var(--alpine-linen-100);
+  --sidebar-accent-foreground: var(--lake-forest-500);
+
+  --sidebar-border: var(--lake-forest-300);
+  --sidebar-ring: var(--alpine-linen-100);
+
+  --shadow-card: var(--paper-700);
+
+  --destructive: var(--bandana-red-400);
+  --destructive-foreground: var(--paper-500);
+
+  --border: var(--lake-forest-300);
+}
+
+
+
+
+
 /* ============================================================================
    2. TAILWIND THEME
    Palette aliases and semantic roles, with no duplicate semantic :root layer.
@@ -81,74 +154,6 @@
   --color-destructive-foreground: var(--destructive-foreground);
 
   --color-border: var(--border);
-
-}
-
-/* Class-based dark mode, matching /api/theme.css (.dark) and the admin theme. */
-@custom-variant dark (&:is(.dark *));
-
-/* Baseline fallback only: /api/theme.css is loaded last in <head> and overrides
-   these values with the tenant's effective published revision before paint. */
-:root {
-  /* Semantic colors (seeded theme_default v1 baseline) */
-
-  --foreground: oklch(0.3569 0.0491 155.2226);
-  --background: oklch(0.8611 0.0101 87.4781);
-
-  --primary: oklch(0.3569 0.0491 155.2226);
-  --primary-foreground: oklch(0.9311 0.0112 89.7258);
-
-  --secondary: oklch(0.3351 0.0102 139.4366);
-  --secondary-foreground: oklch(0.9311 0.0112 89.7258);
-
-  --accent: oklch(0.6974 0.0223 156.5999);
-  --accent-foreground: oklch(0.9311 0.0112 89.7258);
-
-  --emphasis: var(--copper);
-  --emphasis-foreground: var(--alpine-linen);
-
-  --error: var(--bandana-red);
-  --error-foreground: var(--alpine-linen-muted);
-
-  --popover: oklch(0.9584 0.0029 84.5591);
-  --popover-foreground: oklch(0.3569 0.0491 155.2226);
-
-  --card: oklch(0.9460 0.0041 91.4475);
-  --card-foreground: oklch(0.3569 0.0491 155.2226);
-
-  --muted: oklch(0.8611 0.0101 87.4781);
-  --muted-foreground: oklch(0.4638 0.0396 156.4351);
-
-  --input: oklch(0.9584 0.0029 84.5591);
-  --input-foreground: oklch(0.3569 0.0491 155.2226);
-
-  --chart-1: oklch(0.8978 0.1586 95.7864);
-  --chart-2: oklch(0.8063 0.0853 19.9987);
-  --chart-3: oklch(0.6111 0.1696 30.0440);
-  --chart-4: oklch(0.4917 0.0748 217.8240);
-  --chart-5: oklch(0.3513 0.0409 33.0150);
-
-  --ring: oklch(0.9859 0.0011 17.1780);
-
-  --sidebar: oklch(0.8893 0.0075 80.7199);
-  --sidebar-foreground: oklch(0.3569 0.0491 155.2226);
-
-  --sidebar-primary: oklch(0.3569 0.0491 155.2226);
-  --sidebar-primary-foreground: oklch(0.9311 0.0112 89.7258);
-
-  --sidebar-accent: oklch(0.9163 0.0058 84.5672);
-  --sidebar-accent-foreground: oklch(0.3569 0.0491 155.2226);
-
-  --sidebar-border: oklch(0.3569 0.0491 155.2226);
-  --sidebar-ring: oklch(0.9726 0.0026 106.4485);
-
-  --shadow-card: 0 4px 20px -2px var(--paper-700);
-
-  --destructive: oklch(0.3513 0.0409 33.0150);
-  --destructive-foreground: oklch(0.9851 0 0);
-
-  --border: oklch(0.3569 0.0491 155.2226);
-
 
 
   /* Calendar date status colors. */

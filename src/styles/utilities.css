@@ -1,12 +1,7 @@
-:root {
-  --button-primary: oklch(98.2% 0.00 11.251);
-  --button-primary-foreground: oklch(27.726% 0.05667 152.427);
-  --color-button-primary-hover:oklch(58.922% 0.03132 158.234);
-
-  --button-secondary:  oklch(93.112% 0.01107 89.719);
-  --button-secondary-foreground: oklch(27.726% 0.05667 152.427);
-  --button-secondary-hover:  oklch(94.9% 0.00817 91.496);
-}
+/* ============================================================================
+   3. Component & Utilities Layer
+   Button tokens, control palettes, focus states & offer/card themes
+========================================================================= */
 
 @theme {
 
@@ -20,15 +15,13 @@
   --border-btn-lg: 2.25px;
 
   /* Button Colors */
-  --color-button-primary: oklch(98.2% 0.00 11.251);
-  --color-button-primary-foreground: oklch(27.726% 0.05667 152.427);
-  --color-button-primary-hover: oklch(58.922% 0.03132 158.234);
+  --color-button-primary: var(--button-primary);
+  --color-button-primary-foreground:  var(--lake-forest);
+  --color-button-primary-hover:  var(--lake-forest-fade);
 
-  --color-button-secondary: oklch(93.112% 0.01107 89.719);
-  --color-button-secondary-foreground: oklch(27.726% 0.05667 152.427);
-  --color-button-secondary-hover: oklch(94.9% 0.00817 91.496);
-}
-
+  --color-button-secondary: var(--alpine-linen);
+  --color-button-secondary-foreground: var(--lake-forest);
+  --color-button-secondary-hover: var(--alpine-linen-fade);
 
 /* Palette color combinations are implemented below as control-color-* utilities. */
 
@@ -137,17 +130,17 @@
   color: var(--smoke);
   font-size: var(--text-sm);
   line-height: 1.5;
-  box-shadow: 0 1px 2px rgb(78 51 45 / 0.04);
+  box-shadow: 0 1px 2px var(--cowboy-umber);
   outline: none;
   transition: border-color 160ms ease, box-shadow 160ms ease;
 
   &:focus {
     border-color: var(--cowboy-umber);
-    box-shadow: 0 0 0 3px rgb(78 51 45 / 0.08);
+    box-shadow: 0 0 0 3px var(--cowboy-umber);
   }
 
   &::placeholder {
-    color: rgb(107 98 89 / 0.55);
+    color: color-mix(in srgb, var(--cowboy-umber) 70%, white);
   }
 }
 
