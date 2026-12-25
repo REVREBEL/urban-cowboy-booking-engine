@@ -170,6 +170,13 @@ test("runtime evidence matrix covers every operation", () => {
   }
   assert.match(evidence, /Unsupported environments and explicit failure boundaries/);
   assert.match(evidence, /912 path\/method pairs/);
+  assert.match(evidence, /Scope and limits/);
+  assert.match(evidence, /must not be represented as exhaustive functional certification/);
+  for (const issue of ["COW-215", "COW-216", "COW-217", "COW-218"]) {
+    assert.ok(evidence.includes(issue), `evidence matrix must reference open follow-up ${issue}`);
+  }
+  assert.match(evidence, /cannot currently succeed through the Worker route/);
+  assert.match(evidence, /group catalog metadata and reusable-content frontend binding remain missing/);
 });
 
 test("generators report current outputs and the verifier passes", () => {

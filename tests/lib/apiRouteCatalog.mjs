@@ -851,12 +851,12 @@ export const EXPECTED_FAILURES = {
   "POST /api/admin/recovery/redeem": {
     status: 409,
     error: "mews_revalidation_failed",
-    note: "No live Mews cart validator is wired to the Worker route; redemption fails closed with authority=unverified rather than trusting stale D1 state.",
+    note: "Cannot currently succeed through the Worker route: no live Mews cart validator is wired, so redemption fails closed with authority=unverified instead of trusting stale D1 state. Live-provider redemption wiring is tracked under COW-217.",
   },
   "POST /api/admin/media/upload": {
     status: 503,
     error: "squarespace_not_configured",
-    note: "Local/credential-less environment: multipart request reaches uploadAdminMedia and fails closed without SQUARESPACE_API_KEY. Production supplies the secret.",
+    note: "Credential-less fail-closed probe only: the multipart request reaches uploadAdminMedia and returns 503 without SQUARESPACE_API_KEY. This does not verify a configured upload path; external-provider end-to-end behavior is tracked under COW-217.",
   },
 };
 

@@ -168,6 +168,34 @@ test("nested system-admin router method table is complete and authorization-gate
   assert.equal(wrongPath.json?.error, "not_found");
 });
 
+test("independent nested-router source scan matches the inventory dispatch table", () => {
+  const root = resolve(import.meta.dirname, "..");
+  const source = readFileSync(resolve(root, "worker/system-admin.ts"), "utf8");
+  const literalPaths = new Set(
+    [...source.matchAll(/"(\/api\/admin\/system-[^"{}]+)"/g)]
+      .map((match) => match[1].replace(/\/$/, "")),
+  );
+  // The user item/access route is composed from one regex match; reflect both
+  // concrete templates instead of relying on the curated overlay alone.
+  const userMatchLine = source.split("\n").find((line) => line.includes("path.match(") && line.includes("system-users"));
+  assert.ok(
+    userMatchLine && userMatchLine.includes("([^/]+)") && userMatchLine.includes("(\\/access)?$"),
+    "system-admin user item/access regex dispatch was not found",
+  );
+  literalPaths.add("/api/admin/system-users/{id}");
+  literalPaths.add("/api/admin/system-users/{id}/access");
+
+  const nested = inventoryOperations().filter((operation) => operation.route.methodGuard === "nested-router");
+  const inventoryPaths = new Set(nested.map((operation) => operation.path));
+  assert.deepEqual([...literalPaths].sort(), [...inventoryPaths].sort(), "system-admin.ts path dispatch set");
+
+  const sourceMethods = new Set(
+    [...source.matchAll(/\bmethod\s*===\s*"(GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS)"/g)].map((match) => match[1]),
+  );
+  const inventoryMethods = new Set(nested.flatMap((operation) => operation.route.methods));
+  assert.deepEqual([...sourceMethods].sort(), [...inventoryMethods].sort(), "system-admin.ts method dispatch set");
+});
+
 test("Mews ROUTES table rejects unknown routes, unsupported methods and studio referers", async () => {
   const mews = inventoryOperations().filter((op) => op.path.startsWith("/api/mews/"));
   assert.equal(mews.length, 14, "mews operations");

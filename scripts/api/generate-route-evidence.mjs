@@ -41,6 +41,10 @@ function noteFor(operation, spec, result, expected, route) {
     notes.push("Cloudflare Access viewer required; local-preview marker works only on loopback with LOCAL_DEV_PREVIEW=1.");
   }
   if (operation.path === "/api/recovery") notes.push("Cloudflare Access admin required; not a public token read.");
+  if (operation.path === "/api/admin/app-copy") {
+    notes.push("Dispatch/status/shape only: observed fields are definitions, locations and selectedLocationId; group catalog metadata and reusable-content frontend binding remain missing under COW-218.");
+  }
+  if (operation.path === "/api/content/app-copy") notes.push("Dispatch/status/shape only; does not verify frontend reusable-content binding (COW-218).");
   if (!route.adminProxy) notes.push("Not exposed through the admin proxy allowlist.");
   if (expected.error) notes.push(`Explicit error: ${expected.error}.`);
   return notes.join(" ");
@@ -84,6 +88,16 @@ lines.push("> Runtime evidence, not a static claim: each row below comes from lo
 lines.push("");
 lines.push("Canonical contract: [`openapi.yaml`](./openapi.yaml) · inventory: [`route-inventory.json`](./route-inventory.json) · matrix: [`route-matrix.md`](./route-matrix.md) · usage: [`README.md`](./README.md).");
 lines.push("");
+lines.push("## Scope and limits (read before using this matrix)");
+lines.push("");
+lines.push("This matrix is **dispatch/status/response-shape evidence only**. It does not certify domain correctness, persistence, configured external-provider behavior, or frontend data binding, and must not be represented as exhaustive functional certification.");
+lines.push("");
+lines.push("- **D1 domain reads, mutations and persistence** are verified separately under COW-215 (`Verify API reads and mutations against canonical D1 data`).");
+lines.push("- **Runtime parity and false-success elimination across environments** remain open under COW-216 (`Enforce API runtime parity and eliminate false-success responses`).");
+lines.push("- **External-provider operations** (including configured Squarespace uploads and live Mews redemption validation) remain open under COW-217 (`Validate external-provider API operations end to end`). `POST /api/admin/recovery/redeem` cannot currently succeed through the Worker route because no live Mews cart validator is wired; the 409 fail-closed row documents that gap.");
+lines.push("- **Wordsmith group catalog and reusable-content binding** remain open under COW-218 (`Complete Wordsmith group catalog and reusable content data binding`). `GET /api/admin/app-copy` currently returns `definitions`, `locations` and `selectedLocationId`; the group catalog metadata and frontend binding are not present and are not certified by this matrix.");
+lines.push("- **Nested system-admin routing** is exercised for every overlay operation and independently scanned against `worker/system-admin.ts` literal path/method guards; its reviewed overlay and source hash still pin dynamic handler dispatch beyond those literals.");
+lines.push("");
 lines.push("## How this evidence was produced");
 lines.push("");
 lines.push("- **Worker:** the real `worker/index.ts` entrypoint bundled with esbuild and invoked through `fetch(request, env, ctx)`.");
@@ -101,8 +115,8 @@ lines.push("- **Admin proxy methods and origin:** `OPTIONS` and unknown methods 
 lines.push("- **Local preview:** loopback only (`127.0.0.1:8787`), requires `LOCAL_DEV_PREVIEW=1` and `x-local-preview: 1`; it never forwards an Access assertion, cookie or `authorization` header and targets a constant loopback upstream. Browser credentials are never forwarded.");
 lines.push("- **Mews proxy:** public guest routes, but a `Referer` of `/booking/studio` returns `403 studio_live_api_disabled`; unknown Mews routes and unsupported methods return `404 not_found`.");
 lines.push("- **Public icons:** proxy exposes only UUID-shaped GET/HEAD; non-UUID ids and other methods fail explicitly. SVG bytes are never accepted by `/api/admin/media/upload` (JPEG/PNG/WebP only).");
-lines.push("- **`POST /api/admin/media/upload`:** local/credential-less environments fail closed with `503 squarespace_not_configured` before any storage write; no mocked success is returned.");
-lines.push("- **`POST /api/admin/recovery/redeem`:** the Worker route does not inject a live Mews cart validator, so redemption fails closed with `409 mews_revalidation_failed` and `authority=unverified`; it refuses to trust stale D1 availability instead of succeeding.");
+lines.push("- **`POST /api/admin/media/upload`:** local/credential-less environments fail closed with `503 squarespace_not_configured` before any storage write; no mocked success is returned. This probe does not verify a configured upload path (tracked under COW-217).");
+lines.push("- **`POST /api/admin/recovery/redeem`:** the Worker route does not inject a live Mews cart validator, so redemption cannot currently succeed and fails closed with `409 mews_revalidation_failed` and `authority=unverified`; it refuses to trust stale D1 availability instead of succeeding. Live-provider redemption wiring is tracked under COW-217.");
 lines.push("- **Unknown and unsupported paths:** unmatched `/api/*` paths and unsupported methods on registered paths return `404 not_found` (or `405` where the handler owns the guard), never an SPA fallback or fabricated success.");
 lines.push("");
 lines.push("## Per-operation evidence");

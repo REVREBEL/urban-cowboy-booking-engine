@@ -38,6 +38,8 @@ The extractor (`scripts/api/lib/route-extractor.mjs`) reads `worker/index.ts`, e
 
 `tests/apiRouteAudit.test.ts` runs the independent runtime audit: it bundles the real Worker, replays every migration, invokes every supported path/method with a representative request and identity, verifies 912 unsupported path/method pairs plus unknown `/api/*` paths fail explicitly with no `ASSETS` fallthrough, checks handler method guards and the nested system-admin router, exercises the Mews `ROUTES` table and studio `Referer` block, and compares admin-proxy allowlist exposure for every discovered route.
 
+**Scope boundary:** this runtime exercise is dispatch/status/response-shape evidence only; it does **not** certify domain correctness, persistence, configured external-provider behavior or frontend data binding, and must not be represented as exhaustive functional certification. D1 reads/mutations/persistence are tracked under COW-215; runtime parity and false-success elimination under COW-216; external-provider operations under COW-217 (including `POST /api/admin/recovery/redeem`, which cannot currently succeed because no live Mews cart validator is wired to the Worker route and returns an explicit 409); and Wordsmith group catalog/frontend binding under COW-218 (`GET /api/admin/app-copy` currently returns `definitions`, `locations` and `selectedLocationId` only, not group catalog metadata or frontend binding). Nested-router completeness is exercised for every overlay operation and independently scanned against `worker/system-admin.ts` literal path/method guards, while dynamic handler dispatch beyond those literals still relies on the reviewed overlay and pinned source hash.
+
 ## Environments
 
 | Environment | Base | Notes |

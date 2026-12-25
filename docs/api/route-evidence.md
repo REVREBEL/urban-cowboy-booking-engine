@@ -5,6 +5,16 @@
 
 Canonical contract: [`openapi.yaml`](./openapi.yaml) · inventory: [`route-inventory.json`](./route-inventory.json) · matrix: [`route-matrix.md`](./route-matrix.md) · usage: [`README.md`](./README.md).
 
+## Scope and limits (read before using this matrix)
+
+This matrix is **dispatch/status/response-shape evidence only**. It does not certify domain correctness, persistence, configured external-provider behavior, or frontend data binding, and must not be represented as exhaustive functional certification.
+
+- **D1 domain reads, mutations and persistence** are verified separately under COW-215 (`Verify API reads and mutations against canonical D1 data`).
+- **Runtime parity and false-success elimination across environments** remain open under COW-216 (`Enforce API runtime parity and eliminate false-success responses`).
+- **External-provider operations** (including configured Squarespace uploads and live Mews redemption validation) remain open under COW-217 (`Validate external-provider API operations end to end`). `POST /api/admin/recovery/redeem` cannot currently succeed through the Worker route because no live Mews cart validator is wired; the 409 fail-closed row documents that gap.
+- **Wordsmith group catalog and reusable-content binding** remain open under COW-218 (`Complete Wordsmith group catalog and reusable content data binding`). `GET /api/admin/app-copy` currently returns `definitions`, `locations` and `selectedLocationId`; the group catalog metadata and frontend binding are not present and are not certified by this matrix.
+- **Nested system-admin routing** is exercised for every overlay operation and independently scanned against `worker/system-admin.ts` literal path/method guards; its reviewed overlay and source hash still pin dynamic handler dispatch beyond those literals.
+
 ## How this evidence was produced
 
 - **Worker:** the real `worker/index.ts` entrypoint bundled with esbuild and invoked through `fetch(request, env, ctx)`.
@@ -22,8 +32,8 @@ Canonical contract: [`openapi.yaml`](./openapi.yaml) · inventory: [`route-inven
 - **Local preview:** loopback only (`127.0.0.1:8787`), requires `LOCAL_DEV_PREVIEW=1` and `x-local-preview: 1`; it never forwards an Access assertion, cookie or `authorization` header and targets a constant loopback upstream. Browser credentials are never forwarded.
 - **Mews proxy:** public guest routes, but a `Referer` of `/booking/studio` returns `403 studio_live_api_disabled`; unknown Mews routes and unsupported methods return `404 not_found`.
 - **Public icons:** proxy exposes only UUID-shaped GET/HEAD; non-UUID ids and other methods fail explicitly. SVG bytes are never accepted by `/api/admin/media/upload` (JPEG/PNG/WebP only).
-- **`POST /api/admin/media/upload`:** local/credential-less environments fail closed with `503 squarespace_not_configured` before any storage write; no mocked success is returned.
-- **`POST /api/admin/recovery/redeem`:** the Worker route does not inject a live Mews cart validator, so redemption fails closed with `409 mews_revalidation_failed` and `authority=unverified`; it refuses to trust stale D1 availability instead of succeeding.
+- **`POST /api/admin/media/upload`:** local/credential-less environments fail closed with `503 squarespace_not_configured` before any storage write; no mocked success is returned. This probe does not verify a configured upload path (tracked under COW-217).
+- **`POST /api/admin/recovery/redeem`:** the Worker route does not inject a live Mews cart validator, so redemption cannot currently succeed and fails closed with `409 mews_revalidation_failed` and `authority=unverified`; it refuses to trust stale D1 availability instead of succeeding. Live-provider redemption wiring is tracked under COW-217.
 - **Unknown and unsupported paths:** unmatched `/api/*` paths and unsupported methods on registered paths return `404 not_found` (or `405` where the handler owns the guard), never an SPA fallback or fabricated success.
 
 ## Per-operation evidence
@@ -46,7 +56,7 @@ Canonical contract: [`openapi.yaml`](./openapi.yaml) · inventory: [`route-inven
 | POST | `/api/admin/amenities-features` | admin Access JWT (system_admin fixture) | yes | json {"name":"Pool","slug":"pool","typeId":"feature","categoryId":"rooms","isGlobal":true,"locationIds":[]} | 201 | `object:id,isGlobal,locationIds,name,slug` | `worker/index.ts:388` |  |
 | PATCH | `/api/admin/amenities-features/{featureId}/icon` | admin Access JWT (system_admin fixture) | yes | json {"iconId":"11111111-1111-4111-8111-111111111111"} | 200 | `object:iconId,id,snapshotRefreshed` | `worker/index.ts:393` |  |
 | PATCH | `/api/admin/amenities-features/{featureId}/scope` | admin Access JWT (system_admin fixture) | yes | json {"isGlobal":false,"locationIds":["catskills"]} | 200 | `object:id,isGlobal,locationIds,snapshotRefreshed` | `worker/index.ts:393` |  |
-| GET | `/api/admin/app-copy` | admin Access JWT (system_admin fixture) | yes | query location=catskills | 200 | `object:definitions,locations,selectedLocationId` | `worker/index.ts:344` |  |
+| GET | `/api/admin/app-copy` | admin Access JWT (system_admin fixture) | yes | query location=catskills | 200 | `object:definitions,locations,selectedLocationId` | `worker/index.ts:344` | Dispatch/status/shape only: observed fields are definitions, locations and selectedLocationId; group catalog metadata and reusable-content frontend binding remain missing under COW-218. |
 | PUT | `/api/admin/app-copy/{copyKey}` | admin Access JWT (system_admin fixture) | yes | json {"scope":"tenant","text":"Audited refund policy text"} | 200 | `object:copyKey,locationId,ok,scope` | `worker/index.ts:336` |  |
 | PATCH | `/api/admin/app-copy/{copyKey}` | admin Access JWT (system_admin fixture) | yes | json {"scope":"tenant","text":"Audited refund policy text"} | 200 | `object:copyKey,locationId,ok,scope` | `worker/index.ts:336` |  |
 | GET | `/api/admin/app-settings` | admin Access JWT (system_admin fixture) | yes | — | 200 | `object:items,locations` | `worker/index.ts:430` |  |
@@ -85,7 +95,7 @@ Canonical contract: [`openapi.yaml`](./openapi.yaml) · inventory: [`route-inven
 | POST | `/api/admin/media/{mediaId}/placements` | admin Access JWT (system_admin fixture) | yes | json {"targetTable":"locations","targetId":"catskills","placementType":"hero","displayOrder":0} | 200 | `object:displayOrder,placementId,success` | `worker/index.ts:490` |  |
 | POST | `/api/admin/media/{mediaId}/replace` | admin Access JWT (system_admin fixture) | yes | json {"file":{"sourceUrl":"https://images.audit.test/lodge-v2.jpg","sourceAssetId":"sq-2","mimeType":"image/jpeg","byteSize":2345}} | 200 | `object:mediaAssetId,success,version,versionId` | `worker/index.ts:490` |  |
 | POST | `/api/admin/media/{mediaId}/retire` | admin Access JWT (system_admin fixture) | yes | json {"note":"Audit retire"} | 200 | `object:mediaAssetId,status,success` | `worker/index.ts:490` |  |
-| POST | `/api/admin/media/upload` | admin Access JWT (system_admin fixture) | yes | multipart roomTypeId=room-alpine&file=audit.jpg | 503 | `error:squarespace_not_configured` | `worker/index.ts:485` | Local/credential-less environment: multipart request reaches uploadAdminMedia and fails closed without SQUARESPACE_API_KEY. Production supplies the secret. Explicit error: squarespace_not_configured. |
+| POST | `/api/admin/media/upload` | admin Access JWT (system_admin fixture) | yes | multipart roomTypeId=room-alpine&file=audit.jpg | 503 | `error:squarespace_not_configured` | `worker/index.ts:485` | Credential-less fail-closed probe only: the multipart request reaches uploadAdminMedia and returns 503 without SQUARESPACE_API_KEY. This does not verify a configured upload path; external-provider end-to-end behavior is tracked under COW-217. Explicit error: squarespace_not_configured. |
 | GET | `/api/admin/outlet-types` | admin Access JWT (system_admin fixture) | yes | — | 200 | `object:types` | `worker/index.ts:675` |  |
 | GET | `/api/admin/outlets` | admin Access JWT (system_admin fixture) | yes | — | 200 | `object:outlets` | `worker/index.ts:691` |  |
 | POST | `/api/admin/outlets` | admin Access JWT (system_admin fixture) | yes | json {"id":"outlet-new","locationId":"catskills","name":"The New Bar","outletName":"The New Bar","shortName":"New Bar","slug":"the-new-bar","outletTypeId":"restau... | 201 | `object:outlet` | `worker/index.ts:691` |  |
@@ -153,7 +163,7 @@ Canonical contract: [`openapi.yaml`](./openapi.yaml) · inventory: [`route-inven
 | GET | `/api/admin/recovery/deliveries` | admin Access JWT (system_admin fixture) | yes | — | 200 | `object:deliveries` | `worker/index.ts:1167` |  |
 | POST | `/api/admin/recovery/deliveries` | admin Access JWT (system_admin fixture) | yes | json {"contactId":"contact-1","campaignId":"campaign-1","cartId":"cart-1","idempotencyKey":"idem-2"} | 201 | `object:delivery,idempotentReplay` | `worker/index.ts:1167` |  |
 | POST | `/api/admin/recovery/deliveries/{deliveryId}/dispatch` | admin Access JWT (system_admin fixture) | yes | json {} | 200 | `object:alreadySent,delivery,simulated` | `worker/index.ts:1172` |  |
-| POST | `/api/admin/recovery/redeem` | admin Access JWT (system_admin fixture) | yes | json {"token":"audit-recovery-token-value-123456"} | 409 | `error:mews_revalidation_failed` | `worker/index.ts:1180` | No live Mews cart validator is wired to the Worker route; redemption fails closed with authority=unverified rather than trusting stale D1 state. Explicit error: mews_revalidation_failed. |
+| POST | `/api/admin/recovery/redeem` | admin Access JWT (system_admin fixture) | yes | json {"token":"audit-recovery-token-value-123456"} | 409 | `error:mews_revalidation_failed` | `worker/index.ts:1180` | Cannot currently succeed through the Worker route: no live Mews cart validator is wired, so redemption fails closed with authority=unverified instead of trusting stale D1 state. Live-provider redemption wiring is tracked under COW-217. Explicit error: mews_revalidation_failed. |
 | GET | `/api/admin/references` | admin Access JWT (system_admin fixture) | yes | — | 200 | `object:domains,tenantId` | `worker/index.ts:252` |  |
 | GET | `/api/admin/room-lookups` | admin Access JWT (system_admin fixture) | yes | — | 200 | `object:amenities,bedTypes,buildings,matchInterests,physicalRooms,policies` | `worker/index.ts:778` |  |
 | GET | `/api/admin/rooms` | admin Access JWT (system_admin fixture) | yes | — | 200 | `object:items` | `worker/index.ts:885` |  |
@@ -214,7 +224,7 @@ Canonical contract: [`openapi.yaml`](./openapi.yaml) · inventory: [`route-inven
 | GET | `/api/admin/users/audit` | admin Access JWT (system_admin fixture) | yes | — | 200 | `object:items,nextCursor,tenantId` | `worker/index.ts:262` |  |
 | GET | `/api/analytics/summary` | admin Access JWT (system_admin fixture) | yes | — | 200 | `object:filters,funnel,generatedAt,items,itemsTruncated,metrics` | `worker/index.ts:1184` |  |
 | GET | `/api/content/add-ons` | public (no credential) | yes | query location=catskills | 200 | `object:addOns` | `worker/index.ts:352` |  |
-| GET | `/api/content/app-copy` | public (no credential) | yes | query location=catskills | 200 | `object:items` | `worker/index.ts:332` |  |
+| GET | `/api/content/app-copy` | public (no credential) | yes | query location=catskills | 200 | `object:items` | `worker/index.ts:332` | Dispatch/status/shape only; does not verify frontend reusable-content binding (COW-218). |
 | GET | `/api/content/buildings` | public (no credential) | yes | — | 200 | `object:buildingGroups,buildings,generatedAt,stale` | `worker/index.ts:364` |  |
 | GET | `/api/content/editor/items` | admin Access JWT (system_admin fixture) | yes | — | 200 | `object:items` | `worker/index.ts:476` |  |
 | POST | `/api/content/editor/items` | admin Access JWT (system_admin fixture) | yes | json {"kind":"policy","slug":"audit-editor-item","locationId":"catskills","payload":{"title":"Audit Copy"},"entityLink":{"policyDefinitionId":"policy-1"}} | 201 | `object:id,revisionId,status` | `worker/index.ts:476` |  |
