@@ -350,8 +350,8 @@ Flagged / annotated: `/api/admin/media/upload`.
 
 | Path | Methods | Prod / Local / Admin | Source | Writes | Storage |
 | --- | --- | --- | --- | --- | --- |
-| `/api/admin/app-copy` | GET | yes / conditional / yes | `worker/index.ts:344` | — | D1 (sys_app_copy, app_copy, app_copy_locations) |
-| `/api/admin/app-copy/{copyKey}` | PUT, PATCH | yes / conditional / yes | `worker/index.ts:336` | PUT, PATCH | D1 (sys_app_copy, app_copy, app_copy_locations) |
+| `/api/admin/app-copy` | GET | yes / conditional / yes | `worker/index.ts:344` | — | D1 (sys_app_copy, sys_app_copy_groups, app_copy, app_copy_locations) |
+| `/api/admin/app-copy/{copyKey}` | PUT, PATCH | yes / conditional / yes | `worker/index.ts:336` | PUT, PATCH | D1 (sys_app_copy, sys_app_copy_groups, app_copy, app_copy_locations) |
 
 ## Method dispatch notes
 

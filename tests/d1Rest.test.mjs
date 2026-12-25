@@ -26,6 +26,17 @@ test("D1 client pins the approved database UUID and refuses other targets", asyn
   ]);
 });
 
+test("D1 client forwards bound query params only when supplied", async () => {
+  const bodies = [];
+  const client = createD1Client(D1_TARGET, "token", { fetchImpl: async (_url, init) => {
+    bodies.push(JSON.parse(init.body));
+    return response([{ success: true, results: [{ x: bodies.length }] }]);
+  }});
+  assert.deepEqual(await client.query("SELECT ?1 AS x", ["bound"]), [{ x: 1 }]);
+  assert.deepEqual(await client.query("SELECT 2 AS x"), [{ x: 2 }]);
+  assert.deepEqual(bodies, [{ sql: "SELECT ?1 AS x", params: ["bound"] }, { sql: "SELECT 2 AS x" }]);
+});
+
 test("D1 export polls to completion and writes a private backup without forwarding the API token", async () => {
   const dir = mkdtempSync(join(tmpdir(), "d1-rest-test-"));
   const destination = join(dir, "backup.sql");

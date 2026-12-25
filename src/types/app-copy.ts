@@ -40,6 +40,27 @@ export interface AppCopyOverride {
   iconId: string | null;
 }
 
+/** Catalog row from sys_app_copy_groups: names, descriptions and ordering. */
+export interface AppCopyGroup {
+  id: string;
+  name: string;
+  description: string;
+  sortOrder: number;
+}
+
+export interface AppCopyLocationRef {
+  id: string;
+  name: string;
+  slug: string;
+}
+
+export interface AppCopyAdminResponse {
+  definitions: AppCopyDefinitionView[];
+  groups: AppCopyGroup[];
+  locations: AppCopyLocationRef[];
+  selectedLocationId: string | null;
+}
+
 export interface AppCopyDefinitionView {
   copyKey: string;
   groupName: string;

@@ -38,7 +38,7 @@ const PREFIX_RULES = [
   ["/api/admin/rate-cards", { group: "rates-rate-cards", auth: "cloudflare-access (admin)", storage: "D1 (rates, rate_cards) + ASSETS artwork", scope: "tenant + location" }],
   ["/api/admin/rates", { group: "rates-rate-cards", auth: "cloudflare-access (admin)", storage: "D1 (rates, ref_geo_rules)", scope: "tenant + location" }],
   ["/api/admin/polic", { group: "policies", auth: "cloudflare-access (admin)", storage: "D1 (policies, assignments, ref_geo_rules)", scope: "tenant + location" }],
-  ["/api/admin/app-copy", { group: "wordsmith", auth: "cloudflare-access (admin/viewer)", storage: "D1 (sys_app_copy, app_copy, app_copy_locations)", scope: "tenant + property override" }],
+  ["/api/admin/app-copy", { group: "wordsmith", auth: "cloudflare-access (admin/viewer)", storage: "D1 (sys_app_copy, sys_app_copy_groups, app_copy, app_copy_locations)", scope: "tenant + property override" }],
   ["/api/admin/app-settings", { group: "engine-options", auth: "cloudflare-access (admin)", storage: "D1 (app_settings registry)", scope: "tenant" }],
   ["/api/admin/engine-options", { group: "engine-options", auth: "cloudflare-access (admin)", storage: "D1 (app_settings)", scope: "tenant" }],
   ["/api/admin/instagram-posts", { group: "social-feed", auth: "cloudflare-access (admin)", storage: "D1 (instagram_posts)", scope: "tenant + location" }],

@@ -176,7 +176,8 @@ test("runtime evidence matrix covers every operation", () => {
     assert.ok(evidence.includes(issue), `evidence matrix must reference open follow-up ${issue}`);
   }
   assert.match(evidence, /cannot currently succeed through the Worker route/);
-  assert.match(evidence, /group catalog metadata and reusable-content frontend binding remain missing/);
+  assert.match(evidence, /Wordsmith catalog metadata and reusable-content binding\*\* are verified under COW-218/);
+  assert.match(evidence, /wordsmithCatalogIntegration\.test\.ts/);
 });
 
 test("generators report current outputs and the verifier passes", () => {

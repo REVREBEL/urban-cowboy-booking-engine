@@ -42,9 +42,9 @@ function noteFor(operation, spec, result, expected, route) {
   }
   if (operation.path === "/api/recovery") notes.push("Cloudflare Access admin required; not a public token read.");
   if (operation.path === "/api/admin/app-copy") {
-    notes.push("Dispatch/status/shape only: observed fields are definitions, locations and selectedLocationId; group catalog metadata and reusable-content frontend binding remain missing under COW-218.");
+    notes.push("Observed fields include definitions (groupId/subgroup/contentSlot metadata), groups (sys_app_copy_groups catalog), locations and selectedLocationId. End-to-end database -> API -> adapter -> component -> write -> database -> reload coverage lives in tests/wordsmithCatalogIntegration.test.ts (COW-218).");
   }
-  if (operation.path === "/api/content/app-copy") notes.push("Dispatch/status/shape only; does not verify frontend reusable-content binding (COW-218).");
+  if (operation.path === "/api/content/app-copy") notes.push("Dispatch/status/shape only; guest UI consumption is covered separately.");
   if (!route.adminProxy) notes.push("Not exposed through the admin proxy allowlist.");
   if (expected.error) notes.push(`Explicit error: ${expected.error}.`);
   return notes.join(" ");
@@ -95,7 +95,7 @@ lines.push("");
 lines.push("- **D1 domain reads, mutations and persistence** are verified separately under COW-215 (`Verify API reads and mutations against canonical D1 data`).");
 lines.push("- **Runtime parity and false-success elimination across environments** remain open under COW-216 (`Enforce API runtime parity and eliminate false-success responses`).");
 lines.push("- **External-provider operations** (including configured Squarespace uploads and live Mews redemption validation) remain open under COW-217 (`Validate external-provider API operations end to end`). `POST /api/admin/recovery/redeem` cannot currently succeed through the Worker route because no live Mews cart validator is wired; the 409 fail-closed row documents that gap.");
-lines.push("- **Wordsmith group catalog and reusable-content binding** remain open under COW-218 (`Complete Wordsmith group catalog and reusable content data binding`). `GET /api/admin/app-copy` currently returns `definitions`, `locations` and `selectedLocationId`; the group catalog metadata and frontend binding are not present and are not certified by this matrix.");
+lines.push("- **Wordsmith catalog metadata and reusable-content binding** are verified under COW-218 (`Complete Wordsmith group catalog and reusable content data binding`): `GET /api/admin/app-copy` returns the `sys_app_copy_groups` catalog (`groups`) alongside `definitions`, `locations` and `selectedLocationId`; the adapter and reusable component trace database -> API -> adapter -> component -> write -> database -> reload is covered by `tests/appCopyMapper.test.ts` and `tests/wordsmithCatalogIntegration.test.ts`. This matrix itself still records dispatch/status/shape only.");
 lines.push("- **Nested system-admin routing** is exercised for every overlay operation and independently scanned against `worker/system-admin.ts` literal path/method guards; its reviewed overlay and source hash still pin dynamic handler dispatch beyond those literals.");
 lines.push("");
 lines.push("## How this evidence was produced");

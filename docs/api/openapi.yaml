@@ -885,8 +885,8 @@ paths:
       operationId: get_api_admin_app_copy
       tags:
         - wordsmith
-      summary: "List Wordsmith copy definitions with tenant/property overrides"
-      description: "listAppCopy() resolves effective copy for the requested property, including catalog metadata (groupId, subgroup, subgroupDescription, maxCharacters, contentSlot), sparse tenant/property overrides and icon availability. Requires viewer tier and an authorized location."
+      summary: "List Wordsmith catalog groups and copy definitions with tenant/property overrides"
+      description: "listAppCopy() resolves effective copy for the requested property, including catalog metadata (groupId, subgroup, subgroupDescription, maxCharacters, contentSlot), the sys_app_copy_groups catalog (groups), sparse tenant/property overrides and icon availability. Requires viewer tier and an authorized location."
       security:
         - cloudflareAccessAssertion: []
       parameters:
@@ -895,7 +895,7 @@ paths:
         - "$ref": "#/components/parameters/locationId"
       responses:
         200:
-          description: "Effective definitions, visible locations and the selected location."
+          description: "Effective definitions, sys_app_copy_groups catalog, visible locations and the selected location."
           content:
             application/json:
               schema:
@@ -919,7 +919,7 @@ paths:
       x-source: worker/index.ts:344
       x-sources:
         - worker/index.ts:344
-      x-storage: "D1 (sys_app_copy, app_copy, app_copy_locations)"
+      x-storage: "D1 (sys_app_copy, sys_app_copy_groups, app_copy, app_copy_locations)"
       x-scope: "tenant + property override"
       x-method-guard: router
       x-status: implemented
@@ -985,7 +985,7 @@ paths:
       x-source: worker/index.ts:336
       x-sources:
         - worker/index.ts:336
-      x-storage: "D1 (sys_app_copy, app_copy, app_copy_locations)"
+      x-storage: "D1 (sys_app_copy, sys_app_copy_groups, app_copy, app_copy_locations)"
       x-scope: "tenant + property override"
       x-method-guard: router
       x-status: implemented
@@ -1042,7 +1042,7 @@ paths:
       x-source: worker/index.ts:336
       x-sources:
         - worker/index.ts:336
-      x-storage: "D1 (sys_app_copy, app_copy, app_copy_locations)"
+      x-storage: "D1 (sys_app_copy, sys_app_copy_groups, app_copy, app_copy_locations)"
       x-scope: "tenant + property override"
       x-method-guard: router
       x-status: implemented
@@ -13452,6 +13452,25 @@ components:
           type:
             - string
             - "null"
+    AppCopyGroup:
+      type: object
+      description: "Catalog row from sys_app_copy_groups used to order and describe Wordsmith groups."
+      required:
+        - id
+        - name
+        - description
+        - sortOrder
+      properties:
+        id:
+          type: string
+          description: "Catalog group id referenced by sys_app_copy.group_id."
+        name:
+          type: string
+        description:
+          type: string
+        sortOrder:
+          type: integer
+      additionalProperties: true
     AppCopyDefinitionView:
       type: object
       description: "Effective copy definition with system defaults plus tenant and property overrides, after inheritance resolution (worker/app-copy.ts mapDefinition). Catalog metadata is surfaced here so the admin counter and the Worker enforce the same database-driven limit."
@@ -13536,12 +13555,18 @@ components:
       type: object
       required:
         - definitions
+        - groups
         - locations
       properties:
         definitions:
           type: array
           items:
             "$ref": "#/components/schemas/AppCopyDefinitionView"
+        groups:
+          type: array
+          items:
+            "$ref": "#/components/schemas/AppCopyGroup"
+          description: "sys_app_copy_groups catalog (id, name, description, sortOrder)."
         locations:
           type: array
           items:
@@ -13573,7 +13598,7 @@ components:
             - string
             - "null"
           maxLength: 2000
-          description: "Global bound APP_COPY_TEXT_MAX_LENGTH = 2000. The effective limit is the per-record sys_app_copy.max_characters from the catalog (currently 100 for Policy Language text fields), enforced by validateAppCopyText() on the Worker; Policy Language also rejects CR/LF (single line). The admin counter reads the same value from AppCopyDefinitionView.maxCharacters."
+          description: "Global bound APP_COPY_TEXT_MAX_LENGTH = 2000. The effective limit is the per-record sys_app_copy.max_characters from the catalog (currently 75 for Policy Language text fields), enforced by validateAppCopyText() on the Worker; Policy Language also rejects CR/LF (single line). The admin counter reads the same value from AppCopyDefinitionView.maxCharacters."
         iconId:
           type:
             - string

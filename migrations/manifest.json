@@ -200,6 +200,16 @@
       "id": 40,
       "file": "0040_wordsmith_content_slots.sql",
       "sha256": "0ec81aa8998d5892f44aed93dd3b6ffc927f702d13c26eb142c632a548836003"
+    },
+    {
+      "id": 41,
+      "file": "0041_wordsmith_catalog_parity.sql",
+      "sha256": "388bbb189bb7e430afd5b6425e105e4318ddfe7a0ae859a0246ba127b0bb7b20"
+    },
+    {
+      "id": 42,
+      "file": "0042_wordsmith_policy_limit_75.sql",
+      "sha256": "4f954320162023084cb17c9a87ae1caa3e239384b3cac673396842f0fd3a373e"
     }
   ]
 }

@@ -43,8 +43,8 @@ export function createD1Client(target, token, { fetchImpl = fetch, sleep = wait 
     return url;
   }
   return {
-    async query(sql) {
-      const result = await request("query", { sql });
+    async query(sql, params) {
+      const result = await request("query", params === undefined ? { sql } : { sql, params });
       if (!Array.isArray(result) || result.length === 0 ||
           result.some(set => set.success !== true || !Array.isArray(set.results))) {
         throw new Error("D1 query returned an unsuccessful or invalid result");
