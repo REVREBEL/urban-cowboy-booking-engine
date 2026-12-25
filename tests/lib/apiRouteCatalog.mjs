@@ -297,11 +297,11 @@ export const SPECIFIC = {
   },
   "PATCH /api/admin/icons/{iconId}/scope": {
     params: { iconId: "11111111-1111-4111-8111-111111111111" },
-    body: { isGlobal: true, locationIds: [] },
+    body: { isGlobal: false, locationIds: ["catskills"] },
   },
   "PATCH /api/admin/icons/{iconId}/status": {
-    params: { iconId: "11111111-1111-4111-8111-111111111111" },
-    body: { status: "active" },
+    params: { iconId: "22222222-2222-4222-8222-222222222222" },
+    body: { status: "archived" },
   },
   "PUT /api/admin/icons/{iconId}/svg": {
     params: { iconId: "11111111-1111-4111-8111-111111111111" },

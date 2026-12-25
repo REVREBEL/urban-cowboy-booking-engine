@@ -39,7 +39,7 @@ Media tables are populated only by the reviewed photo-import script; hotspots re
 1. **Export and back up the remote database.** `scripts/deploy-d1.mjs` does this automatically before writes; the backup lands in `backups/d1/` and must never be committed.
 2. **Apply migrations:** `npm run d1:migrate:remote`. The runner validates filename order and manifest checksums, reuses the approved-account check, and applies only forward migrations. Migration 0012 adds the publication extension tables and the ARI-safe Mews reference contract.
 3. **Apply the editorial seed:** `npm run deploy:d1`. It renders the approved Wrangler config, applies idempotent `seed.sql`, then verifies the counts above, per-location time zones and non-NULL `location_id`s.
-4. **Apply the live Webflow photo import.** For production-sized galleries use the parameterized path: `npm run sync:webflow-photos -- --api --room-types room-types.json --db /path/to/backup.sqlite --api-apply`. It sends the media updates and the gallery snapshot refresh in one atomic D1 batch with bound parameters. The `--sql-out` form below is only for small/review datasets because an inlined `roomGallery` snapshot can exceed D1's statement-size limit. Export room types from D1 first:
+4. **Apply the live Webflow photo import.** For production-sized galleries use the parameterized path: `npm run sync:webflow-photos -- --api --room-types room-types.json --db /path/to/backup.sqlite --api-apply --metadata-table media_assets_metadata`. It sends the media updates and the gallery snapshot refresh in one atomic D1 batch with bound parameters. `--metadata-table` is required with `--api-apply` so the remote target schema is explicit (`media_asset_metadata` for a legacy schema). The `--sql-out` form below is only for small/review datasets because an inlined `roomGallery` snapshot can exceed D1's statement-size limit. Export room types from D1 first:
 
    ```bash
    npx wrangler d1 execute urban-cowboy-content --remote --json \
@@ -47,7 +47,7 @@ Media tables are populated only by the reviewed photo-import script; hotspots re
    # production: one atomic parameterized batch (credentials stay in the environment)
    CLOUDFLARE_API_TOKEN=... WEBFLOW_CMS_API_TOKEN=... \
      npm run sync:webflow-photos -- --api --room-types room-types.json \
-       --db /path/to/backup.sqlite --api-apply
+       --db /path/to/backup.sqlite --api-apply --metadata-table media_assets_metadata
    # small fixtures only: reviewable SQL file
    npm run sync:webflow-photos -- --file webflow-photos.json --room-types room-types.json \
      --db /path/to/backup.sqlite --sql-out /tmp/webflow-photos.sql

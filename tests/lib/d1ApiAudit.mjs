@@ -102,6 +102,22 @@ export function domainChanges(diff) {
   return new Map([...diff].filter(([table]) => !BOOKKEEPING_TABLES.has(table)));
 }
 
+/** Volatile fields that change on any touch and must not prove a mutation occurred. */
+const VOLATILE_READBACK_KEYS = new Set(["updated_at", "updatedAt"]);
+
+/** Stable read-back signature: JSON with volatile touch timestamps removed. */
+function readbackSignature(value) {
+  if (Array.isArray(value)) return value.map((entry) => readbackSignature(entry));
+  if (value && typeof value === "object") {
+    return Object.fromEntries(
+      Object.entries(value)
+        .filter(([key]) => !VOLATILE_READBACK_KEYS.has(key))
+        .map(([key, child]) => [key, readbackSignature(child)]),
+    );
+  }
+  return value;
+}
+
 function countRows(rows) {
   const counts = new Map();
   for (const row of rows) counts.set(row, (counts.get(row) ?? 0) + 1);
@@ -418,7 +434,7 @@ export async function runD1Audit() {
         baseline.set(candidate.path, {
           status: attempt.status,
           body: attempt.status === 200 && attempt.contentType.includes("json")
-            ? JSON.stringify(attempt.json ?? null)
+            ? JSON.stringify(readbackSignature(attempt.json ?? null))
             : null,
         });
       }
@@ -443,7 +459,7 @@ export async function runD1Audit() {
             continue;
           }
           if (attempt.status === 200) {
-            const body = JSON.stringify(attempt.json ?? null);
+            const body = JSON.stringify(readbackSignature(attempt.json ?? null));
             const base = baseline.get(candidate.path);
             if (operation.method === "DELETE") {
               if (base?.body !== null && base?.body !== undefined) {

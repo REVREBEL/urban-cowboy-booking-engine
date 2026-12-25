@@ -151,7 +151,7 @@ These write-method operations are either read-only previews or fixture no-ops. E
 | PATCH | `/api/admin/events/{eventId}` | 200 | `events` | /api/admin/events/{eventId} (200) | read-back differs from pre-write baseline | stable after read-back |  |
 | DELETE | `/api/admin/events/{eventId}` | 200 | `events` | /api/admin/events/{eventId} (404) | read-back differs from pre-write baseline | stable after read-back |  |
 | POST | `/api/admin/icons` | 201 | `icons` | /api/admin/icons (200) | read-back differs from pre-write baseline | stable after read-back |  |
-| PATCH | `/api/admin/icons/{iconId}/scope` | 200 | `icons`, `published_snapshots`, `snapshot_pointers` | /api/admin/icons (200) | read-back differs from pre-write baseline | stable after read-back |  |
+| PATCH | `/api/admin/icons/{iconId}/scope` | 200 | `icon_locations`, `icons`, `published_snapshots`, `snapshot_pointers` | /api/admin/icons (200) | read-back differs from pre-write baseline | stable after read-back |  |
 | PATCH | `/api/admin/icons/{iconId}/status` | 200 | `icons`, `published_snapshots`, `snapshot_pointers` | /api/admin/icons (200) | read-back differs from pre-write baseline | stable after read-back |  |
 | PUT | `/api/admin/icons/{iconId}/svg` | 200 | `icons`, `published_snapshots`, `snapshot_pointers` | /api/admin/icons (200) | read-back differs from pre-write baseline | stable after read-back |  |
 | POST | `/api/admin/icons/check` | 200 | — | /api/admin/icons (200) | asserted no domain change | stable after read-back | read-only duplicate/preview check |
