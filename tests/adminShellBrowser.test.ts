@@ -388,6 +388,10 @@ test("COW-143 admin browser: direct routes, responsive shell, focus trap and sco
     assert.equal(await inside(), true, "reverse Tab wraps inside drawer");
     await page.keyboard.press("Escape");
     await drawer.waitFor({ state: "hidden" });
+    await page.waitForFunction(() => {
+      const trigger = document.querySelector('button[aria-label="Open navigation menu"]');
+      return trigger !== null && trigger === document.activeElement;
+    });
     assert.equal(await opener.evaluate(el => el === document.activeElement), true);
     await opener.click();
     await drawer.getByRole("link", { name: "Highlights", exact: false }).click();
