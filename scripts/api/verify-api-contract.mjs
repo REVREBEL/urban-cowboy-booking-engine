@@ -325,7 +325,8 @@ check("D1 audit evidence covers every D1-backed operation", () => {
     }
   }
   require_(evidence.includes(`**${d1Operations.length} D1-backed operations**`), "D1 audit evidence operation count is stale");
-  require_(/Audit failures: 0/.test(evidence), "D1 audit evidence must record zero audit failures");
+  require_(/Structural audit failures: 0/.test(evidence), "D1 audit evidence must record zero structural audit failures");
+  require_(/Partial coverage notice/.test(evidence), "D1 audit evidence must label generic coverage as partial");
   return good;
 });
 

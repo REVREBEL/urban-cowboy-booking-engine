@@ -484,8 +484,10 @@ export async function runD1Audit() {
             break;
           }
           if (attempt.status === 404 && operation.method === "DELETE") {
+            // A 404 only proves deletion when the same read existed (200) in
+            // the pre-write baseline. A resource already absent proves nothing.
             readback = { path: candidate.path, status: attempt.status };
-            readbackChanged = true;
+            readbackChanged = baseline.get(candidate.path)?.status === 200;
             break;
           }
         }

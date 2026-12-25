@@ -49,11 +49,13 @@ lines.push("");
 lines.push("## Method");
 lines.push("");
 lines.push("- **Database:** every migration in `migrations/manifest.json` is replayed into a fresh SQLite template and seeded with deterministic tenant/property fixtures. Each operation runs against its own copy so writes never leak between operations.");
-lines.push("- **Reads:** verify the seeded canonical D1 fixtures are surfaced through the actual read path (joins, filtering, tenant/property scope, inheritance and published/draft state). Reads with no seeded rows are listed as `documented empty fixture` and assert the documented envelope with the named collections empty.");
-lines.push("- **Mutations:** capture a pre-write baseline read, snapshot the full database before and after the request, assert a domain table changed (audit/bookkeeping/revision-counter tables excluded), then issue a second independent GET request against the same database. The read-back must differ from the pre-write baseline and a fresh GET must not mutate domain tables.");
+lines.push("- **Reads (structural):** verify seeded string values appear somewhere in the payload returned by the actual read path. Reads with no seeded rows are listed as `documented empty fixture` and assert the documented envelope with the named collections empty. Field-level path/record correspondence is covered by the domain-specific tests listed below, not by this generic harness.");
+lines.push("- **Mutations (structural):** capture a pre-write baseline read, snapshot the full database before and after the request, assert a non-bookkeeping table changed (audit/migration/trigger-counter tables excluded), then issue a second independent GET request against the same database. The read-back must differ from the pre-write baseline (ignoring `updated_at` touch timestamps), DELETE 404s require a 200 pre-write baseline, and a fresh GET must not mutate domain tables. Exact target table/key/value assertions remain in the domain-specific tests below.");
 lines.push("- **No false success:** fail-closed operations (`media/upload` without provider credentials, `recovery/redeem` without live Mews validation) must exit with their explicit error and persist nothing.");
 lines.push("");
-lines.push(`**${rows.length} D1-backed operations** — ${reads.length} reads, ${writes.length} writes. Audit failures: ${failures.length}.`);
+lines.push(`**${rows.length} D1-backed operations** — ${reads.length} reads, ${writes.length} writes. Structural audit failures: ${failures.length}.`);
+lines.push("");
+lines.push("> **Partial coverage notice:** this generated matrix is a broad structural regression harness. It does not by itself certify field-level canonical correctness for every operation; COW-215 remains open for remaining field-level coverage. Exact SQL/field assertions are maintained in the domain-specific tests listed below.");
 lines.push("");
 lines.push("### Non-persisting write exceptions");
 lines.push("");
@@ -113,10 +115,28 @@ lines.push("## Failure atomicity and cross-boundary checks");
 lines.push("");
 lines.push("Failure atomicity, cross-tenant reads/writes and published/draft isolation are asserted in `tests/d1ApiAudit.test.ts`. Malformed or unauthorized requests leave canonical tables unchanged, cross-tenant rows are neither read nor written, and an injected mid-batch trigger failure rolls back earlier statements in the same batch.");
 lines.push("");
+lines.push("## Exact domain-specific evidence");
+lines.push("");
+lines.push("These suites carry exact target table/key/value and field-level read/write assertions that complement this structural matrix:");
+lines.push("");
+for (const [suite, coverage] of [
+  ["tests/d1ApiAudit.test.ts", "icon/feature persistence, Wordsmith tenant/property overrides and inherit clearing, failure atomicity, injected mid-batch rollback, cross-tenant read/write denial, draft/publish isolation"],
+  ["tests/iconRegistry.test.ts, tests/iconRegistryPanel.test.ts", "icon registry status/scope/links and SVG replacement"],
+  ["tests/appCopy.test.ts, tests/wordsmithCatalogIntegration.test.ts", "Wordsmith catalog metadata, inheritance, limits, write/read-back"],
+  ["tests/roomAmenitiesAdmin.test.ts, tests/roomsEditorLifecycle.test.ts", "room amenities/policies replacement, ordering, exclusion and atomic rollback"],
+  ["tests/outletsEventsActivitiesLifecycle.test.ts", "outlets, activities, events, assignments, slug conflicts and scoping"],
+  ["tests/ratesAndRateCardsLifecycle.test.ts, tests/themesTypographyLifecycle.test.ts", "rates, rate cards, themes/typography persistence"],
+  ["tests/mediaLibraryLifecycle.test.ts, tests/publishedHotspots.test.ts, tests/publishedGalleriesGuest.test.ts", "media registry lifecycle and published gallery/hotspot reads"],
+  ["tests/contentEditorPublishing.test.ts, tests/editorialPublicationState.test.ts", "editorial drafts, publication and rollback state"],
+]) {
+  lines.push(`- \`${suite}\` — ${coverage}`);
+}
+lines.push("");
 lines.push("## Known gaps");
 lines.push("");
+lines.push("- **Field-level coverage remains partial.** The generic mutation audit proves a domain table changed and a baseline GET changed, but does not require an explicit target key/value mapping for every operation. The summary string reads are presence checks, not path/field correspondence. COW-215 stays open until remaining field-level assertions are migrated or added.");
 lines.push("- External-provider operations (configured Squarespace uploads, live Mews redemption validation) remain tracked under COW-217; this matrix records their credential-less fail-closed behaviour only.");
-lines.push("- `POST /api/admin/site-settings` does not exist as a standalone route; site settings are written through `PUT /api/admin/app-settings/{settingKey}` and `PATCH /api/content/editor/items/{itemId}` (already covered).");
+lines.push("- `POST /api/admin/site-settings` does not exist as a standalone route; site settings are written through `PUT /api/admin/app-settings/{settingKey}` and `PATCH /api/content/editor/items/{itemId}`.");
 lines.push("");
 
 const output = lines.join("\n");

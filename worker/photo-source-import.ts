@@ -104,30 +104,26 @@ function literal(value: unknown): string {
 
 export type MediaMetadataTable = "media_assets_metadata" | "media_asset_metadata";
 
-/** Canonical migrations use `media_assets_metadata`; legacy snapshots use the singular name. */
-async function resolveMediaMetadataTable(db: D1Like, tenantId?: string): Promise<MediaMetadataTable> {
+/**
+ * Canonical migrations use `media_assets_metadata`; legacy snapshots use the
+ * singular name. When both exist the schema is ambiguous: refuse to diverge
+ * from the canonical reader (worker/d1.ts always prefers the plural table).
+ */
+async function resolveMediaMetadataTable(db: D1Like): Promise<MediaMetadataTable> {
   const rows = await db.prepare(
     "SELECT name FROM sqlite_master WHERE type IN ('table','view') AND name IN ('media_assets_metadata','media_asset_metadata')",
   ).bind().all<{ name: string }>();
   const present = new Set((rows.results ?? []).map((row) => row.name));
-  if (!present.has("media_assets_metadata")) return "media_asset_metadata";
-  if (present.has("media_asset_metadata") && tenantId) {
-    // Both schemas present: prefer whichever table actually holds this
-    // tenant's rows when the canonical one is an empty/partial backfill.
-    const count = async (table: MediaMetadataTable) => {
-      const result = await db.prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE tenant_id = ?1`)
-        .bind(tenantId).all<{ n: number }>();
-      return Number(result.results?.[0]?.n ?? 0);
-    };
-    if (await count("media_assets_metadata") === 0 && await count("media_asset_metadata") > 0) {
-      return "media_asset_metadata";
-    }
+  if (present.has("media_assets_metadata") && present.has("media_asset_metadata")) {
+    throw new Error(
+      "ambiguous media metadata schema: both media_assets_metadata and media_asset_metadata exist; reconcile the database before importing",
+    );
   }
-  return "media_assets_metadata";
+  return present.has("media_assets_metadata") ? "media_assets_metadata" : "media_asset_metadata";
 }
 
 async function loadState(db: D1Like, tenantId: string, metadataOverride?: MediaMetadataTable) {
-  const metadataTable = metadataOverride ?? await resolveMediaMetadataTable(db, tenantId);
+  const metadataTable = metadataOverride ?? await resolveMediaMetadataTable(db);
   const aliasRows = await db.prepare(
     `SELECT a.alias_type AS alias_type, a.alias_value AS alias_value, a.media_asset_id AS media_asset_id
        FROM media_aliases a

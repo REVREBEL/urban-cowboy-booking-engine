@@ -154,6 +154,16 @@ test("importing against the canonical plural media metadata table targets media_
   db.close();
 });
 
+test("import refuses an ambiguous schema with both metadata tables present", async () => {
+  const db = makeDb();
+  db.exec("CREATE TABLE media_assets_metadata AS SELECT * FROM media_asset_metadata");
+  await assert.rejects(
+    () => planPhotoImport(d1(db), input(snapshot())),
+    /ambiguous media metadata schema/,
+  );
+  db.close();
+});
+
 test("published gallery URL refresh resolves the canonical plural metadata table", async () => {
   const db = makeDb();
   db.exec("ALTER TABLE media_asset_metadata RENAME TO media_assets_metadata");
