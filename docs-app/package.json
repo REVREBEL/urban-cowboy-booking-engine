@@ -16,7 +16,7 @@
     "@types/node": "catalog:",
     "@types/react": "catalog:",
     "fumadocs-core": "catalog:",
-    "fumadocs-mdx": "^15.6.3",
+    "fumadocs-mdx": "^16.0.0",
     "fumadocs-ui": "^16.19.4",
     "next": "^16.4.6",
     "react": "catalog:",
