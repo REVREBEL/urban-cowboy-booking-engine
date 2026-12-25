@@ -169,7 +169,6 @@ export function mapAppCopyCatalog(response: AppCopyAdminResponse | null | undefi
   }
 
   const groups: ContentCatalogGroup[] = [...byId.values()]
-    .filter((group) => group.definitions.length > 0)
     .sort(
       (a, b) =>
         Number(b.fromCatalog) - Number(a.fromCatalog)

@@ -13598,7 +13598,7 @@ components:
             - string
             - "null"
           maxLength: 2000
-          description: "Global bound APP_COPY_TEXT_MAX_LENGTH = 2000. The effective limit is the per-record sys_app_copy.max_characters from the catalog (currently 100 for Policy Language text fields), enforced by validateAppCopyText() on the Worker; Policy Language also rejects CR/LF (single line). The admin counter reads the same value from AppCopyDefinitionView.maxCharacters."
+          description: "Global bound APP_COPY_TEXT_MAX_LENGTH = 2000. The effective limit is the per-record sys_app_copy.max_characters from the catalog (currently 75 for Policy Language text fields), enforced by validateAppCopyText() on the Worker; Policy Language also rejects CR/LF (single line). The admin counter reads the same value from AppCopyDefinitionView.maxCharacters."
         iconId:
           type:
             - string

@@ -160,7 +160,7 @@ node scripts/api/verify-api-contract.mjs
 - Demonstrate both empty and populated override states, inheritance/clearing, server-enforced limits and selector persistence, plus at least one changed or newly added subgroup/slot that renders and writes without code changes.
 - Verify **local/production parity** for the catalog schema, rows and views before declaring the task complete; repair drift forward-only and never rewrite an applied migration.
 - Keep the reusable presentation component domain-agnostic: it receives metadata-derived props and callbacks, not Wordsmith/copy-key rules.
-- Track this evidence in tests (for Wordsmith: `tests/appCopyMapper.test.ts`, `tests/wordsmithCatalogIntegration.test.ts`, `tests/appCopy.test.ts`) and in a parity check such as `node scripts/verify-wordsmith-catalog-parity.mjs`. A unit test of one layer is not sufficient evidence for a metadata-driven integration.
+- Track this evidence in tests (for Wordsmith: `tests/appCopyMapper.test.ts`, `tests/wordsmithCatalogIntegration.test.ts`, `tests/adminWordsmithRoute.test.ts`, `tests/appCopy.test.ts`) and in a parity check such as `node scripts/verify-wordsmith-catalog-parity.mjs` (full schema contract, catalog rows and Worker API projection). A unit test of one layer is not sufficient evidence for a metadata-driven integration.
 
 For cross-stack work, define or verify shared TypeScript interfaces in `src/shared/` / `src/types/` and SQL migrations in `migrations/` before implementing UI, Worker or analytics layers. SQL migrations remain authoritative; the approved Drizzle/Zod/Hono+Chanfana/Orval toolchain is introduced incrementally, never as an automatic unrestricted table exposure or wholesale rewrite.
 

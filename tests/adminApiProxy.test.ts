@@ -59,6 +59,71 @@ test("proxy allows dashboard API families and rejects local, guest and traversal
   }
 });
 
+test("local preview forwards /api/admin/app-copy with its group catalog payload", async () => {
+  const previousPreview = process.env.ADMIN_LOCAL_PREVIEW;
+  const previousNodeEnv = process.env.NODE_ENV;
+  process.env.ADMIN_LOCAL_PREVIEW = "1";
+  process.env.NODE_ENV = "development";
+  try {
+    const calls: Array<{ url: URL; init?: RequestInit }> = [];
+    const payload = {
+      groups: [{ id: "feature-section", name: "Feature Section", description: "Feature cards.", sortOrder: 10 }],
+      definitions: [{ copyKey: "feature_section.headline_1", groupId: "feature-section", contentSlot: "headline", valueType: "text", source: "system" }],
+      locations: [{ id: "catskills", name: "Catskills", slug: "catskills" }],
+      selectedLocationId: "catskills",
+    };
+    const response = await proxyDashboardRequest(
+      new Request("http://127.0.0.1:3001/api/admin/app-copy?location=catskills", {
+        headers: { accept: "application/json", cookie: "CF_Session=browser-secret" },
+      }),
+      "",
+      {
+        fetchImpl: async (input, init) => {
+          calls.push({ url: new URL(String(input)), init });
+          return new Response(JSON.stringify(payload), { status: 200, headers: { "content-type": "application/json" } });
+        },
+      },
+    );
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), payload);
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].url.href, "http://localhost:8787/api/admin/app-copy?location=catskills");
+    const headers = new Headers(calls[0].init?.headers);
+    assert.equal(headers.get("x-local-preview"), "1");
+    assert.equal(headers.get("cf-access-jwt-assertion"), null);
+    assert.equal(headers.get("cookie"), null);
+
+    const write = await proxyDashboardRequest(
+      new Request("http://127.0.0.1:3001/api/admin/app-copy/feature_section.headline_1", {
+        method: "PUT",
+        headers: { origin: "http://127.0.0.1:3001", "content-type": "application/json" },
+        body: JSON.stringify({ scope: "property", locationId: "catskills", text: "Verified" }),
+      }),
+      "",
+      {
+        fetchImpl: async (input, init) => {
+          calls.push({ url: new URL(String(input)), init });
+          return new Response(JSON.stringify({ ok: true, copyKey: "feature_section.headline_1", scope: "property", locationId: "catskills" }), {
+            status: 200,
+            headers: { "content-type": "application/json" },
+          });
+        },
+      },
+    );
+    assert.equal(write.status, 200);
+    assert.equal(calls.length, 2);
+    assert.equal(calls[1].url.href, "http://localhost:8787/api/admin/app-copy/feature_section.headline_1");
+    assert.equal(calls[1].init?.method, "PUT");
+    assert.equal(new Headers(calls[1].init?.headers).get("x-local-preview"), "1");
+    assert.equal(calls[1].url.origin, "http://localhost:8787");
+  } finally {
+    if (previousPreview === undefined) delete process.env.ADMIN_LOCAL_PREVIEW;
+    else process.env.ADMIN_LOCAL_PREVIEW = previousPreview;
+    if (previousNodeEnv === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = previousNodeEnv;
+  }
+});
+
 test("GET proxy forwards query and verified assertion without browser credentials", async () => {
   await withProxyEnv(BOOKING_API_ORIGIN, async () => {
     const calls: Array<{ url: URL; init?: RequestInit }> = [];

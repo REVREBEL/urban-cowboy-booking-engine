@@ -38,7 +38,7 @@ function definition(input: Partial<AppCopyDefinitionView> & {
     groupId: input.groupId,
     subgroup: input.subgroup,
     subgroupDescription: input.subgroupDescription ?? null,
-    maxCharacters: input.maxCharacters ?? (icon ? null : 100),
+    maxCharacters: input.maxCharacters ?? (icon ? null : 75),
     contentSlot: input.contentSlot,
     portalName: input.portalName,
     description: input.description ?? `${input.portalName} tooltip`,
@@ -82,6 +82,7 @@ function featureDefinition(slot: "headline" | "body" | "icon", index: number, ex
     contentSlot: slot,
     portalName: `Feature ${slot === "headline" ? "Headline" : "Body"} ${index}`,
     valueType: "text",
+    maxCharacters: null,
     sortOrder: sortBase + (slot === "headline" ? 10 : 20),
     ...extra,
   });
@@ -127,7 +128,8 @@ test("empty overrides map to ordered feature subgroup cards with headline/body/i
 
   assert.equal(catalog.definitionCount, definitions.length);
   assert.equal(catalog.cardCount, 4);
-  assert.deepEqual(catalog.groups.map((group) => group.title), ["Feature Section", "Policy Language"]);
+  assert.deepEqual(catalog.groups.map((group) => group.title), ["Feature Section", "Policy Language", "General"]);
+  assert.equal(catalog.groups[2].cards.length, 0, "empty catalog groups are retained");
   assert.equal(catalog.groups[0].description, "Home page feature cards.");
 
   const featureCards = catalog.groups[0].cards;
@@ -171,7 +173,7 @@ test("empty overrides map to ordered feature subgroup cards with headline/body/i
   const policyCard = catalog.groups[1].cards[0];
   assert.deepEqual(policyCard.fields.map((field) => field.slot), ["headline", "subheadline"]);
   assert.equal(policyCard.fields[0].singleLine, true);
-  assert.equal(policyCard.fields[0].maxCharacters, 100);
+  assert.equal(policyCard.fields[0].maxCharacters, 75);
   assert.equal(policyCard.slotProps.headline.id, "policy_language.refundable_language");
   assert.equal(mapAppCopyCatalog(null).groups.length, 0);
   assert.equal(adminMapAppCopyCatalog(response).groups.length, catalog.groups.length);
@@ -186,7 +188,7 @@ test("saved overrides, effective values, icon selector and scope are supplied se
     contentSlot: "headline",
     portalName: "Refundable Language",
     valueType: "text",
-    maxCharacters: 100,
+    maxCharacters: 75,
     tenantOverride: override("Tenant copy"),
     propertyOverride: override("Property copy"),
     effectiveText: "Property copy",
@@ -242,7 +244,7 @@ test("saved overrides, effective values, icon selector and scope are supplied se
   assert.equal(textField.label, "Refundable Language");
   assert.equal(textField.tooltip, "Refundable Language tooltip");
   assert.equal(textField.placeholder, "Refundable Language default");
-  assert.equal(textField.maxCharacters, 100);
+  assert.equal(textField.maxCharacters, 75);
   assert.deepEqual(textField.savedOverride.tenant, {
     value: "Tenant copy", present: true, text: "Tenant copy", iconId: null,
   });

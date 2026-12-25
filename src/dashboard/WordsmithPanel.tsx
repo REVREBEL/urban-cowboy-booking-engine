@@ -6,7 +6,7 @@ import type { DashboardApi } from "./api";
 import { ErrorPanel, LoadingPanel } from "./states";
 import { useDashboardResource } from "./useDashboardResource";
 import { IconPicker } from "./IconPicker";
-import { mapAppCopyCatalog } from "./app-copy-mapper";
+import { mapAppCopyCatalog, type AppCopyCatalog } from "./app-copy-mapper";
 import { ContentCatalog, type ContentCatalogIconSelectorProps } from "../components/content";
 import {
   validateAppCopyText,
@@ -14,7 +14,13 @@ import {
 } from "../types/app-copy";
 import type { ContentCatalogWrite } from "../types/content-catalog";
 
-export function WordsmithPanel({ api }: { api: DashboardApi }) {
+export interface WordsmithPanelProps {
+  api: DashboardApi;
+  /** Optional mapper supplied by the Admin Portal adapter. */
+  mapCatalog?: (response: AppCopyAdminResponse | null | undefined) => AppCopyCatalog;
+}
+
+export function WordsmithPanel({ api, mapCatalog = mapAppCopyCatalog }: WordsmithPanelProps) {
   const [locationId, setLocationId] = useState<string | undefined>(undefined);
   const load = useCallback(
     () => api.get<AppCopyAdminResponse>("/api/admin/app-copy", locationId ? { location: locationId } : {}),
@@ -22,14 +28,17 @@ export function WordsmithPanel({ api }: { api: DashboardApi }) {
   );
   const { data, error, loading, reload } = useDashboardResource(load);
 
-  const activeLocation = data?.selectedLocationId ?? locationId ?? null;
+  // Only trust the location echoed by the loaded payload; while a new property
+  // is loading, keep property editing unavailable until its data arrives.
+  const activeLocation = data?.selectedLocationId ?? null;
   const locationName = useMemo(
     () => data?.locations.find((entry) => entry.id === activeLocation)?.name ?? null,
     [data, activeLocation],
   );
-  const catalog = useMemo(() => mapAppCopyCatalog(data), [data]);
+  const catalog = useMemo(() => mapCatalog(data), [data, mapCatalog]);
 
   const onWrite = useCallback(async ({ field, scope, kind, value }: ContentCatalogWrite) => {
+    if (loading) throw new Error("Wait for the property data to load before saving.");
     if (kind === "save" && field.valueType === "text") {
       const problem = validateAppCopyText(field.groupName, value, field.maxCharacters);
       if (problem) throw new Error(problem.replaceAll("_", " "));
@@ -49,7 +58,7 @@ export function WordsmithPanel({ api }: { api: DashboardApi }) {
     });
     reload();
     return kind === "inherit" ? "Override cleared; value inherits." : "Saved.";
-  }, [api, activeLocation, reload]);
+  }, [api, activeLocation, loading, reload]);
 
   const renderIconSelector = useCallback(({
     value,
@@ -62,10 +71,10 @@ export function WordsmithPanel({ api }: { api: DashboardApi }) {
       label={label}
       value={value || null}
       locationId={activeLocation}
-      disabled={disabled}
+      disabled={disabled || loading}
       onChange={(iconId) => onChange(iconId ?? "")}
     />
-  ), [api, activeLocation]);
+  ), [api, activeLocation, loading]);
 
   if (loading && !data) return <LoadingPanel label="Loading Wordsmith copy" />;
   if (error) return <ErrorPanel message={error} onRetry={reload} />;
@@ -87,6 +96,7 @@ export function WordsmithPanel({ api }: { api: DashboardApi }) {
                 className="oc-input"
                 aria-label="Property"
                 value={locationId ?? ""}
+                disabled={loading}
                 onChange={(event) => setLocationId(event.target.value || undefined)}
               >
                 <option value="">Portfolio (tenant only)</option>
@@ -96,7 +106,7 @@ export function WordsmithPanel({ api }: { api: DashboardApi }) {
               </select>
             </label>
           )}
-          <button type="button" className="oc-input" onClick={reload}>Refresh</button>
+          <button type="button" className="oc-input" disabled={loading} onClick={reload}>Refresh</button>
         </div>
       </div>
 
@@ -110,6 +120,7 @@ export function WordsmithPanel({ api }: { api: DashboardApi }) {
         locationName={locationName}
         onWrite={onWrite}
         renderIconSelector={renderIconSelector}
+        disabled={loading}
       />
     </div>
   );

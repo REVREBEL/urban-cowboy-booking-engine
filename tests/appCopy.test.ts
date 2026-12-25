@@ -169,7 +169,7 @@ test("catalog metadata is surfaced by the admin definition read", async () => {
     const policy = list.definitions.find((entry: any) => entry.copyKey === POLICY_KEY);
     assert.equal(policy.groupName, "Policy Language");
     assert.equal(policy.groupId, "policy-language");
-    assert.equal(policy.maxCharacters, 100, "database-driven per-record limit");
+    assert.equal(policy.maxCharacters, 75, "database-driven per-record limit");
     assert.equal(policy.contentSlot, "headline");
     assert.equal(policy.subgroup, "Refundable");
     assert.ok(policy.subgroupDescription);
@@ -186,19 +186,21 @@ test("catalog metadata is surfaced by the admin definition read", async () => {
     assert.equal(icon.contentSlot, "icon");
     assert.equal(icon.valueType, "icon");
     const policySubtitles = list.definitions.filter((entry: any) => entry.groupId === "policy-language" && entry.copyKey.endsWith("_subtitle"));
-    assert.ok(policySubtitles.every((entry: any) => entry.contentSlot === "subheadline" && entry.maxCharacters === 100));
+    assert.ok(policySubtitles.every((entry: any) => entry.contentSlot === "subheadline" && entry.maxCharacters === 75));
   } finally { db.close(); }
 });
 
-test("0041 canonicalizes provisional catalog metadata and preserves overrides and editorial links", () => {
+test("0041/0042 canonicalize provisional metadata and restore the 75-character limit", () => {
   const db = new DatabaseSync(":memory:");
   try {
     db.exec("PRAGMA foreign_keys = ON");
     const manifest = JSON.parse(read("migrations/manifest.json")) as { migrations: { file: string }[] };
     const parity = manifest.migrations.find((entry) => entry.file.startsWith("0041_"));
+    const limit = manifest.migrations.find((entry) => entry.file.startsWith("0042_"));
     assert.ok(parity, "0041 migration is recorded");
+    assert.ok(limit, "0042 migration is recorded");
     for (const entry of manifest.migrations) {
-      if (entry.file === parity.file) continue;
+      if (entry.file === parity.file || entry.file === limit.file) continue;
       db.exec(read(`migrations/${entry.file}`));
     }
     db.exec(`
@@ -217,7 +219,7 @@ test("0041 canonicalizes provisional catalog metadata and preserves overrides an
         VALUES ('${TENANT}', 'ci-1', 'policy', 'parent-1');
     `);
     // Reproduce the provisional metadata observed on the deployed catalog.
-    db.exec("UPDATE sys_app_copy SET max_characters = 75 WHERE group_id = 'policy-language' AND value_type = 'text'");
+    db.exec("UPDATE sys_app_copy SET max_characters = 100 WHERE group_id = 'policy-language' AND value_type = 'text'");
     db.exec("UPDATE sys_app_copy SET content_slot = 'paragraph' WHERE group_id = 'feature-section' AND content_slot = 'body'");
     db.exec("UPDATE sys_app_copy SET description = 'Provisional tooltip' WHERE copy_key = 'feature_section.headline_1'");
     db.exec("BEGIN IMMEDIATE");
@@ -228,8 +230,21 @@ test("0041 canonicalizes provisional catalog metadata and preserves overrides an
       db.exec("ROLLBACK");
       throw error;
     }
+    assert.equal(
+      (db.prepare("SELECT max_characters FROM sys_app_copy WHERE copy_key=?").get(POLICY_KEY) as any).max_characters,
+      100,
+      "0041 remains an immutable applied migration",
+    );
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      db.exec(read(`migrations/${limit.file}`));
+      db.exec("COMMIT");
+    } catch (error) {
+      db.exec("ROLLBACK");
+      throw error;
+    }
     const policy = db.prepare("SELECT max_characters FROM sys_app_copy WHERE copy_key=?").get(POLICY_KEY) as any;
-    assert.equal(policy.max_characters, 100);
+    assert.equal(policy.max_characters, 75, "0042 restores the approved 75-character limit");
     const feature = db.prepare("SELECT content_slot, description FROM sys_app_copy WHERE copy_key='feature_section.paragraph_1'").get() as any;
     assert.equal(feature.content_slot, "body");
     const headline = db.prepare("SELECT description FROM sys_app_copy WHERE copy_key='feature_section.headline_1'").get() as any;
@@ -241,14 +256,14 @@ test("0041 canonicalizes provisional catalog metadata and preserves overrides an
   } finally { db.close(); }
 });
 
-test("authorized write/read-back at 100 vs 101 characters uses the catalog limit", async () => {
+test("authorized write/read-back at 75 vs 76 characters uses the catalog limit", async () => {
   const db = makeDb();
   const adminList = async () => bodyOf(await listAppCopy(ctx(db, undefined, `https://example.test/api/admin/app-copy?location=${CATS}`), admin));
   const guestList = async () => bodyOf(await guestAppCopy(ctx(db, undefined, `https://example.test/api/content/app-copy?location=${CATS}`)));
   try {
-    const accepted = "x".repeat(100);
+    const accepted = "x".repeat(75);
     const write = await saveAppCopyOverride(ctx(db, { scope: "tenant", text: accepted }), POLICY_KEY, admin);
-    assert.equal(write.status, 200, "100 characters is allowed by max_characters = 100");
+    assert.equal(write.status, 200, "75 characters is allowed by max_characters = 75");
     // Read back through both the admin definition view and the published guest path.
     const adminPolicy = (await adminList()).definitions.find((entry: any) => entry.copyKey === POLICY_KEY);
     assert.equal(adminPolicy.effectiveText, accepted);
@@ -256,7 +271,7 @@ test("authorized write/read-back at 100 vs 101 characters uses the catalog limit
     assert.equal((await guestList()).items.find((entry: any) => entry.copyKey === POLICY_KEY).text, accepted);
 
     // One over the catalog limit is rejected and cannot overwrite persisted copy.
-    const rejected = await saveAppCopyOverride(ctx(db, { scope: "tenant", text: "x".repeat(101) }), POLICY_KEY, admin);
+    const rejected = await saveAppCopyOverride(ctx(db, { scope: "tenant", text: "x".repeat(76) }), POLICY_KEY, admin);
     assert.equal(rejected.status, 400);
     assert.equal((await bodyOf(rejected)).error, "policy_language_too_long");
     assert.equal((await adminList()).definitions.find((entry: any) => entry.copyKey === POLICY_KEY).effectiveText, accepted);

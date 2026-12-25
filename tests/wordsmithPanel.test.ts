@@ -6,10 +6,12 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import test from "node:test";
 import { mapAppCopyCatalog } from "../src/dashboard/app-copy-mapper.ts";
 import type { AppCopyAdminResponse, AppCopyDefinitionView, AppCopyGroup } from "../src/types/app-copy.ts";
+import type { ContentCatalogGroup } from "../src/types/content-catalog.ts";
 
 const GROUPS: AppCopyGroup[] = [
   { id: "feature-section", name: "Feature Section", description: "Customize the feature cards displayed on the booking engine home page.", sortOrder: 10 },
   { id: "policy-language", name: "Policy Language", description: "Customize guest-facing labels for payment schedules, refunds and cancellation policies.", sortOrder: 20 },
+  { id: "general", name: "General", description: "General application copy.", sortOrder: 100 },
 ];
 
 function featureDefinition(slot: "headline" | "body" | "icon", index: number): AppCopyDefinitionView {
@@ -69,7 +71,7 @@ const POLICY_HEADLINE: AppCopyDefinitionView = {
   groupId: "policy-language",
   subgroup: "Refundable",
   subgroupDescription: "Labels for fully refundable payments.",
-  maxCharacters: 100,
+  maxCharacters: 75,
   contentSlot: "headline",
   portalName: "Refundable Language",
   description: "Guest-facing refundable heading.",
@@ -101,6 +103,7 @@ let shared: {
   testing: Awaited<ReturnType<typeof import("@testing-library/react")>>;
   React: typeof import("react");
   WordsmithPanel: (props: { api: any }) => any;
+  ContentCatalog: (props: any) => any;
 } | null = null;
 
 async function sharedPanelEnvironment() {
@@ -122,7 +125,10 @@ async function sharedPanelEnvironment() {
   const tmpDir = `./tests/.tmp_test_wordsmith_panel_${process.pid}`;
   rmSync(tmpDir, { recursive: true, force: true });
   mkdirSync(tmpDir, { recursive: true });
-  writeFileSync(`${tmpDir}/entry.ts`, `export { WordsmithPanel } from "../../src/dashboard/WordsmithPanel.tsx";\n`);
+  writeFileSync(
+    `${tmpDir}/entry.ts`,
+    `export { WordsmithPanel } from "../../src/dashboard/WordsmithPanel.tsx";\nexport { ContentCatalog } from "../../src/components/content/ContentCatalog.tsx";\n`,
+  );
   esbuild.buildSync({
     entryPoints: [`${tmpDir}/entry.ts`],
     outfile: `${tmpDir}/bundle.js`,
@@ -136,8 +142,8 @@ async function sharedPanelEnvironment() {
   const React = await import("react");
   const testing = await import("@testing-library/react");
   const { pathToFileURL } = await import("node:url");
-  const { WordsmithPanel } = await import(pathToFileURL(path.resolve(tmpDir, "bundle.js")).href);
-  shared = { testing, React, WordsmithPanel };
+  const { WordsmithPanel, ContentCatalog } = await import(pathToFileURL(path.resolve(tmpDir, "bundle.js")).href);
+  shared = { testing, React, WordsmithPanel, ContentCatalog };
   return shared;
 }
 
@@ -171,44 +177,63 @@ async function mountPanel(responseBody: Omit<AppCopyAdminResponse, "locations" |
   };
 }
 
-test("WordsmithPanel renders catalog groups/cards and writes tenant/property overrides", async () => {
+function fieldByKey(copyKey: string): HTMLElement {
+  const node = [...document.querySelectorAll<HTMLElement>("[data-content-field-id]")]
+    .find((candidate) => candidate.dataset.contentFieldId === copyKey);
+  assert.ok(node, `field ${copyKey} rendered`);
+  return node;
+}
+
+function groupCard(groupId: string): HTMLButtonElement {
+  const node = [...document.querySelectorAll<HTMLButtonElement>("[data-group-card]")]
+    .find((candidate) => candidate.dataset.groupCard === groupId);
+  assert.ok(node, `group card ${groupId} rendered`);
+  return node;
+}
+
+test("WordsmithPanel renders a group index and writes scoped overrides for the selected group", async () => {
   const panel = await mountPanel({
     groups: GROUPS,
     definitions: [POLICY_HEADLINE, POLICY_SUBTITLE, featureDefinition("icon", 1)],
   });
   const { screen, within, fireEvent, waitFor, act, cleanupDom } = panel;
   try {
+    await screen.findByText("Feature Icon 1", {}, { timeout: 15_000 });
+
+    // Group index renders every catalog group in sortOrder, including empty groups.
+    assert.deepEqual(
+      [...document.querySelectorAll<HTMLElement>("[data-group-card]")].map((card) => card.dataset.groupCard),
+      ["feature-section", "policy-language", "general"],
+    );
+    assert.equal((document.querySelector("[data-group-id]") as HTMLElement).dataset.groupId, "feature-section");
+    assert.ok(groupCard("feature-section").getAttribute("aria-pressed") === "true");
+
+    // Selecting a group item swaps the selected group's subgroup cards into the detail area.
+    fireEvent.click(groupCard("policy-language"));
     await screen.findByText("Refundable Language", {}, { timeout: 15_000 });
-    assert.ok(screen.getByText("Policy Language"));
-    assert.ok(screen.getByText("Feature Section"));
-    assert.ok(screen.getByText("Single line · 100 character limit"), "group limit comes from catalog metadata");
+    assert.equal((document.querySelector("[data-group-id]") as HTMLElement).dataset.groupId, "policy-language");
+    assert.ok(screen.getByText("Single line · 75 character limit"), "group limit comes from catalog metadata");
 
-    // Groups render in catalog sortOrder (feature-section 10 before policy-language 20).
-    const groupOrder = [...document.querySelectorAll<HTMLElement>("[data-group-id]")]
-      .map((section) => section.dataset.groupId);
-    assert.deepEqual(groupOrder, ["feature-section", "policy-language"]);
-
-    // Subgroups render as cards; fields expose label, tooltip, placeholder and effective value separately.
     const policyCard = [...document.querySelectorAll<HTMLElement>("article[data-subgroup]")]
       .find((card) => card.dataset.subgroup === "Refundable");
     assert.ok(policyCard, "Refundable subgroup card exists");
-    const headlineField = [...document.querySelectorAll<HTMLElement>("[data-content-field-id]")]
-      .find((node) => node.dataset.contentFieldId === POLICY_HEADLINE.copyKey)!;
-    const subtitleField = [...document.querySelectorAll<HTMLElement>("[data-content-field-id]")]
-      .find((node) => node.dataset.contentFieldId === POLICY_SUBTITLE.copyKey)!;
+    const headlineField = fieldByKey(POLICY_HEADLINE.copyKey);
+    const subtitleField = fieldByKey(POLICY_SUBTITLE.copyKey);
     assert.equal(within(headlineField).getByText("Refundable Language").getAttribute("title"), "Guest-facing refundable heading.");
     assert.equal(within(headlineField).getByText("Full refund").tagName, "P");
     assert.equal(headlineField.getAttribute("data-content-slot"), "headline");
     assert.equal(subtitleField.getAttribute("data-content-slot"), "subheadline");
     assert.ok(policyCard.contains(headlineField) && policyCard.contains(subtitleField));
+    assert.equal(headlineField.closest("[data-slot-placement]")?.getAttribute("data-slot-placement"), "headline");
+    assert.equal(subtitleField.closest("[data-slot-placement]")?.getAttribute("data-slot-placement"), "subheadline");
 
     const headlineInput = within(headlineField).getByLabelText("Refundable Language tenant override") as HTMLInputElement;
-    assert.equal(headlineInput.maxLength, 100, "input uses maxCharacters from the API response");
+    assert.equal(headlineInput.maxLength, 75, "input uses maxCharacters from the API response");
     assert.equal(headlineInput.placeholder, "Full refund", "placeholder is defaultText");
     const propertyInput = within(headlineField).getByLabelText("Refundable Language property override") as HTMLInputElement;
 
     fireEvent.change(headlineInput, { target: { value: "New refund" } });
-    assert.ok(await screen.findByText("10/100", {}, { timeout: 15_000 }));
+    assert.ok(await screen.findByText("10/75", {}, { timeout: 15_000 }));
     await act(async () => {
       fireEvent.click(within(headlineField).getByRole("button", { name: "Save tenant" }));
     });
@@ -229,10 +254,12 @@ test("WordsmithPanel renders catalog groups/cards and writes tenant/property ove
     });
     assert.equal((propertyInput as HTMLInputElement).placeholder, "Full refund");
 
-    // Icon slots use the icon selector and persist copyKey + iconId.
-    const iconField = [...document.querySelectorAll<HTMLElement>("[data-content-field-id]")]
-      .find((node) => node.dataset.contentFieldId === "feature_section.icon_1")!;
+    // Icon slots use the named icon placement and the icon selector.
+    fireEvent.click(groupCard("feature-section"));
+    await screen.findByText("Feature Icon 1", {}, { timeout: 15_000 });
+    const iconField = fieldByKey("feature_section.icon_1");
     assert.equal(iconField.getAttribute("data-content-slot"), "icon");
+    assert.equal(iconField.closest("[data-slot-placement]")?.getAttribute("data-slot-placement"), "icon");
     const iconSelect = within(iconField).getByLabelText("Feature Icon 1 tenant icon") as HTMLSelectElement;
     fireEvent.change(iconSelect, { target: { value: "icon-1" } });
     await act(async () => {
@@ -243,12 +270,17 @@ test("WordsmithPanel renders catalog groups/cards and writes tenant/property ove
       url: "/api/admin/app-copy/feature_section.icon_1",
       body: { scope: "tenant", iconId: "icon-1" },
     });
+
+    // Empty catalog groups remain selectable through the group-card index.
+    fireEvent.click(groupCard("general"));
+    await screen.findByText("No content cards are registered in this group.");
+    assert.equal((document.querySelector("[data-group-id]") as HTMLElement).dataset.groupId, "general");
   } finally {
     cleanupDom();
   }
 });
 
-test("Feature Section renders exactly three subgroup cards with headline, body and icon slots", async () => {
+test("Feature Section renders exactly three subgroup cards with named headline, body and icon placements", async () => {
   const definitions = [1, 2, 3].flatMap((index) => [
     featureDefinition("headline", index),
     featureDefinition("body", index),
@@ -257,19 +289,22 @@ test("Feature Section renders exactly three subgroup cards with headline, body a
   const panel = await mountPanel({ groups: GROUPS, definitions });
   const { screen, cleanupDom } = panel;
   try {
-    await screen.findByText("Feature Section", {}, { timeout: 15_000 });
+    await screen.findByText("Feature Headline 1", {}, { timeout: 15_000 });
     const cards = [...document.querySelectorAll<HTMLElement>('[data-group-id="feature-section"] article[data-subgroup]')];
     assert.equal(cards.length, 3, "Feature Section renders exactly three subgroup cards");
     assert.deepEqual(cards.map((card) => card.dataset.subgroup), ["Feature 1", "Feature 2", "Feature 3"]);
     for (const [index, card] of cards.entries()) {
-      const slots = [...card.querySelectorAll<HTMLElement>("[data-content-slot]")].map((node) => node.dataset.contentSlot);
-      assert.deepEqual(slots, ["headline", "body", "icon"], `Feature ${index + 1} slots come from contentSlot metadata`);
-      assert.ok(card.textContent?.includes(`Feature Headline ${index + 1}`));
-      assert.ok(card.textContent?.includes(`Feature Body ${index + 1}`));
-      assert.ok(card.textContent?.includes(`Feature Icon ${index + 1}`));
+      const placements = [...card.querySelectorAll<HTMLElement>("[data-slot-placement]")]
+        .map((node) => node.dataset.slotPlacement);
+      assert.deepEqual(placements, ["headline", "body", "icon"]);
+      const headlineId = `feature_section.headline_${index + 1}`;
+      const bodyId = `feature_section.paragraph_${index + 1}`;
+      const iconId = `feature_section.icon_${index + 1}`;
+      assert.ok(card.querySelector(`[data-slot-placement="headline"] [data-content-field-id="${headlineId}"]`));
+      assert.ok(card.querySelector(`[data-slot-placement="body"] [data-content-field-id="${bodyId}"]`));
+      assert.ok(card.querySelector(`[data-slot-placement="icon"] [data-content-field-id="${iconId}"]`));
       // Empty overrides still render the system defaults.
-      const headline = [...card.querySelectorAll<HTMLElement>("[data-content-field-id]")]
-        .find((node) => node.dataset.contentFieldId === `feature_section.headline_${index + 1}`)!;
+      const headline = fieldByKey(headlineId);
       assert.ok(headline.textContent?.includes(`Feature Headline ${index + 1} default`));
       assert.ok(headline.textContent?.includes("System default"));
     }
@@ -278,7 +313,7 @@ test("Feature Section renders exactly three subgroup cards with headline, body a
   }
 });
 
-test("a changed or new subgroup and slot render from API metadata without hardcoding", async () => {
+test("a changed or new subgroup and slot render in named placements without hardcoding", async () => {
   const definitions: AppCopyDefinitionView[] = [
     {
       ...POLICY_HEADLINE,
@@ -330,21 +365,106 @@ test("a changed or new subgroup and slot render from API metadata without hardco
   const { screen, cleanupDom } = panel;
   try {
     await screen.findByText("Arrival Eyebrow", {}, { timeout: 15_000 });
-    assert.ok(screen.getByText("New Catalog"));
-    assert.ok(screen.getByText("Fresh catalog group."));
+    const selected = document.querySelector<HTMLElement>('[data-group-id="new-catalog"]')!;
+    assert.ok(selected.textContent?.includes("New Catalog"));
+    assert.ok(selected.textContent?.includes("Fresh catalog group."));
     const cards = [...document.querySelectorAll<HTMLElement>('[data-group-id="new-catalog"] article[data-subgroup]')];
     assert.deepEqual(cards.map((card) => card.dataset.subgroup), ["Arrival Card", "Moved Card"]);
     assert.deepEqual(
-      [...cards[0].querySelectorAll<HTMLElement>("[data-content-slot]")].map((node) => node.dataset.contentSlot),
+      [...cards[0].querySelectorAll<HTMLElement>("[data-slot-placement]")].map((node) => node.dataset.slotPlacement),
       ["eyebrow", "headline"],
     );
     assert.deepEqual(
-      [...cards[1].querySelectorAll<HTMLElement>("[data-content-slot]")].map((node) => node.dataset.contentSlot),
+      [...cards[1].querySelectorAll<HTMLElement>("[data-slot-placement]")].map((node) => node.dataset.slotPlacement),
       ["body"],
     );
+    assert.ok(cards[0].querySelector('[data-slot-placement="eyebrow"] [data-content-field-id="opaque.card.one"]'));
     assert.equal(screen.getByText("Arrival Eyebrow").getAttribute("title"), "New eyebrow tooltip.");
     assert.equal(mapAppCopyCatalog({ groups: [], definitions, locations: [], selectedLocationId: null }).groups[0].id, "new-catalog");
   } finally {
     cleanupDom();
+  }
+});
+
+test("ContentCatalog resets property drafts on location changes and disables writes while loading", async () => {
+  const env = await sharedPanelEnvironment();
+  const { render, screen, within, fireEvent, cleanup } = env.testing;
+  const field = {
+    id: "copy.one",
+    slot: "body",
+    label: "Body copy",
+    tooltip: "Body tooltip",
+    placeholder: "Default body",
+    defaultIconPath: null,
+    savedOverride: {
+      tenant: { value: "", present: false, text: null, iconId: null },
+      property: { value: "saved", present: true, text: "saved", iconId: null },
+    },
+    effective: { text: "saved", iconId: null, iconPath: null, source: "property" as const },
+    maxCharacters: null,
+    valueType: "text" as const,
+    singleLine: false,
+    iconSelector: false,
+    scope: { source: "property" as const, isGlobal: false, tenantEditable: true, propertyEditable: true },
+    groupName: "Group",
+    sortOrder: 1,
+  };
+  const groups: ContentCatalogGroup[] = [{
+    id: "group",
+    title: "Group",
+    description: null,
+    sortOrder: 1,
+    cards: [{
+      id: "group::Card",
+      title: "Card",
+      description: null,
+      sortOrder: 1,
+      fields: [field],
+      slotProps: { body: field },
+    }],
+  }];
+  const writes: unknown[] = [];
+  const onWrite = async (input: unknown) => {
+    writes.push(input);
+    return "Saved.";
+  };
+  try {
+    const view = render(env.React.createElement(env.ContentCatalog, {
+      groups,
+      locationId: "catskills",
+      locationName: "Catskills",
+      onWrite,
+    }));
+    const propertyInput = within(document.body)
+      .getByLabelText("Body copy property override") as HTMLTextAreaElement;
+    assert.equal(propertyInput.value, "saved");
+    fireEvent.change(propertyInput, { target: { value: "catskills draft" } });
+    assert.equal(propertyInput.value, "catskills draft");
+
+    // Identical saved/effective values on another property must still reset the draft.
+    view.rerender(env.React.createElement(env.ContentCatalog, {
+      groups,
+      locationId: "denver",
+      locationName: "Denver",
+      onWrite,
+    }));
+    const resetInput = screen.getByLabelText("Body copy property override") as HTMLTextAreaElement;
+    assert.equal(resetInput.value, "saved", "draft from the previous property must be discarded");
+    const saveProperty = screen.getByRole("button", { name: "Save property" }) as HTMLButtonElement;
+    assert.equal(saveProperty.disabled, false);
+
+    // While data for the selected property is loading, writes are disabled.
+    view.rerender(env.React.createElement(env.ContentCatalog, {
+      groups,
+      locationId: "denver",
+      locationName: "Denver",
+      onWrite,
+      disabled: true,
+    }));
+    assert.equal((screen.getByRole("button", { name: "Save property" }) as HTMLButtonElement).disabled, true);
+    assert.equal((screen.getByLabelText("Body copy property override") as HTMLTextAreaElement).disabled, true);
+    assert.equal(writes.length, 0);
+  } finally {
+    cleanup();
   }
 });

@@ -158,6 +158,13 @@ function fieldByKey(db: Document, copyKey: string): HTMLElement {
   return node;
 }
 
+function groupCard(groupId: string): HTMLButtonElement {
+  const node = [...document.querySelectorAll<HTMLButtonElement>("[data-group-card]")]
+    .find((candidate) => candidate.dataset.groupCard === groupId);
+  assert.ok(node, `group card ${groupId} rendered`);
+  return node;
+}
+
 test("empty and populated overrides trace database -> API -> adapter -> component -> write -> database -> reload", async () => {
   const env = await sharedEnvironment();
   const { screen, within, fireEvent, waitFor, act, cleanup } = env.testing;
@@ -165,18 +172,24 @@ test("empty and populated overrides trace database -> API -> adapter -> componen
   const api = createApi(db);
   try {
     env.testing.render(env.React.createElement(env.WordsmithPanel, { api }));
-    await screen.findByText("Feature Section", {}, { timeout: 15_000 });
+    await screen.findByText("Feature Headline 1", {}, { timeout: 15_000 });
 
     // Empty overrides still render the three Feature Section subgroup cards.
     const featureCards = [...document.querySelectorAll<HTMLElement>('[data-group-id="feature-section"] article[data-subgroup]')];
     assert.deepEqual(featureCards.map((card) => card.dataset.subgroup), ["Feature 1", "Feature 2", "Feature 3"]);
     for (const card of featureCards) {
       assert.deepEqual(
-        [...card.querySelectorAll<HTMLElement>("[data-content-slot]")].map((node) => node.dataset.contentSlot),
+        [...card.querySelectorAll<HTMLElement>("[data-slot-placement]")].map((node) => node.dataset.slotPlacement),
         ["headline", "body", "icon"],
       );
     }
     const headlineField = fieldByKey(document, "feature_section.headline_1");
+    await waitFor(() => {
+      assert.equal(
+        (within(headlineField).getByRole("button", { name: "Save tenant" }) as HTMLButtonElement).disabled,
+        false,
+      );
+    }, { timeout: 15_000 });
     assert.ok(headlineField.textContent?.includes("Disappear for a While"));
     assert.ok(headlineField.textContent?.includes("System default"));
     assert.equal(within(headlineField).getByLabelText("Feature Headline 1 tenant override").value, "");
@@ -185,6 +198,10 @@ test("empty and populated overrides trace database -> API -> adapter -> componen
     fireEvent.change(within(headlineField).getByLabelText("Feature Headline 1 tenant override"), {
       target: { value: "Verified headline" },
     });
+    assert.equal(
+      (within(headlineField).getByLabelText("Feature Headline 1 tenant override") as HTMLTextAreaElement).value,
+      "Verified headline",
+    );
     await act(async () => {
       fireEvent.click(within(headlineField).getByRole("button", { name: "Save tenant" }));
     });
@@ -202,6 +219,9 @@ test("empty and populated overrides trace database -> API -> adapter -> componen
     await screen.findAllByText(/Property override · Catskills/, {}, { timeout: 15_000 });
 
     const bodyField = fieldByKey(document, "feature_section.paragraph_1");
+    await waitFor(() => {
+      assert.equal((within(bodyField).getByRole("button", { name: "Save property" }) as HTMLButtonElement).disabled, false);
+    }, { timeout: 15_000 });
     fireEvent.change(within(bodyField).getByLabelText("Feature Paragraph 1 property override"), {
       target: { value: "Verified property body" },
     });
@@ -222,6 +242,9 @@ test("empty and populated overrides trace database -> API -> adapter -> componen
 
     // Inheritance: clearing tenant falls back to system; clearing property removes the row.
     const currentHeadline = fieldByKey(document, "feature_section.headline_1");
+    await waitFor(() => {
+      assert.equal((within(currentHeadline).getByRole("button", { name: "Clear tenant" }) as HTMLButtonElement).disabled, false);
+    }, { timeout: 15_000 });
     await act(async () => {
       fireEvent.click(within(currentHeadline).getByRole("button", { name: "Clear tenant" }));
     });
@@ -236,6 +259,9 @@ test("empty and populated overrides trace database -> API -> adapter -> componen
     }, { timeout: 15_000 });
 
     const currentBody = fieldByKey(document, "feature_section.paragraph_1");
+    await waitFor(() => {
+      assert.equal((within(currentBody).getByRole("button", { name: "Clear property" }) as HTMLButtonElement).disabled, false);
+    }, { timeout: 15_000 });
     await act(async () => {
       fireEvent.click(within(currentBody).getByRole("button", { name: "Clear property" }));
     });
@@ -253,11 +279,17 @@ test("empty and populated overrides trace database -> API -> adapter -> componen
 
     // Character limits are enforced by the real Worker handler and persisted after reload.
     const policyKey = "policy_language.refundable_language";
+    fireEvent.click(groupCard("policy-language"));
+    await screen.findByText("Refundable Language", {}, { timeout: 15_000 });
+    assert.equal((document.querySelector("[data-group-id]") as HTMLElement).dataset.groupId, "policy-language");
     const policyField = fieldByKey(document, policyKey);
     const policyTenant = within(policyField).getByLabelText("Refundable Language tenant override") as HTMLInputElement;
-    assert.equal(policyTenant.maxLength, 100);
-    const accepted = "p".repeat(100);
+    assert.equal(policyTenant.maxLength, 75);
+    const accepted = "p".repeat(75);
     await api.put(`/api/admin/app-copy/${policyKey}`, { scope: "tenant", text: accepted });
+    await waitFor(() => {
+      assert.equal((screen.getByRole("button", { name: "Refresh" }) as HTMLButtonElement).disabled, false);
+    }, { timeout: 15_000 });
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
     });
@@ -265,11 +297,11 @@ test("empty and populated overrides trace database -> API -> adapter -> componen
       const field = fieldByKey(document, policyKey);
       const input = within(field).getByLabelText("Refundable Language tenant override") as HTMLInputElement;
       assert.equal(input.value, accepted);
-      assert.ok(field.textContent?.includes("100/100"));
+      assert.ok(field.textContent?.includes("75/75"));
       assert.ok(field.textContent?.includes(accepted));
     }, { timeout: 15_000 });
     await assert.rejects(
-      api.put(`/api/admin/app-copy/${policyKey}`, { scope: "tenant", text: "p".repeat(101) }),
+      api.put(`/api/admin/app-copy/${policyKey}`, { scope: "tenant", text: "p".repeat(76) }),
       /policy_language_too_long/,
     );
     assert.equal(
@@ -282,7 +314,12 @@ test("empty and populated overrides trace database -> API -> adapter -> componen
     );
 
     // Icon persistence: tenant and property icon overrides stored as icon ids.
+    fireEvent.click(groupCard("feature-section"));
+    await screen.findByText("Feature Icon 1", {}, { timeout: 15_000 });
     const iconField = fieldByKey(document, "feature_section.icon_1");
+    await waitFor(() => {
+      assert.equal((within(iconField).getByRole("button", { name: "Save tenant" }) as HTMLButtonElement).disabled, false);
+    }, { timeout: 15_000 });
     const iconSelect = within(iconField).getByLabelText("Feature Icon 1 tenant icon") as HTMLSelectElement;
     fireEvent.change(iconSelect, { target: { value: "icon-1" } });
     await act(async () => {
@@ -298,6 +335,9 @@ test("empty and populated overrides trace database -> API -> adapter -> componen
     }, { timeout: 15_000 });
 
     const currentIconField = fieldByKey(document, "feature_section.icon_1");
+    await waitFor(() => {
+      assert.equal((within(currentIconField).getByRole("button", { name: "Save property" }) as HTMLButtonElement).disabled, false);
+    }, { timeout: 15_000 });
     const propertyIconSelect = within(currentIconField).getByLabelText("Feature Icon 1 property icon") as HTMLSelectElement;
     fireEvent.change(propertyIconSelect, { target: { value: "icon-1" } });
     await act(async () => {
@@ -373,21 +413,32 @@ test("a new subgroup and content slot inserted in D1 flow through API, adapter, 
     assert.deepEqual(cards.map((card) => card.dataset.subgroup), ["Feature 1", "Feature 2", "Feature 3", "Feature 4"]);
     const newCard = cards.find((card) => card.dataset.subgroup === "Feature 4")!;
     assert.deepEqual(
-      [...newCard.querySelectorAll<HTMLElement>("[data-content-slot]")].map((node) => node.dataset.contentSlot),
+      [...newCard.querySelectorAll<HTMLElement>("[data-slot-placement]")].map((node) => node.dataset.slotPlacement),
       ["eyebrow", "headline"],
     );
     const feature3 = cards.find((card) => card.dataset.subgroup === "Feature 3")!;
     assert.deepEqual(
-      [...feature3.querySelectorAll<HTMLElement>("[data-content-slot]")].map((node) => node.dataset.contentSlot),
+      [...feature3.querySelectorAll<HTMLElement>("[data-slot-placement]")].map((node) => node.dataset.slotPlacement),
       ["headline", "caption", "icon"],
     );
+    assert.ok(feature3.querySelector('[data-slot-placement="caption"] [data-content-field-id="feature_section.paragraph_3"]'));
 
     const eyebrow = fieldByKey(document, "custom.arrival.eyebrow");
+    await waitFor(() => {
+      assert.equal(
+        (within(eyebrow).getByRole("button", { name: "Save tenant" }) as HTMLButtonElement).disabled,
+        false,
+      );
+    }, { timeout: 15_000 });
     assert.equal(within(eyebrow).getByText("Arrival Eyebrow").getAttribute("title"), "New eyebrow tooltip.");
     assert.equal((within(eyebrow).getByLabelText("Arrival Eyebrow tenant override") as HTMLInputElement).placeholder, "Welcome");
     fireEvent.change(within(eyebrow).getByLabelText("Arrival Eyebrow tenant override"), {
       target: { value: "Fresh slot value" },
     });
+    assert.equal(
+      (within(eyebrow).getByLabelText("Arrival Eyebrow tenant override") as HTMLInputElement).value,
+      "Fresh slot value",
+    );
     await act(async () => {
       fireEvent.click(within(eyebrow).getByRole("button", { name: "Save tenant" }));
     });

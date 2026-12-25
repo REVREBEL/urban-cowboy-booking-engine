@@ -13,7 +13,7 @@ import { RoomHotspotsPanel } from "../../src/dashboard/RoomHotspotsPanel.tsx";
 import { RoomPhotosPanel } from "../../src/dashboard/RoomPhotosPanel.tsx";
 import { EngineOptionsPanel } from "./settings/EngineOptionsPanel.tsx";
 import { IconRegistryPanel } from "../../src/dashboard/IconRegistryPanel.tsx";
-import { WordsmithPanel } from "../../src/dashboard/WordsmithPanel.tsx";
+import { AdminWordsmithPanel } from "./wordsmith";
 import { MediaLibraryPanel } from "./media/MediaLibraryPanel.tsx";
 import { ThemesAndTypographyPanel } from "./themes/ThemesAndTypographyPanel.tsx";
 import { RoomsEditorPanel } from "./rooms/RoomsEditorPanel.tsx";
@@ -45,7 +45,7 @@ const REUSED_PANELS: Partial<Record<DashboardRouteId, PanelComponent>> = {
   amenities: props => <RoomAmenitiesPanel {...props} CreateForm={AdminAmenityCreateForm} />,
   icons: IconRegistryPanel,
   media: MediaLibraryPanel,
-  wordsmith: WordsmithPanel,
+  wordsmith: AdminWordsmithPanel,
   themes: ({ api }) => <ThemesAndTypographyPanel api={api} />,
   rates: ({ api }) => (
     <PageStack>

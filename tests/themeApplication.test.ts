@@ -138,7 +138,22 @@ test("1. Published theme stylesheet is render-blocking and last in <head> after 
 
 test("2. Semantic Tailwind aliases resolve through the published token contract", () => {
   const css = readFileSync(join(ROOT, "src/styles/index.css"), "utf8");
-  const aliasBlock = css.slice(css.indexOf("@theme inline"), css.indexOf("@custom-variant dark"));
+  const themeStart = css.indexOf("@theme inline");
+  const blockOpen = css.indexOf("{", themeStart);
+  let depth = 0;
+  let blockEnd = -1;
+  for (let index = blockOpen; index < css.length; index += 1) {
+    if (css[index] === "{") depth += 1;
+    else if (css[index] === "}") {
+      depth -= 1;
+      if (depth === 0) {
+        blockEnd = index + 1;
+        break;
+      }
+    }
+  }
+  assert.ok(themeStart >= 0 && blockOpen > themeStart && blockEnd > blockOpen, "@theme inline block is present");
+  const aliasBlock = css.slice(themeStart, blockEnd);
   for (const [alias, expected] of [
     ["--color-background", "var(--background)"],
     ["--color-foreground", "var(--foreground)"],

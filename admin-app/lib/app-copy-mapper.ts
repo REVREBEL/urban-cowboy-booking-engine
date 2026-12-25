@@ -1,7 +1,7 @@
 /**
- * COW-218 Wordsmith adapter for the Admin Portal. The shared panel consumes
- * the same implementation, so this re-export keeps the Admin Portal import
- * path stable without duplicating grouping/ordering rules.
+ * COW-218 Admin Portal entry point for the shared Wordsmith adapter. The active
+ * `/wordsmith` route renders `AdminWordsmithPanel`, which passes this mapper
+ * into the shared panel so Admin Portal behavior cannot drift from the panel.
  */
 export {
   mapAppCopyCatalog,
