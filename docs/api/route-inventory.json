@@ -260,7 +260,7 @@
       "group": "wordsmith",
       "auth": "cloudflare-access (admin/viewer)",
       "scope": "tenant + property override",
-      "storage": "D1 (sys_app_copy, app_copy, app_copy_locations)",
+      "storage": "D1 (sys_app_copy, sys_app_copy_groups, app_copy, app_copy_locations)",
       "writes": [],
       "source": "worker/index.ts:344",
       "sources": [
@@ -285,7 +285,7 @@
       "group": "wordsmith",
       "auth": "cloudflare-access (admin/viewer)",
       "scope": "tenant + property override",
-      "storage": "D1 (sys_app_copy, app_copy, app_copy_locations)",
+      "storage": "D1 (sys_app_copy, sys_app_copy_groups, app_copy, app_copy_locations)",
       "writes": [
         "PUT",
         "PATCH"

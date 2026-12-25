@@ -15,7 +15,9 @@ import {
   POLICY_LANGUAGE_GROUP,
   APP_COPY_TEXT_MAX_LENGTH,
   validateAppCopyText,
+  type AppCopyAdminResponse,
   type AppCopyDefinitionView,
+  type AppCopyGroup,
   type AppCopyOverride,
   type AppCopyScope,
   type AppCopyValueType,
@@ -40,7 +42,12 @@ const overrideInput = z.object({
 
 interface DefinitionRow {
   copy_key: string;
-  group_name: string;
+  /** Canonical column in 0021/0039; null/absent only on drifted schemas. */
+  group_name?: string | null;
+  /** Legacy drifted column name; read as a fallback only. */
+  subgroup_name?: string | null;
+  /** Catalog name joined from sys_app_copy_groups, authoritative when present. */
+  catalog_group_name?: string | null;
   group_id: string | null;
   subgroup: string | null;
   subgroup_description: string | null;
@@ -55,10 +62,24 @@ interface DefinitionRow {
   sort_order: number;
 }
 
+function groupNameOf(definition: DefinitionRow): string {
+  return definition.catalog_group_name?.trim()
+    || definition.group_name?.trim()
+    || definition.subgroup_name?.trim()
+    || "General";
+}
+
 interface OverrideRow {
   copy_key: string;
   custom_text: string | null;
   icon_id: string | null;
+}
+
+interface GroupRow {
+  id: string;
+  name: string;
+  description: string;
+  sort_order: number;
 }
 
 interface IconAvailability {
@@ -148,7 +169,7 @@ function mapDefinition(
 
   return {
     copyKey: definition.copy_key,
-    groupName: definition.group_name,
+    groupName: groupNameOf(definition),
     // Catalog metadata is part of the admin read so the admin counter and the
     // server enforce the same database-driven limit, and slot metadata is
     // available to consumers without another round trip.
@@ -177,9 +198,24 @@ function mapDefinition(
 
 async function loadDefinitions(db: D1Database): Promise<DefinitionRow[]> {
   const result = await db.prepare(
-    "SELECT * FROM sys_app_copy ORDER BY group_name COLLATE NOCASE, sort_order, copy_key",
+    `SELECT s.*, g.name AS catalog_group_name
+       FROM sys_app_copy s
+       LEFT JOIN sys_app_copy_groups g ON g.id = s.group_id
+      ORDER BY COALESCE(g.sort_order, 1000000), g.name COLLATE NOCASE, s.sort_order, s.copy_key`,
   ).all();
   return (result.results ?? []) as unknown as DefinitionRow[];
+}
+
+async function loadGroups(db: D1Database): Promise<AppCopyGroup[]> {
+  const result = await db.prepare(
+    "SELECT id, name, description, sort_order FROM sys_app_copy_groups ORDER BY sort_order, id",
+  ).all();
+  return ((result.results ?? []) as unknown as GroupRow[]).map((row) => ({
+    id: row.id,
+    name: row.name,
+    description: row.description,
+    sortOrder: Number(row.sort_order),
+  }));
 }
 
 async function loadOverrides(
@@ -218,8 +254,9 @@ export async function listAppCopy(
   const denied = await verifyLocationAuthorized(principal, location, db);
   if (denied) return denied;
 
-  const [definitions, overrides, icons, locations] = await Promise.all([
+  const [definitions, groups, overrides, icons, locations] = await Promise.all([
     loadDefinitions(db),
+    loadGroups(db),
     loadOverrides(db, principal.tenantId, location),
     loadIconAvailability(db, principal.tenantId),
     db.prepare("SELECT id, name, slug FROM locations WHERE tenant_id = ?1 ORDER BY name, id")
@@ -229,12 +266,14 @@ export async function listAppCopy(
     .filter((row) => principal.authorizedProperties === "all"
       || (Array.isArray(principal.authorizedProperties) && principal.authorizedProperties.includes(row.id)));
 
-  return json({
+  const response: AppCopyAdminResponse = {
     definitions: definitions.map((definition) =>
       mapDefinition(definition, overrides.tenant.get(definition.copy_key), overrides.property.get(definition.copy_key), icons, location)),
+    groups,
     locations: visibleLocations,
     selectedLocationId: location,
-  });
+  };
+  return json(response);
 }
 
 async function ownedLocation(db: D1Database, tenantId: string, locationId: string): Promise<boolean> {
@@ -261,8 +300,12 @@ export async function saveAppCopyOverride(
   if (!parsed.success) return json({ error: "invalid_override", issues: parsed.error.issues }, 400);
   const input = parsed.data;
 
-  const definition = await db.prepare("SELECT * FROM sys_app_copy WHERE copy_key = ?1")
-    .bind(copyKey).first() as unknown as DefinitionRow | null;
+  const definition = await db.prepare(
+    `SELECT s.*, g.name AS catalog_group_name
+       FROM sys_app_copy s
+       LEFT JOIN sys_app_copy_groups g ON g.id = s.group_id
+      WHERE s.copy_key = ?1`,
+  ).bind(copyKey).first() as unknown as DefinitionRow | null;
   if (!definition) return json({ error: "not_found" }, 404);
 
   const propertyScope = input.scope === "property";
@@ -305,7 +348,7 @@ export async function saveAppCopyOverride(
       return json({ error: "text_override_required" }, 400);
     }
     // Enforce the per-record catalog limit, not a hardcoded client hint.
-    const problem = validateAppCopyText(definition.group_name, input.text, definition.max_characters);
+    const problem = validateAppCopyText(groupNameOf(definition), input.text, definition.max_characters);
     if (problem) return json({ error: problem }, 400);
     text = input.text;
   } else {

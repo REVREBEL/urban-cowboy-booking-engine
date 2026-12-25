@@ -161,17 +161,83 @@ test("catalog metadata is surfaced by the admin definition read", async () => {
   const db = makeDb();
   try {
     const list = await bodyOf(await listAppCopy(ctx(db, undefined, `https://example.test/api/admin/app-copy?location=${CATS}`), admin));
+    assert.deepEqual(list.groups, [
+      { id: "feature-section", name: "Feature Section", description: "Customize the feature cards displayed on the booking engine home page.", sortOrder: 10 },
+      { id: "policy-language", name: "Policy Language", description: "Customize guest-facing labels for payment schedules, refunds and cancellation policies.", sortOrder: 20 },
+      { id: "general", name: "General", description: "General application copy.", sortOrder: 100 },
+    ]);
     const policy = list.definitions.find((entry: any) => entry.copyKey === POLICY_KEY);
+    assert.equal(policy.groupName, "Policy Language");
     assert.equal(policy.groupId, "policy-language");
     assert.equal(policy.maxCharacters, 100, "database-driven per-record limit");
     assert.equal(policy.contentSlot, "headline");
     assert.equal(policy.subgroup, "Refundable");
     assert.ok(policy.subgroupDescription);
+    assert.match(policy.description, /main guest-facing heading/);
     const feature = list.definitions.find((entry: any) => entry.copyKey === "feature_section.headline_1");
     assert.equal(feature.groupId, "feature-section");
     assert.equal(feature.contentSlot, "headline");
     assert.equal(feature.subgroup, "Feature 1");
     assert.ok(feature.subgroupDescription);
+    const body = list.definitions.find((entry: any) => entry.copyKey === "feature_section.paragraph_1");
+    assert.equal(body.contentSlot, "body");
+    assert.equal(body.maxCharacters, null);
+    const icon = list.definitions.find((entry: any) => entry.copyKey === "feature_section.icon_1");
+    assert.equal(icon.contentSlot, "icon");
+    assert.equal(icon.valueType, "icon");
+    const policySubtitles = list.definitions.filter((entry: any) => entry.groupId === "policy-language" && entry.copyKey.endsWith("_subtitle"));
+    assert.ok(policySubtitles.every((entry: any) => entry.contentSlot === "subheadline" && entry.maxCharacters === 100));
+  } finally { db.close(); }
+});
+
+test("0041 canonicalizes provisional catalog metadata and preserves overrides and editorial links", () => {
+  const db = new DatabaseSync(":memory:");
+  try {
+    db.exec("PRAGMA foreign_keys = ON");
+    const manifest = JSON.parse(read("migrations/manifest.json")) as { migrations: { file: string }[] };
+    const parity = manifest.migrations.find((entry) => entry.file.startsWith("0041_"));
+    assert.ok(parity, "0041 migration is recorded");
+    for (const entry of manifest.migrations) {
+      if (entry.file === parity.file) continue;
+      db.exec(read(`migrations/${entry.file}`));
+    }
+    db.exec(`
+      INSERT INTO tenants (id, slug, name) VALUES ('${TENANT}', 'urban-cowboy', 'Urban Cowboy');
+      INSERT INTO locations (id, tenant_id, slug, name) VALUES ('${CATS}', '${TENANT}', 'catskills', 'Catskills');
+      INSERT INTO icons
+        (id, tenant_id, name, slug, category, category_id, svg_content, svg_hash, normalized_svg_hash, is_global, status)
+      VALUES ('icon-global', '${TENANT}', 'Global Icon', 'global-icon', 'other', 'other', '<svg/>', 'h', 'n', 1, 'active');
+      INSERT INTO content_items (id, tenant_id, location_id, kind, slug, status)
+        VALUES ('ci-1', '${TENANT}', '${CATS}', 'policy', 'policy-language', 'draft');
+      INSERT INTO app_copy (id, tenant_id, copy_key, is_global, value_type, custom_text)
+        VALUES ('parent-1', '${TENANT}', '${POLICY_KEY}', 0, 'text', 'Tenant override');
+      INSERT INTO app_copy_locations (tenant_id, copy_id, location_id, global_flag, value_type, custom_text)
+        VALUES ('${TENANT}', 'parent-1', '${CATS}', 0, 'text', 'Property override');
+      INSERT INTO editorial_entity_links (tenant_id, content_item_id, kind, copy_id)
+        VALUES ('${TENANT}', 'ci-1', 'policy', 'parent-1');
+    `);
+    // Reproduce the provisional metadata observed on the deployed catalog.
+    db.exec("UPDATE sys_app_copy SET max_characters = 75 WHERE group_id = 'policy-language' AND value_type = 'text'");
+    db.exec("UPDATE sys_app_copy SET content_slot = 'paragraph' WHERE group_id = 'feature-section' AND content_slot = 'body'");
+    db.exec("UPDATE sys_app_copy SET description = 'Provisional tooltip' WHERE copy_key = 'feature_section.headline_1'");
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      db.exec(read(`migrations/${parity.file}`));
+      db.exec("COMMIT");
+    } catch (error) {
+      db.exec("ROLLBACK");
+      throw error;
+    }
+    const policy = db.prepare("SELECT max_characters FROM sys_app_copy WHERE copy_key=?").get(POLICY_KEY) as any;
+    assert.equal(policy.max_characters, 100);
+    const feature = db.prepare("SELECT content_slot, description FROM sys_app_copy WHERE copy_key='feature_section.paragraph_1'").get() as any;
+    assert.equal(feature.content_slot, "body");
+    const headline = db.prepare("SELECT description FROM sys_app_copy WHERE copy_key='feature_section.headline_1'").get() as any;
+    assert.match(headline.description, /Disappear for a While/);
+    assert.equal((db.prepare("SELECT custom_text FROM app_copy WHERE id='parent-1'").get() as any).custom_text, "Tenant override");
+    assert.equal((db.prepare("SELECT custom_text FROM app_copy_locations").get() as any).custom_text, "Property override");
+    assert.equal((db.prepare("SELECT copy_id FROM editorial_entity_links").get() as any).copy_id, "parent-1");
+    assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);
   } finally { db.close(); }
 });
 

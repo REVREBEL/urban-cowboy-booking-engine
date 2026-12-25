@@ -140,6 +140,18 @@ export const SCHEMAS = {
       iconId: { type: ["string", "null"] },
     },
   },
+  AppCopyGroup: {
+    type: "object",
+    description: "Catalog row from sys_app_copy_groups used to order and describe Wordsmith groups.",
+    required: ["id", "name", "description", "sortOrder"],
+    properties: {
+      id: { type: "string", description: "Catalog group id referenced by sys_app_copy.group_id." },
+      name: { type: "string" },
+      description: { type: "string" },
+      sortOrder: { type: "integer" },
+    },
+    additionalProperties: true,
+  },
   AppCopyDefinitionView: {
     type: "object",
     description: "Effective copy definition with system defaults plus tenant and property overrides, after inheritance resolution (worker/app-copy.ts mapDefinition). Catalog metadata is surfaced here so the admin counter and the Worker enforce the same database-driven limit.",
@@ -170,9 +182,10 @@ export const SCHEMAS = {
   },
   AppCopyAdminList: {
     type: "object",
-    required: ["definitions", "locations"],
+    required: ["definitions", "groups", "locations"],
     properties: {
       definitions: { type: "array", items: { $ref: "#/components/schemas/AppCopyDefinitionView" } },
+      groups: { type: "array", items: { $ref: "#/components/schemas/AppCopyGroup" }, description: "sys_app_copy_groups catalog (id, name, description, sortOrder)." },
       locations: { type: "array", items: { $ref: "#/components/schemas/LocationRef" } },
       selectedLocationId: { type: ["string", "null"] },
     },
@@ -332,11 +345,11 @@ export const COMMON_ERROR_RESPONSES = Object.fromEntries(
  */
 export const OPERATION_DETAILS = {
   "GET /api/admin/app-copy": {
-    summary: "List Wordsmith copy definitions with tenant/property overrides",
-    description: "listAppCopy() resolves effective copy for the requested property, including catalog metadata (groupId, subgroup, subgroupDescription, maxCharacters, contentSlot), sparse tenant/property overrides and icon availability. Requires viewer tier and an authorized location.",
+    summary: "List Wordsmith catalog groups and copy definitions with tenant/property overrides",
+    description: "listAppCopy() resolves effective copy for the requested property, including catalog metadata (groupId, subgroup, subgroupDescription, maxCharacters, contentSlot), the sys_app_copy_groups catalog (groups), sparse tenant/property overrides and icon availability. Requires viewer tier and an authorized location.",
     security: [{ cloudflareAccessAssertion: [] }],
     parameters: [{ $ref: "#/components/parameters/location" }, { $ref: "#/components/parameters/location_id" }, { $ref: "#/components/parameters/locationId" }],
-    responses: { "200": { description: "Effective definitions, visible locations and the selected location.", content: { "application/json": { schema: { $ref: "#/components/schemas/AppCopyAdminList" } } } } },
+    responses: { "200": { description: "Effective definitions, sys_app_copy_groups catalog, visible locations and the selected location.", content: { "application/json": { schema: { $ref: "#/components/schemas/AppCopyAdminList" } } } } },
   },
   "PUT /api/admin/app-copy/{copyKey}": {
     summary: "Write or clear one Wordsmith copy override",
