@@ -102,18 +102,32 @@ function literal(value: unknown): string {
   return `'${String(value).replace(/'/g, "''")}'`;
 }
 
-type MediaMetadataTable = "media_assets_metadata" | "media_asset_metadata";
+export type MediaMetadataTable = "media_assets_metadata" | "media_asset_metadata";
 
 /** Canonical migrations use `media_assets_metadata`; legacy snapshots use the singular name. */
-async function resolveMediaMetadataTable(db: D1Like): Promise<MediaMetadataTable> {
+async function resolveMediaMetadataTable(db: D1Like, tenantId?: string): Promise<MediaMetadataTable> {
   const rows = await db.prepare(
-    "SELECT name FROM sqlite_master WHERE type IN ('table','view') AND name = 'media_assets_metadata'",
+    "SELECT name FROM sqlite_master WHERE type IN ('table','view') AND name IN ('media_assets_metadata','media_asset_metadata')",
   ).bind().all<{ name: string }>();
-  return rows.results?.length ? "media_assets_metadata" : "media_asset_metadata";
+  const present = new Set((rows.results ?? []).map((row) => row.name));
+  if (!present.has("media_assets_metadata")) return "media_asset_metadata";
+  if (present.has("media_asset_metadata") && tenantId) {
+    // Both schemas present: prefer whichever table actually holds this
+    // tenant's rows when the canonical one is an empty/partial backfill.
+    const count = async (table: MediaMetadataTable) => {
+      const result = await db.prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE tenant_id = ?1`)
+        .bind(tenantId).all<{ n: number }>();
+      return Number(result.results?.[0]?.n ?? 0);
+    };
+    if (await count("media_assets_metadata") === 0 && await count("media_asset_metadata") > 0) {
+      return "media_asset_metadata";
+    }
+  }
+  return "media_assets_metadata";
 }
 
-async function loadState(db: D1Like, tenantId: string) {
-  const metadataTable = await resolveMediaMetadataTable(db);
+async function loadState(db: D1Like, tenantId: string, metadataOverride?: MediaMetadataTable) {
+  const metadataTable = metadataOverride ?? await resolveMediaMetadataTable(db, tenantId);
   const aliasRows = await db.prepare(
     `SELECT a.alias_type AS alias_type, a.alias_value AS alias_value, a.media_asset_id AS media_asset_id
        FROM media_aliases a
@@ -231,8 +245,9 @@ function placementId(roomTypeId: string, mediaId: string): string {
 export async function planPhotoImport(
   db: D1Like,
   input: PhotoImportInput,
+  options: { metadataTable?: MediaMetadataTable } = {},
 ): Promise<PhotoImportPlan> {
-  const state = await loadState(db, input.tenantId);
+  const state = await loadState(db, input.tenantId, options.metadataTable);
   const decisions: PhotoDecision[] = [];
   const statements: SqlStatement[] = [];
   const removed: RemovedPlacement[] = [];
