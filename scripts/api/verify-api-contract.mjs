@@ -166,11 +166,12 @@ check("unknown Mews routes return an explicit 404", () => /ROUTES\[match\[1\]\]\
 check("Worker falls through to ASSETS, never a fabricated success", () => /return env\.ASSETS\.fetch\(request\);/.test(workerIndex));
 
 check("unmatched /api/* paths return an explicit 404 before the ASSETS fallback", () => {
-  const apiFallback = workerIndex.indexOf('if (url.pathname === "/api" || url.pathname.startsWith("/api/"))');
+  const apiFallback = workerIndex.indexOf('if (decodedPathname.startsWith("/api"))');
   const assetsFallback = workerIndex.lastIndexOf("return env.ASSETS.fetch(request);");
   require_(apiFallback > 0, "worker/index.ts is missing the explicit unmatched /api/* 404 guard");
   require_(assetsFallback > apiFallback, "the explicit /api/* 404 guard must run before the ASSETS fallback");
-  require_(/startsWith\("\/api\/"\)\)\s*\{\s*return json\(\{\s*error:\s*"not_found"\s*\},\s*404\)/.test(workerIndex), "the /api/* guard must return { error: \"not_found\" } with 404");
+  require_(/decodedPathname\.startsWith\("\/api"\)\)\s*\{\s*return json\(\{\s*error:\s*"not_found"\s*\},\s*404\)/.test(workerIndex), "the /api prefix guard must return { error: \"not_found\" } with 404");
+  require_(/decodedPathname = decodeURIComponent\(url\.pathname\)/.test(workerIndex), "the /api/* guard must catch percent-encoded API paths");
   const guarded = [
     [/if \(url\.pathname === "\/api\/admin\/references"\) \{\s*if \(request\.method !== "GET"\)/, "/api/admin/references"],
     [/if \(url\.pathname === "\/api\/admin\/property-scope"\) \{\s*if \(request\.method !== "GET"\)/, "/api/admin/property-scope"],
