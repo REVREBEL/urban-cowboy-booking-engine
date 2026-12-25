@@ -78,7 +78,6 @@ export function diffDatabase(before, after) {
     const afterCounts = countRows(afterRows);
     let added = 0;
     let removed = 0;
-    let modified = 0;
     for (const [row, count] of afterCounts) {
       const prior = beforeCounts.get(row) ?? 0;
       if (prior < count) added += count - prior;
@@ -86,9 +85,6 @@ export function diffDatabase(before, after) {
     for (const [row, count] of beforeCounts) {
       const next = afterCounts.get(row) ?? 0;
       if (next < count) removed += count - next;
-    }
-    for (const [row, count] of afterCounts) {
-      if (beforeCounts.has(row) && beforeCounts.get(row) === count) modified += 0;
     }
     changed.set(table, {
       beforeRows: beforeRows.length,
@@ -115,12 +111,6 @@ function countRows(rows) {
 /** Query a single table for rows matching a WHERE clause. */
 export function queryRows(db, table, where = "1 = 1", params = []) {
   return db.prepare(`SELECT * FROM "${table}" WHERE ${where}`).all(...params);
-}
-
-/** Test whether a JSON response body contains a primitive value anywhere. */
-export function jsonContains(value, needle) {
-  if (needle === undefined || needle === null) return false;
-  return JSON.stringify(value).includes(JSON.stringify(needle).slice(1, -1));
 }
 
 // ---------------------------------------------------------------------------

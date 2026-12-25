@@ -15,9 +15,20 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const OUTPUT = resolve(root, "docs/api/d1-audit-evidence.md");
 const check = process.argv.includes("--check");
 
-const rows = await runD1Audit();
-cleanupAuditHarness();
-restoreFetchMock();
+let rows = [];
+let auditError = null;
+try {
+  rows = await runD1Audit();
+} catch (error) {
+  auditError = error;
+} finally {
+  cleanupAuditHarness();
+  restoreFetchMock();
+}
+if (auditError) {
+  console.error("D1 audit failed before producing rows:", auditError);
+  process.exit(1);
+}
 
 const failures = rows.filter((row) => !row.ok);
 const reads = rows.filter((row) => row.kind === "read");
@@ -111,15 +122,15 @@ lines.push("");
 const output = lines.join("\n");
 if (check) {
   const current = readFileSync(OUTPUT, "utf8");
-  if (current !== output) {
-    console.error("D1 audit evidence is stale. Run: node scripts/api/generate-d1-evidence.mjs");
-    process.exit(1);
-  }
-  console.log(`D1 audit evidence is current (${rows.length} operations)`);
+  const stale = current !== output;
   if (failures.length) {
     for (const row of failures) console.error(`FAILED ${row.key}: ${JSON.stringify(row)}`);
-    process.exit(1);
   }
+  if (stale) {
+    console.error("D1 audit evidence is stale. Run: node scripts/api/generate-d1-evidence.mjs");
+  }
+  if (failures.length || stale) process.exit(1);
+  console.log(`D1 audit evidence is current (${rows.length} operations)`);
   process.exit(0);
 }
 
