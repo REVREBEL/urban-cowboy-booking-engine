@@ -205,13 +205,13 @@ test("WordsmithPanel renders a group index and writes scoped overrides for the s
       [...document.querySelectorAll<HTMLElement>("[data-group-card]")].map((card) => card.dataset.groupCard),
       ["feature-section", "policy-language", "general"],
     );
-    assert.equal((document.querySelector("[data-group-id]") as HTMLElement).dataset.groupId, "feature-section");
+    assert.equal((document.querySelector("[data-group-id]:not([hidden])") as HTMLElement).dataset.groupId, "feature-section");
     assert.ok(groupCard("feature-section").getAttribute("aria-pressed") === "true");
 
     // Selecting a group item swaps the selected group's subgroup cards into the detail area.
     fireEvent.click(groupCard("policy-language"));
     await screen.findByText("Refundable Language", {}, { timeout: 15_000 });
-    assert.equal((document.querySelector("[data-group-id]") as HTMLElement).dataset.groupId, "policy-language");
+    assert.equal((document.querySelector("[data-group-id]:not([hidden])") as HTMLElement).dataset.groupId, "policy-language");
     assert.ok(screen.getByText("Single line · 75 character limit"), "group limit comes from catalog metadata");
 
     const policyCard = [...document.querySelectorAll<HTMLElement>("article[data-subgroup]")]
@@ -231,6 +231,21 @@ test("WordsmithPanel renders a group index and writes scoped overrides for the s
     assert.equal(headlineInput.maxLength, 75, "input uses maxCharacters from the API response");
     assert.equal(headlineInput.placeholder, "Full refund", "placeholder is defaultText");
     const propertyInput = within(headlineField).getByLabelText("Refundable Language property override") as HTMLInputElement;
+
+    // Unsaved drafts survive group navigation (visited groups stay mounted but hidden).
+    fireEvent.change(headlineInput, { target: { value: "Draft across groups" } });
+    fireEvent.click(groupCard("feature-section"));
+    await waitFor(() => {
+      assert.equal((document.querySelector("[data-group-id]:not([hidden])") as HTMLElement).dataset.groupId, "feature-section");
+    });
+    fireEvent.click(groupCard("policy-language"));
+    await waitFor(() => {
+      assert.equal((document.querySelector("[data-group-id]:not([hidden])") as HTMLElement).dataset.groupId, "policy-language");
+    });
+    assert.equal(
+      (within(fieldByKey(POLICY_HEADLINE.copyKey)).getByLabelText("Refundable Language tenant override") as HTMLInputElement).value,
+      "Draft across groups",
+    );
 
     fireEvent.change(headlineInput, { target: { value: "New refund" } });
     assert.ok(await screen.findByText("10/75", {}, { timeout: 15_000 }));
@@ -274,7 +289,7 @@ test("WordsmithPanel renders a group index and writes scoped overrides for the s
     // Empty catalog groups remain selectable through the group-card index.
     fireEvent.click(groupCard("general"));
     await screen.findByText("No content cards are registered in this group.");
-    assert.equal((document.querySelector("[data-group-id]") as HTMLElement).dataset.groupId, "general");
+    assert.equal((document.querySelector("[data-group-id]:not([hidden])") as HTMLElement).dataset.groupId, "general");
   } finally {
     cleanupDom();
   }

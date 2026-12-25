@@ -293,6 +293,86 @@ function SlotPlacement({
   );
 }
 
+function GroupDetail({
+  group,
+  hidden,
+  locationId,
+  locationName,
+  onWrite,
+  renderIconSelector,
+  disabled,
+}: {
+  group: ContentCatalogGroup;
+  hidden: boolean;
+  locationId: string | null;
+  locationName: string | null;
+  onWrite: ContentCatalogProps["onWrite"];
+  renderIconSelector?: ContentCatalogProps["renderIconSelector"];
+  disabled: boolean;
+}) {
+  const fields = group.cards.flatMap((card) => card.fields);
+  const textFields = fields.filter((field) => field.valueType === "text");
+  const limits = new Set(
+    textFields.flatMap((field) => typeof field.maxCharacters === "number" ? [field.maxCharacters] : []),
+  );
+  const limit =
+    textFields.length > 0
+    && textFields.every((field) => field.singleLine)
+    && limits.size === 1
+      ? [...limits][0]
+      : null;
+  return (
+    <section
+      data-group-id={group.id}
+      aria-label={`${group.title} content`}
+      hidden={hidden}
+      aria-hidden={hidden || undefined}
+      className="space-y-3"
+    >
+      <div className="flex flex-wrap items-center gap-2 border-b border-border pb-2">
+        <h3 className="font-heading text-lg" title={group.description ?? undefined}>{group.title}</h3>
+        <span className="text-xs text-muted-foreground">{fields.length} field{fields.length === 1 ? "" : "s"}</span>
+        {limit != null && (
+          <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">
+            Single line · {limit} character limit
+          </span>
+        )}
+      </div>
+      {group.description && (
+        <p className="text-xs text-muted-foreground">{group.description}</p>
+      )}
+      {group.cards.length === 0 ? (
+        <p className="text-sm text-muted-foreground">No content cards are registered in this group.</p>
+      ) : (
+        <div className="grid gap-3 xl:grid-cols-2">
+          {group.cards.map((card) => (
+            <article key={card.id} className="card space-y-3 p-4" data-subgroup={card.title}>
+              <header className="space-y-1">
+                <h4 className="font-heading text-base" title={card.description ?? undefined}>{card.title}</h4>
+                {card.description && <p className="text-xs text-muted-foreground">{card.description}</p>}
+              </header>
+              <div className="space-y-3">
+                {slotBindings(card).map(({ placement, field }) => (
+                  <SlotPlacement
+                    key={`${placement}:${field.id}`}
+                    placement={placement}
+                    field={field}
+                    locationId={locationId}
+                    locationName={locationName}
+                    onWrite={onWrite}
+                    renderIconSelector={renderIconSelector}
+                    disabled={disabled}
+                  />
+                ))}
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
 export function ContentCatalog({
   groups,
   locationId,
@@ -301,17 +381,28 @@ export function ContentCatalog({
   renderIconSelector,
   disabled = false,
 }: ContentCatalogProps) {
-  const [selectedGroupId, setSelectedGroupId] = useState(() =>
-    groups.find((group) => group.cards.length > 0)?.id ?? groups[0]?.id ?? null);
+  const firstSelectableId = groups.find((group) => group.cards.length > 0)?.id ?? groups[0]?.id ?? null;
+  const [selectedGroupId, setSelectedGroupId] = useState(() => firstSelectableId);
+  const [visitedGroupIds, setVisitedGroupIds] = useState<ReadonlySet<string>>(
+    () => new Set(firstSelectableId ? [firstSelectableId] : []),
+  );
   useEffect(() => {
     if (selectedGroupId && groups.some((group) => group.id === selectedGroupId)) return;
-    setSelectedGroupId(groups.find((group) => group.cards.length > 0)?.id ?? groups[0]?.id ?? null);
-  }, [groups, selectedGroupId]);
+    setSelectedGroupId(firstSelectableId);
+  }, [groups, selectedGroupId, firstSelectableId]);
 
   const selectedGroup = groups.find((group) => group.id === selectedGroupId)
     ?? groups.find((group) => group.cards.length > 0)
     ?? groups[0]
     ?? null;
+  useEffect(() => {
+    if (!selectedGroup) return;
+    setVisitedGroupIds((current) =>
+      current.has(selectedGroup.id) ? current : new Set([...current, selectedGroup.id]));
+  }, [selectedGroup]);
+
+  const detailGroups = groups.filter((group) =>
+    group.id === selectedGroup?.id || visitedGroupIds.has(group.id));
 
   return (
     <div className="space-y-5" data-content-catalog>
@@ -342,66 +433,19 @@ export function ContentCatalog({
         </nav>
       )}
 
-      {selectedGroup && (
-        <section data-group-id={selectedGroup.id} aria-label={`${selectedGroup.title} content`} className="space-y-3">
-          <div className="flex flex-wrap items-center gap-2 border-b border-border pb-2">
-            <h3 className="font-heading text-lg" title={selectedGroup.description ?? undefined}>{selectedGroup.title}</h3>
-            <span className="text-xs text-muted-foreground">
-              {selectedGroup.cards.reduce((total, card) => total + card.fields.length, 0)} field
-              {selectedGroup.cards.reduce((total, card) => total + card.fields.length, 0) === 1 ? "" : "s"}
-            </span>
-            {(() => {
-              const textFields = selectedGroup.cards.flatMap((card) => card.fields)
-                .filter((field) => field.valueType === "text");
-              const limits = new Set(
-                textFields.flatMap((field) => typeof field.maxCharacters === "number" ? [field.maxCharacters] : []),
-              );
-              const limit =
-                textFields.length > 0
-                && textFields.every((field) => field.singleLine)
-                && limits.size === 1
-                  ? [...limits][0]
-                  : null;
-              return limit != null ? (
-                <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">
-                  Single line · {limit} character limit
-                </span>
-              ) : null;
-            })()}
-          </div>
-          {selectedGroup.description && (
-            <p className="text-xs text-muted-foreground">{selectedGroup.description}</p>
-          )}
-          {selectedGroup.cards.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No content cards are registered in this group.</p>
-          ) : (
-            <div className="grid gap-3 xl:grid-cols-2">
-              {selectedGroup.cards.map((card) => (
-                <article key={card.id} className="card space-y-3 p-4" data-subgroup={card.title}>
-                  <header className="space-y-1">
-                    <h4 className="font-heading text-base" title={card.description ?? undefined}>{card.title}</h4>
-                    {card.description && <p className="text-xs text-muted-foreground">{card.description}</p>}
-                  </header>
-                  <div className="space-y-3">
-                    {slotBindings(card).map(({ placement, field }) => (
-                      <SlotPlacement
-                        key={`${placement}:${field.id}`}
-                        placement={placement}
-                        field={field}
-                        locationId={locationId}
-                        locationName={locationName}
-                        onWrite={onWrite}
-                        renderIconSelector={renderIconSelector}
-                        disabled={disabled}
-                      />
-                    ))}
-                  </div>
-                </article>
-              ))}
-            </div>
-          )}
-        </section>
-      )}
+      {/* Visited group details stay mounted but hidden so unsaved field drafts survive group switches. */}
+      {detailGroups.map((group) => (
+        <GroupDetail
+          key={group.id}
+          group={group}
+          hidden={group.id !== selectedGroup?.id}
+          locationId={locationId}
+          locationName={locationName}
+          onWrite={onWrite}
+          renderIconSelector={renderIconSelector}
+          disabled={disabled}
+        />
+      ))}
     </div>
   );
 }

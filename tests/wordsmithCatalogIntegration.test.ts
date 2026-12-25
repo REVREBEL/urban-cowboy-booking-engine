@@ -281,7 +281,7 @@ test("empty and populated overrides trace database -> API -> adapter -> componen
     const policyKey = "policy_language.refundable_language";
     fireEvent.click(groupCard("policy-language"));
     await screen.findByText("Refundable Language", {}, { timeout: 15_000 });
-    assert.equal((document.querySelector("[data-group-id]") as HTMLElement).dataset.groupId, "policy-language");
+    assert.equal((document.querySelector("[data-group-id]:not([hidden])") as HTMLElement).dataset.groupId, "policy-language");
     const policyField = fieldByKey(document, policyKey);
     const policyTenant = within(policyField).getByLabelText("Refundable Language tenant override") as HTMLInputElement;
     assert.equal(policyTenant.maxLength, 75);
