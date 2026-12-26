@@ -1221,7 +1221,14 @@ async function handleRequest(request: Request, env: Env, ctx: ExecutionContext):
     }
     // Unknown /api/* paths and unsupported methods must fail explicitly instead of
     // falling through to the static SPA fallback (which would answer 200 HTML).
-    if (url.pathname === "/api" || url.pathname.startsWith("/api/")) {
+    let decodedPathname = url.pathname;
+    try {
+      decodedPathname = decodeURIComponent(url.pathname);
+    } catch {
+      // Malformed path encoding is not routable; retain the raw path so /api/*
+      // still fails closed rather than reaching the SPA asset fallback.
+    }
+    if (decodedPathname.startsWith("/api")) {
       return json({ error: "not_found" }, 404);
     }
     // Front statique + fallback SPA (géré par le binding ASSETS).

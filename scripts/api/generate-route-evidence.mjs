@@ -54,12 +54,14 @@ function escapeCell(value) {
   return String(value ?? "—").replace(/\|/g, "\\|").replace(/\n/g, " ");
 }
 
+async function main() {
 const operations = inventoryOperations();
 const results = [];
 let assetsHits = 0;
 let thrown = 0;
 const statusCounts = new Map();
 
+try {
 for (const operation of operations) {
   const spec = specFor(operation);
   const result = await runRequest(spec);
@@ -136,19 +138,27 @@ for (const { operation, spec, result, expected, shape } of results) {
 lines.push("");
 const output = lines.join("\n");
 
-cleanupAuditHarness();
-restoreFetchMock();
-
 if (check) {
   let current = "";
   try { current = readFileSync(OUTPUT, "utf8"); } catch { current = ""; }
   if (current !== output) {
     console.error("Route evidence matrix is stale. Run: node scripts/api/generate-route-evidence.mjs");
-    process.exit(1);
+    process.exitCode = 1;
+    return;
   }
   console.log(`Route evidence matrix is current (${operations.length} operations).`);
-  process.exit(0);
+  return;
 }
 
 writeFileSync(OUTPUT, output);
 console.log(`Wrote ${OUTPUT} (${operations.length} operations).`);
+} finally {
+  try {
+    await cleanupAuditHarness();
+  } finally {
+    restoreFetchMock();
+  }
+}
+}
+
+await main();

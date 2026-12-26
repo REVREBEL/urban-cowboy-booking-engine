@@ -254,9 +254,11 @@ try {
   const build = JSON.parse(readFileSync(join(output, "config.json"), "utf8"));
   const worker = JSON.parse(readFileSync(join(output, "workers", "default", "worker.config.json"), "utf8"));
   const expectedCache = mode === "staging" ? "c94ac8389aa84282991859c8935e0df8" : "3bfe21477c2640289fb9af878b965706";
+  const runWorkerFirst = worker.assets?.runWorkerFirst ?? worker.assets?.run_worker_first;
   if (build.settings?.accountId !== accountId.toLowerCase() || build.buildContext?.mode !== mode ||
       worker.name !== workerName || worker.env?.DB?.id !== databaseId ||
       worker.env?.CALENDAR_CACHE?.id !== expectedCache ||
+      JSON.stringify(runWorkerFirst) !== JSON.stringify(["/api*"]) ||
       (mode === "staging" && worker.triggers?.some(trigger => trigger.type === "scheduled"))) {
     throw new Error("CF build output does not match the approved booking deployment target");
   }

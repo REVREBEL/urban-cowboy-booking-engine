@@ -83,7 +83,13 @@ export default defineConfig(({ mode }) => {
         ...routes.map(pattern => triggers.fetch({ pattern, zone: "revrebel.io" })),
         ...(staging ? [] : [triggers.scheduled({ schedule: "*/15 * * * *" })]),
       ],
-      assets: { notFoundHandling: "single-page-application", ...(local ? { runWorkerFirst: ["/api/*"] } : {}) },
+      // API dispatch, including explicit unknown-route errors, must run before
+      // SPA asset fallbacks in every environment. The prefix glob covers the
+      // bare path, descendants and percent-encoded separators.
+      assets: {
+        notFoundHandling: "single-page-application",
+        runWorkerFirst: ["/api*"],
+      },
       observability: {
         logs: { enabled: true, headSamplingRate: 1, invocationLogs: true, persist: true },
         traces: { enabled: true, headSamplingRate: 1, persist: true },
