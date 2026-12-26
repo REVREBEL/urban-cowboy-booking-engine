@@ -78,7 +78,7 @@ export async function locationWriteThrough(
     ["general_email", value.generalEmail],
     ["website", value.website],
     ["instagram", value.instagram],
-    ["instagram_handle", value.instagramHandle],
+    ["linkedin_url", value.linkedinUrl],
     ["facebook", value.facebook],
     ["tripadvisor_url", value.tripadvisorUrl],
     ["youtube", value.youtube],

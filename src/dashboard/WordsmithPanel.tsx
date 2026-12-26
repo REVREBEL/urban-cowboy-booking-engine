@@ -1,7 +1,8 @@
 // COW-159/COW-218 Wordsmith editor: definitions come from the catalog API,
 // grouped by the catalog group id then subgroup metadata and rendered through
 // the reusable content catalog. copyKey stays the persistence identity.
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { ENGINE_OPTIONS_CHANGE_EVENT } from "@/shared/engine-options";
 import type { DashboardApi } from "./api";
 import { ErrorPanel, LoadingPanel } from "./states";
 import { useDashboardResource } from "./useDashboardResource";
@@ -27,6 +28,10 @@ export function WordsmithPanel({ api, mapCatalog = mapAppCopyCatalog }: Wordsmit
     [api, locationId],
   );
   const { data, error, loading, reload } = useDashboardResource(load);
+  useEffect(() => {
+    window.addEventListener(ENGINE_OPTIONS_CHANGE_EVENT, reload);
+    return () => window.removeEventListener(ENGINE_OPTIONS_CHANGE_EVENT, reload);
+  }, [reload]);
 
   // Only trust the location echoed by the loaded payload; while a new property
   // is loading, keep property editing unavailable until its data arrives.

@@ -292,7 +292,7 @@ export const locationProfilePayloadSchema = z.object({
   generalEmail: profileEmail,
   website: profileUrl,
   instagram: profileUrl,
-  instagramHandle: profileText(200),
+  linkedinUrl: profileUrl,
   facebook: profileUrl,
   tripadvisorUrl: profileUrl,
   youtube: profileUrl,

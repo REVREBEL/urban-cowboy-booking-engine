@@ -149,6 +149,8 @@ export const SCHEMAS = {
       name: { type: "string" },
       description: { type: "string" },
       sortOrder: { type: "integer" },
+      settingKey: { type: ["string", "null"] },
+      isEnabled: { type: "boolean", description: "Effective tenant visibility; unconditional groups are enabled." },
     },
     additionalProperties: true,
   },

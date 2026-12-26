@@ -20,6 +20,7 @@ function makeDb() {
   for (const entry of manifest.migrations) db.exec(read(`migrations/${entry.file}`));
   db.exec(`
     INSERT INTO tenants (id, slug, name) VALUES ('${TENANT}', 'urban-cowboy', 'Urban Cowboy');
+    INSERT INTO app_settings(id,tenant_id,setting_key,portal_name,value,enabled,is_global) VALUES ('feature-toggle','${TENANT}','booking.enable_feature_section','Feature Section','true',1,1);
     INSERT INTO locations (id, tenant_id, slug, name, mews_hotel_id) VALUES
       ('${CATS}', '${TENANT}', 'catskills', 'Catskills', 'mews-config-hotel'),
       ('${DENVER}', '${TENANT}', 'denver', 'Denver', 'mews-config-denver');
