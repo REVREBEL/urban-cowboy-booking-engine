@@ -339,6 +339,11 @@ const aliasSchema = z.object({
   note: z.string().nullable().optional(),
 }).strict();
 
+const retireMediaSchema = z.object({
+  note: z.string().nullable().optional(),
+  revisionId: z.string().optional(),
+}).strict();
+
 /** List a bounded media catalog page with stable cursor pagination. */
 export async function listAdminMedia(
   ctx: MediaAdminCtx,
@@ -969,10 +974,25 @@ export async function retireAdminMedia(
   if (assetDenial) return assetDenial;
 
   const actor = authorization.email;
-  let body: { note?: string; revisionId?: string } = {};
+  let body: z.infer<typeof retireMediaSchema> = {};
   try {
-    body = await ctx.request.json();
-  } catch {}
+    const rawBody = await ctx.request.text();
+    if (rawBody.trim()) {
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(rawBody);
+      } catch {
+        return json({ error: "invalid_json_body" }, 400, "no-store");
+      }
+      const validated = retireMediaSchema.safeParse(parsed);
+      if (!validated.success) {
+        return json({ error: "invalid_input", details: validated.error.issues }, 400, "no-store");
+      }
+      body = validated.data;
+    }
+  } catch {
+    return json({ error: "invalid_json_body" }, 400, "no-store");
+  }
 
   try {
     await retireMediaAsset(db, {

@@ -617,7 +617,7 @@ test("retirement and alias creation strictly enforce property authorization", as
   const retireReq = new Request("https://example.test/api/admin/media/nashville-asset-scoped/retire", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ reason: "Unauthorized retire attempt" }),
+    body: JSON.stringify({ note: "Unauthorized retire attempt" }),
   });
   const retireRes = await retireAdminMedia(makeCtx(db, retireReq), "nashville-asset-scoped", makeAuth(catskillsOnlyPrincipal));
   assert.equal(retireRes.status, 403);
@@ -733,7 +733,7 @@ test("legacy pre-migration asset without metadata row advances versions and reco
   const retireReq = new Request("https://example.test/api/admin/media/legacy-pre-asset/retire", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ reason: "Archived legacy item" }),
+    body: JSON.stringify({ note: "Archived legacy item" }),
   });
   const retireRes = await retireAdminMedia(makeCtx(db, retireReq), "legacy-pre-asset", makeAuth(adminPrincipal));
   assert.equal(retireRes.status, 200);
