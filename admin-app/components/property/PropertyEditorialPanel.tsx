@@ -78,7 +78,7 @@ const LOCATION_FIELDS: FieldDefinition[] = [
   { key: "generalEmail", label: "General email", type: "email" },
   { key: "website", label: "Website", type: "url" },
   { key: "instagram", label: "Instagram URL", type: "url" },
-  { key: "instagramHandle", label: "Instagram handle" },
+  { key: "linkedinUrl", label: "LinkedIn URL" },
   { key: "facebook", label: "Facebook URL", type: "url" },
   { key: "tripadvisorUrl", label: "TripAdvisor URL", type: "url" },
   { key: "youtube", label: "YouTube URL", type: "url" },
@@ -628,7 +628,7 @@ export function PropertyEditorialPanel({ entity }: { entity: EntityKind }) {
     { label: "Overview", keys: ["fullName", "shortName"] },
     { label: "Contact & Address", keys: ["addressLine1", "addressLine2", "city", "state", "postalCode", "primaryPhone", "frontDeskOperationsEmails", "reservationsEmail", "salesEmail", "generalEmail", "website", "googleMapsUrl"] },
     { label: "Booking Settings", keys: [] },
-    { label: "Content", keys: ["shortDescription", "longDescription", "locationDetails", "instagram", "instagramHandle", "facebook", "tripadvisorUrl", "youtube"] },
+    { label: "Content", keys: ["shortDescription", "longDescription", "locationDetails", "instagram", "linkedinUrl", "facebook", "tripadvisorUrl", "youtube"] },
     { label: "Policies", keys: ["privacyPolicy", "termsConditions", "accessibility"] },
   ] : [{ label: "Overview", keys: BUILDING_FIELDS.map(field => field.key) }];
   const scopedApi = React.useMemo(() => createAdminDashboardApi({ locationId: selectedLocationId }), [selectedLocationId]);

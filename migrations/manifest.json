@@ -215,6 +215,11 @@
       "id": 43,
       "file": "0043_wordsmith_group_visibility.sql",
       "sha256": "9a7cb55b5ed95220bcbeed6520ab0514f96fe63068a851e5d464f8d4761278b6"
+    },
+    {
+      "id": 44,
+      "file": "0044_locations_linkedin_url.sql",
+      "sha256": "f9395fad1fac9c26e9c100e4a83a42ce247dbe28b8be7079ec64a040dc80a028"
     }
   ]
 }

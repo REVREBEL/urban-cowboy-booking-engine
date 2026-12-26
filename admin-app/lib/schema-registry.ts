@@ -862,7 +862,7 @@ export const BLUEPRINT_TABLE_SCHEMAS: Record<string, TableSchemaInfo> = {
     evidence: "exact_candidate_ddl",
     isLiveTable: true,
     storageTier: "d1",
-    columns: ["updated_at", "country_code", "status", "id", "tenant_id", "slug", "name", "time_zone", "mews_hotel_id", "created_at", "full_name", "short_name", "address_line_1", "address_line_2", "city", "state", "postal_code", "primary_phone", "front_desk_operations_emails", "reservations_email", "sales_email", "general_email", "website", "instagram", "facebook", "tripadvisor_url", "short_description", "long_description", "location_details", "google_maps_url", "instagram_handle", "privacy_policy", "terms_conditions", "accessibility", "youtube"],
+    columns: ["updated_at", "country_code", "status", "id", "tenant_id", "slug", "name", "time_zone", "mews_hotel_id", "created_at", "full_name", "short_name", "address_line_1", "address_line_2", "city", "state", "postal_code", "primary_phone", "front_desk_operations_emails", "reservations_email", "sales_email", "general_email", "website", "instagram", "facebook", "tripadvisor_url", "short_description", "long_description", "location_details", "google_maps_url", "linkedin_url", "privacy_policy", "terms_conditions", "accessibility", "youtube"],
     fields: [
       {
         column: "updated_at",
@@ -1094,9 +1094,9 @@ export const BLUEPRINT_TABLE_SCHEMAS: Record<string, TableSchemaInfo> = {
         required: false,
       },
       {
-        column: "instagram_handle",
-        uiLabel: "Instagram Handle",
-        description: "Social account handle, distinct from profile URL.",
+        column: "linkedin_url",
+        uiLabel: "LinkedIn URL",
+        description: "Public LinkedIn profile or company page URL.",
         sqlType: "TEXT",
         required: false,
       },
