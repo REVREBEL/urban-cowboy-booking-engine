@@ -383,8 +383,13 @@ fs.writeFileSync(output + "/config.json", JSON.stringify({
   settings: { accountId: process.env.CLOUDFLARE_ACCOUNT_ID },
   buildContext: { mode },
 }));
+const rawAssets = process.env.UC_TEST_RUN_WORKER_FIRST;
+const assets = rawAssets === "missing"
+  ? undefined
+  : { runWorkerFirst: rawAssets === undefined ? ["/api*"] : JSON.parse(rawAssets) };
 fs.writeFileSync(output + "/workers/default/worker.config.json", JSON.stringify({
   name: staging ? "book-staging-urbancowboy" : "book-urbancowboy",
+  ...(assets === undefined ? {} : { assets }),
   env: {
     DB: { id: staging ? "201fa7ba-a04e-414d-95f6-67a18a1e599e" : "0d09ca5a-74fe-4e83-a058-b8aa5fb21562" },
     CALENDAR_CACHE: { id: staging ? "c94ac8389aa84282991859c8935e0df8" : "3bfe21477c2640289fb9af878b965706" },
@@ -426,6 +431,32 @@ console.log(JSON.stringify(args));
           assert.deepEqual(actual.slice(0, -1), [...expected, "--secrets-file"]);
           assert.match(actual.at(-1), /worker-secrets\.json$/);
         }
+      }
+    }
+
+    const rejectedRouting = [
+      ["missing", "missing"],
+      ["incorrect wildcard", JSON.stringify(["/api/*"])],
+      ["empty routing rules", JSON.stringify([])],
+      ["disabled routing", "false"],
+    ];
+    for (const [label, runWorkerFirst] of rejectedRouting) {
+      for (const staging of [false, true]) {
+        const result = spawnSync(process.execPath, [
+          join(root, "scripts", "deploy-worker.mjs"),
+          ...(staging ? ["--env", "staging", "--env-file", ".env.staging"] : []),
+          "--dry-run",
+        ], {
+          cwd: root,
+          encoding: "utf8",
+          env: { PATH: join(root, "bin") + ":" + process.env.PATH, UC_TEST_RUN_WORKER_FIRST: runWorkerFirst },
+        });
+        assert.equal(result.status, 1, `${label} routing must fail deployment: ${result.stderr}`);
+        assert.match(
+          result.stderr,
+          /CF build output does not match the approved booking deployment target/,
+          `${label} routing must be rejected by the deployment target guard`,
+        );
       }
     }
   } finally {

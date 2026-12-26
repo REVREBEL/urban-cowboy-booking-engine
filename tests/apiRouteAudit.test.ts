@@ -36,9 +36,12 @@ const NON_JSON_SUCCESS = new Set([
   "HEAD /assets/rate-cards/{rateCardId}",
 ]);
 
-test.after(() => {
-  cleanupAuditHarness();
-  restoreFetchMock();
+test.after(async () => {
+  try {
+    await cleanupAuditHarness();
+  } finally {
+    restoreFetchMock();
+  }
 });
 
 test("every inventory operation is catalogued and matches a real Worker dispatch", async () => {
@@ -108,6 +111,7 @@ test("every unsupported path/method pair and every unknown /api path fails expli
     "/api", "/api/nope", "/api/admin/nope", "/api/admin/system-nope", "/api/content/nope",
     "/api/content/editor/nope/deeper", "/api/mews/nope", "/api/recovery/nope",
     "/api/icons/nope.svg", "/api/studio/nope", "/api/themes/nope/deeper",
+    "/api%2Ffoo", "/api%2ffoo", "/api%2",
   ]) {
     for (const method of ["GET", "POST", "DELETE"]) {
       const result = await runRequest({ method, path, body: method === "POST" ? {} : undefined });
@@ -361,7 +365,7 @@ test("an independent Worker pathname guard scan finds no unaccounted dispatch", 
     if (/system-\(users\|roles\|permissions\|tenants\)/.test(line)) return;
     if (line.includes("audit-logs") || line.includes("mews-references")) return; // handler-owned guards (audit-sync.ts)
     if (line.includes("\\/api\\/mews\\/")) return; // ROUTES table dispatcher
-    if (/url\.pathname === "\/api" \|\| url\.pathname\.startsWith\("\/api\/"\)/.test(line)) return; // explicit unknown API fallback
+    if (/decodedPathname\.startsWith\("\/api"\)/.test(line)) return; // explicit unknown API fallback
     unaccounted.push(`${source}: ${line.trim()}`);
   });
   assert.deepEqual(unaccounted, [], "every Worker pathname guard must be accounted for in the canonical inventory or an explicit overlay");

@@ -53,6 +53,19 @@ The extractor (`scripts/api/lib/route-extractor.mjs`) reads `worker/index.ts`, e
 
 `conditional` in the matrix means the route is registered locally but a required binding (`DB`, upload credential or seeded data) may be absent. In that case the handler must return an explicit error. There is no mock API server and no local-only success shim.
 
+### COW-216 runtime parity snapshot
+
+The Worker must run before SPA asset handling for API paths; otherwise an unknown API URL can be rewritten to `index.html` and falsely look successful. The `/api*` asset pattern sends the bare path, descendants and percent-encoded separators to the Worker. This is configured with `runWorkerFirst` in `cloudflare.config.ts` (development, staging and production) and mirrored as `run_worker_first` in `wrangler.toml` for production and staging.
+
+| Environment / path | Observed behavior | Evidence |
+| --- | --- | --- |
+| Bundled Worker + migrated local SQLite | 243 supported operations dispatch; 912 unsupported path/method pairs and unknown API paths fail explicitly. Authenticated media retirement and icon creation persist and read back; tenant/property-denied writes/reads do not mutate data. | `tests/apiRouteAudit.test.ts`; `tests/apiRuntimePersistence.test.ts` |
+| Admin Portal proxy → bundled Worker | Signed test Access assertion is forwarded server-side; independent D1 readback confirms writes. Local preview with `DB` removed returns `503 D1 not configured`. | `tests/apiRuntimePersistence.test.ts` |
+| Production, `GET /api/no-cow216-runtime-parity` | **Current deployed version fails parity:** `200 text/html` (SPA body), not the Worker’s canonical `404 {"error":"not_found"}`. Active version asset config reports `run_worker_first=false`. | Read-only probe on 2026-12-25; Cloudflare Worker version metadata |
+| Staging, `GET /api/no-cow216-runtime-parity` | **Current deployed version fails parity:** `200 text/html` (SPA body), not the Worker’s canonical `404 {"error":"not_found"}`. Active version asset config reports `run_worker_first=false`. | Read-only probe on 2026-12-25; Cloudflare Worker version metadata |
+
+The source/configuration fix is covered by `tests/apiContract.test.mjs`, but staging and production remain **unverified after the fix until redeployed**. No authenticated mutation was sent to either remote database; remote write/readback requires authorized test data and must be run after deployment. Do not treat the current remote `200 text/html` as a successful API response.
+
 Unsupported combinations are explicit: `/api/mews/*` is **not** in the admin proxy allowlist; local preview never forwards an Access assertion, cookie or authorization header and its upstream origin is a constant loopback address; admin writes are not exposed on public guest origins.
 
 ## Authentication
@@ -67,7 +80,7 @@ Roles are `viewer`, `editor`, `admin` (directory overlay, `Principal.directoryRo
 
 Most `/api/content/*`, `/api/icons/*`, `/api/mews/*` and `/api/theme.css` routes are public guest routes requiring no credential. Exceptions in the canonical inventory are authoritative: `/api/content/events*` (`eventOccurrences` viewer, `preview`/`venues` admin), `/api/content/offers`, `/api/content/upgrades`, `/api/content/parity`, `/api/content/editor/*`, `/api/content/snapshots` refresh/rollback, `/api/d1/add-ons` and admin-surface routes require a verified Cloudflare Access assertion (viewer/admin as recorded per route); `/api/recovery` requires admin. `/api/content/snapshots/{collection}` is a public read in `d1` content mode. A `Referer` of `/booking/studio` is blocked from live Mews handlers with `studio_live_api_disabled` (403).
 
-**CORS:** the Worker answers preflight only for three hardcoded `*.run.app` dev origins (`worker/index.ts:1274`), returning `Access-Control-Allow-Credentials: true` and allowing `Content-Type`, `Authorization`, `CF-Access-Client-Id`, `CF-Access-Client-Secret`. All other origins get no CORS headers, so browser consumers must use the same-origin admin proxy. Mutations through that proxy additionally require a same-origin `Origin` header (`admin-app/lib/auth.ts`).
+**CORS:** the Worker answers preflight only for three hardcoded `*.run.app` dev origins (`worker/index.ts:1281`), returning `Access-Control-Allow-Credentials: true` and allowing `Content-Type`, `Authorization`, `CF-Access-Client-Id`, `CF-Access-Client-Secret`. All other origins get no CORS headers, so browser consumers must use the same-origin admin proxy. Mutations through that proxy additionally require a same-origin `Origin` header (`admin-app/lib/auth.ts`).
 
 ## Tenant / property scope
 
@@ -101,7 +114,7 @@ Uniform envelope: `{ "error": "<code>" }`, optionally with `issues` (Zod validat
 | D1 (SQLite) | `env.DB`, Zod-validated contracts in `src/types/d1-contracts.ts` | Almost all `/api/admin/*`, `/api/content/*`, `/api/themes/*`, recovery, analytics, publication state. |
 | ASSETS / static | `env.ASSETS`, generated `theme.css`, rate-card artwork | `/api/theme.css`, `/assets/rate-cards/*`, SPA fallback. |
 | KV | `CALENDAR_CACHE` (`wrangler.toml`), `WEBFLOW_CONTENT_CACHE` (optional, commented out in `wrangler.toml`) | Calendar snapshots (`worker/mews/calendar-engine.ts`); Webflow CMS overlays for locations, buildings and room-type reviews (`worker/webflow/*`). |
-| R2 | `BUCKET` / `MEDIA_BUCKET` (`urban-cowboy-media-local`, local binding in `cloudflare.config.ts:99`) | Theme font files (`worker/themes-admin.ts`) and rate-card assets. Missing binding → `storage_binding_unavailable` (503). |
+| R2 | `BUCKET` / `MEDIA_BUCKET` (`urban-cowboy-media-local`, local binding in `cloudflare.config.ts:105`) | Theme font files (`worker/themes-admin.ts`) and rate-card assets. Missing binding → `storage_binding_unavailable` (503). |
 | Mews API | Server-side `MEWS_*` credentials, 12s timeout (`worker/mews/_lib.ts`) | `/api/mews/*` (availability, pricing, reservations — the ARI authority). |
 | Webflow CMS / Squarespace | `WEBFLOW_CMS_API_TOKEN`, `SQUARESPACE_API_KEY` | Content source adapters and `/api/admin/media/upload`. |
 | Webhooks | `WEBHOOK_EVENTS` (n8n → Supabase) | Reservation/track handlers; side effect, not a route. |

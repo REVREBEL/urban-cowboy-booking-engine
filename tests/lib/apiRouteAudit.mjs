@@ -233,6 +233,7 @@ function webflowResponse(url) {
 // ---------------------------------------------------------------------------
 
 let workerPromise = null;
+let workerDir = null;
 
 export function loadWorker() {
   if (!workerPromise) {
@@ -244,11 +245,11 @@ export function loadWorker() {
         platform: "node",
         format: "esm",
       });
-      const dir = mkdtempSync(join(tmpdir(), "cow214-worker-"));
-      const file = join(dir, "worker.mjs");
+      workerDir = mkdtempSync(join(tmpdir(), "cow214-worker-"));
+      const file = join(workerDir, "worker.mjs");
       writeFileSync(file, bundled.outputFiles[0].contents);
       const mod = await import(pathToFileURL(file).href);
-      return { worker: mod.default, dir };
+      return { worker: mod.default, dir: workerDir };
     })();
   }
   return workerPromise;
@@ -263,21 +264,48 @@ let templatePath = null;
 
 export function ensureTemplateDb() {
   if (templatePath) return templatePath;
-  templateDir = mkdtempSync(join(tmpdir(), "cow214-db-"));
-  templatePath = join(templateDir, "template.sqlite");
-  const db = new DatabaseSync(templatePath);
-  db.exec("PRAGMA foreign_keys = ON");
-  const manifest = JSON.parse(readFile("migrations/manifest.json"));
-  for (const entry of manifest.migrations) db.exec(readFile(`migrations/${entry.file}`));
-  seedBaseline(db);
-  db.close();
-  return templatePath;
+  const dir = mkdtempSync(join(tmpdir(), "cow214-db-"));
+  const path = join(dir, "template.sqlite");
+  let db = null;
+  try {
+    db = new DatabaseSync(path);
+    db.exec("PRAGMA foreign_keys = ON");
+    const manifest = JSON.parse(readFile("migrations/manifest.json"));
+    for (const entry of manifest.migrations) db.exec(readFile(`migrations/${entry.file}`));
+    seedBaseline(db);
+    const initialized = db;
+    db = null;
+    initialized.close();
+    templateDir = dir;
+    templatePath = path;
+    return path;
+  } catch (error) {
+    try {
+      db?.close();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+    throw error;
+  }
 }
 
-export function cleanupAuditHarness() {
-  if (templateDir) rmSync(templateDir, { recursive: true, force: true });
+export async function cleanupAuditHarness() {
+  const dir = templateDir;
+  const worker = workerPromise;
   templateDir = null;
   templatePath = null;
+  workerPromise = null;
+  try {
+    if (dir) rmSync(dir, { recursive: true, force: true });
+  } finally {
+    try {
+      if (worker) await worker.catch(() => null);
+    } finally {
+      const workerTempDir = workerDir;
+      workerDir = null;
+      if (workerTempDir) rmSync(workerTempDir, { recursive: true, force: true });
+    }
+  }
 }
 
 /** Insert deterministic fixture rows shared by every operation probe. */
@@ -732,6 +760,61 @@ export function buildEnv(db, options = {}) {
   };
 }
 
+/**
+ * Keep one migrated SQLite database open while exercising the real Worker.
+ * Integration tests can route an Admin Portal proxy fetch into this session
+ * and independently read the persisted rows after the write.
+ */
+export async function createWorkerSession(options = {}) {
+  installFetchMock();
+  const workerInfo = await loadWorker();
+  const template = ensureTemplateDb();
+  const dir = mkdtempSync(join(tmpdir(), "cow216-runtime-"));
+  let db = null;
+  try {
+    const dbPath = join(dir, "db.sqlite");
+    copyFileSync(template, dbPath);
+    db = new DatabaseSync(dbPath);
+    db.exec("PRAGMA foreign_keys = ON");
+    const env = buildEnv(db, {
+      localPreview: Boolean(options.localPreview),
+      env: options.env,
+    });
+
+    let activeDb = db;
+    return {
+      db,
+      env,
+      async fetch(request) {
+        const pending = [];
+        const response = await workerInfo.worker.fetch(request, env, {
+          waitUntil(promise) { pending.push(Promise.resolve(promise)); },
+          passThroughOnException() {},
+        });
+        if (pending.length) await Promise.allSettled(pending);
+        return response;
+      },
+      close() {
+        const closingDb = activeDb;
+        activeDb = null;
+        if (!closingDb) return;
+        try {
+          closingDb.close();
+        } finally {
+          rmSync(dir, { recursive: true, force: true });
+        }
+      },
+    };
+  } catch (error) {
+    try {
+      db?.close();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+    throw error;
+  }
+}
+
 function materializePath(template, params = {}) {
   return template.replace(/\{([^}]+)\}/g, (_, name) => encodeURIComponent(params[name] ?? `missing-${name}`));
 }
@@ -861,16 +944,101 @@ export async function dispatchRequest(db, spec, envOptions = {}) {
 export async function runRequest(spec) {
   const template = ensureTemplateDb();
   const dir = mkdtempSync(join(tmpdir(), "cow214-run-"));
-  const dbPath = join(dir, "db.sqlite");
-  copyFileSync(template, dbPath);
-  const db = new DatabaseSync(dbPath);
-  db.exec("PRAGMA foreign_keys = ON");
-
+  let db = null;
   try {
     return await dispatchRequest(db, spec);
+    const dbPath = join(dir, "db.sqlite");
+    copyFileSync(template, dbPath);
+    db = new DatabaseSync(dbPath);
+    db.exec("PRAGMA foreign_keys = ON");
+    const env = buildEnv(db, { localPreview: Boolean(spec.localPreview), env: spec.env });
+    let assetsFetches = 0;
+    const originalAssetsFetch = env.ASSETS.fetch;
+    env.ASSETS.fetch = async (...args) => { assetsFetches += 1; return originalAssetsFetch(...args); };
+
+    const path = materializePath(spec.path, spec.params);
+    const url = new URL(path, BASE_URL);
+    if (spec.query) {
+      for (const [key, value] of Object.entries(spec.query)) {
+        if (Array.isArray(value)) value.forEach((v) => url.searchParams.append(key, String(v)));
+        else if (value !== undefined && value !== null) url.searchParams.set(key, String(value));
+      }
+    }
+
+    const headers = new Headers(spec.headers ?? {});
+    const jwt = resolveJwtForSpec(spec, path);
+    if (jwt) headers.set("cf-access-jwt-assertion", jwt);
+    if (spec.localPreview) headers.set("x-local-preview", "1");
+
+    let body = spec.body;
+    if (body !== undefined && !(body instanceof FormData) && !(body instanceof Uint8Array) && typeof body !== "string") {
+      headers.set("content-type", "application/json");
+      body = JSON.stringify(body);
+    } else if (body !== undefined && spec.contentType && !headers.has("content-type")) {
+      headers.set("content-type", spec.contentType);
+    }
+
+    resetUpstreamRequests();
+    const pending = [];
+    const ctx = {
+      waitUntil(promise) { pending.push(Promise.resolve(promise).catch(() => undefined)); },
+      passThroughOnException() {},
+    };
+    const request = new Request(url.toString(), {
+      method: spec.method ?? "GET",
+      headers,
+      ...(spec.method && ["POST", "PUT", "PATCH", "DELETE"].includes(spec.method) && body !== undefined ? { body } : {}),
+    });
+
+    let response;
+    let thrown = null;
+    try {
+      response = await workerInfo.worker.fetch(request, env, ctx);
+    } catch (error) {
+      thrown = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
+    }
+
+    if (pending.length) {
+      await Promise.race([
+        Promise.allSettled(pending),
+        new Promise((resolve) => setTimeout(resolve, 500)),
+      ]);
+    }
+
+    let text = "";
+    let json = null;
+    let contentType = "";
+    let status = 0;
+    let headersOut = {};
+    if (response) {
+      status = response.status;
+      contentType = response.headers.get("content-type") ?? "";
+      headersOut = Object.fromEntries(response.headers.entries());
+      if (spec.method !== "HEAD") {
+        text = await response.text();
+        if (contentType.includes("json")) {
+          try { json = JSON.parse(text); } catch { json = null; }
+        }
+      }
+    }
+
+    return {
+      method: spec.method ?? "GET",
+      status,
+      contentType,
+      headers: headersOut,
+      text,
+      json,
+      thrown,
+      assetsFetches,
+      upstream: getUpstreamRequests(),
+    };
   } finally {
-    db.close();
-    rmSync(dir, { recursive: true, force: true });
+    try {
+      db?.close();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   }
 }
 

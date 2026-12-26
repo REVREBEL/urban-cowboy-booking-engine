@@ -146,10 +146,11 @@ test("contract records corrected auth tiers and handler-owned snapshot collectio
 });
 
 test("unmatched /api paths and method-only guards fail explicitly before ASSETS", () => {
-  const apiFallback = workerSource.indexOf('if (url.pathname === "/api" || url.pathname.startsWith("/api/"))');
+  const apiFallback = workerSource.indexOf('if (decodedPathname.startsWith("/api"))');
   const assetsFallback = workerSource.lastIndexOf("return env.ASSETS.fetch(request);");
-  assert.ok(apiFallback > 0, "explicit /api/* 404 guard exists");
-  assert.ok(assetsFallback > apiFallback, "explicit /api/* 404 guard runs before ASSETS");
+  assert.ok(workerSource.includes("decodedPathname = decodeURIComponent(url.pathname)"), "encoded API paths are normalized for the fallback guard");
+  assert.ok(apiFallback > 0, "explicit decoded /api prefix 404 guard exists");
+  assert.ok(assetsFallback > apiFallback, "explicit decoded /api/* 404 guard runs before ASSETS");
   for (const pattern of [
     /if \(url\.pathname === "\/api\/admin\/references"\) \{\s*if \(request\.method !== "GET"\)/,
     /if \(url\.pathname === "\/api\/admin\/property-scope"\) \{\s*if \(request\.method !== "GET"\)/,
@@ -159,6 +160,21 @@ test("unmatched /api paths and method-only guards fail explicitly before ASSETS"
   ]) {
     assert.match(workerSource, pattern);
   }
+});
+
+test("production and staging route API paths through the Worker before SPA assets", () => {
+  const config = read("cloudflare.config.ts");
+  assert.match(config, /runWorkerFirst:\s*\["\/api\*"\]/);
+
+  const wrangler = read("wrangler.toml");
+  const productionAssets = wrangler.match(/\[assets\]([\s\S]*?)(?=\n\[|\s*$)/)?.[1] ?? "";
+  const stagingAssets = wrangler.match(/\[env\.staging\.assets\]([\s\S]*?)(?=\n\s*\[|\s*$)/)?.[1] ?? "";
+  assert.match(productionAssets, /run_worker_first\s*=\s*\["\/api\*"\]/);
+  assert.match(stagingAssets, /run_worker_first\s*=\s*\["\/api\*"\]/);
+
+  const deploy = read("scripts/deploy-worker.mjs");
+  assert.match(deploy, /worker\.assets\?\.runWorkerFirst\s*\?\?\s*worker\.assets\?\.run_worker_first/);
+  assert.match(deploy, /JSON\.stringify\(runWorkerFirst\)\s*!==\s*JSON\.stringify\(\["\/api\*"\]\)/);
 });
 
 test("runtime evidence matrix covers every operation", () => {
