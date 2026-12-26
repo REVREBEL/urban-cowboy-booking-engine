@@ -147,7 +147,7 @@
     "jsdom": "^31.3.0",
     "playwright": "catalog:",
     "postcss": "^8.5.35",
-    "svgo": "3.3.5",
+    "svgo": "4.1.0",
     "tailwindcss": "catalog:",
     "tailwindcss-animate": "^1.0.7",
     "typescript": "catalog:",
