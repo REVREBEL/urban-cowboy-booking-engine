@@ -549,14 +549,14 @@ test("--sql-out refuses an empty room-type list", () => {
   writeFileSync(html, read("tests/fixtures/room-gallery-image-feed.html"), "utf8");
   writeFileSync(rooms, "[]", "utf8");
 
-  const result = runCli(["--file", html, "--room-types", rooms, "--sql-out", sql]);
+  const result = runCli(["--file", html, "--room-types", rooms, "--location", "catskills", "--sql-out", sql]);
   assert.equal(result.status, 1);
   assert.match(result.stderr, /no room types/);
 });
 
 test("--sql-out writes a reviewable import for the live fixture", () => {
   const { html, rooms, sql } = cliFixture();
-  const result = runCli(["--file", html, "--room-types", rooms, "--sql-out", sql]);
+  const result = runCli(["--file", html, "--room-types", rooms, "--location", "catskills", "--sql-out", sql]);
 
   assert.equal(result.status, 0, result.stderr);
   const generated = readFileSync(sql, "utf8");

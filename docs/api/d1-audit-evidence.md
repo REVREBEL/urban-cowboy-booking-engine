@@ -12,7 +12,7 @@ Canonical contract: [`openapi.yaml`](./openapi.yaml) · inventory: [`route-inven
 - **Mutations (structural):** capture a pre-write baseline read, snapshot the full database before and after the request, assert a non-bookkeeping table changed (audit/migration/trigger-counter tables excluded), then issue a second independent GET request against the same database. The read-back must differ from the pre-write baseline (ignoring `updated_at` touch timestamps), DELETE 404s require a 200 pre-write baseline, and a fresh GET must not mutate domain tables. Exact target table/key/value assertions remain in the domain-specific tests below.
 - **No false success:** fail-closed operations (`media/upload` without provider credentials, `recovery/redeem` without live Mews validation) must exit with their explicit error and persist nothing.
 
-**225 D1-backed operations** — 89 reads, 136 writes. Structural audit failures: 0.
+**226 D1-backed operations** — 90 reads, 136 writes. Structural audit failures: 0.
 
 > **Partial coverage notice:** this generated matrix is a broad structural regression harness. It does not by itself certify field-level canonical correctness for every operation; COW-215 remains open for remaining field-level coverage. Exact SQL/field assertions are maintained in the domain-specific tests listed below.
 
@@ -99,7 +99,7 @@ These write-method operations are either read-only previews or fixture no-ops. E
 | GET | `/api/admin/users` | `user-viewer`, `viewer@example.com` | 200 | canonical fixture surfaced |
 | GET | `/api/admin/users/audit` | empty fixture — no admin user audit events are seeded | 200 | documented empty envelope |
 | GET | `/api/analytics/summary` | empty fixture — no analytics events are seeded; zero-valued metrics and null series are asserted | 200 | documented empty envelope |
-| GET | `/api/content/add-ons` | empty fixture — no published add_on content item / add_on_sync marker is seeded (Webflow fallback) | 200 | documented empty envelope |
+| GET | `/api/content/add-ons` | empty fixture — the published add_on_sync/complete revision declares expectedCount=0 for this property | 200 | documented empty envelope |
 | GET | `/api/content/app-copy` | `feature_section.headline_1` | 200 | canonical fixture surfaced |
 | GET | `/api/content/buildings` | `building-main`, `The Lodge` | 200 | canonical fixture surfaced |
 | GET | `/api/content/editor/items` | `content-1` | 200 | canonical fixture surfaced |
@@ -109,10 +109,10 @@ These write-method operations are either read-only previews or fixture no-ops. E
 | GET | `/api/content/events/venues` | `building-main`, `outlet-1` | 200 | canonical fixture surfaced |
 | GET | `/api/content/instagram-posts` | `post-1` | 200 | canonical fixture surfaced |
 | GET | `/api/content/items` | `content-site-settings` | 200 | canonical fixture surfaced |
-| GET | `/api/content/locations` | empty fixture — no published locations snapshot is seeded (Webflow fallback) | 200 | documented empty envelope |
+| GET | `/api/content/locations` | `Urban Cowboy Catskills` | 200 | canonical fixture surfaced |
 | GET | `/api/content/offers` | `rate-flex` | 200 | canonical fixture surfaced |
 | GET | `/api/content/parity` | empty fixture — no parity reports are recorded by this fixture | 200 | documented empty envelope |
-| GET | `/api/content/policy-language` | empty fixture — no policy_language content items are seeded | 200 | documented empty envelope |
+| GET | `/api/content/policy-language` | `Refundable` | 200 | canonical fixture surfaced |
 | GET | `/api/content/rate-cards` | `rate-flex` | 200 | canonical fixture surfaced |
 | GET | `/api/content/room-type-reviews` | `hotspotsByRoom`, `room-alpine` | 200 | canonical fixture surfaced |
 | GET | `/api/content/site-settings` | `productionLayout` | 200 | canonical fixture surfaced |
@@ -123,6 +123,7 @@ These write-method operations are either read-only previews or fixture no-ops. E
 | GET | `/api/icons/{iconId}.svg` | binary response | 200 | bytes/headers returned |
 | HEAD | `/api/icons/{iconId}.svg` | binary response | 200 | bytes/headers returned |
 | GET | `/api/recovery` | empty fixture — no active recovery tokens are seeded for the public token read | 200 | documented empty envelope |
+| GET | `/api/studio/config` | `enabled`, `demoLayout` | 200 | canonical fixture surfaced |
 | GET | `/api/themes` | `theme_default` | 200 | canonical fixture surfaced |
 | GET | `/api/themes/{id}` | `theme_default`, `Standard Theme` | 200 | canonical fixture surfaced |
 | GET | `/api/themes/{id}/revisions` | `Audit draft`, `admin@example.com`, `Initial standard theme` | 200 | canonical fixture surfaced |

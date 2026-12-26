@@ -117,12 +117,12 @@ const CALL_META: Record<string, { label: string; why: string }> = {
     why: "Sends cart state (status, selection, and contact details) to n8n throughout the funnel to support abandoned, payment-started, and completed booking records.",
   },
   "room-type-reviews": {
-    label: "Room-type content · Webflow CMS",
-    why: "Loads published short/long Room Type descriptions and review copy from Webflow, joined by Mews Room Type ID. Blank editorial fields fall back safely without changing Mews availability or pricing.",
+    label: "Room-type content · D1",
+    why: "Loads published D1 room descriptions, reviews, galleries, amenities and hotspots, joined by Mews Room Type ID. Mews owns availability and pricing.",
   },
   locations: {
-    label: "Location chrome · Webflow CMS",
-    why: "Loads the published Location CMS record bound to each configured Mews property for footer name, city/state, and legal links.",
+    label: "Location chrome · D1",
+    why: "Loads the published D1 Location record bound to each configured Mews property for footer name, city/state, and legal links.",
   },
 };
 
@@ -299,8 +299,8 @@ const LIVE: string[] = [
   "Rates: name, description, private/public, payment mode",
   "Extras: name, description, EUR price, billing",
   "Booking: confirmation #, total, payment status",
-  "Room detail review quotes: published Webflow Room Type CMS fields, keyed by Mews Room Type ID",
-  "Booking footer: published Webflow Location name, city/state, and legal links",
+  "Room detail review quotes: published D1 room content, keyed by Mews Room Type ID",
+  "Booking footer: published D1 Location name, city/state, and legal links",
 ];
 const MOCK: string[] = [
   "Aggregate rating/count badges ('9.4 · 1,248', '9.0 · 129') — no aggregate review API connected",
@@ -350,7 +350,7 @@ function SourcesView() {
         </ul>
         <p className="mt-2 text-[11px] text-foreground/40">
           Remaining demo conversion signals are centralized in <code className="text-foreground/60">src/components/conversion.tsx</code> (+ amenities in{" "}
-          <code className="text-foreground/60">RoomDetailDrawer</code>). Room-detail review quotes now come from published Webflow CMS content.
+          <code className="text-foreground/60">RoomDetailDrawer</code>). Room-detail editorial content is served from published D1 records.
         </p>
       </div>
     </div>

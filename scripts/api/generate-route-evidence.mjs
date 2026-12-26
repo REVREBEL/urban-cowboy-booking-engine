@@ -105,7 +105,7 @@ lines.push("");
 lines.push("- **Worker:** the real `worker/index.ts` entrypoint bundled with esbuild and invoked through `fetch(request, env, ctx)`.");
 lines.push("- **Database:** all migrations from `migrations/manifest.json` replayed into a fresh SQLite template, seeded with a deterministic tenant/property fixture; each operation runs against its own copy so mutations never leak.");
 lines.push("- **Identity:** `cf-access-jwt-assertion` signed with a test RSA key and verified against a mocked Cloudflare Access JWKS; the admin fixture also maps to an active `system_admin` directory row for the nested system-administration router. Public operations send no credential.");
-lines.push("- **Mocked external HTTP:** Mews distributor endpoints, Webflow CMS, webhooks and Cloudflare Access JWKS. No production data or credentials are used.");
+lines.push("- **Mocked external HTTP:** Mews distributor endpoints, webhooks and Cloudflare Access JWKS. Requests to Webflow CMS hosts are rejected by the fetch mock; no production data or credentials are used.");
 lines.push("- **Assertions:** status and response shape are checked during generation; unsupported methods (912 path/method pairs), unknown `/api/*` paths, handler method guards, nested-router authorization and admin-proxy exposure are covered by `tests/apiRouteAudit.test.ts`.");
 lines.push("");
 lines.push(`**${operations.length} operations across ${new Set(operations.map((o) => o.path)).size} paths** — observed statuses: ${[...statusCounts].sort(([a], [b]) => a - b).map(([status, count]) => `${status} × ${count}`).join(", ")}. Fail-closed explicit errors are counted in that total; ASSETS fallthrough hits: ${assetsHits}; uncaught exceptions: ${thrown}.`);

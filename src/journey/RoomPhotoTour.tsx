@@ -136,7 +136,7 @@ export function RoomPhotoTour({ room, cmsHotspots = EMPTY_CMS_HOTSPOTS, cmsHotsp
   const photoHighlightsMap = useMemo(() => {
     const map = new Map<string, PhotoHighlight[]>();
     // Published D1 hotspots are room scoped; a photo placed in two rooms must
-    // not show the other room's pins. Webflow's flat map remains the fallback.
+    // not show the other room's pins. A flat map is only a legacy payload fallback.
     const roomHotspots = cmsHotspotsByRoom[room.id] ?? cmsHotspots;
     for (const src of room.images) {
       const highlights = room.cmsAmenities

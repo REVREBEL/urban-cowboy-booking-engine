@@ -5,19 +5,15 @@ import test from "node:test";
 import { DatabaseSync } from "node:sqlite";
 import {
   DEFAULT_SITE_SETTINGS,
-  PRODUCTION_PHOTO_LAYOUT_OPTION,
-  DEMO_PHOTO_LAYOUT_OPTION,
   parseSiteSettings,
-  siteSettingsFromWebflow,
 } from "../src/types/site-settings.ts";
 import {
   adminSiteSettingsRead,
   loadSiteSettingsFromD1,
-  siteSettingsParity,
   siteSettingsRead,
 } from "../worker/property-settings.ts";
 import { publishEditorItem, saveEditorDraft } from "../worker/content-editor.ts";
-import { onRequestStudioConfig } from "../worker/webflow/locations.ts";
+import { studioConfigRead } from "../worker/guest-content.ts";
 import { dashboardPageRequest, isAdminPageRoute } from "../worker/admin-pages.ts";
 import { fetchPublishedSiteSettings } from "../src/lib/siteSettingsClient.ts";
 import { hasUnsavedChanges } from "../src/dashboard/siteSettingsForm.ts";
@@ -77,22 +73,7 @@ const admin = { sub: "s", email: "admin@example.test", groups: [], roles: ["admi
 const allowAdmin = async () => admin as any;
 const deny = async () => new Response(JSON.stringify({ error: "unauthorized" }), { status: 401 });
 
-test("site settings preserve Webflow semantics and reject incomplete payloads", () => {
-  const full = {
-    "production-layout": PRODUCTION_PHOTO_LAYOUT_OPTION,
-    "demo-layout": DEMO_PHOTO_LAYOUT_OPTION,
-    "enable-demo-engine": true,
-    "enable-event-dates-quick-selection": true,
-    "enable-feature-section": false,
-  };
-  assert.deepEqual(siteSettingsFromWebflow(full), {
-    productionLayout: "photo", demoLayout: "photo",
-    enableDemoEngine: true, enableEventDatesQuickSelection: true, enableFeatureSection: false,
-    multiRoomLayout: "list",
-  });
-  const incomplete = { ...full } as Record<string, unknown>;
-  delete incomplete["enable-demo-engine"];
-  assert.equal(siteSettingsFromWebflow(incomplete), null);
+test("site settings reject incomplete D1 payloads", () => {
   assert.equal(parseSiteSettings({ productionLayout: "card" }), null);
   assert.deepEqual(DEFAULT_SITE_SETTINGS.productionLayout, "card");
 });
@@ -104,38 +85,31 @@ test("multi room layout defaults to list for stored payloads without it and keep
   assert.equal(parseSiteSettings({ ...stored, multiRoomLayout: "grid" }), null);
 });
 
-test("published settings load from the seed and parity reports value changes", async () => {
+test("published settings load from the canonical D1 revision", async () => {
   const db = makeDb();
   const loaded = await loadSiteSettingsFromD1(d1(db), { tenantId: TENANT });
   assert.ok(loaded);
   assert.equal(loaded.settings.productionLayout, "photo");
   assert.equal(loaded.settings.demoLayout, "photo");
   assert.equal(loaded.settings.enableDemoEngine, false);
-  const summary = siteSettingsParity(loaded.settings, DEFAULT_SITE_SETTINGS);
-  assert.deepEqual(summary.changed.map((c) => c.id).sort(), ["demoLayout", "productionLayout"]);
   db.close();
 });
 
-test("flagged reads default to Webflow and fall back safely in d1 mode", async () => {
+test("guest settings reads use D1 only and fail explicitly when D1 is unavailable", async () => {
   const db = makeDb();
-  const webflowSettings = { ...DEFAULT_SITE_SETTINGS, productionLayout: "photo" as const };
   const ctx = {
     request: new Request("https://example.test/api/content/site-settings"),
-    env: { DB: d1(db), TENANT_ID: TENANT, CONTENT_SOURCE: "d1" } as any,
+    env: { DB: d1(db), TENANT_ID: TENANT } as any,
     waitUntil: () => {},
   };
-  const webflowMode = await siteSettingsRead({ ...ctx, env: { ...ctx.env, CONTENT_SOURCE: "webflow" } });
-  assert.equal((await webflowMode.json() as any).source, "webflow");
-
-  const d1Mode = await siteSettingsRead(ctx);
-  assert.equal((await d1Mode.json() as any).source, "d1");
-  // No shared cache until publish/rollback can purge or the key is versioned.
-  assert.match(d1Mode.headers.get("cache-control") ?? "", /no-store/);
+  const response = await siteSettingsRead(ctx);
+  assert.equal((await response.json() as any).source, "d1");
+  assert.match(response.headers.get("cache-control") ?? "", /no-store/);
 
   const noDb = await siteSettingsRead({ ...ctx, env: { ...ctx.env, DB: undefined } });
-  assert.equal((await noDb.json() as any).source, "webflow-fallback");
+  assert.equal(noDb.status, 503);
+  assert.deepEqual(await noDb.json(), { error: "d1_not_configured" });
   assert.match(noDb.headers.get("cache-control") ?? "", /no-store/);
-  assert.equal(webflowSettings.productionLayout, "photo");
   db.close();
 });
 
@@ -200,7 +174,7 @@ test("draft validation blocks invalid settings on save and publish", async () =>
 
   const guestRead = await siteSettingsRead({
     request: new Request("https://example.test/api/content/site-settings"),
-    env: { DB: api, TENANT_ID: TENANT, CONTENT_SOURCE: "d1" } as any,
+    env: { DB: api, TENANT_ID: TENANT } as any,
     waitUntil: () => {},
   });
   assert.equal((await guestRead.json() as any).settings.productionLayout, "card");
@@ -208,20 +182,29 @@ test("draft validation blocks invalid settings on save and publish", async () =>
   db.close();
 });
 
-test("Studio config uses published D1 enablement in d1 mode", async () => {
+test("Studio config preserves its envelope and uses the published D1 property binding", async () => {
   const db = makeDb();
-  const env = { DB: d1(db), TENANT_ID: TENANT, CONTENT_SOURCE_SITE_SETTINGS: "d1" } as any;
-  const off = await onRequestStudioConfig({
+  const env = {
+    DB: d1(db), TENANT_ID: TENANT,
+    MEWS_HOTEL_ID: "8bd38131-c371-4625-9c29-b10600705d34",
+    MEWS_CONFIG_ID: "4725ace3-6b93-439f-a549-b4bc00ae1d10",
+  } as any;
+  const off = await studioConfigRead({
     env, request: new Request("https://example.test/api/studio/config?property=hotel"),
   });
   assert.equal(off.status, 200);
   assert.equal((await off.json() as any).enabled, false); // imported setting is false
 
   db.exec("UPDATE content_revisions SET payload_json = json_set(payload_json, '$.enableDemoEngine', json('true')) WHERE payload_json LIKE '%productionLayout%'");
-  const on = await onRequestStudioConfig({
+  const on = await studioConfigRead({
     env, request: new Request("https://example.test/api/studio/config?property=hotel"),
   });
   assert.equal((await on.json() as any).enabled, true);
+  const missing = await studioConfigRead({
+    env, request: new Request("https://example.test/api/studio/config?property=unknown"),
+  });
+  assert.equal(missing.status, 404);
+  assert.deepEqual(await missing.json(), { error: "property_not_found" });
   db.close();
 });
 
@@ -257,7 +240,7 @@ test("guest client ignores non-D1 settings responses", async () => {
   globalThis.fetch = (async (input: RequestInfo | URL) => {
     calls.push(String(input));
     return new Response(JSON.stringify({
-      source: "webflow", settings: { ...DEFAULT_SITE_SETTINGS, productionLayout: "photo" },
+      source: "legacy", settings: { ...DEFAULT_SITE_SETTINGS, productionLayout: "photo" },
     }), { status: 200, headers: { "content-type": "application/json" } });
   }) as typeof fetch;
   try {

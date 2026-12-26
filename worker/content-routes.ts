@@ -1,21 +1,21 @@
-/** COW-32 HTTP handlers: snapshots, refresh/rollback, shadow parity. */
+/** D1 snapshot HTTP handlers: reads, refresh/rollback and stored parity reports. */
 
 import type { Env } from "./mews/_lib.ts";
 import {
   authorizePortfolioRequest,
-  authorizePortfolioFilteredRequest,
+  authorizeScopedRequest,
   requestedProperty,
-  requireAdmin,
+  verifyLocationAuthorized,
 } from "./auth.ts";
 import {
   CONTENT_COLLECTIONS,
   buildSnapshot,
   dbForContent,
   isContentCollection,
-  loadPublishedCollection,
   sha256Hex,
   type ContentCollection,
   type PublishedRecord,
+  loadPublishedCollection,
 } from "./content-provider.ts";
 import {
   amenitySnapshotRevision,
@@ -24,8 +24,8 @@ import {
   getSnapshotPointer,
   rollbackSnapshot,
   saveSnapshot,
+  latestParityReport,
 } from "./published-snapshots.ts";
-import { shadowCompareCollection, webflowParityItems, type WebflowLoader } from "./shadow-read.ts";
 import { contentSource, jsonResponse, NO_STORE_HEADERS, snapshotHeaders } from "./content-source.ts";
 import type { TenantScope } from "./d1.ts";
 
@@ -35,15 +35,35 @@ export type ContentCtx = {
   waitUntil: (promise: Promise<unknown>) => void;
 };
 
-function scopeFor(request: Request, env: Env): TenantScope {
+function scopeFor(request: Request, env: Env, authorizedTenantId?: string): TenantScope {
+  const requestedLocation = requestedProperty(request);
   return {
-    tenantId: env.TENANT_ID?.trim() || "urban-cowboy",
-    locationId: new URL(request.url).searchParams.get("location") || undefined,
+    tenantId: authorizedTenantId?.trim() || env.TENANT_ID?.trim() || "urban-cowboy",
+    locationId: requestedLocation instanceof Response ? undefined : requestedLocation ?? undefined,
   };
 }
 
 function error(status: number, code: string): Response {
   return jsonResponse({ error: code }, status, NO_STORE_HEADERS);
+}
+
+async function collectionFromBody(request: Request): Promise<string | undefined | Response> {
+  const raw = await request.text();
+  if (!raw.trim()) return undefined;
+  let value: unknown;
+  try {
+    value = JSON.parse(raw);
+  } catch {
+    return error(400, "invalid_body");
+  }
+  if (!value || typeof value !== "object" || Array.isArray(value)) return error(400, "invalid_body");
+  const body = value as Record<string, unknown>;
+  if (Object.keys(body).some((key) => key !== "collection")) return error(400, "invalid_body");
+  if (
+    body.collection !== undefined &&
+    (typeof body.collection !== "string" || !body.collection.trim() || body.collection !== body.collection.trim())
+  ) return error(400, "invalid_body");
+  return body.collection as string | undefined;
 }
 
 async function loadAll(
@@ -59,60 +79,35 @@ async function loadAll(
   return out;
 }
 
-/** GET a pinned or current snapshot. Public only in d1 mode; otherwise admin. */
+/** GET a pinned or current D1 snapshot. */
 export async function snapshotGet(
   ctx: ContentCtx,
   collectionName: string,
-  fallbackLoader: WebflowLoader = webflowParityItems,
 ): Promise<Response> {
   if (!isContentCollection(collectionName)) return error(404, "unknown_collection");
   const source = contentSource(ctx.env);
-  if (source !== "d1") {
-    const principal = await authorizePortfolioFilteredRequest(ctx.request, ctx.env, "viewer");
-    if (principal instanceof Response) return principal;
-  }
   const location = requestedProperty(ctx.request);
   if (location instanceof Response) return location;
   const scope = { ...scopeFor(ctx.request, ctx.env), locationId: location ?? undefined };
   const pinned = new URL(ctx.request.url).searchParams.get("version");
 
-  // Historical pins are an admin/audit capability. In d1 mode the endpoint is
-  // public, so a guest must never pin an older version: archived content stays
-  // in the immutable historical snapshots, and a previously shared pin URL
-  // would otherwise keep serving pre-archive content. Unpinned guest reads are
-  // unaffected and always use the current pointer. Outside d1 mode the reader
-  // is already authenticated above, so pins remain available there.
-  if (source === "d1" && pinned && (await requireAdmin(ctx.request, ctx.env)) !== null) {
-    return error(403, "pinned_read_forbidden");
+  // Historical pins are an admin/audit capability. Property-scoped admins may
+  // only read pins for locations explicitly granted to their principal.
+  if (pinned) {
+    const principal = await authorizeScopedRequest(ctx.request, ctx.env, "admin");
+    if (principal instanceof Response) return error(403, "pinned_read_forbidden");
+    if (location === null) {
+      if (principal.authorizedProperties !== "all") return error(403, "pinned_read_forbidden");
+    } else {
+      if (!ctx.env.DB) return error(503, "snapshot_unavailable");
+      const denied = await verifyLocationAuthorized(principal, location, ctx.env.DB);
+      if (denied) return error(403, "pinned_read_forbidden");
+    }
   }
 
-  // Authenticated reads (anything outside d1 mode) must never be publicly
-  // cacheable: a shared edge cache could serve them without rechecking Access.
   const headersFor = (version: string): Record<string, string> => ({
-    ...(source === "d1"
-      ? snapshotHeaders(version, source)
-      : { ...NO_STORE_HEADERS, ETag: `"${version}"`, "X-Content-Source": source }),
+    ...snapshotHeaders(version, source),
   });
-
-  const fallback = async (): Promise<Response> => {
-    try {
-      const webflow = await fallbackLoader(ctx.env, collectionName);
-      if (!webflow) return error(503, "snapshot_unavailable");
-      const records: PublishedRecord[] = webflow.map((item) => ({
-        id: item.id,
-        collection: collectionName,
-        payload: { slug: item.slug, name: item.name, published: item.published },
-      }));
-      const built = await buildSnapshot(collectionName, records);
-      return jsonResponse(JSON.parse(built.payloadJson), 200, {
-        ...headersFor(built.version),
-        "X-Content-Fallback": "webflow",
-      });
-    } catch (err) {
-      console.error("[snapshotGet] Webflow fallback failed", err);
-      return error(503, "snapshot_unavailable");
-    }
-  };
 
   try {
     const db = dbForContent(ctx.env);
@@ -120,41 +115,35 @@ export async function snapshotGet(
     if (!snapshot) {
       // An invalid pinned version keeps its 404: never silently substitute a
       // different version for an explicit pin. A missing *current* snapshot is
-      // an eligible fallback (e.g. d1 flag enabled before the first refresh).
       if (pinned) return error(404, "version_not_found");
-      return fallback();
+      return error(503, "snapshot_unavailable");
     }
     return jsonResponse(JSON.parse(snapshot.payloadJson), 200, {
       ...headersFor(snapshot.version),
       ...(pinned ? { "X-Snapshot-Pinned": "true" } : {}),
     });
   } catch (err) {
-    // Never break the guest flow on a snapshot read failure, but keep the
-    // underlying error visible for diagnosis.
-    console.error("[snapshotGet] D1 read failed, falling back to Webflow", err);
-    return fallback();
+    console.error("[snapshotGet] D1 read failed", err);
+    return error(503, "snapshot_unavailable");
   }
 }
 
 /** POST refresh: rebuild snapshots from current published D1 rows and repoint. */
 export async function snapshotsRefresh(ctx: ContentCtx): Promise<Response> {
-  const denied = await requireAdmin(ctx.request, ctx.env);
-  if (denied) return denied;
   const principal = await authorizePortfolioRequest(ctx.request, ctx.env, "admin");
   if (principal instanceof Response) return principal;
 
-  let requested: string | undefined;
-  try {
-    const body = await ctx.request.json() as { collection?: string };
-    requested = body.collection;
-  } catch { /* optional body */ }
+  const requested = await collectionFromBody(ctx.request);
+  if (requested instanceof Response) return requested;
   const collections = requested
     ? isContentCollection(requested) ? [requested] : []
     : CONTENT_COLLECTIONS;
   if (!collections.length) return error(400, "unknown_collection");
 
+  if (!ctx.env.DB) return error(503, "d1_not_configured");
+  try {
   const db = dbForContent(ctx.env);
-  const scope = scopeFor(ctx.request, ctx.env);
+  const scope = scopeFor(ctx.request, ctx.env, principal.tenantId);
   const amenityCollections = ["amenities", "roomAmenities"] as const;
   const hasAmenities = collections.some(collection => amenityCollections.some(name => name === collection));
   const refreshCollections = hasAmenities ? [...new Set([...collections, ...amenityCollections])] : collections;
@@ -184,37 +173,29 @@ export async function snapshotsRefresh(ctx: ContentCtx): Promise<Response> {
     }
     versions[collection] = built.version;
   }
-  if (contentSource(ctx.env) === "shadow") {
-    ctx.waitUntil(
-      (async () => {
-        for (const collection of refreshCollections) {
-          await shadowCompareCollection(db, ctx.env, scope, collection, records[collection]);
-        }
-      })(),
-    );
-  }
   return jsonResponse({ source: contentSource(ctx.env), versions }, 200, NO_STORE_HEADERS);
+  } catch (cause) {
+    console.error("[snapshotsRefresh] D1 operation failed", cause);
+    return error(503, "snapshot_refresh_failed");
+  }
 }
 
 /** POST rollback: repoint every requested collection to its previous version. */
 export async function snapshotsRollback(ctx: ContentCtx): Promise<Response> {
-  const denied = await requireAdmin(ctx.request, ctx.env);
-  if (denied) return denied;
   const principal = await authorizePortfolioRequest(ctx.request, ctx.env, "admin");
   if (principal instanceof Response) return principal;
 
-  let requested: string | undefined;
-  try {
-    const body = await ctx.request.json() as { collection?: string };
-    requested = body.collection;
-  } catch { /* optional body */ }
+  const requested = await collectionFromBody(ctx.request);
+  if (requested instanceof Response) return requested;
   const collections = requested
     ? isContentCollection(requested) ? [requested] : []
     : CONTENT_COLLECTIONS;
   if (!collections.length) return error(400, "unknown_collection");
 
+  if (!ctx.env.DB) return error(503, "d1_not_configured");
+  try {
   const db = dbForContent(ctx.env);
-  const scope = scopeFor(ctx.request, ctx.env);
+  const scope = scopeFor(ctx.request, ctx.env, principal.tenantId);
   const pointers: Record<string, string> = {};
   const skipped: string[] = [];
   for (const collection of collections) {
@@ -223,17 +204,21 @@ export async function snapshotsRollback(ctx: ContentCtx): Promise<Response> {
     else skipped.push(collection);
   }
   return jsonResponse({ pointers, skipped }, 200, NO_STORE_HEADERS);
+  } catch (cause) {
+    console.error("[snapshotsRollback] D1 operation failed", cause);
+    return error(503, "snapshot_rollback_failed");
+  }
 }
 
-/** GET shadow parity: Webflow ↔ D1 differences per collection (admin/no-store). */
+/** GET stored parity reports; no upstream provider is contacted. */
 export async function parityGet(ctx: ContentCtx): Promise<Response> {
-  const denied = await requireAdmin(ctx.request, ctx.env);
-  if (denied) return denied;
   const principal = await authorizePortfolioRequest(ctx.request, ctx.env, "admin");
   if (principal instanceof Response) return principal;
 
+  if (!ctx.env.DB) return error(503, "d1_not_configured");
+  try {
   const db = dbForContent(ctx.env);
-  const scope = scopeFor(ctx.request, ctx.env);
+  const scope = scopeFor(ctx.request, ctx.env, principal.tenantId);
   const requested = new URL(ctx.request.url).searchParams.get("collection");
   const collections: readonly ContentCollection[] = requested
     ? isContentCollection(requested) ? [requested] : []
@@ -241,17 +226,18 @@ export async function parityGet(ctx: ContentCtx): Promise<Response> {
   if (!collections.length) return error(400, "unknown_collection");
 
   const reports = [];
-  for (const collection of collections) {
-    const records = await loadPublishedCollection(db, scope, collection);
-    const summary = await shadowCompareCollection(db, ctx.env, scope, collection, records);
-    if (summary) reports.push(summary);
-  }
   const pointerStatus: Record<string, string | null> = {};
-  for (const report of reports) {
-    const pointer = await getSnapshotPointer(db, scope, report.collection as ContentCollection);
-    pointerStatus[report.collection] = pointer?.currentVersion ?? null;
+  for (const collection of collections) {
+    const report = await latestParityReport(db, scope, collection);
+    const pointer = await getSnapshotPointer(db, scope, collection);
+    if (report) reports.push(report.summary);
+    pointerStatus[collection] = pointer?.currentVersion ?? null;
   }
   return jsonResponse({ source: contentSource(ctx.env), reports, pointers: pointerStatus }, 200, NO_STORE_HEADERS);
+  } catch (cause) {
+    console.error("[parityGet] D1 operation failed", cause);
+    return error(503, "d1_read_failed");
+  }
 }
 
 /** Helper for pinning proof in tests and admin diagnostics. */

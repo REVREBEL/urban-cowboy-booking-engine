@@ -28,13 +28,10 @@ import { onRequestPost as track } from "./mews/track";
 import { onRequestGet as geo } from "./mews/geo";
 import { onRequestGet as productsDebug } from "./mews/products-debug";
 import { runScheduledCalendarRefresh } from "./mews/calendar-engine";
-import { onRequestGet as rateCards } from "./webflow/rate-cards";
 import { policyLanguageRead } from "./content-adapters.ts";
 import { guestAppCopy, listAppCopy, saveAppCopyOverride } from "./app-copy.ts";
 import { addOnsRead } from "./add-on-adapter.ts";
-import { onRequestGet as roomTypeReviews } from "./webflow/room-type-reviews";
-import { onRequestGet as locations, onRequestStudioConfig } from "./webflow/locations";
-import { onRequestGet as buildings } from "./webflow/buildings";
+import { buildingsRead, locationsRead, roomTypeReviewsRead, studioConfigRead } from "./guest-content.ts";
 import { onRequestGet as contentList } from "./d1-content";
 import {
   parityGet,
@@ -322,7 +319,7 @@ async function handleRequest(request: Request, env: Env, ctx: ExecutionContext):
     }
     if (url.pathname === "/api/studio/config") {
       if (request.method !== "GET") return json({ error: "not_found" }, 404);
-      return onRequestStudioConfig({ request, env });
+      return studioConfigRead({ request, env });
     }
     if (url.pathname.match(/^\/api\/content\/policy-language\/?$/)) {
       if (request.method !== "GET") return json({ error: "not_found" }, 404);
@@ -347,7 +344,7 @@ async function handleRequest(request: Request, env: Env, ctx: ExecutionContext):
     }
     if (url.pathname.match(/^\/api\/content\/rate-cards\/?$/)) {
       if (request.method !== "GET") return json({ error: "not_found" }, 404);
-      return resolveGuestRateCards(env);
+      return resolveGuestRateCards(env, request);
     }
     if (url.pathname.match(/^\/api\/content\/add-ons\/?$/)) {
       if (request.method !== "GET") return json({ error: "not_found" }, 404);
@@ -355,15 +352,15 @@ async function handleRequest(request: Request, env: Env, ctx: ExecutionContext):
     }
     if (url.pathname.match(/^\/api\/content\/room-type-reviews\/?$/)) {
       if (request.method !== "GET") return json({ error: "not_found" }, 404);
-      return roomTypeReviews({ env, waitUntil: (p) => ctx.waitUntil(p) });
+      return roomTypeReviewsRead({ request, env });
     }
     if (url.pathname.match(/^\/api\/content\/locations\/?$/)) {
       if (request.method !== "GET") return json({ error: "not_found" }, 404);
-      return locations({ env, waitUntil: (p) => ctx.waitUntil(p) });
+      return locationsRead({ request, env });
     }
     if (url.pathname.match(/^\/api\/content\/buildings\/?$/)) {
       if (request.method !== "GET") return json({ error: "not_found" }, 404);
-      return buildings({ env, waitUntil: (p) => ctx.waitUntil(p) });
+      return buildingsRead({ request, env });
     }
     if (url.pathname.match(/^\/api\/content\/site-settings\/?$/)) {
       if (request.method !== "GET") return json({ error: "not_found" }, 404);

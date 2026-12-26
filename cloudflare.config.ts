@@ -9,17 +9,6 @@ const keys = [
   "MEWS_CONFIG_ID",
   "MEWS_ADULT_AGE_CATEGORY_ID",
   "MEWS_CHILD_AGE_CATEGORY_ID",
-  "WEBFLOW_SITE_ID",
-  "WEBFLOW_RATE_CARD_COLLECTION_ID",
-  "WEBFLOW_CONTENT_SETTINGS_COLLECTION_ID",
-  "WEBFLOW_POLICY_LANGUAGE_ITEM_ID",
-  "WEBFLOW_ADD_ON_COLLECTION_ID",
-  "WEBFLOW_ROOM_TYPE_COLLECTION_ID",
-  "WEBFLOW_LOCATION_COLLECTION_ID",
-  "WEBFLOW_BUILDING_COLLECTION_ID",
-  "WEBFLOW_AMENITY_COLLECTION_ID",
-  "WEBFLOW_PHOTO_HOTSPOT_COLLECTION_ID",
-  "WEBFLOW_LOCATION_ITEM_ID",
   "WEBHOOK_EVENTS",
   "CF_ACCESS_TEAM_DOMAIN",
   "CF_ACCESS_AUD",
@@ -29,12 +18,6 @@ const keys = [
   "PORTFOLIO_ADMIN_GROUPS",
   "PROPERTY_GRANTS",
   "TENANT_ID",
-  "CONTENT_SOURCE",
-  "CONTENT_SOURCE_POLICY_LANGUAGE",
-  "CONTENT_SOURCE_SITE_SETTINGS",
-  "CONTENT_SOURCE_ADD_ONS",
-  "CONTENT_SOURCE_ROOM_GALLERIES",
-  "PHOTO_HOTSPOT_SOURCE"
 ] as const;
 
 export default defineConfig(({ mode }) => {
@@ -100,7 +83,6 @@ export default defineConfig(({ mode }) => {
         ...text,
         LOCAL_DEV_PREVIEW: bindings.text(local && process.env.UC_CF_LOCAL_DEV_PREVIEW === "1" ? "1" : "0"),
         ADMIN_TOKEN: bindings.secret(),
-        ...(process.env.UC_CF_HAS_WEBFLOW_SECRET === "1" ? { WEBFLOW_CMS_API_TOKEN: bindings.secret() } : {}),
         DB: bindings.d1({ name: target.dbName, id: target.databaseId }),
         ...(local ? { MEDIA_BUCKET: bindings.r2({ name: "urban-cowboy-media-local" }) } : {}),
         CALENDAR_CACHE: bindings.kv({ id: staging ? "c94ac8389aa84282991859c8935e0df8" : "3bfe21477c2640289fb9af878b965706" }),

@@ -1,16 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
-import { normalizeWebflowPolicyLanguage } from "../worker/webflow/policy-language.ts";
+import { normalizePolicyLanguage } from "../worker/policy-language.ts";
 import { DEFAULT_POLICY_LANGUAGE, resolvePolicyLanguage } from "../src/types/policy-language.ts";
 
 const source = (path: string) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 
-test("Webflow policy-language slugs map to all ten presentation fields", () => {
-  const language = normalizeWebflowPolicyLanguage({
-    id: "example",
-    isDraft: false,
-    fieldData: {
+test("imported policy-language fields map to all ten presentation fields", () => {
+  const language = normalizePolicyLanguage({
       "refundable-language": "Free Cancellation",
       "refundable-language-sub-title": "100% Refundable",
       "partially-refundable-language": "Partially Refundable",
@@ -21,7 +18,6 @@ test("Webflow policy-language slugs map to all ten presentation fields", () => {
       "at-time-of-booking-sub-title": "Amount Charged Once Confirmed",
       "next-due-date": "Final Payment",
       "next-due-date-sub-title": "Remaining Amount Due",
-    },
   });
   assert.deepEqual(language, {
     refundableLanguage: "Free Cancellation",
@@ -37,17 +33,14 @@ test("Webflow policy-language slugs map to all ten presentation fields", () => {
   });
 });
 
-test("blank labels fall back independently and draft settings are ignored", () => {
-  const labels = resolvePolicyLanguage(normalizeWebflowPolicyLanguage({
-    isDraft: false,
-    fieldData: {
+test("blank imported labels fall back independently and non-published source fields are ignored", () => {
+  const labels = resolvePolicyLanguage(normalizePolicyLanguage({
       "refundable-language": "  ",
       "next-due-date": "  Final payment  ",
-    },
   }));
   assert.equal(labels.refundableLanguage, DEFAULT_POLICY_LANGUAGE.refundableLanguage);
   assert.equal(labels.nextDueDate, "Final payment");
-  assert.deepEqual(normalizeWebflowPolicyLanguage({
+  assert.deepEqual(normalizePolicyLanguage({
     isDraft: true,
     fieldData: { "refundable-language": "Unpublished content" },
   }), {});

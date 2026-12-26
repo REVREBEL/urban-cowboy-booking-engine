@@ -7,7 +7,7 @@ import { applyPublishedGalleries, loadPublishedGalleries } from "../worker/publi
 import { loadPublishedHotspots } from "../worker/published-hotspots.ts";
 import { buildSnapshot } from "../worker/content-provider.ts";
 import { saveSnapshot } from "../worker/published-snapshots.ts";
-import { onRequestGet as roomTypeReviewsGet, type CachedReviewPayload } from "../worker/webflow/room-type-reviews.ts";
+import type { GuestRoomContent } from "../src/types/room-type-cms.ts";
 import type { Env } from "../worker/mews/_lib.ts";
 
 const root = new URL("../", import.meta.url);
@@ -71,28 +71,6 @@ function d1(db: DatabaseSync): any {
   };
 }
 
-function d1Failing(
-  db: DatabaseSync,
-  shouldFail: (sql: string, values: unknown[]) => boolean,
-): D1Database {
-  const base = d1(db);
-  return {
-    prepare(sql: string) {
-      if (shouldFail(sql, [])) throw new Error("selective D1 failure");
-      const statement = base.prepare(sql);
-      return {
-        bind(...values: unknown[]) {
-          if (shouldFail(sql, values)) throw new Error("selective D1 failure");
-          return statement.bind(...values);
-        },
-        all: () => statement.all(),
-        first: () => statement.first(),
-        run: () => statement.run(),
-      };
-    },
-  } as unknown as D1Database;
-}
-
 function publishRoomGallery(
   db: DatabaseSync,
   rooms: Array<{ id: string; mewsId: string; images: Array<{ mediaAssetId: string; sourceUrl: string }> }>,
@@ -120,17 +98,17 @@ function publishRoomDocument(db: DatabaseSync, roomId: string, status: "publishe
   ).run(`gallery-${roomId}-r1`, `gallery-${roomId}`);
 }
 
-const payload = (): CachedReviewPayload => ({
+const payload = (): GuestRoomContent => ({
   fetchedAt: Date.now(),
   reviews: {}, descriptions: {}, amenities: {}, hotspots: {},
   galleries: {
-    "mews-a": { roomTypeId: "mews-a", images: ["https://webflow/a.jpg"] },
-    "mews-b": { roomTypeId: "mews-b", images: ["https://webflow/b.jpg"] },
+    "mews-a": { roomTypeId: "mews-a", images: ["https://legacy-cdn/a.jpg"] },
+    "mews-b": { roomTypeId: "mews-b", images: ["https://legacy-cdn/b.jpg"] },
   },
 });
 
-function envFor(db?: D1Database, flag?: string): Env {
-  return { DB: db, TENANT_ID: TENANT, CONTENT_SOURCE_ROOM_GALLERIES: flag } as Env;
+function envFor(db?: D1Database): Env {
+  return { DB: db, TENANT_ID: TENANT } as Env;
 }
 
 test("published galleries resolve only for rooms with a published gallery document", async () => {
@@ -197,7 +175,7 @@ test("unpublished edits stay invisible; a URL-only publish preserves identity an
   }
 });
 
-test("per-room merge keeps Webflow galleries for unmigrated rooms", async () => {
+test("published D1 galleries replace the legacy map without retaining unpublished rooms", async () => {
   const db = makeDb();
   try {
     const connection = d1(db) as D1Database;
@@ -206,198 +184,45 @@ test("per-room merge keeps Webflow galleries for unmigrated rooms", async () => 
     ]);
     publishRoomDocument(db, "room-a");
 
-    const result = await applyPublishedGalleries(envFor(connection, "d1"), TENANT, payload());
-    assert.equal(result.galleries["mews-a"].images[0], OLD_URL);
-    assert.equal(result.galleries["mews-b"].images[0], "https://webflow/b.jpg");
+    const result = await applyPublishedGalleries(envFor(connection), TENANT, payload());
+    assert.deepEqual(result.galleries, {
+      "mews-a": { roomTypeId: "mews-a", images: [OLD_URL] },
+    });
   } finally {
     db.close();
   }
 });
 
-test("draft documents, missing snapshots and disabled flags keep Webflow galleries", async () => {
+test("draft gallery documents never restore legacy gallery data", async () => {
   const db = makeDb();
   try {
     const connection = d1(db) as D1Database;
     const original = payload();
 
-    assert.equal(await applyPublishedGalleries(envFor(connection), TENANT, original), original);
-    assert.equal(await applyPublishedGalleries(envFor(undefined, "d1"), TENANT, original), original);
-
     publishRoomDocument(db, "room-a", "draft");
     await publishRoomGallery(db, [
       { id: "room-a", mewsId: "mews-a", images: [{ mediaAssetId: "media-1", sourceUrl: OLD_URL }] },
     ]);
-    const draftOnly = await applyPublishedGalleries(envFor(connection, "d1"), TENANT, original);
-    assert.equal(draftOnly.galleries["mews-a"].images[0], "https://webflow/a.jpg");
+    const draftOnly = await applyPublishedGalleries(envFor(connection), TENANT, original);
+    assert.deepEqual(draftOnly.galleries, {});
   } finally {
     db.close();
   }
 });
 
-test("no Webflow source: empty or unusable amenities snapshots stay no-store until a gallery publishes", async () => {
-  const db = makeDb();
-  try {
-    const connection = d1(db) as D1Database;
-    const request = () => roomTypeReviewsGet({
-      env: envFor(connection, "d1"),
-      waitUntil: () => undefined,
-    });
-    const saveAmenities = (records: Array<{ id: string; payload: Record<string, unknown> }>) =>
-      buildSnapshot("roomAmenities", records.map((record) => ({
-        ...record,
-        collection: "roomAmenities" as const,
-      }))).then((built) => saveSnapshot(connection, { tenantId: TENANT }, "roomAmenities", built));
-
-    await saveAmenities([]);
-    const emptySnapshot = await request();
-    assert.equal(emptySnapshot.headers.get("cache-control"), "no-store");
-    assert.equal((await emptySnapshot.json() as { generatedAt: string | null }).generatedAt, null);
-
-    await saveAmenities([{
-      id: "room-a",
-      payload: { mewsRoomCategoryId: "mews-a", migrated: false, amenities: [] },
-    }]);
-    const unusableSnapshot = await request();
-    assert.equal(unusableSnapshot.headers.get("cache-control"), "no-store");
-    assert.equal((await unusableSnapshot.json() as { generatedAt: string | null }).generatedAt, null);
-
-    await saveAmenities([{
-      id: "room-a",
-      payload: { mewsRoomCategoryId: "mews-a", migrated: true, amenities: [{
-        amenityId: "", name: "", shortName: null, shortDescription: null,
-        longDescription: null, imagePath: null, imageName: null,
-        displayOrder: 1, excluded: false,
-      }] },
-    }]);
-    const malformedSnapshot = await request();
-    assert.equal(malformedSnapshot.headers.get("cache-control"), "no-store");
-    assert.equal((await malformedSnapshot.json() as { generatedAt: string | null }).generatedAt, null);
-
-    await saveAmenities([{
-      id: "room-a",
-      payload: { mewsRoomCategoryId: "mews-a", migrated: true, amenities: [{
-        amenityId: "tub", name: "Soaking tub", shortName: "Tub", shortDescription: null,
-        longDescription: null, imagePath: null, imageName: null,
-        displayOrder: 1, excluded: false,
-      }] },
-    }]);
-    const amenitiesOnly = await request();
-    assert.equal(amenitiesOnly.headers.get("cache-control"), "no-store");
-    assert.equal((await amenitiesOnly.json() as { generatedAt: string | null }).generatedAt, null);
-
-    // Publishing the snapshot and room document makes the response cacheable.
-    await publishRoomGallery(db, [
-      { id: "room-a", mewsId: "mews-a", images: [{ mediaAssetId: "media-1", sourceUrl: OLD_URL }] },
-    ]);
-    publishRoomDocument(db, "room-a");
-    const published = await request();
-    assert.match(published.headers.get("cache-control") ?? "", /max-age=60/);
-    const body = await published.json() as { galleries: Record<string, { images: string[] }>; generatedAt: string };
-    assert.deepEqual(body.galleries["mews-a"].images, [OLD_URL]);
-    assert.equal(typeof body.generatedAt, "string");
-  } finally {
-    db.close();
-  }
-});
-
-test("no Webflow source: a failed amenities overlay keeps a successful gallery response uncached", async () => {
-  const db = makeDb();
-  try {
-    const connection = d1(db) as D1Database;
-    await publishRoomGallery(db, [
-      { id: "room-a", mewsId: "mews-a", images: [{ mediaAssetId: "media-1", sourceUrl: OLD_URL }] },
-    ]);
-    publishRoomDocument(db, "room-a");
-    const partial = d1Failing(db, (sql, values) =>
-      sql.includes("snapshot_pointers") && values.includes("roomAmenities"),
-    );
-    const failed = await roomTypeReviewsGet({
-      env: envFor(partial, "d1"),
-      waitUntil: () => undefined,
-    });
-    assert.equal(failed.headers.get("cache-control"), "no-store");
-    const failedBody = await failed.json() as {
-      galleries: Record<string, { images: string[] }>;
-      amenities: Record<string, unknown>;
-      generatedAt: string | null;
-    };
-    assert.deepEqual(failedBody.galleries["mews-a"].images, [OLD_URL]);
-    assert.deepEqual(failedBody.amenities, {});
-    assert.equal(failedBody.generatedAt, null);
-
-    const recovered = await roomTypeReviewsGet({
-      env: envFor(connection, "d1"),
-      waitUntil: () => undefined,
-    });
-    assert.match(recovered.headers.get("cache-control") ?? "", /max-age=60/);
-  } finally {
-    db.close();
-  }
-});
-
-test("no Webflow source: a failed hotspots overlay keeps a successful gallery response uncached", async () => {
-  const db = makeDb();
-  try {
-    const connection = d1(db) as D1Database;
-    await publishRoomGallery(db, [
-      { id: "room-a", mewsId: "mews-a", images: [{ mediaAssetId: "media-1", sourceUrl: OLD_URL }] },
-    ]);
-    publishRoomDocument(db, "room-a");
-    const partial = d1Failing(db, (sql) => sql.includes("photo_hotspot_mappings"));
-    const env = {
-      ...envFor(partial, "d1"),
-      PHOTO_HOTSPOT_SOURCE: "d1",
-    } as Env;
-    const failed = await roomTypeReviewsGet({ env, waitUntil: () => undefined });
-    assert.equal(failed.headers.get("cache-control"), "no-store");
-    const failedBody = await failed.json() as {
-      galleries: Record<string, { images: string[] }>;
-      generatedAt: string | null;
-    };
-    assert.deepEqual(failedBody.galleries["mews-a"].images, [OLD_URL]);
-    assert.equal(failedBody.generatedAt, null);
-
-    const recovered = await roomTypeReviewsGet({
-      env: { ...envFor(connection, "d1"), PHOTO_HOTSPOT_SOURCE: "d1" } as Env,
-      waitUntil: () => undefined,
-    });
-    assert.match(recovered.headers.get("cache-control") ?? "", /max-age=60/);
-  } finally {
-    db.close();
-  }
-});
-
-test("no Webflow source: unavailable D1 stays no-store and recovers after publication", async () => {
-  const db = makeDb();
-  try {
-    const connection = d1(db) as D1Database;
-    const unavailable = {
-      prepare() {
-        throw new Error("D1 unavailable");
-      },
-    } as unknown as D1Database;
-    const failed = await roomTypeReviewsGet({
-      env: envFor(unavailable, "d1"),
-      waitUntil: () => undefined,
-    });
-    assert.equal(failed.status, 200);
-    assert.equal(failed.headers.get("cache-control"), "no-store");
-    const failedBody = await failed.json() as { galleries: Record<string, unknown>; generatedAt: string | null };
-    assert.deepEqual(failedBody.galleries, {});
-    assert.equal(failedBody.generatedAt, null);
-
-    await publishRoomGallery(db, [
-      { id: "room-a", mewsId: "mews-a", images: [{ mediaAssetId: "media-1", sourceUrl: OLD_URL }] },
-    ]);
-    publishRoomDocument(db, "room-a");
-    const recovered = await roomTypeReviewsGet({
-      env: envFor(connection, "d1"),
-      waitUntil: () => undefined,
-    });
-    assert.match(recovered.headers.get("cache-control") ?? "", /max-age=60/);
-    const body = await recovered.json() as { galleries: Record<string, { images: string[] }> };
-    assert.deepEqual(body.galleries["mews-a"].images, [OLD_URL]);
-  } finally {
-    db.close();
-  }
+test("failed published-gallery reads signal an explicit route error instead of preserving stale content", async () => {
+  const unavailable = {
+    prepare() { throw new Error("D1 unavailable"); },
+  } as unknown as D1Database;
+  let observed = false;
+  const original = payload();
+  const result = await applyPublishedGalleries(
+    envFor(unavailable),
+    TENANT,
+    original,
+    () => { observed = true; },
+  );
+  assert.equal(observed, true);
+  assert.notEqual(result, original);
+  assert.deepEqual(result.galleries, {});
 });

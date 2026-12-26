@@ -216,6 +216,8 @@ export const READ_EXPECTATIONS = {
   "GET /api/content/events": ["event-1"],
   "GET /api/content/events/occurrences": ["event-1"],
   "GET /api/content/events/venues": ["building-main", "outlet-1"],
+  "GET /api/content/locations": ["Urban Cowboy Catskills"],
+  "GET /api/content/policy-language": ["Refundable"],
   "GET /api/content/instagram-posts": ["post-1"],
   "GET /api/content/items": ["content-site-settings"],
   "GET /api/content/offers": ["rate-flex"],
@@ -225,6 +227,7 @@ export const READ_EXPECTATIONS = {
   "GET /api/content/upgrades": ["upgrade-1"],
   "GET /api/d1/add-ons": ["extra-1"],
   "GET /api/engine-options/flags": ["rateCardsEnabled"],
+  "GET /api/studio/config": ["enabled", "demoLayout"],
   "GET /api/themes": ["theme_default"],
   "GET /api/themes/{id}": ["theme_default", "Standard Theme"],
   "GET /api/themes/{id}/revisions": ["Audit draft", "admin@example.com", "Initial standard theme"],
@@ -240,9 +243,9 @@ export const BINARY_READS = new Set([
 ]);
 
 /**
- * Reads whose canonical fixture intentionally has no matching rows. They must
- * still return their documented envelope with the named collections empty —
- * absence is asserted, not treated as "data surfaced".
+ * Reads whose canonical fixture intentionally has no matching rows. Each
+ * declaration either verifies a valid canonical empty state or an explicit
+ * fail-closed response for incomplete D1.
  */
 export const EMPTY_FIXTURE_READS = {
   "GET /api/admin/audit-logs": {
@@ -259,21 +262,13 @@ export const EMPTY_FIXTURE_READS = {
     emptyArrays: ["items"],
   },
   "GET /api/content/add-ons": {
-    reason: "no published add_on content item / add_on_sync marker is seeded (Webflow fallback)",
+    reason: "the published add_on_sync/complete revision declares expectedCount=0 for this property",
     emptyArrays: ["addOns"],
-  },
-  "GET /api/content/locations": {
-    reason: "no published locations snapshot is seeded (Webflow fallback)",
-    emptyObjects: ["locations"],
   },
   "GET /api/content/parity": {
     reason: "no parity reports are recorded by this fixture",
     shapeKeys: ["source", "reports", "pointers"],
     emptyArrays: ["reports"],
-  },
-  "GET /api/content/policy-language": {
-    reason: "no policy_language content items are seeded",
-    emptyObjects: ["language"],
   },
   "GET /api/content/snapshots/{collection}": {
     reason: "the seeded locations snapshot carries zero records",

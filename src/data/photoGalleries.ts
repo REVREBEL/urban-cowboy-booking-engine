@@ -2,7 +2,7 @@ import type { RoomTypeCmsGallery, RoomTypeCmsGalleryMap } from "../types/room-ty
 import { isStudioRoute } from "../studio/runtime.ts";
 
 /** Studio uses simulated Mews IDs. Match its three demo categories to real
- * published Webflow Room Types for photography testing only. This never
+ * published D1 room content for photography testing only. This never
  * changes room eligibility, prices, availability or booking identifiers.
  */
 const STUDIO_GALLERY_IDS: Record<string, string> = {
@@ -12,16 +12,16 @@ const STUDIO_GALLERY_IDS: Record<string, string> = {
   "demo-cabin": "e90c2a72-1cf8-4246-84d7-b10600706caf", // The Cabin
 };
 
-/** Look up editorial Webflow content for Studio fixture IDs without changing their booking IDs. */
+/** Look up editorial room content for Studio fixture IDs without changing their booking IDs. */
 export function studioEditorialRoomTypeId(roomTypeId: string): string {
   return isStudioRoute() ? (STUDIO_GALLERY_IDS[roomTypeId] ?? roomTypeId) : roomTypeId;
 }
 
-export type PhotoSource = "webflow" | "mews";
+export type PhotoSource = "editorial" | "mews";
 
 export function photoSourceFromUrl(): PhotoSource {
-  if (typeof window === "undefined") return "webflow";
-  return new URLSearchParams(window.location.search).get("photoSource") === "mews" ? "mews" : "webflow";
+  if (typeof window === "undefined") return "editorial";
+  return new URLSearchParams(window.location.search).get("photoSource") === "mews" ? "mews" : "editorial";
 }
 
 let galleries: RoomTypeCmsGalleryMap = {};
@@ -44,9 +44,9 @@ export function selectPhotoImages(
   mewsImages: readonly string[],
   gallery: RoomTypeCmsGallery | undefined,
   source: PhotoSource,
-): { images: string[]; photoSource: "webflow" | "mews" | "fallback" } {
-  if (source === "webflow" && gallery?.images.length) {
-    return { images: gallery.images, photoSource: "webflow" };
+): { images: string[]; photoSource: "editorial" | "mews" | "fallback" } {
+  if (source === "editorial" && gallery?.images.length) {
+    return { images: gallery.images, photoSource: "editorial" };
   }
   if (mewsImages.length) {
     return { images: [...mewsImages], photoSource: "mews" };

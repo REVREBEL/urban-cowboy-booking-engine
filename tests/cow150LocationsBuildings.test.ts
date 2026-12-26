@@ -16,8 +16,7 @@ import {
   type EditorCtx,
 } from "../worker/content-editor.ts";
 import { buildingWriteThrough } from "../worker/building-publication.ts";
-import { onRequestGet as locationsOnRequestGet } from "../worker/webflow/locations.ts";
-import { normalizeBuildingsWithGroups, onRequestGet as buildingsOnRequestGet } from "../worker/webflow/buildings.ts";
+import { buildingsRead, locationsRead } from "../worker/guest-content.ts";
 import {
   locationProfilePayloadSchema,
   buildingContentPayloadSchema,
@@ -57,9 +56,17 @@ function makeDb() {
     db.exec(read(`migrations/${file}`));
   }
   db.exec("INSERT OR IGNORE INTO tenants (id, slug, name) VALUES ('urban-cowboy','urban-cowboy','Urban Cowboy')");
-  db.exec("INSERT OR IGNORE INTO locations (id, tenant_id, slug, name, full_name) VALUES ('catskills','urban-cowboy','catskills','Catskills','Catskills')");
+  db.exec("INSERT OR IGNORE INTO locations (id, tenant_id, slug, name, full_name, mews_hotel_id) VALUES ('catskills','urban-cowboy','catskills','Catskills','Catskills','catskills')");
+  db.exec("UPDATE locations SET mews_hotel_id='catskills' WHERE id='catskills' AND tenant_id='urban-cowboy'");
   db.exec("INSERT OR IGNORE INTO buildings (id, tenant_id, name, slug, location_id, status) VALUES ('building-a','urban-cowboy','Building A','building-a','catskills','draft')");
   db.exec("INSERT OR IGNORE INTO room_types (id, tenant_id, location_id, mews_room_category_id, name) VALUES ('room-a','urban-cowboy','catskills','mews-room-a','Room A')");
+  db.exec(`
+    INSERT INTO content_items (id, tenant_id, location_id, kind, slug, status, current_revision_id)
+    VALUES ('site-settings-catskills','urban-cowboy','catskills','site_settings','site-settings','published','site-settings-catskills-r1');
+    INSERT INTO content_revisions (id, content_item_id, revision, payload_json, created_by)
+    VALUES ('site-settings-catskills-r1','site-settings-catskills',1,
+      '{"productionLayout":"card","demoLayout":"card","enableDemoEngine":false,"enableEventDatesQuickSelection":false,"enableFeatureSection":false,"multiRoomLayout":"list"}','test');
+  `);
   return db;
 }
 
@@ -103,6 +110,17 @@ function d1(db: DatabaseSync): any {
     },
   };
 }
+
+const locationsOnRequestGet = ({ env, request }: { env: any; request?: Request }) =>
+  locationsRead({
+    request: request ?? new Request("https://example.test/api/content/locations"),
+    env: { MEWS_HOTEL_ID: "catskills", MEWS_CONFIG_ID: "test-config", ...env },
+  });
+const buildingsOnRequestGet = ({ env, request }: { env: any; request?: Request }) =>
+  buildingsRead({
+    request: request ?? new Request("https://example.test/api/content/buildings"),
+    env,
+  });
 
 const principal = {
   sub: "editor-1", email: "editor@example.test", groups: [], roles: ["viewer", "admin"] as ("viewer" | "admin")[],
@@ -585,15 +603,13 @@ test("room_type_group_buildings FK with mismatched location fails (0007)", () =>
 // 6. Guest adapter published-only
 // =====================
 
-test("location_publications: only published locations are guest-visible (via the D1 guest adapter)", async () => {
+test("location_publications: published locations are visible and draft/archived states fail closed", async () => {
   const db = makeDb();
   // Bind the catskills fixture to the single guest property key ("hotel") so
   // published-only filtering — not the unbound-skip — decides visibility.
   const env = {
     DB: d1(db),
     TENANT_ID: TENANT,
-    CONTENT_SOURCE_LOCATIONS: "d1",
-    WEBFLOW_LOCATION_ITEM_ID: "catskills",
   } as any;
 
   // Published: served by locationsD1Handler under the binding key.
@@ -603,15 +619,17 @@ test("location_publications: only published locations are guest-visible (via the
   const publishedBody = await publishedResponse.json() as any;
   assert.equal(publishedBody.locations.hotel?.fullLocationName, "Catskills", "published location should be guest-visible");
 
-  // Draft: the adapter must not serve it (falls back to empty Webflow guard).
+  // An explicitly incomplete publication state must not become an empty success.
   db.exec("UPDATE location_publications SET status='draft' WHERE location_id='catskills'");
-  const draftBody = await (await locationsOnRequestGet({ env })).json() as any;
-  assert.equal(draftBody.locations.hotel, undefined, "draft location must not be guest-visible");
+  const draftResponse = await locationsOnRequestGet({ env });
+  assert.equal(draftResponse.status, 503);
+  assert.deepEqual(await draftResponse.json(), { error: "d1_content_incomplete" });
 
-  // Archived: likewise excluded.
+  // Archived is likewise excluded and is not reported as a successful empty payload.
   db.exec("UPDATE location_publications SET status='archived' WHERE location_id='catskills'");
-  const archivedBody = await (await locationsOnRequestGet({ env })).json() as any;
-  assert.equal(archivedBody.locations.hotel, undefined, "archived location must not be guest-visible");
+  const archivedResponse = await locationsOnRequestGet({ env });
+  assert.equal(archivedResponse.status, 503);
+  assert.deepEqual(await archivedResponse.json(), { error: "d1_content_incomplete" });
 
   db.close();
 });
@@ -631,7 +649,7 @@ test("buildings with status='published' are visible, draft/archived are not (via
   db.exec("INSERT INTO room_type_group_buildings (tenant_id, location_id, group_id, building_id) VALUES ('urban-cowboy','catskills','alpine','building-c')");
 
   const response = await buildingsOnRequestGet({
-    env: { DB: d1(db), TENANT_ID: TENANT, CONTENT_SOURCE_BUILDINGS: "d1" } as any,
+    env: { DB: d1(db), TENANT_ID: TENANT } as any,
   });
   assert.equal(response.status, 200);
   const body = await response.json() as any;
@@ -763,10 +781,6 @@ test("locations D1 mode serves published D1 locations without Webflow credential
     env: {
       DB: d1(db),
       TENANT_ID: TENANT,
-      CONTENT_SOURCE_LOCATIONS: "d1",
-      // Bind the fixture to the guest property key ("hotel"); unbound
-      // published locations are skipped for Webflow parity.
-      WEBFLOW_LOCATION_ITEM_ID: "catskills",
     } as any,
   });
   assert.equal(response.status, 200);
@@ -783,7 +797,7 @@ test("buildings D1 mode serves published D1 buildings without Webflow credential
   db.exec("INSERT INTO room_type_group_buildings (tenant_id, location_id, group_id, building_id) VALUES ('urban-cowboy','catskills','alpine','building-a')");
 
   const response = await buildingsOnRequestGet({
-    env: { DB: d1(db), TENANT_ID: TENANT, CONTENT_SOURCE_BUILDINGS: "d1" } as any,
+    env: { DB: d1(db), TENANT_ID: TENANT } as any,
   });
   assert.equal(response.status, 200);
   const body = await response.json() as any;
@@ -793,88 +807,35 @@ test("buildings D1 mode serves published D1 buildings without Webflow credential
   db.close();
 });
 
-test("locations Webflow mode survives failing KV read/write and serves the second request from memory", async () => {
+test("locations fail explicitly without D1 and make no provider request", async () => {
   const originalFetch = globalThis.fetch;
-  let fetchCalls = 0;
+  let webflowAttempts = 0;
   globalThis.fetch = (async () => {
-    fetchCalls += 1;
-    return new Response(JSON.stringify({
-      items: [{
-        id: "loc-item-1",
-        isArchived: false,
-        isDraft: false,
-        fieldData: {
-          "full-location-name": "KV Lodge",
-          "enable-demo-engine": false,
-          "enable-event-dates-quick-selection": false,
-          "production-layout": "card",
-          "demo-layout": "card",
-          "enable-feature-section": true,
-          "feature-icon-1": { url: "https://cdn.example.com/icon.svg" },
-          "feature-headline-1": "H1",
-          "feature-paragraph-1": "P1",
-          "feature-icon-2": null,
-          "feature-headline-2": "",
-          "feature-paragraph-2": "",
-          "feature-icon-3": null,
-          "feature-headline-3": "",
-          "feature-paragraph-3": "",
-        },
-      }],
-    }), { status: 200, headers: { "Content-Type": "application/json" } });
+    webflowAttempts += 1;
+    throw new Error("unexpected external request");
   }) as any;
   try {
-    const env = {
-      WEBFLOW_CMS_API_TOKEN: "test-token",
-      WEBFLOW_LOCATION_COLLECTION_ID: "kv-loc-test-coll",
-      WEBFLOW_LOCATION_ITEM_ID: "loc-item-1",
-      WEBFLOW_CONTENT_CACHE: {
-        get: async () => { throw new Error("kv read down"); },
-        put: async () => { throw new Error("kv write down"); },
-      },
-    } as any;
-    const first = await locationsOnRequestGet({ env });
-    assert.equal(first.status, 200);
-    const firstBody = await first.json() as any;
-    assert.equal(firstBody.locations.hotel?.fullLocationName, "KV Lodge");
-
-    const second = await locationsOnRequestGet({ env });
-    assert.equal(second.status, 200);
-    const secondBody = await second.json() as any;
-    assert.equal(secondBody.locations.hotel?.fullLocationName, "KV Lodge");
-    assert.equal(fetchCalls, 1, "second request must come from the in-memory cache, not a refetch");
+    const response = await locationsOnRequestGet({ env: { TENANT_ID: TENANT } as any });
+    assert.equal(response.status, 503);
+    assert.deepEqual(await response.json(), { error: "d1_not_configured" });
+    assert.equal(webflowAttempts, 0);
   } finally {
     globalThis.fetch = originalFetch;
   }
 });
 
-test("buildings Webflow mode works with absent KV and serves the second request from memory", async () => {
+test("buildings fail explicitly without D1 and make no provider request", async () => {
   const originalFetch = globalThis.fetch;
-  let fetchCalls = 0;
-  globalThis.fetch = (async (input: any) => {
-    fetchCalls += 1;
-    const url = String(input);
-    const items = url.includes("kv-bld-test-coll")
-      ? [{ id: "b1", isArchived: false, isDraft: false, fieldData: { slug: "alpine-haus", name: "Alpine Haus", subheadline: "Sub" } }]
-      : [];
-    return new Response(JSON.stringify({ items }), { status: 200, headers: { "Content-Type": "application/json" } });
+  let webflowAttempts = 0;
+  globalThis.fetch = (async () => {
+    webflowAttempts += 1;
+    throw new Error("unexpected external request");
   }) as any;
   try {
-    const env = {
-      WEBFLOW_CMS_API_TOKEN: "test-token",
-      WEBFLOW_BUILDING_COLLECTION_ID: "kv-bld-test-coll",
-      WEBFLOW_AMENITY_COLLECTION_ID: "kv-pol-test-coll",
-    } as any;
-    const first = await buildingsOnRequestGet({ env });
-    assert.equal(first.status, 200);
-    const firstBody = await first.json() as any;
-    assert.equal(firstBody.buildings.alpine?.name, "Alpine Haus");
-
-    const second = await buildingsOnRequestGet({ env });
-    assert.equal(second.status, 200);
-    const secondBody = await second.json() as any;
-    assert.equal(secondBody.buildings.alpine?.name, "Alpine Haus");
-    assert.equal(fetchCalls, 2, "second request must come from the in-memory cache (one refresh = two collection fetches)");
+    const response = await buildingsOnRequestGet({ env: { TENANT_ID: TENANT } as any });
+    assert.equal(response.status, 503);
+    assert.deepEqual(await response.json(), { error: "d1_not_configured" });
+    assert.equal(webflowAttempts, 0);
   } finally {
     globalThis.fetch = originalFetch;
   }
@@ -941,7 +902,7 @@ test("building policy[] excludes policies from unpublished room types (via the D
   db.exec("INSERT INTO policy_assignments (id, tenant_id, room_type_id, policy_id, policy_type_id, display_order) VALUES ('assign-1','urban-cowboy','room-a','policy-1','room_type',0)");
   db.exec("INSERT INTO room_type_publications (tenant_id, room_type_id, status) VALUES ('urban-cowboy','room-a','draft')");
 
-  const env = { DB: d1(db), TENANT_ID: TENANT, CONTENT_SOURCE_BUILDINGS: "d1" } as any;
+  const env = { DB: d1(db), TENANT_ID: TENANT } as any;
 
   // Draft room type: its policies must not leak into the published building.
   const draftBody = await (await buildingsOnRequestGet({ env })).json() as any;
@@ -993,7 +954,7 @@ test("building policy[] applies guest-safe assignment rules (enabled, member-onl
     ).run(id, index, index + 1, ...columns.map((column) => fields[column]));
   });
 
-  const env = { DB: d1(db), TENANT_ID: TENANT, CONTENT_SOURCE_BUILDINGS: "d1" } as any;
+  const env = { DB: d1(db), TENANT_ID: TENANT } as any;
   const body = await (await buildingsOnRequestGet({ env })).json() as any;
   const names = (body.buildings.alpine?.policy ?? []).map((policy: any) => policy.name);
   assert.deepEqual(names, [
@@ -1179,7 +1140,7 @@ test("a building linked to multiple groups is emitted under each group key", asy
   db.exec("INSERT INTO room_type_group_buildings (tenant_id, location_id, group_id, building_id) VALUES ('urban-cowboy','catskills','walden','building-a')");
 
   const body = await (await buildingsOnRequestGet({
-    env: { DB: d1(db), TENANT_ID: TENANT, CONTENT_SOURCE_BUILDINGS: "d1" } as any,
+    env: { DB: d1(db), TENANT_ID: TENANT } as any,
   })).json() as any;
   assert.equal(body.buildings.alpine?.id, "building-a");
   assert.equal(body.buildings.walden?.id, "building-a");
@@ -1221,9 +1182,8 @@ function ctxWithDb(db: any, body?: unknown): EditorCtx {
 
 test("restricted principal listing sees only permitted kinds", async () => {
   const db = makeDb();
-  // A portfolio-only kind at the same property, created outside the restricted
-  // principal's reach.
-  db.prepare(`INSERT INTO content_items (id,tenant_id,location_id,kind,slug,status) VALUES ('site-item','urban-cowboy','catskills','site_settings','site-settings','draft')`).run();
+  // The baseline has a portfolio-only site_settings item at this property;
+  // it is outside the restricted principal's reach.
   // A permitted COW-150 item at the same property.
   await createdId(await createEditorDraft(ctx(db, {
     kind: "location_profile", slug: "restricted-list-profile",
@@ -1248,13 +1208,19 @@ test("COPY-03: only features linked through the property's settings section are 
   const scope = "'urban-cowboy','catskills'";
   db.exec("INSERT INTO location_publications (tenant_id, location_id, status, state_source) VALUES ('urban-cowboy','catskills','published','editor')");
 
-  // A published site_settings item and a revision with feature section enabled.
-  db.exec(`INSERT INTO content_items (id,tenant_id,location_id,kind,slug,status,current_revision_id) VALUES ('settings-1',${scope},'site_settings','site-settings','published','settings-1-r1')`);
-  db.prepare("INSERT INTO content_revisions (id,content_item_id,revision,payload_json,created_by) VALUES (?,?,1,?,'test')")
-    .run("settings-1-r1", "settings-1", JSON.stringify({ enableFeatureSection: true, productionLayout: "card", demoLayout: "card" }));
+  // Update the fixture's published canonical site_settings revision.
+  db.prepare("UPDATE content_revisions SET payload_json=? WHERE id='site-settings-catskills-r1'")
+    .run(JSON.stringify({
+      enableFeatureSection: true,
+      productionLayout: "card",
+      demoLayout: "card",
+      enableDemoEngine: false,
+      enableEventDatesQuickSelection: false,
+      multiRoomLayout: "list",
+    }));
 
   // A section explicitly linked to the settings item.
-  db.exec(`INSERT INTO content_sections (tenant_id,location_id,id,slug,name,settings_content_id,setting_key) VALUES ('urban-cowboy','catskills','feature-section:catskills','feature-section','Feature Section','settings-1','enableFeatureSection')`);
+  db.exec(`INSERT INTO content_sections (tenant_id,location_id,id,slug,name,settings_content_id,setting_key) VALUES ('urban-cowboy','catskills','feature-section:catskills','feature-section','Feature Section','site-settings-catskills','enableFeatureSection')`);
 
   // Two published location_feature items: one linked, one not.
   for (const slug of ["feature-1", "feature-2"]) {
@@ -1266,8 +1232,7 @@ test("COPY-03: only features linked through the property's settings section are 
 
   const body = await (await locationsOnRequestGet({
     env: {
-      DB: d1(db), TENANT_ID: TENANT, CONTENT_SOURCE_LOCATIONS: "d1",
-      WEBFLOW_LOCATION_ITEM_ID: "catskills",
+      DB: d1(db), TENANT_ID: TENANT,
     } as any,
   })).json() as any;
 
@@ -1400,14 +1365,23 @@ test("one editor item per owner: a second profile/building editor is rejected", 
   db.close();
 });
 
-test("Webflow adapter also preserves every building association for a group", () => {
-  const items = [
-    { id: "b1", fieldData: { slug: "alpine-haus", name: "Alpine One" } },
-    { id: "b2", fieldData: { slug: "alpine-haus", name: "Alpine Two" } },
-  ];
-  const grouped = normalizeBuildingsWithGroups(items, []);
-  assert.equal(grouped.buildings.alpine?.name, "Alpine One");
-  assert.deepEqual((grouped.buildingGroups.alpine ?? []).map((b) => b.name), ["Alpine One", "Alpine Two"]);
+test("D1 guest building response preserves every building association for each group", async () => {
+  const db = makeDb();
+  db.exec("UPDATE buildings SET status='published' WHERE id='building-a'");
+  db.exec("INSERT INTO room_type_groups (tenant_id, location_id, id, name, sort_order, section_status) VALUES ('urban-cowboy','catskills','alpine','Alpine',0,'designed')");
+  db.exec("INSERT INTO room_type_groups (tenant_id, location_id, id, name, sort_order, section_status) VALUES ('urban-cowboy','catskills','walden','Walden',1,'designed')");
+  db.exec("INSERT INTO room_type_group_buildings (tenant_id, location_id, group_id, building_id) VALUES ('urban-cowboy','catskills','alpine','building-a')");
+  db.exec("INSERT INTO room_type_group_buildings (tenant_id, location_id, group_id, building_id) VALUES ('urban-cowboy','catskills','walden','building-a')");
+  const body = await (await buildingsOnRequestGet({
+    env: { DB: d1(db), TENANT_ID: TENANT } as any,
+  })).json() as any;
+  assert.equal(body.buildings.alpine?.name, "Building A");
+  assert.equal(body.buildings.walden?.name, "Building A");
+  assert.deepEqual(
+    Object.fromEntries(Object.entries(body.buildingGroups).map(([key, values]: [string, any]) => [key, values.map((value: any) => value.name)])),
+    { alpine: ["Building A"], walden: ["Building A"] },
+  );
+  db.close();
 });
 
 test("publish/save interleaving: stale publish gets 409 with no partial writes", async () => {
@@ -1532,7 +1506,7 @@ test("publish/discard interleaving: stale publish gets 409 and leaves no orphan 
   const response = await publishEditorItem(ctxWithDb(interleaved, {}), id, allowAdmin);
   assert.equal(response.status, 409, "publish after discard must be a conflict");
   assert.equal((await response.json() as any).error, "publish_conflict");
-  assert.equal((db.prepare("SELECT COUNT(*) AS n FROM content_items").get() as any).n, 0,
+  assert.equal((db.prepare("SELECT COUNT(*) AS n FROM content_items WHERE id=?").get(id) as any).n, 0,
     "stale publish must not resurrect the discarded item or leave a cas-guard orphan");
   assert.equal((db.prepare("SELECT full_name FROM locations WHERE id='catskills'").get() as any).full_name, "Catskills");
 
@@ -1548,7 +1522,7 @@ test("two buildings claiming one group keep the first by sort_order (no silent o
   db.exec("INSERT INTO room_type_group_buildings (tenant_id, location_id, group_id, building_id) VALUES ('urban-cowboy','catskills','alpine','building-b')");
 
   const body = await (await buildingsOnRequestGet({
-    env: { DB: d1(db), TENANT_ID: TENANT, CONTENT_SOURCE_BUILDINGS: "d1" } as any,
+    env: { DB: d1(db), TENANT_ID: TENANT } as any,
   })).json() as any;
   assert.equal(body.buildings.alpine?.id, "building-a", "legacy selector keeps the first by sort_order");
   // D02: no association is dropped — both buildings are present in the additive

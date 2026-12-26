@@ -46,7 +46,7 @@ The extractor (`scripts/api/lib/route-extractor.mjs`) reads `worker/index.ts`, e
 
 | Environment | Base | Notes |
 | --- | --- | --- |
-| Production Worker | `https://book.urbancowboy.revrebel.io` (also `https://book.urbancowboy.com`) | `BOOKING_API_ORIGIN` in `admin-app/lib/env.ts`; custom-domain routes in `wrangler.toml` on zone `revrebel.io`. `workers_dev = false`. Production D1, server-side Mews/Webflow/Squarespace credentials. |
+| Production Worker | `https://book.urbancowboy.revrebel.io` (also `https://book.urbancowboy.com`) | `BOOKING_API_ORIGIN` in `admin-app/lib/env.ts`; custom-domain routes in `wrangler.toml` on zone `revrebel.io`. `workers_dev = false`. Production D1 and server-side Mews/Squarespace credentials; editorial guest routes are D1-only. |
 | Staging Worker | `https://book-staging.urbancowboy.com` | `cloudflare.config.ts` staging route, separate D1 database. |
 | Local Worker / preview | `http://localhost:8787` / `http://127.0.0.1:8787` | `scripts/dev-worker.mjs` runs the *same* `worker/index.ts` through `@cloudflare/vite-plugin`; the proxy uses `LOCAL_BOOKING_API_ORIGIN = http://localhost:8787`. Gated by `LOCAL_DEV_PREVIEW=1`, a loopback host and `x-local-preview: 1`; reads seeded local D1. |
 | Admin Portal proxy | `http://127.0.0.1:3001` (local) | `admin-app/app/api/[...path]/route.ts` → `admin-app/lib/api-proxy.ts`. Same-origin; requires a verified Cloudflare Access identity, then forwards the assertion server-side. |
@@ -113,10 +113,10 @@ Uniform envelope: `{ "error": "<code>" }`, optionally with `issues` (Zod validat
 | --- | --- | --- |
 | D1 (SQLite) | `env.DB`, Zod-validated contracts in `src/types/d1-contracts.ts` | Almost all `/api/admin/*`, `/api/content/*`, `/api/themes/*`, recovery, analytics, publication state. |
 | ASSETS / static | `env.ASSETS`, generated `theme.css`, rate-card artwork | `/api/theme.css`, `/assets/rate-cards/*`, SPA fallback. |
-| KV | `CALENDAR_CACHE` (`wrangler.toml`), `WEBFLOW_CONTENT_CACHE` (optional, commented out in `wrangler.toml`) | Calendar snapshots (`worker/mews/calendar-engine.ts`); Webflow CMS overlays for locations, buildings and room-type reviews (`worker/webflow/*`). |
+| KV | `CALENDAR_CACHE` (`wrangler.toml`) | Calendar snapshots (`worker/mews/calendar-engine.ts`). Guest editorial content is D1-only; no Webflow content cache is configured or read. |
 | R2 | `BUCKET` / `MEDIA_BUCKET` (`urban-cowboy-media-local`, local binding in `cloudflare.config.ts:105`) | Theme font files (`worker/themes-admin.ts`) and rate-card assets. Missing binding → `storage_binding_unavailable` (503). |
 | Mews API | Server-side `MEWS_*` credentials, 12s timeout (`worker/mews/_lib.ts`) | `/api/mews/*` (availability, pricing, reservations — the ARI authority). |
-| Webflow CMS / Squarespace | `WEBFLOW_CMS_API_TOKEN`, `SQUARESPACE_API_KEY` | Content source adapters and `/api/admin/media/upload`. |
+| Squarespace | `SQUARESPACE_API_KEY` | `/api/admin/media/upload`; guest editorial content does not call Webflow. |
 | Webhooks | `WEBHOOK_EVENTS` (n8n → Supabase) | Reservation/track handlers; side effect, not a route. |
 
 SQL migrations in `migrations/` remain authoritative; `scripts/lib/d1-rest.mjs` is a build-time Cloudflare D1 REST client used by seeding/migration tooling, **not** an application route.
@@ -154,7 +154,7 @@ Every operation whose canonical inventory storage is D1 is exercised against a m
 
 Regenerate endpoint evidence with `node scripts/api/generate-d1-evidence.mjs`; `--check` fails on drift or any audit failure. Defects found and fixed by this audit:
 
-- `worker/published-hotspots.ts` and `worker/published-galleries.ts` hardcoded the legacy singular `media_asset_metadata` table, so published D1 hotspots silently fell back to Webflow on the canonical schema (`media_assets_metadata`). Both now resolve the table through `resolveMediaMetadataTable()` in `worker/d1.ts`.
+- `worker/published-hotspots.ts` and `worker/published-galleries.ts` hardcoded the legacy singular `media_asset_metadata` table; both now resolve the canonical schema through `resolveMediaMetadataTable()` in `worker/d1.ts`.
 - `POST /api/admin/outlets` and outlet updates let a duplicate slug raise an uncaught `UNIQUE constraint failed`; they now return `409 slug_conflict`, and a location that does not belong to the tenant returns `403 forbidden`.
 - `PUT /api/admin/rooms/{roomId}/amenities` and `PUT /api/admin/rooms/{roomId}/policies` treated a missing or malformed collection as `[]` and wiped existing assignments; they now return `400 invalid_input` before any write.
 

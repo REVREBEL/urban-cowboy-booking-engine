@@ -8,7 +8,7 @@ import {
   requestedProperty,
   verifyLocationAuthorized,
 } from "./auth.ts";
-import { propertyByKey, type Env } from "./mews/_lib.ts";
+import { propertiesForEnv, propertyByKey, type Env } from "./mews/_lib.ts";
 import type { PolicyLanguage } from "../src/types/policy-language.ts";
 import {
   POLICY_LANGUAGE_COPY_FIELDS,
@@ -410,11 +410,9 @@ export async function saveAppCopyOverride(
 
 /**
  * Resolve a Mews property key (e.g. "hotel") to the canonical tenant-scoped
- * D1 location id through the Worker property binding, independent of the
- * active content source. The binding's Mews config id is matched against
- * locations.mews_hotel_id first, then its CMS item id against locations.id.
- * Returns null for unmapped properties or when no D1 location matches, so
- * callers fall back to tenant scope and never leak another property's copy.
+ * D1 location id through the configured Mews property identity. The mapping is
+ * tenant-scoped and must be unique; a missing or ambiguous match is not a
+ * tenant-wide fallback for an explicit property request.
  */
 export async function resolvePropertyLocationId(
   db: D1Database,
@@ -424,23 +422,19 @@ export async function resolvePropertyLocationId(
 ): Promise<string | null> {
   const binding = propertyByKey(env, propertyKey);
   if (!binding) return null;
-  try {
-    if (binding.configId) {
-      const byConfig = await db.prepare(
-        "SELECT id FROM locations WHERE tenant_id = ?1 AND mews_hotel_id = ?2 LIMIT 1",
-      ).bind(tenantId, binding.configId).first();
-      if (byConfig) return String(byConfig.id);
-    }
-    if (binding.locationCmsItemId) {
-      const byCmsId = await db.prepare(
-        "SELECT id FROM locations WHERE tenant_id = ?1 AND id = ?2 LIMIT 1",
-      ).bind(tenantId, binding.locationCmsItemId).first();
-      if (byCmsId) return String(byCmsId.id);
-    }
-  } catch {
-    return null;
-  }
-  return null;
+  const primaryKey = propertiesForEnv(env)[0]?.key;
+  const identities = [...new Set([
+    binding.configId,
+    propertyKey === primaryKey ? env.MEWS_HOTEL_ID : undefined,
+  ].filter((value): value is string => Boolean(value?.trim())).map((value) => value.trim()))];
+  if (!identities.length) return null;
+  const result = await db.prepare(
+    `SELECT DISTINCT id FROM locations
+      WHERE tenant_id = ?1 AND mews_hotel_id IN (${identities.map((_, index) => `?${index + 2}`).join(",")})
+      ORDER BY id LIMIT 2`,
+  ).bind(tenantId, ...identities).all<{ id: string }>();
+  const matches = result.results ?? [];
+  return matches.length === 1 ? matches[0].id : null;
 }
 
 /** Guest read: effective copy only, never drafts or admin metadata. */
@@ -456,9 +450,8 @@ export async function guestAppCopy(ctx: AppCopyCtx): Promise<Response> {
       return json({ error: "invalid_property" }, 400);
     }
     if (properties.length === 1) {
-      // Canonical Worker-side resolution; unmapped properties fall back to
-      // tenant scope rather than guessing an id from a CMS payload.
       location = await resolvePropertyLocationId(db, ctx.env, tenantId, properties[0]);
+      if (!location) return json({ error: "property_not_found" }, 404);
     }
   }
   if (location && !(await ownedLocation(db, tenantId, location))) {
@@ -485,44 +478,40 @@ export async function guestAppCopy(ctx: AppCopyCtx): Promise<Response> {
 
 /**
  * Effective Policy Language text overrides for the guest policy route.
- * Only tenant/property overrides are returned: system defaults must not
- * overwrite existing Webflow copy before the source is cut over. Missing
- * app-copy tables (older deployments or archived test schemas) degrade to {}.
+ * Only tenant/property overrides are returned; canonical D1 policy revisions
+ * remain the base copy. D1 read/schema failures are surfaced to the route.
  */
 export async function loadPolicyLanguageOverrides(
   db: D1Database,
   tenantId: string,
   locationId?: string | null,
 ): Promise<Partial<PolicyLanguage>> {
-  try {
-    const tenantRows = () => db.prepare(
-      `SELECT copy_key, effective_text FROM effective_app_copy
-        WHERE tenant_id = ?1 AND group_name = ?2
-          AND value_type = 'text' AND source <> 'system'`,
-    ).bind(tenantId, POLICY_LANGUAGE_GROUP).all();
-    // An unknown location id (e.g. a Webflow item id in Webflow-sourced mode)
-    // has no property rows; fall back to tenant overrides instead of dropping
-    // them, matching the documented degrade-to-unscoped behavior.
-    const knownLocation = locationId
-      ? await db.prepare("SELECT 1 AS present FROM locations WHERE tenant_id = ?1 AND id = ?2 LIMIT 1")
-        .bind(tenantId, locationId).first()
-      : null;
-    const rows = locationId && knownLocation
-      ? await db.prepare(
-        `SELECT copy_key, effective_text FROM effective_app_copy_locations
-          WHERE tenant_id = ?1 AND location_id = ?2 AND group_name = ?3
-            AND value_type = 'text' AND source <> 'system'`,
-      ).bind(tenantId, locationId, POLICY_LANGUAGE_GROUP).all()
-      : await tenantRows();
-    const result: Partial<PolicyLanguage> = {};
-    for (const row of rows.results ?? []) {
-      const field = POLICY_LANGUAGE_COPY_FIELDS[String(row.copy_key) as keyof typeof POLICY_LANGUAGE_COPY_FIELDS];
-      const text = String(row.effective_text ?? "");
-      // Keep the established guest-safe rule: blank policy copy inherits.
-      if (field && text.trim()) result[field] = text;
-    }
-    return result;
-  } catch {
-    return {};
+  const knownLocation = locationId
+    ? await db.prepare("SELECT 1 AS present FROM locations WHERE tenant_id = ?1 AND id = ?2 LIMIT 1")
+      .bind(tenantId, locationId).first()
+    : null;
+  if (locationId && !knownLocation) throw new Error("property_not_found");
+  const rows = locationId
+    ? await db.prepare(
+      `SELECT e.copy_key, e.effective_text
+         FROM effective_app_copy_locations e
+         JOIN sys_app_copy s ON s.copy_key=e.copy_key
+        WHERE e.tenant_id=?1 AND e.location_id=?2 AND s.group_id='policy-language'
+          AND e.value_type='text' AND e.source<>'system'`,
+    ).bind(tenantId, locationId).all()
+    : await db.prepare(
+      `SELECT e.copy_key, e.effective_text
+         FROM effective_app_copy e
+         JOIN sys_app_copy s ON s.copy_key=e.copy_key
+        WHERE e.tenant_id=?1 AND s.group_id='policy-language'
+          AND e.value_type='text' AND e.source<>'system'`,
+    ).bind(tenantId).all();
+  const result: Partial<PolicyLanguage> = {};
+  for (const row of rows.results ?? []) {
+    const field = POLICY_LANGUAGE_COPY_FIELDS[String(row.copy_key) as keyof typeof POLICY_LANGUAGE_COPY_FIELDS];
+    const text = String(row.effective_text ?? "");
+    // Keep the established guest-safe rule: blank policy copy inherits.
+    if (field && text.trim()) result[field] = text;
   }
+  return result;
 }

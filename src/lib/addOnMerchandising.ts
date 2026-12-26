@@ -37,7 +37,7 @@ export function mergeAddOnMerchandising(
         item.shortDescription ||
         live.description,
       imageUrl: item.imageUrl,
-      contentSource: "webflow" as const,
+      contentSource: "d1" as const,
       sortOrder: item.sortOrder ?? null,
       quantityCap: item.quantityCap ?? null,
       enableQuantity: item.enableQuantity ?? null,
@@ -45,7 +45,7 @@ export function mergeAddOnMerchandising(
     }];
   });
 
-  // Webflow is an editorial overlay, not a whitelist. If Mews exposes a valid
+  // D1 editorial content is an overlay, not a whitelist. If Mews exposes a valid
   // guest-selectable product that has not been merchandised in CMS yet, retain
   // it with the native Mews name/description rather than silently hiding it.
   const nativeFallbacks = liveProducts

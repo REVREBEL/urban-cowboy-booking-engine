@@ -1,9 +1,9 @@
 # COW-105 — Mews ARI authority matrix (W3.3)
 
-This document codifies the Mews authority findings of the COW-103 audit
-([`booking-runtime-webflow-dependency-inventory.md`](./booking-runtime-webflow-dependency-inventory.md),
-especially §7 and §8) into a shared contract for the remaining W3 work and for
-W1/W2. It is a **read-only authority specification**: it changes no production
+This document codifies Mews authority boundaries. Guest editorial reads are
+canonical D1-only; the current cutover contract and verification evidence are
+in [`cow217-d1-cutover.md`](./cow217-d1-cutover.md) and [`docs/api/`](../api/).
+This is a **read-only authority specification**: it changes no production
 behavior. The automated proof lives in `tests/mewsAriAuthority.test.ts`.
 
 Line references are to the working tree at the time of writing. Paths are
@@ -24,9 +24,7 @@ relative to the repository root.
   stable Mews reference IDs**, never live price, availability, inventory or
   settlement (`worker/d1.ts:1-3`, `worker/content-provider.ts:5-9`,
   `src/types/d1-contracts.ts:8-10`).
-- No content flag (`CONTENT_SOURCE`, `CONTENT_SOURCE_POLICY_LANGUAGE`,
-  `CONTENT_SOURCE_SITE_SETTINGS`, `PHOTO_HOTSPOT_SOURCE`) gates any
-  `/api/mews/*` handler (audit §7.2).
+- No editorial content setting gates any `/api/mews/*` handler.
 - Guest code never calls Mews directly; the sole browser boundary is
   `src/lib/api.ts:57-101`. Studio fixture substitution happens before network
   I/O and is mirrored by a Referer guard (`worker/index.ts:301-308`).

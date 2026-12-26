@@ -16,7 +16,8 @@ import { resolve } from "node:path";
 import test from "node:test";
 import {
   cleanupAuditHarness, identityLabel, inventoryOperations, materializePath, readInventory,
-  resolveJwtForSpec, responseShape, restoreFetchMock, runRequest, TOKENS,
+  resolveJwtForSpec, responseShape, restoreFetchMock, runRequest, TOKENS, getRejectedWebflowRequests,
+  isWebflowHost,
 } from "./lib/apiRouteAudit.mjs";
 import {
   expectedOutcome, EXPECTED_FAILURES, requestSummary, specFor,
@@ -76,6 +77,93 @@ test("every inventory operation is catalogued and matches a real Worker dispatch
       assert.ok(result.json !== null && typeof result.json === "object", `${key} did not return a JSON object/array`);
       assert.equal(result.json.error, undefined, `${key} returned an error field on success (${shape})`);
     }
+  }
+});
+
+test("cutover guest routes never attempt Webflow requests without Webflow credentials", async () => {
+  const cutoverPaths = new Set([
+    "/api/content/add-ons",
+    "/api/content/buildings",
+    "/api/content/locations",
+    "/api/content/policy-language",
+    "/api/content/rate-cards",
+    "/api/content/room-type-reviews",
+    "/api/content/site-settings",
+    "/api/studio/config",
+  ]);
+  const operations = inventoryOperations().filter(
+    (operation) => operation.method === "GET" && cutoverPaths.has(operation.path),
+  );
+  assert.equal(operations.length, cutoverPaths.size, "all cutover GET routes exist in the inventory");
+  for (const operation of operations) {
+    const result = await runRequest(specFor(operation));
+    assert.equal(result.thrown, null, `${operation.path} threw`);
+    assert.deepEqual(getRejectedWebflowRequests(), [], `${operation.path} attempted Webflow network access`);
+  }
+});
+
+test("Webflow egress guard rejects API, site, and asset hosts without matching lookalikes", () => {
+  for (const host of [
+    "https://api.webflow.com/v2/sites",
+    "https://api-cdn.webflow.com/v2/collections",
+    "https://uploads-ssl.webflow.com/image.jpg",
+    "https://preview.webflow.io",
+    "https://cdn.prod.website-files.com/image.jpg",
+  ]) assert.equal(isWebflowHost(host), true, host);
+  for (const host of [
+    "https://notwebflow.com/path",
+    "https://webflow.com.attacker.test/path",
+    "https://example.com/image.jpg",
+  ]) assert.equal(isWebflowHost(host), false, host);
+});
+
+test("public guest routes validate tenant/property selectors before reading content", async () => {
+  const paths = [
+    "/api/content/add-ons",
+    "/api/content/buildings",
+    "/api/content/locations",
+    "/api/content/policy-language",
+    "/api/content/rate-cards",
+    "/api/content/room-type-reviews",
+    "/api/content/site-settings",
+    "/api/studio/config",
+  ];
+  for (const path of paths) {
+    const conflicting = await runRequest({
+      method: "GET",
+      path,
+      query: { location: "catskills", property: "hotel" },
+    });
+    assert.equal(conflicting.status, 400, `${path} conflicting selectors`);
+    assert.deepEqual(conflicting.json, { error: "invalid_property_scope" }, `${path} conflicting selectors`);
+
+    const duplicateSelector = await runRequest({
+      method: "GET",
+      path,
+      query: { property: ["hotel", "hotel"] },
+    });
+    assert.equal(duplicateSelector.status, 400, `${path} duplicate selector`);
+    assert.deepEqual(duplicateSelector.json, { error: "invalid_property_scope" }, `${path} duplicate selector`);
+
+    const foreignLocation = await runRequest({
+      method: "GET",
+      path,
+      query: { location: "foreign" },
+    });
+    const locationError = path === "/api/studio/config"
+      ? { status: 400, body: { error: "invalid_property_scope" } }
+      : { status: 404, body: { error: "property_not_found" } };
+    assert.equal(foreignLocation.status, locationError.status, `${path} cross-tenant location`);
+    assert.deepEqual(foreignLocation.json, locationError.body, `${path} cross-tenant location`);
+
+    const unknownProperty = await runRequest({
+      method: "GET",
+      path,
+      query: { property: "unknown-property" },
+    });
+    assert.equal(unknownProperty.status, 404, `${path} unknown property`);
+    assert.deepEqual(unknownProperty.json, { error: "property_not_found" }, `${path} unknown property`);
+    assert.deepEqual(getRejectedWebflowRequests(), [], `${path} attempted Webflow network access`);
   }
 });
 

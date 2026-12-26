@@ -5,13 +5,13 @@
 // - Reusable merchandising card catalog in `rate_cards` table per DB-07 schema.
 // - Backward-compatible synchronization with legacy `rate_card_configuration`.
 // - Feature flag governance via `booking.configurable_rate_cards`.
-// - Guest content resolution with fallback to Webflow and strict Mews authority.
+// - Guest content resolution from D1 with strict Mews authority.
 
 import { json, type Env } from "./mews/_lib.ts";
 import { authorizeScopedRequest, type Principal } from "./auth.ts";
 import { getDb } from "./d1.ts";
 import { rateCardsRouteDecision, rateCardsRuntimeState } from "./engine-options.ts";
-import { onRequestGet as webflowRateCards } from "./webflow/rate-cards.ts";
+import { guestScopeFailure, resolveGuestScope } from "./guest-scope.ts";
 import type {
   RateCardBorderStyle,
   RateCardButtonStyle,
@@ -1853,17 +1853,31 @@ export async function getRateCardArtworkFile(ctx: RateCardsAdminCtx): Promise<Re
 }
 
 // ============================================================================
-// Guest Rate Cards Resolver (Mews Authority + D1 / Webflow Fallback)
+// Guest Rate Cards Resolver (Mews Authority + D1)
 // ============================================================================
 
 export async function resolveGuestRateCards(
   env: Env,
+  request?: Request,
   cacheControl?: string,
 ): Promise<Response> {
-  const tenantId = env.TENANT_ID?.trim() || "urban-cowboy";
   const db = getDb(env);
+  if (!db) return json({ error: "d1_not_configured" }, 503);
+  let tenantId = env.TENANT_ID?.trim() || "urban-cowboy";
+  if (request) {
+    try {
+      tenantId = (await resolveGuestScope(request, env)).tenantId;
+    } catch (error) {
+      const scopeFailure = guestScopeFailure(error);
+      return json(
+        { error: scopeFailure?.error ?? "d1_read_failed" },
+        scopeFailure?.status ?? 503,
+        "no-store",
+      );
+    }
+  }
 
-  const runtime = await rateCardsRuntimeState(db ?? undefined, tenantId);
+  const runtime = await rateCardsRuntimeState(db, tenantId);
   const decision = rateCardsRouteDecision(runtime);
 
   // If feature flag is explicitly disabled, return empty cards array
@@ -1873,9 +1887,7 @@ export async function resolveGuestRateCards(
 
   const effectiveCache = cacheControl ?? decision.cacheControl;
 
-  // If D1 is available and runtime is enabled (or fallback permitted)
-  if (db && runtime === "enabled") {
-    try {
+  try {
       const rows = (await db
         .prepare(
           `
@@ -1920,7 +1932,7 @@ export async function resolveGuestRateCards(
         .bind(tenantId)
         .all()).results;
 
-      if (rows && rows.length > 0) {
+      if (rows) {
         const cards: RateCardConfig[] = rows.map((row: any, index: number) => ({
           id: String(row.rate_id),
           name: String(row.rate_name),
@@ -1949,11 +1961,9 @@ export async function resolveGuestRateCards(
 
         return json({ cards }, 200, effectiveCache ?? "no-store");
       }
-    } catch (err: unknown) {
-      console.warn("[rate-cards] failed to query D1 cards, falling back to Webflow", err);
-    }
+  } catch (err: unknown) {
+    console.warn("[rate-cards] D1 read failed", err);
+    return json({ error: "d1_read_failed" }, 503);
   }
-
-  // Fallback to Webflow CMS
-  return webflowRateCards({ env, cacheControl: effectiveCache });
+  return json({ error: "d1_read_failed" }, 503);
 }

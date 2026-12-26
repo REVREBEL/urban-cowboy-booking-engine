@@ -1,4 +1,4 @@
-/** Guest client for the flagged D1 site-settings read (COW-68). */
+/** Guest client for the canonical D1 site-settings read. */
 
 import { parseSiteSettings, type SiteSettings } from "../types/site-settings.ts";
 
@@ -9,20 +9,19 @@ export interface SiteSettingsResponse {
 }
 
 /**
- * Published D1 settings control the production layout when the Worker reports a
- * published D1 source. An absent or invalid published value keeps the existing
- * Webflow-derived layout, so production never falls back to an invented choice.
+ * Published D1 settings control the production layout. Missing or invalid data
+ * uses the explicit application default instead of consulting another provider.
  */
 export function selectProductionLayout(
   published: SiteSettingsResponse | null,
-  webflowLayout: "card" | "photo",
+  defaultLayout: "card" | "photo",
 ): "card" | "photo" {
-  return published?.settings.productionLayout ?? webflowLayout;
+  return published?.settings.productionLayout ?? defaultLayout;
 }
 
 /**
- * Returns settings only when the Worker explicitly reports a published D1
- * source. Any other flag/error keeps the Webflow path in control.
+ * Returns settings only when the Worker explicitly reports its canonical D1
+ * source; HTTP failures remain unavailable rather than becoming fabricated data.
  */
 export async function fetchPublishedSiteSettings(signal?: AbortSignal): Promise<SiteSettingsResponse | null> {
   try {

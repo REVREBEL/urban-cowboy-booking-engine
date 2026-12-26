@@ -111,7 +111,7 @@ export function RoomPhotosPanel({ api }: { api: DashboardApi }) {
           </select>
         </label>
         <Pill variant="outline" colorScheme="lake-forest" size="small" textCase="title">
-          Webflow source URL registry
+          Imported source URL registry
         </Pill>
       </div>
 

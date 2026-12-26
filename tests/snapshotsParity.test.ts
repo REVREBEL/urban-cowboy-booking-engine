@@ -1,4 +1,4 @@
-// COW-32: published snapshots, shadow parity, flags, headers and fallback.
+// COW-217: canonical D1 snapshots, version headers and fail-closed reads.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -18,7 +18,6 @@ import {
   rollbackSnapshot,
   saveSnapshot,
 } from "../worker/published-snapshots.ts";
-import { diffParity } from "../worker/shadow-read.ts";
 import { contentSource, NO_STORE_HEADERS, snapshotHeaders } from "../worker/content-source.ts";
 import { snapshotGet } from "../worker/content-routes.ts";
 import { LOCAL_PREVIEW_HEADER } from "../worker/auth.ts";
@@ -143,25 +142,6 @@ test("snapshots can be pinned, refreshed and rolled back", async () => {
   db.close();
 });
 
-test("parity diff reports added, removed, changed and matched records", () => {
-  const summary = diffParity("locations", [
-    { id: "a", slug: "a", name: "A", published: true },
-    { id: "b", slug: "b", name: "B2", published: true },
-    { id: "c", slug: "c", name: "C", published: true },
-  ], [
-    { id: "a", slug: "a", name: "A", published: true },
-    { id: "b", slug: "b", name: "B", published: true },
-    { id: "d", slug: "d", name: "D", published: true },
-  ]);
-  assert.deepEqual(summary.added, ["c"]);
-  assert.deepEqual(summary.removed, ["d"]);
-  assert.deepEqual(summary.changed.map((c) => c.id), ["b"]);
-  assert.equal(summary.changed[0].fields[0].field, "name");
-  assert.equal(summary.matched, 1);
-  assert.equal(summary.sourceCount, 3);
-  assert.equal(summary.targetCount, 3);
-});
-
 test("typed provider loads every published collection for a tenant", async () => {
   const db = makeDb();
   const api = d1(db);
@@ -198,19 +178,14 @@ test("tenant-wide snapshots use the empty-string location sentinel without an FK
   db.close();
 });
 
-test("snapshot reads are admin-only outside d1 mode and carry pinned cache headers", async () => {
+test("current snapshot reads are public and pinned historical reads remain admin-only", async () => {
   const db = makeDb();
   const api = d1(db);
   const v1 = await buildSnapshot("locations", [record("a", "A")]);
   await saveSnapshot(api, scope, "locations", v1);
-  const env: any = { DB: api, TENANT_ID: scope.tenantId, CONTENT_SOURCE: "webflow" };
+  const env: any = { DB: api, TENANT_ID: scope.tenantId };
   const ctx = { request: new Request("https://example.test/api/content/snapshots/locations?location=fixture-location"), env, waitUntil: () => {} };
 
-  const denied = await snapshotGet(ctx, "locations");
-  assert.equal(denied.status, 401);
-  assert.match(denied.headers.get("cache-control") ?? "", /no-store/);
-
-  env.CONTENT_SOURCE = "d1";
   const publicRead = await snapshotGet(ctx, "locations");
   assert.equal(publicRead.status, 200);
   assert.equal(publicRead.headers.get("etag"), `"${v1.version}"`);
@@ -245,18 +220,12 @@ test("snapshot reads are admin-only outside d1 mode and carry pinned cache heade
   db.close();
 });
 
-test("a missing D1 snapshot falls back to Webflow instead of failing", async () => {
-  const env: any = { DB: undefined, TENANT_ID: scope.tenantId, CONTENT_SOURCE: "d1" };
+test("a missing D1 binding fails explicitly", async () => {
+  const env: any = { DB: undefined, TENANT_ID: scope.tenantId };
   const ctx = { request: new Request("https://example.test/api/content/snapshots/locations"), env, waitUntil: () => {} };
-  const fallback = await snapshotGet(ctx, "locations", async () => [
-    { id: "web-1", slug: "web-1", name: "Web", published: true },
-  ]);
-  assert.equal(fallback.status, 200);
-  assert.equal(fallback.headers.get("x-content-fallback"), "webflow");
-  assert.equal((await fallback.json()).itemCount, 1);
-
-  const unavailable = await snapshotGet(ctx, "locations", async () => null);
+  const unavailable = await snapshotGet(ctx, "locations");
   assert.equal(unavailable.status, 503);
+  assert.deepEqual(await unavailable.json(), { error: "snapshot_unavailable" });
   assert.match(unavailable.headers.get("cache-control") ?? "", /no-store/);
 });
 
@@ -274,18 +243,16 @@ test("an existing content-addressed version cannot be rewritten", async () => {
   db.close();
 });
 
-test("a missing current snapshot falls back, but a missing pin stays a 404", async () => {
+test("a missing current snapshot fails while a missing authorized historical pin stays a 404", async () => {
   const db = makeDb();
-  const env: any = { DB: d1(db), TENANT_ID: scope.tenantId, CONTENT_SOURCE: "d1" };
+  const env: any = { DB: d1(db), TENANT_ID: scope.tenantId };
   const ctx = { request: new Request("https://example.test/api/content/snapshots/locations"), env, waitUntil: () => {} };
-  const loader = async () => [{ id: "web-1", slug: "web-1", name: "Web", published: true }];
-
-  const fallback = await snapshotGet(ctx, "locations", loader);
-  assert.equal(fallback.status, 200);
-  assert.equal(fallback.headers.get("x-content-fallback"), "webflow");
+  const missingCurrent = await snapshotGet(ctx, "locations");
+  assert.equal(missingCurrent.status, 503);
+  assert.deepEqual(await missingCurrent.json(), { error: "snapshot_unavailable" });
 
   // Guest pins are denied before any snapshot lookup.
-  const guestPin = await snapshotGet({ ...ctx, request: new Request("https://example.test/api/content/snapshots/locations?version=nope") }, "locations", loader);
+  const guestPin = await snapshotGet({ ...ctx, request: new Request("https://example.test/api/content/snapshots/locations?version=nope") }, "locations");
   assert.equal(guestPin.status, 403);
 
   // An admin pin still 404s when the requested version does not exist.
@@ -296,19 +263,14 @@ test("a missing current snapshot falls back, but a missing pin stays a 404", asy
     request: new Request("http://localhost:8787/api/content/snapshots/locations?version=nope", {
       headers: { [LOCAL_PREVIEW_HEADER]: "1" },
     }),
-  }, "locations", loader);
+  }, "locations");
   assert.equal(missingPin.status, 404);
-
-  const broken = await snapshotGet(ctx, "locations", async () => { throw new Error("webflow down"); });
-  assert.equal(broken.status, 503);
   db.close();
 });
 
-test("feature flag and cache policy default to the safe path", () => {
-  assert.equal(contentSource({} as any), "webflow");
-  assert.equal(contentSource({ CONTENT_SOURCE: "shadow" } as any), "shadow");
-  assert.equal(contentSource({ CONTENT_SOURCE: "d1" } as any), "d1");
-  assert.equal(contentSource({ CONTENT_SOURCE: "unexpected" } as any), "webflow");
+test("content source is canonical D1 and cache headers remain versioned", () => {
+  assert.equal(contentSource({} as any), "d1");
+  assert.equal(contentSource({} as any), "d1");
   const headers = snapshotHeaders("v-1", "d1");
   assert.equal(headers.ETag, '"v-1"');
   assert.match(headers["Cache-Control"], /s-maxage/);

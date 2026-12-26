@@ -43,7 +43,7 @@ test("previews fall back cleanly and source URLs come from the registry", () => 
   assert.match(panel, /onError=\{\(\) => setFailedImages/);
   assert.match(panel, /Image unavailable/);
   assert.match(panel, /No preview URL in the registry/);
-  assert.match(panel, /Webflow source URL registry/);
+  assert.match(panel, /Imported source URL registry/);
 });
 
 test("reorder, exclusion, unlink, metadata and linking are accessible", () => {

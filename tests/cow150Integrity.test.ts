@@ -6,8 +6,12 @@ import { editorialMediaWriteThrough } from "../worker/editorial-media.ts";
 import { locationFeatureSectionWriteThrough } from "../worker/location-features.ts";
 import { publishLocationBundle } from "../worker/content-editor.ts";
 import { createDraftSchema } from "../src/types/editor-contracts.ts";
-import { onRequestGet as locationsOnRequestGet } from "../worker/webflow/locations.ts";
-import { onRequestGet as buildingsOnRequestGet } from "../worker/webflow/buildings.ts";
+import { buildingsRead, locationsRead } from "../worker/guest-content.ts";
+
+const locationsOnRequestGet = (env: unknown, request = new Request("https://example.test/api/content/locations")) =>
+  locationsRead({ request, env: env as any });
+const buildingsOnRequestGet = (env: unknown, request = new Request("https://example.test/api/content/buildings")) =>
+  buildingsRead({ request, env: env as any });
 
 const manifest = JSON.parse(readFileSync(new URL("../migrations/manifest.json", import.meta.url), "utf8")) as {
   migrations: Array<{ file: string }>;
@@ -27,6 +31,7 @@ function makeDb() {
   db.exec([
     "INSERT INTO tenants (id, slug, name) VALUES ('cow150-test', 'cow150-test', 'COW-150 Test')",
     "INSERT INTO locations (id, tenant_id, slug, name) VALUES ('location-a', 'cow150-test', 'location-a', 'Location A'), ('location-b', 'cow150-test', 'location-b', 'Location B')",
+    "UPDATE locations SET mews_hotel_id='hotel-a' WHERE id='location-a'",
     "INSERT INTO buildings (id, tenant_id, location_id, name, slug) VALUES ('building-a', 'cow150-test', 'location-a', 'Building A', 'building-a'), ('building-b', 'cow150-test', 'location-b', 'Building B', 'building-b')",
     "INSERT INTO content_items (id, tenant_id, location_id, kind, slug, status) VALUES ('location-item', 'cow150-test', 'location-a', 'location_profile', 'location-a', 'draft'), ('building-item', 'cow150-test', 'location-a', 'building_content', 'building-a', 'draft'), ('null-scope-item', 'cow150-test', NULL, 'location_profile', 'null-scope', 'draft'), ('other-scope-item', 'cow150-test', 'location-b', 'building_content', 'other-scope', 'draft'), ('mismatch-kind-item', 'cow150-test', 'location-a', 'building_content', 'mismatch-kind', 'draft'), ('unlinked-location-item', 'cow150-test', 'location-a', 'location_profile', 'unlinked-location', 'draft')",
     "INSERT INTO media_assets (id, tenant_id, location_id, kind, original_filename, squarespace_url) VALUES ('asset-global', 'cow150-test', NULL, 'image', 'global.jpg', 'https://cdn.example/global.jpg'), ('asset-a', 'cow150-test', 'location-a', 'image', 'a.jpg', 'https://cdn.example/a.jpg'), ('asset-b', 'cow150-test', 'location-b', 'image', 'b.jpg', 'https://cdn.example/b.jpg'), ('asset-video', 'cow150-test', NULL, 'video', 'video.mp4', 'https://cdn.example/video.mp4')",
@@ -282,11 +287,11 @@ test("COW-150 feature content is guest-visible only through its property site-se
     // Exercise the actual guest endpoint as well as the membership query. This
     // catches regressions where the handler stops applying COPY-03 filtering.
     db.exec("INSERT INTO location_publications (tenant_id, location_id, status, state_source) VALUES ('cow150-test', 'location-a', 'published', 'editor')");
-    db.exec("INSERT INTO content_revisions (id, content_item_id, revision, payload_json, published_at) VALUES ('settings-a-r1', 'settings-a', 1, '{\"enableFeatureSection\":true,\"productionLayout\":\"card\",\"demoLayout\":\"card\"}', datetime('now')), ('feature-linked-r1', 'feature-linked', 1, '{\"headline\":\"Linked feature\",\"paragraph\":\"Visible\",\"displayOrder\":1}', datetime('now')), ('feature-unlinked-r1', 'feature-unlinked', 1, '{\"headline\":\"Unlinked feature\",\"paragraph\":\"Hidden\",\"displayOrder\":2}', datetime('now'))");
+    db.exec("INSERT INTO content_revisions (id, content_item_id, revision, payload_json, published_at) VALUES ('settings-a-r1', 'settings-a', 1, '{\"enableFeatureSection\":true,\"productionLayout\":\"card\",\"demoLayout\":\"card\",\"enableDemoEngine\":false,\"enableEventDatesQuickSelection\":false,\"multiRoomLayout\":\"list\"}', datetime('now')), ('feature-linked-r1', 'feature-linked', 1, '{\"headline\":\"Linked feature\",\"paragraph\":\"Visible\",\"displayOrder\":1}', datetime('now')), ('feature-unlinked-r1', 'feature-unlinked', 1, '{\"headline\":\"Unlinked feature\",\"paragraph\":\"Hidden\",\"displayOrder\":2}', datetime('now'))");
     db.exec("UPDATE content_items SET current_revision_id = 'settings-a-r1' WHERE id = 'settings-a'; UPDATE content_items SET current_revision_id = 'feature-linked-r1' WHERE id = 'feature-linked'; UPDATE content_items SET current_revision_id = 'feature-unlinked-r1' WHERE id = 'feature-unlinked'");
-    const guestResponse = await locationsOnRequestGet({ env: {
-      DB: d1(db), TENANT_ID: "cow150-test", CONTENT_SOURCE_LOCATIONS: "d1", WEBFLOW_LOCATION_ITEM_ID: "location-a",
-    } as never });
+    const guestResponse = await locationsOnRequestGet({
+      DB: d1(db), TENANT_ID: "cow150-test", MEWS_HOTEL_ID: "hotel-a", MEWS_CONFIG_ID: "config-a",
+    });
     const guestBody = await guestResponse.json() as { locations?: Record<string, { features?: Array<{ headline: string }> }> };
     const guestFeatures = guestBody.locations?.hotel?.features ?? [];
     assert.deepEqual(guestFeatures.map((feature) => feature.headline), ["Linked feature"]);
@@ -299,7 +304,7 @@ test("location guest projection keeps each icon attached to its declared feature
     db.exec([
       "INSERT INTO location_publications (tenant_id, location_id, status, state_source) VALUES ('cow150-test', 'location-a', 'published', 'editor')",
       "INSERT INTO content_items (id, tenant_id, location_id, kind, slug, status, current_revision_id) VALUES ('settings-a', 'cow150-test', 'location-a', 'site_settings', 'site-settings', 'published', 'settings-rev-1')",
-      "INSERT INTO content_revisions (id, content_item_id, revision, payload_json, published_at) VALUES ('settings-rev-1', 'settings-a', 1, '{\"productionLayout\":\"card\",\"demoLayout\":\"card\",\"enableDemoEngine\":false,\"enableEventDatesQuickSelection\":false,\"enableFeatureSection\":true}', datetime('now'))",
+      "INSERT INTO content_revisions (id, content_item_id, revision, payload_json, published_at) VALUES ('settings-rev-1', 'settings-a', 1, '{\"productionLayout\":\"card\",\"demoLayout\":\"card\",\"enableDemoEngine\":false,\"enableEventDatesQuickSelection\":false,\"enableFeatureSection\":true,\"multiRoomLayout\":\"list\"}', datetime('now'))",
       "INSERT INTO content_items (id, tenant_id, location_id, kind, slug, status, current_revision_id) VALUES ('feature-a1', 'cow150-test', 'location-a', 'location_feature', 'feature-1', 'published', 'feature-rev-1'), ('feature-a2', 'cow150-test', 'location-a', 'location_feature', 'feature-2', 'published', 'feature-rev-2'), ('feature-a3', 'cow150-test', 'location-a', 'location_feature', 'feature-3', 'published', 'feature-rev-3')",
       "INSERT INTO content_revisions (id, content_item_id, revision, payload_json, published_at) VALUES ('feature-rev-1', 'feature-a1', 1, '{\"headline\":\"First story\",\"paragraph\":\"First copy\",\"displayOrder\":1}', datetime('now')), ('feature-rev-2', 'feature-a2', 1, '{\"headline\":\"Unlinked story must stay hidden\",\"paragraph\":\"Not a section member\",\"displayOrder\":2}', datetime('now')), ('feature-rev-3', 'feature-a3', 1, '{\"headline\":\"Third story\",\"paragraph\":\"Third copy\",\"displayOrder\":3}', datetime('now'))",
       "INSERT INTO content_sections (tenant_id, location_id, id, slug, name, settings_content_id, setting_key, settings_kind) VALUES ('cow150-test', 'location-a', 'location-feature', 'location-feature', 'Location Features', 'settings-a', 'enableFeatureSection', 'site_settings')",
@@ -307,12 +312,10 @@ test("location guest projection keeps each icon attached to its declared feature
       "INSERT INTO media_placements (id, tenant_id, media_asset_id, target_table, target_id, placement_type, display_order) VALUES ('icon-slot-1', 'cow150-test', 'asset-global', 'locations', 'location-a', 'icon', 0), ('icon-slot-3', 'cow150-test', 'asset-a', 'locations', 'location-a', 'icon', 2), ('hero-location', 'cow150-test', 'asset-global', 'locations', 'location-a', 'hero', 0)",
     ].join(";"));
     const response = await locationsOnRequestGet({
-      env: {
         DB: d1(db),
         TENANT_ID: "cow150-test",
-        CONTENT_SOURCE_LOCATIONS: "d1",
-        WEBFLOW_LOCATION_ITEM_ID: "location-a",
-      } as never,
+        MEWS_HOTEL_ID: "hotel-a",
+        MEWS_CONFIG_ID: "config-a",
     });
     assert.equal(response.status, 200);
     const body = await response.json() as {
@@ -345,11 +348,10 @@ test("building guest projection exposes the canonical hero, ordered gallery and 
       "INSERT INTO media_placements (id, tenant_id, media_asset_id, target_table, target_id, placement_type, display_order) VALUES ('building-hero', 'cow150-test', 'asset-global', 'buildings', 'building-a', 'hero', 0), ('building-gallery-1', 'cow150-test', 'asset-a', 'buildings', 'building-a', 'gallery', 0), ('building-gallery-2', 'cow150-test', 'asset-global', 'buildings', 'building-a', 'gallery', 1), ('building-gallery-duplicate-url', 'cow150-test', 'asset-global-copy', 'buildings', 'building-a', 'gallery', 2), ('building-icon', 'cow150-test', 'asset-global', 'buildings', 'building-a', 'icon', 0), ('building-http-hero', 'cow150-test', 'asset-http', 'buildings', 'building-b', 'hero', 0)",
     ].join(";"));
     const response = await buildingsOnRequestGet({
-      env: {
         DB: d1(db),
         TENANT_ID: "cow150-test",
-        CONTENT_SOURCE_BUILDINGS: "d1",
-      } as never,
+        MEWS_HOTEL_ID: "hotel-a",
+        MEWS_CONFIG_ID: "config-a",
     });
     assert.equal(response.status, 200);
     const body = await response.json() as {

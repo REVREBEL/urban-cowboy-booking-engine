@@ -317,7 +317,7 @@ export function Results({ roomLayout = "card" }: { roomLayout?: RoomResultsLayou
   }
 
   if (photoLayout && discoveryView === "journal") {
-    if (photoSource === "webflow" && !roomCmsLoaded) return (
+      if (photoSource === "editorial" && !roomCmsLoaded) return (
       <div className="grid min-h-[65dvh] place-items-center bg-smoke px-5 pt-24 text-paper" role="status">
         <p className="font-heading text-2xl">Preparing your Stay Journal…</p>
       </div>
@@ -417,7 +417,7 @@ export function Results({ roomLayout = "card" }: { roomLayout?: RoomResultsLayou
     if (photoLayout) {
       // Wait for CMS gallery selection before mounting photo <img> elements.
       // Otherwise Mews and Webflow assets both download during a single test.
-      if (loading || (photoSource === "webflow" && !roomCmsLoaded)) return (
+      if (loading || (photoSource === "editorial" && !roomCmsLoaded)) return (
         <div className="grid min-h-[65dvh] place-items-center bg-smoke px-5 pt-24 text-paper" role="status">
           <p className="font-heading text-2xl">Finding rooms for your dates…</p>
         </div>

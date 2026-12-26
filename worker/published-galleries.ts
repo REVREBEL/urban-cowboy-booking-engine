@@ -4,16 +4,13 @@
  * Data comes from the immutable published `roomGallery` snapshot, never from
  * live placement/version tables, so an unpublished edit cannot reach a guest.
  * A room is eligible only when its own `room_gallery` document is published.
- * The D1 view is merged per room: unmigrated rooms keep their Webflow gallery.
  *
  * The media asset ID is the identity; the delivery URL is a mutable field on the
  * master record. A URL-only change or provider switch therefore preserves room
- * links, amenity links and hotspot IDs/geometry. Webflow remains the default;
- * CONTENT_SOURCE_ROOM_GALLERIES=d1 opts into the D1 view, and any missing,
- * empty or unreadable data preserves the Webflow payload.
+ * links, amenity links and hotspot IDs/geometry.
  */
 import type { Env } from "./mews/_lib.ts";
-import type { CachedReviewPayload } from "./webflow/room-type-reviews.ts";
+import type { GuestRoomContent } from "../src/types/room-type-cms.ts";
 import type { RoomTypeCmsGalleryMap } from "../src/types/room-type-cms.ts";
 import { listPublishedRoomGallerySlugs, resolveMediaMetadataTable } from "./d1.ts";
 import { buildSnapshot, type PublishedRecord } from "./content-provider.ts";
@@ -41,13 +38,14 @@ export async function loadPublishedGalleries(
     getSnapshot(db, { tenantId }, "roomGallery"),
     listPublishedRoomGallerySlugs(db, tenantId),
   ]);
-  if (!snapshot || !publishedRooms.size) return {};
+  if (!publishedRooms.size) return {};
+  if (!snapshot) throw new Error("d1_content_incomplete");
 
   let payload: { items?: SnapshotRecord[] };
   try {
     payload = JSON.parse(snapshot.payloadJson) as { items?: SnapshotRecord[] };
-  } catch {
-    return {};
+  } catch (error) {
+    throw new Error("invalid_room_gallery_snapshot", { cause: error });
   }
 
   const galleries: RoomTypeCmsGalleryMap = {};
@@ -134,29 +132,26 @@ export async function refreshPublishedGalleryUrls(
 }
 
 /**
- * Overlay published D1 galleries when the per-route flag is enabled. Read
- * failures preserve the fallback and report through the optional callback so
- * callers can keep a partial response uncached.
+ * Overlay published D1 galleries. Failures are reported so the caller can
+ * return an explicit error rather than a partial successful response.
  */
 export async function applyPublishedGalleries(
   env: Env,
   tenantId: string | undefined,
-  payload: CachedReviewPayload,
+  payload: GuestRoomContent,
   onReadError?: (error: unknown) => void,
-): Promise<CachedReviewPayload> {
-  if (env.CONTENT_SOURCE_ROOM_GALLERIES !== "d1") return payload;
-  if (!env.DB || !tenantId?.trim()) return payload;
+): Promise<GuestRoomContent> {
+  if (!env.DB || !tenantId?.trim()) {
+    onReadError?.(new Error("d1_not_configured"));
+    return { ...payload, galleries: {} };
+  }
   try {
     const d1Galleries = await loadPublishedGalleries(env.DB, tenantId);
-    if (!Object.keys(d1Galleries).length) return payload;
-    // Per-room merge: D1 wins only for rooms with a published gallery document.
-    // Every other room keeps its existing Webflow gallery.
-    const galleries: RoomTypeCmsGalleryMap = { ...payload.galleries };
-    for (const [roomId, gallery] of Object.entries(d1Galleries)) galleries[roomId] = gallery;
+    const galleries: RoomTypeCmsGalleryMap = { ...d1Galleries };
     return { ...payload, galleries };
   } catch (error) {
-    console.warn("[publishedGalleries] published snapshot read failed; serving Webflow galleries", error);
+    console.warn("[publishedGalleries] published D1 read failed", error);
     onReadError?.(error);
-    return payload;
+    return { ...payload, galleries: {} };
   }
 }

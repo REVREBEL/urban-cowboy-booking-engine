@@ -403,24 +403,6 @@ export function listScopedAmenityEditorial(
 }
 
 /**
- * COW-73: a room only opts into D1-sourced guest amenities once an editor has
- * published its own `room_amenities` document. Without that explicit per-room
- * decision the guest must keep the Webflow list, even if other rooms migrated.
- */
-export async function hasPublishedRoomAmenities(
-  db: D1Database,
-  tenantId: string,
-  roomTypeId: string,
-): Promise<boolean> {
-  const row = await db.prepare(
-    `SELECT 1 FROM content_items
-      WHERE tenant_id = ?1 AND kind = 'room_amenities' AND slug = ?2
-        AND status = 'published'`,
-  ).bind(tenantId, roomTypeId).first();
-  return row !== null;
-}
-
-/**
  * Resolve the canonical media metadata table. Current migrations use
  * `media_assets_metadata`; legacy 0001-0031 snapshots use the singular name.
  */

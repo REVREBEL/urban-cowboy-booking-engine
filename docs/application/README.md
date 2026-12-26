@@ -22,13 +22,12 @@ The goal is to preserve not only what the application does, but why particular i
 
 - [Saved Room Match Email Placeholder](./email-templates/room-match-saved-v1.md) — data contract and implementation TODO for emailing saved matcher results through the cart-recovery/n8n pipeline.
 - [Room Discovery & Matcher Flow](./discovery-room-matcher.md) — how the signboard landing screen, full matcher, room-list modal, matched results, sharing, and saved-match tracking fit together.
-- [Webflow Room Type Reviews](./webflow-room-type-reviews.md) — published Room Type review fields, Mews ID matching, blank-review behavior, and Webflow Cloud KV caching.
-- [Booking Runtime Webflow Dependency Inventory (COW-103)](./booking-runtime-webflow-dependency-inventory.md) — route/consumer/source ownership map, Webflow runtime dependencies and required D1 replacements, Mews ARI authority proof, and wire-up gaps for W3.
 - [Mews ARI Authority Matrix (COW-105)](./mews-authority-matrix.md) — authoritative operations, prohibited sources, D1 reference-data allowlist, guardrails shared with W1/W2, and the tests enforcing each boundary.
-- [Gate 1 Integration Contract v1.0 (COW-107)](./gate1-integration-contract.md) — proposed shared W1/W2/W3 contract: authority matrix, guest envelopes, publication semantics, media identity, acceptance checklist and open decisions.
-- [W3 Cutover Runbook (COW-108)](./w3-cutover-runbook.md) — flag inventory and defaults, parity/migration prerequisites, temporary Webflow photo URL handling, flip order, post-flip verification and rollback.
-- [W3 cutover progress](./w3-cutover-progress.md) — deployed admin bindings, D1 readiness gaps and the data prerequisites before any content flag flip.
-- [W3 Gate 2 Readiness (COW-111)](./w3-gate2-readiness.md) — W3 deliverable status, live desktop/mobile and Mews verification checklist, Webflow runtime retirement inventory and removal sequence, and peer acceptance requirements.
-- [CMS-Driven Booking Footer](./cms-booking-footer.md) — Mews-property-to-Webflow-Location binding, dynamic location/copyright copy, optional legal links, and footer cache behavior.
+- [COW-217 D1-only guest content cutover](./cow217-d1-cutover.md) — current runtime boundary, fail-closed behavior, route coverage, and verification commands.
 
 - [Catskills Mews Identifiers](../catskills-mews-ids.md#deferred-add-on-delivery-tasks) — includes the deferred Connector API task-creation plan for scheduled add-ons and the certification prerequisite.
+
+## Historical migration references
+
+- [Gate 1 Integration Contract v1.0 (COW-107)](./gate1-integration-contract.md) — proposed pre-cutover contract; use the COW-217 cutover note and canonical API docs for current runtime behavior.
+- Earlier W3 cutover, readiness, and provider-dependency documents record the pre-cutover state. They are historical evidence, not current deployment instructions.

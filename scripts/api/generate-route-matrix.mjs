@@ -45,7 +45,7 @@ lines.push("## Environments");
 lines.push("");
 lines.push("| Column | Meaning |");
 lines.push("| --- | --- |");
-lines.push("| **Prod** | Deployed Cloudflare Worker (`wrangler.toml`, `cloudflare.config.ts`) backed by production D1 and server-side Mews/Webflow/Squarespace credentials. |");
+lines.push("| **Prod** | Deployed Cloudflare Worker (`wrangler.toml`, `cloudflare.config.ts`) backed by production D1 and server-side Mews/Squarespace credentials; guest editorial reads are D1-only. |");
 lines.push("| **Local** | Local Cloudflare Vite Worker on `127.0.0.1:8787` (`scripts/dev-worker.mjs`), reached through the admin local-preview proxy. `conditional` = the route is registered but a required binding (`DB`, upload credential or seeded data) may be absent; the handler must then return an explicit error. |");
 lines.push("| **Admin** | `admin-app/app/api/[...path]/route.ts` same-origin proxy allows the path (requires admin session + Cloudflare Access assertion). |");
 lines.push("");

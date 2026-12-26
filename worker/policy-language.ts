@@ -1,6 +1,5 @@
 // Shared policy-language normalization (COW-39).
-// Both the Webflow handler and the D1 adapter map the same published source
-// shape to the app's PolicyLanguage fields.
+// Maps imported editorial source fields to the app's PolicyLanguage contract.
 import type { PolicyLanguage } from "../src/types/policy-language.ts";
 
 export interface PolicySourceItem {

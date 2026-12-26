@@ -18,26 +18,9 @@ export interface Env {
   MEWS_CONFIG_ID: string;
   MEWS_ADULT_AGE_CATEGORY_ID?: string;
   MEWS_CHILD_AGE_CATEGORY_ID?: string;
-  WEBFLOW_CMS_API_TOKEN?: string;
-  WEBFLOW_SITE_ID?: string;
-  WEBFLOW_RATE_CARD_COLLECTION_ID?: string;
-  WEBFLOW_CONTENT_SETTINGS_COLLECTION_ID?: string;
-  WEBFLOW_POLICY_LANGUAGE_ITEM_ID?: string;
-  WEBFLOW_ADD_ON_COLLECTION_ID?: string;
-  WEBFLOW_ROOM_TYPE_COLLECTION_ID?: string;
-  WEBFLOW_LOCATION_COLLECTION_ID?: string;
-  WEBFLOW_BUILDING_COLLECTION_ID?: string;
-  WEBFLOW_AMENITY_COLLECTION_ID?: string;
-  WEBFLOW_PHOTO_HOTSPOT_COLLECTION_ID?: string;
-  WEBFLOW_LOCATION_ITEM_ID?: string;
-  // Webflow Cloud Key Value Store binding for slow-changing CMS overlays.
-  // Optional in local/dev; production should bind this as WEBFLOW_CONTENT_CACHE.
-  WEBFLOW_CONTENT_CACHE?: KVNamespace;
   // ★ UNIQUE endpoint de suivi → n8n → Supabase : reçoit TOUS les events du funnel
   // (chaque étape + paiement initié/validé). C'est LE endpoint du back-office.
   WEBHOOK_EVENTS?: string;
-  // COW-68 per-route flag for the five property settings.
-  CONTENT_SOURCE_SITE_SETTINGS?: string;
   // Cloudflare Access configuration for verified private-route principals.
   CF_ACCESS_TEAM_DOMAIN?: string;
   CF_ACCESS_AUD?: string;
@@ -51,21 +34,6 @@ export interface Env {
   // Legacy shared secret. Kept bound for backward compatibility only; no
   // authorization decision reads it now that Access JWT verification is in place.
   ADMIN_TOKEN?: string;
-  // COW-32 cutover flag: webflow (default) | shadow | d1.
-  CONTENT_SOURCE?: string;
-  // COW-82 guest hotspot flag: webflow (default) | d1. Draft/pending pins are
-  // never served; only published, approved and non-deleted mappings are read.
-  PHOTO_HOTSPOT_SOURCE?: string;
-  // Per-route overrides for the CMS read migration (COW-39). Blank means use
-  // CONTENT_SOURCE, which defaults to webflow until each route is verified.
-  CONTENT_SOURCE_POLICY_LANGUAGE?: string;
-  // COW-104 per-route flag for the guest add-ons adapter.
-  CONTENT_SOURCE_ADD_ONS?: string;
-  // COW-106 guest room-gallery overlay: webflow (default) | d1.
-  CONTENT_SOURCE_ROOM_GALLERIES?: string;
-  // COW-150 per-route flags for the locations and buildings D1 adapters.
-  CONTENT_SOURCE_LOCATIONS?: string;
-  CONTENT_SOURCE_BUILDINGS?: string;
   // COW-164 Messaging and Booking Recovery secret bindings.
   // Provision via `wrangler secret put RECOVERY_ENCRYPTION_SECRET` and
   // `wrangler secret put RECOVERY_HMAC_SECRET` (>= 32 high-entropy characters,
@@ -126,7 +94,6 @@ export interface Property {
   key: string;
   label: string;
   configId: string;
-  locationCmsItemId: string | null;
   adultAgeCategoryId: string;
   childAgeCategoryId: string | null;
   // Infants are sent only when the selected property exposes an infant age category.
@@ -138,7 +105,6 @@ export const propertiesForEnv = (env: Env): Property[] => [
     key: "hotel",
     label: "Urban Cowboy Lodge Catskills",
     configId: env.MEWS_CONFIG_ID,
-    locationCmsItemId: env.WEBFLOW_LOCATION_ITEM_ID || null,
     adultAgeCategoryId: env.MEWS_ADULT_AGE_CATEGORY_ID || AGE_FALLBACK.adult,
     childAgeCategoryId: env.MEWS_CHILD_AGE_CATEGORY_ID || AGE_FALLBACK.child,
     infantAgeCategoryId: null,

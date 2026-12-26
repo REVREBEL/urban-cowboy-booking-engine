@@ -11,7 +11,7 @@ Canonical contract: [`openapi.yaml`](./openapi.yaml) · machine-readable invento
 
 | Column | Meaning |
 | --- | --- |
-| **Prod** | Deployed Cloudflare Worker (`wrangler.toml`, `cloudflare.config.ts`) backed by production D1 and server-side Mews/Webflow/Squarespace credentials. |
+| **Prod** | Deployed Cloudflare Worker (`wrangler.toml`, `cloudflare.config.ts`) backed by production D1 and server-side Mews/Squarespace credentials; guest editorial reads are D1-only. |
 | **Local** | Local Cloudflare Vite Worker on `127.0.0.1:8787` (`scripts/dev-worker.mjs`), reached through the admin local-preview proxy. `conditional` = the route is registered but a required binding (`DB`, upload credential or seeded data) may be absent; the handler must then return an explicit error. |
 | **Admin** | `admin-app/app/api/[...path]/route.ts` same-origin proxy allows the path (requires admin session + Cloudflare Access assertion). |
 
@@ -25,11 +25,11 @@ The SVG upload episode exposed missing local handlers and fabricated mock succes
 
 | Path | Methods | Role | Prod / Local / Admin | Source |
 | --- | --- | --- | --- | --- |
-| `/api/admin/media/upload` | POST | Squarespace image intake (real storage operation) | yes / conditional / yes | `worker/index.ts:485` |
-| `/api/admin/icons/check` | POST | Read-only duplicate/preview check — no mutation | yes / conditional / yes | `worker/index.ts:399` |
-| `/api/admin/icons` | GET, POST | List / create icon | yes / conditional / yes | `worker/index.ts:408` |
-| `/api/admin/icons/{iconId}/svg` | PUT | Replace existing SVG bytes | yes / conditional / yes | `worker/index.ts:378` |
-| `/api/icons/{iconId}.svg` | GET, HEAD | Public SVG bytes (GET/HEAD only) | yes / yes / yes | `worker/index.ts:372` |
+| `/api/admin/media/upload` | POST | Squarespace image intake (real storage operation) | yes / conditional / yes | `worker/index.ts:482` |
+| `/api/admin/icons/check` | POST | Read-only duplicate/preview check — no mutation | yes / conditional / yes | `worker/index.ts:396` |
+| `/api/admin/icons` | GET, POST | List / create icon | yes / conditional / yes | `worker/index.ts:405` |
+| `/api/admin/icons/{iconId}/svg` | PUT | Replace existing SVG bytes | yes / conditional / yes | `worker/index.ts:375` |
+| `/api/icons/{iconId}.svg` | GET, HEAD | Public SVG bytes (GET/HEAD only) | yes / yes / yes | `worker/index.ts:369` |
 
 Notes on the flagged combinations:
 
@@ -58,111 +58,111 @@ Columns: **Methods** (all accepted HTTP methods), **Prod / Local / Admin** avail
 
 | Path | Methods | Prod / Local / Admin | Source | Writes | Storage |
 | --- | --- | --- | --- | --- | --- |
-| `/api/admin/amenities` | GET | yes / conditional / yes | `worker/index.ts:774` | — | D1 (amenities_features, editorial overlays) |
-| `/api/admin/amenities-features` | GET, POST | yes / conditional / yes | `worker/index.ts:388` | POST | D1 (amenities_features, editorial overlays) |
-| `/api/admin/amenities-features/{featureId}/icon` | PATCH | yes / conditional / yes | `worker/index.ts:393` | PATCH | D1 (amenities_features, editorial overlays) |
-| `/api/admin/amenities-features/{featureId}/scope` | PATCH | yes / conditional / yes | `worker/index.ts:393` | PATCH | D1 (amenities_features, editorial overlays) |
+| `/api/admin/amenities` | GET | yes / conditional / yes | `worker/index.ts:771` | — | D1 (amenities_features, editorial overlays) |
+| `/api/admin/amenities-features` | GET, POST | yes / conditional / yes | `worker/index.ts:385` | POST | D1 (amenities_features, editorial overlays) |
+| `/api/admin/amenities-features/{featureId}/icon` | PATCH | yes / conditional / yes | `worker/index.ts:390` | PATCH | D1 (amenities_features, editorial overlays) |
+| `/api/admin/amenities-features/{featureId}/scope` | PATCH | yes / conditional / yes | `worker/index.ts:390` | PATCH | D1 (amenities_features, editorial overlays) |
 
 ### analytics (1 path)
 
 | Path | Methods | Prod / Local / Admin | Source | Writes | Storage |
 | --- | --- | --- | --- | --- | --- |
-| `/api/analytics/summary` | GET | yes / yes / yes | `worker/index.ts:1184` | — | D1 reporting read model |
+| `/api/analytics/summary` | GET | yes / yes / yes | `worker/index.ts:1181` | — | D1 reporting read model |
 
 ### audit-sync (3 paths)
 
 | Path | Methods | Prod / Local / Admin | Source | Writes | Storage |
 | --- | --- | --- | --- | --- | --- |
 | `/api/admin/audit-logs` | GET | yes / conditional / yes | `worker/audit-sync.ts:844` | — | D1 (audit_logs) |
-| `/api/admin/data-sync` | GET | yes / conditional / yes | `worker/index.ts:294` | — | D1 + Mews reference sync |
+| `/api/admin/data-sync` | GET | yes / conditional / yes | `worker/index.ts:291` | — | D1 + Mews reference sync |
 | `/api/admin/data-sync/mews-references` | POST | yes / conditional / yes | `worker/audit-sync.ts:2004` | POST | D1 + Mews reference sync |
 
 ### booking-recovery (14 paths)
 
 | Path | Methods | Prod / Local / Admin | Source | Writes | Storage |
 | --- | --- | --- | --- | --- | --- |
-| `/api/admin/recovery/campaigns` | GET, POST | yes / conditional / yes | `worker/index.ts:1094` | POST | D1 (recovery state) |
-| `/api/admin/recovery/campaigns/{campaignId}` | GET, PUT, PATCH, DELETE | yes / conditional / yes | `worker/index.ts:1099` | PUT, PATCH, DELETE | D1 (recovery state) |
-| `/api/admin/recovery/carts` | GET, POST | yes / conditional / yes | `worker/index.ts:1109` | POST | D1 (recovery state) |
-| `/api/admin/recovery/carts/{cartId}` | GET, PUT, PATCH, DELETE | yes / conditional / yes | `worker/index.ts:1149` | PUT, PATCH, DELETE | D1 (recovery state) |
-| `/api/admin/recovery/carts/{cartId}/reservation-link` | POST, PUT | yes / conditional / yes | `worker/index.ts:1133` | POST, PUT | D1 (recovery state) |
-| `/api/admin/recovery/carts/{cartId}/revalidate` | POST | yes / conditional / yes | `worker/index.ts:1141` | POST | D1 (recovery state) |
-| `/api/admin/recovery/carts/{cartId}/tokens` | POST | yes / conditional / yes | `worker/index.ts:1125` | POST | D1 (recovery state) |
-| `/api/admin/recovery/carts/{cartId}/tokens/{tokenId}` | DELETE | yes / conditional / yes | `worker/index.ts:1114` | DELETE | D1 (recovery state) |
-| `/api/admin/recovery/consent` | POST | yes / conditional / yes | `worker/index.ts:1163` | POST | D1 (recovery state) |
-| `/api/admin/recovery/contacts` | POST | yes / conditional / yes | `worker/index.ts:1159` | POST | D1 (recovery state) |
-| `/api/admin/recovery/deliveries` | GET, POST | yes / conditional / yes | `worker/index.ts:1167` | POST | D1 (recovery state) |
-| `/api/admin/recovery/deliveries/{deliveryId}/dispatch` | POST | yes / conditional / yes | `worker/index.ts:1172` | POST | D1 (recovery state) |
-| `/api/admin/recovery/redeem` | POST | yes / conditional / yes | `worker/index.ts:1180` | POST | D1 (recovery state) |
-| `/api/recovery` | GET | yes / yes / yes | `worker/index.ts:1090` | — | D1 read model |
+| `/api/admin/recovery/campaigns` | GET, POST | yes / conditional / yes | `worker/index.ts:1091` | POST | D1 (recovery state) |
+| `/api/admin/recovery/campaigns/{campaignId}` | GET, PUT, PATCH, DELETE | yes / conditional / yes | `worker/index.ts:1096` | PUT, PATCH, DELETE | D1 (recovery state) |
+| `/api/admin/recovery/carts` | GET, POST | yes / conditional / yes | `worker/index.ts:1106` | POST | D1 (recovery state) |
+| `/api/admin/recovery/carts/{cartId}` | GET, PUT, PATCH, DELETE | yes / conditional / yes | `worker/index.ts:1146` | PUT, PATCH, DELETE | D1 (recovery state) |
+| `/api/admin/recovery/carts/{cartId}/reservation-link` | POST, PUT | yes / conditional / yes | `worker/index.ts:1130` | POST, PUT | D1 (recovery state) |
+| `/api/admin/recovery/carts/{cartId}/revalidate` | POST | yes / conditional / yes | `worker/index.ts:1138` | POST | D1 (recovery state) |
+| `/api/admin/recovery/carts/{cartId}/tokens` | POST | yes / conditional / yes | `worker/index.ts:1122` | POST | D1 (recovery state) |
+| `/api/admin/recovery/carts/{cartId}/tokens/{tokenId}` | DELETE | yes / conditional / yes | `worker/index.ts:1111` | DELETE | D1 (recovery state) |
+| `/api/admin/recovery/consent` | POST | yes / conditional / yes | `worker/index.ts:1160` | POST | D1 (recovery state) |
+| `/api/admin/recovery/contacts` | POST | yes / conditional / yes | `worker/index.ts:1156` | POST | D1 (recovery state) |
+| `/api/admin/recovery/deliveries` | GET, POST | yes / conditional / yes | `worker/index.ts:1164` | POST | D1 (recovery state) |
+| `/api/admin/recovery/deliveries/{deliveryId}/dispatch` | POST | yes / conditional / yes | `worker/index.ts:1169` | POST | D1 (recovery state) |
+| `/api/admin/recovery/redeem` | POST | yes / conditional / yes | `worker/index.ts:1177` | POST | D1 (recovery state) |
+| `/api/recovery` | GET | yes / yes / yes | `worker/index.ts:1087` | — | D1 read model |
 
 ### content-editor (7 paths)
 
 | Path | Methods | Prod / Local / Admin | Source | Writes | Storage |
 | --- | --- | --- | --- | --- | --- |
-| `/api/content/editor/items` | GET, POST | yes / yes / yes | `worker/index.ts:476` | POST | D1 (content_items, content_revisions, editorial_entity_links) |
-| `/api/content/editor/items/{itemId}` | GET, PATCH | yes / yes / yes | `worker/index.ts:469` | PATCH | D1 (content_items, content_revisions, editorial_entity_links) |
-| `/api/content/editor/items/{itemId}/archive` | PATCH | yes / yes / yes | `worker/index.ts:458` | PATCH | D1 (content_items, content_revisions, editorial_entity_links) |
-| `/api/content/editor/items/{itemId}/discard` | DELETE | yes / yes / yes | `worker/index.ts:452` | DELETE | D1 (content_items, content_revisions, editorial_entity_links) |
-| `/api/content/editor/items/{itemId}/metadata` | PATCH | yes / yes / yes | `worker/index.ts:464` | PATCH | D1 (content_items, content_revisions, editorial_entity_links) |
-| `/api/content/editor/items/{itemId}/publish` | POST | yes / yes / yes | `worker/index.ts:444` | POST | D1 (content_items, content_revisions, editorial_entity_links) |
-| `/api/content/editor/items/{itemId}/rollback` | POST | yes / yes / yes | `worker/index.ts:444` | POST | D1 (content_items, content_revisions, editorial_entity_links) |
+| `/api/content/editor/items` | GET, POST | yes / yes / yes | `worker/index.ts:473` | POST | D1 (content_items, content_revisions, editorial_entity_links) |
+| `/api/content/editor/items/{itemId}` | GET, PATCH | yes / yes / yes | `worker/index.ts:466` | PATCH | D1 (content_items, content_revisions, editorial_entity_links) |
+| `/api/content/editor/items/{itemId}/archive` | PATCH | yes / yes / yes | `worker/index.ts:455` | PATCH | D1 (content_items, content_revisions, editorial_entity_links) |
+| `/api/content/editor/items/{itemId}/discard` | DELETE | yes / yes / yes | `worker/index.ts:449` | DELETE | D1 (content_items, content_revisions, editorial_entity_links) |
+| `/api/content/editor/items/{itemId}/metadata` | PATCH | yes / yes / yes | `worker/index.ts:461` | PATCH | D1 (content_items, content_revisions, editorial_entity_links) |
+| `/api/content/editor/items/{itemId}/publish` | POST | yes / yes / yes | `worker/index.ts:441` | POST | D1 (content_items, content_revisions, editorial_entity_links) |
+| `/api/content/editor/items/{itemId}/rollback` | POST | yes / yes / yes | `worker/index.ts:441` | POST | D1 (content_items, content_revisions, editorial_entity_links) |
 
 ### custom-themes (8 paths)
 
 | Path | Methods | Prod / Local / Admin | Source | Writes | Storage |
 | --- | --- | --- | --- | --- | --- |
-| `/api/theme.css` | GET | yes / yes / no | `worker/index.ts:563` | — | generated CSS asset |
-| `/api/themes` | GET, POST | yes / conditional / yes | `worker/index.ts:622` | POST | D1 (custom themes, revisions) + generated CSS asset |
-| `/api/themes/{id}` | GET, PATCH | yes / conditional / yes | `worker/index.ts:611` | PATCH | D1 (custom themes, revisions) + generated CSS asset |
-| `/api/themes/{id}/draft` | PUT, DELETE | yes / conditional / yes | `worker/index.ts:570` | PUT, DELETE | D1 (custom themes, revisions) + generated CSS asset |
-| `/api/themes/{id}/publish` | POST | yes / conditional / yes | `worker/index.ts:579` | POST | D1 (custom themes, revisions) + generated CSS asset |
-| `/api/themes/{id}/revalidate` | POST | yes / conditional / yes | `worker/index.ts:587` | POST | D1 (custom themes, revisions) + generated CSS asset |
-| `/api/themes/{id}/revisions` | GET | yes / conditional / yes | `worker/index.ts:595` | — | D1 (custom themes, revisions) + generated CSS asset |
-| `/api/themes/{id}/rollback` | POST | yes / conditional / yes | `worker/index.ts:603` | POST | D1 (custom themes, revisions) + generated CSS asset |
+| `/api/theme.css` | GET | yes / yes / no | `worker/index.ts:560` | — | generated CSS asset |
+| `/api/themes` | GET, POST | yes / conditional / yes | `worker/index.ts:619` | POST | D1 (custom themes, revisions) + generated CSS asset |
+| `/api/themes/{id}` | GET, PATCH | yes / conditional / yes | `worker/index.ts:608` | PATCH | D1 (custom themes, revisions) + generated CSS asset |
+| `/api/themes/{id}/draft` | PUT, DELETE | yes / conditional / yes | `worker/index.ts:567` | PUT, DELETE | D1 (custom themes, revisions) + generated CSS asset |
+| `/api/themes/{id}/publish` | POST | yes / conditional / yes | `worker/index.ts:576` | POST | D1 (custom themes, revisions) + generated CSS asset |
+| `/api/themes/{id}/revalidate` | POST | yes / conditional / yes | `worker/index.ts:584` | POST | D1 (custom themes, revisions) + generated CSS asset |
+| `/api/themes/{id}/revisions` | GET | yes / conditional / yes | `worker/index.ts:592` | — | D1 (custom themes, revisions) + generated CSS asset |
+| `/api/themes/{id}/rollback` | POST | yes / conditional / yes | `worker/index.ts:600` | POST | D1 (custom themes, revisions) + generated CSS asset |
 
 ### d1-preview (1 path)
 
 | Path | Methods | Prod / Local / Admin | Source | Writes | Storage |
 | --- | --- | --- | --- | --- | --- |
-| `/api/d1/add-ons` | GET | yes / yes / yes | `worker/index.ts:1078` | — | D1 read model |
+| `/api/d1/add-ons` | GET | yes / yes / yes | `worker/index.ts:1075` | — | D1 read model |
 
 ### engine-options (4 paths)
 
 | Path | Methods | Prod / Local / Admin | Source | Writes | Storage |
 | --- | --- | --- | --- | --- | --- |
-| `/api/admin/app-settings` | GET, POST | yes / conditional / yes | `worker/index.ts:430` | POST | D1 (app_settings registry) |
-| `/api/admin/app-settings/{settingKey}` | PATCH | yes / conditional / yes | `worker/index.ts:425` | PATCH | D1 (app_settings registry) |
-| `/api/admin/engine-options` | GET, PATCH | yes / conditional / yes | `worker/index.ts:419` | PATCH | D1 (app_settings) |
-| `/api/engine-options/flags` | GET | yes / yes / yes | `worker/index.ts:414` | — | D1 (app_settings) |
+| `/api/admin/app-settings` | GET, POST | yes / conditional / yes | `worker/index.ts:427` | POST | D1 (app_settings registry) |
+| `/api/admin/app-settings/{settingKey}` | PATCH | yes / conditional / yes | `worker/index.ts:422` | PATCH | D1 (app_settings registry) |
+| `/api/admin/engine-options` | GET, PATCH | yes / conditional / yes | `worker/index.ts:416` | PATCH | D1 (app_settings) |
+| `/api/engine-options/flags` | GET | yes / yes / yes | `worker/index.ts:411` | — | D1 (app_settings) |
 
 ### guest-content (12 paths)
 
 | Path | Methods | Prod / Local / Admin | Source | Writes | Storage |
 | --- | --- | --- | --- | --- | --- |
-| `/api/content/add-ons` | GET | yes / yes / yes | `worker/index.ts:352` | — | D1 read model / Webflow CMS adapter + KV WEBFLOW_CONTENT_CACHE |
-| `/api/content/app-copy` | GET | yes / yes / yes | `worker/index.ts:332` | — | D1 read model / Webflow CMS adapter + KV WEBFLOW_CONTENT_CACHE |
-| `/api/content/buildings` | GET | yes / yes / yes | `worker/index.ts:364` | — | D1 read model / Webflow CMS adapter + KV WEBFLOW_CONTENT_CACHE |
-| `/api/content/instagram-posts` | GET | yes / yes / yes | `worker/index.ts:769` | — | D1 read model / Webflow CMS adapter + KV WEBFLOW_CONTENT_CACHE |
-| `/api/content/items` | GET | yes / yes / yes | `worker/index.ts:439` | — | D1 read model / Webflow CMS adapter + KV WEBFLOW_CONTENT_CACHE |
-| `/api/content/locations` | GET | yes / yes / yes | `worker/index.ts:360` | — | D1 read model / Webflow CMS adapter + KV WEBFLOW_CONTENT_CACHE |
-| `/api/content/offers` | GET | yes / yes / yes | `worker/index.ts:1082` | — | D1 rates read model |
-| `/api/content/policy-language` | GET | yes / yes / yes | `worker/index.ts:327` | — | D1 read model / Webflow CMS adapter + KV WEBFLOW_CONTENT_CACHE |
-| `/api/content/rate-cards` | GET | yes / yes / yes | `worker/index.ts:348` | — | D1 read model / Webflow CMS adapter + KV WEBFLOW_CONTENT_CACHE |
-| `/api/content/room-type-reviews` | GET | yes / yes / yes | `worker/index.ts:356` | — | D1 read model / Webflow CMS adapter + KV WEBFLOW_CONTENT_CACHE |
-| `/api/content/site-settings` | GET | yes / yes / yes | `worker/index.ts:368` | — | D1 read model / Webflow CMS adapter + KV WEBFLOW_CONTENT_CACHE |
-| `/api/content/upgrades` | GET | yes / yes / yes | `worker/index.ts:1086` | — | D1 upgrades read model |
+| `/api/content/add-ons` | GET | yes / yes / yes | `worker/index.ts:349` | — | canonical D1 read model |
+| `/api/content/app-copy` | GET | yes / yes / yes | `worker/index.ts:329` | — | canonical D1 read model |
+| `/api/content/buildings` | GET | yes / yes / yes | `worker/index.ts:361` | — | canonical D1 read model |
+| `/api/content/instagram-posts` | GET | yes / yes / yes | `worker/index.ts:766` | — | canonical D1 read model |
+| `/api/content/items` | GET | yes / yes / yes | `worker/index.ts:436` | — | canonical D1 read model |
+| `/api/content/locations` | GET | yes / yes / yes | `worker/index.ts:357` | — | canonical D1 read model |
+| `/api/content/offers` | GET | yes / yes / yes | `worker/index.ts:1079` | — | D1 rates read model |
+| `/api/content/policy-language` | GET | yes / yes / yes | `worker/index.ts:324` | — | canonical D1 read model |
+| `/api/content/rate-cards` | GET | yes / yes / yes | `worker/index.ts:345` | — | canonical D1 read model |
+| `/api/content/room-type-reviews` | GET | yes / yes / yes | `worker/index.ts:353` | — | canonical D1 read model |
+| `/api/content/site-settings` | GET | yes / yes / yes | `worker/index.ts:365` | — | canonical D1 read model |
+| `/api/content/upgrades` | GET | yes / yes / yes | `worker/index.ts:1083` | — | D1 upgrades read model |
 
 ### icons-svg (6 paths)
 
 | Path | Methods | Prod / Local / Admin | Source | Writes | Storage |
 | --- | --- | --- | --- | --- | --- |
-| `/api/admin/icons` | GET, POST | yes / conditional / yes | `worker/index.ts:408` | POST | D1 (icons, amenities_features) + asset registry |
-| `/api/admin/icons/{iconId}/scope` | PATCH | yes / conditional / yes | `worker/index.ts:383` | PATCH | D1 (icons, amenities_features) + asset registry |
-| `/api/admin/icons/{iconId}/status` | PATCH | yes / conditional / yes | `worker/index.ts:403` | PATCH | D1 (icons, amenities_features) + asset registry |
-| `/api/admin/icons/{iconId}/svg` | PUT | yes / conditional / yes | `worker/index.ts:378` | PUT | D1 (icons, amenities_features) + asset registry |
-| `/api/admin/icons/check` | POST | yes / conditional / yes | `worker/index.ts:399` | POST | D1 (icons, amenities_features) + asset registry |
-| `/api/icons/{iconId}.svg` | GET, HEAD | yes / yes / yes | `worker/index.ts:372` | — | D1 icon registry (SVG bytes) |
+| `/api/admin/icons` | GET, POST | yes / conditional / yes | `worker/index.ts:405` | POST | D1 (icons, amenities_features) + asset registry |
+| `/api/admin/icons/{iconId}/scope` | PATCH | yes / conditional / yes | `worker/index.ts:380` | PATCH | D1 (icons, amenities_features) + asset registry |
+| `/api/admin/icons/{iconId}/status` | PATCH | yes / conditional / yes | `worker/index.ts:400` | PATCH | D1 (icons, amenities_features) + asset registry |
+| `/api/admin/icons/{iconId}/svg` | PUT | yes / conditional / yes | `worker/index.ts:375` | PUT | D1 (icons, amenities_features) + asset registry |
+| `/api/admin/icons/check` | POST | yes / conditional / yes | `worker/index.ts:396` | POST | D1 (icons, amenities_features) + asset registry |
+| `/api/icons/{iconId}.svg` | GET, HEAD | yes / yes / yes | `worker/index.ts:369` | — | D1 icon registry (SVG bytes) |
 
 Flagged / annotated: `/api/admin/icons`, `/api/admin/icons/{iconId}/svg`, `/api/admin/icons/check`, `/api/icons/{iconId}.svg`.
 
@@ -170,13 +170,13 @@ Flagged / annotated: `/api/admin/icons`, `/api/admin/icons/{iconId}/svg`, `/api/
 
 | Path | Methods | Prod / Local / Admin | Source | Writes | Storage |
 | --- | --- | --- | --- | --- | --- |
-| `/api/admin/media` | GET, POST | yes / conditional / yes | `worker/index.ts:511` | POST | D1 (media_assets, versions) + Squarespace asset URL |
-| `/api/admin/media/{mediaId}` | GET | yes / conditional / yes | `worker/index.ts:503` | — | D1 (media_assets, versions) + Squarespace asset URL |
-| `/api/admin/media/{mediaId}/aliases` | POST | yes / conditional / yes | `worker/index.ts:490` | POST | D1 (media_assets, versions) + Squarespace asset URL |
-| `/api/admin/media/{mediaId}/placements` | POST | yes / conditional / yes | `worker/index.ts:490` | POST | D1 (media_assets, versions) + Squarespace asset URL |
-| `/api/admin/media/{mediaId}/replace` | POST | yes / conditional / yes | `worker/index.ts:490` | POST | D1 (media_assets, versions) + Squarespace asset URL |
-| `/api/admin/media/{mediaId}/retire` | POST | yes / conditional / yes | `worker/index.ts:490` | POST | D1 (media_assets, versions) + Squarespace asset URL |
-| `/api/admin/media/upload` | POST | yes / conditional / yes | `worker/index.ts:485` | POST | D1 (media_assets, versions) + Squarespace asset URL |
+| `/api/admin/media` | GET, POST | yes / conditional / yes | `worker/index.ts:508` | POST | D1 (media_assets, versions) + Squarespace asset URL |
+| `/api/admin/media/{mediaId}` | GET | yes / conditional / yes | `worker/index.ts:500` | — | D1 (media_assets, versions) + Squarespace asset URL |
+| `/api/admin/media/{mediaId}/aliases` | POST | yes / conditional / yes | `worker/index.ts:487` | POST | D1 (media_assets, versions) + Squarespace asset URL |
+| `/api/admin/media/{mediaId}/placements` | POST | yes / conditional / yes | `worker/index.ts:487` | POST | D1 (media_assets, versions) + Squarespace asset URL |
+| `/api/admin/media/{mediaId}/replace` | POST | yes / conditional / yes | `worker/index.ts:487` | POST | D1 (media_assets, versions) + Squarespace asset URL |
+| `/api/admin/media/{mediaId}/retire` | POST | yes / conditional / yes | `worker/index.ts:487` | POST | D1 (media_assets, versions) + Squarespace asset URL |
+| `/api/admin/media/upload` | POST | yes / conditional / yes | `worker/index.ts:482` | POST | D1 (media_assets, versions) + Squarespace asset URL |
 
 Flagged / annotated: `/api/admin/media/upload`.
 
@@ -202,114 +202,114 @@ Flagged / annotated: `/api/admin/media/upload`.
 
 | Path | Methods | Prod / Local / Admin | Source | Writes | Storage |
 | --- | --- | --- | --- | --- | --- |
-| `/api/admin/activities` | GET, POST | yes / conditional / yes | `worker/index.ts:721` | POST | D1 (activities, activity locations) |
-| `/api/admin/activities/{activityId}` | GET, POST, PUT, PATCH, DELETE | yes / conditional / yes | `worker/index.ts:709` | POST, PUT, PATCH, DELETE | D1 (activities, activity locations) |
-| `/api/admin/activities/{activityId}/locations/{locationId}` | POST, PUT | yes / conditional / yes | `worker/index.ts:696` | POST, PUT | D1 (activities, activity locations) |
-| `/api/admin/events` | GET, POST | yes / conditional / yes | `worker/index.ts:738` | POST | D1 (events) |
-| `/api/admin/events/{eventId}` | GET, POST, PUT, PATCH, DELETE | yes / conditional / yes | `worker/index.ts:726` | POST, PUT, PATCH, DELETE | D1 (events) |
-| `/api/admin/outlet-types` | GET | yes / conditional / yes | `worker/index.ts:675` | — | D1 (outlets, outlet_types, activities) |
-| `/api/admin/outlets` | GET, POST | yes / conditional / yes | `worker/index.ts:691` | POST | D1 (outlets, outlet_types, activities) |
-| `/api/admin/outlets/{outletId}` | GET, POST, PUT, PATCH, DELETE | yes / conditional / yes | `worker/index.ts:679` | POST, PUT, PATCH, DELETE | D1 (outlets, outlet_types, activities) |
-| `/api/content/events` | GET | yes / yes / yes | `worker/index.ts:1074` | — | D1 events |
-| `/api/content/events/occurrences` | GET | yes / yes / yes | `worker/index.ts:1070` | — | D1 events |
-| `/api/content/events/preview` | POST | yes / yes / yes | `worker/index.ts:1066` | POST | D1 events (read-only preview) |
-| `/api/content/events/venues` | GET | yes / yes / yes | `worker/index.ts:1062` | — | D1 buildings + outlets |
+| `/api/admin/activities` | GET, POST | yes / conditional / yes | `worker/index.ts:718` | POST | D1 (activities, activity locations) |
+| `/api/admin/activities/{activityId}` | GET, POST, PUT, PATCH, DELETE | yes / conditional / yes | `worker/index.ts:706` | POST, PUT, PATCH, DELETE | D1 (activities, activity locations) |
+| `/api/admin/activities/{activityId}/locations/{locationId}` | POST, PUT | yes / conditional / yes | `worker/index.ts:693` | POST, PUT | D1 (activities, activity locations) |
+| `/api/admin/events` | GET, POST | yes / conditional / yes | `worker/index.ts:735` | POST | D1 (events) |
+| `/api/admin/events/{eventId}` | GET, POST, PUT, PATCH, DELETE | yes / conditional / yes | `worker/index.ts:723` | POST, PUT, PATCH, DELETE | D1 (events) |
+| `/api/admin/outlet-types` | GET | yes / conditional / yes | `worker/index.ts:672` | — | D1 (outlets, outlet_types, activities) |
+| `/api/admin/outlets` | GET, POST | yes / conditional / yes | `worker/index.ts:688` | POST | D1 (outlets, outlet_types, activities) |
+| `/api/admin/outlets/{outletId}` | GET, POST, PUT, PATCH, DELETE | yes / conditional / yes | `worker/index.ts:676` | POST, PUT, PATCH, DELETE | D1 (outlets, outlet_types, activities) |
+| `/api/content/events` | GET | yes / yes / yes | `worker/index.ts:1071` | — | D1 events |
+| `/api/content/events/occurrences` | GET | yes / yes / yes | `worker/index.ts:1067` | — | D1 events |
+| `/api/content/events/preview` | POST | yes / yes / yes | `worker/index.ts:1063` | POST | D1 events (read-only preview) |
+| `/api/content/events/venues` | GET | yes / yes / yes | `worker/index.ts:1059` | — | D1 buildings + outlets |
 
 ### policies (7 paths)
 
 | Path | Methods | Prod / Local / Admin | Source | Writes | Storage |
 | --- | --- | --- | --- | --- | --- |
-| `/api/admin/policies` | GET, POST | yes / conditional / yes | `worker/index.ts:1019` | POST | D1 (policies, assignments, ref_geo_rules) |
-| `/api/admin/policies/{policyId}` | GET, PUT, PATCH, DELETE | yes / conditional / yes | `worker/index.ts:1008` | PUT, PATCH, DELETE | D1 (policies, assignments, ref_geo_rules) |
-| `/api/admin/policies/{policyId}/assignments` | GET, POST | yes / conditional / yes | `worker/index.ts:989` | POST | D1 (policies, assignments, ref_geo_rules) |
-| `/api/admin/policies/{policyId}/assignments/{assignmentId}` | PATCH, DELETE | yes / conditional / yes | `worker/index.ts:976` | PATCH, DELETE | D1 (policies, assignments, ref_geo_rules) |
-| `/api/admin/policies/{policyId}/availability` | PUT | yes / conditional / yes | `worker/index.ts:999` | PUT | D1 (policies, assignments, ref_geo_rules) |
-| `/api/admin/policies/lookups` | GET | yes / conditional / yes | `worker/index.ts:972` | — | D1 (policies, assignments, ref_geo_rules) |
-| `/api/admin/policy-targets/{targetType}/{targetId}/assignments` | GET, PUT | yes / conditional / yes | `worker/index.ts:1024` | PUT | D1 (policies, assignments, ref_geo_rules) |
+| `/api/admin/policies` | GET, POST | yes / conditional / yes | `worker/index.ts:1016` | POST | D1 (policies, assignments, ref_geo_rules) |
+| `/api/admin/policies/{policyId}` | GET, PUT, PATCH, DELETE | yes / conditional / yes | `worker/index.ts:1005` | PUT, PATCH, DELETE | D1 (policies, assignments, ref_geo_rules) |
+| `/api/admin/policies/{policyId}/assignments` | GET, POST | yes / conditional / yes | `worker/index.ts:986` | POST | D1 (policies, assignments, ref_geo_rules) |
+| `/api/admin/policies/{policyId}/assignments/{assignmentId}` | PATCH, DELETE | yes / conditional / yes | `worker/index.ts:973` | PATCH, DELETE | D1 (policies, assignments, ref_geo_rules) |
+| `/api/admin/policies/{policyId}/availability` | PUT | yes / conditional / yes | `worker/index.ts:996` | PUT | D1 (policies, assignments, ref_geo_rules) |
+| `/api/admin/policies/lookups` | GET | yes / conditional / yes | `worker/index.ts:969` | — | D1 (policies, assignments, ref_geo_rules) |
+| `/api/admin/policy-targets/{targetType}/{targetId}/assignments` | GET, PUT | yes / conditional / yes | `worker/index.ts:1021` | PUT | D1 (policies, assignments, ref_geo_rules) |
 
 ### property-scope (5 paths)
 
 | Path | Methods | Prod / Local / Admin | Source | Writes | Storage |
 | --- | --- | --- | --- | --- | --- |
-| `/api/admin/property-editor/buildings/{entityId}` | GET | yes / conditional / yes | `worker/index.ts:306` | — | D1 (locations, buildings, property editor) |
-| `/api/admin/property-editor/locations/{entityId}` | GET | yes / conditional / yes | `worker/index.ts:306` | — | D1 (locations, buildings, property editor) |
-| `/api/admin/property-editor/locations/{locationId}/publish` | POST | yes / conditional / yes | `worker/index.ts:298` | POST | D1 (locations, buildings, property editor) |
-| `/api/admin/property-scope` | GET | yes / conditional / yes | `worker/index.ts:256` | — | D1 (locations, buildings, property editor) |
-| `/api/admin/references` | GET | yes / conditional / yes | `worker/index.ts:252` | — | D1 reference lookups |
+| `/api/admin/property-editor/buildings/{entityId}` | GET | yes / conditional / yes | `worker/index.ts:303` | — | D1 (locations, buildings, property editor) |
+| `/api/admin/property-editor/locations/{entityId}` | GET | yes / conditional / yes | `worker/index.ts:303` | — | D1 (locations, buildings, property editor) |
+| `/api/admin/property-editor/locations/{locationId}/publish` | POST | yes / conditional / yes | `worker/index.ts:295` | POST | D1 (locations, buildings, property editor) |
+| `/api/admin/property-scope` | GET | yes / conditional / yes | `worker/index.ts:253` | — | D1 (locations, buildings, property editor) |
+| `/api/admin/references` | GET | yes / conditional / yes | `worker/index.ts:249` | — | D1 reference lookups |
 
 ### property-settings (1 path)
 
 | Path | Methods | Prod / Local / Admin | Source | Writes | Storage |
 | --- | --- | --- | --- | --- | --- |
-| `/api/admin/site-settings` | GET | yes / conditional / yes | `worker/index.ts:435` | — | D1 + CMS site settings adapter |
+| `/api/admin/site-settings` | GET | yes / conditional / yes | `worker/index.ts:432` | — | D1 (site_settings content revisions) |
 
 ### published-snapshots (4 paths)
 
 | Path | Methods | Prod / Local / Admin | Source | Writes | Storage |
 | --- | --- | --- | --- | --- | --- |
-| `/api/content/parity` | GET | yes / yes / yes | `worker/index.ts:1058` | — | D1 parity reports |
-| `/api/content/snapshots` | POST | yes / yes / yes | `worker/index.ts:1049` | POST | D1 + published snapshots |
-| `/api/content/snapshots/{collection}` | GET | yes / yes / yes | `worker/index.ts:1053` | — | D1 + published snapshots |
-| `/api/content/snapshots/rollback` | POST | yes / yes / yes | `worker/index.ts:1045` | POST | D1 + published snapshots |
+| `/api/content/parity` | GET | yes / yes / yes | `worker/index.ts:1055` | — | D1 parity reports |
+| `/api/content/snapshots` | POST | yes / yes / yes | `worker/index.ts:1046` | POST | D1 published snapshots |
+| `/api/content/snapshots/{collection}` | GET | yes / yes / yes | `worker/index.ts:1050` | — | D1 published snapshots |
+| `/api/content/snapshots/rollback` | POST | yes / yes / yes | `worker/index.ts:1042` | POST | D1 published snapshots |
 
 ### rates-rate-cards (8 paths)
 
 | Path | Methods | Prod / Local / Admin | Source | Writes | Storage |
 | --- | --- | --- | --- | --- | --- |
-| `/api/admin/rate-cards` | GET | yes / conditional / yes | `worker/index.ts:655` | — | D1 (rates, rate_cards) + ASSETS artwork |
-| `/api/admin/rate-cards/{rateId}` | GET, POST, PUT, PATCH, DELETE | yes / conditional / yes | `worker/index.ts:643` | POST, PUT, PATCH, DELETE | D1 (rates, rate_cards) + ASSETS artwork |
-| `/api/admin/rate-cards/artwork/{file}` | GET, HEAD, POST | yes / conditional / yes | `worker/index.ts:635` | POST | D1 (rates, rate_cards) + ASSETS artwork |
-| `/api/admin/rate-cards/artwork/upload` | POST | yes / conditional / yes | `worker/index.ts:635` | POST | D1 (rates, rate_cards) + ASSETS artwork |
-| `/api/admin/rate-cards/lookups` | GET | yes / conditional / yes | `worker/index.ts:631` | — | D1 (rates, rate_cards) + ASSETS artwork |
-| `/api/admin/rates` | GET, POST | yes / conditional / yes | `worker/index.ts:669` | POST | D1 (rates, ref_geo_rules) |
-| `/api/admin/rates/{rateId}` | GET, PUT, PATCH, DELETE | yes / conditional / yes | `worker/index.ts:659` | PUT, PATCH, DELETE | D1 (rates, ref_geo_rules) |
-| `/api/admin/rates/{rateId}/geo-targeting` | GET, PUT | yes / conditional / yes | `worker/index.ts:1034` | PUT | D1 (rates, ref_geo_rules) |
+| `/api/admin/rate-cards` | GET | yes / conditional / yes | `worker/index.ts:652` | — | D1 (rates, rate_cards) + ASSETS artwork |
+| `/api/admin/rate-cards/{rateId}` | GET, POST, PUT, PATCH, DELETE | yes / conditional / yes | `worker/index.ts:640` | POST, PUT, PATCH, DELETE | D1 (rates, rate_cards) + ASSETS artwork |
+| `/api/admin/rate-cards/artwork/{file}` | GET, HEAD, POST | yes / conditional / yes | `worker/index.ts:632` | POST | D1 (rates, rate_cards) + ASSETS artwork |
+| `/api/admin/rate-cards/artwork/upload` | POST | yes / conditional / yes | `worker/index.ts:632` | POST | D1 (rates, rate_cards) + ASSETS artwork |
+| `/api/admin/rate-cards/lookups` | GET | yes / conditional / yes | `worker/index.ts:628` | — | D1 (rates, rate_cards) + ASSETS artwork |
+| `/api/admin/rates` | GET, POST | yes / conditional / yes | `worker/index.ts:666` | POST | D1 (rates, ref_geo_rules) |
+| `/api/admin/rates/{rateId}` | GET, PUT, PATCH, DELETE | yes / conditional / yes | `worker/index.ts:656` | PUT, PATCH, DELETE | D1 (rates, ref_geo_rules) |
+| `/api/admin/rates/{rateId}/geo-targeting` | GET, PUT | yes / conditional / yes | `worker/index.ts:1031` | PUT | D1 (rates, ref_geo_rules) |
 
 ### rooms (21 paths)
 
 | Path | Methods | Prod / Local / Admin | Source | Writes | Storage |
 | --- | --- | --- | --- | --- | --- |
-| `/api/admin/room-lookups` | GET | yes / conditional / yes | `worker/index.ts:778` | — | D1 (room_types, lookups) |
-| `/api/admin/rooms` | GET | yes / conditional / yes | `worker/index.ts:885` | — | D1 (room_types, galleries, hotspots) |
-| `/api/admin/rooms/{roomId}` | GET, PATCH | yes / conditional / yes | `worker/index.ts:961` | PATCH | D1 (room_types, galleries, hotspots) |
-| `/api/admin/rooms/{roomId}/amenities` | GET, PUT | yes / conditional / yes | `worker/index.ts:782` | PUT | D1 (room_types, galleries, hotspots) |
-| `/api/admin/rooms/{roomId}/components` | POST | yes / conditional / yes | `worker/index.ts:876` | POST | D1 (room_types, galleries, hotspots) |
-| `/api/admin/rooms/{roomId}/components/{parentId}/{compId}` | DELETE | yes / conditional / yes | `worker/index.ts:862` | DELETE | D1 (room_types, galleries, hotspots) |
-| `/api/admin/rooms/{roomId}/hotspots` | GET, POST | yes / conditional / yes | `worker/index.ts:937` | POST | D1 (room_types, galleries, hotspots) |
-| `/api/admin/rooms/{roomId}/hotspots/{mappingId}` | PATCH, DELETE | yes / conditional / yes | `worker/index.ts:920` | PATCH, DELETE | D1 (room_types, galleries, hotspots) |
-| `/api/admin/rooms/{roomId}/hotspots/apply` | POST | yes / conditional / yes | `worker/index.ts:906` | POST | D1 (room_types, galleries, hotspots) |
-| `/api/admin/rooms/{roomId}/hotspots/plan` | POST | yes / conditional / yes | `worker/index.ts:906` | POST | D1 (room_types, galleries, hotspots) |
-| `/api/admin/rooms/{roomId}/hotspots/publish` | POST | yes / conditional / yes | `worker/index.ts:906` | POST | D1 (room_types, galleries, hotspots) |
-| `/api/admin/rooms/{roomId}/hotspots/rollback` | POST | yes / conditional / yes | `worker/index.ts:906` | POST | D1 (room_types, galleries, hotspots) |
-| `/api/admin/rooms/{roomId}/matching` | PUT | yes / conditional / yes | `worker/index.ts:810` | PUT | D1 (room_types, galleries, hotspots) |
-| `/api/admin/rooms/{roomId}/mews-category` | POST | yes / conditional / yes | `worker/index.ts:951` | POST | D1 (room_types, galleries, hotspots) |
-| `/api/admin/rooms/{roomId}/photos` | GET, PUT | yes / conditional / yes | `worker/index.ts:892` | PUT | D1 (room_types, galleries, hotspots) |
-| `/api/admin/rooms/{roomId}/physical-rooms` | POST | yes / conditional / yes | `worker/index.ts:853` | POST | D1 (room_types, galleries, hotspots) |
-| `/api/admin/rooms/{roomId}/physical-rooms/{unitId}` | DELETE | yes / conditional / yes | `worker/index.ts:841` | DELETE | D1 (room_types, galleries, hotspots) |
-| `/api/admin/rooms/{roomId}/policies` | PUT | yes / conditional / yes | `worker/index.ts:792` | PUT | D1 (room_types, galleries, hotspots) |
-| `/api/admin/rooms/{roomId}/publish` | POST | yes / conditional / yes | `worker/index.ts:801` | POST | D1 (room_types, galleries, hotspots) |
-| `/api/admin/rooms/{roomId}/reviews` | POST | yes / conditional / yes | `worker/index.ts:832` | POST | D1 (room_types, galleries, hotspots) |
-| `/api/admin/rooms/{roomId}/reviews/{reviewId}` | PATCH, DELETE | yes / conditional / yes | `worker/index.ts:819` | PATCH, DELETE | D1 (room_types, galleries, hotspots) |
+| `/api/admin/room-lookups` | GET | yes / conditional / yes | `worker/index.ts:775` | — | D1 (room_types, lookups) |
+| `/api/admin/rooms` | GET | yes / conditional / yes | `worker/index.ts:882` | — | D1 (room_types, galleries, hotspots) |
+| `/api/admin/rooms/{roomId}` | GET, PATCH | yes / conditional / yes | `worker/index.ts:958` | PATCH | D1 (room_types, galleries, hotspots) |
+| `/api/admin/rooms/{roomId}/amenities` | GET, PUT | yes / conditional / yes | `worker/index.ts:779` | PUT | D1 (room_types, galleries, hotspots) |
+| `/api/admin/rooms/{roomId}/components` | POST | yes / conditional / yes | `worker/index.ts:873` | POST | D1 (room_types, galleries, hotspots) |
+| `/api/admin/rooms/{roomId}/components/{parentId}/{compId}` | DELETE | yes / conditional / yes | `worker/index.ts:859` | DELETE | D1 (room_types, galleries, hotspots) |
+| `/api/admin/rooms/{roomId}/hotspots` | GET, POST | yes / conditional / yes | `worker/index.ts:934` | POST | D1 (room_types, galleries, hotspots) |
+| `/api/admin/rooms/{roomId}/hotspots/{mappingId}` | PATCH, DELETE | yes / conditional / yes | `worker/index.ts:917` | PATCH, DELETE | D1 (room_types, galleries, hotspots) |
+| `/api/admin/rooms/{roomId}/hotspots/apply` | POST | yes / conditional / yes | `worker/index.ts:903` | POST | D1 (room_types, galleries, hotspots) |
+| `/api/admin/rooms/{roomId}/hotspots/plan` | POST | yes / conditional / yes | `worker/index.ts:903` | POST | D1 (room_types, galleries, hotspots) |
+| `/api/admin/rooms/{roomId}/hotspots/publish` | POST | yes / conditional / yes | `worker/index.ts:903` | POST | D1 (room_types, galleries, hotspots) |
+| `/api/admin/rooms/{roomId}/hotspots/rollback` | POST | yes / conditional / yes | `worker/index.ts:903` | POST | D1 (room_types, galleries, hotspots) |
+| `/api/admin/rooms/{roomId}/matching` | PUT | yes / conditional / yes | `worker/index.ts:807` | PUT | D1 (room_types, galleries, hotspots) |
+| `/api/admin/rooms/{roomId}/mews-category` | POST | yes / conditional / yes | `worker/index.ts:948` | POST | D1 (room_types, galleries, hotspots) |
+| `/api/admin/rooms/{roomId}/photos` | GET, PUT | yes / conditional / yes | `worker/index.ts:889` | PUT | D1 (room_types, galleries, hotspots) |
+| `/api/admin/rooms/{roomId}/physical-rooms` | POST | yes / conditional / yes | `worker/index.ts:850` | POST | D1 (room_types, galleries, hotspots) |
+| `/api/admin/rooms/{roomId}/physical-rooms/{unitId}` | DELETE | yes / conditional / yes | `worker/index.ts:838` | DELETE | D1 (room_types, galleries, hotspots) |
+| `/api/admin/rooms/{roomId}/policies` | PUT | yes / conditional / yes | `worker/index.ts:789` | PUT | D1 (room_types, galleries, hotspots) |
+| `/api/admin/rooms/{roomId}/publish` | POST | yes / conditional / yes | `worker/index.ts:798` | POST | D1 (room_types, galleries, hotspots) |
+| `/api/admin/rooms/{roomId}/reviews` | POST | yes / conditional / yes | `worker/index.ts:829` | POST | D1 (room_types, galleries, hotspots) |
+| `/api/admin/rooms/{roomId}/reviews/{reviewId}` | PATCH, DELETE | yes / conditional / yes | `worker/index.ts:816` | PATCH, DELETE | D1 (room_types, galleries, hotspots) |
 
 ### social-feed (3 paths)
 
 | Path | Methods | Prod / Local / Admin | Source | Writes | Storage |
 | --- | --- | --- | --- | --- | --- |
-| `/api/admin/instagram-posts` | GET, POST | yes / conditional / yes | `worker/index.ts:764` | POST | D1 (instagram_posts) |
-| `/api/admin/instagram-posts/{postId}` | GET, POST, PUT, PATCH, DELETE | yes / conditional / yes | `worker/index.ts:752` | POST, PUT, PATCH, DELETE | D1 (instagram_posts) |
-| `/api/admin/instagram-posts/{postId}/status` | POST | yes / conditional / yes | `worker/index.ts:744` | POST | D1 (instagram_posts) |
+| `/api/admin/instagram-posts` | GET, POST | yes / conditional / yes | `worker/index.ts:761` | POST | D1 (instagram_posts) |
+| `/api/admin/instagram-posts/{postId}` | GET, POST, PUT, PATCH, DELETE | yes / conditional / yes | `worker/index.ts:749` | POST, PUT, PATCH, DELETE | D1 (instagram_posts) |
+| `/api/admin/instagram-posts/{postId}/status` | POST | yes / conditional / yes | `worker/index.ts:741` | POST | D1 (instagram_posts) |
 
 ### static-assets (1 path)
 
 | Path | Methods | Prod / Local / Admin | Source | Writes | Storage |
 | --- | --- | --- | --- | --- | --- |
-| `/assets/rate-cards/{rateCardId}` | GET, HEAD | yes / yes / no | `worker/index.ts:639` | — | ASSETS binding / rate-card artwork |
+| `/assets/rate-cards/{rateCardId}` | GET, HEAD | yes / yes / no | `worker/index.ts:636` | — | ASSETS binding / rate-card artwork |
 
 ### studio (1 path)
 
 | Path | Methods | Prod / Local / Admin | Source | Writes | Storage |
 | --- | --- | --- | --- | --- | --- |
-| `/api/studio/config` | GET | yes / yes / no | `worker/index.ts:323` | — | static config |
+| `/api/studio/config` | GET | yes / yes / no | `worker/index.ts:320` | — | D1 location binding and site_settings |
 
 ### system-administration (7 paths)
 
@@ -327,31 +327,31 @@ Flagged / annotated: `/api/admin/media/upload`.
 
 | Path | Methods | Prod / Local / Admin | Source | Writes | Storage |
 | --- | --- | --- | --- | --- | --- |
-| `/api/admin/themes` | GET, POST | yes / conditional / yes | `worker/index.ts:557` | POST | D1 (themes, colors, fonts) + R2 BUCKET/MEDIA_BUCKET font files + ASSETS |
-| `/api/admin/themes/{themeId}` | PUT, PATCH, DELETE | yes / conditional / yes | `worker/index.ts:550` | PUT, PATCH, DELETE | D1 (themes, colors, fonts) + R2 BUCKET/MEDIA_BUCKET font files + ASSETS |
-| `/api/admin/themes/colors` | GET, POST | yes / conditional / yes | `worker/index.ts:545` | POST | D1 (themes, colors, fonts) + R2 BUCKET/MEDIA_BUCKET font files + ASSETS |
-| `/api/admin/themes/colors/{code}` | PUT, PATCH | yes / conditional / yes | `worker/index.ts:539` | PUT, PATCH | D1 (themes, colors, fonts) + R2 BUCKET/MEDIA_BUCKET font files + ASSETS |
-| `/api/admin/themes/font-pairs` | GET, POST | yes / conditional / yes | `worker/index.ts:534` | POST | D1 (themes, colors, fonts) + R2 BUCKET/MEDIA_BUCKET font files + ASSETS |
-| `/api/admin/themes/fonts` | GET, POST | yes / conditional / yes | `worker/index.ts:529` | POST | D1 (themes, colors, fonts) + R2 BUCKET/MEDIA_BUCKET font files + ASSETS |
-| `/api/admin/themes/fonts/file` | GET | yes / conditional / yes | `worker/index.ts:521` | — | D1 (themes, colors, fonts) + R2 BUCKET/MEDIA_BUCKET font files + ASSETS |
-| `/api/admin/themes/fonts/upload` | POST | yes / conditional / yes | `worker/index.ts:525` | POST | D1 (themes, colors, fonts) + R2 BUCKET/MEDIA_BUCKET font files + ASSETS |
-| `/api/admin/themes/lookups` | GET | yes / conditional / yes | `worker/index.ts:517` | — | D1 (themes, colors, fonts) + R2 BUCKET/MEDIA_BUCKET font files + ASSETS |
+| `/api/admin/themes` | GET, POST | yes / conditional / yes | `worker/index.ts:554` | POST | D1 (themes, colors, fonts) + R2 BUCKET/MEDIA_BUCKET font files + ASSETS |
+| `/api/admin/themes/{themeId}` | PUT, PATCH, DELETE | yes / conditional / yes | `worker/index.ts:547` | PUT, PATCH, DELETE | D1 (themes, colors, fonts) + R2 BUCKET/MEDIA_BUCKET font files + ASSETS |
+| `/api/admin/themes/colors` | GET, POST | yes / conditional / yes | `worker/index.ts:542` | POST | D1 (themes, colors, fonts) + R2 BUCKET/MEDIA_BUCKET font files + ASSETS |
+| `/api/admin/themes/colors/{code}` | PUT, PATCH | yes / conditional / yes | `worker/index.ts:536` | PUT, PATCH | D1 (themes, colors, fonts) + R2 BUCKET/MEDIA_BUCKET font files + ASSETS |
+| `/api/admin/themes/font-pairs` | GET, POST | yes / conditional / yes | `worker/index.ts:531` | POST | D1 (themes, colors, fonts) + R2 BUCKET/MEDIA_BUCKET font files + ASSETS |
+| `/api/admin/themes/fonts` | GET, POST | yes / conditional / yes | `worker/index.ts:526` | POST | D1 (themes, colors, fonts) + R2 BUCKET/MEDIA_BUCKET font files + ASSETS |
+| `/api/admin/themes/fonts/file` | GET | yes / conditional / yes | `worker/index.ts:518` | — | D1 (themes, colors, fonts) + R2 BUCKET/MEDIA_BUCKET font files + ASSETS |
+| `/api/admin/themes/fonts/upload` | POST | yes / conditional / yes | `worker/index.ts:522` | POST | D1 (themes, colors, fonts) + R2 BUCKET/MEDIA_BUCKET font files + ASSETS |
+| `/api/admin/themes/lookups` | GET | yes / conditional / yes | `worker/index.ts:514` | — | D1 (themes, colors, fonts) + R2 BUCKET/MEDIA_BUCKET font files + ASSETS |
 
 ### users-access (4 paths)
 
 | Path | Methods | Prod / Local / Admin | Source | Writes | Storage |
 | --- | --- | --- | --- | --- | --- |
-| `/api/admin/users` | GET, POST | yes / conditional / yes | `worker/index.ts:282` | POST | D1 (directory, grants) |
-| `/api/admin/users/{userId}` | PATCH | yes / conditional / yes | `worker/index.ts:274` | PATCH | D1 (directory, grants) |
-| `/api/admin/users/{userId}/locations` | PUT | yes / conditional / yes | `worker/index.ts:266` | PUT | D1 (directory, grants) |
-| `/api/admin/users/audit` | GET | yes / conditional / yes | `worker/index.ts:262` | — | D1 (directory, grants) |
+| `/api/admin/users` | GET, POST | yes / conditional / yes | `worker/index.ts:279` | POST | D1 (directory, grants) |
+| `/api/admin/users/{userId}` | PATCH | yes / conditional / yes | `worker/index.ts:271` | PATCH | D1 (directory, grants) |
+| `/api/admin/users/{userId}/locations` | PUT | yes / conditional / yes | `worker/index.ts:263` | PUT | D1 (directory, grants) |
+| `/api/admin/users/audit` | GET | yes / conditional / yes | `worker/index.ts:259` | — | D1 (directory, grants) |
 
 ### wordsmith (2 paths)
 
 | Path | Methods | Prod / Local / Admin | Source | Writes | Storage |
 | --- | --- | --- | --- | --- | --- |
-| `/api/admin/app-copy` | GET | yes / conditional / yes | `worker/index.ts:344` | — | D1 (sys_app_copy, sys_app_copy_groups, app_copy, app_copy_locations) |
-| `/api/admin/app-copy/{copyKey}` | PUT, PATCH | yes / conditional / yes | `worker/index.ts:336` | PUT, PATCH | D1 (sys_app_copy, sys_app_copy_groups, app_copy, app_copy_locations) |
+| `/api/admin/app-copy` | GET | yes / conditional / yes | `worker/index.ts:341` | — | D1 (sys_app_copy, sys_app_copy_groups, app_copy, app_copy_locations) |
+| `/api/admin/app-copy/{copyKey}` | PUT, PATCH | yes / conditional / yes | `worker/index.ts:333` | PUT, PATCH | D1 (sys_app_copy, sys_app_copy_groups, app_copy, app_copy_locations) |
 
 ## Method dispatch notes
 
