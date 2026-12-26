@@ -113,6 +113,8 @@ function makeDb() {
   ]) {
     db.exec(read(file));
   }
+  // Align the historical fixture with the canonical deployed table name.
+  db.exec("ALTER TABLE media_asset_metadata RENAME TO media_assets_metadata");
   db.exec(
     `INSERT INTO tenants (id, slug, name) VALUES ('urban-cowboy', 'urban-cowboy', 'Urban Cowboy')
        ON CONFLICT(id) DO NOTHING;
@@ -412,6 +414,12 @@ test("summarise totals match the rooms", async () => {
     totals.new,
     result.rooms.reduce((total, room) => total + room.new.length, 0),
   );
+});
+
+test("buildImportStatements emits the canonical plural metadata table when requested", () => {
+  const { statements } = buildImportStatements(input(), "media_assets_metadata");
+  assert.ok(statements.some((statement) => statement.sql.includes("INSERT INTO media_assets_metadata")));
+  assert.equal(statements.some((statement) => statement.sql.includes("media_asset_metadata")), false);
 });
 
 test("renderSql inlines params and wraps in a transaction", () => {

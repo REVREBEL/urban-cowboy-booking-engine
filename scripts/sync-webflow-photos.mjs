@@ -5,6 +5,10 @@
 // adapter, prints a dry-run report, and optionally emits a reviewable SQL script.
 //   node scripts/sync-webflow-photos.mjs --file photos.json --room-types rooms.json
 //   node scripts/sync-webflow-photos.mjs --api --room-types rooms.json --sql-out /tmp/photos.sql
+//   node scripts/sync-webflow-photos.mjs --file photos.json --room-types rooms.json --db export.sqlite --api-apply --metadata-table media_assets_metadata
+//
+// --metadata-table overrides the media metadata table inferred from --db and is
+// required with --api-apply so the batch targets the remote D1 schema explicitly.
 //
 // Live Webflow fetch needs WEBFLOW_SITE_ID, WEBFLOW_ROOM_TYPE_COLLECTION_ID and
 // WEBFLOW_CMS_API_TOKEN. Use --db <sqlite-file> seeded from D1 for an accurate
@@ -51,6 +55,13 @@ function loadRoomTypes(raw) {
   }));
 }
 
+function metadataTableFor(db) {
+  const row = db.prepare(
+    "SELECT name FROM sqlite_master WHERE type IN ('table','view') AND name = 'media_assets_metadata'",
+  ).get();
+  return row ? "media_assets_metadata" : "media_asset_metadata";
+}
+
 function makeDb(path, roomTypes) {
   if (path) {
     // A supplied export is read-only: a dry run must never migrate or mutate it.
@@ -58,12 +69,15 @@ function makeDb(path, roomTypes) {
     db.exec("PRAGMA foreign_keys = ON");
     const required = [
       "tenants", "locations", "room_types", "media_assets", "media_aliases",
-      "media_versions", "media_asset_metadata", "media_placements",
+      "media_versions", "media_placements",
     ];
     const tables = new Set(
-      db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all().map((row) => row.name),
+      db.prepare("SELECT name FROM sqlite_master WHERE type IN ('table', 'view')").all().map((row) => row.name),
     );
     const missing = required.filter((table) => !tables.has(table));
+    if (!tables.has("media_assets_metadata") && !tables.has("media_asset_metadata")) {
+      missing.push("media_assets_metadata");
+    }
     if (missing.length) {
       db.close();
       throw new Error(`--db is missing required tables: ${missing.join(", ")}`);
@@ -111,7 +125,7 @@ function d1Like(db) {
  * registry import. Wrangler D1 imports are atomic and reject explicit
  * BEGIN/COMMIT; a failed import publishes no snapshot.
  */
-function snapshotRefreshStatements(db, tenantId, changedMediaIds, plannedUrls) {
+function snapshotRefreshStatements(db, tenantId, changedMediaIds, plannedUrls, metadataTable = metadataTableFor(db)) {
   if (!changedMediaIds.size) return [];
   const pointer = db.prepare(
     "SELECT current_version, previous_version FROM snapshot_pointers WHERE tenant_id=?1 AND location_id='' AND collection='roomGallery'",
@@ -128,7 +142,7 @@ function snapshotRefreshStatements(db, tenantId, changedMediaIds, plannedUrls) {
   const urls = new Map(db.prepare(
     `SELECT a.id AS id, COALESCE(v.squarespace_url, a.squarespace_url) AS source_url
        FROM media_assets a
-       LEFT JOIN media_asset_metadata md ON md.media_asset_id=a.id AND md.tenant_id=a.tenant_id
+       LEFT JOIN ${metadataTable} md ON md.media_asset_id=a.id AND md.tenant_id=a.tenant_id
        LEFT JOIN media_versions v ON v.id=md.current_version_id
       WHERE a.tenant_id=?1`,
   ).all(tenantId).map((row) => [row.id, row.source_url]));
@@ -178,6 +192,13 @@ async function main() {
   const sqlOut = argValue("--sql-out");
   const dbPath = argValue("--db");
   const apiApply = process.argv.includes("--api-apply");
+  const metadataOverride = argValue("--metadata-table");
+  if (metadataOverride && !["media_assets_metadata", "media_asset_metadata"].includes(metadataOverride)) {
+    throw new Error("--metadata-table must be media_assets_metadata or media_asset_metadata");
+  }
+  if (apiApply && !metadataOverride) {
+    throw new Error("--api-apply requires --metadata-table <media_assets_metadata|media_asset_metadata> so the remote target schema is explicit");
+  }
   const now = argValue("--now") ?? new Date().toISOString();
 
   if ((sqlOut || apiApply) && !dbPath) {
@@ -212,7 +233,8 @@ async function main() {
   });
 
   const db = makeDb(dbPath, roomTypes);
-  const plan = await planPhotoImport(d1Like(db), { tenantId, locationId, snapshot, now });
+  const metadataTable = metadataOverride ?? metadataTableFor(db);
+  const plan = await planPhotoImport(d1Like(db), { tenantId, locationId, snapshot, now }, { metadataTable });
   const importDecisions = plan.decisions.filter(
     (decision) => decision.kind === "create" || decision.kind === "update",
   );
@@ -242,12 +264,12 @@ async function main() {
     // Media updates and the gallery snapshot refresh go in ONE parameterized
     // D1 batch, so an induced failure cannot leave media updated with a stale
     // published pointer.
-    const refresh = snapshotRefreshStatements(db, tenantId, changedMediaIds, plannedUrls);
+    const refresh = snapshotRefreshStatements(db, tenantId, changedMediaIds, plannedUrls, metadataTable);
     const result = await applyBatch([...plan.statements, ...refresh]);
     console.log(`\napplied ${result.applied} parameterized statements via D1 API (${refresh.length} snapshot refresh)`);
   } else if (sqlOut) {
     // The snapshot refresh is appended to the same atomic D1 file import.
-    const refresh = snapshotRefreshStatements(db, tenantId, changedMediaIds, plannedUrls);
+    const refresh = snapshotRefreshStatements(db, tenantId, changedMediaIds, plannedUrls, metadataTable);
     const statements = [...plan.statements, ...refresh];
     await writeFile(sqlOut, renderPhotoImportSql({ ...plan, statements }, snapshot.provider), "utf8");
     console.log(`\nwrote ${statements.length} statements to ${sqlOut} (${refresh.length} snapshot refresh)`);

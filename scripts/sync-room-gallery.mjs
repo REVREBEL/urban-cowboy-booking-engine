@@ -8,6 +8,10 @@
 //   node scripts/sync-room-gallery.mjs --file fixture.html --room-types rooms.json
 //   node scripts/sync-room-gallery.mjs --sql-out /tmp/room-gallery.sql
 //
+// The generated SQL targets the canonical `media_assets_metadata` table. For a
+// legacy database that only has `media_asset_metadata`, pass
+// `--metadata-table media_asset_metadata`.
+//
 // Applying is a separate, explicit step:
 //   wrangler d1 execute urban-cowboy-content --local  --file /tmp/room-gallery.sql
 //   wrangler d1 execute urban-cowboy-content --remote --file /tmp/room-gallery.sql
@@ -59,6 +63,11 @@ async function main() {
   const tenantId = argValue("--tenant") ?? process.env.TENANT_ID ?? DEFAULT_TENANT;
   const locationId = argValue("--location") ?? process.env.WEBFLOW_LOCATION_ITEM_ID ?? DEFAULT_LOCATION;
   const feedUrl = argValue("--feed") ?? DEFAULT_FEED_URL;
+  const metadataTable = argValue("--metadata-table") ?? "media_assets_metadata";
+  if (!["media_assets_metadata", "media_asset_metadata"].includes(metadataTable)) {
+    console.error("--metadata-table must be media_assets_metadata or media_asset_metadata");
+    process.exit(1);
+  }
 
   // Room types cannot be derived from the feed: the page carries gallery ids, not
   // room-type records. Generating SQL without them would silently produce nothing.
@@ -130,7 +139,7 @@ async function main() {
       locationId,
       plan,
       source: { sourcePageUrl: sourceUrl, feedDigest: digest, fetchedAt: new Date().toISOString() },
-    });
+    }, metadataTable);
     await writeFile(sqlOut, renderSql(statements), "utf8");
     console.log(`\nwrote ${statements.length} statements to ${sqlOut}`);
     if (skippedRooms.length > 0) {

@@ -1249,11 +1249,18 @@ export async function updateAdminRoomAmenities(
     return json({ error: "invalid_json_body" }, 400);
   }
 
-  const rawItems = Array.isArray(body.amenities)
-    ? body.amenities
-    : Array.isArray(body.items)
-      ? body.items
-      : [];
+  const rawItems = body && typeof body === "object"
+    ? Array.isArray(body.amenities)
+      ? body.amenities
+      : Array.isArray(body.items)
+        ? body.items
+        : null
+    : null;
+  // A replacement must name its collection explicitly. Treating missing or
+  // malformed input as [] would silently wipe every assignment.
+  if (!rawItems || rawItems.some((item: any) => !item || typeof item !== "object")) {
+    return json({ error: "invalid_input", message: "Provide amenities or items as an array of objects." }, 400);
+  }
 
   const items = rawItems.map((item: any) => ({
     amenity_id: item.amenity_id || item.amenityId,
@@ -1261,10 +1268,13 @@ export async function updateAdminRoomAmenities(
     excluded: item.excluded,
   }));
 
+  if (items.some((item: any) => !item.amenity_id)) {
+    return json({ error: "invalid_input", message: "Every amenity item needs amenityId or amenity_id." }, 400);
+  }
+
   // Disallow duplicate amenities in replacement set
   const seenAmenityIds = new Set<string>();
   for (const item of items) {
-    if (!item.amenity_id) continue;
     if (seenAmenityIds.has(item.amenity_id)) {
       return json({ error: "duplicate_amenity", message: `Duplicate amenity ${item.amenity_id} in list.` }, 400);
     }
@@ -1273,7 +1283,6 @@ export async function updateAdminRoomAmenities(
 
   // Validate each amenity exists in tenant's amenities_features
   for (const item of items) {
-    if (!item.amenity_id) continue;
     const exists = await db
       .prepare("SELECT id FROM amenities_features WHERE tenant_id = ?1 AND id = ?2")
       .bind(scope, item.amenity_id)
@@ -1349,11 +1358,18 @@ export async function updateAdminRoomPolicies(
     return json({ error: "invalid_json_body" }, 400);
   }
 
-  const rawItems = Array.isArray(body.policies)
-    ? body.policies
-    : Array.isArray(body.items)
-      ? body.items
-      : [];
+  const rawItems = body && typeof body === "object"
+    ? Array.isArray(body.policies)
+      ? body.policies
+      : Array.isArray(body.items)
+        ? body.items
+        : null
+    : null;
+  // A replacement must name its collection explicitly. Treating missing or
+  // malformed input as [] would silently wipe every policy assignment.
+  if (!rawItems || rawItems.some((item: any) => !item || typeof item !== "object")) {
+    return json({ error: "invalid_input", message: "Provide policies or items as an array of objects." }, 400);
+  }
 
   const items = rawItems.map((item: any) => ({
     policy_id: item.policy_id || item.policyId,
@@ -1370,6 +1386,10 @@ export async function updateAdminRoomPolicies(
     stay_end_date: item.stay_end_date ?? item.stayEndDate,
     stay_end_time: item.stay_end_time ?? item.stayEndTime,
   }));
+
+  if (items.some((item: any) => !item.policy_id)) {
+    return json({ error: "invalid_input", message: "Every policy item needs policyId or policy_id." }, 400);
+  }
 
   // The simple editor sends only policy id and order. Keep every other stored
   // assignment field instead of silently resetting it to a default.

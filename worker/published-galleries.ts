@@ -15,7 +15,7 @@
 import type { Env } from "./mews/_lib.ts";
 import type { CachedReviewPayload } from "./webflow/room-type-reviews.ts";
 import type { RoomTypeCmsGalleryMap } from "../src/types/room-type-cms.ts";
-import { listPublishedRoomGallerySlugs } from "./d1.ts";
+import { listPublishedRoomGallerySlugs, resolveMediaMetadataTable } from "./d1.ts";
 import { buildSnapshot, type PublishedRecord } from "./content-provider.ts";
 import { getSnapshot, saveSnapshot } from "./published-snapshots.ts";
 
@@ -93,10 +93,11 @@ export async function refreshPublishedGalleryUrls(
   }
   const records = Array.isArray(payload.items) ? payload.items : [];
 
+  const metadataTable = await resolveMediaMetadataTable(db);
   const { results } = await db.prepare(
     `SELECT a.id AS id, COALESCE(v.squarespace_url, a.squarespace_url) AS source_url
        FROM media_assets a
-       LEFT JOIN media_asset_metadata md
+       LEFT JOIN ${metadataTable} md
          ON md.media_asset_id = a.id AND md.tenant_id = a.tenant_id
        LEFT JOIN media_versions v ON v.id = md.current_version_id
       WHERE a.tenant_id = ?1`,

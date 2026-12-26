@@ -68,8 +68,10 @@
     "d1:migrate:local": "node scripts/migrate-d1.mjs --local",
     "api:generate": "node scripts/api/generate-route-inventory.mjs && node scripts/api/generate-openapi.mjs && node scripts/api/generate-route-matrix.mjs",
     "api:evidence": "node scripts/api/generate-route-evidence.mjs",
+    "api:d1-evidence": "node scripts/api/generate-d1-evidence.mjs",
+    "api:d1-verify": "node scripts/api/generate-d1-evidence.mjs --check",
     "api:verify": "node scripts/api/verify-api-contract.mjs",
-    "api:test": "node --test tests/apiContract.test.mjs tests/apiRouteAudit.test.ts tests/apiRuntimePersistence.test.ts"
+    "api:test": "node --test tests/apiContract.test.mjs tests/apiRouteAudit.test.ts tests/apiRuntimePersistence.test.ts tests/d1ApiAudit.test.ts"
   },
   "dependencies": {
     "@fontsource/inter": "5.3.0",

@@ -21,6 +21,7 @@ import {
 } from "../src/lib/hotspotGeometry.ts";
 import { cmsPhotoKeys } from "../src/lib/cmsPhotoHotspots.ts";
 import { hotspotSource } from "./hotspot-source.ts";
+import { resolveMediaMetadataTable } from "./d1.ts";
 
 interface PublishedHotspotRow {
   id: string;
@@ -72,6 +73,7 @@ export async function loadPublishedHotspots(
   db: D1Database,
   tenantId: string,
 ): Promise<CmsPhotoHotspotMapByRoom> {
+  const metadataTable = await resolveMediaMetadataTable(db);
   const result = await db.prepare(
     `SELECT m.id, p.target_id AS room_id, m.amenity_id, m.source_x, m.source_y,
             m.display_order, m.source_width, m.source_height, m.exif_orientation,
@@ -82,7 +84,7 @@ export async function loadPublishedHotspots(
        JOIN media_placements p
          ON p.id = m.placement_id AND p.tenant_id = m.tenant_id AND p.target_table = 'room_types'
        JOIN media_assets a ON a.id = m.media_asset_id AND a.tenant_id = m.tenant_id
-       LEFT JOIN media_asset_metadata md
+       LEFT JOIN ${metadataTable} md
          ON md.media_asset_id = a.id AND md.tenant_id = a.tenant_id
        LEFT JOIN media_version_fingerprints cf
          ON cf.version_id = md.current_version_id AND cf.tenant_id = a.tenant_id

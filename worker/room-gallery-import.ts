@@ -224,7 +224,13 @@ export async function reconcileRoomGallery(
   };
 }
 
-function assetStatements(input: RoomGalleryInput, image: PlannedImage): SqlStatement[] {
+export type MediaMetadataTable = "media_assets_metadata" | "media_asset_metadata";
+
+function assetStatements(
+  input: RoomGalleryInput,
+  image: PlannedImage,
+  metadataTable: MediaMetadataTable,
+): SqlStatement[] {
   const mediaAssetId = mediaIdForAsset(image.assetId);
   return [
     {
@@ -261,7 +267,7 @@ function assetStatements(input: RoomGalleryInput, image: PlannedImage): SqlState
       params: [`${mediaAssetId}:v1`, mediaAssetId, image.assetId, image.url, image.width, image.height],
     },
     {
-      sql: `INSERT INTO media_asset_metadata (media_asset_id, tenant_id, current_version_id)
+      sql: `INSERT INTO ${metadataTable} (media_asset_id, tenant_id, current_version_id)
             VALUES (?1, ?2, ?3)
             ON CONFLICT(media_asset_id) DO UPDATE SET
               current_version_id = excluded.current_version_id,
@@ -324,7 +330,10 @@ function parkStatement(tenantId: string, roomTypeId: string): SqlStatement {
  * Builds the import statements without touching the database. Rooms that did not
  * resolve to exactly one room type contribute nothing.
  */
-export function buildImportStatements(input: RoomGalleryInput): ImportStatements {
+export function buildImportStatements(
+  input: RoomGalleryInput,
+  metadataTable: MediaMetadataTable = "media_assets_metadata",
+): ImportStatements {
   const statements: SqlStatement[] = [];
   const skippedRooms: string[] = [];
   let imageCount = 0;
@@ -340,7 +349,7 @@ export function buildImportStatements(input: RoomGalleryInput): ImportStatements
       statements.push(parkStatement(input.tenantId, room.roomTypeId));
     }
     for (const image of room.images) {
-      statements.push(...assetStatements(input, image));
+      statements.push(...assetStatements(input, image, metadataTable));
       statements.push(placementStatement(input, room, image));
       imageCount += 1;
     }
@@ -357,8 +366,9 @@ export function buildImportStatements(input: RoomGalleryInput): ImportStatements
 export async function applyRoomGallery(
   executor: SqlExecutor,
   input: RoomGalleryInput,
+  metadataTable: MediaMetadataTable = "media_assets_metadata",
 ): Promise<{ applied: number; skippedRooms: string[] }> {
-  const { statements, skippedRooms, imageCount } = buildImportStatements(input);
+  const { statements, skippedRooms, imageCount } = buildImportStatements(input, metadataTable);
   if (statements.length > 0) await executor.exec(statements);
   return { applied: imageCount, skippedRooms };
 }

@@ -420,8 +420,11 @@ export async function hasPublishedRoomAmenities(
   return row !== null;
 }
 
-/** Ordered gallery rows for one room, with per-photo exclusion and source URL. */
-async function resolveMediaMetadataTable(db: D1Database): Promise<"media_assets_metadata" | "media_asset_metadata"> {
+/**
+ * Resolve the canonical media metadata table. Current migrations use
+ * `media_assets_metadata`; legacy 0001-0031 snapshots use the singular name.
+ */
+export async function resolveMediaMetadataTable(db: D1Database): Promise<"media_assets_metadata" | "media_asset_metadata"> {
   const row = await db.prepare(
     "SELECT name FROM sqlite_master WHERE type IN ('table', 'view') AND name = 'media_assets_metadata'",
   ).first();
