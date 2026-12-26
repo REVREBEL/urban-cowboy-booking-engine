@@ -22,7 +22,7 @@ test("Promo dropdown mounted keyboard and focus interactions", async (t) => {
   page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
 
   await page.goto(`http://localhost:${port}/`);
-  await page.waitForLoadState("networkidle");
+  await page.locator('button:has-text("Promo")').first().waitFor({ state: "visible" });
 
   const promoButton = () => page.locator('button:has-text("Promo")').first();
   const promoDialog = () =>

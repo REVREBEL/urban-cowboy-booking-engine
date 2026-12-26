@@ -25,7 +25,7 @@ test("Date dropdown mounted keyboard and focus interactions", async (t) => {
   });
 
   await page.goto(baseUrl);
-  await page.waitForLoadState("networkidle");
+  await page.locator('button:has-text("When")').first().waitFor({ state: "visible" });
 
   await t.test("1. Focus enters the open date picker dialog on mount", async () => {
     const whenBtn = page.locator('button:has-text("When")').first();

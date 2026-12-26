@@ -67,12 +67,20 @@ export async function locationsRead(ctx: GuestCtx): Promise<Response> {
   try {
     const requestScopeResult = await resolveGuestScope(ctx.request, ctx.env);
     const tenant = requestScopeResult.tenantId;
+    const url = new URL(ctx.request.url);
+    const requestedProperty = url.searchParams.get("property");
     const ids = await publishedLocationIds(ctx.env.DB, { tenantId: tenant });
     const locations = await listScopedLocations(ctx.env.DB, { tenantId: tenant });
     const result: BookingLocationCmsMap = {};
-    for (const property of propertiesForEnv(ctx.env)) {
+    const properties = propertiesForEnv(ctx.env).filter(
+      (property) => requestedProperty === null || property.key === requestedProperty,
+    );
+    for (const property of properties) {
       const locationId = await resolvePropertyLocationId(ctx.env.DB, ctx.env, tenant, property.key);
-      if (!locationId) return fail("d1_content_incomplete");
+      if (!locationId) {
+        if (requestScopeResult.locationId) continue;
+        return fail("d1_content_incomplete");
+      }
       if (requestScopeResult.locationId && requestScopeResult.locationId !== locationId) continue;
       const location = locations.find((row) => row.id === locationId);
       if (!location || !ids.has(location.id)) return fail("d1_content_incomplete");
@@ -101,7 +109,10 @@ export async function locationsRead(ctx: GuestCtx): Promise<Response> {
           ? payload.displayOrder
           : slugPosition;
         if (!Number.isInteger(position) || position < 1 || position > 3 || featuresByPosition.has(position)) return fail("d1_content_incomplete");
-        featuresByPosition.set(position, { iconUrl: null, headline: text(payload.headline), paragraph: text(payload.paragraph) });
+        const headline = text(payload.headline);
+        const paragraph = text(payload.paragraph);
+        if (settings.settings.enableFeatureSection && (!headline || !paragraph)) return fail("d1_content_incomplete");
+        featuresByPosition.set(position, { iconUrl: null, headline, paragraph });
       }
       if (settings.settings.enableFeatureSection && featuresByPosition.size === 0) return fail("d1_content_incomplete");
 
@@ -122,7 +133,6 @@ export async function locationsRead(ctx: GuestCtx): Promise<Response> {
         if (placement.placement_type === "icon" && placement.display_order >= 0 && placement.display_order < 3) {
           const current = featuresByPosition.get(placement.display_order + 1);
           if (current) current.iconUrl = url;
-          else if (url) featuresByPosition.set(placement.display_order + 1, { iconUrl: url, headline: "", paragraph: "" });
         }
       }
       const full = await ctx.env.DB.prepare(

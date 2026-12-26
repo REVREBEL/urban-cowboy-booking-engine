@@ -1864,9 +1864,12 @@ export async function resolveGuestRateCards(
   const db = getDb(env);
   if (!db) return json({ error: "d1_not_configured" }, 503);
   let tenantId = env.TENANT_ID?.trim() || "urban-cowboy";
+  let locationId: string | null = null;
   if (request) {
     try {
-      tenantId = (await resolveGuestScope(request, env)).tenantId;
+      const scope = await resolveGuestScope(request, env);
+      tenantId = scope.tenantId;
+      locationId = scope.locationId ?? null;
     } catch (error) {
       const scopeFailure = guestScopeFailure(error);
       return json(
@@ -1886,6 +1889,10 @@ export async function resolveGuestRateCards(
   }
 
   const effectiveCache = cacheControl ?? decision.cacheControl;
+  const locationClause = locationId === null
+    ? ""
+    : " AND (r.location_id IS NULL OR r.location_id = ?2)";
+  const bindings = locationId === null ? [tenantId] : [tenantId, locationId];
 
   try {
       const rows = (await db
@@ -1925,11 +1932,12 @@ export async function resolveGuestRateCards(
         JOIN rates r ON r.tenant_id = rca.tenant_id AND r.id = rca.rate_id
         LEFT JOIN rate_cards fallback ON fallback.tenant_id = c.tenant_id AND fallback.is_default_theme = 1
         LEFT JOIN ref_themes t ON t.tenant_id = c.tenant_id AND t.code = COALESCE(c.theme_id, fallback.theme_id)
-        WHERE rca.tenant_id = ?1 AND (r.status = 'published' OR r.status = 'active')
-        ORDER BY c.default_card DESC, r.name ASC
-      `,
+         WHERE rca.tenant_id = ?1
+           AND (r.status = 'published' OR r.status = 'active')${locationClause}
+         ORDER BY c.default_card DESC, r.name ASC
+       `,
         )
-        .bind(tenantId)
+        .bind(...bindings)
         .all()).results;
 
       if (rows) {

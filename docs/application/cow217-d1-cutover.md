@@ -24,6 +24,29 @@ Property bindings resolve configured Mews identity to a unique tenant-scoped
 D1 location. `WEBFLOW_LOCATION_ITEM_ID` and Webflow source flags are not part
 of the runtime contract.
 
+## Deployment parity gate — 2026-12-26
+
+The local cutover is not yet a deployed or accepted cutover. Read-only Cloudflare
+inventory found both `book-staging-urbancowboy` and `book-urbancowboy` still
+running their 2026-12-25 versions with Webflow source flags and Webflow secret
+bindings. Public guest reads on both origins still return the legacy projection.
+Do not treat this PR's bundled-Worker tests as staging or production evidence.
+
+Staging D1 is also not ready for the cutover: its migration ledger stops at
+`0022_cow161_outlets_events_activities.sql`, and it has no location, publication,
+or site-settings rows. Production D1 is at migration `0042`, with four published
+location rows but only the Catskills site-settings record and published
+building/room rows. Production is therefore not a parity proof for the other
+published locations either.
+
+No staging or production writes were performed. Before declaring COW-217
+complete, apply the reviewed migration/data rollout to staging, verify its
+required published D1 content, deploy the D1-only Worker there, and perform
+independent authenticated write/read-back checks through both the Worker and
+admin proxy using authorized test data. Keep the issue open until those checks
+and unsupported-environment failure checks are recorded; do not restore Webflow
+as a fallback.
+
 ## Contract and evidence
 
 - [`../api/route-matrix.md`](../api/route-matrix.md) is the route and handler
