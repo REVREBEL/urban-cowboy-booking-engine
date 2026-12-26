@@ -162,9 +162,9 @@ test("catalog metadata is surfaced by the admin definition read", async () => {
   try {
     const list = await bodyOf(await listAppCopy(ctx(db, undefined, `https://example.test/api/admin/app-copy?location=${CATS}`), admin));
     assert.deepEqual(list.groups, [
-      { id: "feature-section", name: "Feature Section", description: "Customize the feature cards displayed on the booking engine home page.", sortOrder: 10 },
-      { id: "policy-language", name: "Policy Language", description: "Customize guest-facing labels for payment schedules, refunds and cancellation policies.", sortOrder: 20 },
-      { id: "general", name: "General", description: "General application copy.", sortOrder: 100 },
+      { id: "feature-section", name: "Feature Section", description: "Customize the feature cards displayed on the booking engine home page.", sortOrder: 10, settingKey: "booking.enable_feature_section", isEnabled: false },
+      { id: "policy-language", name: "Policy Language", description: "Customize guest-facing labels for payment schedules, refunds and cancellation policies.", sortOrder: 20, settingKey: null, isEnabled: true },
+      { id: "general", name: "General", description: "General application copy.", sortOrder: 100, settingKey: null, isEnabled: true },
     ]);
     const policy = list.definitions.find((entry: any) => entry.copyKey === POLICY_KEY);
     assert.equal(policy.groupName, "Policy Language");
@@ -660,4 +660,18 @@ test("D1 mode resolves property scope canonically and never leaks sibling proper
     globalThis.fetch = originalFetch;
     db.close();
   }
+});
+
+test("Wordsmith group visibility follows tenant setting without deleting copy", async () => {
+  const db = makeDb();
+  try {
+    const readGroup = async () => (await bodyOf(await listAppCopy(ctx(db), admin))).groups.find((g: any) => g.id === "feature-section");
+    assert.equal((await readGroup()).isEnabled, false);
+    db.prepare("INSERT INTO app_settings(id,tenant_id,setting_key,portal_name,value,enabled,is_global) VALUES(?,?,?,?,?,1,1)")
+      .run("feature-toggle", TENANT, "booking.enable_feature_section", "Feature Section", "true");
+    assert.equal((await readGroup()).isEnabled, true);
+    db.exec("UPDATE app_settings SET enabled=0 WHERE id='feature-toggle'");
+    assert.equal((await readGroup()).isEnabled, false);
+    assert.equal((db.prepare("SELECT COUNT(*) AS n FROM sys_app_copy WHERE group_id='feature-section'").get() as any).n, 9);
+  } finally { db.close(); }
 });

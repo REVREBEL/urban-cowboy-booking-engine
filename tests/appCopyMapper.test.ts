@@ -124,6 +124,8 @@ test("empty overrides map to ordered feature subgroup cards with headline/body/i
     }),
   ];
   const response: AppCopyAdminResponse = { definitions, groups, locations: [], selectedLocationId: null };
+  const hidden = mapAppCopyCatalog({ ...response, groups: groups.map(g => g.id === "feature-section" ? { ...g, isEnabled: false } : g) });
+  assert.ok(!hidden.groups.some(g => g.id === "feature-section"));
   const catalog = mapAppCopyCatalog(response);
 
   assert.equal(catalog.definitionCount, definitions.length);
