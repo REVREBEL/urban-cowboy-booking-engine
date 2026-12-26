@@ -1,4 +1,4 @@
-// COW-99: provider-neutral Webflow photo import and master media identity.
+// COW-99: offline parsing of captured Webflow exports for photo import and media identity.
 // Run with: node --test tests/webflowPhotoImport.test.ts
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -111,7 +111,7 @@ const input = (snap: PhotoSourceSnapshot): PhotoImportInput => ({
   tenantId: TENANT, locationId: LOCATION, snapshot: snap, now: NOW,
 });
 
-test("Webflow adapter resolves rooms from explicit refs and reports bad input", () => {
+test("captured-export adapter resolves rooms from explicit refs and reports bad input", () => {
   const snap = snapshot();
   assert.equal(snap.provider, "webflow");
   assert.equal(snap.photos.length, 3);

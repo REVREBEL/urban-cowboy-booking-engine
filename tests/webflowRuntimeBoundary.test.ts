@@ -52,5 +52,12 @@ test("Worker routes and environment contract contain no Webflow runtime bindings
 test("Worker entrypoint does not import provider handlers, clients, or shadow egress", () => {
   const entrypoint = readWorker("index.ts");
   assert.doesNotMatch(entrypoint, /from ["'][^"']*webflow\//i);
+  assert.doesNotMatch(entrypoint, /photo-source-webflow/);
   assert.doesNotMatch(entrypoint, /shadow-read/);
+});
+
+test("captured-export photo adapter is offline tooling, not a runtime provider", () => {
+  const adapter = readWorker("photo-source-webflow.ts");
+  assert.doesNotMatch(adapter, /api(?:-cdn)?\.webflow\.com|fetch\s*\(/i);
+  assert.match(adapter, /webflow-cms:captured/);
 });

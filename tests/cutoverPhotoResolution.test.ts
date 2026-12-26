@@ -1,4 +1,4 @@
-// COW-108: end-to-end W2 import -> published snapshot -> guest gallery/hotspots.
+// COW-108: offline captured-export import -> published snapshot -> guest gallery/hotspots.
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import test from "node:test";
@@ -91,7 +91,7 @@ function photoPayload(url: string) {
   };
 }
 
-/** Run the real W2 importer against the test database. */
+/** Run the offline captured-export importer against the test database. */
 async function importPhotos(db: DatabaseSync, url: string) {
   const snapshot = webflowPhotoSourceAdapter.parse({
     payload: photoPayload(url), roomTypes: ROOM_TYPES,
