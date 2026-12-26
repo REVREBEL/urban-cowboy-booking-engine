@@ -13878,6 +13878,7 @@ x-error-codes:
   - contact_not_associated_with_session
   - contact_not_found
   - cyclic_relationship
+  - d1_content_incomplete
   - d1_not_configured
   - d1_read_failed
   - definition_scope_mismatch
@@ -13980,6 +13981,7 @@ x-error-codes:
   - invalid_policy_id
   - invalid_post_id
   - invalid_property
+  - invalid_property_scope
   - invalid_range
   - invalid_rate_id
   - invalid_reference_type

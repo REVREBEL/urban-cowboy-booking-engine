@@ -339,6 +339,29 @@ test("location guest projection keeps each icon attached to its declared feature
   }
 });
 
+test("enabled location feature section fails closed when linked copy is incomplete", async () => {
+  const db = makeDb();
+  try {
+    db.exec([
+      "INSERT INTO location_publications (tenant_id, location_id, status, state_source) VALUES ('cow150-test', 'location-a', 'published', 'editor')",
+      "INSERT INTO content_items (id, tenant_id, location_id, kind, slug, status, current_revision_id) VALUES ('settings-a', 'cow150-test', 'location-a', 'site_settings', 'site-settings', 'published', 'settings-rev-1'), ('feature-incomplete', 'cow150-test', 'location-a', 'location_feature', 'feature-1', 'published', 'feature-incomplete-rev')",
+      "INSERT INTO content_revisions (id, content_item_id, revision, payload_json, published_at) VALUES ('settings-rev-1', 'settings-a', 1, '{\"productionLayout\":\"card\",\"demoLayout\":\"card\",\"enableDemoEngine\":false,\"enableEventDatesQuickSelection\":false,\"enableFeatureSection\":true,\"multiRoomLayout\":\"list\"}', datetime('now')), ('feature-incomplete-rev', 'feature-incomplete', 1, '{\"headline\":\"Headline is present\",\"paragraph\":\"\",\"displayOrder\":1}', datetime('now'))",
+      "INSERT INTO content_sections (tenant_id, location_id, id, slug, name, settings_content_id, setting_key, settings_kind) VALUES ('cow150-test', 'location-a', 'location-feature', 'location-feature', 'Location Features', 'settings-a', 'enableFeatureSection', 'site_settings')",
+      "INSERT INTO content_section_items (tenant_id, location_id, section_id, content_item_id, content_kind) VALUES ('cow150-test', 'location-a', 'location-feature', 'feature-incomplete', 'location_feature')",
+    ].join(";"));
+    const response = await locationsOnRequestGet({
+      DB: d1(db),
+      TENANT_ID: "cow150-test",
+      MEWS_HOTEL_ID: "hotel-a",
+      MEWS_CONFIG_ID: "config-a",
+    });
+    assert.equal(response.status, 503);
+    assert.deepEqual(await response.json(), { error: "d1_content_incomplete" });
+  } finally {
+    db.close();
+  }
+});
+
 test("building guest projection exposes the canonical hero, ordered gallery and icon placements", async () => {
   const db = makeDb();
   try {

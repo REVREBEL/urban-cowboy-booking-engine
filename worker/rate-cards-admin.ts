@@ -7,11 +7,12 @@
 // - Feature flag governance via `booking.configurable_rate_cards`.
 // - Guest content resolution from D1 with strict Mews authority.
 
-import { json, type Env } from "./mews/_lib.ts";
+import { json, propertiesForEnv, type Env } from "./mews/_lib.ts";
 import { authorizeScopedRequest, type Principal } from "./auth.ts";
 import { getDb } from "./d1.ts";
 import { rateCardsRouteDecision, rateCardsRuntimeState } from "./engine-options.ts";
 import { guestScopeFailure, resolveGuestScope } from "./guest-scope.ts";
+import { resolvePropertyLocationId } from "./app-copy.ts";
 import type {
   RateCardBorderStyle,
   RateCardButtonStyle,
@@ -1870,6 +1871,14 @@ export async function resolveGuestRateCards(
       const scope = await resolveGuestScope(request, env);
       tenantId = scope.tenantId;
       locationId = scope.locationId ?? null;
+      if (locationId === null) {
+        const properties = propertiesForEnv(env);
+        if (properties.length !== 1) {
+          return json({ error: "invalid_property_scope" }, 400, "no-store");
+        }
+        locationId = await resolvePropertyLocationId(db, env, tenantId, properties[0]!.key);
+        if (!locationId) return json({ error: "d1_content_incomplete" }, 503, "no-store");
+      }
     } catch (error) {
       const scopeFailure = guestScopeFailure(error);
       return json(

@@ -85,7 +85,7 @@ Most `/api/content/*`, `/api/icons/*`, `/api/mews/*` and `/api/theme.css` routes
 ## Tenant / property scope
 
 - **Tenant is server-side bound.** `TENANT_ID` comes from `env` (`worker/auth.ts:196`), never from a request. `authorizeScopedRequest()` rejects `tenant_scope_not_configured` (503) when unset and `forbidden` (403) on mismatch.
-- **Property scope is requested** with `location`, `location_id`, or `locationId` (aliases handled by `requestedProperty()` at `worker/auth.ts:745`), or `property` for CMS-adapter guest reads. `isPropertyAuthorized()` / `verifyLocationAuthorized()` check `principal.authorizedProperties` (an array or `"all"`).
+- **Admin property scope** accepts `location`, `location_id`, or `locationId` aliases through `requestedProperty()` (`worker/auth.ts:745`); authorized admin handlers check `principal.authorizedProperties` (an array or `"all"`). **Public guest-content scope** accepts only the documented `location` or `property` query parameter and validates it against the Worker-bound tenant (`worker/guest-scope.ts`); rate-card reads without a selector resolve the sole configured property, and fail with `invalid_property_scope` if multiple properties are configured.
 - **Inheritance** is domain-specific. Wordsmith, for example, resolves `system → tenant → property`, with blank overrides treated as inheritance and `is_global` definitions having no property override (`worker/app-copy.ts`, `src/types/app-copy.ts`).
 - **RBAC is enforced in the Worker**, not the client. The admin proxy forwards only `accept` and `content-type` from the browser plus the server-side assertion; cookies, `authorization` and client-supplied assertion headers are never copied.
 

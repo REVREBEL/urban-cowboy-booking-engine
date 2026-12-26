@@ -206,11 +206,14 @@ export const api = {
       why: "Loads the effective system, tenant and property copy for Wordsmith-managed labels and Feature Section content.",
     }).then((response) => response.items).catch((): GuestAppCopyItem[] => []),
 
-  rateCards: () =>
-    contentCall<{ cards: RateCardConfig[] }>("rate-cards", {
+  rateCards: (propertyKey?: string | null) =>
+    contentCall<{ cards: RateCardConfig[] }>(
+      propertyKey ? `rate-cards?property=${encodeURIComponent(propertyKey)}` : "rate-cards",
+      {
       label: "Rate-card D1 configuration",
       why: "Loads published D1 rate-card artwork and approved display presets. Live prices, policies, availability, and booking actions remain owned by Mews.",
-    }).then((response) => response.cards).catch(() => []),
+      },
+    ).then((response) => response.cards).catch(() => []),
 
   addOns: (property?: string) =>
     contentCall<{ addOns: AddOnCmsItem[] }>(property ? `add-ons?property=${encodeURIComponent(property)}` : "add-ons", {

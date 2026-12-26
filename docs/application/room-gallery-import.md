@@ -80,7 +80,7 @@ Emit a reviewable import script:
 
 ```bash
 node scripts/sync-room-gallery.mjs --room-types room-types.json \
-  --sql-out /tmp/room-gallery.sql
+  --location <D1-location-id> --sql-out /tmp/room-gallery.sql
 ```
 
 Apply to local D1:

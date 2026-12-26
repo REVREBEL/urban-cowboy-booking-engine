@@ -361,6 +361,23 @@ test("guest route fails explicitly on incomplete D1 and does not fall back", asy
   }
 });
 
+test("guest route fails explicitly when required enrichment schema is missing", async () => {
+  const db = makeDb();
+  try {
+    seedMarker(db, 0);
+    db.exec("DROP TABLE extras");
+    const response = await addOnsRead({
+      request: new Request(`https://example.com/api/content/add-ons?location=${LOCATION}`),
+      env: envFor(d1(db) as D1Database),
+      waitUntil: () => undefined,
+    });
+    assert.equal(response.status, 503);
+    assert.deepEqual(await response.json(), { error: "d1_read_failed" });
+  } finally {
+    db.close();
+  }
+});
+
 test("guest property key resolves only through the configured Mews identity", async () => {
   const db = makeDb();
   try {

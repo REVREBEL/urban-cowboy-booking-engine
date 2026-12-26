@@ -30,7 +30,7 @@ export function PhotoRateStep() {
 
   useEffect(() => {
     let active = true;
-    void api.rateCards()
+    void api.rateCards(policyProperty)
       .then((cards) => {
         if (active) setConfigs(cards);
       })
@@ -41,7 +41,7 @@ export function PhotoRateStep() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [policyProperty]);
 
   const room = booking.selectedRoom;
   if (!room) return null;

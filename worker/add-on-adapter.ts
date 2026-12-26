@@ -235,6 +235,7 @@ export async function addOnsRead(ctx: Ctx): Promise<Response> {
     if (scopeFailure) {
       return new Response(JSON.stringify({ error: scopeFailure.error }), { status: scopeFailure.status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
     }
+    console.warn("[add-on-adapter] D1 read failed", error instanceof Error ? error.message : error);
     return new Response(JSON.stringify({ error: "d1_read_failed" }), { status: 503, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
   }
 }

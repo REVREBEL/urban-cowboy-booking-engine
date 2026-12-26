@@ -570,6 +570,19 @@ test("guest rate cards honor the selected property and retain tenant-wide cards"
     "rate-catskills-only",
     "rate-tenant-wide",
   ]);
+
+  db.prepare("UPDATE locations SET mews_hotel_id = 'mews-cat' WHERE tenant_id = ?1 AND id = 'loc-catskills'")
+    .run(TENANT_A);
+  const defaultPropertyResponse = await resolveGuestRateCards(
+    { DB: d1Adapter, TENANT_ID: TENANT_A, MEWS_CONFIG_ID: "mews-cat" },
+    new Request("https://example.test/api/content/rate-cards"),
+  );
+  assert.equal(defaultPropertyResponse.status, 200);
+  const defaultBody = await defaultPropertyResponse.json() as { cards: Array<{ id: string }> };
+  assert.deepEqual(defaultBody.cards.map((card) => card.id).sort(), [
+    "rate-catskills-only",
+    "rate-tenant-wide",
+  ]);
   db.close();
 });
 
