@@ -21,6 +21,7 @@ export interface EngineOptionDefinition {
 }
 
 export const CONFIGURABLE_RATE_CARDS_KEY = "booking.configurable_rate_cards";
+export const ENABLE_FEATURE_SECTION_KEY = "booking.enable_feature_section";
 export const LAYOUT_OPTIONS = ["card", "photo"] as const;
 export type LayoutOption = (typeof LAYOUT_OPTIONS)[number];
 
@@ -63,7 +64,7 @@ export const ENGINE_OPTION_DEFINITIONS: readonly EngineOptionDefinition[] = Obje
     isGlobal: false,
   },
   {
-    settingKey: "booking.enable_feature_section",
+    settingKey: ENABLE_FEATURE_SECTION_KEY,
     groupName: "Booking Engine",
     portalName: "Enable Feature Section",
     description: "Enables or disables the three feature highlight cards at the bottom of the date selection page.",

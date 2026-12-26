@@ -437,6 +437,39 @@ export async function resolvePropertyLocationId(
   return matches.length === 1 ? matches[0].id : null;
 }
 
+/**
+ * Effective guest copy for a tenant and optional location, resolved through
+ * the same system -> tenant -> property inheritance the public route uses.
+ * Pre-0021 schemas have no Wordsmith catalog; callers then fall back to the
+ * legacy editorial feature content.
+ */
+export async function loadGuestAppCopyItems(
+  db: D1Database,
+  tenantId: string,
+  locationId: string | null = null,
+): Promise<GuestAppCopyItem[]> {
+  const catalog = await db.prepare(
+    "SELECT 1 AS present FROM sqlite_master WHERE type='table' AND name='sys_app_copy'",
+  ).first();
+  if (!catalog) return [];
+  const [definitions, overrides, icons] = await Promise.all([
+    loadDefinitions(db),
+    loadOverrides(db, tenantId, locationId),
+    loadIconAvailability(db, tenantId),
+  ]);
+  return definitions.map((definition) => {
+    const view = mapDefinition(definition, overrides.tenant.get(definition.copy_key), overrides.property.get(definition.copy_key), icons, locationId);
+    return {
+      copyKey: view.copyKey,
+      groupName: view.groupName,
+      portalName: view.portalName,
+      valueType: view.valueType,
+      text: view.valueType === "text" ? view.effectiveText : null,
+      iconPath: view.valueType === "icon" ? view.effectiveIconPath : null,
+    };
+  });
+}
+
 /** Guest read: effective copy only, never drafts or admin metadata. */
 export async function guestAppCopy(ctx: AppCopyCtx): Promise<Response> {
   const db = ctx.env.DB;
@@ -457,22 +490,7 @@ export async function guestAppCopy(ctx: AppCopyCtx): Promise<Response> {
   if (location && !(await ownedLocation(db, tenantId, location))) {
     return json({ error: "invalid_location" }, 400);
   }
-  const [definitions, overrides, icons] = await Promise.all([
-    loadDefinitions(db),
-    loadOverrides(db, tenantId, location),
-    loadIconAvailability(db, tenantId),
-  ]);
-  const items: GuestAppCopyItem[] = definitions.map((definition) => {
-    const view = mapDefinition(definition, overrides.tenant.get(definition.copy_key), overrides.property.get(definition.copy_key), icons, location);
-    return {
-      copyKey: view.copyKey,
-      groupName: view.groupName,
-      portalName: view.portalName,
-      valueType: view.valueType,
-      text: view.valueType === "text" ? view.effectiveText : null,
-      iconPath: view.valueType === "icon" ? view.effectiveIconPath : null,
-    };
-  });
+  const items = await loadGuestAppCopyItems(db, tenantId, location);
   return new Response(JSON.stringify({ items }), { status: 200, headers: guestHeaders });
 }
 

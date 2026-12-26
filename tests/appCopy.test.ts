@@ -501,7 +501,8 @@ test("actual guest screens request property-scoped copy and refetch on property 
   const arrival = read("src/journey/PhotoArrival.tsx");
   assert.match(arrival, /api\.appCopy\("hotel"\)/);
   assert.match(arrival, /featureSectionStories\(/);
-  assert.match(arrival, /enableFeatureSection/);
+  assert.match(arrival, /featureSectionEnabled/);
+  assert.doesNotMatch(arrival, /published\.enableFeatureSection/);
   const apiSource = read("src/lib/api.ts");
   assert.match(apiSource, /policyLanguage: \(propertyKey\?: string \| null\)/);
   assert.match(apiSource, /appCopy: \(propertyKey\?: string \| null\)/);

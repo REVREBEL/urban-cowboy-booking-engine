@@ -6,7 +6,10 @@ import type { RoomTypeGroupKey } from "../src/types/accommodations.ts";
 import type { GuestRoomContent, RoomTypeCmsDescriptionMap, RoomTypeCmsReviewMap } from "../src/types/room-type-cms.ts";
 import { type CmsPhotoHotspotMapByRoom } from "../src/types/photo-hotspot-cms.ts";
 import { json, propertiesForEnv, type Env } from "./mews/_lib.ts";
-import { resolvePropertyLocationId } from "./app-copy.ts";
+import { loadGuestAppCopyItems, resolvePropertyLocationId } from "./app-copy.ts";
+import { engineOptionState } from "./engine-options.ts";
+import { ENABLE_FEATURE_SECTION_KEY } from "../src/shared/engine-options.ts";
+import { FEATURE_SECTION_SLOTS } from "../src/types/app-copy.ts";
 import { guestScopeFailure, resolveGuestScope } from "./guest-scope.ts";
 import { loadSiteSettingsFromD1 } from "./property-settings.ts";
 import {
@@ -27,6 +30,13 @@ const text = (value: unknown): string => typeof value === "string" ? value.trim(
 const safeUrl = (value: unknown): string | null => {
   const candidate = text(value);
   return /^https:\/\//i.test(candidate) ? candidate : null;
+};
+const safeIconUrl = (value: unknown): string | null => {
+  const candidate = text(value);
+  if (!candidate) return null;
+  return /^https:\/\//i.test(candidate) || (candidate.startsWith("/") && !candidate.startsWith("//"))
+    ? candidate
+    : null;
 };
 
 function fail(error: string, status = 503): Response {
@@ -75,6 +85,8 @@ export async function locationsRead(ctx: GuestCtx): Promise<Response> {
     const properties = propertiesForEnv(ctx.env).filter(
       (property) => requestedProperty === null || property.key === requestedProperty,
     );
+    const featureState = await engineOptionState(ctx.env.DB, tenant, ENABLE_FEATURE_SECTION_KEY);
+    const featureSectionEnabled = featureState.enabled && featureState.value === true;
     for (const property of properties) {
       const locationId = await resolvePropertyLocationId(ctx.env.DB, ctx.env, tenant, property.key);
       if (!locationId) {
@@ -87,35 +99,6 @@ export async function locationsRead(ctx: GuestCtx): Promise<Response> {
       const scope = { tenantId: tenant, locationId: location.id };
       const settings = await loadSiteSettingsFromD1(ctx.env.DB, scope);
       if (!settings) return fail("d1_content_incomplete");
-      const linked = await ctx.env.DB.prepare(
-        `SELECT csi.content_item_id
-           FROM content_sections cs JOIN content_section_items csi
-             ON csi.tenant_id=cs.tenant_id AND csi.location_id=cs.location_id AND csi.section_id=cs.id
-          WHERE cs.tenant_id=?1 AND cs.location_id=?2 AND cs.settings_content_id=?3
-            AND cs.settings_kind='site_settings'`,
-      ).bind(tenant, location.id, settings.itemId).all<{ content_item_id: string }>();
-      const linkedIds = new Set((linked.results ?? []).map((row) => row.content_item_id));
-      const featureItems = await listScopedContentItems(ctx.env.DB, scope, "location_feature");
-      const featuresByPosition = new Map<number, BookingLocationFeatureCms>();
-      for (const item of featureItems.filter((row) => linkedIds.has(row.id)).sort((a, b) => a.slug.localeCompare(b.slug))) {
-        const revision = await ctx.env.DB.prepare(
-          "SELECT cr.payload_json FROM content_items ci JOIN content_revisions cr ON cr.id=ci.current_revision_id WHERE ci.tenant_id=?1 AND ci.id=?2 AND ci.location_id=?3 AND ci.status='published'",
-        ).bind(tenant, item.id, location.id).first<{ payload_json: string }>();
-        if (!revision) return fail("d1_content_incomplete");
-        const payload = JSON.parse(revision.payload_json) as Record<string, unknown>;
-        const slugMatch = /^feature-([1-3])$/.exec(item.slug);
-        const slugPosition = slugMatch ? Number(slugMatch[1]) : Number.NaN;
-        const position = typeof payload.displayOrder === "number" && Number.isInteger(payload.displayOrder)
-          ? payload.displayOrder
-          : slugPosition;
-        if (!Number.isInteger(position) || position < 1 || position > 3 || featuresByPosition.has(position)) return fail("d1_content_incomplete");
-        const headline = text(payload.headline);
-        const paragraph = text(payload.paragraph);
-        if (settings.settings.enableFeatureSection && (!headline || !paragraph)) return fail("d1_content_incomplete");
-        featuresByPosition.set(position, { iconUrl: null, headline, paragraph });
-      }
-      if (settings.settings.enableFeatureSection && featuresByPosition.size === 0) return fail("d1_content_incomplete");
-
       const metadataTable = await resolveMediaMetadataTable(ctx.env.DB);
       const placements = await ctx.env.DB.prepare(
         `SELECT p.placement_type,p.display_order,COALESCE(v.squarespace_url,a.squarespace_url) AS source_url
@@ -126,13 +109,71 @@ export async function locationsRead(ctx: GuestCtx): Promise<Response> {
             AND p.placement_type IN ('icon','hero') AND COALESCE(md.status,'active')='active'
           ORDER BY p.placement_type,p.display_order,p.id`,
       ).bind(tenant, location.id).all<{ placement_type: string; display_order: number; source_url: string | null }>();
+
+      const featuresByPosition = new Map<number, BookingLocationFeatureCms>();
+      if (featureSectionEnabled) {
+        // Effective Wordsmith copy (system -> tenant -> property overrides) is
+        // the canonical feature content for each slot.
+        const copyItems = await loadGuestAppCopyItems(ctx.env.DB, tenant, location.id);
+        const copyByKey = new Map(copyItems.map((item) => [item.copyKey, item]));
+        for (const slot of FEATURE_SECTION_SLOTS) {
+          const headline = text(copyByKey.get(slot.headline)?.text);
+          const paragraph = text(copyByKey.get(slot.paragraph)?.text);
+          if (!headline || !paragraph) continue;
+          featuresByPosition.set(slot.index, {
+            iconUrl: safeIconUrl(copyByKey.get(slot.icon)?.iconPath),
+            headline,
+            paragraph,
+          });
+        }
+
+        if (featuresByPosition.size < FEATURE_SECTION_SLOTS.length) {
+          // Legacy COW-150 editorial items fill only the slots Wordsmith did not.
+          const linked = await ctx.env.DB.prepare(
+            `SELECT csi.content_item_id
+               FROM content_sections cs JOIN content_section_items csi
+                 ON csi.tenant_id=cs.tenant_id AND csi.location_id=cs.location_id AND csi.section_id=cs.id
+              WHERE cs.tenant_id=?1 AND cs.location_id=?2 AND cs.settings_content_id=?3
+                AND cs.settings_kind='site_settings'`,
+          ).bind(tenant, location.id, settings.itemId).all<{ content_item_id: string }>();
+          const linkedIds = new Set((linked.results ?? []).map((row) => row.content_item_id));
+          const featureItems = await listScopedContentItems(ctx.env.DB, scope, "location_feature");
+          const legacyPositions = new Set<number>();
+          for (const item of featureItems.filter((row) => linkedIds.has(row.id)).sort((a, b) => a.slug.localeCompare(b.slug))) {
+            const revision = await ctx.env.DB.prepare(
+              "SELECT cr.payload_json FROM content_items ci JOIN content_revisions cr ON cr.id=ci.current_revision_id WHERE ci.tenant_id=?1 AND ci.id=?2 AND ci.location_id=?3 AND ci.status='published'",
+            ).bind(tenant, item.id, location.id).first<{ payload_json: string }>();
+            if (!revision) return fail("d1_content_incomplete");
+            const payload = JSON.parse(revision.payload_json) as Record<string, unknown>;
+            const slugMatch = /^feature-([1-3])$/.exec(item.slug);
+            const slugPosition = slugMatch ? Number(slugMatch[1]) : Number.NaN;
+            const position = typeof payload.displayOrder === "number" && Number.isInteger(payload.displayOrder)
+              ? payload.displayOrder
+              : slugPosition;
+            if (!Number.isInteger(position) || position < 1 || position > 3 || legacyPositions.has(position)) {
+              return fail("d1_content_incomplete");
+            }
+            legacyPositions.add(position);
+            if (featuresByPosition.has(position)) continue;
+            const headline = text(payload.headline);
+            const paragraph = text(payload.paragraph);
+            if (!headline || !paragraph) return fail("d1_content_incomplete");
+            featuresByPosition.set(position, { iconUrl: null, headline, paragraph });
+          }
+        }
+
+        for (const slot of FEATURE_SECTION_SLOTS) {
+          if (!featuresByPosition.has(slot.index)) return fail("d1_content_incomplete");
+        }
+      }
+
       let heroImageUrl: string | null = null;
       for (const placement of placements.results ?? []) {
         const url = safeUrl(placement.source_url);
         if (placement.placement_type === "hero" && !heroImageUrl) heroImageUrl = url;
         if (placement.placement_type === "icon" && placement.display_order >= 0 && placement.display_order < 3) {
           const current = featuresByPosition.get(placement.display_order + 1);
-          if (current) current.iconUrl = url;
+          if (current && !current.iconUrl) current.iconUrl = url;
         }
       }
       const full = await ctx.env.DB.prepare(
@@ -146,7 +187,7 @@ export async function locationsRead(ctx: GuestCtx): Promise<Response> {
         demoLayout: settings.settings.demoLayout,
         enableDemoEngine: settings.settings.enableDemoEngine,
         enableEventDatesQuickSelection: settings.settings.enableEventDatesQuickSelection,
-        featureSectionEnabled: settings.settings.enableFeatureSection,
+        featureSectionEnabled,
         features: [...featuresByPosition.entries()].sort(([a], [b]) => a - b).map(([, value]) => value),
         heroImageUrl,
         city: text(full.city) || null,

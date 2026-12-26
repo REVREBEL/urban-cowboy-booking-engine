@@ -24,6 +24,13 @@ Property bindings resolve configured Mews identity to a unique tenant-scoped
 D1 location. `WEBFLOW_LOCATION_ITEM_ID` and Webflow source flags are not part
 of the runtime contract.
 
+The guest `/api/content/locations` projection resolves `featureSectionEnabled`
+from the canonical `booking.enable_feature_section` engine option (default
+false). When enabled, all three feature slots must resolve from effective
+Wordsmith copy (system, tenant and property overrides) or linked COW-150 legacy
+feature content; otherwise the route fails closed with `503 d1_content_incomplete`.
+When disabled, legacy feature content is neither required nor returned.
+
 ## Deployment parity gate — 2026-12-26
 
 The local cutover is not yet a deployed or accepted cutover. Read-only Cloudflare

@@ -1207,11 +1207,12 @@ test("COPY-03: only features linked through the property's settings section are 
   const db = makeDb();
   const scope = "'urban-cowboy','catskills'";
   db.exec("INSERT INTO location_publications (tenant_id, location_id, status, state_source) VALUES ('urban-cowboy','catskills','published','editor')");
+  db.exec("INSERT INTO app_settings (id,tenant_id,setting_key,portal_name,value_type,default_value,value,enabled,is_global) VALUES ('feature-section-setting','urban-cowboy','booking.enable_feature_section','Enable Feature Section','boolean','false','true',1,1)");
 
   // Update the fixture's published canonical site_settings revision.
   db.prepare("UPDATE content_revisions SET payload_json=? WHERE id='site-settings-catskills-r1'")
     .run(JSON.stringify({
-      enableFeatureSection: true,
+      enableFeatureSection: false,
       productionLayout: "card",
       demoLayout: "card",
       enableDemoEngine: false,
@@ -1222,13 +1223,14 @@ test("COPY-03: only features linked through the property's settings section are 
   // A section explicitly linked to the settings item.
   db.exec(`INSERT INTO content_sections (tenant_id,location_id,id,slug,name,settings_content_id,setting_key) VALUES ('urban-cowboy','catskills','feature-section:catskills','feature-section','Feature Section','site-settings-catskills','enableFeatureSection')`);
 
-  // Two published location_feature items: one linked, one not.
-  for (const slug of ["feature-1", "feature-2"]) {
+  // Three required linked features plus an unlinked fourth item.
+  for (const slug of ["feature-1", "feature-2", "feature-3", "feature-4"]) {
+    const position = Number(slug.slice(-1));
     db.exec(`INSERT INTO content_items (id,tenant_id,location_id,kind,slug,status,current_revision_id) VALUES ('${slug}',${scope},'location_feature','${slug}','published','${slug}-r1')`);
     db.prepare("INSERT INTO content_revisions (id,content_item_id,revision,payload_json,created_by) VALUES (?,?,1,?,'test')")
-      .run(`${slug}-r1`, slug, JSON.stringify({ displayOrder: slug === "feature-1" ? 1 : 2, headline: slug === "feature-1" ? "Linked feature" : "Unlinked feature", paragraph: "P" }));
+      .run(`${slug}-r1`, slug, JSON.stringify({ displayOrder: position, headline: position === 4 ? "Unlinked feature" : `Linked feature ${position}`, paragraph: "P" }));
   }
-  db.exec("INSERT INTO content_section_items (tenant_id,location_id,section_id,content_item_id) VALUES ('urban-cowboy','catskills','feature-section:catskills','feature-1')");
+  db.exec("INSERT INTO content_section_items (tenant_id,location_id,section_id,content_item_id) VALUES ('urban-cowboy','catskills','feature-section:catskills','feature-1'), ('urban-cowboy','catskills','feature-section:catskills','feature-2'), ('urban-cowboy','catskills','feature-section:catskills','feature-3')");
 
   const body = await (await locationsOnRequestGet({
     env: {
@@ -1238,8 +1240,8 @@ test("COPY-03: only features linked through the property's settings section are 
 
   assert.ok(body.locations.hotel, "catskills should be guest-visible via the binding");
   const features = body.locations.hotel.features ?? [];
-  assert.equal(features.length, 1, "only the section-linked feature should be guest-visible");
-  assert.equal(features[0].headline, "Linked feature");
+  assert.equal(features.length, 3, "only the three section-linked features should be guest-visible");
+  assert.deepEqual(features.map((feature: any) => feature.headline), ["Linked feature 1", "Linked feature 2", "Linked feature 3"]);
   assert.ok(!JSON.stringify(features).includes("Unlinked feature"), "unlinked feature must not leak");
 
   db.close();

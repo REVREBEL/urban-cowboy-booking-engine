@@ -88,9 +88,8 @@ export function PhotoArrival() {
         setStories(FALLBACK_PILLARS);
         return;
       }
-      const featureEnabled = published
-        ? published.enableFeatureSection
-        : locationContent.featureSectionEnabled === true;
+      // The Worker resolves the canonical booking.enable_feature_section setting.
+      const featureEnabled = locationContent.featureSectionEnabled === true;
       if (!featureEnabled) {
         setStories([]);
         return;
