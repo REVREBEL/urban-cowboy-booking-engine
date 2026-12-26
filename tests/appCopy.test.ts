@@ -672,6 +672,9 @@ test("Wordsmith group visibility follows tenant setting without deleting copy", 
     assert.equal((await readGroup()).isEnabled, true);
     db.exec("UPDATE app_settings SET enabled=0 WHERE id='feature-toggle'");
     assert.equal((await readGroup()).isEnabled, false);
+    db.exec("UPDATE sys_app_copy_groups SET setting_key='booking.enable_demo_engine' WHERE id='feature-section'");
+    db.prepare("INSERT INTO app_settings(id,tenant_id,setting_key,portal_name,value,enabled,is_global) VALUES(?,?,?,?,?,1,0)").run("member-toggle", TENANT, "booking.enable_demo_engine", "Demo Engine", "true");
+    assert.equal((await readGroup()).isEnabled, true);
     assert.equal((db.prepare("SELECT COUNT(*) AS n FROM sys_app_copy WHERE group_id='feature-section'").get() as any).n, 9);
   } finally { db.close(); }
 });

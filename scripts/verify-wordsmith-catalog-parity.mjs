@@ -183,7 +183,7 @@ async function apiSnapshot(adapter) {
   if (response.status !== 200) throw new Error(`Worker listAppCopy returned HTTP ${response.status}`);
   const body = await response.json();
   return {
-    groups: body.groups,
+    groups: body.groups.map(({ isEnabled, ...catalog }) => catalog),
     selectedLocationId: body.selectedLocationId,
     definitions: body.definitions
       .map(catalogProjection)

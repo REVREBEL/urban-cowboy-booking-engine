@@ -2,7 +2,7 @@
 // grouped by the catalog group id then subgroup metadata and rendered through
 // the reusable content catalog. copyKey stays the persistence identity.
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ENGINE_OPTIONS_CHANGE_EVENT } from "../shared/engine-options";
+import { ENGINE_OPTIONS_CHANGE_EVENT } from "@/shared/engine-options";
 import type { DashboardApi } from "./api";
 import { ErrorPanel, LoadingPanel } from "./states";
 import { useDashboardResource } from "./useDashboardResource";

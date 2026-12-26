@@ -212,7 +212,7 @@ async function loadGroups(db: D1Database, tenantId: string): Promise<AppCopyGrou
   const result = await db.prepare(
     `SELECT g.id, g.name, g.description, g.sort_order, g.setting_key,
        CASE WHEN g.setting_key IS NULL THEN 1
-            WHEN s.value_type = 'boolean' AND s.is_global = 1
+            WHEN s.value_type = 'boolean'
               AND COALESCE(a.enabled, 1) = 1
               AND json_type(COALESCE(a.value, s.default_value)) = 'true' THEN 1
             ELSE 0 END AS is_enabled
