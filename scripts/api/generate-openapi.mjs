@@ -12,6 +12,7 @@
 import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { wordsmithOpenApi } from "../../worker/wordsmith-routes.ts";
 import { stringify } from "./lib/yaml.mjs";
 import {
   INFO, SERVERS, SECURITY_SCHEMES, PARAMETERS, SCHEMAS, RESPONSES,
@@ -154,6 +155,8 @@ function workerErrorCodes() {
   return [...codes].sort();
 }
 
+const runtimePaths = wordsmithOpenApi.schema.paths;
+const runtimeOperations = new Set();
 const paths = {};
 for (const route of inventory.routes) {
   const pathParams = pathParameters(route.path);
@@ -164,11 +167,26 @@ for (const route of inventory.routes) {
     item[key] = detail
       ? curatedOperation(method, route, pathParams, detail)
       : genericOperation(method, route, pathParams);
+    const runtime = runtimePaths[route.path]?.[key];
+    if (runtimePaths[route.path] && !runtime) throw new Error(`Inventory method missing from runtime contract: ${method} ${route.path}`);
+    if (runtime) {
+      if (JSON.stringify(runtime.security) !== JSON.stringify(item[key].security)) throw new Error(`Runtime security metadata drift: ${method} ${route.path}`);
+      item[key].parameters = runtime.parameters ?? [];
+      item[key].responses = { ...runtime.responses, ...COMMON_ERROR_RESPONSES };
+      if (runtime.requestBody) item[key].requestBody = runtime.requestBody;
+      item[key]["x-contract-source"] = "worker/wordsmith-routes.ts";
+      runtimeOperations.add(`${key} ${route.path}`);
+    }
   }
   if (item.parameters === undefined) delete item.parameters;
   paths[route.path] = item;
 }
 
+for (const [path, operations] of Object.entries(runtimePaths)) {
+  for (const method of Object.keys(operations)) {
+    if (!runtimeOperations.has(`${method} ${path}`)) throw new Error(`Runtime contract missing from inventory: ${method} ${path}`);
+  }
+}
 const errorCodes = workerErrorCodes();
 const spec = {
   openapi: "3.1.0",

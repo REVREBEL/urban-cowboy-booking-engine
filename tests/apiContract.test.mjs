@@ -6,6 +6,8 @@ import { resolve } from "node:path";
 import test from "node:test";
 import { extractRoutes, normalizePattern, parseProxyAllowlist, isProxyAllowed, readSources, HTTP_METHODS } from "../scripts/api/lib/route-extractor.mjs";
 import { stringify, parse } from "../scripts/api/lib/yaml.mjs";
+import { wordsmithOpenApi, wordsmithRouter } from "../worker/wordsmith-routes.ts";
+import { appCopyOverrideInput } from "../worker/app-copy.ts";
 
 const root = resolve(import.meta.dirname, "..");
 const read = (p) => readFileSync(resolve(root, p), "utf8");
@@ -201,4 +203,30 @@ test("generators report current outputs and the verifier passes", () => {
   assert.match(run("scripts/api/generate-openapi.mjs", ["--check"]), /current/);
   assert.match(run("scripts/api/generate-route-matrix.mjs", ["--check"]), /current/);
   assert.match(run("scripts/api/verify-api-contract.mjs"), /verification passed/);
+});
+
+test("Wordsmith runtime Zod contracts are the canonical source for all four operations", () => {
+  const canonical = parse(read("docs/api/openapi.yaml"));
+  const registered = wordsmithOpenApi.schema.paths;
+  let count = 0;
+  for (const [path, operations] of Object.entries(registered)) {
+    for (const [method, operation] of Object.entries(operations)) {
+      const actual = canonical.paths[path][method];
+      assert.equal(actual["x-contract-source"], "worker/wordsmith-routes.ts");
+      assert.deepEqual(actual.responses["200"], operation.responses["200"]);
+      assert.deepEqual(actual.parameters, operation.parameters);
+      if (operation.requestBody) assert.deepEqual(actual.requestBody, operation.requestBody);
+      count++;
+    }
+  }
+  assert.equal(count, 4);
+  assert.equal(appCopyOverrideInput.safeParse({ scope: "tenant", unknown: true }).success, false);
+  assert.equal(appCopyOverrideInput.safeParse({ scope: "tenant", text: "a".repeat(2001) }).success, false);
+});
+
+test("Wordsmith router does not expose generated documentation as an extra API", async () => {
+  for (const path of ["/docs", "/redoc", "/openapi.json"]) {
+    const response = await wordsmithRouter.fetch(new Request("https://test.invalid" + path), {});
+    assert.equal(response.status, 404);
+  }
 });

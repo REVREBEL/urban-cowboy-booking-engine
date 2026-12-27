@@ -24,6 +24,15 @@ node scripts/api/generate-d1-evidence.mjs       # D1 read/mutation audit -> docs
 node scripts/api/verify-api-contract.mjs        # CI gate (static checks)
 ```
 
+### Automated contracts (Wordsmith pilot)
+
+The four Wordsmith operations are registered in `worker/wordsmith-routes.ts` with Hono, Chanfana and Zod. The canonical generator incorporates their runtime schemas while retaining the inventory and access metadata. Legacy operations remain inventory-backed until individually migrated.
+
+- `pnpm run api:generate` regenerates the canonical contract.
+- `pnpm run api:toolchain:generate` replays SQL migrations into a disposable SQLite database, introspects the physical tables with Drizzle Kit, exports typed read projections for Wordsmith, and generates the shared Orval fetch client. SQL remains the authority for constraints, defaults, views and writes; never use the read projections for migrations.
+- `pnpm run api:toolchain:check` checks schema and client drift. Both applications consume the generated Wordsmith contracts through their existing scoped transports. Generated URL builders do not encode path segments automatically; encode individual path arguments at the call site.
+- Do not expose generated CRUD or documentation routes outside existing authorization boundaries.
+
 Convenience scripts: `pnpm run api:generate`, `pnpm run api:evidence`, `pnpm run api:d1-evidence`, `pnpm run api:d1-verify`, `pnpm run api:verify`, `pnpm run api:test`. `.github/workflows/api-contract.yml` runs `node scripts/api/generate-d1-evidence.mjs --check` and `node --test tests/d1ApiAudit.test.ts`, so stale D1 evidence or a failing D1 read/mutation check fails CI. Use `--check` on any generator to verify the checked-in output is current. **Never hand-edit generated files**: add or change the route in `worker/index.ts` (or a nested handler), then regenerate. Generated output is byte-for-byte reproducible (no timestamps). The evidence generator requires `esbuild` and Node's `node:sqlite` (installed dev dependencies); the runtime test exercises every operation, all unsupported path/method pairs, unknown `/api/*` paths, handler guards, nested-router authorization and admin-proxy exposure.
 
 The extractor (`scripts/api/lib/route-extractor.mjs`) reads `worker/index.ts`, expands the `/api/mews/*` `ROUTES` table into concrete paths, and reads the `ALLOWED_PREFIXES` / `ALLOWED_EXACT_PATHS` allowlist from `admin-app/lib/api-proxy.ts`. `worker/system-admin.ts` (a nested router behind `requireSystemAdmin`) and the two handler-enforced method guards in `worker/audit-sync.ts` are listed as explicit, source-referenced overlays. `scripts/api/lib/openapi-contract.mjs` holds the curated schemas and representative operation contracts.

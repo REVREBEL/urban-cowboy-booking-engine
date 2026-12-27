@@ -57,5 +57,8 @@ jobs:
           node scripts/api/generate-route-matrix.mjs
           git diff --exit-code -- docs/api
 
+      - name: Verify generated D1 schema and frontend client
+        run: pnpm run api:toolchain:check
+
       - name: API contract unit tests
         run: node --test tests/apiContract.test.mjs
