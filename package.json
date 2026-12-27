@@ -70,6 +70,7 @@
     "api:d1-evidence": "node scripts/api/generate-d1-evidence.mjs",
     "api:d1-verify": "node scripts/api/generate-d1-evidence.mjs --check",
     "api:verify": "node scripts/api/verify-api-contract.mjs",
+    "api:breaking-check": "node scripts/api/check-openapi-breaking.mjs",
     "api:test": "node --test tests/apiContract.test.mjs tests/apiRouteAudit.test.ts tests/apiRuntimePersistence.test.ts tests/d1ApiAudit.test.ts",
     "api:toolchain:generate": "node scripts/api/introspect-d1.mjs && node scripts/api/generate-client.mjs",
     "api:toolchain:check": "node scripts/api/introspect-d1.mjs --check && node scripts/api/generate-client.mjs && git diff --exit-code -- worker/db src/lib/api/generated"

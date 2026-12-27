@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { spawnSync } from "node:child_process";
-import { mkdirSync, rmSync } from "node:fs";
+import { cpSync, mkdirSync, rmSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -39,6 +39,9 @@ export function buildDocs(projectRoot, env) {
   runDocsCommand(projectRoot, ["--filter", "@urban-cowboy/docs", "run", "build"], env);
   runDocsCommand(projectRoot, ["exec", "node", "scripts/fumadocs/finalize-docs-assets.mjs", "docs-app/out"], env);
   runDocsCommand(projectRoot, ["exec", "node", "scripts/fumadocs/generate-legacy-doc-redirects.mjs", "docs-app/out"], env);
+  const apiOut = join(projectRoot, "docs-app", "out", "api");
+  mkdirSync(apiOut, { recursive: true });
+  cpSync(join(projectRoot, "docs", "api"), apiOut, { recursive: true });
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

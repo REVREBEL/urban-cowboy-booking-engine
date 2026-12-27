@@ -8,6 +8,7 @@ import { extractRoutes, normalizePattern, parseProxyAllowlist, isProxyAllowed, r
 import { stringify, parse } from "../scripts/api/lib/yaml.mjs";
 import { wordsmithOpenApi, wordsmithRouter } from "../worker/wordsmith-routes.ts";
 import { appCopyOverrideInput } from "../worker/app-copy.ts";
+import { detectBreakingChanges } from "../scripts/api/check-openapi-breaking.mjs";
 
 const root = resolve(import.meta.dirname, "..");
 const read = (p) => readFileSync(resolve(root, p), "utf8");
@@ -229,4 +230,119 @@ test("Wordsmith router does not expose generated documentation as an extra API",
     const response = await wordsmithRouter.fetch(new Request("https://test.invalid" + path), {});
     assert.equal(response.status, 404);
   }
+});
+
+test("OpenAPI breaking-change gate detects breaking changes and allows additive/refining updates", () => {
+  const sampleBase = {
+    openapi: "3.1.0",
+    paths: {
+      "/api/example": {
+        get: {
+          operationId: "get_example",
+          security: [],
+          parameters: [{ name: "filter", in: "query", required: false, schema: { type: "string" } }],
+          responses: {
+            "200": {
+              description: "OK",
+              content: {
+                "application/json": {
+                  schema: {
+                    type: "object",
+                    properties: { id: { type: "string" }, count: { type: "integer" } },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+      "/api/opaque": {
+        get: {
+          operationId: "get_opaque",
+          security: [],
+          responses: {
+            "200": {
+              description: "OK",
+              content: { "application/json": { schema: { type: "object" } } },
+            },
+          },
+        },
+      },
+    },
+  };
+  assert.deepEqual(detectBreakingChanges(sampleBase, structuredClone(sampleBase)), []);
+
+  // Breaking: removed path
+  const removedPath = structuredClone(sampleBase);
+  delete removedPath.paths["/api/opaque"];
+  assert.ok(detectBreakingChanges(sampleBase, removedPath).some((f) => f.includes("path removed")));
+
+  // Breaking: removed operation
+  const removedOp = structuredClone(sampleBase);
+  delete removedOp.paths["/api/example"].get;
+  assert.ok(detectBreakingChanges(sampleBase, removedOp).some((f) => f.includes("operation removed")));
+
+  // Breaking: added required query parameter
+  const reqParam = structuredClone(sampleBase);
+  reqParam.paths["/api/example"].get.parameters.push({ name: "tenant", in: "query", required: true, schema: { type: "string" } });
+  assert.ok(detectBreakingChanges(sampleBase, reqParam).some((f) => f.includes("required parameter added")));
+
+  // Breaking: removed 200 response property from concrete schema
+  const removedProp = structuredClone(sampleBase);
+  delete removedProp.paths["/api/example"].get.responses["200"].content["application/json"].schema.properties.count;
+  assert.ok(detectBreakingChanges(sampleBase, removedProp).some((f) => f.includes("response property removed")));
+
+  // Breaking: tightened security from public to authenticated
+  const tightenedSec = structuredClone(sampleBase);
+  tightenedSec.paths["/api/example"].get.security = [{ cloudflareAccessAssertion: [] }];
+  assert.ok(detectBreakingChanges(sampleBase, tightenedSec).some((f) => f.includes("security tightened")));
+
+  // Non-breaking: additive path, optional parameter, refined GenericObject response
+  const additive = structuredClone(sampleBase);
+  additive.paths["/api/new"] = { get: { operationId: "get_new", responses: { "200": { description: "OK" } } } };
+  additive.paths["/api/example"].get.parameters.push({ name: "limit", in: "query", required: false, schema: { type: "integer" } });
+  additive.paths["/api/opaque"].get.responses["200"].content["application/json"].schema = {
+    type: "object",
+    required: ["ok"],
+    properties: { ok: { type: "boolean" } },
+  };
+  assert.deepEqual(detectBreakingChanges(sampleBase, additive), []);
+
+  // Verify against origin/main when available in the current git checkout.
+  let hasOriginMain = false;
+  try {
+    execFileSync("git", ["rev-parse", "--verify", "origin/main"], { cwd: root, stdio: "ignore" });
+    hasOriginMain = true;
+  } catch {
+    hasOriginMain = false;
+  }
+  if (hasOriginMain) {
+    assert.match(run("scripts/api/check-openapi-breaking.mjs", ["--base", "origin/main"]), /passed \(0 breaking changes\)/);
+  }
+});
+
+test("Rollout #4: generated Wordsmith client and bundled Scalar docs align with canonical OpenAPI", () => {
+  const client = read("src/lib/api/generated/client.ts");
+  for (const symbol of [
+    "getGetApiAdminAppCopyUrl",
+    "getPutApiAdminAppCopyByCopyKeyUrl",
+    "getGetApiContentAppCopyUrl",
+    "GetApiAdminAppCopy200",
+    "PutApiAdminAppCopyByCopyKeyBody",
+    "GetApiContentAppCopy200",
+  ]) {
+    assert.ok(client.includes(symbol), `generated client missing symbol ${symbol}`);
+  }
+  assert.ok(client.includes("/api/admin/app-copy"));
+  assert.ok(client.includes("/api/content/app-copy"));
+
+  const buildDocsScript = read("scripts/fumadocs/build-docs.mjs");
+  assert.ok(buildDocsScript.includes('cpSync(join(projectRoot, "docs", "api"), apiOut'));
+  const smokeDocsScript = read("scripts/fumadocs/smoke-docs.mjs");
+  assert.ok(smokeDocsScript.includes("api/reference.html"));
+  assert.ok(smokeDocsScript.includes("api/openapi.yaml"));
+
+  const adminAgents = read("admin-app/AGENTS.md");
+  assert.ok(adminAgents.includes("api:toolchain:check"));
+  assert.ok(adminAgents.includes("src/lib/api/generated/client.ts"));
 });

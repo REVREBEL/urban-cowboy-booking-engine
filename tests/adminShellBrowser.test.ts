@@ -140,7 +140,7 @@ test("COW-143 admin browser: direct routes, responsive shell, focus trap and sco
   let lastSavedPhotosPayload: any = null;
   let lastSavedAmenitiesPayload: any = null;
   let lastSavedPoliciesPayload: any = null;
-  await page.route("**/api/**", async route => {
+  await page.route((url) => url.pathname.startsWith("/api/"), async route => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
     if (request.method() !== "GET") {

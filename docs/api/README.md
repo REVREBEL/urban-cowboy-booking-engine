@@ -216,15 +216,15 @@ Access controls: the reference and the spec contain only public contract metadat
 
 ## Toolchain status and rollout
 
-The approved automated toolchain is being rolled out incrementally; step 1 (inventory + baseline contracts) is what this directory establishes.
+Steps 1 and 2 (canonical route inventory + baseline contracts, and the Wordsmith automated toolchain pilot) are complete.
 
 | Tool | Status |
 | --- | --- |
-| Zod | Already used for handler validation (`worker/app-copy.ts`, `worker/system-admin.ts`, `src/types/*`); curated public request/response schemas are now explicit in `openapi.yaml`. |
-| Drizzle ORM / Drizzle Kit | Approved for introspecting D1-compatible SQLite schemas from migration-replayed databases. SQL migrations in `migrations/` stay authoritative. Not yet introduced. |
-| Hono + Chanfana | Approved for incrementally registering existing routes and generating OpenAPI from route definitions, with explicit authorization of exposed tables/fields/operations and preserved RBAC/inheritance. Not yet introduced; the current baseline is generated from the existing router so no behaviour changes. |
-| Orval | Approved for generating typed frontend clients from the canonical OpenAPI contract for both repositories. Not yet introduced. |
-| Scalar | Interactive reference provided (this directory). |
-| GitHub Actions | `api-contract.yml` validates inventory/spec/matrix, rejects drift, undocumented routes and false-success fallback behaviour, and runs `node scripts/api/generate-d1-evidence.mjs --check` plus `node --test tests/d1ApiAudit.test.ts` for the D1 read/mutation audit. |
+| Zod | Canonical runtime contract and validation source for migrated routes (`worker/wordsmith-routes.ts`, `worker/app-copy.ts`); legacy routes remain curated in `scripts/api/lib/openapi-contract.mjs` until migrated. |
+| Drizzle ORM / Drizzle Kit | Implemented for Wordsmith (`scripts/api/introspect-d1.mjs` replays SQL migrations into disposable SQLite and generates read-only projections in `worker/db/schema.ts`; `worker/app-copy.ts` builds scoped override queries with Drizzle ORM). SQL migrations in `migrations/` remain authoritative. |
+| Hono + Chanfana | Implemented for the 4 Wordsmith operations (`worker/wordsmith-routes.ts`) and merged into `docs/api/openapi.yaml` by `scripts/api/generate-openapi.mjs`. Remaining 241 operations across 25 route groups are tracked in domain-grouped Linear sub-issues for incremental migration. |
+| Orval | Implemented (`orval.config.ts`, `scripts/api/generate-client.mjs`) generating `src/lib/api/generated/client.ts` for all 245 operations; both booking engine and Admin Portal consume the generated Wordsmith types and URL builders through their existing transports. |
+| Scalar | Self-hosted, version-pinned, SRI-verified reference (`docs/api/reference.html`) bundled into `docs-app/out/api/` by `pnpm run docs:build` for both GitHub Pages and Cloudflare docs (`be-docs-urbancowboy`) deployments, verified by `pnpm run docs:smoke`. |
+| GitHub Actions | `api-contract.yml` validates inventory/spec/matrix, D1 audit evidence, Redocly OpenAPI 3.1 lint, Drizzle/Orval drift (`pnpm run api:toolchain:check`), and rejects unapproved breaking OpenAPI changes on PRs (`pnpm run api:breaking-check`, bypassable only with the explicit `breaking-api-approved` review label). |
 
-Remaining rollout: prove the toolchain on Wordsmith (above), incrementally migrate remaining endpoints without automatic unrestricted table exposure, then verify that a schema/contract change regenerates the spec and client, passes authenticated write/read/read-back tests and publishes matching documentation. Re-estimate effort after the inventory and pilot; the original documentation-only estimate did not cover this automation scope. Cost target: open-source/self-hosted editions, no new paid SaaS subscription.
+Steps 1 and 2 (inventory + Wordsmith pilot) are complete; step 3 (incremental migration of the remaining 241 operations across 25 route groups without automatic unrestricted table exposure) is tracked via domain-grouped Linear sub-issues under COW-211. Re-estimate effort per domain group based on the pilot. Cost target: open-source/self-hosted editions, no new paid SaaS subscription.
