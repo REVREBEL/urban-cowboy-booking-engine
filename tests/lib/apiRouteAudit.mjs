@@ -332,6 +332,22 @@ export function seedBaseline(db) {
       ('${TENANT}', 'urban-cowboy', 'Urban Cowboy'),
       ('${OTHER_TENANT}', 'other-tenant', 'Other Tenant');
 
+    INSERT INTO ref_status (tenant_id, code, name, sort_order, is_system_owned)
+    SELECT t.id, r.code, r.name, r.sort_order, 0
+    FROM tenants t CROSS JOIN ref_status r
+    WHERE t.id IN ('${TENANT}', '${OTHER_TENANT}') AND r.tenant_id='revrebel'
+    ON CONFLICT(tenant_id,code) DO NOTHING;
+    INSERT INTO ref_event_status (tenant_id, code, name, sort_order, is_system_owned)
+    SELECT t.id, r.code, r.name, r.sort_order, 0
+    FROM tenants t CROSS JOIN ref_event_status r
+    WHERE t.id IN ('${TENANT}', '${OTHER_TENANT}') AND r.tenant_id='revrebel'
+    ON CONFLICT(tenant_id,code) DO NOTHING;
+    INSERT INTO ref_recurrence_type (tenant_id, code, name, sort_order, is_system_owned)
+    SELECT t.id, r.code, r.name, r.sort_order, 0
+    FROM tenants t CROSS JOIN ref_recurrence_type r
+    WHERE t.id IN ('${TENANT}', '${OTHER_TENANT}') AND r.tenant_id='revrebel'
+    ON CONFLICT(tenant_id,code) DO NOTHING;
+
     INSERT INTO locations (id, tenant_id, slug, name, time_zone, mews_hotel_id) VALUES
       ('${LOCATION}', '${TENANT}', 'catskills', 'Urban Cowboy Catskills', 'America/New_York', 'hotel-1'),
       ('nashville', '${TENANT}', 'nashville', 'Urban Cowboy Nashville', 'America/Chicago', 'hotel-2'),

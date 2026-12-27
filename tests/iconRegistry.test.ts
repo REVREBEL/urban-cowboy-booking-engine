@@ -32,15 +32,15 @@ function makeDb() {
     } else db.exec(sql);
   }
   // COW-151: align the archived 0001-0031 lineage with the production
-  // (migrations/) names the Worker targets. RENAME COLUMN/TABLE keeps foreign
+  // (migration-history/0001-0048/) names the Worker targets. RENAME COLUMN/TABLE keeps foreign
   // keys, triggers and indexes consistent (SQLite >= 3.25).
   db.exec("ALTER TABLE amenity_feature_locations RENAME COLUMN amenities_features_id TO amenity_feature_id");
   db.exec("ALTER TABLE amenity_registry_revision RENAME TO amenity_registry_revisions");
-  db.exec(read("migrations/0028_system_content_categories.sql"));
-  db.exec(read("migrations/0030_correct_system_content_categories.sql"));
-  db.exec(read("migrations/0031_icon_category_consistency.sql"));
-  db.exec(read("migrations/0032_policy_content_category.sql"));
-  db.exec(read("migrations/0001_baseline.sql").match(/CREATE TABLE "audit_logs" \([\s\S]*?\);/)![0]);
+  db.exec(read("migration-history/0001-0048/0028_system_content_categories.sql"));
+  db.exec(read("migration-history/0001-0048/0030_correct_system_content_categories.sql"));
+  db.exec(read("migration-history/0001-0048/0031_icon_category_consistency.sql"));
+  db.exec(read("migration-history/0001-0048/0032_policy_content_category.sql"));
+  db.exec(read("migration-history/0001-0048/0001_baseline.sql").match(/CREATE TABLE "audit_logs" \([\s\S]*?\);/)![0]);
   return db;
 }
 function d1(db: DatabaseSync): any {
@@ -190,7 +190,7 @@ test("new amenities/features can be created and their icon upload linked automat
   const db=makeDb();
   // Historical icon fixture predates the baseline reference tables. Mirror the
   // actual baseline tables and trigger's tenant defaults for this legacy test.
-  const baseline=read("migrations/0001_baseline.sql");
+  const baseline=read("migration-history/0001-0048/0001_baseline.sql");
   for(const table of ["amenity_feature_categories","amenity_feature_types"]) {
     const start=baseline.indexOf('CREATE TABLE "'+table+'"');
     db.exec(baseline.slice(start,baseline.indexOf(");",start)+2));

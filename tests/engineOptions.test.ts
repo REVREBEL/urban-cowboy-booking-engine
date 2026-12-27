@@ -64,7 +64,7 @@ function deployedDb(): Db {
     "0004_policy_and_mews_collections.sql",
     "0005_boolean_constraints.sql",
     "0006_schema_field_coverage.sql",
-  ]) db.exec(read(`migrations/${migration}`));
+  ]) db.exec(read(`migration-history/0001-0048/${migration}`));
   seedTenants(db);
   return db;
 }

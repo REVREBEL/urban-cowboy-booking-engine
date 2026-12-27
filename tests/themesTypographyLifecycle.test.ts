@@ -60,15 +60,15 @@ function makeDb() {
   const db = new DatabaseSync(":memory:");
   db.exec("PRAGMA foreign_keys = ON");
   for (const file of [
-    "migrations/0001_baseline.sql",
-    "migrations/0002_rate_card_theme_fields.sql",
-    "migrations/0003_rate_geo_targets.sql",
-    "migrations/0004_policy_and_mews_collections.sql",
-    "migrations/0005_boolean_constraints.sql",
-    "migrations/0006_schema_field_coverage.sql",
-    "migrations/0007_accommodation_domain.sql",
-    "migrations/0008_source_metadata_reconciliation.sql",
-    "migrations/0009_editorial_entity_links.sql",
+    "migration-history/0001-0048/0001_baseline.sql",
+    "migration-history/0001-0048/0002_rate_card_theme_fields.sql",
+    "migration-history/0001-0048/0003_rate_geo_targets.sql",
+    "migration-history/0001-0048/0004_policy_and_mews_collections.sql",
+    "migration-history/0001-0048/0005_boolean_constraints.sql",
+    "migration-history/0001-0048/0006_schema_field_coverage.sql",
+    "migration-history/0001-0048/0007_accommodation_domain.sql",
+    "migration-history/0001-0048/0008_source_metadata_reconciliation.sql",
+    "migration-history/0001-0048/0009_editorial_entity_links.sql",
   ]) {
     db.exec(read(file));
   }
@@ -84,7 +84,7 @@ function makeDb() {
     `).run(tenantId);
     if (flagUpdate.changes !== 1) throw new Error(`Missing configurable-rate-cards setting for ${tenantId}`);
   }
-  db.exec(read("migrations/0010_themes_and_typography.sql"));
+  db.exec(read("migration-history/0001-0048/0010_themes_and_typography.sql"));
   return db;
 }
 

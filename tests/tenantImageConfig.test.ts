@@ -9,11 +9,11 @@ test("image settings migration preserves existing overrides and provisions neutr
   const db = new DatabaseSync(":memory:");
   try {
     db.exec("PRAGMA foreign_keys=ON");
-    for (const file of readdirSync(new URL("../migrations", import.meta.url)).filter(name => name.endsWith(".sql")).sort()) {
+    for (const file of readdirSync(new URL("../migration-history/0001-0048", import.meta.url)).filter(name => name.endsWith(".sql")).sort()) {
       if (file === "0036_seed_tenant_image_settings.sql") {
         db.exec("INSERT INTO tenants(id,slug,name) VALUES ('urban-cowboy','urban-cowboy','Urban Cowboy')");
       }
-      db.exec(readFileSync(new URL(`../migrations/${file}`, import.meta.url), "utf8"));
+      db.exec(readFileSync(new URL(`../migration-history/0001-0048/${file}`, import.meta.url), "utf8"));
     }
     db.exec("INSERT INTO tenants(id,slug,name) VALUES ('new-tenant','new-tenant','New Tenant')");
     const settings = (tenant: string) => Object.fromEntries(db.prepare(

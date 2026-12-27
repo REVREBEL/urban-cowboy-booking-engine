@@ -13,7 +13,7 @@ const DENVER = "denver";
 function makeDb() {
   const db = new DatabaseSync(":memory:");
   db.exec("PRAGMA foreign_keys=ON");
-  db.exec(read("migrations/0001_baseline.sql"));
+  db.exec(read("migration-history/0001-0048/0001_baseline.sql"));
   db.exec(`
     INSERT INTO tenants(id,slug,name) VALUES
       ('${TENANT}','urban-cowboy','Urban Cowboy'),('other-tenant','other','Other');
@@ -150,7 +150,7 @@ test("runtime resolver honors global and selected-property scope", async () => {
 
 test("visual rate product card is a global-only Boolean setting for existing and new tenants", async () => {
   const db = makeDb();
-  db.exec(read("migrations/0002_rate_card_theme_fields.sql"));
+  db.exec(read("migration-history/0001-0048/0002_rate_card_theme_fields.sql"));
   const key = "booking.visual_rate_product_card";
   const setting = db.prepare("SELECT * FROM app_settings WHERE tenant_id=? AND setting_key=?").get(TENANT,key) as any;
   assert.equal(setting.is_global,1);
@@ -173,7 +173,7 @@ test("visual rate product card is a global-only Boolean setting for existing and
 test("theme migration preserves records, derives slugs, validates enum and color fields", () => {
   const db=makeDb();
   db.exec("INSERT INTO rate_card_themes(id,tenant_id,name,accent_color_2,button_color,text_color) VALUES ('theme-1','urban-cowboy','Mountain Lodge','#112233','#abcdef','#ABCDEF')");
-  db.exec(read("migrations/0002_rate_card_theme_fields.sql"));
+  db.exec(read("migration-history/0001-0048/0002_rate_card_theme_fields.sql"));
   const row=db.prepare("SELECT * FROM rate_card_themes WHERE id='theme-1'").get() as any;
   assert.equal(row.slug_name,"mountain_lodge");
   assert.equal(row.accent_color,"#112233");
@@ -195,7 +195,7 @@ test("theme migration preserves records, derives slugs, validates enum and color
 
 test("geographic consolidation preserves existing rule modes and legacy switch values", () => {
   const db=makeDb();
-  db.exec(read("migrations/0002_rate_card_theme_fields.sql"));
+  db.exec(read("migration-history/0001-0048/0002_rate_card_theme_fields.sql"));
   db.exec("INSERT INTO rate_card_global_settings(tenant_id,configurable_rate_cards) VALUES ('urban-cowboy',1)");
   const columns=db.prepare("PRAGMA table_info(rates)").all();
   assert.ok(columns.some(c=>c.name==="id"));
@@ -203,7 +203,7 @@ test("geographic consolidation preserves existing rule modes and legacy switch v
   db.exec("INSERT INTO rate_card_configuration(tenant_id,rate_id) VALUES ('urban-cowboy','rate-a'),('urban-cowboy','rate-b')");
   db.exec("INSERT INTO rate_card_geographic_settings(tenant_id,rate_id,mode) VALUES ('urban-cowboy','rate-a','international_selected'),('urban-cowboy','rate-b','none')");
   db.exec("INSERT INTO rate_card_eligible_regions(tenant_id,rate_id,region) VALUES ('urban-cowboy','rate-a','asia'),('urban-cowboy','rate-a','canada')");
-  db.exec(read("migrations/0003_rate_geo_targets.sql"));
+  db.exec(read("migration-history/0001-0048/0003_rate_geo_targets.sql"));
   const rule=(id:string)=>JSON.parse((db.prepare("SELECT value FROM app_settings WHERE target_table='rates' AND target_id=?").get(id) as any).value);
   assert.deepEqual(rule("rate-a"),{mode:"international_selected",regions:["asia","canada"]});
   assert.deepEqual(rule("rate-b"),{mode:"none",regions:[]});
@@ -216,8 +216,8 @@ test("geographic consolidation preserves existing rule modes and legacy switch v
 
 test("rate target catalog exactly matches required flags and protects global settings", async () => {
   const db=makeDb();
-  db.exec(read("migrations/0002_rate_card_theme_fields.sql"));
-  db.exec(read("migrations/0003_rate_geo_targets.sql"));
+  db.exec(read("migration-history/0001-0048/0002_rate_card_theme_fields.sql"));
+  db.exec(read("migration-history/0001-0048/0003_rate_geo_targets.sql"));
   const expected=[
     ["all","Worldwide",1,1,1],["asia","Region",0,0,1],["canada","Region",0,1,1],
     ["europe","Region",0,0,1],["international","Mega Region",0,1,1],
@@ -241,12 +241,12 @@ test("rate target catalog exactly matches required flags and protects global set
 
 test("policy consolidation preserves original policies and every rate assignment", () => {
   const db=makeDb();
-  db.exec(read("migrations/0002_rate_card_theme_fields.sql"));
-  db.exec(read("migrations/0003_rate_geo_targets.sql"));
+  db.exec(read("migration-history/0001-0048/0002_rate_card_theme_fields.sql"));
+  db.exec(read("migration-history/0001-0048/0003_rate_geo_targets.sql"));
   db.exec("INSERT INTO rates(id,tenant_id,name) VALUES ('rate-a','urban-cowboy','Rate A'),('rate-b','urban-cowboy','Rate B')");
   db.exec("INSERT INTO policies(id,tenant_id,type_id,name,active,sort_order,cancellation_penalty_window,cancellation_penalty_period_source_id,cancellation_full_forfeit_window,cancellation_full_forfeit_period_source_id) VALUES ('p','urban-cowboy','rate','Cancellation Policy',1,5,14,'a9907e83d9c4b7a0dd29301f0f99eaeb',5,'430cad6b7405352504dbf34e0d49da7c')");
   db.exec("INSERT INTO rate_policies(tenant_id,rate_id,policy_id,display_order) VALUES ('urban-cowboy','rate-a','p',3),('urban-cowboy','rate-b','p',4)");
-  db.exec(read("migrations/0004_policy_and_mews_collections.sql"));
+  db.exec(read("migration-history/0001-0048/0004_policy_and_mews_collections.sql"));
   const rows=db.prepare("SELECT id,policy_id,policy_type,target_table,target_id,display_order,slug_name,enabled,is_global,sort,cancellation_penalty_timeline_id,cancellation_full_forfeit_timeline_id FROM policies ORDER BY target_id").all();
   assert.equal(rows.length,2);
   assert.equal(rows[0].id,"p");
@@ -267,11 +267,11 @@ test("policy consolidation preserves original policies and every rate assignment
 
 test("Mews mapping vocabulary and member rate settings are referentially enforced", async () => {
   const db=makeDb();
-  db.exec(read("migrations/0002_rate_card_theme_fields.sql"));
-  db.exec(read("migrations/0003_rate_geo_targets.sql"));
+  db.exec(read("migration-history/0001-0048/0002_rate_card_theme_fields.sql"));
+  db.exec(read("migration-history/0001-0048/0003_rate_geo_targets.sql"));
   db.exec("INSERT INTO mews_mappings(id,tenant_id,location_id,type,mews_id,mews_name,internal_id,internal_name) VALUES ('mapping-1','urban-cowboy','catskills','rate','mews-rate','Rate','internal-rate','Internal Rate')");
   const original=db.prepare("SELECT * FROM mews_mappings").all();
-  db.exec(read("migrations/0004_policy_and_mews_collections.sql"));
+  db.exec(read("migration-history/0001-0048/0004_policy_and_mews_collections.sql"));
   assert.deepEqual(db.prepare("SELECT * FROM mews_mappings").all(),original);
   const expected=["rate","room_type","space","extra","policy","amenity","feature","location","outlet","availability_block","company_contract","voucher"];
   assert.deepEqual(db.prepare("SELECT id FROM mews_data_collection ORDER BY sort_order").all().map(r=>r.id),expected);

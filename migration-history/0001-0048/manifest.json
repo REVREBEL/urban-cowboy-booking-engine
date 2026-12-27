@@ -1,0 +1,245 @@
+{
+  "version": 1,
+  "migrations": [
+    {
+      "id": 1,
+      "file": "0001_baseline.sql",
+      "sha256": "7754c3b974e4d5b30238922f1b82594a45eb19b0da201ff1fa44734819b18add"
+    },
+    {
+      "id": 2,
+      "file": "0002_rate_card_theme_fields.sql",
+      "sha256": "4383e6652461ae04a34a37a605aa2305deca500e78dddb29e88c32135c5b1437"
+    },
+    {
+      "id": 3,
+      "file": "0003_rate_geo_targets.sql",
+      "sha256": "6ac5327189104df0fc03304ae87dadcd6e2c6d816c5732cba1d5ab34a10ac029"
+    },
+    {
+      "id": 4,
+      "file": "0004_policy_and_mews_collections.sql",
+      "sha256": "fa50b65a85a30c200a37fad2dca5096bf15ee782e17fd2dae0fe3cce714613e1"
+    },
+    {
+      "id": 5,
+      "file": "0005_boolean_constraints.sql",
+      "sha256": "0a09be798725e6b6e85a5fdbeec08acbfce3c501e08348b7bf42b08729d87376"
+    },
+    {
+      "id": 6,
+      "file": "0006_schema_field_coverage.sql",
+      "sha256": "e4a4fc26d2a787784a71a433f7889c31de90179fdd575b7a40240135e95ba9a9"
+    },
+    {
+      "id": 7,
+      "file": "0007_accommodation_domain.sql",
+      "sha256": "f6acea711e982c2f05086a49f58ec1f3b6b296399297f88a5156530bd0982efc"
+    },
+    {
+      "id": 8,
+      "file": "0008_source_metadata_reconciliation.sql",
+      "sha256": "7155cd0075e073f5c2c43822eaf94ba35a509f7e6c3061d8199cf4bdd9f6cfc5"
+    },
+    {
+      "id": 9,
+      "file": "0009_editorial_entity_links.sql",
+      "sha256": "c9f935aa6c4c23a74fa2cc5829ed663fbbee7ae3dd9e043e124e45c1ac6cfb1e"
+    },
+    {
+      "id": 10,
+      "file": "0010_themes_and_typography.sql",
+      "sha256": "9595db56bb3c8b6a16851325bbb5f4da5d9ee9c31698d59473df664d1c047127"
+    },
+    {
+      "id": 11,
+      "file": "0011_cow150_editorial_kinds.sql",
+      "sha256": "2af04ca295aafd44ea1f272062b8f4b071c466219741c8c5e061bad3292e9db2"
+    },
+    {
+      "id": 12,
+      "file": "0012_cow150_instagram_handle_fix.sql",
+      "sha256": "d86ed639ab0657e71e9f24efe77ae453e5825665725cbd3c8b26eee7bcd0fb9d"
+    },
+    {
+      "id": 13,
+      "file": "0013_room_match_configuration.sql",
+      "sha256": "813a17f375d26cfacc6742150b38ad4b4f45747a8f298a2f78c697cd52778f68"
+    },
+    {
+      "id": 14,
+      "file": "0014_cow150_integrity_and_media_scope.sql",
+      "sha256": "b3547e515cba2f4d3d95af3d483382d494a6c40cb02855f8017c943abf043274"
+    },
+    {
+      "id": 15,
+      "file": "0015_cow150_editorial_item_kind_parity.sql",
+      "sha256": "1cc98ef59cdffefbd711b4af1968ece12e8fba788c610a3dbe6475c11b087e95"
+    },
+    {
+      "id": 16,
+      "file": "0016_cow150_published_owner_required.sql",
+      "sha256": "d866015aa2f4483cf75bd8057ddc670a952d953a9552533ce91e4200a5db8b53"
+    },
+    {
+      "id": 17,
+      "file": "0017_cow150_publication_and_media_audit_guards.sql",
+      "sha256": "03589a29d88c30f9516a77cf41d2c58d27b979b15253022358e02fae1e70dd3f"
+    },
+    {
+      "id": 18,
+      "file": "0018_rate_cards_catalog.sql",
+      "sha256": "ebd13939a500a417c7653b63d657d31254f5bfc0c867d00f3a22e00a9c02966a"
+    },
+    {
+      "id": 19,
+      "file": "0019_cow158_extras_upgrades_merchandising.sql",
+      "sha256": "9ff2d0825e4762b22af8ac7bc190c7e1db1c455149580e5a4be45e3f5f246fa1"
+    },
+    {
+      "id": 20,
+      "file": "0020_policy_and_geo_targeting.sql",
+      "sha256": "5a72d4bfc06cc957889ae34a1c0e376b90314c431e3a815804555b689b945a00"
+    },
+    {
+      "id": 21,
+      "file": "0021_wordsmith_app_copy.sql",
+      "sha256": "a297878877ff030aa7f264820b03fdcea81eee1bf062d84761c50e4a13a6ee45"
+    },
+    {
+      "id": 22,
+      "file": "0022_cow161_outlets_events_activities.sql",
+      "sha256": "dc9dd723142f435966a78628eb9df6b333f09e5a84ea811f80714008961cd5b7"
+    },
+    {
+      "id": 23,
+      "file": "0023_cow163_users_access_guards.sql",
+      "sha256": "b5a75685ffb80314e253c8bab1de05f2b2a449ea949eb4be8d21db38d9778956"
+    },
+    {
+      "id": 24,
+      "file": "0024_cow164_messaging_and_booking_recovery.sql",
+      "sha256": "d8da4b9d100c8a469a157e011e90389ee3e3bdc691fcf2c79575464000b497e8"
+    },
+    {
+      "id": 25,
+      "file": "0025_cow160_instagram_posts.sql",
+      "sha256": "563c8d6873dff57f369d3841e8f9c38c62751a4e7a5793dc1d1267d18efe8239"
+    },
+    {
+      "id": 26,
+      "file": "0026_cow165_analytics_currency.sql",
+      "sha256": "04984b2c85bc2d5594313d0d0088e410f51742abf28c2fbbb2adef4372e44028"
+    },
+    {
+      "id": 27,
+      "file": "0027_cow165_analytics_events_index.sql",
+      "sha256": "8205cc2b4c067c5d72c1a8efb23b45895a474027addbdbea75e87d93e304dd43"
+    },
+    {
+      "id": 28,
+      "file": "0028_system_content_categories.sql",
+      "sha256": "d767b789846b8a4a523d7e56c05dbef55e033c1be4dab9618fedcdc3d8fc15a0"
+    },
+    {
+      "id": 29,
+      "file": "0029_system_administration.sql",
+      "sha256": "242798506514c82873c17a1f1aec9f4bc388c8536a2bc65eb584d5e6ba93f5ac"
+    },
+    {
+      "id": 30,
+      "file": "0030_correct_system_content_categories.sql",
+      "sha256": "d0efd43c1a174adc35020c4734c7b459f9f3cd799f83084b7a082defb30b5991"
+    },
+    {
+      "id": 31,
+      "file": "0031_icon_category_consistency.sql",
+      "sha256": "5bdb58ea579fc8007c8747e7145059c5d9f2a14c77430dcfaaae3f9416efdb4f"
+    },
+    {
+      "id": 32,
+      "file": "0032_policy_content_category.sql",
+      "sha256": "188f18984333dba341cd8974172e153a0054dc64cc736bf4b798274250f42c52"
+    },
+    {
+      "id": 33,
+      "file": "0033_add_sys_theme.sql",
+      "sha256": "b4428678bc3771e0beeee844bab0dd13623f3fc0bb2d9cbcf94a2268ba6ab691"
+    },
+    {
+      "id": 34,
+      "file": "0034_retire_cow164_support_tables.sql",
+      "sha256": "b500e6e81246e8e9012c99acbeae8e0608efd0349affa6c538fd19ce447ce1aa"
+    },
+    {
+      "id": 35,
+      "file": "0035_socials_content_category.sql",
+      "sha256": "5b79913d274c7a9555d6b0c6170d4a8314a053f508dd20ddca2df4595895dfd9"
+    },
+    {
+      "id": 36,
+      "file": "0036_seed_tenant_image_settings.sql",
+      "sha256": "107512e2ba16d69c550da76d374a24fd35a608d7f12761b36812d848f1bb90b2"
+    },
+    {
+      "id": 37,
+      "file": "0037_squarespace_room_products.sql",
+      "sha256": "62f0182aec6b620567035aab3c0145dead1e7ed565424cb73df3cd8eb12a80b5"
+    },
+    {
+      "id": 38,
+      "file": "0038_squarespace_pending_images.sql",
+      "sha256": "080d25487624a3d0e06df211a207dc24c9292f2cc8e44eaaed3b9cd0c90f7af3"
+    },
+    {
+      "id": 39,
+      "file": "0039_wordsmith_group_metadata.sql",
+      "sha256": "90384b6ecde880e44c53f35e3c01648d1826e3ec1ed02032c22c85c791373241"
+    },
+    {
+      "id": 40,
+      "file": "0040_wordsmith_content_slots.sql",
+      "sha256": "0ec81aa8998d5892f44aed93dd3b6ffc927f702d13c26eb142c632a548836003"
+    },
+    {
+      "id": 41,
+      "file": "0041_wordsmith_catalog_parity.sql",
+      "sha256": "388bbb189bb7e430afd5b6425e105e4318ddfe7a0ae859a0246ba127b0bb7b20"
+    },
+    {
+      "id": 42,
+      "file": "0042_wordsmith_policy_limit_75.sql",
+      "sha256": "4f954320162023084cb17c9a87ae1caa3e239384b3cac673396842f0fd3a373e"
+    },
+    {
+      "id": 43,
+      "file": "0043_wordsmith_group_visibility.sql",
+      "sha256": "9a7cb55b5ed95220bcbeed6520ab0514f96fe63068a851e5d464f8d4761278b6"
+    },
+    {
+      "id": 44,
+      "file": "0044_locations_linkedin_url.sql",
+      "sha256": "d8dbf74cfda301abc55d81f507ed07dd871ed1b95ade58854d0876ccf25ba7d8"
+    },
+    {
+      "id": 45,
+      "file": "0045_tenant_image_settings_defaults.sql",
+      "sha256": "3ae1fbc108483e1fc1cdeb935a0f5ecbfd9f47aa4b860019387dbd737fd4e7db"
+    },
+    {
+      "id": 46,
+      "file": "0046_event_sync_settings.sql",
+      "sha256": "ff9db70ef3220aa31026e8f5e7f174fcae5830db0b11892d9e5b9f92ac15af20"
+    },
+    {
+      "id": 47,
+      "file": "0047_event_venues.sql",
+      "sha256": "18f5762a0a2cbc430acd64611424a58b675d109ea7a2281bbdc7933227c82552"
+    },
+    {
+      "id": 48,
+      "file": "0048_event_status.sql",
+      "sha256": "85a3fd56ff2bd15055532886008952e1fd49c7e2ce67ce7866bb26b079dd0d6c"
+    }
+  ]
+}

@@ -35,11 +35,11 @@ const TENANT_B = "other-tenant";
 function makeDb() {
   const db = new DatabaseSync(":memory:");
   db.exec("PRAGMA foreign_keys = ON");
-  const migrationFiles = readdirSync(new URL("../migrations/", import.meta.url))
+  const migrationFiles = readdirSync(new URL("../migration-history/0001-0048/", import.meta.url))
     .filter((f) => f.endsWith(".sql"))
     .sort();
   for (const file of migrationFiles) {
-    const sql = read(`migrations/${file}`);
+    const sql = read(`migration-history/0001-0048/${file}`);
     db.exec(sql);
     if (file.includes("0001_baseline")) {
       db.exec(`
@@ -1717,11 +1717,11 @@ test("7. Predecessor migration preservation & rollback safety (0024 up and down)
   const db = new DatabaseSync(":memory:");
   db.exec("PRAGMA foreign_keys = ON");
 
-  const migrationFiles = readdirSync(new URL("../migrations/", import.meta.url))
+  const migrationFiles = readdirSync(new URL("../migration-history/0001-0048/", import.meta.url))
     .filter((f) => f.endsWith(".sql") && f < "0024_")
     .sort();
   for (const file of migrationFiles) {
-    db.exec(read(`migrations/${file}`));
+    db.exec(read(`migration-history/0001-0048/${file}`));
     if (file.includes("0001_baseline")) {
       db.exec(`
         INSERT OR IGNORE INTO tenants (id, slug, name) VALUES
@@ -1755,7 +1755,7 @@ test("7. Predecessor migration preservation & rollback safety (0024 up and down)
   `);
 
   // Apply 0024 migration
-  db.exec(read("migrations/0024_cow164_messaging_and_booking_recovery.sql"));
+  db.exec(read("migration-history/0001-0048/0024_cow164_messaging_and_booking_recovery.sql"));
   assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);
 
   // Verify cross-tenant session location was fenced (not violating composite FK) and left NULL on guest_sessions
@@ -1824,7 +1824,7 @@ test("7. Predecessor migration preservation & rollback safety (0024 up and down)
   assert.equal(rolledBackCrossSess.location_id, "loc-other-tenant");
 
   // Re-apply 0024 -> restores archived encrypted contact and resets gate to 0
-  db.exec(read("migrations/0024_cow164_messaging_and_booking_recovery.sql"));
+  db.exec(read("migration-history/0001-0048/0024_cow164_messaging_and_booking_recovery.sql"));
   assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);
   const restoredContact = db.prepare("SELECT id FROM guest_contacts WHERE id = 'gc-rb-1'").get() as any;
   assert.equal(restoredContact.id, "gc-rb-1");

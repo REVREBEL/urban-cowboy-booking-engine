@@ -53,7 +53,7 @@ function makeDb() {
     "0019_cow158_extras_upgrades_merchandising.sql",
     "0020_policy_and_geo_targeting.sql",
   ]) {
-    db.exec(read(`migrations/${file}`));
+    db.exec(read(`migration-history/0001-0048/${file}`));
   }
   db.exec("INSERT OR IGNORE INTO tenants (id, slug, name) VALUES ('urban-cowboy','urban-cowboy','Urban Cowboy')");
   db.exec("INSERT OR IGNORE INTO locations (id, tenant_id, slug, name, full_name, mews_hotel_id) VALUES ('catskills','urban-cowboy','catskills','Catskills','Catskills','catskills')");

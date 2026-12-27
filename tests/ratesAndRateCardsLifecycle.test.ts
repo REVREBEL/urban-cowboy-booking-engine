@@ -42,11 +42,11 @@ const TENANT_B = "other-tenant";
 function makeDb() {
   const db = new DatabaseSync(":memory:");
   db.exec("PRAGMA foreign_keys = ON");
-  const migrationFiles = readdirSync(new URL("../migrations/", import.meta.url))
+  const migrationFiles = readdirSync(new URL("../migration-history/0001-0048/", import.meta.url))
     .filter((f) => f.endsWith(".sql"))
     .sort();
   for (const file of migrationFiles) {
-    const sql = read(`migrations/${file}`);
+    const sql = read(`migration-history/0001-0048/${file}`);
     db.exec(sql);
   }
 
@@ -1481,11 +1481,11 @@ test("Finding P2: Migration 0018 backfill handles duplicate defaults, missing ra
   testDb.exec("PRAGMA foreign_keys = ON");
 
   // Run migrations 0001 through 0017
-  const migrationFiles = readdirSync(new URL("../migrations/", import.meta.url))
+  const migrationFiles = readdirSync(new URL("../migration-history/0001-0048/", import.meta.url))
     .filter((f) => f.endsWith(".sql") && f < "0018")
     .sort();
   for (const file of migrationFiles) {
-    testDb.exec(read(`migrations/${file}`));
+    testDb.exec(read(`migration-history/0001-0048/${file}`));
   }
 
   // Seed tenant, location, and rates
@@ -1508,7 +1508,7 @@ test("Finding P2: Migration 0018 backfill handles duplicate defaults, missing ra
   testDb.exec("PRAGMA foreign_keys = ON");
 
   // Now apply migration 0018 - must NOT throw any unique constraint or foreign key errors
-  const mig0018 = read("migrations/0018_rate_cards_catalog.sql");
+  const mig0018 = read("migration-history/0001-0048/0018_rate_cards_catalog.sql");
   assert.doesNotThrow(() => {
     testDb.exec(mig0018);
   }, "Migration 0018 must apply cleanly over legacy data with duplicates and orphans");
