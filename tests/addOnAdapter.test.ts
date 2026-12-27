@@ -1,10 +1,9 @@
-// COW-104 same-shaped D1 add-ons adapter: full CMS fields, cutover marker, flags.
+// COW-217 canonical D1 add-ons adapter: full fields and explicit completeness.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { DatabaseSync } from "node:sqlite";
-import { addOnsParity, addOnsRead, loadAddOnsFromD1 } from "../worker/add-on-adapter.ts";
-import { routeContentSource } from "../worker/content-source.ts";
+import { addOnsRead, loadAddOnsFromD1 } from "../worker/add-on-adapter.ts";
 import type { Env } from "../worker/mews/_lib.ts";
 
 const root = new URL("../", import.meta.url);
@@ -12,8 +11,6 @@ const read = (path: string) => readFileSync(new URL(path, root), "utf8");
 const TENANT = "contracts-fixture";
 const LOCATION = "fixture-location"; // catskills
 const SECOND_LOCATION = "second-location"; // denver
-const COLLECTION_ID = "add-on-collection";
-const WEBFLOW_ID = "webflow-add-on";
 
 function makeDb() {
   const db = new DatabaseSync(":memory:");
@@ -24,6 +21,7 @@ function makeDb() {
     "migration-history/0001-0031/0003_property_scoped_contracts.sql",
     "migration-history/0001-0031/0004_published_snapshots.sql",
     "migration-history/0001-0031/0005_media_registry.sql",
+    "migration-history/0001-0031/0009_media_placement_flags.sql",
     "tests/fixtures/d1-contracts-fixture.sql",
   ]) db.exec(read(file));
   // COW-158 canonical extras surface used by the guest add-on enrichment.
@@ -61,11 +59,8 @@ function d1(db: DatabaseSync): any {
         },
         async all(...args: unknown[]) {
           const params = args.length > 0 ? args : boundParams;
-          console.log("MOCK D1 all:", sql, "params:", params);
-          console.log("MOCK D1 db type:", typeof db, db.constructor.name);
-          const result = db.prepare(sql).all(...params);
-          console.log("MOCK D1 all result:", result);
-          return { results: result };
+      const result = db.prepare(sql).all(...params);
+      return { results: result };
         },
         async first(...args: unknown[]) {
           const params = args.length > 0 ? args : boundParams;
@@ -73,7 +68,6 @@ function d1(db: DatabaseSync): any {
         },
         async run(...args: unknown[]) {
           const params = args.length > 0 ? args : boundParams;
-          console.log("MOCK D1 run:", sql, "params:", params);
           return db.prepare(sql).run(...params);
         },
       };
@@ -123,49 +117,15 @@ function seedMarker(db: DatabaseSync, expectedCount: number, overrides: Partial<
 }
 
 const scope = { tenantId: TENANT, locationId: LOCATION };
-const originalFetch = globalThis.fetch;
-let fetchCalls = 0;
 
-function stubWebflow(items: Array<Record<string, unknown>> = []) {
-  fetchCalls = 0;
-  globalThis.fetch = (async (input: unknown) => {
-    fetchCalls += 1;
-    const url = String(input);
-    if (!url.includes(`/collections/${COLLECTION_ID}/items/live`)) {
-      return new Response("not found", { status: 404 });
-    }
-    return new Response(JSON.stringify({ items }), {
-      status: 200,
-      headers: { "content-type": "application/json" },
-    });
-  }) as typeof fetch;
-}
-
-const webflowItem = {
-  id: WEBFLOW_ID,
-  fieldData: {
-    name: "Webflow extra",
-    "item-name": "WF extra",
-    "short-description": "short",
-    "long-description": "long",
-    "mews-product-id": "mews-wf",
-    image: { url: "https://example.com/add-on.png" },
-  },
-};
-
-function envFor(source?: string, db?: D1Database): Env {
+function envFor(db?: D1Database): Env {
   return {
     DB: db,
     TENANT_ID: TENANT,
-    WEBFLOW_CMS_API_TOKEN: "cms-token",
-    WEBFLOW_ADD_ON_COLLECTION_ID: COLLECTION_ID,
-    CONTENT_SOURCE_ADD_ONS: source,
+    MEWS_HOTEL_ID: "hotel-identity",
+    MEWS_CONFIG_ID: "hotel-config",
   } as Env;
 }
-
-test.after(() => {
-  globalThis.fetch = originalFetch;
-});
 
 test("a complete published CMS collection preserves every distinct display field", async () => {
   const db = makeDb();
@@ -223,7 +183,7 @@ test("a linked canonical extras row supplies order, quantity and assignments wit
   }
 });
 
-test("a partial collection falls back even when published rows exist", async () => {
+test("a partial collection is incomplete even when published rows exist", async () => {
   const db = makeDb();
   try {
     seedMarker(db, 2);
@@ -234,14 +194,13 @@ test("a partial collection falls back even when published rows exist", async () 
   }
 });
 
-test("a missing, draft or malformed cutover marker keeps Webflow authoritative", async () => {
+test("a missing, draft or malformed completion marker is explicitly incomplete", async () => {
   const cases: Array<[string, (db: DatabaseSync) => void]> = [
     ["no marker", () => undefined],
     ["draft marker", (db) => seedMarker(db, 1, { status: "draft" })],
     ["malformed marker", (db) => seedContent(db, {
       id: "add-on-sync", kind: "add_on_sync", slug: "complete", payload: { expectedCount: "1" },
     })],
-    ["zero count", (db) => seedMarker(db, 0)],
   ];
   for (const [name, setup] of cases) {
     const db = makeDb();
@@ -252,6 +211,16 @@ test("a missing, draft or malformed cutover marker keeps Webflow authoritative",
     } finally {
       db.close();
     }
+  }
+});
+
+test("a valid zero-count completion marker returns a canonical empty collection", async () => {
+  const db = makeDb();
+  try {
+    seedMarker(db, 0);
+    assert.deepEqual(await loadAddOnsFromD1(d1(db) as D1Database, scope), []);
+  } finally {
+    db.close();
   }
 });
 
@@ -267,17 +236,6 @@ test("a linked extra assigned to one property is excluded from another property"
     // Use the location ID "fixture-location" (not the slug "catskills")
     db.prepare("INSERT INTO location_extras (tenant_id, location_id, extra_id) VALUES (?1, ?2, ?3)")
       .run(TENANT, "fixture-location", "canonical-extra");
-    // Debug: verify location_extras data
-    const leCheck = db.prepare("SELECT * FROM location_extras WHERE tenant_id = ?1 AND extra_id = ?2").all(TENANT, "canonical-extra");
-    console.log("location_extras check:", JSON.stringify(leCheck, null, 2));
-    // Debug: run the exact listScopedAddOns query
-    const directAddOns = db.prepare(
-      `SELECT e.id, e.tenant_id, NULL AS location_id, e.name, e.item_name, e.short_description, e.long_description AS description, e.slug, e.mews_product_id, e.icon_media_asset_id, e.quantity_cap, e.enable_quantity, e.sort_order, e.status, e.created_at, e.updated_at FROM extras e WHERE e.tenant_id = ?1 AND e.status = 'published'
-         AND (NOT EXISTS (SELECT 1 FROM location_extras le WHERE le.tenant_id=e.tenant_id AND le.extra_id=e.id)
-           OR EXISTS (SELECT 1 FROM location_extras le WHERE le.tenant_id=e.tenant_id AND le.extra_id=e.id AND le.location_id=?2))
-         ORDER BY e.sort_order, e.id`
-    ).all(TENANT, "fixture-location");
-    console.log("direct listScopedAddOns query:", JSON.stringify(directAddOns, null, 2));
     db.prepare(
       `INSERT INTO editorial_entity_links (tenant_id, content_item_id, kind, extra_id, updated_at)
        VALUES (?1, ?2, 'add_on', ?3, '2026-01-01 00:00:00')`,
@@ -290,7 +248,7 @@ test("a linked extra assigned to one property is excluded from another property"
 
     // At denver: should be EXCLUDED (linked but out of scope)
     const atDenver = await loadAddOnsFromD1(d1(db) as D1Database, { tenantId: TENANT, locationId: "second-location" });
-    assert.equal(atDenver, null, "linked but out-of-scope extra should be excluded, not fall back to unenriched revision");
+    assert.equal(atDenver, null, "linked but out-of-scope extra makes the published count incomplete");
 
     // Tenant-wide (no location): should appear
     const tenantWide = await loadAddOnsFromD1(d1(db) as D1Database, { tenantId: TENANT });
@@ -333,7 +291,7 @@ test("an unlinked legacy item (tenant-wide) is returned only when no location is
   }
 });
 
-test("an incomplete CMS payload falls back rather than filling fields with null", async () => {
+test("an incomplete published payload is rejected rather than filled with null", async () => {
   const variants: Array<[string, Record<string, unknown>]> = [
     ["missing imageUrl", { imageUrl: undefined }],
     ["missing itemName", { itemName: undefined }],
@@ -366,47 +324,18 @@ test("tenant and location scoping are enforced for the marker and the collection
   }
 });
 
-test("per-route flag overrides the global source and fails safe on invalid values", () => {
-  assert.equal(routeContentSource(envFor("d1"), "addOns"), "d1");
-  assert.equal(routeContentSource(envFor("shadow"), "addOns"), "shadow");
-  assert.equal(routeContentSource(envFor("invalid"), "addOns"), "webflow");
-  assert.equal(routeContentSource({ CONTENT_SOURCE: "d1" } as Env, "addOns"), "d1");
-  assert.equal(
-    routeContentSource({ CONTENT_SOURCE: "d1", CONTENT_SOURCE_ADD_ONS: "invalid" } as Env, "addOns"),
-    "webflow",
-  );
-  assert.equal(
-    routeContentSource({ CONTENT_SOURCE: "d1", CONTENT_SOURCE_ADD_ONS: "webflow" } as Env, "addOns"),
-    "webflow",
-  );
-});
-
-test("parity detects unequal descriptions and images, not just ids", () => {
-  const base = addOnPayload();
-  const summary = addOnsParity(
-    [{ ...base, id: "a", itemName: "A title", shortDescription: "A short", longDescription: "A long", imageUrl: "https://cdn/a.png" }],
-    [{ ...base, id: "a", itemName: "B title", shortDescription: "B short", longDescription: "B long", imageUrl: "https://cdn/b.png" }],
-  );
-  const changed = summary.changed.map((entry: { id: string }) => entry.id).sort();
-  assert.deepEqual(changed, [
-    "a:imageUrl", "a:itemName", "a:longDescription", "a:shortDescription",
-  ]);
-});
-
-test("d1 mode serves complete D1 data with a source header and no Webflow call", async () => {
-  stubWebflow([webflowItem]);
+test("guest route serves complete D1 content without Webflow credentials", async () => {
   const db = makeDb();
   try {
     seedMarker(db, 1);
     seedContent(db, { id: "add-on-1", kind: "add_on", slug: "wf-extra", payload: addOnPayload() });
     const response = await addOnsRead({
       request: new Request(`https://example.com/api/content/add-ons?location=${LOCATION}`),
-      env: envFor("d1", d1(db) as D1Database),
+      env: envFor(d1(db) as D1Database),
       waitUntil: () => undefined,
     });
     assert.equal(response.status, 200);
     assert.equal(response.headers.get("X-Content-Source"), "d1");
-    assert.equal(fetchCalls, 0);
     const body = await response.json() as { addOns: Array<Record<string, unknown>> };
     assert.equal(body.addOns[0].itemName, "Distinct item name");
     assert.equal(body.addOns[0].imageUrl, "https://cdn.example.com/extra.png");
@@ -415,88 +344,61 @@ test("d1 mode serves complete D1 data with a source header and no Webflow call",
   }
 });
 
-test("d1 mode falls back to Webflow for a partial collection", async () => {
-  stubWebflow([webflowItem]);
+test("guest route fails explicitly on incomplete D1 and does not fall back", async () => {
   const db = makeDb();
   try {
     seedMarker(db, 2);
     seedContent(db, { id: "add-on-1", kind: "add_on", slug: "wf-extra", payload: addOnPayload() });
     const response = await addOnsRead({
       request: new Request(`https://example.com/api/content/add-ons?location=${LOCATION}`),
-      env: envFor("d1", d1(db) as D1Database),
+      env: envFor(d1(db) as D1Database),
       waitUntil: () => undefined,
     });
-    assert.equal(response.headers.get("X-Content-Source"), "webflow-fallback");
-    assert.equal(response.headers.get("Cache-Control"), "no-store");
-    const body = await response.json() as { addOns: Array<{ id: string; name: string }> };
-    assert.equal(body.addOns[0].id, WEBFLOW_ID);
-    assert.equal(body.addOns[0].name, "Webflow extra");
+    assert.equal(response.status, 503);
+    assert.deepEqual(await response.json(), { error: "d1_content_incomplete" });
   } finally {
     db.close();
   }
 });
 
-test("webflow and shadow modes return Webflow content; shadow persists parity only on change", async () => {
-  stubWebflow([webflowItem]);
+test("guest route fails explicitly when required enrichment schema is missing", async () => {
   const db = makeDb();
   try {
-    seedMarker(db, 1);
-    seedContent(db, { id: "add-on-1", kind: "add_on", slug: "wf-extra", payload: addOnPayload() });
-    const waits: Promise<unknown>[] = [];
-    const webflow = await addOnsRead({
+    seedMarker(db, 0);
+    db.exec("DROP TABLE extras");
+    const response = await addOnsRead({
       request: new Request(`https://example.com/api/content/add-ons?location=${LOCATION}`),
-      env: envFor("webflow", d1(db) as D1Database),
-      waitUntil: (p) => { waits.push(p); },
+      env: envFor(d1(db) as D1Database),
+      waitUntil: () => undefined,
     });
-    assert.equal(webflow.headers.get("X-Content-Source"), null);
-
-    const shadow = await addOnsRead({
-      request: new Request(`https://example.com/api/content/add-ons?location=${LOCATION}`),
-      env: envFor("shadow", d1(db) as D1Database),
-      waitUntil: (p) => { waits.push(p); },
-    });
-    assert.equal(shadow.headers.get("X-Content-Source"), "shadow-webflow");
-    const body = await shadow.json() as { addOns: Array<{ name: string }> };
-    assert.equal(body.addOns[0].name, "Webflow extra");
-    assert.equal(waits.length, 1);
-    await waits[0];
-
-    const count = () => (db.prepare("SELECT COUNT(*) AS n FROM parity_reports WHERE collection = 'addOns'").get() as { n: number }).n;
-    assert.equal(count(), 1);
-
-    const secondWaits: Promise<unknown>[] = [];
-    await addOnsRead({
-      request: new Request(`https://example.com/api/content/add-ons?location=${LOCATION}`),
-      env: envFor("shadow", d1(db) as D1Database),
-      waitUntil: (p) => { secondWaits.push(p); },
-    });
-    await Promise.all(secondWaits);
-    assert.equal(count(), 1);
+    assert.equal(response.status, 503);
+    assert.deepEqual(await response.json(), { error: "d1_read_failed" });
   } finally {
     db.close();
   }
 });
 
-test("guest property key resolves to the configured D1 location", async () => {
-  stubWebflow([webflowItem]);
+test("guest property key resolves only through the configured Mews identity", async () => {
   const db = makeDb();
   try {
     seedMarker(db, 1);
     seedContent(db, { id: "add-on-1", kind: "add_on", slug: "wf-extra", payload: addOnPayload() });
+    db.prepare("UPDATE locations SET mews_hotel_id='hotel-identity' WHERE tenant_id=?1 AND id=?2")
+      .run(TENANT, LOCATION);
     const response = await addOnsRead({
       request: new Request("https://example.com/api/content/add-ons?property=hotel"),
-      env: { ...envFor("d1", d1(db)), WEBFLOW_LOCATION_ITEM_ID: LOCATION },
+      env: envFor(d1(db)),
       waitUntil: () => undefined,
     });
     assert.equal(response.headers.get("X-Content-Source"), "d1");
-    assert.equal(fetchCalls, 0);
     const body = await response.json() as { addOns: Array<{ id: string }> };
     assert.equal(body.addOns[0].id, "wf-extra");
     const invalid = await addOnsRead({
       request: new Request("https://example.com/api/content/add-ons?property=unknown"),
-      env: { ...envFor("d1", d1(db)), WEBFLOW_LOCATION_ITEM_ID: LOCATION },
+      env: envFor(d1(db)),
       waitUntil: () => undefined,
     });
-    assert.deepEqual(await invalid.json(), { addOns: [] });
+    assert.equal(invalid.status, 404);
+    assert.deepEqual(await invalid.json(), { error: "property_not_found" });
   } finally { db.close(); }
 });

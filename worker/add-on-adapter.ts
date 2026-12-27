@@ -1,7 +1,7 @@
 /** COW-104 same-shaped D1 guest adapter for add-ons (/api/content/add-ons). */
 
 import type { AddOnCmsItem } from "../src/types/add-on-cms.ts";
-import { propertyByKey, type Env } from "./mews/_lib.ts";
+import type { Env } from "./mews/_lib.ts";
 import { dbForContent } from "./content-provider.ts";
 import {
   listEntityLinks,
@@ -9,37 +9,17 @@ import {
   listScopedContentItems,
   listScopedExtraAssignments,
   publishedRevisionPayload,
+  resolveMediaMetadataTable,
   type TenantScope,
 } from "./d1.ts";
-import { routeContentSource } from "./content-source.ts";
-import { diffParity } from "./shadow-read.ts";
-import { latestParityReport, recordParityReport } from "./published-snapshots.ts";
-import { onRequestGet as webflowAddOns } from "./webflow/add-ons.ts";
+import { guestScopeFailure, resolveGuestScope } from "./guest-scope.ts";
 
 type Ctx = { request: Request; env: Env; waitUntil: (promise: Promise<unknown>) => void };
 
-const PARITY_COLLECTION = "addOns";
 const ADD_ON_KIND = "add_on";
 const SYNC_KIND = "add_on_sync";
 const SYNC_SLUG = "complete";
 const CACHE_HEADERS = "public, max-age=60, s-maxage=300";
-const DISPLAY_FIELDS = [
-  "id", "name", "itemName", "shortDescription", "longDescription", "mewsProductId", "imageUrl",
-] as const;
-
-function scopeFor(request: Request, env: Env): TenantScope {
-  return {
-    tenantId: env.TENANT_ID?.trim() || "urban-cowboy",
-    locationId: new URL(request.url).searchParams.get("location") ||
-      propertyByKey(env, new URL(request.url).searchParams.get("property"))?.locationCmsItemId || undefined,
-  };
-}
-
-function withHeaders(response: Response, headers: Record<string, string>): Response {
-  const next = new Response(response.body, response);
-  for (const [key, value] of Object.entries(headers)) next.headers.set(key, value);
-  return next;
-}
 
 /** A nullable CMS display field must be present, even when its value is null. */
 function nullableString(value: unknown): string | null | undefined {
@@ -121,9 +101,8 @@ function parseAddOn(raw: string): AddOnCmsItem | null {
 
 /**
  * Property-scoped cutover marker. The published `add_on_sync/complete` revision
- * declares how many add-ons are expected for this property. D1 is only eligible
- * when exactly one marker exists and its expected count matches the published
- * collection; a partial migration always keeps Webflow authoritative.
+ * declares how many add-ons are expected for this property. D1 is usable only
+ * when exactly one published marker matches the published collection.
  */
 async function expectedCount(db: D1Database, scope: TenantScope): Promise<number | null> {
   const markers = (await listScopedContentItems(db, scope, SYNC_KIND))
@@ -134,13 +113,13 @@ async function expectedCount(db: D1Database, scope: TenantScope): Promise<number
   try {
     const payload = JSON.parse(raw) as Record<string, unknown>;
     const count = payload.expectedCount;
-    return typeof count === "number" && Number.isInteger(count) && count > 0 ? count : null;
+    return typeof count === "number" && Number.isInteger(count) && count >= 0 ? count : null;
   } catch {
     return null;
   }
 }
 
-/** Published, complete, property-scoped CMS add-ons, or null to fall back. */
+/** Published, complete, property-scoped CMS add-ons, or null when incomplete. */
 export async function loadAddOnsFromD1(
   db: D1Database,
   scope: TenantScope,
@@ -161,30 +140,14 @@ export async function loadAddOnsFromD1(
   // editorial_entity_links. The revision stays the guest copy source; the
   // canonical row supplies structural merchandising only (Mews reference,
   // ordering, quantity request, property assignments). An unlinked add-on is
-  // unchanged legacy content. Enrichment is optional: a database without the
-  // canonical tables still serves the published revision.
-  let extras: Awaited<ReturnType<typeof listScopedAddOns>> = [];
-  let assignments: Awaited<ReturnType<typeof listScopedExtraAssignments>> = [];
-  let links: Awaited<ReturnType<typeof listEntityLinks>> = [];
-  try {
-    // Load scoped extras for the guest view, but tenant-wide assignments
-    // so locationIds reflect all property assignments for each extra.
-    [extras, assignments] = await Promise.all([
-      listScopedAddOns(db, scope),
-      listScopedExtraAssignments(db, { tenantId: scope.tenantId }),
-    ]);
-    links = await listEntityLinks(db, scope.tenantId, "add_on");
-  } catch (error) {
-    console.warn(
-      "[content-migration] add-on merchandising enrichment unavailable",
-      JSON.stringify({
-        tenantId: scope.tenantId,
-        locationId: scope.locationId ?? null,
-        error: error instanceof Error ? error.message : String(error),
-      }),
-    );
-    return parsed as AddOnCmsItem[];
-  }
+  // unchanged legacy content.
+  // Load scoped extras for the guest view, but tenant-wide assignments
+  // so locationIds reflect all property assignments for each extra.
+  const [extras, assignments, links] = await Promise.all([
+    listScopedAddOns(db, scope),
+    listScopedExtraAssignments(db, { tenantId: scope.tenantId }),
+    listEntityLinks(db, scope.tenantId, "add_on"),
+  ]);
   const extrasById = new Map(extras.map((extra) => [extra.id, extra]));
   const locationsByExtra = new Map<string, string[]>();
   for (const assignment of assignments) {
@@ -200,14 +163,14 @@ export async function loadAddOnsFromD1(
 
   // Resolve current, active registry images before using revision artwork.
   const mediaByExtra = new Map<string, string>();
-  try {
-    const result = await db.prepare(`
+  const metadataTable = await resolveMediaMetadataTable(db);
+  const result = await db.prepare(`
       SELECT e.id AS extra_id, COALESCE(v.squarespace_url, a.squarespace_url) AS url
       FROM extras e
       JOIN media_assets a ON a.tenant_id=e.tenant_id AND a.kind='image'
       LEFT JOIN media_placements p ON p.tenant_id=e.tenant_id
         AND p.target_table IN ('extras','add_ons') AND p.target_id=e.id AND p.media_asset_id=a.id
-      LEFT JOIN media_assets_metadata md ON md.tenant_id=a.tenant_id AND md.media_asset_id=a.id
+       LEFT JOIN ${metadataTable} md ON md.tenant_id=a.tenant_id AND md.media_asset_id=a.id
       LEFT JOIN media_versions v ON v.id=md.current_version_id AND v.media_asset_id=a.id
       LEFT JOIN media_placement_flags f ON f.tenant_id=p.tenant_id AND f.placement_id=p.id
       WHERE e.tenant_id=?1 AND (p.id IS NOT NULL OR a.id=e.icon_media_asset_id)
@@ -215,14 +178,13 @@ export async function loadAddOnsFromD1(
         AND (a.location_id IS NULL OR a.location_id=?2)
       ORDER BY e.id, CASE WHEN p.id IS NULL THEN 1 ELSE 0 END, p.display_order, p.id, a.id
     `).bind(scope.tenantId, scope.locationId ?? null).all();
-    for (const row of result.results ?? []) {
-      if (typeof row.extra_id !== "string" || typeof row.url !== "string" || mediaByExtra.has(row.extra_id)) continue;
-      try {
-        const url = new URL(row.url);
-        if (url.protocol === "https:" || url.protocol === "http:") mediaByExtra.set(row.extra_id, row.url);
-      } catch { /* invalid registry URL */ }
-    }
-  } catch { /* older content schema retains revision artwork */ }
+  for (const row of result.results ?? []) {
+    if (typeof row.extra_id !== "string" || typeof row.url !== "string" || mediaByExtra.has(row.extra_id)) continue;
+    try {
+      const url = new URL(row.url);
+      if (url.protocol === "https:" || url.protocol === "http:") mediaByExtra.set(row.extra_id, row.url);
+    } catch { /* invalid registry URL */ }
+  }
 
   const enriched = items
     .map((contentItem, index) => {
@@ -254,70 +216,26 @@ export async function loadAddOnsFromD1(
     .filter((item): item is AddOnCmsItem => item !== null);
 
   // Return empty array for intentionally empty scoped collections;
-  // returning `null` triggers the Webflow fallback and resurrects excluded extras.
   return enriched;
 }
 
-/** Per-field parity so missing descriptions or images are visible in shadow mode. */
-export function addOnsParity(webflow: AddOnCmsItem[], d1: AddOnCmsItem[]) {
-  const items = (list: AddOnCmsItem[]) => list.flatMap((item) =>
-    DISPLAY_FIELDS.map((field) => {
-      const value = String(item[field] ?? "");
-      return { id: `${item.id}:${field}`, slug: value, name: value, published: true };
-    }),
-  );
-  return diffParity(PARITY_COLLECTION, items(webflow), items(d1));
-}
-
-/** Guest-facing add-ons route with per-route flag, shadow parity and fallback. */
+/** Guest-facing add-ons route. Incomplete D1 content fails explicitly. */
 export async function addOnsRead(ctx: Ctx): Promise<Response> {
-  const source = routeContentSource(ctx.env, "addOns");
-  const property = new URL(ctx.request.url).searchParams.get("property");
-  if (source === "d1" && property && !scopeFor(ctx.request, ctx.env).locationId) {
-    return new Response(JSON.stringify({ addOns: [] }), { status: 200, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
-  }
-
-  if (source === "webflow") return webflowAddOns({ env: ctx.env });
-
-  if (source === "shadow") {
-    const webflowResponse = await webflowAddOns({ env: ctx.env });
-    const webflow = (await webflowResponse.clone().json().catch(() => ({}))) as {
-      addOns?: AddOnCmsItem[];
-    };
-    ctx.waitUntil((async () => {
-      try {
-        const db = dbForContent(ctx.env);
-        const scope = scopeFor(ctx.request, ctx.env);
-        const d1 = await loadAddOnsFromD1(db, scope);
-        const summary = addOnsParity(webflow.addOns ?? [], d1 ?? []);
-        // Shadow runs on guest requests: persist only changed summaries.
-        const latest = await latestParityReport(db, scope, PARITY_COLLECTION);
-        if (!latest || JSON.stringify(latest.summary) !== JSON.stringify(summary)) {
-          await recordParityReport(db, scope, PARITY_COLLECTION, null, summary);
-          console.info("[content-migration] addOns parity", JSON.stringify(summary));
-        }
-      } catch (error) {
-        console.warn("[content-migration] addOns shadow read failed", error instanceof Error ? error.message : "unknown");
-      }
-    })());
-    return withHeaders(webflowResponse, { "X-Content-Source": "shadow-webflow" });
-  }
-
+  if (!ctx.env.DB) return new Response(JSON.stringify({ error: "d1_not_configured" }), { status: 503, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
   try {
-    const items = await loadAddOnsFromD1(dbForContent(ctx.env), scopeFor(ctx.request, ctx.env));
-    if (items) {
-      return new Response(JSON.stringify({ addOns: items }), {
-        status: 200,
-        headers: {
-          "Content-Type": "application/json",
-          "Cache-Control": CACHE_HEADERS,
-          "X-Content-Source": "d1",
-        },
-      });
-    }
+    const scope = await resolveGuestScope(ctx.request, ctx.env);
+    const items = await loadAddOnsFromD1(dbForContent(ctx.env), scope);
+    if (!items) return new Response(JSON.stringify({ error: "d1_content_incomplete" }), { status: 503, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
+    return new Response(JSON.stringify({ addOns: items }), {
+      status: 200,
+      headers: { "Content-Type": "application/json", "Cache-Control": CACHE_HEADERS, "X-Content-Source": "d1" },
+    });
   } catch (error) {
-    console.warn("[content-migration] D1 add-ons read failed", error instanceof Error ? error.message : "unknown");
+    const scopeFailure = guestScopeFailure(error);
+    if (scopeFailure) {
+      return new Response(JSON.stringify({ error: scopeFailure.error }), { status: scopeFailure.status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
+    }
+    console.warn("[add-on-adapter] D1 read failed", error instanceof Error ? error.message : error);
+    return new Response(JSON.stringify({ error: "d1_read_failed" }), { status: 503, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
   }
-  const fallback = await webflowAddOns({ env: ctx.env });
-  return withHeaders(fallback, { "X-Content-Source": "webflow-fallback", "Cache-Control": "no-store" });
 }

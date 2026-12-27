@@ -1,4 +1,4 @@
-// COW-99: provider-neutral Webflow photo import and master media identity.
+// COW-99: offline parsing of captured Webflow exports for photo import and media identity.
 // Run with: node --test tests/webflowPhotoImport.test.ts
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -9,7 +9,6 @@ import { join } from "node:path";
 import test from "node:test";
 import { DatabaseSync } from "node:sqlite";
 import {
-  fetchWebflowRoomTypeItems,
   webflowPhotoSourceAdapter,
 } from "../worker/photo-source-webflow.ts";
 import {
@@ -112,7 +111,7 @@ const input = (snap: PhotoSourceSnapshot): PhotoImportInput => ({
   tenantId: TENANT, locationId: LOCATION, snapshot: snap, now: NOW,
 });
 
-test("Webflow adapter resolves rooms from explicit refs and reports bad input", () => {
+test("captured-export adapter resolves rooms from explicit refs and reports bad input", () => {
   const snap = snapshot();
   assert.equal(snap.provider, "webflow");
   assert.equal(snap.photos.length, 3);
@@ -555,24 +554,6 @@ test("the real CLI apply script refreshes the published gallery snapshot", () =>
   });
 });
 
-test("live Webflow fetch is paginated and uses the injected fetch function", async () => {
-  const pages = [
-    { items: [{ id: "a" }] },
-    { items: [{ id: "b" }] },
-    { items: [] },
-  ];
-  let call = 0;
-  const fetchFn = (async (url: string) => {
-    assert.match(url, /offset=\d+$/);
-    return { ok: true, status: 200, json: async () => pages[call++] } as Response;
-  }) as typeof fetch;
-  const items = await fetchWebflowRoomTypeItems({
-    siteId: "site", collectionId: "collection", token: "token", fetchFn, limit: 1,
-  });
-  assert.deepEqual(items.map((item) => item.id), ["a", "b"]);
-  await assert.rejects(() => fetchWebflowRoomTypeItems({ siteId: "", collectionId: "c", token: "t" }));
-});
-
 test("a dry run opens --db read-only and leaves the export unchanged", () => {
   const dir = mkdtempSync(join(tmpdir(), "wf-photos-"));
   const dbPath = join(dir, "d1-export.sqlite");
@@ -600,4 +581,16 @@ test("a dry run opens --db read-only and leaves the export unchanged", () => {
   assert.match(output, /created\s+:\s+3/);
   assert.equal(digest(dbPath), before, "dry run must not modify the supplied database file");
   rmSync(dir, { recursive: true, force: true });
+});
+
+test("direct provider and remote D1 API application modes are rejected", () => {
+  const rootPath = new URL("../", import.meta.url).pathname;
+  assert.throws(() => execFileSync(process.execPath, [
+    "scripts/sync-webflow-photos.mjs",
+    "--file", "tests/fixtures/webflow-room-types-photos.json",
+    "--room-types", "tests/fixtures/webflow-photo-room-types.json",
+    "--api-apply",
+  ], { cwd: rootPath, encoding: "utf8", stdio: "pipe" }), /remote D1 API application has been removed/);
+  const source = read("scripts/sync-webflow-photos.mjs");
+  assert.doesNotMatch(source, /fetchWebflowRoomTypeItems|api-cdn\.webflow\.com|api\.webflow\.com|applyBatch/);
 });

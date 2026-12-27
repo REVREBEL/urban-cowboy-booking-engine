@@ -89,7 +89,7 @@ function useHorizontalFilterStrip(itemsKey: string) {
 }
 
 
-export function PhotoRooms({ profile, rooms, imageBaseUrl, galleries, cmsAmenities = {}, cmsHotspots = {}, cmsHotspotsByRoom = {}, photoSource = "webflow", studioCatalog = false, criteria, reviews = {}, children, onChoose, onEditJournal, onChangeDates }: { profile: MatchProfile | null; rooms: ShapedRoom[]; imageBaseUrl: string; galleries: RoomTypeCmsGalleryMap; cmsAmenities?: RoomTypeCmsAmenityMap; cmsHotspots?: CmsPhotoHotspotMap; cmsHotspotsByRoom?: CmsPhotoHotspotMapByRoom; photoSource?: PhotoSource; studioCatalog?: boolean; criteria: SearchCriteria; reviews?: RoomTypeCmsReviewMap; guests: number; children: number; onChoose: (r: ShapedRoom) => void; onEditJournal: () => void; onChangeDates: () => void }) {
+export function PhotoRooms({ profile, rooms, imageBaseUrl, galleries, cmsAmenities = {}, cmsHotspots = {}, cmsHotspotsByRoom = {}, photoSource = "editorial", studioCatalog = false, criteria, reviews = {}, children, onChoose, onEditJournal, onChangeDates }: { profile: MatchProfile | null; rooms: ShapedRoom[]; imageBaseUrl: string; galleries: RoomTypeCmsGalleryMap; cmsAmenities?: RoomTypeCmsAmenityMap; cmsHotspots?: CmsPhotoHotspotMap; cmsHotspotsByRoom?: CmsPhotoHotspotMapByRoom; photoSource?: PhotoSource; studioCatalog?: boolean; criteria: SearchCriteria; reviews?: RoomTypeCmsReviewMap; guests: number; children: number; onChoose: (r: ShapedRoom) => void; onEditJournal: () => void; onChangeDates: () => void }) {
   const [building, setBuilding] = useState<string>("all");
   const [features, setFeatures] = useState<Feature[]>([]);
   const [sort, setSort] = useState<Sort>("price-asc");

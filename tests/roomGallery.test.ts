@@ -508,9 +508,10 @@ test("removal reporting uses the stored one-based position", async () => {
 // CLI contract
 // ---------------------------------------------------------------------------
 
-function runCli(args: string[]) {
+function runCli(args: string[], env: NodeJS.ProcessEnv = process.env) {
   return spawnSync(process.execPath, ["--experimental-strip-types", CLI, ...args], {
     encoding: "utf8",
+    env,
   });
 }
 
@@ -541,6 +542,18 @@ test("--sql-out refuses to run without --room-types", () => {
   assert.ok(!existsSync(sql), "no SQL should be written when room types are missing");
 });
 
+test("--sql-out requires an explicit D1 location instead of an unbound environment variable", () => {
+  const { html, rooms, sql } = cliFixture();
+  const result = runCli(
+    ["--file", html, "--room-types", rooms, "--sql-out", sql],
+    { ...process.env, D1_LOCATION_ID: "catskills" },
+  );
+
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /--sql-out requires --location/);
+  assert.ok(!existsSync(sql), "no SQL should be written without an explicit location");
+});
+
 test("--sql-out refuses an empty room-type list", () => {
   const dir = mkdtempSync(path.join(tmpdir(), "cow67-empty-"));
   const html = path.join(dir, "feed.html");
@@ -549,14 +562,14 @@ test("--sql-out refuses an empty room-type list", () => {
   writeFileSync(html, read("tests/fixtures/room-gallery-image-feed.html"), "utf8");
   writeFileSync(rooms, "[]", "utf8");
 
-  const result = runCli(["--file", html, "--room-types", rooms, "--sql-out", sql]);
+  const result = runCli(["--file", html, "--room-types", rooms, "--location", "catskills", "--sql-out", sql]);
   assert.equal(result.status, 1);
   assert.match(result.stderr, /no room types/);
 });
 
 test("--sql-out writes a reviewable import for the live fixture", () => {
   const { html, rooms, sql } = cliFixture();
-  const result = runCli(["--file", html, "--room-types", rooms, "--sql-out", sql]);
+  const result = runCli(["--file", html, "--room-types", rooms, "--location", "catskills", "--sql-out", sql]);
 
   assert.equal(result.status, 0, result.stderr);
   const generated = readFileSync(sql, "utf8");

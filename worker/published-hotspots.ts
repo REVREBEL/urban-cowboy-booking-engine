@@ -1,17 +1,16 @@
 /**
  * COW-82 guest cutover: published-only, room-scoped photo hotspots from D1.
  *
- * Webflow remains the default source. When PHOTO_HOTSPOT_SOURCE=d1, the guest
- * room-content response is overlaid with hotspots that are published, approved
- * and not deleted, grouped by the room (placement target) they belong to. A
+ * The guest room-content response includes published, approved, non-deleted
+ * hotspots grouped by the room (placement target) they belong to. A
  * photo placed in two rooms keeps each room's pins separate.
  *
  * Stored geometry is normalized source-space coordinates. For display we apply
  * the mapping's crop remap and EXIF orientation so a cropped/rotated photo
- * shows pins in the right place. A D1 failure preserves the Webflow payload.
+ * shows pins in the right place. D1 failures are reported to the route.
  */
 import type { Env } from "./mews/_lib.ts";
-import type { CachedReviewPayload } from "./webflow/room-type-reviews.ts";
+import type { GuestRoomContent } from "../src/types/room-type-cms.ts";
 import type { CmsPhotoHotspotMap, CmsPhotoHotspotMapByRoom } from "../src/types/photo-hotspot-cms.ts";
 import {
   remapCrop,
@@ -20,7 +19,6 @@ import {
   type ExifOrientation,
 } from "../src/lib/hotspotGeometry.ts";
 import { cmsPhotoKeys } from "../src/lib/cmsPhotoHotspots.ts";
-import { hotspotSource } from "./hotspot-source.ts";
 import { resolveMediaMetadataTable } from "./d1.ts";
 
 interface PublishedHotspotRow {
@@ -114,17 +112,14 @@ export async function loadPublishedHotspots(
 }
 
 /**
- * Overlay published D1 hotspots onto a guest payload. No-op unless the route
- * flag is enabled. On any D1 error the Webflow hotspots are preserved and the
- * optional read-error callback lets callers keep the fallback uncached.
+ * Overlay published D1 hotspots onto a guest payload.
  */
 export async function applyPublishedHotspots(
   env: Env,
   tenantId: string | undefined,
-  payload: CachedReviewPayload,
+  payload: GuestRoomContent,
   onReadError?: (error: unknown) => void,
-): Promise<CachedReviewPayload> {
-  if (hotspotSource(env) !== "d1") return payload;
+): Promise<GuestRoomContent> {
   if (!env.DB || !tenantId?.trim()) return payload;
   try {
     const hotspotsByRoom = await loadPublishedHotspots(env.DB, tenantId);
@@ -132,7 +127,7 @@ export async function applyPublishedHotspots(
     // merged cross-room set; they get no D1 hotspots rather than wrong pins.
     return { ...payload, hotspotsByRoom, hotspots: {} };
   } catch (error) {
-    console.warn("[publishedHotspots] snapshot read failed; serving Webflow hotspots", error);
+    console.warn("[publishedHotspots] published D1 read failed", error);
     onReadError?.(error);
     return payload;
   }

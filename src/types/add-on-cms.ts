@@ -22,7 +22,7 @@ export interface MerchandisedAddOn extends ShapedProduct {
   displayId: string;
   cmsItemId: string | null;
   imageUrl: string | null;
-  contentSource: "webflow" | "mews";
+  contentSource: "d1" | "mews";
   /** COW-158 merchandising fields resolved from the canonical extras row. */
   sortOrder?: number | null;
   quantityCap?: number | null;

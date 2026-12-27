@@ -47,7 +47,7 @@ export interface PublishedRecord {
   payload: Record<string, unknown>;
 }
 
-/** Comparable projection used for Webflow ↔ D1 parity. */
+/** Comparable projection used for stored D1 publication diagnostics. */
 export interface ParityItem {
   id: string;
   slug: string | null;
@@ -125,10 +125,9 @@ async function loadAllRows(
       });
     }
     case "roomAmenities": {
-      // One document per room type, keyed by the canonical Webflow id. A room
-      // only becomes guest-facing here after its OWN room_amenities document is
-      // published; otherwise the guest keeps Webflow. This also keeps imported
-      // draft rooms (which D1 cannot flag) out of the published view.
+      // One document per room type, keyed by its canonical D1 identity. A room
+      // only appears in this collection after its own room_amenities document
+      // is published; imported draft rooms stay out of the guest view.
       const [rooms, migratedSlugs, allAssignments] = await Promise.all([
         listScopedRoomTypes(db, scope),
         listPublishedRoomAmenitySlugs(db, scope.tenantId),

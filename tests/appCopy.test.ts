@@ -100,6 +100,28 @@ async function bodyOf(response: Response): Promise<any> {
 const POLICY_KEY = "policy_language.refundable_language";
 const FEATURE_ICON_KEY = "feature_section.icon_1";
 
+function seedPolicyLanguage(db: DatabaseSync, id = "policy-canonical", locationId = CATS) {
+  const revisionId = `${id}-r1`;
+  const payload = {
+    "refundable-language": "D1 refundable",
+    "refundable-language-sub-title": "D1 refundable subtitle",
+    "partially-refundable-language": "D1 partially refundable",
+    "partially-refundable-language-sub-title": "D1 partially refundable subtitle",
+    "non-refundable-language": "D1 non-refundable",
+    "non-refundable-language-sub-title": "D1 non-refundable subtitle",
+    "at-time-of-booking": "D1 due today",
+    "at-time-of-booking-sub-title": "D1 due today subtitle",
+    "next-due-date": "D1 final payment",
+    "next-due-date-sub-title": "D1 final payment subtitle",
+  };
+  db.prepare(
+    "INSERT INTO content_items (id, tenant_id, location_id, kind, slug, status, current_revision_id) VALUES (?, ?, ?, 'policy', 'policy-language', 'published', ?)",
+  ).run(id, TENANT, locationId, revisionId);
+  db.prepare(
+    "INSERT INTO content_revisions (id, content_item_id, revision, payload_json, created_by) VALUES (?, ?, 1, ?, 'test')",
+  ).run(revisionId, id, JSON.stringify(payload));
+}
+
 test("migration seeds the 19 verified definitions with group, order and type", () => {
   const db = makeDb();
   try {
@@ -345,33 +367,27 @@ test("guest copy resolves effective text and eligible icon path without admin me
   } finally { db.close(); }
 });
 
-test("guest policy route applies Wordsmith overrides over existing Webflow copy", async () => {
+test("guest policy route merges Wordsmith overrides over canonical D1 policy content", async () => {
   const db = makeDb();
   const originalFetch = globalThis.fetch;
+  let externalAttempts = 0;
   try {
+    seedPolicyLanguage(db);
     await saveAppCopyOverride(ctx(db, { scope: "tenant", text: "Wordsmith refund" }), POLICY_KEY, admin);
-    globalThis.fetch = (async (input: unknown) => {
-      assert.match(String(input), /refundable-language\/live/);
-      return new Response(JSON.stringify({
-        id: "refundable-language", isDraft: false, isArchived: false,
-        fieldData: { "refundable-language": "Webflow refund", "next-due-date": "Webflow final" },
-      }), { status: 200, headers: { "content-type": "application/json" } });
+    globalThis.fetch = (async () => {
+      externalAttempts += 1;
+      throw new Error("unexpected external request");
     }) as typeof fetch;
     const response = await policyLanguageRead({
       request: new Request(`https://example.test/api/content/policy-language?location=${CATS}`),
-      env: {
-        DB: d1(db), TENANT_ID: TENANT,
-        WEBFLOW_SITE_ID: "site", WEBFLOW_CMS_API_TOKEN: "token",
-        WEBFLOW_CONTENT_SETTINGS_COLLECTION_ID: "settings",
-        WEBFLOW_POLICY_LANGUAGE_ITEM_ID: "refundable-language",
-        CONTENT_SOURCE_POLICY_LANGUAGE: "webflow",
-      } as any,
+      env: { DB: d1(db), TENANT_ID: TENANT } as any,
       waitUntil: () => undefined,
     });
     assert.equal(response.status, 200);
     const body = await bodyOf(response);
     assert.equal(body.language.refundableLanguage, "Wordsmith refund");
-    assert.equal(body.language.nextDueDate, "Webflow final");
+    assert.equal(body.language.nextDueDate, "D1 final payment");
+    assert.equal(externalAttempts, 0);
   } finally {
     globalThis.fetch = originalFetch;
     db.close();
@@ -417,9 +433,11 @@ test("blank property text inherits the nonblank tenant override in endpoint and 
     assert.equal(policy.propertyOverride.text, "   ");
     const overrides = await loadPolicyLanguageOverrides(d1(db), TENANT, CATS);
     assert.equal(overrides.refundableLanguage, "Tenant refund");
-    // Unknown (Webflow-mode) location ids degrade to tenant overrides.
-    const unscoped = await loadPolicyLanguageOverrides(d1(db), TENANT, "webflow-item-id");
-    assert.equal(unscoped.refundableLanguage, "Tenant refund");
+    // Unknown explicit location ids never fall back to tenant-wide copy.
+    await assert.rejects(
+      () => loadPolicyLanguageOverrides(d1(db), TENANT, "unknown-location"),
+      /property_not_found/,
+    );
     const view = db.prepare(
       "SELECT effective_text, source FROM effective_app_copy_locations WHERE tenant_id=? AND location_id=? AND copy_key=?",
     ).get(TENANT, CATS, POLICY_KEY) as any;
@@ -483,7 +501,8 @@ test("actual guest screens request property-scoped copy and refetch on property 
   const arrival = read("src/journey/PhotoArrival.tsx");
   assert.match(arrival, /api\.appCopy\("hotel"\)/);
   assert.match(arrival, /featureSectionStories\(/);
-  assert.match(arrival, /enableFeatureSection/);
+  assert.match(arrival, /featureSectionEnabled/);
+  assert.doesNotMatch(arrival, /published\.enableFeatureSection/);
   const apiSource = read("src/lib/api.ts");
   assert.match(apiSource, /policyLanguage: \(propertyKey\?: string \| null\)/);
   assert.match(apiSource, /appCopy: \(propertyKey\?: string \| null\)/);
@@ -559,51 +578,37 @@ test("populated legacy copy, editorial links and icon links survive forward and 
   } finally { db.close(); }
 });
 
-function propertyEnv(db: DatabaseSync, source: string) {
+function propertyEnv(db: DatabaseSync) {
   return {
     DB: d1(db), TENANT_ID: TENANT,
     MEWS_CONFIG_ID: "mews-config-hotel",
-    WEBFLOW_LOCATION_ITEM_ID: "webflow-item-hotel",
-    WEBFLOW_SITE_ID: "site", WEBFLOW_CMS_API_TOKEN: "token",
-    WEBFLOW_CONTENT_SETTINGS_COLLECTION_ID: "settings",
-    WEBFLOW_POLICY_LANGUAGE_ITEM_ID: "policy-item",
-    CONTENT_SOURCE_POLICY_LANGUAGE: source,
   } as any;
 }
 
-function stubWebflowPolicy() {
-  globalThis.fetch = (async (input: unknown) => {
-    if (!String(input).includes("/items/policy-item/live")) return new Response("not found", { status: 404 });
-    return new Response(JSON.stringify({
-      id: "policy-item", isDraft: false, isArchived: false,
-      fieldData: { "refundable-language": "Webflow refund", "next-due-date": "Webflow final" },
-    }), { status: 200, headers: { "content-type": "application/json" } });
-  }) as typeof fetch;
-}
-
-test("Worker resolves Mews property to canonical D1 location independent of CMS ids", async () => {
+test("Worker resolves configured Mews property identity to canonical D1 location", async () => {
   const db = makeDb();
-  const originalFetch = globalThis.fetch;
   try {
-    const env = propertyEnv(db, "webflow");
+    const env = propertyEnv(db);
     assert.equal(await resolvePropertyLocationId(d1(db), env, TENANT, "hotel"), CATS);
     assert.equal(await resolvePropertyLocationId(d1(db), env, TENANT, "unknown-property"), null);
+    seedPolicyLanguage(db);
 
     await saveAppCopyOverride(ctx(db, { scope: "tenant", text: "Tenant refund" }), POLICY_KEY, admin);
     await saveAppCopyOverride(ctx(db, { scope: "property", locationId: CATS, text: "Cats refund" }), POLICY_KEY, admin);
     await saveAppCopyOverride(ctx(db, { scope: "property", locationId: DENVER, text: "Denver refund" }), POLICY_KEY, admin);
 
-    stubWebflowPolicy();
     const readPolicy = async (query: string) => bodyOf(await policyLanguageRead({
       request: new Request(`https://example.test/api/content/policy-language${query}`),
       env, waitUntil: () => undefined,
     }));
-    // Webflow mode: the CMS payload id differs from the D1 location id, yet
     // ?property=hotel resolves canonically to the Catskills override.
     assert.equal((await readPolicy("?property=hotel")).language.refundableLanguage, "Cats refund");
-    assert.equal((await readPolicy("?property=hotel")).language.nextDueDate, "Webflow final");
-    // Unmapped property: tenant fallback, never another property's override.
-    assert.equal((await readPolicy("?property=unknown-property")).language.refundableLanguage, "Tenant refund");
+    assert.equal((await readPolicy("?property=hotel")).language.nextDueDate, "D1 final payment");
+    const unknownPolicy = await policyLanguageRead({
+      request: new Request("https://example.test/api/content/policy-language?property=unknown-property"),
+      env, waitUntil: () => undefined,
+    });
+    assert.equal(unknownPolicy.status, 404);
     assert.equal((await readPolicy("")).language.refundableLanguage, "Tenant refund");
 
     const guestText = async (query: string) => {
@@ -616,48 +621,39 @@ test("Worker resolves Mews property to canonical D1 location independent of CMS 
       env,
     }));
     assert.equal((await scopedGuest("?property=hotel")).items.find((e: any) => e.copyKey === POLICY_KEY).text, "Cats refund");
-    assert.equal((await scopedGuest("?property=unknown-property")).items.find((e: any) => e.copyKey === POLICY_KEY).text, "Tenant refund");
+    const unknownGuest = await guestAppCopy({
+      request: new Request("https://example.test/api/content/app-copy?property=unknown-property"),
+      env,
+    });
+    assert.equal(unknownGuest.status, 404);
     assert.equal(await guestText("?location=catskills"), "Cats refund");
   } finally {
-    globalThis.fetch = originalFetch;
     db.close();
   }
 });
 
 test("D1 mode resolves property scope canonically and never leaks sibling property copy", async () => {
   const db = makeDb();
-  const originalFetch = globalThis.fetch;
   try {
-    const payload = {
-      "refundable-language": "D1 refund", "refundable-language-sub-title": "D1 refund sub",
-      "partially-refundable-language": "D1 partial", "partially-refundable-language-sub-title": "D1 partial sub",
-      "non-refundable-language": "D1 none", "non-refundable-language-sub-title": "D1 none sub",
-      "at-time-of-booking": "D1 today", "at-time-of-booking-sub-title": "D1 today sub",
-      "next-due-date": "D1 final", "next-due-date-sub-title": "D1 final sub",
-    };
-    db.prepare(
-      "INSERT INTO content_items (id, tenant_id, location_id, kind, slug, status, current_revision_id) VALUES ('policy-d1', ?, ?, 'policy', 'policy-language', 'published', 'policy-d1-rev')",
-    ).run(TENANT, CATS);
-    db.prepare(
-      "INSERT INTO content_revisions (id, content_item_id, revision, payload_json, created_by) VALUES ('policy-d1-rev', 'policy-d1', 1, ?, 'test')",
-    ).run(JSON.stringify(payload));
+    seedPolicyLanguage(db, "policy-d1");
 
     await saveAppCopyOverride(ctx(db, { scope: "tenant", text: "Tenant refund" }), POLICY_KEY, admin);
     await saveAppCopyOverride(ctx(db, { scope: "property", locationId: CATS, text: "Cats refund" }), POLICY_KEY, admin);
     await saveAppCopyOverride(ctx(db, { scope: "property", locationId: DENVER, text: "Denver refund" }), POLICY_KEY, admin);
 
-    stubWebflowPolicy();
     const readPolicy = async (query: string) => bodyOf(await policyLanguageRead({
       request: new Request(`https://example.test/api/content/policy-language${query}`),
-      env: propertyEnv(db, "d1"), waitUntil: () => undefined,
+      env: propertyEnv(db), waitUntil: () => undefined,
     }));
     const scoped = await readPolicy("?property=hotel");
     assert.equal(scoped.language.refundableLanguage, "Cats refund");
-    assert.equal(scoped.language.nextDueDate, "D1 final");
-    const unmapped = await readPolicy("?property=unknown-property");
-    assert.equal(unmapped.language.refundableLanguage, "Tenant refund");
+    assert.equal(scoped.language.nextDueDate, "D1 final payment");
+    const unmapped = await policyLanguageRead({
+      request: new Request("https://example.test/api/content/policy-language?property=unknown-property"),
+      env: propertyEnv(db), waitUntil: () => undefined,
+    });
+    assert.equal(unmapped.status, 404);
   } finally {
-    globalThis.fetch = originalFetch;
     db.close();
   }
 });

@@ -139,7 +139,8 @@ function BookingApp() {
       let active = true;
       void Promise.all([api.locations(), fetchPublishedSiteSettings()]).then(([locations, settings]) => {
         if (!active) return;
-        // Only a published D1 source may override the legacy Webflow layout.
+        // The published D1 setting is preferred; the D1 location value provides
+        // a safe, same-source fallback if the settings payload is unavailable.
         setLayout(selectProductionLayout(
           settings,
           locations.hotel?.productionLayout === "photo" ? "photo" : "card",

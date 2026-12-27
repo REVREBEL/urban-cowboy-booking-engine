@@ -44,7 +44,7 @@ function occasionFit(occasion: Occasion, room: ReturnType<typeof toPhotoTourRoom
   return null;
 }
 
-export function PhotoJournal({ adults, children, rooms, imageBaseUrl, galleries, photoSource = "webflow", initial, onDone, onSkip }: { adults: number; children: number; rooms: ShapedRoom[]; imageBaseUrl: string; galleries: RoomTypeCmsGalleryMap; photoSource?: PhotoSource; initial?: MatchProfile | null; onDone: (p: MatchProfile) => void; onSkip: () => void }) {
+export function PhotoJournal({ adults, children, rooms, imageBaseUrl, galleries, photoSource = "editorial", initial, onDone, onSkip }: { adults: number; children: number; rooms: ShapedRoom[]; imageBaseUrl: string; galleries: RoomTypeCmsGalleryMap; photoSource?: PhotoSource; initial?: MatchProfile | null; onDone: (p: MatchProfile) => void; onSkip: () => void }) {
   const [p, setP] = useState<MatchProfile>(
     initial ?? { occasion: children > 0 ? "family" : "romance", adults, children, dog: false, mustHaves: [], quiet: 4, budget: 300 },
   );

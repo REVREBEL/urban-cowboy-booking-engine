@@ -24,10 +24,10 @@ const base: MerchandisedAddOn = {
   imageId: null,
   imageUrl: null,
   property: "hotel",
-  contentSource: "webflow",
+  contentSource: "d1",
 };
 
-test("Webflow content determines smart behavior even when it borrows another Mews product", () => {
+test("D1 content determines smart behavior even when it borrows another Mews product", () => {
   const cake: MerchandisedAddOn = {
     ...base,
     displayId: "cms-cake",

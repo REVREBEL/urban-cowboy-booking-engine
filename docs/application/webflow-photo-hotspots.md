@@ -1,10 +1,10 @@
-# Webflow Photo Hotspots and Room Amenities
+# D1 Photo Hotspots and Room Amenities
 
-The Photo booking engine retains Webflow as a legacy fallback. After migration 0030, D1 `amenities_features`, `amenity_feature_locations`, `room_type_amenities` and `icons` own the migrated catalog, scopes, assignments and artwork. A room uses D1 guest amenities only after its own room-amenities document is published; until then the published Webflow list remains the fallback. Mews still controls availability, occupancy and rates.
+**Runtime source of truth:** the Worker reads published guest content from D1 only. Webflow API handlers, credentials, fallback reads and shadow requests have been retired. Missing or incomplete D1 content returns an explicit error; it never falls back to Webflow. Webflow names and IDs below are retained only to explain historical imports and provenance. Mews still controls availability, occupancy and rates.
 
-**Current D1 authoring:** Create and edit features in the admin portal. Feature availability is global or restricted to selected locations; a scoped feature cannot be assigned to an ineligible room, and narrowing scope must not strand existing assignments. Upload SVGs into the tenant registry (strict validation, exact/normalized hash uniqueness, and duplicate review); use an existing icon where appropriate. The Worker serves validated SVGs as images via `/api/icons/<id>.svg` with a location query for scoped access. Legacy editable `image-path` values remain validated local asset paths. No SVG markup is injected into guest pages. Publish the room's amenity document to switch its guest data source. Admin changes are not synchronized back to Webflow.
+**Current D1 authoring:** Create and edit features in the admin portal. Feature availability is global or restricted to selected locations; a scoped feature cannot be assigned to an ineligible room, and narrowing scope must not strand existing assignments. Upload SVGs into the tenant registry (strict validation, exact/normalized hash uniqueness, and duplicate review); use an existing icon where appropriate. The Worker serves validated SVGs as images via `/api/icons/<id>.svg` with a location query for scoped access. Legacy editable `image-path` values remain validated local asset paths. No SVG markup is injected into guest pages. Published D1 room-amenity and hotspot content is read by the Worker; publication state is enforced in D1.
 
-The Webflow workflow below describes the historical fallback and import baseline, not a requirement to create Webflow records for D1-authored features. `seed.sql` is a historical bootstrap for the pre-0014 schema, not a current-schema import; the canonical field map targets `amenities_features`.
+The Webflow collection workflow below is historical import/provenance reference only; it is not an active runtime fallback or an instruction to create Webflow records. `seed.sql` is a historical bootstrap for the pre-0014 schema, not a current-schema import; the canonical field map targets `amenities_features`.
 
 ## Existing CMS relationships
 
@@ -13,7 +13,7 @@ The Webflow workflow below describes the historical fallback and import baseline
 
 ## New Photo Hotspots collection
 
-Collection ID: `6acfb8250c28159487fb2aaf`. Configure the environment variable `WEBFLOW_PHOTO_HOTSPOT_COLLECTION_ID` (already present in `wrangler.toml`).
+Historical Webflow collection ID: `6acfb8250c28159487fb2aaf`. No runtime environment variable is required or read.
 
 Create **one CMS item per marker on a photo**, with:
 
@@ -37,8 +37,8 @@ The marker is displayed **only if** the guest's room type references the same Am
 1. Edit the Amenity's short and long descriptions and its local `image-path`.
 2. Assign that Amenity to one or more Room Types via their existing `features-amenities` multi-reference field.
 3. Add a Photo Hotspot record for each on-image detail, selecting that Amenity, photo and X/Y coordinates.
-4. Set Active and **publish** all required CMS items. Draft Amenity, draft Room Type and draft Photo Hotspot records are ignored by the production Worker. Publishing the new collection's schema alone is not enough.
-5. Refresh room content. The Worker has a six-hour fresh editorial cache and stale-while-revalidate behavior; a fresh deployment or cache invalidation can make newly published content visible sooner.
+4. Historical Webflow publication is retained for source provenance only. Current guest visibility depends on the corresponding D1 content and publication state.
+5. Refresh room content through the D1-backed guest read path. Missing/incomplete published D1 data fails explicitly.
 
 When Details opens, the room's published Amenity list populates the Little Comforts panel. Markers are displayed only for photos with published hotspot coordinates. Clicking a marker uses the short name and long description in the editorial detail card; mobile markers reuse the same data with numbered dots. If an icon path is invalid or the SVG file is missing, a built-in icon is used as a fallback.
 
@@ -46,14 +46,14 @@ No automatic coordinate guesses are made, and no Photo Hotspot items are created
 
 ## Amenity data contract and icon resolution (implementation reference)
 
-**Legacy fallback contract:** For rooms not yet migrated to published D1 amenities, Webflow supplies room membership and editorial content. Figma's `AmenityIcons` component set documents visual appearance; it must not become a second hardcoded amenity catalog. The local asset library supplies the SVG files referenced by the CMS, and is also the fallback source.
+**Historical import contract:** The following describes the former Webflow source shape, not current runtime behavior. Figma's `AmenityIcons` component set documents visual appearance; it must not become a second hardcoded amenity catalog. The local asset library supplies validated SVG files.
 
-1. **Room Types CMS collection:** Read the published `features-amenities` multi-reference for the Mews-matched room type. An amenity must belong to that room type before it can appear in the room's amenity list or as a photo hotspot.
-2. **Amenities CMS collection:** Resolve each linked item and use its `short-name`, `name`, `short-description`, `long-description`, `image-path`, `image-name` and `active` fields. The CMS is authoritative for visible names, accessible descriptions, short detail and expanded detail; avoid duplicating these strings in React.
+1. **Imported room membership:** The former Room Types export used `features-amenities` references. Current eligibility is derived from published D1 room-amenity assignments and hotspot records.
+2. **Imported amenity fields:** Historical exports contain `short-name`, `name`, descriptions, `image-path`, `image-name` and `active`. Current guest copy and assignments come from published D1 content.
 3. **Local icons:** Treat `image-path` as a site-local, public-asset-relative SVG path, not remote executable SVG or arbitrary HTML. An existing example is `assets/icons/icons-simple/marshall-speaker.svg`, served as `/assets/icons/icons-simple/marshall-speaker.svg` (the repository also currently contains a separate underscore-named `marshall_speaker.svg` file). A path supplied as `assets/icons/simple-icons/icon-name.svg` follows the same convention **only if the corresponding public asset actually exists**; do not silently substitute one folder naming convention for another. The runtime URL excludes the `public/` prefix.
-4. **Fallback contract (desired behavior):** Prefer a valid, loadable `image-path`. If `image-path` is blank, the Worker currently resolves a validated `image-name` under `assets/icons/icons-simple/`. If an explicitly configured `image-path` fails to load, retrying the validated `image-name` candidate is **desired but not yet implemented**. If no local SVG resolves, render the existing generic `TourIcon` fallback and log/report the missing icon. Reject absolute remote URLs, traversal and untrusted paths. Do not inject `icon-svg` markup.
-5. **Presentation and current runtime:** `src/journey/RoomPhotoTour.tsx` now renders `FocusAmenity` for desktop hotspots and retains the separate compact `j-pin-mobile` numbered-dot control on mobile. `FocusAmenityCount` and `FocusAmenityAction` provide the square controls; `AmenityIcons`/`CmsAmenityIcon` render the medallion's CMS-backed artwork. The retired `FeatureFocus` component, story and `.j-focus` CSS were removed. The icon imagery and descriptions still flow from the same CMS amenity record as the details panel. `Photo Hotspots` supplies photo identity and percentage-based coordinates, not a parallel amenity record.
+4. **Icon safety:** Prefer validated local `image-path` values and existing local fallbacks. Reject absolute remote URLs, traversal and untrusted paths. Do not inject `icon-svg` markup.
+5. **Presentation:** `src/journey/RoomPhotoTour.tsx` renders `FocusAmenity` for desktop hotspots and retains the compact numbered-dot control on mobile. `AmenityIcons`/`CmsAmenityIcon` render local artwork. D1 records supply the guest-visible copy, room eligibility and photo coordinates.
 
-**Current implementation versus target:** `src/lib/cmsPhotoHotspots.ts` exports `cmsIconUrl`, which validates and resolves explicit local `image-path` values. `src/components/rooms/CmsAmenityIcon.tsx` currently falls back directly to `TourIcon` if that URL is missing or fails. `worker/webflow/photo-hotspots.ts` already constructs and validates `assets/icons/icons-simple/<image-name>` when `image-path` is blank. It does not check whether the file exists; `CmsAmenityIcon` falls back to `TourIcon` if loading fails. **Retrying `image-name` after a present but invalid or unloadable `image-path` is not implemented.** `src/components/rooms/AmenityIcons.tsx` is a thin renderer, not a complete Figma-icon variant registry. Retain the existing published-CMS and room-type eligibility rules.
+**Current implementation:** `src/lib/cmsPhotoHotspots.ts` validates local icon URLs, and `src/components/rooms/CmsAmenityIcon.tsx` falls back to `TourIcon` if an icon is missing or fails to load. No Worker Webflow photo-hotspot handler remains. Keep published-D1 and room-type eligibility rules.
 
-**Before changing this system:** Review `worker/webflow/photo-hotspots.ts`, `src/lib/cmsPhotoHotspots.ts`, `src/components/rooms/CmsAmenityIcon.tsx`, `src/components/rooms/AmenityIcons.tsx`, `src/components/rooms/FocusAmenity.tsx`, `src/journey/RoomPhotoTour.tsx`, and `tests/webflowPhotoHotspots.test.ts`. Check actual filenames under `public/assets/icons/`; do not infer paths from Figma names.
+**Before changing this system:** Review the published D1 adapters (`worker/published-amenities.ts`, `worker/published-hotspots.ts`), `src/lib/cmsPhotoHotspots.ts`, `src/components/rooms/CmsAmenityIcon.tsx`, `src/components/rooms/AmenityIcons.tsx`, `src/components/rooms/FocusAmenity.tsx`, `src/journey/RoomPhotoTour.tsx`, and the corresponding published-content tests. Check actual filenames under `public/assets/icons/`; do not infer paths from Figma names.

@@ -17,7 +17,7 @@ pnpm run deploy         # builds, uploads permitted secrets and deploys
 2. Substitutes the `__ENV_...` placeholders declared under `[vars]` in `wrangler.toml`. Required Worker identifiers must exist; optional missing values are omitted. Inserts `CLOUDFLARE_ACCOUNT_ID` as a **top-level** `account_id`.
 3. Writes `.wrangler.generated.toml` (gitignored and file mode 0600) next to `wrangler.toml`, keeping relative paths such as `./dist` and `./migrations` intact.
 4. Builds the browser and Worker with the Cloudflare Vite plugin and the explicit mode, verifies the emitted Build Output against the approved account/Worker/D1/KV, then invokes the project-local `cf deploy --prebuilt --mode production --no-provision`. A shared output lock covers the build and upload. Prebuilt mode avoids CF workspace-root auto-detection.
-5. Loads **only** `WEBFLOW_CMS_API_TOKEN` (when present) and `ADMIN_TOKEN` from the same `.env` into a temporary 0600 `--secrets-file`. That file is deleted when the command exits. It never sends `CLOUDFLARE_API_TOKEN` or other project-wide secrets to Worker bindings.
+5. Loads only Worker secrets still used by the booking runtime, including `ADMIN_TOKEN` and optional `SQUARESPACE_API_KEY`, from the selected env file into a temporary 0600 `--secrets-file`. That file is deleted when the command exits. It never sends `CLOUDFLARE_API_TOKEN` or other project-wide secrets to Worker bindings.
 
 Cloudflare authentication is provided via `CLOUDFLARE_API_TOKEN` (from the process environment when defined, otherwise from `.env`), and `CLOUDFLARE_ACCOUNT_ID`. Neither is a runtime binding. `CLOUDFLARE_ZONE_ID` is not required as an application runtime binding. The deployment token requires Workers Scripts Write (account) and Workers Routes Write (zone `revrebel.io`) for the configured SaaS routes; those routes are distinct from SaaS custom hostnames. The public Urban Cowboy hostnames are Cloudflare for SaaS custom hostnames on the REVREBEL provider zone, so their Worker routes use `revrebel.io`, not the customer hostname’s DNS zone.
 
@@ -34,7 +34,7 @@ The dispatcher runs production booking, staging booking, admin, then docs, using
 
 ## Runtime values
 
-The required nonsecret keys are `MEWS_CLIENT`, `MEWS_BASE_URL`, `MEWS_APP_BASE_URL`, `MEWS_HOTEL_ID`, and `MEWS_CONFIG_ID`. Additional declared `MEWS_*`, `WEBFLOW_*`, and `WEBHOOK_EVENTS` variables in `wrangler.toml` are optional and populated when present in the shared `.env`. `MEWS_CLIENT` is a public-facing application identity, not a secret. `ADMIN_TOKEN` is required as a Worker secret, while `WEBFLOW_CMS_API_TOKEN` is optional during the D1 transition. URLs and IDs may identify production or demo systems; the renderer preserves whichever values are in the selected shared `.env`. Never declare actual credentials in `[vars]` or prefix them `VITE_`.
+The required nonsecret keys are `MEWS_CLIENT`, `MEWS_BASE_URL`, `MEWS_APP_BASE_URL`, `MEWS_HOTEL_ID`, and `MEWS_CONFIG_ID`. Additional declared `MEWS_*` and `WEBHOOK_EVENTS` variables in `wrangler.toml` are optional and populated when present in the shared `.env`. Guest editorial routes read canonical D1 only; there are no Webflow runtime credentials, flags, KV bindings, or fallback paths. `MEWS_CLIENT` is a public-facing application identity, not a secret. `ADMIN_TOKEN` is required as a Worker secret. URLs and IDs may identify production or demo systems; the renderer preserves whichever values are in the selected shared `.env`. Never declare actual credentials in `[vars]` or prefix them `VITE_`.
 
 The D1 binding remains explicitly configured in `wrangler.toml` as `DB` for database `urban-cowboy-content`. It is a **resource binding**, not a plaintext environment variable.
 
@@ -51,7 +51,7 @@ This command uses the project's shared `.env`, verifies the REVREBEL account and
 
 The command **does not** deploy Worker code or alter table schema. It does not import the 238 photo hotspots because the source export lacks stable media IDs; this must be resolved before adding those records. The backup folder is gitignored, but backups must be stored securely outside Git.
 
-After changing Webflow export CSVs, regenerate and review the seed first:
+After changing approved source exports, regenerate and review the seed first:
 
 ```bash
 pnpm run seed:d1
@@ -59,7 +59,7 @@ pnpm run test:seed
 pnpm run deploy:d1
 ```
 
-**Important:** The seed contains source-derived editorial records. Running it again uses upserts and can overwrite edits made directly in D1. Establish the editorial source-of-truth policy before switching to D1-native editing.
+**Important:** The seed contains imported editorial records. Running it again uses upserts and can overwrite edits made directly in D1. Review the generated diff and use the approved import workflow; guest runtime reads remain D1-only.
 
 ## Private admin routes and RBAC
 

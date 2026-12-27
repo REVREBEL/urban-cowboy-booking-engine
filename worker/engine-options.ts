@@ -374,7 +374,7 @@ export function rateCardsRouteDecision(runtime: RateCardsRuntimeState): {
 }
 
 /**
- * Unconfigured keeps the current published Webflow presentation authoritative;
+ * Unconfigured keeps the current published D1 presentation authoritative;
  * only an explicit tenant save changes the configurable-card runtime path.
  */
 export async function rateCardsRuntimeState(

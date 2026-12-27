@@ -6,8 +6,12 @@ import { editorialMediaWriteThrough } from "../worker/editorial-media.ts";
 import { locationFeatureSectionWriteThrough } from "../worker/location-features.ts";
 import { publishLocationBundle } from "../worker/content-editor.ts";
 import { createDraftSchema } from "../src/types/editor-contracts.ts";
-import { onRequestGet as locationsOnRequestGet } from "../worker/webflow/locations.ts";
-import { onRequestGet as buildingsOnRequestGet } from "../worker/webflow/buildings.ts";
+import { buildingsRead, locationsRead } from "../worker/guest-content.ts";
+
+const locationsOnRequestGet = (env: unknown, request = new Request("https://example.test/api/content/locations")) =>
+  locationsRead({ request, env: env as any });
+const buildingsOnRequestGet = (env: unknown, request = new Request("https://example.test/api/content/buildings")) =>
+  buildingsRead({ request, env: env as any });
 
 const manifest = JSON.parse(readFileSync(new URL("../migrations/manifest.json", import.meta.url), "utf8")) as {
   migrations: Array<{ file: string }>;
@@ -27,6 +31,7 @@ function makeDb() {
   db.exec([
     "INSERT INTO tenants (id, slug, name) VALUES ('cow150-test', 'cow150-test', 'COW-150 Test')",
     "INSERT INTO locations (id, tenant_id, slug, name) VALUES ('location-a', 'cow150-test', 'location-a', 'Location A'), ('location-b', 'cow150-test', 'location-b', 'Location B')",
+    "UPDATE locations SET mews_hotel_id='hotel-a' WHERE id='location-a'",
     "INSERT INTO buildings (id, tenant_id, location_id, name, slug) VALUES ('building-a', 'cow150-test', 'location-a', 'Building A', 'building-a'), ('building-b', 'cow150-test', 'location-b', 'Building B', 'building-b')",
     "INSERT INTO content_items (id, tenant_id, location_id, kind, slug, status) VALUES ('location-item', 'cow150-test', 'location-a', 'location_profile', 'location-a', 'draft'), ('building-item', 'cow150-test', 'location-a', 'building_content', 'building-a', 'draft'), ('null-scope-item', 'cow150-test', NULL, 'location_profile', 'null-scope', 'draft'), ('other-scope-item', 'cow150-test', 'location-b', 'building_content', 'other-scope', 'draft'), ('mismatch-kind-item', 'cow150-test', 'location-a', 'building_content', 'mismatch-kind', 'draft'), ('unlinked-location-item', 'cow150-test', 'location-a', 'location_profile', 'unlinked-location', 'draft')",
     "INSERT INTO media_assets (id, tenant_id, location_id, kind, original_filename, squarespace_url) VALUES ('asset-global', 'cow150-test', NULL, 'image', 'global.jpg', 'https://cdn.example/global.jpg'), ('asset-a', 'cow150-test', 'location-a', 'image', 'a.jpg', 'https://cdn.example/a.jpg'), ('asset-b', 'cow150-test', 'location-b', 'image', 'b.jpg', 'https://cdn.example/b.jpg'), ('asset-video', 'cow150-test', NULL, 'video', 'video.mp4', 'https://cdn.example/video.mp4')",
@@ -78,6 +83,19 @@ function d1(db: DatabaseSync, beforeBatch?: () => void): D1Database {
       }
     },
   } as unknown as D1Database;
+}
+
+function setFeatureSectionSetting(db: DatabaseSync, value: boolean) {
+  db.prepare(
+    "INSERT INTO app_settings (id, tenant_id, setting_key, portal_name, value_type, default_value, value, enabled, is_global) VALUES ('feature-section-setting', 'cow150-test', 'booking.enable_feature_section', 'Enable Feature Section', 'boolean', 'false', ?, 1, 1)",
+  ).run(JSON.stringify(value));
+}
+
+function clearWordsmithFeatureText(db: DatabaseSync, slots: readonly number[] = [1, 2, 3]) {
+  for (const slot of slots) {
+    db.prepare("UPDATE sys_app_copy SET default_text = '' WHERE copy_key IN (?1, ?2)")
+      .run(`feature_section.headline_${slot}`, `feature_section.paragraph_${slot}`);
+  }
 }
 
 test("COW-150 editorial kind must use its matching owner column", () => {
@@ -268,51 +286,59 @@ test("COW-150 location feature drafts require property scope and no entity owner
 test("COW-150 feature content is guest-visible only through its property site-settings section", async () => {
   const db = makeDb();
   try {
+    setFeatureSectionSetting(db, true);
+    clearWordsmithFeatureText(db);
     db.exec([
       "INSERT INTO content_items (id, tenant_id, location_id, kind, slug, status) VALUES ('settings-a', 'cow150-test', 'location-a', 'site_settings', 'site-settings', 'published')",
-      "INSERT INTO content_items (id, tenant_id, location_id, kind, slug, status) VALUES ('feature-linked', 'cow150-test', 'location-a', 'location_feature', 'feature-1', 'published'), ('feature-unlinked', 'cow150-test', 'location-a', 'location_feature', 'feature-2', 'published')",
+      "INSERT INTO content_items (id, tenant_id, location_id, kind, slug, status) VALUES ('feature-linked', 'cow150-test', 'location-a', 'location_feature', 'feature-1', 'published'), ('feature-linked-2', 'cow150-test', 'location-a', 'location_feature', 'feature-2', 'published'), ('feature-linked-3', 'cow150-test', 'location-a', 'location_feature', 'feature-3', 'published'), ('feature-unlinked', 'cow150-test', 'location-a', 'location_feature', 'feature-4', 'published')",
       "INSERT INTO content_sections (tenant_id, location_id, id, slug, name, settings_content_id, setting_key, settings_kind) VALUES ('cow150-test', 'location-a', 'location-feature', 'location-feature', 'Location Features', 'settings-a', 'enableFeatureSection', 'site_settings')",
-      "INSERT INTO content_section_items (tenant_id, location_id, section_id, content_item_id, content_kind) VALUES ('cow150-test', 'location-a', 'location-feature', 'feature-linked', 'location_feature')",
+      "INSERT INTO content_section_items (tenant_id, location_id, section_id, content_item_id, content_kind) VALUES ('cow150-test', 'location-a', 'location-feature', 'feature-linked', 'location_feature'), ('cow150-test', 'location-a', 'location-feature', 'feature-linked-2', 'location_feature'), ('cow150-test', 'location-a', 'location-feature', 'feature-linked-3', 'location_feature')",
     ].join(";"));
     const visible = db.prepare(
       "SELECT csi.content_item_id FROM content_sections cs JOIN content_section_items csi ON csi.tenant_id=cs.tenant_id AND csi.location_id=cs.location_id AND csi.section_id=cs.id WHERE cs.tenant_id='cow150-test' AND cs.location_id='location-a' AND cs.settings_content_id='settings-a' AND cs.settings_kind='site_settings'",
     ).all() as Array<{ content_item_id: string }>;
-    assert.deepEqual(visible.map((row) => row.content_item_id), ["feature-linked"]);
+    assert.deepEqual(visible.map((row) => row.content_item_id), ["feature-linked", "feature-linked-2", "feature-linked-3"]);
 
     // Exercise the actual guest endpoint as well as the membership query. This
     // catches regressions where the handler stops applying COPY-03 filtering.
     db.exec("INSERT INTO location_publications (tenant_id, location_id, status, state_source) VALUES ('cow150-test', 'location-a', 'published', 'editor')");
-    db.exec("INSERT INTO content_revisions (id, content_item_id, revision, payload_json, published_at) VALUES ('settings-a-r1', 'settings-a', 1, '{\"enableFeatureSection\":true,\"productionLayout\":\"card\",\"demoLayout\":\"card\"}', datetime('now')), ('feature-linked-r1', 'feature-linked', 1, '{\"headline\":\"Linked feature\",\"paragraph\":\"Visible\",\"displayOrder\":1}', datetime('now')), ('feature-unlinked-r1', 'feature-unlinked', 1, '{\"headline\":\"Unlinked feature\",\"paragraph\":\"Hidden\",\"displayOrder\":2}', datetime('now'))");
-    db.exec("UPDATE content_items SET current_revision_id = 'settings-a-r1' WHERE id = 'settings-a'; UPDATE content_items SET current_revision_id = 'feature-linked-r1' WHERE id = 'feature-linked'; UPDATE content_items SET current_revision_id = 'feature-unlinked-r1' WHERE id = 'feature-unlinked'");
-    const guestResponse = await locationsOnRequestGet({ env: {
-      DB: d1(db), TENANT_ID: "cow150-test", CONTENT_SOURCE_LOCATIONS: "d1", WEBFLOW_LOCATION_ITEM_ID: "location-a",
-    } as never });
+    db.exec("INSERT INTO content_revisions (id, content_item_id, revision, payload_json, published_at) VALUES ('settings-a-r1', 'settings-a', 1, '{\"enableFeatureSection\":false,\"productionLayout\":\"card\",\"demoLayout\":\"card\",\"enableDemoEngine\":false,\"enableEventDatesQuickSelection\":false,\"multiRoomLayout\":\"list\"}', datetime('now')), ('feature-linked-r1', 'feature-linked', 1, '{\"headline\":\"Linked feature 1\",\"paragraph\":\"Visible\",\"displayOrder\":1}', datetime('now')), ('feature-linked-2-r1', 'feature-linked-2', 1, '{\"headline\":\"Linked feature 2\",\"paragraph\":\"Visible\",\"displayOrder\":2}', datetime('now')), ('feature-linked-3-r1', 'feature-linked-3', 1, '{\"headline\":\"Linked feature 3\",\"paragraph\":\"Visible\",\"displayOrder\":3}', datetime('now')), ('feature-unlinked-r1', 'feature-unlinked', 1, '{\"headline\":\"Unlinked feature\",\"paragraph\":\"Hidden\",\"displayOrder\":4}', datetime('now'))");
+    db.exec("UPDATE content_items SET current_revision_id = 'settings-a-r1' WHERE id = 'settings-a'; UPDATE content_items SET current_revision_id = 'feature-linked-r1' WHERE id = 'feature-linked'; UPDATE content_items SET current_revision_id = 'feature-linked-2-r1' WHERE id = 'feature-linked-2'; UPDATE content_items SET current_revision_id = 'feature-linked-3-r1' WHERE id = 'feature-linked-3'; UPDATE content_items SET current_revision_id = 'feature-unlinked-r1' WHERE id = 'feature-unlinked'");
+    const guestResponse = await locationsOnRequestGet({
+      DB: d1(db), TENANT_ID: "cow150-test", MEWS_HOTEL_ID: "hotel-a", MEWS_CONFIG_ID: "config-a",
+    });
+    assert.equal(guestResponse.status, 200);
     const guestBody = await guestResponse.json() as { locations?: Record<string, { features?: Array<{ headline: string }> }> };
     const guestFeatures = guestBody.locations?.hotel?.features ?? [];
-    assert.deepEqual(guestFeatures.map((feature) => feature.headline), ["Linked feature"]);
+    assert.deepEqual(guestFeatures.map((feature) => feature.headline), ["Linked feature 1", "Linked feature 2", "Linked feature 3"]);
   } finally { db.close(); }
 });
 
 test("location guest projection keeps each icon attached to its declared feature slot", async () => {
   const db = makeDb();
   try {
+    setFeatureSectionSetting(db, true);
+    // Slots 1 and 3 come from legacy editorial items, while the Wordsmith
+    // system default supplies slot 2. The orphan icon placement at slot 2 must
+    // neither fabricate a feature nor replace the resolved Wordsmith icon.
+    clearWordsmithFeatureText(db, [1, 3]);
     db.exec([
       "INSERT INTO location_publications (tenant_id, location_id, status, state_source) VALUES ('cow150-test', 'location-a', 'published', 'editor')",
       "INSERT INTO content_items (id, tenant_id, location_id, kind, slug, status, current_revision_id) VALUES ('settings-a', 'cow150-test', 'location-a', 'site_settings', 'site-settings', 'published', 'settings-rev-1')",
-      "INSERT INTO content_revisions (id, content_item_id, revision, payload_json, published_at) VALUES ('settings-rev-1', 'settings-a', 1, '{\"productionLayout\":\"card\",\"demoLayout\":\"card\",\"enableDemoEngine\":false,\"enableEventDatesQuickSelection\":false,\"enableFeatureSection\":true}', datetime('now'))",
+      "INSERT INTO content_revisions (id, content_item_id, revision, payload_json, published_at) VALUES ('settings-rev-1', 'settings-a', 1, '{\"productionLayout\":\"card\",\"demoLayout\":\"card\",\"enableDemoEngine\":false,\"enableEventDatesQuickSelection\":false,\"enableFeatureSection\":false,\"multiRoomLayout\":\"list\"}', datetime('now'))",
       "INSERT INTO content_items (id, tenant_id, location_id, kind, slug, status, current_revision_id) VALUES ('feature-a1', 'cow150-test', 'location-a', 'location_feature', 'feature-1', 'published', 'feature-rev-1'), ('feature-a2', 'cow150-test', 'location-a', 'location_feature', 'feature-2', 'published', 'feature-rev-2'), ('feature-a3', 'cow150-test', 'location-a', 'location_feature', 'feature-3', 'published', 'feature-rev-3')",
       "INSERT INTO content_revisions (id, content_item_id, revision, payload_json, published_at) VALUES ('feature-rev-1', 'feature-a1', 1, '{\"headline\":\"First story\",\"paragraph\":\"First copy\",\"displayOrder\":1}', datetime('now')), ('feature-rev-2', 'feature-a2', 1, '{\"headline\":\"Unlinked story must stay hidden\",\"paragraph\":\"Not a section member\",\"displayOrder\":2}', datetime('now')), ('feature-rev-3', 'feature-a3', 1, '{\"headline\":\"Third story\",\"paragraph\":\"Third copy\",\"displayOrder\":3}', datetime('now'))",
       "INSERT INTO content_sections (tenant_id, location_id, id, slug, name, settings_content_id, setting_key, settings_kind) VALUES ('cow150-test', 'location-a', 'location-feature', 'location-feature', 'Location Features', 'settings-a', 'enableFeatureSection', 'site_settings')",
       "INSERT INTO content_section_items (tenant_id, location_id, section_id, content_item_id, content_kind) VALUES ('cow150-test', 'location-a', 'location-feature', 'feature-a1', 'location_feature'), ('cow150-test', 'location-a', 'location-feature', 'feature-a3', 'location_feature')",
-      "INSERT INTO media_placements (id, tenant_id, media_asset_id, target_table, target_id, placement_type, display_order) VALUES ('icon-slot-1', 'cow150-test', 'asset-global', 'locations', 'location-a', 'icon', 0), ('icon-slot-3', 'cow150-test', 'asset-a', 'locations', 'location-a', 'icon', 2), ('hero-location', 'cow150-test', 'asset-global', 'locations', 'location-a', 'hero', 0)",
+      "INSERT INTO media_assets (id, tenant_id, location_id, kind, original_filename, squarespace_url) VALUES ('asset-icon-orphan', 'cow150-test', 'location-a', 'image', 'orphan-icon.jpg', 'https://cdn.example/orphan.jpg')",
+      "INSERT INTO media_assets_metadata (media_asset_id, tenant_id, status) VALUES ('asset-icon-orphan', 'cow150-test', 'active')",
+      "INSERT INTO media_placements (id, tenant_id, media_asset_id, target_table, target_id, placement_type, display_order) VALUES ('icon-slot-1', 'cow150-test', 'asset-global', 'locations', 'location-a', 'icon', 0), ('icon-slot-orphan', 'cow150-test', 'asset-icon-orphan', 'locations', 'location-a', 'icon', 1), ('icon-slot-3', 'cow150-test', 'asset-a', 'locations', 'location-a', 'icon', 2), ('hero-location', 'cow150-test', 'asset-global', 'locations', 'location-a', 'hero', 0)",
     ].join(";"));
     const response = await locationsOnRequestGet({
-      env: {
         DB: d1(db),
         TENANT_ID: "cow150-test",
-        CONTENT_SOURCE_LOCATIONS: "d1",
-        WEBFLOW_LOCATION_ITEM_ID: "location-a",
-      } as never,
+        MEWS_HOTEL_ID: "hotel-a",
+        MEWS_CONFIG_ID: "config-a",
     });
     assert.equal(response.status, 200);
     const body = await response.json() as {
@@ -327,7 +353,140 @@ test("location guest projection keeps each icon attached to its declared feature
     assert.equal(location.featureSectionEnabled, true);
     assert.deepEqual(location.features, [
       { iconUrl: "https://cdn.example/global.jpg", headline: "First story", paragraph: "First copy" },
+      { iconUrl: "/assets/icons/icons-simple/estonian_sauna.svg", headline: "Soak It All In", paragraph: "Sauna, outdoor hangs, long baths and plenty of ways to slow the whole operation down." },
       { iconUrl: "https://cdn.example/a.jpg", headline: "Third story", paragraph: "Third copy" },
+    ]);
+  } finally {
+    db.close();
+  }
+});
+
+test("enabled location feature section fails closed when linked copy is incomplete", async () => {
+  const db = makeDb();
+  try {
+    setFeatureSectionSetting(db, true);
+    clearWordsmithFeatureText(db);
+    db.exec([
+      "INSERT INTO location_publications (tenant_id, location_id, status, state_source) VALUES ('cow150-test', 'location-a', 'published', 'editor')",
+      "INSERT INTO content_items (id, tenant_id, location_id, kind, slug, status, current_revision_id) VALUES ('settings-a', 'cow150-test', 'location-a', 'site_settings', 'site-settings', 'published', 'settings-rev-1'), ('feature-incomplete', 'cow150-test', 'location-a', 'location_feature', 'feature-1', 'published', 'feature-incomplete-rev')",
+      "INSERT INTO content_revisions (id, content_item_id, revision, payload_json, published_at) VALUES ('settings-rev-1', 'settings-a', 1, '{\"productionLayout\":\"card\",\"demoLayout\":\"card\",\"enableDemoEngine\":false,\"enableEventDatesQuickSelection\":false,\"enableFeatureSection\":false,\"multiRoomLayout\":\"list\"}', datetime('now')), ('feature-incomplete-rev', 'feature-incomplete', 1, '{\"headline\":\"Headline is present\",\"paragraph\":\"\",\"displayOrder\":1}', datetime('now'))",
+      "INSERT INTO content_sections (tenant_id, location_id, id, slug, name, settings_content_id, setting_key, settings_kind) VALUES ('cow150-test', 'location-a', 'location-feature', 'location-feature', 'Location Features', 'settings-a', 'enableFeatureSection', 'site_settings')",
+      "INSERT INTO content_section_items (tenant_id, location_id, section_id, content_item_id, content_kind) VALUES ('cow150-test', 'location-a', 'location-feature', 'feature-incomplete', 'location_feature')",
+    ].join(";"));
+    const response = await locationsOnRequestGet({
+      DB: d1(db),
+      TENANT_ID: "cow150-test",
+      MEWS_HOTEL_ID: "hotel-a",
+      MEWS_CONFIG_ID: "config-a",
+    });
+    assert.equal(response.status, 503);
+    assert.deepEqual(await response.json(), { error: "d1_content_incomplete" });
+  } finally {
+    db.close();
+  }
+});
+
+test("canonical feature section setting gates required slots and ignores legacy content when disabled", async () => {
+  const db = makeDb();
+  try {
+    clearWordsmithFeatureText(db);
+    db.exec([
+      "INSERT INTO location_publications (tenant_id, location_id, status, state_source) VALUES ('cow150-test', 'location-a', 'published', 'editor')",
+      "INSERT INTO content_items (id, tenant_id, location_id, kind, slug, status, current_revision_id) VALUES ('settings-a', 'cow150-test', 'location-a', 'site_settings', 'site-settings', 'published', 'settings-rev-1')",
+      "INSERT INTO content_revisions (id, content_item_id, revision, payload_json, published_at) VALUES ('settings-rev-1', 'settings-a', 1, '{\"productionLayout\":\"card\",\"demoLayout\":\"card\",\"enableDemoEngine\":false,\"enableEventDatesQuickSelection\":false,\"enableFeatureSection\":true,\"multiRoomLayout\":\"list\"}', datetime('now'))",
+    ].join(";"));
+
+    // The canonical setting defaults to false; the legacy payload true and
+    // missing feature content neither enable the section nor fail the read.
+    const disabledResponse = await locationsOnRequestGet({
+      DB: d1(db), TENANT_ID: "cow150-test", MEWS_HOTEL_ID: "hotel-a", MEWS_CONFIG_ID: "config-a",
+    });
+    assert.equal(disabledResponse.status, 200);
+    const disabledBody = await disabledResponse.json() as { locations: Record<string, { featureSectionEnabled: boolean; features: unknown[] }> };
+    assert.equal(disabledBody.locations.hotel.featureSectionEnabled, false);
+    assert.deepEqual(disabledBody.locations.hotel.features, []);
+
+    // Even an incomplete legacy feature is ignored while the canonical setting is off.
+    db.exec([
+      "INSERT INTO content_items (id, tenant_id, location_id, kind, slug, status, current_revision_id) VALUES ('feature-1', 'cow150-test', 'location-a', 'location_feature', 'feature-1', 'published', 'feature-1-rev')",
+      "INSERT INTO content_revisions (id, content_item_id, revision, payload_json, published_at) VALUES ('feature-1-rev', 'feature-1', 1, '{\"headline\":\"Only headline\",\"paragraph\":\"\",\"displayOrder\":1}', datetime('now'))",
+      "INSERT INTO content_sections (tenant_id, location_id, id, slug, name, settings_content_id, setting_key, settings_kind) VALUES ('cow150-test', 'location-a', 'location-feature', 'location-feature', 'Location Features', 'settings-a', 'enableFeatureSection', 'site_settings')",
+      "INSERT INTO content_section_items (tenant_id, location_id, section_id, content_item_id, content_kind) VALUES ('cow150-test', 'location-a', 'location-feature', 'feature-1', 'location_feature')",
+    ].join(";"));
+    const stillDisabledResponse = await locationsOnRequestGet({
+      DB: d1(db), TENANT_ID: "cow150-test", MEWS_HOTEL_ID: "hotel-a", MEWS_CONFIG_ID: "config-a",
+    });
+    assert.equal(stillDisabledResponse.status, 200);
+    assert.equal((await stillDisabledResponse.json() as any).locations.hotel.featureSectionEnabled, false);
+
+    setFeatureSectionSetting(db, true);
+    const enabledResponse = await locationsOnRequestGet({
+      DB: d1(db), TENANT_ID: "cow150-test", MEWS_HOTEL_ID: "hotel-a", MEWS_CONFIG_ID: "config-a",
+    });
+    assert.equal(enabledResponse.status, 503);
+    assert.deepEqual(await enabledResponse.json(), { error: "d1_content_incomplete" });
+  } finally {
+    db.close();
+  }
+});
+
+test("enabled feature section requires all three effective slots", async () => {
+  const db = makeDb();
+  try {
+    setFeatureSectionSetting(db, true);
+    clearWordsmithFeatureText(db);
+    db.exec([
+      "INSERT INTO location_publications (tenant_id, location_id, status, state_source) VALUES ('cow150-test', 'location-a', 'published', 'editor')",
+      "INSERT INTO content_items (id, tenant_id, location_id, kind, slug, status, current_revision_id) VALUES ('settings-a', 'cow150-test', 'location-a', 'site_settings', 'site-settings', 'published', 'settings-rev-1'), ('feature-1', 'cow150-test', 'location-a', 'location_feature', 'feature-1', 'published', 'feature-rev-1'), ('feature-2', 'cow150-test', 'location-a', 'location_feature', 'feature-2', 'published', 'feature-rev-2'), ('feature-3', 'cow150-test', 'location-a', 'location_feature', 'feature-3', 'published', 'feature-rev-3')",
+      "INSERT INTO content_revisions (id, content_item_id, revision, payload_json, published_at) VALUES ('settings-rev-1', 'settings-a', 1, '{\"productionLayout\":\"card\",\"demoLayout\":\"card\",\"enableDemoEngine\":false,\"enableEventDatesQuickSelection\":false,\"enableFeatureSection\":false,\"multiRoomLayout\":\"list\"}', datetime('now')), ('feature-rev-1', 'feature-1', 1, '{\"headline\":\"One\",\"paragraph\":\"First\",\"displayOrder\":1}', datetime('now')), ('feature-rev-2', 'feature-2', 1, '{\"headline\":\"Two\",\"paragraph\":\"Second\",\"displayOrder\":2}', datetime('now')), ('feature-rev-3', 'feature-3', 1, '{\"headline\":\"Three\",\"paragraph\":\"Third\",\"displayOrder\":3}', datetime('now'))",
+      "INSERT INTO content_sections (tenant_id, location_id, id, slug, name, settings_content_id, setting_key, settings_kind) VALUES ('cow150-test', 'location-a', 'location-feature', 'location-feature', 'Location Features', 'settings-a', 'enableFeatureSection', 'site_settings')",
+      "INSERT INTO content_section_items (tenant_id, location_id, section_id, content_item_id, content_kind) VALUES ('cow150-test', 'location-a', 'location-feature', 'feature-1', 'location_feature')",
+    ].join(";"));
+    const env = { DB: d1(db), TENANT_ID: "cow150-test", MEWS_HOTEL_ID: "hotel-a", MEWS_CONFIG_ID: "config-a" };
+
+    const one = await locationsOnRequestGet(env);
+    assert.equal(one.status, 503);
+    assert.deepEqual(await one.json(), { error: "d1_content_incomplete" });
+
+    db.exec("INSERT INTO content_section_items (tenant_id, location_id, section_id, content_item_id, content_kind) VALUES ('cow150-test', 'location-a', 'location-feature', 'feature-2', 'location_feature')");
+    const two = await locationsOnRequestGet(env);
+    assert.equal(two.status, 503);
+    assert.deepEqual(await two.json(), { error: "d1_content_incomplete" });
+
+    db.exec("INSERT INTO content_section_items (tenant_id, location_id, section_id, content_item_id, content_kind) VALUES ('cow150-test', 'location-a', 'location-feature', 'feature-3', 'location_feature')");
+    const three = await locationsOnRequestGet(env);
+    assert.equal(three.status, 200);
+    const threeBody = await three.json() as { locations: Record<string, { featureSectionEnabled: boolean; features: Array<{ headline: string }> }> };
+    assert.equal(threeBody.locations.hotel.featureSectionEnabled, true);
+    assert.deepEqual(threeBody.locations.hotel.features.map((feature) => feature.headline), ["One", "Two", "Three"]);
+  } finally {
+    db.close();
+  }
+});
+
+test("valid Wordsmith overrides supply enabled feature slots ahead of legacy content", async () => {
+  const db = makeDb();
+  try {
+    setFeatureSectionSetting(db, true);
+    clearWordsmithFeatureText(db);
+    db.exec([
+      "INSERT INTO location_publications (tenant_id, location_id, status, state_source) VALUES ('cow150-test', 'location-a', 'published', 'editor')",
+      "INSERT INTO content_items (id, tenant_id, location_id, kind, slug, status, current_revision_id) VALUES ('settings-a', 'cow150-test', 'location-a', 'site_settings', 'site-settings', 'published', 'settings-rev-1'), ('legacy-feature-1', 'cow150-test', 'location-a', 'location_feature', 'feature-1', 'published', 'legacy-feature-rev-1')",
+      "INSERT INTO content_revisions (id, content_item_id, revision, payload_json, published_at) VALUES ('settings-rev-1', 'settings-a', 1, '{\"productionLayout\":\"card\",\"demoLayout\":\"card\",\"enableDemoEngine\":false,\"enableEventDatesQuickSelection\":false,\"enableFeatureSection\":false,\"multiRoomLayout\":\"list\"}', datetime('now')), ('legacy-feature-rev-1', 'legacy-feature-1', 1, '{\"headline\":\"Legacy headline\",\"paragraph\":\"Legacy copy\",\"displayOrder\":1}', datetime('now'))",
+      "INSERT INTO content_sections (tenant_id, location_id, id, slug, name, settings_content_id, setting_key, settings_kind) VALUES ('cow150-test', 'location-a', 'location-feature', 'location-feature', 'Location Features', 'settings-a', 'enableFeatureSection', 'site_settings')",
+      "INSERT INTO content_section_items (tenant_id, location_id, section_id, content_item_id, content_kind) VALUES ('cow150-test', 'location-a', 'location-feature', 'legacy-feature-1', 'location_feature')",
+      "INSERT INTO app_copy (id, tenant_id, copy_key, is_global, value_type, custom_text) VALUES ('copy-h1', 'cow150-test', 'feature_section.headline_1', 0, 'text', 'Tenant Headline 1'), ('copy-p1', 'cow150-test', 'feature_section.paragraph_1', 0, 'text', 'Tenant Paragraph 1'), ('copy-h2', 'cow150-test', 'feature_section.headline_2', 0, 'text', NULL), ('copy-p2', 'cow150-test', 'feature_section.paragraph_2', 0, 'text', NULL), ('copy-h3', 'cow150-test', 'feature_section.headline_3', 0, 'text', NULL), ('copy-p3', 'cow150-test', 'feature_section.paragraph_3', 0, 'text', NULL)",
+      "INSERT INTO app_copy_locations (tenant_id, copy_id, location_id, global_flag, value_type, custom_text) VALUES ('cow150-test', 'copy-h2', 'location-a', 0, 'text', 'Property Headline 2'), ('cow150-test', 'copy-p2', 'location-a', 0, 'text', 'Property Paragraph 2'), ('cow150-test', 'copy-h3', 'location-a', 0, 'text', 'Property Headline 3'), ('cow150-test', 'copy-p3', 'location-a', 0, 'text', 'Property Paragraph 3')",
+    ].join(";"));
+    const response = await locationsOnRequestGet({
+      DB: d1(db), TENANT_ID: "cow150-test", MEWS_HOTEL_ID: "hotel-a", MEWS_CONFIG_ID: "config-a",
+    });
+    assert.equal(response.status, 200);
+    const body = await response.json() as { locations: Record<string, { features: Array<{ headline: string; paragraph: string }> }> };
+    assert.deepEqual(body.locations.hotel.features, [
+      { iconUrl: "/assets/icons/icons-simple/hammock.svg", headline: "Tenant Headline 1", paragraph: "Tenant Paragraph 1" },
+      { iconUrl: "/assets/icons/icons-simple/estonian_sauna.svg", headline: "Property Headline 2", paragraph: "Property Paragraph 2" },
+      { iconUrl: "/assets/icons/icons-simple/campfire.svg", headline: "Property Headline 3", paragraph: "Property Paragraph 3" },
     ]);
   } finally {
     db.close();
@@ -345,11 +504,10 @@ test("building guest projection exposes the canonical hero, ordered gallery and 
       "INSERT INTO media_placements (id, tenant_id, media_asset_id, target_table, target_id, placement_type, display_order) VALUES ('building-hero', 'cow150-test', 'asset-global', 'buildings', 'building-a', 'hero', 0), ('building-gallery-1', 'cow150-test', 'asset-a', 'buildings', 'building-a', 'gallery', 0), ('building-gallery-2', 'cow150-test', 'asset-global', 'buildings', 'building-a', 'gallery', 1), ('building-gallery-duplicate-url', 'cow150-test', 'asset-global-copy', 'buildings', 'building-a', 'gallery', 2), ('building-icon', 'cow150-test', 'asset-global', 'buildings', 'building-a', 'icon', 0), ('building-http-hero', 'cow150-test', 'asset-http', 'buildings', 'building-b', 'hero', 0)",
     ].join(";"));
     const response = await buildingsOnRequestGet({
-      env: {
         DB: d1(db),
         TENANT_ID: "cow150-test",
-        CONTENT_SOURCE_BUILDINGS: "d1",
-      } as never,
+        MEWS_HOTEL_ID: "hotel-a",
+        MEWS_CONFIG_ID: "config-a",
     });
     assert.equal(response.status, 200);
     const body = await response.json() as {

@@ -1,10 +1,10 @@
 # Configurable Rate Card Model
 
-The rate card renderer separates editorial artwork from live booking data.
+The rate card renderer separates editorial artwork from live booking data. D1 is the canonical runtime source for published rate-card configuration; Webflow references in this document describe the retired source model and imported provenance only. The Worker makes no Webflow API calls and does not fall back to fabricated cards when D1 is unavailable or incomplete.
 
 ## Ownership
 
-### Webflow CMS owns
+### D1 editorial content owns
 
 - internal card name
 - optional Mews Rate ID binding
@@ -216,31 +216,26 @@ fallback card. The transactional overlay remains live and usable.
 A CMS item with a blank headline or description is considered incomplete by
 the resolver and is skipped.
 
-## Published-content boundary
+## Published-content boundary (current D1 runtime)
 
-The Worker reads:
+The Worker resolves rate-card assignments, card content, and themes from canonical D1 for:
 
 ```text
 GET /api/content/rate-cards
-        ↓
-Webflow /v2/collections/{collectionId}/items/live
+         ↓
+D1 rate_card_assignments + rates + rate_cards + ref_themes
 ```
 
-Only the published/live Webflow version is consumed by the booking engine.
-Staged CMS edits do not affect guests until they are published.
+Published/active rate rows are read from D1. A missing D1 binding or failed query returns an explicit error. When the configurable-rate-cards feature is explicitly disabled, the route returns the documented empty `cards` collection; this is not an error fallback.
 
-The browser receives only normalized `RateCardConfig[]`. The
-`WEBFLOW_CMS_API_TOKEN` remains server-side.
+The browser receives only normalized `RateCardConfig[]`. There are no Webflow runtime credentials or feature flags.
 
-Environment bindings:
+The former Webflow bindings are retired and must not be added:
 
 - `WEBFLOW_SITE_ID`
 - `WEBFLOW_RATE_CARD_COLLECTION_ID`
-- `WEBFLOW_CMS_API_TOKEN` (secret)
 
-The Worker applies an 8-second Webflow timeout and logs a sanitized warning if
-the upstream CMS fetch fails. Guest-facing behavior still fails safely to an
-empty CMS result and application fallback.
+The historical Webflow behavior described in earlier revisions of this document is not a supported runtime or fallback path.
 
 ## Rate-card resolution
 
@@ -287,7 +282,7 @@ Current precedence:
 5. No structured policy data →
    **See rate details for cancellation terms**
 
-For the Best Flexible / Ride Easy example, Webflow is configured as:
+Historical Webflow example (not a current runtime configuration):
 - free-cancellation threshold: 14 days before arrival
 - full-forfeit threshold: 5 days before arrival
 
@@ -299,10 +294,6 @@ The CMS thresholds are a presentation fallback until the Mews integration
 exposes structured cancellation-policy tiers. Mews remains authoritative when
 such structured policy data becomes available.
 
-## Webflow integration boundary
+## Retired Webflow integration boundary
 
-The Webflow adapter transforms collection items into `RateCardConfig[]`.
-
-The renderer and resolver do not make Webflow API calls directly. This keeps
-the card portable and makes the CMS provider replaceable without changing the
-UI.
+No Webflow adapter, token, upstream fetch, or fallback remains in the Worker. Historical imported fields remain useful for understanding content provenance, while D1 owns the current published read model.

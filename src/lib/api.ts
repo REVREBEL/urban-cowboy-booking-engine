@@ -128,7 +128,7 @@ const loadLocations = (): Promise<BookingLocationCmsMap> => {
       stale?: boolean;
     }>("locations?cmsVersion=7", {
       label: "Location CMS content",
-      why: "Loads the published Webflow Location record bound to each configured Mews property so booking chrome and photo-arrival editorial content can share one cached location payload.",
+      why: "Loads the published D1 Location record bound to each configured Mews property for booking chrome and photo-arrival content.",
     })
       .then((response) => response.locations)
       .catch((): BookingLocationCmsMap => ({}));
@@ -192,12 +192,12 @@ export const api = {
       },
     ),
 
-  // Property scope is resolved canonically by the Worker from the Mews
-  // property key, independent of the active CMS/D1 content source.
+  // Property scope is resolved canonically by the Worker from the configured
+  // Mews property identity and tenant-scoped D1 location.
   policyLanguage: (propertyKey?: string | null) =>
     contentCall<{ language: Partial<PolicyLanguage> }>(propertyKey ? `policy-language?property=${encodeURIComponent(propertyKey)}` : "policy-language", {
-      label: "Policy wording CMS",
-      why: "Loads published policy copy from Webflow Content Settings for rates and payment milestones.",
+      label: "Policy wording · D1",
+      why: "Loads complete published D1 policy copy and effective Wordsmith overrides for rates and payment milestones.",
     }).then((response) => response.language).catch((): Partial<PolicyLanguage> => ({})),
 
   appCopy: (propertyKey?: string | null) =>
@@ -206,16 +206,19 @@ export const api = {
       why: "Loads the effective system, tenant and property copy for Wordsmith-managed labels and Feature Section content.",
     }).then((response) => response.items).catch((): GuestAppCopyItem[] => []),
 
-  rateCards: () =>
-    contentCall<{ cards: RateCardConfig[] }>("rate-cards", {
-      label: "Rate-card CMS configuration",
-      why: "Loads normalized editorial rate-card artwork and approved display presets from Webflow. Live prices, policies, availability, and booking actions remain owned by Mews.",
-    }).then((response) => response.cards).catch(() => []),
+  rateCards: (propertyKey?: string | null) =>
+    contentCall<{ cards: RateCardConfig[] }>(
+      propertyKey ? `rate-cards?property=${encodeURIComponent(propertyKey)}` : "rate-cards",
+      {
+      label: "Rate-card D1 configuration",
+      why: "Loads published D1 rate-card artwork and approved display presets. Live prices, policies, availability, and booking actions remain owned by Mews.",
+      },
+    ).then((response) => response.cards).catch(() => []),
 
   addOns: (property?: string) =>
     contentCall<{ addOns: AddOnCmsItem[] }>(property ? `add-ons?property=${encodeURIComponent(property)}` : "add-ons", {
-      label: "Add-on CMS merchandising",
-      why: "Loads published add-on names, descriptions, images, and Mews Product ID bindings from Webflow. Live price and bookability remain owned by Mews.",
+      label: "Add-on D1 merchandising",
+      why: "Loads complete published D1 add-on names, descriptions, images, and Mews Product ID bindings. Live price and bookability remain owned by Mews.",
     }).then((response) => response.addOns).catch(() => []),
 
   productCatalogDebug: () =>
@@ -241,8 +244,8 @@ export const api = {
       generatedAt?: string | null;
       stale?: boolean;
     }>("room-type-reviews?cmsVersion=6", {
-      label: "Room-type CMS content",
-      why: "Loads published room descriptions, reviews, galleries, referenced Amenities and image-anchored Photo Hotspots. Mews remains the source of availability and prices.",
+      label: "Room-type D1 content",
+      why: "Loads published D1 room descriptions, reviews, galleries, Amenities and image-anchored Photo Hotspots. Mews remains the source of availability and prices.",
     }).catch(() => ({
       reviews: {} as RoomTypeCmsReviewMap,
       descriptions: {} as RoomTypeCmsDescriptionMap,
@@ -259,8 +262,8 @@ export const api = {
       generatedAt?: string | null;
       stale?: boolean;
     }>("room-type-reviews", {
-      label: "Room-type CMS reviews",
-      why: "Loads published room-type review content from Webflow, keyed by the durable Mews Room Type ID. Blank review fields intentionally render no review section.",
+      label: "Room-type D1 reviews",
+      why: "Loads published D1 room-type review content, keyed by the durable Mews Room Type ID. Blank review fields intentionally render no review section.",
     })
       .then((response) => response.reviews)
       .catch((): RoomTypeCmsReviewMap => ({})),
@@ -273,8 +276,8 @@ export const api = {
       generatedAt?: string | null;
       stale?: boolean;
     }>("buildings", {
-      label: "Building CMS content",
-      why: "Loads published building names, subheadings, descriptions, and referenced policy names from Webflow for the room-list building sections.",
+      label: "Building D1 content",
+      why: "Loads published D1 building names, subheadings, descriptions, and applicable policy names for room-list building sections.",
     })
       .then((response) => response.buildings)
       .catch((): BuildingCmsMap => ({})),

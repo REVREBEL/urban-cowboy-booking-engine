@@ -1,11 +1,11 @@
 // COW-82: guest hotspot reads must be published-only, tenant scoped and
-// fail-safe. Webflow stays the default; D1 is an explicit flag.
+// fail-safe. Published guest hotspot data comes from D1 only.
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import test from "node:test";
 import { DatabaseSync } from "node:sqlite";
 import { applyPublishedHotspots, loadPublishedHotspots } from "../worker/published-hotspots.ts";
-import type { CachedReviewPayload } from "../worker/webflow/room-type-reviews.ts";
+import type { GuestRoomContent } from "../src/types/room-type-cms.ts";
 
 const root = new URL("../", import.meta.url);
 const read = (path: string) => readFileSync(new URL(path, root), "utf8");
@@ -96,10 +96,10 @@ function insertPin(db: DatabaseSync, row: Row) {
        ${row.reason ? `'${row.reason}'` : 'NULL'}, datetime('now'), datetime('now'))`);
 }
 
-const payload = (): CachedReviewPayload => ({
+const payload = (): GuestRoomContent => ({
   fetchedAt: Date.now(),
   reviews: {}, descriptions: {}, galleries: {}, amenities: {},
-  hotspots: { "file:webflow": [{ id: "wf", amenityId: "tub", photoKey: "file:webflow", x: 1, y: 1, order: 0 }] },
+  hotspots: { "file:legacy": [{ id: "legacy", amenityId: "tub", photoKey: "file:legacy", x: 1, y: 1, order: 0 }] },
 });
 
 test("loadPublishedHotspots returns only published, approved, non-deleted pins", async () => {
@@ -132,20 +132,22 @@ test("photo identity is stable across URL resize variants", async () => {
   assert.ok(byRoom["room-a"]?.[`file:${ASSET_ID}`], "stable file key survives a resize variant");
 });
 
-test("applyPublishedHotspots is a no-op on the default Webflow source", async () => {
+test("applyPublishedHotspots always replaces legacy pins with the published D1 map", async () => {
   const db = makeDb();
   insertPin(db, { id: "p1", tenant: TENANT, media: "media-1", room: "room-a", placement: "place-a", amenity: "tub", x: 0.3, y: 0.3, status: "published", review: "approved", reason: null });
   const original = payload();
   const result = await applyPublishedHotspots({ DB: d1(db), TENANT_ID: TENANT } as any, TENANT, original);
-  assert.equal(result, original, "flag off returns the exact Webflow payload");
+  assert.notEqual(result, original);
+  assert.deepEqual(result.hotspots, {});
+  assert.deepEqual(Object.keys(result.hotspotsByRoom ?? {}), ["room-a"]);
 });
 
-test("applyPublishedHotspots replaces hotspots with D1 pins when enabled", async () => {
+test("applyPublishedHotspots returns only published D1 pins", async () => {
   const db = makeDb();
   insertPin(db, { id: "p1", tenant: TENANT, media: "media-1", room: "room-a", placement: "place-a", amenity: "tub", x: 0.3, y: 0.3, status: "published", review: "approved", reason: null });
   insertPin(db, { id: "draft", tenant: TENANT, media: "media-1", room: "room-a", placement: "place-a", amenity: "tub", x: 0.9, y: 0.9, status: "draft", review: "none", reason: null });
   const result = await applyPublishedHotspots(
-    { DB: d1(db), TENANT_ID: TENANT, PHOTO_HOTSPOT_SOURCE: "d1" } as any, TENANT, payload(),
+    { DB: d1(db), TENANT_ID: TENANT } as any, TENANT, payload(),
   );
   assert.deepEqual(Object.keys(result.hotspotsByRoom ?? {}), ["room-a"]);
   const map = result.hotspotsByRoom!["room-a"];
@@ -155,23 +157,22 @@ test("applyPublishedHotspots replaces hotspots with D1 pins when enabled", async
   assert.deepEqual(result.hotspots, {}, "flat map stays empty so legacy clients see no wrong pins");
 });
 
-test("a D1 failure falls back to the Webflow hotspot payload", async () => {
+test("a D1 failure signals the caller instead of treating legacy pins as valid", async () => {
   const original = payload();
   const brokenDb = {
     prepare() { throw new Error("D1 unavailable"); },
   } as any;
+  let observed = false;
   const result = await applyPublishedHotspots(
-    { DB: brokenDb, TENANT_ID: TENANT, PHOTO_HOTSPOT_SOURCE: "d1" } as any, TENANT, original,
+    { DB: brokenDb, TENANT_ID: TENANT } as any, TENANT, original, () => { observed = true; },
   );
-  assert.equal(result, original, "guest request still returns Webflow hotspots on D1 outage");
+  assert.equal(observed, true);
+  assert.equal(result, original);
 });
 
-test("the guest room-content response applies the published hotspot overlay", () => {
-  const reviews = read("worker/webflow/room-type-reviews.ts");
-  assert.match(reviews, /applyPublishedHotspots\(env, env\.TENANT_ID, guest, onReadError\)/);
-  // The flag is fail-safe: webflow by default, d1 only when explicitly set.
-  const source = read("worker/hotspot-source.ts");
-  assert.match(source, /value === "d1" \? "d1" : "webflow"/);
+test("the D1-only guest room-content handler applies the published hotspot overlay", () => {
+  const guestContent = read("worker/guest-content.ts");
+  assert.match(guestContent, /applyPublishedHotspots\(ctx\.env, scope\.tenantId, payload, onReadError\)/);
 });
 
 test("one asset placed in two rooms keeps each room's pins separate", async () => {

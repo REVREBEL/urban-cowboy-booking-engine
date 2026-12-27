@@ -34,11 +34,11 @@ export interface JourneyRoom {
   quiet: number; // 1 (near the action) – 5 (secluded)
   features: Feature[];
   highlights: string[];
-  /** Authoritative, published Webflow amenities assigned to this room category. */
+  /** Authoritative, published D1 amenities assigned to this room category. */
   cmsAmenities?: CmsRoomAmenity[];
   images: string[];
   /** Diagnostic source of displayed imagery. Booking values still come from Mews. */
-  photoSource?: "webflow" | "mews" | "fallback";
+  photoSource?: "editorial" | "mews" | "fallback";
   isMock: boolean;
 }
 

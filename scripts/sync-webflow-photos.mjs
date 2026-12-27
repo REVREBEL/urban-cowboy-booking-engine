@@ -1,28 +1,22 @@
 #!/usr/bin/env node
-// COW-99: temporary Webflow photo URL importer.
+// COW-99: captured editorial photo URL importer (no provider or API access).
 //
 // Read-only by default. Resolves stable master media IDs through the provider
 // adapter, prints a dry-run report, and optionally emits a reviewable SQL script.
 //   node scripts/sync-webflow-photos.mjs --file photos.json --room-types rooms.json
-//   node scripts/sync-webflow-photos.mjs --api --room-types rooms.json --sql-out /tmp/photos.sql
-//   node scripts/sync-webflow-photos.mjs --file photos.json --room-types rooms.json --db export.sqlite --api-apply --metadata-table media_assets_metadata
+//   node scripts/sync-webflow-photos.mjs --file photos.json --room-types rooms.json --db export.sqlite --sql-out import.sql
 //
-// --metadata-table overrides the media metadata table inferred from --db and is
-// required with --api-apply so the batch targets the remote D1 schema explicitly.
-//
-// Live Webflow fetch needs WEBFLOW_SITE_ID, WEBFLOW_ROOM_TYPE_COLLECTION_ID and
-// WEBFLOW_CMS_API_TOKEN. Use --db <sqlite-file> seeded from D1 for an accurate
-// diff; without it the plan treats every photo as new but still derives the
-// same deterministic master IDs.
+// The importer accepts captured CMS export JSON only; it never calls Webflow.
+// Use --db <sqlite-file> seeded from D1 for an accurate diff; without it the
+// plan treats every photo as new but still derives the same deterministic IDs.
 
 import { createHash } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
 import { readFileSync } from "node:fs";
 
-const { webflowPhotoSourceAdapter, fetchWebflowRoomTypeItems } = await import("../worker/photo-source-webflow.ts");
+const { webflowPhotoSourceAdapter } = await import("../worker/photo-source-webflow.ts");
 const { planPhotoImport, renderPhotoImportSql } = await import("../worker/photo-source-import.ts");
 const { canonicalJson } = await import("../worker/content-provider.ts");
-const { applyBatch } = await import("./lib/d1-api.mjs");
 const { DatabaseSync } = await import("node:sqlite");
 
 const DEFAULT_TENANT = "urban-cowboy";
@@ -186,22 +180,17 @@ function snapshotRefreshStatements(db, tenantId, changedMediaIds, plannedUrls, m
 }
 
 async function main() {
+  if (process.argv.includes("--api-apply") || process.argv.includes("--metadata-table")) {
+    throw new Error("remote D1 API application has been removed; review the generated SQL and apply it through the approved migration workflow");
+  }
   const tenantId = argValue("--tenant") ?? process.env.TENANT_ID ?? DEFAULT_TENANT;
   const locationId = argValue("--location") ?? DEFAULT_LOCATION;
   const roomTypes = loadRoomTypes(await loadJson(argValue("--room-types"), "--room-types"));
   const sqlOut = argValue("--sql-out");
   const dbPath = argValue("--db");
-  const apiApply = process.argv.includes("--api-apply");
-  const metadataOverride = argValue("--metadata-table");
-  if (metadataOverride && !["media_assets_metadata", "media_asset_metadata"].includes(metadataOverride)) {
-    throw new Error("--metadata-table must be media_assets_metadata or media_asset_metadata");
-  }
-  if (apiApply && !metadataOverride) {
-    throw new Error("--api-apply requires --metadata-table <media_assets_metadata|media_asset_metadata> so the remote target schema is explicit");
-  }
   const now = argValue("--now") ?? new Date().toISOString();
 
-  if ((sqlOut || apiApply) && !dbPath) {
+  if (sqlOut && !dbPath) {
     console.error(
       "--sql-out requires --db <export.sqlite>.\n" +
         "The published roomGallery snapshot is what guests read; it must be refreshed\n" +
@@ -212,20 +201,9 @@ async function main() {
 
   let payload;
   let sourceUrl;
-  if (argValue("--api")) {
-    payload = {
-      items: await fetchWebflowRoomTypeItems({
-        siteId: process.env.WEBFLOW_SITE_ID ?? "",
-        collectionId: process.env.WEBFLOW_ROOM_TYPE_COLLECTION_ID ?? "",
-        token: process.env.WEBFLOW_CMS_API_TOKEN ?? "",
-      }),
-    };
-    sourceUrl = "webflow-cms:live";
-  } else {
-    const file = argValue("--file");
-    payload = await loadJson(file, "--file (or --api)");
-    sourceUrl = file;
-  }
+  const file = argValue("--file");
+  payload = await loadJson(file, "--file");
+  sourceUrl = file;
 
   const digest = createHash("sha256").update(JSON.stringify(payload)).digest("hex").slice(0, 16);
   const snapshot = webflowPhotoSourceAdapter.parse({
@@ -233,7 +211,7 @@ async function main() {
   });
 
   const db = makeDb(dbPath, roomTypes);
-  const metadataTable = metadataOverride ?? metadataTableFor(db);
+  const metadataTable = metadataTableFor(db);
   const plan = await planPhotoImport(d1Like(db), { tenantId, locationId, snapshot, now }, { metadataTable });
   const importDecisions = plan.decisions.filter(
     (decision) => decision.kind === "create" || decision.kind === "update",
@@ -260,14 +238,7 @@ async function main() {
     }
   }
 
-  if (apiApply) {
-    // Media updates and the gallery snapshot refresh go in ONE parameterized
-    // D1 batch, so an induced failure cannot leave media updated with a stale
-    // published pointer.
-    const refresh = snapshotRefreshStatements(db, tenantId, changedMediaIds, plannedUrls, metadataTable);
-    const result = await applyBatch([...plan.statements, ...refresh]);
-    console.log(`\napplied ${result.applied} parameterized statements via D1 API (${refresh.length} snapshot refresh)`);
-  } else if (sqlOut) {
+  if (sqlOut) {
     // The snapshot refresh is appended to the same atomic D1 file import.
     const refresh = snapshotRefreshStatements(db, tenantId, changedMediaIds, plannedUrls, metadataTable);
     const statements = [...plan.statements, ...refresh];

@@ -16,7 +16,7 @@ const live = (id: string, name: string): ShapedProduct => ({
   property: "hotel",
 });
 
-test("Webflow merchandising overlays matching Mews products without hiding unbound live add-ons", () => {
+test("D1 merchandising overlays matching Mews products without hiding unbound live add-ons", () => {
   const products = [
     live("wine", "Welcome Wine"),
     live("truffles", "Chocolate Truffles"),
@@ -39,7 +39,7 @@ test("Webflow merchandising overlays matching Mews products without hiding unbou
   assert.equal(merged.length, 2);
   assert.equal(merged[0]?.displayId, "wine-card");
   assert.equal(merged[0]?.name, "Let's Drink Wine");
-  assert.equal(merged[0]?.contentSource, "webflow");
+  assert.equal(merged[0]?.contentSource, "d1");
 
   const truffles = merged.find((item) => item.id === "truffles");
   assert.ok(truffles);

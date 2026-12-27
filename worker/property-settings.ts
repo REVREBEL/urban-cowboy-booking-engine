@@ -4,12 +4,8 @@ import type { Env } from "./mews/_lib.ts";
 import { authorizePortfolioFilteredRequest, requestedProperty } from "./auth.ts";
 import { dbForContent } from "./content-provider.ts";
 import { listScopedContentItems, publishedRevisionPayload, type TenantScope } from "./d1.ts";
-import { routeContentSource } from "./content-source.ts";
-import { diffParity } from "./shadow-read.ts";
-import { latestParityReport, recordParityReport } from "./published-snapshots.ts";
-import { loadPublishedSiteSettings } from "./webflow/locations.ts";
+import { guestScopeFailure, resolveGuestScope } from "./guest-scope.ts";
 import {
-  DEFAULT_SITE_SETTINGS,
   SITE_SETTINGS_SLUG,
   parseSiteSettings,
   type SiteSettings,
@@ -30,13 +26,6 @@ const withSource = (body: unknown, source: string, cacheable: boolean): Response
   },
 );
 
-function scopeFor(request: Request, env: Env): TenantScope {
-  return {
-    tenantId: env.TENANT_ID?.trim() || "urban-cowboy",
-    locationId: new URL(request.url).searchParams.get("location") || undefined,
-  };
-}
-
 /** Only a single published, complete site-settings row is a valid D1 source. */
 export async function loadSiteSettingsFromD1(
   db: D1Database,
@@ -55,56 +44,22 @@ export async function loadSiteSettingsFromD1(
   }
 }
 
-const SETTING_FIELDS: ReadonlyArray<keyof SiteSettings> = [
-  "productionLayout", "demoLayout", "enableDemoEngine",
-  "enableEventDatesQuickSelection", "enableFeatureSection",
-];
-
-export function siteSettingsParity(webflow: SiteSettings, d1: SiteSettings) {
-  const items = (settings: SiteSettings) => SETTING_FIELDS.map((field) => ({
-    id: field,
-    slug: String(settings[field]),
-    name: String(settings[field]),
-    published: true,
-  }));
-  return diffParity("siteSettings", items(webflow), items(d1));
-}
-
-/** Guest-facing settings with default-webflow flag, shadow parity and safe fallback. */
+/** Guest-facing settings from the single complete published D1 item. */
 export async function siteSettingsRead(ctx: SettingsCtx): Promise<Response> {
-  const source = routeContentSource(ctx.env, "siteSettings");
-  const webflow = await loadPublishedSiteSettings(ctx.env);
-  const webflowSettings = webflow ?? DEFAULT_SITE_SETTINGS;
-
-  if (source === "webflow") return withSource({ settings: webflowSettings, source: "webflow" }, "webflow", false);
-
-  if (source === "shadow") {
-    ctx.waitUntil((async () => {
-      try {
-        const db = dbForContent(ctx.env);
-        const scope = scopeFor(ctx.request, ctx.env);
-        const d1 = await loadSiteSettingsFromD1(db, scope);
-        const summary = siteSettingsParity(webflowSettings, d1?.settings ?? DEFAULT_SITE_SETTINGS);
-        const latest = await latestParityReport(db, scope, "siteSettings");
-        if (!latest || JSON.stringify(latest.summary) !== JSON.stringify(summary)) {
-          await recordParityReport(db, scope, "siteSettings", null, summary);
-        }
-      } catch (error) {
-        console.warn("[content-migration] siteSettings shadow read failed", error instanceof Error ? error.message : "unknown");
-      }
-    })());
-    return withSource({ settings: webflowSettings, source: "shadow-webflow" }, "shadow-webflow", false);
-  }
-
+  if (!ctx.env.DB) return new Response(JSON.stringify({ error: "d1_not_configured" }), { status: 503, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
   try {
-    const published = await loadSiteSettingsFromD1(dbForContent(ctx.env), scopeFor(ctx.request, ctx.env));
-    // Small settings document: no shared cache until publish/rollback can
-    // purge it or the response is keyed by revision.
-    if (published) return withSource({ settings: published.settings, source: "d1", itemId: published.itemId }, "d1", false);
+    const scope = await resolveGuestScope(ctx.request, ctx.env);
+    const published = await loadSiteSettingsFromD1(dbForContent(ctx.env), scope);
+    if (!published) return new Response(JSON.stringify({ error: "d1_content_incomplete" }), { status: 503, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
+    return withSource({ settings: published.settings, source: "d1", itemId: published.itemId }, "d1", false);
   } catch (error) {
     console.warn("[content-migration] D1 site settings read failed", error instanceof Error ? error.message : "unknown");
+    const scopeFailure = guestScopeFailure(error);
+    if (scopeFailure) {
+      return new Response(JSON.stringify({ error: scopeFailure.error }), { status: scopeFailure.status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
+    }
+    return new Response(JSON.stringify({ error: "d1_read_failed" }), { status: 503, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
   }
-  return withSource({ settings: webflowSettings, source: "webflow-fallback" }, "webflow-fallback", false);
 }
 
 /** Admin view: published and working values plus revision history. */
@@ -144,7 +99,7 @@ export async function adminSiteSettingsRead(
 
   return new Response(JSON.stringify({
     itemId: row.id,
-    source: routeContentSource(ctx.env, "siteSettings"),
+    source: "d1",
     published: published?.settings ?? null,
     working: working ? parseSiteSettings(JSON.parse(working.payload_json)) : null,
     workingRevisionId: workingId,

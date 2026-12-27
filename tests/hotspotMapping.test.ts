@@ -11,7 +11,6 @@ import {
   type Fingerprint,
 } from "../worker/hotspot-mappings.ts";
 import { remapCrop, toDisplayPercent } from "../src/lib/hotspotGeometry.ts";
-import { hotspotSource } from "../worker/hotspot-source.ts";
 import {
   photoHotspotMappingRowSchema,
   type PhotoHotspotMappingRow,
@@ -104,13 +103,6 @@ const baseInput = {
   tenantId: TENANT, mediaAssetId: "m1", fromVersionId: "m1:v1", toVersionId: "m1:v2",
   fromFingerprint: v1, toFingerprint: v2,
 };
-test("the guest hotspot source flag defaults to Webflow and fails closed", () => {
-  assert.equal(hotspotSource({} as any), "webflow");
-  assert.equal(hotspotSource({ PHOTO_HOTSPOT_SOURCE: "shadow" } as any), "webflow");
-  assert.equal(hotspotSource({ PHOTO_HOTSPOT_SOURCE: "D1" } as any), "d1");
-  assert.equal(hotspotSource({ PHOTO_HOTSPOT_SOURCE: "nonsense" } as any), "webflow");
-});
-
 const row = (db: DatabaseSync): PhotoHotspotMappingRow =>
   photoHotspotMappingRowSchema.parse(
     db.prepare("SELECT * FROM photo_hotspot_mappings WHERE id='pin-1'").get(),

@@ -34,14 +34,14 @@ export function Rates() {
   useEffect(() => {
     let active = true;
 
-    void api.rateCards().then((cards) => {
+    void api.rateCards(policyProperty).then((cards) => {
       if (active) setRateCardConfigs(cards);
     });
 
     return () => {
       active = false;
     };
-  }, []);
+  }, [policyProperty]);
 
   useEffect(() => {
     // During URL rehydration the room id is available before the ShapedRoom is

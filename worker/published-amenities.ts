@@ -1,17 +1,16 @@
 /**
- * COW-73 guest parity: overlay published D1 amenity content onto the room
- * content response. Webflow stays the fallback for rooms/content not yet
- * migrated, and its published-only + room-eligibility rules are unchanged.
+ * Published D1 room amenities, keyed by stable Mews room-category identity.
  *
  * The D1 snapshot is immutable and only refreshed on publish/rollback, so a
  * draft edit can never reach a guest through this path. The optional read-error
- * callback lets callers keep a partial fallback response out of public caches.
+ * callback lets callers fail closed rather than cache partial guest content.
  */
 import type { Env } from "./mews/_lib.ts";
-import type { CachedReviewPayload } from "./webflow/room-type-reviews.ts";
+import type { GuestRoomContent } from "../src/types/room-type-cms.ts";
 import type { CmsRoomAmenity, RoomTypeCmsAmenityMap } from "../src/types/photo-hotspot-cms.ts";
 import { cmsIconUrl } from "../src/lib/cmsPhotoHotspots.ts";
 import { getSnapshot } from "./published-snapshots.ts";
+import { listPublishedRoomAmenitySlugs } from "./d1.ts";
 
 const ICON_NAME = /^[a-z0-9_-]+\.svg$/i;
 
@@ -36,48 +35,49 @@ interface SnapshotAmenity {
   excluded: boolean;
 }
 
-/** Returns the payload unchanged when D1 has no published amenity snapshot. */
 export async function applyPublishedAmenities(
   env: Env,
   tenantId: string | undefined,
-  payload: CachedReviewPayload,
+  payload: GuestRoomContent,
   onReadError?: (error: unknown) => void,
-): Promise<CachedReviewPayload> {
-  if (!env.DB || !tenantId?.trim()) return payload;
-  let snapshot;
-  try {
-    snapshot = await getSnapshot(env.DB, { tenantId }, "roomAmenities");
-  } catch (error) {
-    // A D1 outage must never take down the existing Webflow room-content
-    // response (reviews, galleries, hotspots and descriptions included).
-    console.warn("[publishedAmenities] snapshot read failed; serving Webflow content", error);
-    onReadError?.(error);
-    return payload;
+): Promise<GuestRoomContent> {
+  if (!env.DB || !tenantId?.trim()) {
+    onReadError?.(new Error("d1_not_configured"));
+    return { ...payload, amenities: {} };
   }
-  if (!snapshot) return payload;
+  let snapshot;
+  let publishedRooms: Set<string>;
+  try {
+    [snapshot, publishedRooms] = await Promise.all([
+      getSnapshot(env.DB, { tenantId }, "roomAmenities"),
+      listPublishedRoomAmenitySlugs(env.DB, tenantId),
+    ]);
+  } catch (error) {
+    console.warn("[publishedAmenities] published D1 read failed", error);
+    onReadError?.(error);
+    return { ...payload, amenities: {} };
+  }
+  if (!snapshot) {
+    if (publishedRooms.size > 0) onReadError?.(new Error("d1_content_incomplete"));
+    return { ...payload, amenities: {} };
+  }
 
   let stored: unknown;
   try { stored = JSON.parse(snapshot.payloadJson); }
   catch {
     onReadError?.(new Error("invalid_room_amenities_snapshot"));
-    return payload;
+    return { ...payload, amenities: {} };
   }
   const records = (stored as { items?: { id: string; payload: Record<string, unknown> }[] } | null)?.items;
-  if (!Array.isArray(records) || records.length === 0) return payload;
-
-  // Preserve the Webflow Image field URL, which D1's local SVG contract has no
-  // equivalent for, so existing hero artwork keeps rendering.
-  const webflowImageUrls = new Map<string, string | null>();
-  for (const list of Object.values(payload.amenities)) {
-    for (const amenity of list) webflowImageUrls.set(amenity.id, amenity.imageUrl ?? null);
+  if (!Array.isArray(records)) {
+    onReadError?.(new Error("d1_content_incomplete"));
+    return { ...payload, amenities: {} };
   }
 
   const overlay: RoomTypeCmsAmenityMap = {};
   for (const record of records) {
     const roomId = String(record.payload?.mewsRoomCategoryId ?? "");
-    // Only rooms an editor explicitly migrated (published their own assignment
-    // document) may replace the Webflow list. An intentionally emptied migrated
-    // room still overlays with []; an unmigrated room keeps its Webflow fallback.
+    // Only rooms with an explicitly published assignment document are emitted.
     if (!roomId || record.payload?.migrated !== true) continue;
     const amenities = Array.isArray(record.payload?.amenities)
       ? record.payload.amenities as SnapshotAmenity[] : [];
@@ -91,7 +91,7 @@ export async function applyPublishedAmenities(
         shortDescription: amenity.shortDescription ?? null,
         longDescription: amenity.longDescription ?? null,
         iconPath: iconPath(amenity.imagePath, amenity.imageName),
-        imageUrl: webflowImageUrls.get(amenity.amenityId) ?? null,
+        imageUrl: null,
         restricted: amenity.excluded === true,
       }));
     overlay[roomId] = mapped;
@@ -99,6 +99,6 @@ export async function applyPublishedAmenities(
 
   return {
     ...payload,
-    amenities: { ...payload.amenities, ...overlay },
+    amenities: overlay,
   };
 }

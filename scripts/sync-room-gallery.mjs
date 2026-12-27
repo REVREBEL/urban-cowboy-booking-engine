@@ -6,7 +6,8 @@
 //
 //   node scripts/sync-room-gallery.mjs
 //   node scripts/sync-room-gallery.mjs --file fixture.html --room-types rooms.json
-//   node scripts/sync-room-gallery.mjs --sql-out /tmp/room-gallery.sql
+//   node scripts/sync-room-gallery.mjs --room-types rooms.json \
+//     --location <D1 location id> --sql-out room-gallery.sql
 //
 // The generated SQL targets the canonical `media_assets_metadata` table. For a
 // legacy database that only has `media_asset_metadata`, pass
@@ -24,7 +25,6 @@ const { buildImportStatements, renderSql } = await import("../worker/room-galler
 
 const DEFAULT_FEED_URL = "https://www.urbancowboy.com/catskills/image-feed";
 const DEFAULT_TENANT = "urban-cowboy";
-const DEFAULT_LOCATION = "6abc9142d98b325b2821ca23";
 
 function argValue(name) {
   const index = process.argv.indexOf(name);
@@ -61,7 +61,7 @@ async function main() {
   const roomTypesPath = argValue("--room-types");
   const sqlOut = argValue("--sql-out");
   const tenantId = argValue("--tenant") ?? process.env.TENANT_ID ?? DEFAULT_TENANT;
-  const locationId = argValue("--location") ?? process.env.WEBFLOW_LOCATION_ITEM_ID ?? DEFAULT_LOCATION;
+  const locationId = argValue("--location") ?? null;
   const feedUrl = argValue("--feed") ?? DEFAULT_FEED_URL;
   const metadataTable = argValue("--metadata-table") ?? "media_assets_metadata";
   if (!["media_assets_metadata", "media_asset_metadata"].includes(metadataTable)) {
@@ -79,6 +79,10 @@ async function main() {
         "  wrangler d1 execute urban-cowboy-content --remote --json " +
         "--command \"SELECT id, name, slug FROM room_types\" > room-types.json",
     );
+    process.exit(1);
+  }
+  if (sqlOut && !locationId) {
+    console.error("--sql-out requires --location <D1 location id>");
     process.exit(1);
   }
 

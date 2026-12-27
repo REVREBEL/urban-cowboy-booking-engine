@@ -151,7 +151,7 @@ const addon: MerchandisedAddOn = {
   chargingMode: "perPerson",
   imageId: "sauna",
   imageUrl: IMAGE,
-  contentSource: "webflow",
+  contentSource: "d1",
   knownAddOn: null,
   property: "Urban Cowboy Catskills",
 };

@@ -542,6 +542,50 @@ test("Feature Flag ON: guest resolver maps D1 rate cards to RateCardConfig", asy
   assert.equal(matched.isDefault, true);
 });
 
+test("guest rate cards honor the selected property and retain tenant-wide cards", async () => {
+  const db = makeDb();
+  const d1Adapter = makeD1Adapter(db);
+  db.exec(`
+    INSERT INTO rates (id, tenant_id, location_id, name, rate_product_id, status) VALUES
+      ('rate-catskills-only', '${TENANT_A}', 'loc-catskills', 'Catskills Only', 'mews-cat', 'published'),
+      ('rate-nashville-only', '${TENANT_A}', 'loc-nashville', 'Nashville Only', 'mews-nash', 'published'),
+      ('rate-tenant-wide', '${TENANT_A}', NULL, 'Tenant Wide', 'mews-global', 'published');
+    INSERT INTO rate_cards (tenant_id, id, name) VALUES
+      ('${TENANT_A}', 'card-catskills-only', 'Catskills Card'),
+      ('${TENANT_A}', 'card-nashville-only', 'Nashville Card'),
+      ('${TENANT_A}', 'card-tenant-wide', 'Tenant Wide Card');
+    INSERT INTO rate_card_assignments (tenant_id, rate_id, card_id) VALUES
+      ('${TENANT_A}', 'rate-catskills-only', 'card-catskills-only'),
+      ('${TENANT_A}', 'rate-nashville-only', 'card-nashville-only'),
+      ('${TENANT_A}', 'rate-tenant-wide', 'card-tenant-wide');
+  `);
+
+  const response = await resolveGuestRateCards(
+    { DB: d1Adapter, TENANT_ID: TENANT_A },
+    new Request("https://example.test/api/content/rate-cards?location=loc-catskills"),
+  );
+  assert.equal(response.status, 200);
+  const body = await response.json() as { cards: Array<{ id: string }> };
+  assert.deepEqual(body.cards.map((card) => card.id).sort(), [
+    "rate-catskills-only",
+    "rate-tenant-wide",
+  ]);
+
+  db.prepare("UPDATE locations SET mews_hotel_id = 'mews-cat' WHERE tenant_id = ?1 AND id = 'loc-catskills'")
+    .run(TENANT_A);
+  const defaultPropertyResponse = await resolveGuestRateCards(
+    { DB: d1Adapter, TENANT_ID: TENANT_A, MEWS_CONFIG_ID: "mews-cat" },
+    new Request("https://example.test/api/content/rate-cards"),
+  );
+  assert.equal(defaultPropertyResponse.status, 200);
+  const defaultBody = await defaultPropertyResponse.json() as { cards: Array<{ id: string }> };
+  assert.deepEqual(defaultBody.cards.map((card) => card.id).sort(), [
+    "rate-catskills-only",
+    "rate-tenant-wide",
+  ]);
+  db.close();
+});
+
 test("Artwork upload: slot handling, image validation & storage persistence", async () => {
   const db = makeDb();
   const d1Adapter = makeD1Adapter(db);

@@ -58,7 +58,18 @@ export const TOKENS = {
 // ---------------------------------------------------------------------------
 
 const upstreamRequests = [];
+const rejectedWebflowRequests = [];
 const originalFetch = globalThis.fetch;
+const WEBFLOW_HOST_SUFFIXES = ["webflow.com", "webflow.io", "website-files.com"];
+
+export function isWebflowHost(input) {
+  try {
+    const hostname = new URL(input).hostname.toLowerCase();
+    return WEBFLOW_HOST_SUFFIXES.some((suffix) => hostname === suffix || hostname.endsWith(`.${suffix}`));
+  } catch {
+    return false;
+  }
+}
 
 export function installFetchMock() {
   globalThis.fetch = (async (input, init) => {
@@ -78,8 +89,9 @@ export function installFetchMock() {
       const path = url.split("/api/distributor/v1/")[1];
       return jsonResponse(mewsResponse(path, body), 200);
     }
-    if (url.startsWith("https://api-cdn.webflow.com/") || url.startsWith("https://api.webflow.com/")) {
-      return jsonResponse(webflowResponse(url), 200);
+    if (isWebflowHost(url)) {
+      rejectedWebflowRequests.push({ method, url });
+      throw new Error("Webflow network access is disabled in this audit");
     }
     if (url.startsWith("https://hooks.audit.test/")) {
       return jsonResponse({ ok: true }, 200);
@@ -97,10 +109,15 @@ export function restoreFetchMock() {
 
 export function resetUpstreamRequests() {
   upstreamRequests.length = 0;
+  rejectedWebflowRequests.length = 0;
 }
 
 export function getUpstreamRequests() {
   return [...upstreamRequests];
+}
+
+export function getRejectedWebflowRequests() {
+  return [...rejectedWebflowRequests];
 }
 
 function jsonResponse(data, status = 200) {
@@ -325,7 +342,7 @@ export function seedBaseline(db) {
 
     INSERT INTO buildings (id, tenant_id, location_id, name, slug, sort_order, status) VALUES
       ('building-main', '${TENANT}', '${LOCATION}', 'The Lodge', 'the-lodge', 1, 'published'),
-      ('building-nashville', '${TENANT}', 'nashville', 'The Mansion', 'the-mansion', 2, 'published');
+      ('building-nashville', '${TENANT}', 'nashville', 'The Mansion', 'the-mansion', 2, 'draft');
 
     INSERT INTO room_classes (id, tenant_id, name, sort_order) VALUES
       ('rc-suite', '${TENANT}', 'Suite', 1);
@@ -504,6 +521,14 @@ export function seedBaseline(db) {
     INSERT INTO editorial_entity_links (tenant_id, content_item_id, kind, policy_definition_id) VALUES
       ('${TENANT}', 'content-1', 'policy', 'policy-1');
 
+    INSERT INTO content_items (id, tenant_id, location_id, kind, slug, status, current_revision_id, group_name, portal_name)
+    VALUES ('content-policy-language', '${TENANT}', '${LOCATION}', 'policy', 'policy-language', 'published',
+      'revision-policy-language', 'Policy Language', 'Policy Language');
+    INSERT INTO content_revisions (id, content_item_id, revision, payload_json, published_at, created_by)
+    VALUES ('revision-policy-language', 'content-policy-language', 1,
+      '{"refundable-language":"Refundable","refundable-language-sub-title":"Cancel in time","partially-refundable-language":"Partially refundable","partially-refundable-language-sub-title":"Fee applies","non-refundable-language":"Non-refundable","non-refundable-language-sub-title":"Stay locked","at-time-of-booking":"Due today","at-time-of-booking-sub-title":"Charged once confirmed","next-due-date":"Final payment","next-due-date-sub-title":"Remaining amount due"}',
+      datetime('now'), 'api-route-audit');
+
     INSERT INTO content_items (id, tenant_id, location_id, kind, slug, status, current_revision_id, group_name, portal_name) VALUES
       ('content-location', '${TENANT}', '${LOCATION}', 'location_profile', 'catskills', 'draft', 'revision-location', 'Locations', 'Catskills Profile'),
       ('content-feature', '${TENANT}', '${LOCATION}', 'location_feature', 'location-feature-1', 'draft', 'revision-feature', 'Locations', 'Feature 1'),
@@ -624,6 +649,21 @@ export function seedBaseline(db) {
       id, tenant_id, mapping_id, media_asset_id, from_version_id, to_version_id, action, snapshot_json, actor, note
     ) VALUES ('mapping-revision-1', ?, 'mapping-1', 'media-1', NULL, 'media-version-1', 'create', ?, 'admin@example.com', 'Audit fixture')
   `).run(TENANT, hotspotSnapshot);
+  // The audit fixture explicitly declares that its canonical D1 add-on
+  // collection is empty; omitting this completeness marker is a 503, not [].
+  db.exec(`
+    INSERT INTO content_items (
+      id, tenant_id, location_id, kind, slug, status, current_revision_id, group_name, portal_name
+    ) VALUES (
+      'audit-add-on-sync', '${TENANT}', '${LOCATION}', 'add_on_sync', 'complete', 'published',
+      'audit-add-on-sync-r1', 'Add-ons', 'D1 completeness marker'
+    );
+    INSERT INTO content_revisions (id, content_item_id, revision, payload_json, published_at, created_by)
+    VALUES (
+      'audit-add-on-sync-r1', 'audit-add-on-sync', 1, '{"expectedCount":0}',
+      '2026-12-24T00:00:00.000Z', 'api-route-audit'
+    );
+  `);
 }
 
 // ---------------------------------------------------------------------------
@@ -743,17 +783,7 @@ export function buildEnv(db, options = {}) {
     MEWS_CONFIG_ID: "config-hotel",
     MEWS_ADULT_AGE_CATEGORY_ID: "adult-cat",
     MEWS_CHILD_AGE_CATEGORY_ID: "child-cat",
-    WEBFLOW_CMS_API_TOKEN: "",
-    WEBFLOW_SITE_ID: "site-1",
     WEBHOOK_EVENTS: "https://hooks.audit.test/events",
-    CONTENT_SOURCE: "d1",
-    CONTENT_SOURCE_POLICY_LANGUAGE: "d1",
-    CONTENT_SOURCE_SITE_SETTINGS: "d1",
-    CONTENT_SOURCE_ADD_ONS: "d1",
-    CONTENT_SOURCE_ROOM_GALLERIES: "d1",
-    CONTENT_SOURCE_LOCATIONS: "d1",
-    CONTENT_SOURCE_BUILDINGS: "d1",
-    PHOTO_HOTSPOT_SOURCE: "d1",
     RECOVERY_ENCRYPTION_SECRET: "audit-encryption-secret-32-bytes-long!",
     RECOVERY_HMAC_SECRET: "audit-hmac-secret-key-32-bytes-long!!",
     ...options.env,
@@ -946,6 +976,7 @@ export async function runRequest(spec) {
   const dir = mkdtempSync(join(tmpdir(), "cow214-run-"));
   let db = null;
   try {
+    resetUpstreamRequests();
     const dbPath = join(dir, "db.sqlite");
     copyFileSync(template, dbPath);
     db = new DatabaseSync(dbPath);

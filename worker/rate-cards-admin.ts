@@ -5,13 +5,14 @@
 // - Reusable merchandising card catalog in `rate_cards` table per DB-07 schema.
 // - Backward-compatible synchronization with legacy `rate_card_configuration`.
 // - Feature flag governance via `booking.configurable_rate_cards`.
-// - Guest content resolution with fallback to Webflow and strict Mews authority.
+// - Guest content resolution from D1 with strict Mews authority.
 
-import { json, type Env } from "./mews/_lib.ts";
+import { json, propertiesForEnv, type Env } from "./mews/_lib.ts";
 import { authorizeScopedRequest, type Principal } from "./auth.ts";
 import { getDb } from "./d1.ts";
 import { rateCardsRouteDecision, rateCardsRuntimeState } from "./engine-options.ts";
-import { onRequestGet as webflowRateCards } from "./webflow/rate-cards.ts";
+import { guestScopeFailure, resolveGuestScope } from "./guest-scope.ts";
+import { resolvePropertyLocationId } from "./app-copy.ts";
 import type {
   RateCardBorderStyle,
   RateCardButtonStyle,
@@ -1853,17 +1854,42 @@ export async function getRateCardArtworkFile(ctx: RateCardsAdminCtx): Promise<Re
 }
 
 // ============================================================================
-// Guest Rate Cards Resolver (Mews Authority + D1 / Webflow Fallback)
+// Guest Rate Cards Resolver (Mews Authority + D1)
 // ============================================================================
 
 export async function resolveGuestRateCards(
   env: Env,
+  request?: Request,
   cacheControl?: string,
 ): Promise<Response> {
-  const tenantId = env.TENANT_ID?.trim() || "urban-cowboy";
   const db = getDb(env);
+  if (!db) return json({ error: "d1_not_configured" }, 503);
+  let tenantId = env.TENANT_ID?.trim() || "urban-cowboy";
+  let locationId: string | null = null;
+  if (request) {
+    try {
+      const scope = await resolveGuestScope(request, env);
+      tenantId = scope.tenantId;
+      locationId = scope.locationId ?? null;
+      if (locationId === null) {
+        const properties = propertiesForEnv(env);
+        if (properties.length !== 1) {
+          return json({ error: "invalid_property_scope" }, 400, "no-store");
+        }
+        locationId = await resolvePropertyLocationId(db, env, tenantId, properties[0]!.key);
+        if (!locationId) return json({ error: "d1_content_incomplete" }, 503, "no-store");
+      }
+    } catch (error) {
+      const scopeFailure = guestScopeFailure(error);
+      return json(
+        { error: scopeFailure?.error ?? "d1_read_failed" },
+        scopeFailure?.status ?? 503,
+        "no-store",
+      );
+    }
+  }
 
-  const runtime = await rateCardsRuntimeState(db ?? undefined, tenantId);
+  const runtime = await rateCardsRuntimeState(db, tenantId);
   const decision = rateCardsRouteDecision(runtime);
 
   // If feature flag is explicitly disabled, return empty cards array
@@ -1872,10 +1898,12 @@ export async function resolveGuestRateCards(
   }
 
   const effectiveCache = cacheControl ?? decision.cacheControl;
+  const locationClause = locationId === null
+    ? ""
+    : " AND (r.location_id IS NULL OR r.location_id = ?2)";
+  const bindings = locationId === null ? [tenantId] : [tenantId, locationId];
 
-  // If D1 is available and runtime is enabled (or fallback permitted)
-  if (db && runtime === "enabled") {
-    try {
+  try {
       const rows = (await db
         .prepare(
           `
@@ -1913,14 +1941,15 @@ export async function resolveGuestRateCards(
         JOIN rates r ON r.tenant_id = rca.tenant_id AND r.id = rca.rate_id
         LEFT JOIN rate_cards fallback ON fallback.tenant_id = c.tenant_id AND fallback.is_default_theme = 1
         LEFT JOIN ref_themes t ON t.tenant_id = c.tenant_id AND t.code = COALESCE(c.theme_id, fallback.theme_id)
-        WHERE rca.tenant_id = ?1 AND (r.status = 'published' OR r.status = 'active')
-        ORDER BY c.default_card DESC, r.name ASC
-      `,
+         WHERE rca.tenant_id = ?1
+           AND (r.status = 'published' OR r.status = 'active')${locationClause}
+         ORDER BY c.default_card DESC, r.name ASC
+       `,
         )
-        .bind(tenantId)
+        .bind(...bindings)
         .all()).results;
 
-      if (rows && rows.length > 0) {
+      if (rows) {
         const cards: RateCardConfig[] = rows.map((row: any, index: number) => ({
           id: String(row.rate_id),
           name: String(row.rate_name),
@@ -1949,11 +1978,9 @@ export async function resolveGuestRateCards(
 
         return json({ cards }, 200, effectiveCache ?? "no-store");
       }
-    } catch (err: unknown) {
-      console.warn("[rate-cards] failed to query D1 cards, falling back to Webflow", err);
-    }
+  } catch (err: unknown) {
+    console.warn("[rate-cards] D1 read failed", err);
+    return json({ error: "d1_read_failed" }, 503);
   }
-
-  // Fallback to Webflow CMS
-  return webflowRateCards({ env, cacheControl: effectiveCache });
+  return json({ error: "d1_read_failed" }, 503);
 }

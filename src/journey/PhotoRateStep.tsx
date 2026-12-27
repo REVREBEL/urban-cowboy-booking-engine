@@ -1,6 +1,6 @@
 /**
  * Photo Journey Step 3: production RateCardLab cards with a full-width details tray.
- * Rates and descriptions come from the selected Mews room and Webflow rate-card CMS.
+ * Rates and descriptions come from the selected Mews room and published D1 rate-card content.
  * Keep Photo Journey's rate -> extras transition (the standard flow differs).
  */
 import { useEffect, useState } from "react";
@@ -30,7 +30,7 @@ export function PhotoRateStep() {
 
   useEffect(() => {
     let active = true;
-    void api.rateCards()
+    void api.rateCards(policyProperty)
       .then((cards) => {
         if (active) setConfigs(cards);
       })
@@ -41,7 +41,7 @@ export function PhotoRateStep() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [policyProperty]);
 
   const room = booking.selectedRoom;
   if (!room) return null;

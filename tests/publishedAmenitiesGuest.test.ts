@@ -1,4 +1,4 @@
-// COW-73: guests read published D1 amenity values, with Webflow as fallback.
+// COW-217: guests read published D1 amenity values without provider fallback.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -6,7 +6,7 @@ import { DatabaseSync } from "node:sqlite";
 import { applyPublishedAmenities } from "../worker/published-amenities.ts";
 import { buildSnapshot, loadPublishedCollection } from "../worker/content-provider.ts";
 import { saveSnapshot } from "../worker/published-snapshots.ts";
-import type { CachedReviewPayload } from "../worker/webflow/room-type-reviews.ts";
+import type { GuestRoomContent } from "../src/types/room-type-cms.ts";
 
 const root = new URL("../", import.meta.url);
 const read = (path: string) => readFileSync(new URL(path, root), "utf8");
@@ -105,19 +105,10 @@ function makeDb() {
   return db;
 }
 
-const payload = (): CachedReviewPayload => ({
+const payload = (): GuestRoomContent => ({
   fetchedAt: Date.now(),
   reviews: {}, descriptions: {}, galleries: {},
-  amenities: {
-    "mews-a": [{
-      id: "tub", name: "Old Tub", shortName: "Old", shortDescription: "old short",
-      longDescription: "old long", iconPath: null, imageUrl: "https://images.test/tub.jpg",
-    }],
-    "mews-fallback": [{
-      id: "webflow-only", name: "Webflow Amenity", shortName: "Webflow",
-      shortDescription: null, longDescription: null, iconPath: null, imageUrl: null,
-    }],
-  },
+  amenities: {},
   hotspots: {},
 });
 
@@ -127,13 +118,17 @@ async function publish(db: DatabaseSync) {
     await buildSnapshot("roomAmenities", records));
 }
 
-test("no D1 snapshot leaves the Webflow payload untouched", async () => {
+test("a missing published snapshot is incomplete when published room assignments exist", async () => {
   const db = makeDb();
-  const original = payload();
-  const result = await applyPublishedAmenities({ DB: d1(db) } as any, TENANT, original);
-  assert.deepEqual(result, original);
-  const noDb = await applyPublishedAmenities({} as any, TENANT, payload());
-  assert.equal(noDb.amenities["mews-a"][0].shortName, "Old");
+  let observed: unknown;
+  const result = await applyPublishedAmenities(
+    { DB: d1(db) } as any, TENANT, payload(), (error) => { observed = error; },
+  );
+  assert.equal((observed as Error).message, "d1_content_incomplete");
+  assert.deepEqual(result.amenities, {});
+  const noDb = await applyPublishedAmenities({} as any, TENANT, payload(), (error) => { observed = error; });
+  assert.equal((observed as Error).message, "d1_not_configured");
+  assert.deepEqual(noDb.amenities, {});
 });
 
 test("published D1 values drive order, content, icons and restriction", async () => {
@@ -149,25 +144,20 @@ test("published D1 values drive order, content, icons and restriction", async ()
   assert.equal(mapped[1].name, "Copper Tub");
   assert.equal(mapped[1].longDescription, "Long description");
   assert.equal(mapped[1].restricted, true);
-  // The Webflow Image field URL survives even though the prose comes from D1.
-  assert.equal(mapped[1].imageUrl, "https://images.test/tub.jpg");
+  assert.equal(mapped[1].imageUrl, null);
 
   assert.deepEqual(result.amenities["mews-b"].map((a) => a.id), ["tub"]);
-  assert.deepEqual(result.amenities["mews-fallback"].map((a) => a.id), ["webflow-only"]);
+  assert.equal(result.amenities["mews-fallback"], undefined);
 });
 
-test("unmigrated rooms keep Webflow amenities; an intentionally empty migrated room stays empty", async () => {
+test("unpublished and unmigrated room assignments are absent; published empty assignments stay empty", async () => {
   const db = makeDb();
   const original = payload();
-  original.amenities["mews-unmigrated"] = [{
-    id: "webflow-only", name: "Webflow Amenity", shortName: "Webflow",
-    shortDescription: null, longDescription: null, iconPath: null, imageUrl: null,
-  }];
   await publish(db);
   const result = await applyPublishedAmenities(
     { DB: d1(db), TENANT_ID: TENANT } as any, TENANT, original,
   );
-  assert.deepEqual(result.amenities["mews-unmigrated"].map((a) => a.id), ["webflow-only"]);
+  assert.equal(result.amenities["mews-unmigrated"], undefined);
   assert.ok(!("mews-draft" in result.amenities));
 
   // Deleting every assignment from a migrated room is a deliberate empty list.
@@ -179,17 +169,19 @@ test("unmigrated rooms keep Webflow amenities; an intentionally empty migrated r
   assert.deepEqual(emptied.amenities["mews-b"], []);
 });
 
-test("a throwing D1 read never disrupts the Webflow room-content response", async () => {
+test("a throwing D1 read reports failure and does not preserve stale amenity content", async () => {
   const db = makeDb();
   await publish(db);
   const throwingDb = {
     prepare() { throw new Error("D1 unavailable"); },
   } as any;
   const original = payload();
+  let observed = false;
   const result = await applyPublishedAmenities(
-    { DB: throwingDb, TENANT_ID: TENANT } as any, TENANT, original,
+    { DB: throwingDb, TENANT_ID: TENANT } as any, TENANT, original, () => { observed = true; },
   );
-  assert.deepEqual(result, original);
+  assert.equal(observed, true);
+  assert.deepEqual(result.amenities, {});
 });
 
 test("restricted amenities rejoin the general list when tagged on a room photo", () => {

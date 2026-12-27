@@ -1637,13 +1637,10 @@ function resolveConfigLocationId(
     return Boolean(env.MEWS_HOTEL_ID && loc.mewsHotelId === env.MEWS_HOTEL_ID);
   };
 
-  // 2. Match via propertiesForEnv
+  // 2. Match the configured Mews property identity against D1 location metadata.
   if (configId && env.MEWS_CONFIG_ID) {
     const prop = propertyByConfig(env as Env, configId);
     if (prop) {
-      if (prop.locationCmsItemId && canBindToLocation(prop.locationCmsItemId)) {
-        return prop.locationCmsItemId;
-      }
       for (const loc of lookups.locationsById.values()) {
         const labelLower = prop.label.toLowerCase();
         if (

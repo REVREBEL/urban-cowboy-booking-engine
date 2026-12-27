@@ -1,10 +1,10 @@
 /**
  * COW-99: provider-neutral contract for temporary image-URL sources.
  *
- * Webflow is the current adapter. A later Squarespace adapter implements the
- * same `parse` contract and emits `sameAs` aliases for photos that replace an
- * already imported image. The importer resolves aliases to permanent master
- * media IDs, so switching providers changes only the adapter and the URL.
+ * The legacy Webflow capture adapter and any future provider adapter implement
+ * the same offline `parse` contract and emit `sameAs` aliases for photos that
+ * replace an imported image. The importer resolves aliases to permanent master
+ * media IDs; this module does not perform runtime provider access.
  */
 
 export interface ProviderAlias {

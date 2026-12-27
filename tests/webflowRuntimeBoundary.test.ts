@@ -1,5 +1,4 @@
-// COW-111: Webflow host access stays in legacy handlers, shadow parity and the
-// offline importer. No guest path outside those modules may fetch Webflow.
+// COW-217: guest content routes are D1-only and may not egress to Webflow.
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import test from "node:test";
@@ -20,61 +19,45 @@ function workerFiles(dir: URL, prefix = ""): string[] {
 const files = workerFiles(workerDir);
 const readWorker = (path: string) => readFileSync(new URL(`worker/${path}`, root), "utf8");
 
-const HOST_PATTERN = /api(?:-cdn)?\.webflow\.com/i;
-const ALLOWED_HOST_FILES = new Set([
-  "photo-source-webflow.ts",
-  "shadow-read.ts",
-  ...files.filter((path) => path.startsWith("webflow/")),
-]);
-
-test("Webflow host references are confined to legacy handlers, parity and importer", () => {
-  const offenders: string[] = [];
-  for (const path of files) {
-    if (ALLOWED_HOST_FILES.has(path)) continue;
-    if (HOST_PATTERN.test(readWorker(path))) offenders.push(path);
-  }
-  assert.deepEqual(offenders, [], `Webflow host reference outside allowed modules: ${offenders.join(", ")}`);
-});
-
-test("the offline photo importer is not imported by any worker route", () => {
+test("Worker source contains no Webflow network client or API host", () => {
   const offenders = files.filter((path) =>
-    path !== "photo-source-webflow.ts" &&
-    /photo-source-webflow/.test(readWorker(path)),
+    /api(?:-cdn)?\.webflow\.com|fetchWebflow|webflowGetAllItems/i.test(readWorker(path)),
   );
-  assert.deepEqual(offenders, [], `Importer imported by worker runtime: ${offenders.join(", ")}`);
+  assert.deepEqual(offenders, [], `Webflow network code remains in Worker source: ${offenders.join(", ")}`);
 });
 
-test("every env.WEBFLOW_* access is declared in the Env interface", () => {
-  const envSource = readFileSync(new URL("worker/mews/_lib.ts", root), "utf8");
-  const envStart = envSource.indexOf("export interface Env");
-  const envEnd = envSource.indexOf("\n}", envStart);
-  assert.ok(envStart >= 0 && envEnd > envStart, "Env interface must exist");
-  const envBlock = envSource.slice(envStart, envEnd);
-  const declared = new Set(
-    [...envBlock.matchAll(/\b(WEBFLOW_[A-Z0-9_]+)\s*\?/g)].map((match) => match[1]),
+test("Worker routes and environment contract contain no Webflow runtime bindings", () => {
+  const runtimeFiles = [
+    "worker/index.ts",
+    "worker/mews/_lib.ts",
+    "worker/guest-content.ts",
+    "worker/content-adapters.ts",
+    "worker/property-settings.ts",
+    "worker/add-on-adapter.ts",
+    "worker/rate-cards-admin.ts",
+    "worker/content-routes.ts",
+    "cloudflare.config.ts",
+    "wrangler.toml",
+    "scripts/dev-worker.mjs",
+    "scripts/deploy-worker.mjs",
+  ];
+  const offenders = runtimeFiles.filter((path) =>
+    /\bWEBFLOW_(?:CMS_API_TOKEN|SITE_ID|[A-Z_]*COLLECTION_ID|LOCATION_ITEM_ID|CONTENT_CACHE)\b|\bCONTENT_SOURCE(?:_[A-Z_]+)?\b|\bPHOTO_HOTSPOT_SOURCE\b/.test(
+      readFileSync(new URL(path, root), "utf8"),
+    ),
   );
-
-  const used = new Set<string>();
-  for (const path of files) {
-    for (const match of readWorker(path).matchAll(/\benv\.(WEBFLOW_[A-Z0-9_]+)/g)) used.add(match[1]);
-  }
-  const undeclared = [...used].filter((name) => !declared.has(name));
-  assert.deepEqual(undeclared, [], `Undeclared Webflow env access: ${undeclared.join(", ")}`);
+  assert.deepEqual(offenders, [], `Webflow runtime configuration remains: ${offenders.join(", ")}`);
 });
 
-test("all known Webflow runtime bindings are enumerated in deployment config", () => {
-  const config = readFileSync(new URL("wrangler.toml", root), "utf8");
-  const exampleEnv = readFileSync(new URL(".dev.vars.example", root), "utf8");
-  const envSource = readFileSync(new URL("worker/mews/_lib.ts", root), "utf8");
-  const envStart = envSource.indexOf("export interface Env");
-  const envEnd = envSource.indexOf("\n}", envStart);
-  const declared = [...envSource.slice(envStart, envEnd).matchAll(/\b(WEBFLOW_[A-Z0-9_]+)\s*\?/g)]
-    .map((match) => match[1]);
-  assert.ok(declared.length > 0);
-  const inWrangler = (name: string) =>
-    config.includes(`${name} =`) ||
-    config.includes(`"${name}"`) ||
-    config.includes(`binding = "${name}"`);
-  const missing = declared.filter((name) => !inWrangler(name) && !exampleEnv.includes(name));
-  assert.deepEqual(missing, [], `Webflow binding not declared in deployment config: ${missing.join(", ")}`);
+test("Worker entrypoint does not import provider handlers, clients, or shadow egress", () => {
+  const entrypoint = readWorker("index.ts");
+  assert.doesNotMatch(entrypoint, /from ["'][^"']*webflow\//i);
+  assert.doesNotMatch(entrypoint, /photo-source-webflow/);
+  assert.doesNotMatch(entrypoint, /shadow-read/);
+});
+
+test("captured-export photo adapter is offline tooling, not a runtime provider", () => {
+  const adapter = readWorker("photo-source-webflow.ts");
+  assert.doesNotMatch(adapter, /api(?:-cdn)?\.webflow\.com|fetch\s*\(/i);
+  assert.match(adapter, /webflow-cms:captured/);
 });
