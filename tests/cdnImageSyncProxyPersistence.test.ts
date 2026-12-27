@@ -104,11 +104,13 @@ test("authenticated proxy CDN image sync persists to D1, reads back through the 
     const libraryBody = await library.json() as any;
     const items = Array.isArray(libraryBody) ? libraryBody : libraryBody.items ?? [];
     const ids = items.map((item: any) => item.id ?? item.mediaAssetId);
-    assert.ok(ids.includes("sqsp-img-proxy-1"), "new image surfaced through GET /api/admin/media");
-    assert.ok(ids.includes("sqsp-img-proxy-2"));
+    const proxy1Id = (firstBody.items.added.find((i: any) => i.providerId === "img-proxy-1") as any).mediaAssetId as string;
+    const proxy2Id = (firstBody.items.added.find((i: any) => i.providerId === "img-proxy-2") as any).mediaAssetId as string;
+    assert.ok(ids.includes(proxy1Id), "new image surfaced through GET /api/admin/media");
+    assert.ok(ids.includes(proxy2Id));
     const dbRow = activeSession.db.prepare(
-      "SELECT squarespace_asset_id, squarespace_url FROM media_assets WHERE id = 'sqsp-img-proxy-1'",
-    ).get() as { squarespace_asset_id: string; squarespace_url: string };
+      "SELECT squarespace_asset_id, squarespace_url FROM media_assets WHERE id = ?",
+    ).get(proxy1Id) as { squarespace_asset_id: string; squarespace_url: string };
     assert.equal(dbRow.squarespace_asset_id, "img-proxy-1");
     assert.equal(dbRow.squarespace_url, "https://images.squarespace-cdn.com/v1/600/proxy-suite.jpg");
 
@@ -136,13 +138,13 @@ test("authenticated proxy CDN image sync persists to D1, reads back through the 
     assert.ok(missingIds.includes("img-proxy-2"));
     assert.ok(missingIds.includes("sq-1"), "existing provider-linked fixture asset is reported missing, not deleted");
 
-    const readBack = await proxy(new Request(`${ADMIN_ORIGIN}/api/admin/media/sqsp-img-proxy-1`));
+    const readBack = await proxy(new Request(`${ADMIN_ORIGIN}/api/admin/media/${proxy1Id}`));
     assert.equal(readBack.status, 200);
     assert.equal(
-      (activeSession.db.prepare("SELECT squarespace_url FROM media_assets WHERE id = 'sqsp-img-proxy-1'").get() as any).squarespace_url,
+      (activeSession.db.prepare("SELECT squarespace_url FROM media_assets WHERE id = ?").get(proxy1Id) as any).squarespace_url,
       "https://images.squarespace-cdn.com/v1/600/proxy-suite-v2.jpg",
     );
-    assert.ok(activeSession.db.prepare("SELECT id FROM media_assets WHERE id = 'sqsp-img-proxy-2'").get(), "missing asset was not deleted");
+    assert.ok(activeSession.db.prepare("SELECT id FROM media_assets WHERE id = ?").get(proxy2Id), "missing asset was not deleted");
     const audit = await proxy(new Request(`${ADMIN_ORIGIN}/api/admin/data-sync`));
     assert.equal(audit.status, 200);
     assert.ok((await audit.json() as any).recentSyncEvents.some((ev: any) => ev.action === "cdn_images_synced"));
