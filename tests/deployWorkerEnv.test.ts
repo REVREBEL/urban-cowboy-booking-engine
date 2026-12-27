@@ -19,6 +19,8 @@ const baselineEnvLines = [
   "MEWS_CHILD_AGE_CATEGORY_ID=test-child-category",
   "MEWS_CLIENT=REVREBEL Urban Cowboy Booking Engine 1.0.0",
   "ADMIN_TOKEN=private-admin-token",
+  "OPENAI_API_KEY=private-openai-test-key",
+  "GOOGLE_MAPS_API_KEY=private-maps-test-key",
 ];
 
 test("deployment renderer uses shared .env, keeps credentials private and emits valid config keys", () => {
@@ -46,7 +48,7 @@ test("deployment renderer uses shared .env, keeps credentials private and emits 
     assert.match(rendered, /^MEWS_CLIENT = "REVREBEL Urban Cowboy Booking Engine 1.0.0"$/m);
     assert.doesNotMatch(rendered, /WEBFLOW_|CONTENT_SOURCE_|PHOTO_HOTSPOT_SOURCE/);
     assert.match(rendered, /^\[\[d1_databases\]\]$/m);
-    assert.doesNotMatch(rendered, /__ENV_|private-|wrong-environment|CLOUDFLARE_API_TOKEN\s*=/);
+    assert.doesNotMatch(rendered, /__ENV_|private-|wrong-environment|CLOUDFLARE_API_TOKEN\s*=|OPENAI_API_KEY\s*=|GOOGLE_MAPS_API_KEY\s*=/);
     assert.doesNotMatch(rendered, /^WEBHOOK_EVENTS =/m); // omitted if absent
   } finally {
     rmSync(root, { recursive: true, force: true });
@@ -282,7 +284,7 @@ test("CF deploy and dry-run explicitly select the validated mode", () => {
     cpSync(join(repo, "scripts", "deploy-worker.mjs"), join(root, "scripts", "deploy-worker.mjs"));
     cpSync(join(repo, "scripts", "lib", "deploy-output-lock.mjs"), join(root, "scripts", "lib", "deploy-output-lock.mjs"));
     writeFileSync(join(root, ".env"), baselineEnvLines.join("\n") + "\n", { mode: 0o600 });
-    writeFileSync(join(root, ".env.staging"), baselineEnvLines.join("\n") + "\n", { mode: 0o600 });
+    writeFileSync(join(root, ".env.staging"), baselineEnvLines.filter(line => !/^(OPENAI_API_KEY|GOOGLE_MAPS_API_KEY)=/.test(line)).join("\n") + "\n", { mode: 0o600 });
     // Stub both commands: exercise the real deploy handler without network or writes to Cloudflare.
     writeFileSync(join(root, "bin", "pnpm"), `#!/usr/bin/env node
 const fs = require("node:fs");
@@ -319,8 +321,10 @@ const { readFileSync } = require("node:fs");
 const args = process.argv.slice(2);
 const secretsIndex = args.indexOf("--secrets-file");
 if (secretsIndex !== -1) {
+  const staging = args.includes("staging");
   assert.deepEqual(JSON.parse(readFileSync(args[secretsIndex + 1], "utf8")), {
     ADMIN_TOKEN: "private-admin-token",
+    ...(staging ? {} : { OPENAI_API_KEY: "private-openai-test-key", GOOGLE_MAPS_API_KEY: "private-maps-test-key" }),
   });
 }
 console.log(JSON.stringify(args));
@@ -334,6 +338,7 @@ console.log(JSON.stringify(args));
           ...(dryRun ? ["--dry-run"] : []),
         ], { cwd: root, encoding: "utf8", env: { PATH: join(root, "bin") + ":" + process.env.PATH } });
         assert.equal(result.status, 0, result.stderr);
+        assert.doesNotMatch(result.stdout + result.stderr, /private-openai-test-key|private-maps-test-key/);
         const invocation = result.stdout.split("\n").find((line) => line.startsWith('["deploy"'));
         assert.ok(invocation, result.stdout);
         const actual = JSON.parse(invocation);
@@ -377,4 +382,28 @@ console.log(JSON.stringify(args));
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+test("local event secrets use private overrides and never enter public Worker vars", () => {
+  const root = mkdtempSync(join(tmpdir(), "urban-cowboy-local-event-secrets-"));
+  try {
+    mkdirSync(join(root, "scripts"));
+    mkdirSync(join(root, "bin"));
+    cpSync(join(repo, "scripts", "dev-worker.mjs"), join(root, "scripts", "dev-worker.mjs"));
+    writeFileSync(join(root, ".env"), baselineEnvLines.join("\n") + "\n", { mode: 0o600 });
+    writeFileSync(join(root, ".dev.vars"), "OPENAI_API_KEY=private-local-openai\n", { mode: 0o600 });
+    writeFileSync(join(root, "bin", "pnpm"), `#!/usr/bin/env node
+const assert = require("node:assert/strict");
+assert.equal(process.env.OPENAI_API_KEY, "private-local-openai");
+assert.equal(process.env.GOOGLE_MAPS_API_KEY, "private-maps-test-key");
+const publicVars = JSON.parse(process.env.UC_CF_BOOKING_VARS);
+assert.equal(publicVars.OPENAI_API_KEY, undefined);
+assert.equal(publicVars.GOOGLE_MAPS_API_KEY, undefined);
+`, { mode: 0o700 });
+    const result = spawnSync(process.execPath, [join(root, "scripts", "dev-worker.mjs")], {
+      cwd: root, encoding: "utf8", env: { PATH: join(root, "bin") + ":" + process.env.PATH },
+    });
+    assert.equal(result.status, 0, result.stderr);
+    assert.doesNotMatch(result.stdout + result.stderr, /private-local-openai|private-maps-test-key/);
+  } finally { rmSync(root, { recursive: true, force: true }); }
 });
