@@ -124,6 +124,9 @@ test("the static docs deployment builds at root, checks assets, and only deploys
     cpSync(join(repo, "scripts/lib/deploy-output-lock.mjs"), join(root, "scripts/lib/deploy-output-lock.mjs"));
     mkdirSync(join(root, "scripts/fumadocs"));
     cpSync(join(repo, "scripts/fumadocs/build-docs.mjs"), join(root, "scripts/fumadocs/build-docs.mjs"));
+    mkdirSync(join(root, "docs/api"), { recursive: true });
+    writeFileSync(join(root, "docs/api/reference.html"), '<script data-url="./openapi.yaml"></script>');
+    writeFileSync(join(root, "docs/api/openapi.yaml"), "openapi: 3.1.0\n");
     const log = join(root, "calls.jsonl");
     const bin = join(root, "bin");
     mkdirSync(bin);
@@ -156,6 +159,8 @@ fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify({
     ];
     assert.equal(run(["--render-only"]).status, 0);
     assert.deepEqual(calls(), build);
+    assert.equal(readFileSync(join(root, "docs-app/out/api/openapi.yaml"), "utf8"), "openapi: 3.1.0\n");
+    assert.match(readFileSync(join(root, "docs-app/out/api/reference.html"), "utf8"), /openapi\.yaml/);
     assert.equal(run(["--dry-run"], { CLOUDFLARE_API_TOKEN: "fake-token" }).status, 0);
     assert.deepEqual(calls(), [...build, {
       args: ["exec", "cf", "deploy", "docs-app/out", "--mode", "docs", "--no-provision", "--dry-run"],
