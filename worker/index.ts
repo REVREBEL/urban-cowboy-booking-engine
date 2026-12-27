@@ -45,6 +45,7 @@ import {
   eventVenues,
   listAdminEvents,
   getAdminEvent,
+  getEventImage,
   saveAdminEvent,
   deleteAdminEvent,
 } from "./events.ts";
@@ -718,6 +719,11 @@ async function handleRequest(request: Request, env: Env, ctx: ExecutionContext):
     if (url.pathname.match(/^\/api\/admin\/activities\/?$/)) {
       if (request.method === "GET") return listAdminActivities(request, env);
       if (request.method === "POST") return saveAdminActivity(request, env);
+      return json({ error: "not_found" }, 404);
+    }
+    const eventImage = url.pathname.match(/^\/api\/event-images\/([^/]+)$/);
+    if (eventImage) {
+      if (request.method === "GET" || request.method === "HEAD") return getEventImage(request, env, eventImage[1]);
       return json({ error: "not_found" }, 404);
     }
     const adminEventItem = url.pathname.match(/^\/api\/admin\/events\/([^/]+)\/?$/);

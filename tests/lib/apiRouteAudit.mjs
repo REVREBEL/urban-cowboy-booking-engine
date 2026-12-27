@@ -480,6 +480,8 @@ export function seedBaseline(db) {
       '2027-02-06T19:00:00', '2027-02-06T21:00:00', 'one_time', 1, 'published'
     );
 
+    UPDATE events SET source_image_url = '/api/event-images/11111111-1111-4111-8111-111111111111' WHERE id = 'event-1';
+
     INSERT INTO instagram_posts (
       id, tenant_id, location_id, name, slug, media_type, caption, instagram_url, shortcode,
       instagram_username, sort_order, status, published_at
@@ -727,6 +729,7 @@ function makeD1(db) {
 
 function makeBucket() {
   const objects = new Map([
+    ["11111111-1111-4111-8111-111111111111", { bytes: new Uint8Array([0xff, 0xd8, 0xff]), contentType: "image/jpeg" }],
     ["sample.jpg", { bytes: new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46]), contentType: "image/jpeg" }],
     [`fonts/${TENANT}/sample.woff2`, { bytes: new Uint8Array([0x77, 0x4f, 0x46, 0x32, 0x00, 0x01, 0x00, 0x00]), contentType: "font/woff2" }],
   ]);
@@ -777,6 +780,7 @@ export function buildEnv(db, options = {}) {
       },
     },
     BUCKET: makeBucket(),
+    EVENT_IMAGES: makeBucket(),
     CALENDAR_CACHE: makeKv(),
     MEWS_BASE_URL: "https://mews.audit.test",
     MEWS_APP_BASE_URL: "https://pay.mews.audit.test",

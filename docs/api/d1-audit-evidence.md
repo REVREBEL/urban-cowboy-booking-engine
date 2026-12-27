@@ -12,7 +12,7 @@ Canonical contract: [`openapi.yaml`](./openapi.yaml) · inventory: [`route-inven
 - **Mutations (structural):** capture a pre-write baseline read, snapshot the full database before and after the request, assert a non-bookkeeping table changed (audit/migration/trigger-counter tables excluded), then issue a second independent GET request against the same database. The read-back must differ from the pre-write baseline (ignoring `updated_at` touch timestamps), DELETE 404s require a 200 pre-write baseline, and a fresh GET must not mutate domain tables. Exact target table/key/value assertions remain in the domain-specific tests below.
 - **No false success:** fail-closed operations (`media/upload` without provider credentials, `recovery/redeem` without live Mews validation) must exit with their explicit error and persist nothing.
 
-**226 D1-backed operations** — 90 reads, 136 writes. Structural audit failures: 0.
+**228 D1-backed operations** — 92 reads, 136 writes. Structural audit failures: 0.
 
 > **Partial coverage notice:** this generated matrix is a broad structural regression harness. It does not by itself certify field-level canonical correctness for every operation; COW-215 remains open for remaining field-level coverage. Exact SQL/field assertions are maintained in the domain-specific tests listed below.
 
@@ -120,6 +120,8 @@ These write-method operations are either read-only previews or fixture no-ops. E
 | GET | `/api/content/upgrades` | `upgrade-1` | 200 | canonical fixture surfaced |
 | GET | `/api/d1/add-ons` | `extra-1` | 200 | canonical fixture surfaced |
 | GET | `/api/engine-options/flags` | `rateCardsEnabled` | 200 | canonical fixture surfaced |
+| GET | `/api/event-images/{imageId}` | binary response | 200 | bytes/headers returned |
+| HEAD | `/api/event-images/{imageId}` | binary response | 200 | bytes/headers returned |
 | GET | `/api/icons/{iconId}.svg` | binary response | 200 | bytes/headers returned |
 | HEAD | `/api/icons/{iconId}.svg` | binary response | 200 | bytes/headers returned |
 | GET | `/api/recovery` | empty fixture — no active recovery tokens are seeded for the public token read | 200 | documented empty envelope |

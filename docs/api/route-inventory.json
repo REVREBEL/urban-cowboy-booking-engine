@@ -30,10 +30,10 @@
     "optional detail": "see docs/api/README.md#errors"
   },
   "counts": {
-    "paths": 165,
-    "operations": 243,
+    "paths": 166,
+    "operations": 245,
     "writes": 146,
-    "adminProxyReachable": 149,
+    "adminProxyReachable": 150,
     "flagged": 0
   },
   "httpMethods": [
@@ -48,6 +48,7 @@
   "proxyAllowlist": {
     "prefixes": [
       "/api/admin/",
+      "/api/event-images/",
       "/api/content/",
       "/api/d1/",
       "/api/analytics/",
@@ -74,9 +75,9 @@
       "writes": [
         "POST"
       ],
-      "source": "worker/index.ts:718",
+      "source": "worker/index.ts:719",
       "sources": [
-        "worker/index.ts:718"
+        "worker/index.ts:719"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -107,9 +108,9 @@
         "PATCH",
         "DELETE"
       ],
-      "source": "worker/index.ts:706",
+      "source": "worker/index.ts:707",
       "sources": [
-        "worker/index.ts:706"
+        "worker/index.ts:707"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -135,9 +136,9 @@
         "POST",
         "PUT"
       ],
-      "source": "worker/index.ts:693",
+      "source": "worker/index.ts:694",
       "sources": [
-        "worker/index.ts:693"
+        "worker/index.ts:694"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -159,9 +160,9 @@
       "scope": "tenant + location",
       "storage": "D1 (amenities_features, editorial overlays)",
       "writes": [],
-      "source": "worker/index.ts:771",
+      "source": "worker/index.ts:777",
       "sources": [
-        "worker/index.ts:771"
+        "worker/index.ts:777"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -186,9 +187,9 @@
       "writes": [
         "POST"
       ],
-      "source": "worker/index.ts:385",
+      "source": "worker/index.ts:386",
       "sources": [
-        "worker/index.ts:385"
+        "worker/index.ts:386"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -212,9 +213,9 @@
       "writes": [
         "PATCH"
       ],
-      "source": "worker/index.ts:390",
+      "source": "worker/index.ts:391",
       "sources": [
-        "worker/index.ts:390"
+        "worker/index.ts:391"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -238,9 +239,9 @@
       "writes": [
         "PATCH"
       ],
-      "source": "worker/index.ts:390",
+      "source": "worker/index.ts:391",
       "sources": [
-        "worker/index.ts:390"
+        "worker/index.ts:391"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -262,9 +263,9 @@
       "scope": "tenant + property override",
       "storage": "D1 (sys_app_copy, sys_app_copy_groups, app_copy, app_copy_locations)",
       "writes": [],
-      "source": "worker/index.ts:341",
+      "source": "worker/index.ts:342",
       "sources": [
-        "worker/index.ts:341"
+        "worker/index.ts:342"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -290,9 +291,9 @@
         "PUT",
         "PATCH"
       ],
-      "source": "worker/index.ts:333",
+      "source": "worker/index.ts:334",
       "sources": [
-        "worker/index.ts:333"
+        "worker/index.ts:334"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -317,9 +318,9 @@
       "writes": [
         "POST"
       ],
-      "source": "worker/index.ts:427",
+      "source": "worker/index.ts:428",
       "sources": [
-        "worker/index.ts:427"
+        "worker/index.ts:428"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -343,9 +344,9 @@
       "writes": [
         "PATCH"
       ],
-      "source": "worker/index.ts:422",
+      "source": "worker/index.ts:423",
       "sources": [
-        "worker/index.ts:422"
+        "worker/index.ts:423"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -391,9 +392,9 @@
       "scope": "tenant",
       "storage": "D1 + Mews reference sync",
       "writes": [],
-      "source": "worker/index.ts:291",
+      "source": "worker/index.ts:292",
       "sources": [
-        "worker/index.ts:291"
+        "worker/index.ts:292"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -444,9 +445,9 @@
       "writes": [
         "PATCH"
       ],
-      "source": "worker/index.ts:416",
+      "source": "worker/index.ts:417",
       "sources": [
-        "worker/index.ts:416"
+        "worker/index.ts:417"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -471,9 +472,9 @@
       "writes": [
         "POST"
       ],
-      "source": "worker/index.ts:735",
+      "source": "worker/index.ts:741",
       "sources": [
-        "worker/index.ts:735"
+        "worker/index.ts:741"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -504,9 +505,9 @@
         "PATCH",
         "DELETE"
       ],
-      "source": "worker/index.ts:723",
+      "source": "worker/index.ts:729",
       "sources": [
-        "worker/index.ts:723"
+        "worker/index.ts:729"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -531,9 +532,9 @@
       "writes": [
         "POST"
       ],
-      "source": "worker/index.ts:405",
+      "source": "worker/index.ts:406",
       "sources": [
-        "worker/index.ts:405"
+        "worker/index.ts:406"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -558,9 +559,9 @@
       "writes": [
         "PATCH"
       ],
-      "source": "worker/index.ts:380",
+      "source": "worker/index.ts:381",
       "sources": [
-        "worker/index.ts:380"
+        "worker/index.ts:381"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -584,9 +585,9 @@
       "writes": [
         "PATCH"
       ],
-      "source": "worker/index.ts:400",
+      "source": "worker/index.ts:401",
       "sources": [
-        "worker/index.ts:400"
+        "worker/index.ts:401"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -610,9 +611,9 @@
       "writes": [
         "PUT"
       ],
-      "source": "worker/index.ts:375",
+      "source": "worker/index.ts:376",
       "sources": [
-        "worker/index.ts:375"
+        "worker/index.ts:376"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -637,9 +638,9 @@
       "writes": [
         "POST"
       ],
-      "source": "worker/index.ts:396",
+      "source": "worker/index.ts:397",
       "sources": [
-        "worker/index.ts:396"
+        "worker/index.ts:397"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -665,9 +666,9 @@
       "writes": [
         "POST"
       ],
-      "source": "worker/index.ts:761",
+      "source": "worker/index.ts:767",
       "sources": [
-        "worker/index.ts:761"
+        "worker/index.ts:767"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -698,9 +699,9 @@
         "PATCH",
         "DELETE"
       ],
-      "source": "worker/index.ts:749",
+      "source": "worker/index.ts:755",
       "sources": [
-        "worker/index.ts:749"
+        "worker/index.ts:755"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -724,9 +725,9 @@
       "writes": [
         "POST"
       ],
-      "source": "worker/index.ts:741",
+      "source": "worker/index.ts:747",
       "sources": [
-        "worker/index.ts:741"
+        "worker/index.ts:747"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -751,9 +752,9 @@
       "writes": [
         "POST"
       ],
-      "source": "worker/index.ts:508",
+      "source": "worker/index.ts:509",
       "sources": [
-        "worker/index.ts:508"
+        "worker/index.ts:509"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -775,9 +776,9 @@
       "scope": "tenant + location",
       "storage": "D1 (media_assets, versions) + Squarespace asset URL",
       "writes": [],
-      "source": "worker/index.ts:500",
+      "source": "worker/index.ts:501",
       "sources": [
-        "worker/index.ts:500"
+        "worker/index.ts:501"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -801,9 +802,9 @@
       "writes": [
         "POST"
       ],
-      "source": "worker/index.ts:487",
+      "source": "worker/index.ts:488",
       "sources": [
-        "worker/index.ts:487"
+        "worker/index.ts:488"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -827,9 +828,9 @@
       "writes": [
         "POST"
       ],
-      "source": "worker/index.ts:487",
+      "source": "worker/index.ts:488",
       "sources": [
-        "worker/index.ts:487"
+        "worker/index.ts:488"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -853,9 +854,9 @@
       "writes": [
         "POST"
       ],
-      "source": "worker/index.ts:487",
+      "source": "worker/index.ts:488",
       "sources": [
-        "worker/index.ts:487"
+        "worker/index.ts:488"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -879,9 +880,9 @@
       "writes": [
         "POST"
       ],
-      "source": "worker/index.ts:487",
+      "source": "worker/index.ts:488",
       "sources": [
-        "worker/index.ts:487"
+        "worker/index.ts:488"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -905,9 +906,9 @@
       "writes": [
         "POST"
       ],
-      "source": "worker/index.ts:482",
+      "source": "worker/index.ts:483",
       "sources": [
-        "worker/index.ts:482"
+        "worker/index.ts:483"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -930,9 +931,9 @@
       "scope": "tenant + location",
       "storage": "D1 (outlets, outlet_types, activities)",
       "writes": [],
-      "source": "worker/index.ts:672",
+      "source": "worker/index.ts:673",
       "sources": [
-        "worker/index.ts:672"
+        "worker/index.ts:673"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -957,9 +958,9 @@
       "writes": [
         "POST"
       ],
-      "source": "worker/index.ts:688",
+      "source": "worker/index.ts:689",
       "sources": [
-        "worker/index.ts:688"
+        "worker/index.ts:689"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -990,9 +991,9 @@
         "PATCH",
         "DELETE"
       ],
-      "source": "worker/index.ts:676",
+      "source": "worker/index.ts:677",
       "sources": [
-        "worker/index.ts:676"
+        "worker/index.ts:677"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -1017,9 +1018,9 @@
       "writes": [
         "POST"
       ],
-      "source": "worker/index.ts:1016",
+      "source": "worker/index.ts:1022",
       "sources": [
-        "worker/index.ts:1016"
+        "worker/index.ts:1022"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -1048,9 +1049,9 @@
         "PATCH",
         "DELETE"
       ],
-      "source": "worker/index.ts:1005",
+      "source": "worker/index.ts:1011",
       "sources": [
-        "worker/index.ts:1005"
+        "worker/index.ts:1011"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -1075,9 +1076,9 @@
       "writes": [
         "POST"
       ],
-      "source": "worker/index.ts:986",
+      "source": "worker/index.ts:992",
       "sources": [
-        "worker/index.ts:986"
+        "worker/index.ts:992"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -1103,9 +1104,9 @@
         "PATCH",
         "DELETE"
       ],
-      "source": "worker/index.ts:973",
+      "source": "worker/index.ts:979",
       "sources": [
-        "worker/index.ts:973"
+        "worker/index.ts:979"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -1129,9 +1130,9 @@
       "writes": [
         "PUT"
       ],
-      "source": "worker/index.ts:996",
+      "source": "worker/index.ts:1002",
       "sources": [
-        "worker/index.ts:996"
+        "worker/index.ts:1002"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -1153,9 +1154,9 @@
       "scope": "tenant + location",
       "storage": "D1 (policies, assignments, ref_geo_rules)",
       "writes": [],
-      "source": "worker/index.ts:969",
+      "source": "worker/index.ts:975",
       "sources": [
-        "worker/index.ts:969"
+        "worker/index.ts:975"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -1180,9 +1181,9 @@
       "writes": [
         "PUT"
       ],
-      "source": "worker/index.ts:1021",
+      "source": "worker/index.ts:1027",
       "sources": [
-        "worker/index.ts:1021"
+        "worker/index.ts:1027"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -1204,9 +1205,9 @@
       "scope": "tenant + location",
       "storage": "D1 (locations, buildings, property editor)",
       "writes": [],
-      "source": "worker/index.ts:303",
+      "source": "worker/index.ts:304",
       "sources": [
-        "worker/index.ts:303"
+        "worker/index.ts:304"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -1228,9 +1229,9 @@
       "scope": "tenant + location",
       "storage": "D1 (locations, buildings, property editor)",
       "writes": [],
-      "source": "worker/index.ts:303",
+      "source": "worker/index.ts:304",
       "sources": [
-        "worker/index.ts:303"
+        "worker/index.ts:304"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -1254,9 +1255,9 @@
       "writes": [
         "POST"
       ],
-      "source": "worker/index.ts:295",
+      "source": "worker/index.ts:296",
       "sources": [
-        "worker/index.ts:295"
+        "worker/index.ts:296"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -1278,9 +1279,9 @@
       "scope": "tenant + location",
       "storage": "D1 (locations, buildings, property editor)",
       "writes": [],
-      "source": "worker/index.ts:253",
+      "source": "worker/index.ts:254",
       "sources": [
-        "worker/index.ts:253"
+        "worker/index.ts:254"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -1302,9 +1303,9 @@
       "scope": "tenant + location",
       "storage": "D1 (rates, rate_cards) + ASSETS artwork",
       "writes": [],
-      "source": "worker/index.ts:652",
+      "source": "worker/index.ts:653",
       "sources": [
-        "worker/index.ts:652"
+        "worker/index.ts:653"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -1335,9 +1336,9 @@
         "PATCH",
         "DELETE"
       ],
-      "source": "worker/index.ts:640",
+      "source": "worker/index.ts:641",
       "sources": [
-        "worker/index.ts:640"
+        "worker/index.ts:641"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -1363,10 +1364,10 @@
       "writes": [
         "POST"
       ],
-      "source": "worker/index.ts:632",
+      "source": "worker/index.ts:633",
       "sources": [
-        "worker/index.ts:632",
-        "worker/index.ts:636"
+        "worker/index.ts:633",
+        "worker/index.ts:637"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -1390,9 +1391,9 @@
       "writes": [
         "POST"
       ],
-      "source": "worker/index.ts:632",
+      "source": "worker/index.ts:633",
       "sources": [
-        "worker/index.ts:632"
+        "worker/index.ts:633"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -1414,9 +1415,9 @@
       "scope": "tenant + location",
       "storage": "D1 (rates, rate_cards) + ASSETS artwork",
       "writes": [],
-      "source": "worker/index.ts:628",
+      "source": "worker/index.ts:629",
       "sources": [
-        "worker/index.ts:628"
+        "worker/index.ts:629"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -1441,9 +1442,9 @@
       "writes": [
         "POST"
       ],
-      "source": "worker/index.ts:666",
+      "source": "worker/index.ts:667",
       "sources": [
-        "worker/index.ts:666"
+        "worker/index.ts:667"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -1472,9 +1473,9 @@
         "PATCH",
         "DELETE"
       ],
-      "source": "worker/index.ts:656",
+      "source": "worker/index.ts:657",
       "sources": [
-        "worker/index.ts:656"
+        "worker/index.ts:657"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -1499,9 +1500,9 @@
       "writes": [
         "PUT"
       ],
-      "source": "worker/index.ts:1031",
+      "source": "worker/index.ts:1037",
       "sources": [
-        "worker/index.ts:1031"
+        "worker/index.ts:1037"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -1526,9 +1527,9 @@
       "writes": [
         "POST"
       ],
-      "source": "worker/index.ts:1091",
+      "source": "worker/index.ts:1097",
       "sources": [
-        "worker/index.ts:1091"
+        "worker/index.ts:1097"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -1557,9 +1558,9 @@
         "PATCH",
         "DELETE"
       ],
-      "source": "worker/index.ts:1096",
+      "source": "worker/index.ts:1102",
       "sources": [
-        "worker/index.ts:1096"
+        "worker/index.ts:1102"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -1584,9 +1585,9 @@
       "writes": [
         "POST"
       ],
-      "source": "worker/index.ts:1106",
+      "source": "worker/index.ts:1112",
       "sources": [
-        "worker/index.ts:1106"
+        "worker/index.ts:1112"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -1615,9 +1616,9 @@
         "PATCH",
         "DELETE"
       ],
-      "source": "worker/index.ts:1146",
+      "source": "worker/index.ts:1152",
       "sources": [
-        "worker/index.ts:1146"
+        "worker/index.ts:1152"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -1643,9 +1644,9 @@
         "POST",
         "PUT"
       ],
-      "source": "worker/index.ts:1130",
+      "source": "worker/index.ts:1136",
       "sources": [
-        "worker/index.ts:1130"
+        "worker/index.ts:1136"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -1669,9 +1670,9 @@
       "writes": [
         "POST"
       ],
-      "source": "worker/index.ts:1138",
+      "source": "worker/index.ts:1144",
       "sources": [
-        "worker/index.ts:1138"
+        "worker/index.ts:1144"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -1695,9 +1696,9 @@
       "writes": [
         "POST"
       ],
-      "source": "worker/index.ts:1122",
+      "source": "worker/index.ts:1128",
       "sources": [
-        "worker/index.ts:1122"
+        "worker/index.ts:1128"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -1721,9 +1722,9 @@
       "writes": [
         "DELETE"
       ],
-      "source": "worker/index.ts:1111",
+      "source": "worker/index.ts:1117",
       "sources": [
-        "worker/index.ts:1111"
+        "worker/index.ts:1117"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -1747,9 +1748,9 @@
       "writes": [
         "POST"
       ],
-      "source": "worker/index.ts:1160",
+      "source": "worker/index.ts:1166",
       "sources": [
-        "worker/index.ts:1160"
+        "worker/index.ts:1166"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -1773,9 +1774,9 @@
       "writes": [
         "POST"
       ],
-      "source": "worker/index.ts:1156",
+      "source": "worker/index.ts:1162",
       "sources": [
-        "worker/index.ts:1156"
+        "worker/index.ts:1162"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -1800,9 +1801,9 @@
       "writes": [
         "POST"
       ],
-      "source": "worker/index.ts:1164",
+      "source": "worker/index.ts:1170",
       "sources": [
-        "worker/index.ts:1164"
+        "worker/index.ts:1170"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -1826,9 +1827,9 @@
       "writes": [
         "POST"
       ],
-      "source": "worker/index.ts:1169",
+      "source": "worker/index.ts:1175",
       "sources": [
-        "worker/index.ts:1169"
+        "worker/index.ts:1175"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -1852,9 +1853,9 @@
       "writes": [
         "POST"
       ],
-      "source": "worker/index.ts:1177",
+      "source": "worker/index.ts:1183",
       "sources": [
-        "worker/index.ts:1177"
+        "worker/index.ts:1183"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -1876,9 +1877,9 @@
       "scope": "tenant + authorized properties",
       "storage": "D1 reference lookups",
       "writes": [],
-      "source": "worker/index.ts:249",
+      "source": "worker/index.ts:250",
       "sources": [
-        "worker/index.ts:249"
+        "worker/index.ts:250"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -1900,9 +1901,9 @@
       "scope": "tenant + location",
       "storage": "D1 (room_types, lookups)",
       "writes": [],
-      "source": "worker/index.ts:775",
+      "source": "worker/index.ts:781",
       "sources": [
-        "worker/index.ts:775"
+        "worker/index.ts:781"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -1924,9 +1925,9 @@
       "scope": "tenant + location",
       "storage": "D1 (room_types, galleries, hotspots)",
       "writes": [],
-      "source": "worker/index.ts:882",
+      "source": "worker/index.ts:888",
       "sources": [
-        "worker/index.ts:882"
+        "worker/index.ts:888"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -1951,9 +1952,9 @@
       "writes": [
         "PATCH"
       ],
-      "source": "worker/index.ts:958",
+      "source": "worker/index.ts:964",
       "sources": [
-        "worker/index.ts:958"
+        "worker/index.ts:964"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -1978,9 +1979,9 @@
       "writes": [
         "PUT"
       ],
-      "source": "worker/index.ts:779",
+      "source": "worker/index.ts:785",
       "sources": [
-        "worker/index.ts:779"
+        "worker/index.ts:785"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -2004,9 +2005,9 @@
       "writes": [
         "POST"
       ],
-      "source": "worker/index.ts:873",
+      "source": "worker/index.ts:879",
       "sources": [
-        "worker/index.ts:873"
+        "worker/index.ts:879"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -2030,9 +2031,9 @@
       "writes": [
         "DELETE"
       ],
-      "source": "worker/index.ts:859",
+      "source": "worker/index.ts:865",
       "sources": [
-        "worker/index.ts:859"
+        "worker/index.ts:865"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -2057,9 +2058,9 @@
       "writes": [
         "POST"
       ],
-      "source": "worker/index.ts:934",
+      "source": "worker/index.ts:940",
       "sources": [
-        "worker/index.ts:934"
+        "worker/index.ts:940"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -2085,9 +2086,9 @@
         "PATCH",
         "DELETE"
       ],
-      "source": "worker/index.ts:917",
+      "source": "worker/index.ts:923",
       "sources": [
-        "worker/index.ts:917"
+        "worker/index.ts:923"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -2111,9 +2112,9 @@
       "writes": [
         "POST"
       ],
-      "source": "worker/index.ts:903",
+      "source": "worker/index.ts:909",
       "sources": [
-        "worker/index.ts:903"
+        "worker/index.ts:909"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -2137,9 +2138,9 @@
       "writes": [
         "POST"
       ],
-      "source": "worker/index.ts:903",
+      "source": "worker/index.ts:909",
       "sources": [
-        "worker/index.ts:903"
+        "worker/index.ts:909"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -2163,9 +2164,9 @@
       "writes": [
         "POST"
       ],
-      "source": "worker/index.ts:903",
+      "source": "worker/index.ts:909",
       "sources": [
-        "worker/index.ts:903"
+        "worker/index.ts:909"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -2189,9 +2190,9 @@
       "writes": [
         "POST"
       ],
-      "source": "worker/index.ts:903",
+      "source": "worker/index.ts:909",
       "sources": [
-        "worker/index.ts:903"
+        "worker/index.ts:909"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -2215,9 +2216,9 @@
       "writes": [
         "PUT"
       ],
-      "source": "worker/index.ts:807",
+      "source": "worker/index.ts:813",
       "sources": [
-        "worker/index.ts:807"
+        "worker/index.ts:813"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -2241,9 +2242,9 @@
       "writes": [
         "POST"
       ],
-      "source": "worker/index.ts:948",
+      "source": "worker/index.ts:954",
       "sources": [
-        "worker/index.ts:948"
+        "worker/index.ts:954"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -2268,9 +2269,9 @@
       "writes": [
         "PUT"
       ],
-      "source": "worker/index.ts:889",
+      "source": "worker/index.ts:895",
       "sources": [
-        "worker/index.ts:889"
+        "worker/index.ts:895"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -2294,9 +2295,9 @@
       "writes": [
         "POST"
       ],
-      "source": "worker/index.ts:850",
+      "source": "worker/index.ts:856",
       "sources": [
-        "worker/index.ts:850"
+        "worker/index.ts:856"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -2320,9 +2321,9 @@
       "writes": [
         "DELETE"
       ],
-      "source": "worker/index.ts:838",
+      "source": "worker/index.ts:844",
       "sources": [
-        "worker/index.ts:838"
+        "worker/index.ts:844"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -2346,9 +2347,9 @@
       "writes": [
         "PUT"
       ],
-      "source": "worker/index.ts:789",
+      "source": "worker/index.ts:795",
       "sources": [
-        "worker/index.ts:789"
+        "worker/index.ts:795"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -2372,9 +2373,9 @@
       "writes": [
         "POST"
       ],
-      "source": "worker/index.ts:798",
+      "source": "worker/index.ts:804",
       "sources": [
-        "worker/index.ts:798"
+        "worker/index.ts:804"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -2398,9 +2399,9 @@
       "writes": [
         "POST"
       ],
-      "source": "worker/index.ts:829",
+      "source": "worker/index.ts:835",
       "sources": [
-        "worker/index.ts:829"
+        "worker/index.ts:835"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -2426,9 +2427,9 @@
         "PATCH",
         "DELETE"
       ],
-      "source": "worker/index.ts:816",
+      "source": "worker/index.ts:822",
       "sources": [
-        "worker/index.ts:816"
+        "worker/index.ts:822"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -2450,9 +2451,9 @@
       "scope": "tenant + location",
       "storage": "D1 (site_settings content revisions)",
       "writes": [],
-      "source": "worker/index.ts:432",
+      "source": "worker/index.ts:433",
       "sources": [
-        "worker/index.ts:432"
+        "worker/index.ts:433"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -2652,9 +2653,9 @@
       "writes": [
         "POST"
       ],
-      "source": "worker/index.ts:554",
+      "source": "worker/index.ts:555",
       "sources": [
-        "worker/index.ts:554"
+        "worker/index.ts:555"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -2682,9 +2683,9 @@
         "PATCH",
         "DELETE"
       ],
-      "source": "worker/index.ts:547",
+      "source": "worker/index.ts:548",
       "sources": [
-        "worker/index.ts:547"
+        "worker/index.ts:548"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -2709,9 +2710,9 @@
       "writes": [
         "POST"
       ],
-      "source": "worker/index.ts:542",
+      "source": "worker/index.ts:543",
       "sources": [
-        "worker/index.ts:542"
+        "worker/index.ts:543"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -2737,9 +2738,9 @@
         "PUT",
         "PATCH"
       ],
-      "source": "worker/index.ts:536",
+      "source": "worker/index.ts:537",
       "sources": [
-        "worker/index.ts:536"
+        "worker/index.ts:537"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -2764,9 +2765,9 @@
       "writes": [
         "POST"
       ],
-      "source": "worker/index.ts:531",
+      "source": "worker/index.ts:532",
       "sources": [
-        "worker/index.ts:531"
+        "worker/index.ts:532"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -2791,9 +2792,9 @@
       "writes": [
         "POST"
       ],
-      "source": "worker/index.ts:526",
+      "source": "worker/index.ts:527",
       "sources": [
-        "worker/index.ts:526"
+        "worker/index.ts:527"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -2815,9 +2816,9 @@
       "scope": "tenant",
       "storage": "D1 (themes, colors, fonts) + R2 BUCKET/MEDIA_BUCKET font files + ASSETS",
       "writes": [],
-      "source": "worker/index.ts:518",
+      "source": "worker/index.ts:519",
       "sources": [
-        "worker/index.ts:518"
+        "worker/index.ts:519"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -2841,9 +2842,9 @@
       "writes": [
         "POST"
       ],
-      "source": "worker/index.ts:522",
+      "source": "worker/index.ts:523",
       "sources": [
-        "worker/index.ts:522"
+        "worker/index.ts:523"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -2865,9 +2866,9 @@
       "scope": "tenant",
       "storage": "D1 (themes, colors, fonts) + R2 BUCKET/MEDIA_BUCKET font files + ASSETS",
       "writes": [],
-      "source": "worker/index.ts:514",
+      "source": "worker/index.ts:515",
       "sources": [
-        "worker/index.ts:514"
+        "worker/index.ts:515"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -2892,9 +2893,9 @@
       "writes": [
         "POST"
       ],
-      "source": "worker/index.ts:279",
+      "source": "worker/index.ts:280",
       "sources": [
-        "worker/index.ts:279"
+        "worker/index.ts:280"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -2918,9 +2919,9 @@
       "writes": [
         "PATCH"
       ],
-      "source": "worker/index.ts:271",
+      "source": "worker/index.ts:272",
       "sources": [
-        "worker/index.ts:271"
+        "worker/index.ts:272"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -2944,9 +2945,9 @@
       "writes": [
         "PUT"
       ],
-      "source": "worker/index.ts:263",
+      "source": "worker/index.ts:264",
       "sources": [
-        "worker/index.ts:263"
+        "worker/index.ts:264"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -2968,9 +2969,9 @@
       "scope": "tenant + location grants",
       "storage": "D1 (directory, grants)",
       "writes": [],
-      "source": "worker/index.ts:259",
+      "source": "worker/index.ts:260",
       "sources": [
-        "worker/index.ts:259"
+        "worker/index.ts:260"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -2992,9 +2993,9 @@
       "scope": "tenant",
       "storage": "D1 reporting read model",
       "writes": [],
-      "source": "worker/index.ts:1181",
+      "source": "worker/index.ts:1187",
       "sources": [
-        "worker/index.ts:1181"
+        "worker/index.ts:1187"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -3016,9 +3017,9 @@
       "scope": "tenant + location",
       "storage": "canonical D1 read model",
       "writes": [],
-      "source": "worker/index.ts:349",
+      "source": "worker/index.ts:350",
       "sources": [
-        "worker/index.ts:349"
+        "worker/index.ts:350"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -3040,9 +3041,9 @@
       "scope": "tenant + location",
       "storage": "canonical D1 read model",
       "writes": [],
-      "source": "worker/index.ts:329",
+      "source": "worker/index.ts:330",
       "sources": [
-        "worker/index.ts:329"
+        "worker/index.ts:330"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -3064,9 +3065,9 @@
       "scope": "tenant + location",
       "storage": "canonical D1 read model",
       "writes": [],
-      "source": "worker/index.ts:361",
+      "source": "worker/index.ts:362",
       "sources": [
-        "worker/index.ts:361"
+        "worker/index.ts:362"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -3091,9 +3092,9 @@
       "writes": [
         "POST"
       ],
-      "source": "worker/index.ts:473",
+      "source": "worker/index.ts:474",
       "sources": [
-        "worker/index.ts:473"
+        "worker/index.ts:474"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -3118,9 +3119,9 @@
       "writes": [
         "PATCH"
       ],
-      "source": "worker/index.ts:466",
+      "source": "worker/index.ts:467",
       "sources": [
-        "worker/index.ts:466"
+        "worker/index.ts:467"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -3144,9 +3145,9 @@
       "writes": [
         "PATCH"
       ],
-      "source": "worker/index.ts:455",
+      "source": "worker/index.ts:456",
       "sources": [
-        "worker/index.ts:455"
+        "worker/index.ts:456"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -3170,9 +3171,9 @@
       "writes": [
         "DELETE"
       ],
-      "source": "worker/index.ts:449",
+      "source": "worker/index.ts:450",
       "sources": [
-        "worker/index.ts:449"
+        "worker/index.ts:450"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -3196,9 +3197,9 @@
       "writes": [
         "PATCH"
       ],
-      "source": "worker/index.ts:461",
+      "source": "worker/index.ts:462",
       "sources": [
-        "worker/index.ts:461"
+        "worker/index.ts:462"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -3222,9 +3223,9 @@
       "writes": [
         "POST"
       ],
-      "source": "worker/index.ts:441",
+      "source": "worker/index.ts:442",
       "sources": [
-        "worker/index.ts:441"
+        "worker/index.ts:442"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -3248,9 +3249,9 @@
       "writes": [
         "POST"
       ],
-      "source": "worker/index.ts:441",
+      "source": "worker/index.ts:442",
       "sources": [
-        "worker/index.ts:441"
+        "worker/index.ts:442"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -3272,9 +3273,9 @@
       "scope": "tenant + location",
       "storage": "D1 events",
       "writes": [],
-      "source": "worker/index.ts:1071",
+      "source": "worker/index.ts:1077",
       "sources": [
-        "worker/index.ts:1071"
+        "worker/index.ts:1077"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -3296,9 +3297,9 @@
       "scope": "tenant + location",
       "storage": "D1 events",
       "writes": [],
-      "source": "worker/index.ts:1067",
+      "source": "worker/index.ts:1073",
       "sources": [
-        "worker/index.ts:1067"
+        "worker/index.ts:1073"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -3322,9 +3323,9 @@
       "writes": [
         "POST"
       ],
-      "source": "worker/index.ts:1063",
+      "source": "worker/index.ts:1069",
       "sources": [
-        "worker/index.ts:1063"
+        "worker/index.ts:1069"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -3346,9 +3347,9 @@
       "scope": "tenant",
       "storage": "D1 buildings + outlets",
       "writes": [],
-      "source": "worker/index.ts:1059",
+      "source": "worker/index.ts:1065",
       "sources": [
-        "worker/index.ts:1059"
+        "worker/index.ts:1065"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -3370,9 +3371,9 @@
       "scope": "tenant + location",
       "storage": "canonical D1 read model",
       "writes": [],
-      "source": "worker/index.ts:766",
+      "source": "worker/index.ts:772",
       "sources": [
-        "worker/index.ts:766"
+        "worker/index.ts:772"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -3394,9 +3395,9 @@
       "scope": "tenant + location",
       "storage": "canonical D1 read model",
       "writes": [],
-      "source": "worker/index.ts:436",
+      "source": "worker/index.ts:437",
       "sources": [
-        "worker/index.ts:436"
+        "worker/index.ts:437"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -3418,9 +3419,9 @@
       "scope": "tenant + location",
       "storage": "canonical D1 read model",
       "writes": [],
-      "source": "worker/index.ts:357",
+      "source": "worker/index.ts:358",
       "sources": [
-        "worker/index.ts:357"
+        "worker/index.ts:358"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -3442,9 +3443,9 @@
       "scope": "tenant + location",
       "storage": "D1 rates read model",
       "writes": [],
-      "source": "worker/index.ts:1079",
+      "source": "worker/index.ts:1085",
       "sources": [
-        "worker/index.ts:1079"
+        "worker/index.ts:1085"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -3466,9 +3467,9 @@
       "scope": "tenant",
       "storage": "D1 parity reports",
       "writes": [],
-      "source": "worker/index.ts:1055",
+      "source": "worker/index.ts:1061",
       "sources": [
-        "worker/index.ts:1055"
+        "worker/index.ts:1061"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -3490,9 +3491,9 @@
       "scope": "tenant + location",
       "storage": "canonical D1 read model",
       "writes": [],
-      "source": "worker/index.ts:324",
+      "source": "worker/index.ts:325",
       "sources": [
-        "worker/index.ts:324"
+        "worker/index.ts:325"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -3514,9 +3515,9 @@
       "scope": "tenant + location",
       "storage": "canonical D1 read model",
       "writes": [],
-      "source": "worker/index.ts:345",
+      "source": "worker/index.ts:346",
       "sources": [
-        "worker/index.ts:345"
+        "worker/index.ts:346"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -3538,9 +3539,9 @@
       "scope": "tenant + location",
       "storage": "canonical D1 read model",
       "writes": [],
-      "source": "worker/index.ts:353",
+      "source": "worker/index.ts:354",
       "sources": [
-        "worker/index.ts:353"
+        "worker/index.ts:354"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -3562,9 +3563,9 @@
       "scope": "tenant + location",
       "storage": "canonical D1 read model",
       "writes": [],
-      "source": "worker/index.ts:365",
+      "source": "worker/index.ts:366",
       "sources": [
-        "worker/index.ts:365"
+        "worker/index.ts:366"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -3588,9 +3589,9 @@
       "writes": [
         "POST"
       ],
-      "source": "worker/index.ts:1046",
+      "source": "worker/index.ts:1052",
       "sources": [
-        "worker/index.ts:1046"
+        "worker/index.ts:1052"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -3612,9 +3613,9 @@
       "scope": "tenant + location",
       "storage": "D1 published snapshots",
       "writes": [],
-      "source": "worker/index.ts:1050",
+      "source": "worker/index.ts:1056",
       "sources": [
-        "worker/index.ts:1050"
+        "worker/index.ts:1056"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -3638,9 +3639,9 @@
       "writes": [
         "POST"
       ],
-      "source": "worker/index.ts:1042",
+      "source": "worker/index.ts:1048",
       "sources": [
-        "worker/index.ts:1042"
+        "worker/index.ts:1048"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -3662,9 +3663,9 @@
       "scope": "tenant + location",
       "storage": "D1 upgrades read model",
       "writes": [],
-      "source": "worker/index.ts:1083",
+      "source": "worker/index.ts:1089",
       "sources": [
-        "worker/index.ts:1083"
+        "worker/index.ts:1089"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -3686,9 +3687,9 @@
       "scope": "tenant + location",
       "storage": "D1 read model",
       "writes": [],
-      "source": "worker/index.ts:1075",
+      "source": "worker/index.ts:1081",
       "sources": [
-        "worker/index.ts:1075"
+        "worker/index.ts:1081"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -3710,9 +3711,34 @@
       "scope": "tenant",
       "storage": "D1 (app_settings)",
       "writes": [],
-      "source": "worker/index.ts:411",
+      "source": "worker/index.ts:412",
       "sources": [
-        "worker/index.ts:411"
+        "worker/index.ts:412"
+      ],
+      "methodGuard": "router",
+      "adminProxy": true,
+      "availability": {
+        "production": true,
+        "localPreview": true,
+        "adminPortal": true
+      },
+      "status": "implemented",
+      "notes": null
+    },
+    {
+      "path": "/api/event-images/{imageId}",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "group": "outlets-events",
+      "auth": "public (guest) for published events; Cloudflare Access admin for drafts",
+      "scope": "published event or authorized tenant + location",
+      "storage": "Cloudflare R2 + D1 events",
+      "writes": [],
+      "source": "worker/index.ts:724",
+      "sources": [
+        "worker/index.ts:724"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -3735,9 +3761,9 @@
       "scope": "tenant + location override",
       "storage": "D1 icon registry (SVG bytes)",
       "writes": [],
-      "source": "worker/index.ts:369",
+      "source": "worker/index.ts:370",
       "sources": [
-        "worker/index.ts:369"
+        "worker/index.ts:370"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -4093,9 +4119,9 @@
       "scope": "tenant + location",
       "storage": "D1 read model",
       "writes": [],
-      "source": "worker/index.ts:1087",
+      "source": "worker/index.ts:1093",
       "sources": [
-        "worker/index.ts:1087"
+        "worker/index.ts:1093"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -4117,9 +4143,9 @@
       "scope": "tenant + property",
       "storage": "D1 location binding and site_settings",
       "writes": [],
-      "source": "worker/index.ts:320",
+      "source": "worker/index.ts:321",
       "sources": [
-        "worker/index.ts:320"
+        "worker/index.ts:321"
       ],
       "methodGuard": "router",
       "adminProxy": false,
@@ -4141,9 +4167,9 @@
       "scope": "trusted request hostname",
       "storage": "generated CSS asset",
       "writes": [],
-      "source": "worker/index.ts:560",
+      "source": "worker/index.ts:561",
       "sources": [
-        "worker/index.ts:560"
+        "worker/index.ts:561"
       ],
       "methodGuard": "router",
       "adminProxy": false,
@@ -4168,9 +4194,9 @@
       "writes": [
         "POST"
       ],
-      "source": "worker/index.ts:619",
+      "source": "worker/index.ts:620",
       "sources": [
-        "worker/index.ts:619"
+        "worker/index.ts:620"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -4195,9 +4221,9 @@
       "writes": [
         "PATCH"
       ],
-      "source": "worker/index.ts:608",
+      "source": "worker/index.ts:609",
       "sources": [
-        "worker/index.ts:608"
+        "worker/index.ts:609"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -4223,9 +4249,9 @@
         "PUT",
         "DELETE"
       ],
-      "source": "worker/index.ts:567",
+      "source": "worker/index.ts:568",
       "sources": [
-        "worker/index.ts:567"
+        "worker/index.ts:568"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -4249,9 +4275,9 @@
       "writes": [
         "POST"
       ],
-      "source": "worker/index.ts:576",
+      "source": "worker/index.ts:577",
       "sources": [
-        "worker/index.ts:576"
+        "worker/index.ts:577"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -4275,9 +4301,9 @@
       "writes": [
         "POST"
       ],
-      "source": "worker/index.ts:584",
+      "source": "worker/index.ts:585",
       "sources": [
-        "worker/index.ts:584"
+        "worker/index.ts:585"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -4299,9 +4325,9 @@
       "scope": "tenant / platform",
       "storage": "D1 (custom themes, revisions) + generated CSS asset",
       "writes": [],
-      "source": "worker/index.ts:592",
+      "source": "worker/index.ts:593",
       "sources": [
-        "worker/index.ts:592"
+        "worker/index.ts:593"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -4325,9 +4351,9 @@
       "writes": [
         "POST"
       ],
-      "source": "worker/index.ts:600",
+      "source": "worker/index.ts:601",
       "sources": [
-        "worker/index.ts:600"
+        "worker/index.ts:601"
       ],
       "methodGuard": "router",
       "adminProxy": true,
@@ -4350,9 +4376,9 @@
       "scope": "none",
       "storage": "ASSETS binding / rate-card artwork",
       "writes": [],
-      "source": "worker/index.ts:636",
+      "source": "worker/index.ts:637",
       "sources": [
-        "worker/index.ts:636"
+        "worker/index.ts:637"
       ],
       "methodGuard": "router",
       "adminProxy": false,

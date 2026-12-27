@@ -55,6 +55,7 @@ const SEGMENT_PARAMS = {
   "instagram-posts": "postId",
   media: "mediaId",
   icons: "iconId",
+  "event-images": "imageId",
   "app-copy": "copyKey",
   "app-settings": "settingKey",
   snapshots: "collection",

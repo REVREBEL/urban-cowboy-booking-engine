@@ -380,6 +380,12 @@ export function EventsAdminPanel({ api: externalApi, referenceApi: externalRefer
   const [timeZone, setTimeZone] = React.useState(currentProperty.timeZone ?? EVENT_TIME_ZONE);
   const [recurrenceType, setRecurrenceType] = React.useState<"one_time" | "daily" | "weekly" | "monthly">("one_time");
   const [weekdays, setWeekdays] = React.useState<number[]>([]);
+  const [sourceImageUrl, setSourceImageUrl] = React.useState("");
+  const [imageFile, setImageFile] = React.useState<File | null>(null);
+  const [imageInputKey, setImageInputKey] = React.useState(0);
+  const [selectedEvent, setSelectedEvent] = React.useState<any>(null);
+  const [isLocked, setIsLocked] = React.useState(true);
+  const [saving, setSaving] = React.useState(false);
   const [status, setStatus] = React.useState<"draft" | "published" | "archived">("published");
   const [message, setMessage] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
@@ -398,6 +404,11 @@ export function EventsAdminPanel({ api: externalApi, referenceApi: externalRefer
   }, [loadEvents]);
 
   const selectEvent = (evt: any) => {
+    setSelectedEvent(evt.id ? evt : null);
+    setSourceImageUrl(String(evt.source_image_url ?? evt.sourceImageUrl ?? ""));
+    setImageFile(null);
+    setImageInputKey((key) => key + 1);
+    setIsLocked(true);
     setSelectedId(String(evt.id ?? ""));
     setSelectedLocationId(String(evt.location_id ?? evt.locationId ?? ""));
     setTitle(String(evt.title ?? ""));
@@ -425,6 +436,7 @@ export function EventsAdminPanel({ api: externalApi, referenceApi: externalRefer
     e.preventDefault();
     setMessage(null);
     setError(null);
+    setSaving(true);
     try {
       let locationId = selectedLocationId;
       if (!locationId) {
@@ -437,6 +449,10 @@ export function EventsAdminPanel({ api: externalApi, referenceApi: externalRefer
         setSelectedLocationId(locationId);
       }
       const payload = {
+        ...selectedEvent,
+        source_image_url: null,
+        sourceImageUrl: sourceImageUrl.trim() || null,
+        ...(selectedEvent?.source ? { isLocked } : {}),
         locationId,
         title,
         slug: slug || null,
@@ -449,9 +465,18 @@ export function EventsAdminPanel({ api: externalApi, referenceApi: externalRefer
         weekdays: recurrenceType === "weekly" ? weekdays : [],
         status,
       };
-      const res = selectedId
-        ? await api.put<{ event?: any }>(`/api/admin/events/${selectedId}`, payload)
-        : await api.post<{ event?: any }>("/api/admin/events", payload);
+      let res: { event?: any };
+      if (imageFile) {
+        if (!api.saveEventWithImage) throw new Error("Event image upload is unavailable.");
+        const form = new FormData();
+        form.append("event", JSON.stringify(payload));
+        form.append("image", imageFile);
+        res = await api.saveEventWithImage(selectedId || null, form);
+      } else {
+        res = selectedId
+          ? await api.put<{ event?: any }>(`/api/admin/events/${selectedId}`, payload)
+          : await api.post<{ event?: any }>("/api/admin/events", payload);
+      }
       if (res?.event) {
         selectEvent(res.event);
       }
@@ -459,6 +484,8 @@ export function EventsAdminPanel({ api: externalApi, referenceApi: externalRefer
       await loadEvents();
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -602,8 +629,35 @@ export function EventsAdminPanel({ api: externalApi, referenceApi: externalRefer
               ))}
             </div>
           )}
+          <label className="grid gap-1 text-xs">
+            <span className="font-medium">Publication Status</span>
+            <NativeSelect value={status} onChange={(event) => setStatus(event.target.value as typeof status)}>
+              <option value="draft">Draft</option>
+              <option value="published">Published</option>
+              <option value="archived">Archived</option>
+            </NativeSelect>
+          </label>
+          {selectedEvent?.source && (
+            <label className="flex items-center gap-2 text-xs">
+              <input type="checkbox" checked={isLocked} onChange={(event) => setIsLocked(event.target.checked)} />
+              Protect staff edits from automated sync
+            </label>
+          )}
+          <label className="grid gap-1 text-xs">
+            <span className="font-medium">Event Image URL</span>
+            <Input value={sourceImageUrl} onChange={(event) => {
+              setSourceImageUrl(event.target.value);
+              setImageFile(null);
+              setImageInputKey((key) => key + 1);
+            }} placeholder="https://…" />
+          </label>
+          <label className="grid gap-1 text-xs">
+            <span className="font-medium">Upload Event Image</span>
+            <Input key={imageInputKey} type="file" accept="image/jpeg,image/png,image/webp"
+              onChange={(event) => setImageFile(event.target.files?.[0] ?? null)} />
+          </label>
           <div className="sm:col-span-2 flex items-center gap-3">
-            <Button type="submit" size="sm">
+            <Button type="submit" size="sm" disabled={saving}>
               {selectedId ? "Save Event" : "Create Event"}
             </Button>
             {message && <span role="status" className="text-xs text-emerald-600">{message}</span>}

@@ -345,7 +345,42 @@ export const COMMON_ERROR_RESPONSES = Object.fromEntries(
  * handlers. Keys are "METHOD /path". Everything not listed here gets the
  * generic, explicitly-labelled contract derived from the inventory.
  */
+const EVENT_IMAGE_CONTENT = Object.fromEntries(
+  ["image/jpeg", "image/png", "image/webp"].map((mime) => [mime, { schema: { type: "string", format: "binary" } }]),
+);
+const EVENT_SAVE_BODY = { required: true, content: {
+  "application/json": { schema: { type: "object", additionalProperties: true, properties: {
+    sourceImageUrl: { type: ["string", "null"], description: "External HTTP(S) image URL or the existing stored event image path." },
+    isLocked: { type: "boolean", description: "Protect an imported event from sync. Staff edits lock imported events by default." },
+  } } },
+  "multipart/form-data": { schema: { type: "object", required: ["event", "image"], properties: {
+    event: { type: "string", description: "JSON event payload." },
+    image: { type: "string", format: "binary", description: "JPEG, PNG or WebP; up to 10 MiB." },
+  } } },
+} };
+const eventSaveDetails = (status) => ({
+  summary: "Save an event and optional image",
+  description: "Accepts JSON with an external image URL or multipart with a file stored in Cloudflare R2. The event image URL is saved in D1.",
+  requestBody: EVENT_SAVE_BODY,
+  responses: { [status]: { description: "Saved event.", content: { "application/json": { schema: { $ref: "#/components/schemas/GenericObject" } } } } },
+});
 export const OPERATION_DETAILS = {
+  "POST /api/admin/events": eventSaveDetails("201"),
+  "POST /api/admin/events/{eventId}": eventSaveDetails("200"),
+  "PUT /api/admin/events/{eventId}": eventSaveDetails("200"),
+  "PATCH /api/admin/events/{eventId}": eventSaveDetails("200"),
+  "GET /api/event-images/{imageId}": {
+    summary: "Serve an event image from Cloudflare R2",
+    description: "Published and visible events are public. Draft and archived images require an authorized tenant/property administrator.",
+    security: [{}, { cloudflareAccessAssertion: [] }],
+    responses: { "200": { description: "Event image bytes.", content: EVENT_IMAGE_CONTENT } },
+  },
+  "HEAD /api/event-images/{imageId}": {
+    summary: "Read event image headers",
+    description: "The same visibility and authorization rules as GET apply.",
+    security: [{}, { cloudflareAccessAssertion: [] }],
+    responses: { "200": { description: "Image headers without a response body." } },
+  },
   "GET /api/engine-options/flags": {
     summary: "Read runtime flags and optional tenant image configuration",
     description: "Returns the public rate-card flags. With include=image-config it also returns the five resolved, non-sensitive tenant image settings. Guest scope uses the deployment tenant; scope=admin requires a verified viewer assertion and uses its tenant. Missing or disabled provider settings resolve to none; unavailable configuration returns 503.",
