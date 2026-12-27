@@ -120,6 +120,7 @@ export async function eventWriteThrough(
       "capacity = ?18",
       "display_flag = ?19",
       "status = 'published'",
+      "is_locked = CASE WHEN source IS NOT NULL THEN 1 ELSE is_locked END",
       "media_asset_id = ?20",
       "updated_at = datetime('now')",
     ];

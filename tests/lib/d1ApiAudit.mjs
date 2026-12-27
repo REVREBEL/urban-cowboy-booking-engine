@@ -235,6 +235,8 @@ export const READ_EXPECTATIONS = {
 
 /** Binary reads: the response is bytes/headers, so only status is asserted. */
 export const BINARY_READS = new Set([
+  "GET /api/event-images/{imageId}",
+  "HEAD /api/event-images/{imageId}",
   "GET /api/icons/{iconId}.svg",
   "HEAD /api/icons/{iconId}.svg",
   "GET /api/admin/rate-cards/artwork/{file}",

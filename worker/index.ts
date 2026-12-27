@@ -45,6 +45,7 @@ import {
   eventVenues,
   listAdminEvents,
   getAdminEvent,
+  getEventImage,
   saveAdminEvent,
   deleteAdminEvent,
 } from "./events.ts";
@@ -410,7 +411,7 @@ async function handleRequest(request: Request, env: Env, ctx: ExecutionContext):
     // COW-146 — read-only flag view for viewers and guest consumers (least privilege).
     if (url.pathname.match(/^\/api\/engine-options\/flags\/?$/)) {
       if (request.method !== "GET") return json({ error: "not_found" }, 404);
-      return engineOptionFlagsResponse(env);
+      return engineOptionFlagsResponse(env, request);
     }
     // COW-146 — Engine Options: definition-driven typed overrides.
     if (url.pathname.match(/^\/api\/admin\/engine-options\/?$/)) {
@@ -718,6 +719,11 @@ async function handleRequest(request: Request, env: Env, ctx: ExecutionContext):
     if (url.pathname.match(/^\/api\/admin\/activities\/?$/)) {
       if (request.method === "GET") return listAdminActivities(request, env);
       if (request.method === "POST") return saveAdminActivity(request, env);
+      return json({ error: "not_found" }, 404);
+    }
+    const eventImage = url.pathname.match(/^\/api\/event-images\/([^/]+)$/);
+    if (eventImage) {
+      if (request.method === "GET" || request.method === "HEAD") return getEventImage(request, env, eventImage[1]);
       return json({ error: "not_found" }, 404);
     }
     const adminEventItem = url.pathname.match(/^\/api\/admin\/events\/([^/]+)\/?$/);

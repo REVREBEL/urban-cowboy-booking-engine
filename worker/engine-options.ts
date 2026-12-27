@@ -10,7 +10,8 @@
  */
 import { z } from "zod";
 import type { Env } from "./mews/_lib.ts";
-import { authorizePortfolioRequest } from "./auth.ts";
+import { authorizePortfolioRequest, authorizeScopedRequest } from "./auth.ts";
+import { readTenantImageConfig } from "./image-config.ts";
 import {
   CONFIGURABLE_RATE_CARDS_KEY,
   ENGINE_OPTION_DEFINITIONS,
@@ -404,7 +405,26 @@ export async function engineOptionFlags(tenantId: string, db: D1Database | undef
   };
 }
 
-export async function engineOptionFlagsResponse(env: Env): Promise<Response> {
-  const tenantId = env.TENANT_ID?.trim() || "urban-cowboy";
-  return respond(await engineOptionFlags(tenantId, env.DB));
+export async function engineOptionFlagsResponse(
+  env: Env,
+  request?: Request,
+  authorize = authorizeScopedRequest,
+): Promise<Response> {
+  const params = request ? new URL(request.url).searchParams : null;
+  let tenantId = env.TENANT_ID?.trim() || "urban-cowboy";
+  if (params?.get("scope") === "admin" && request) {
+    const principal = await authorize(request, env, "viewer");
+    if (principal instanceof Response) return principal;
+    tenantId = principal.tenantId;
+  }
+  const flags = await engineOptionFlags(tenantId, env.DB);
+  if (params?.get("include") !== "image-config") return respond(flags);
+  // Guest requests use the deployment tenant, never caller-provided tenant IDs.
+  const imageTenant = params?.get("scope") === "admin" ? tenantId : env.TENANT_ID?.trim();
+  if (!env.DB || !imageTenant) return respond({ error: "image_config_unavailable" }, 503);
+  try {
+    return respond({ ...flags, imageConfig: await readTenantImageConfig(env.DB, imageTenant) });
+  } catch {
+    return respond({ error: "image_config_unavailable" }, 503);
+  }
 }

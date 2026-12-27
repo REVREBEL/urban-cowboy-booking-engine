@@ -220,6 +220,16 @@
       "id": 44,
       "file": "0044_locations_linkedin_url.sql",
       "sha256": "d8dbf74cfda301abc55d81f507ed07dd871ed1b95ade58854d0876ccf25ba7d8"
+    },
+    {
+      "id": 45,
+      "file": "0045_tenant_image_settings_defaults.sql",
+      "sha256": "3ae1fbc108483e1fc1cdeb935a0f5ecbfd9f47aa4b860019387dbd737fd4e7db"
+    },
+    {
+      "id": 46,
+      "file": "0046_event_sync_settings.sql",
+      "sha256": "ff9db70ef3220aa31026e8f5e7f174fcae5830db0b11892d9e5b9f92ac15af20"
     }
   ]
 }

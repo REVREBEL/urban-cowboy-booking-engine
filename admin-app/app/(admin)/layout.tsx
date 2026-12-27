@@ -1,4 +1,6 @@
 import { redirect } from "next/navigation";
+import { ImageConfigProvider } from "@/components/global";
+import { getAdminImageConfig } from "@admin/lib/image-config.ts";
 import { AdminShell } from "../../components/admin-shell/admin-shell.tsx";
 import { can, getAdminSession, getAdminPropertyOptions, publicSession } from "../../lib/session.ts";
 
@@ -21,19 +23,22 @@ export default async function AdminLayout({
   const authorizedPropertyId = properties.length === 1 ? properties[0].id : null;
   const isSwitchingDelivered = properties.length > 1;
 
+  const imageConfig = await getAdminImageConfig(session);
   return (
-    <AdminShell
-      userEmail={viewer?.email}
-      isAdmin={can(session, "settings")}
-      systemRole={session.systemRole ?? null}
-      isSwitchingDelivered={isSwitchingDelivered}
-      authorizedPropertyId={authorizedPropertyId}
-      properties={properties}
-      tenantId={session.tenantId}
-      initialPropertyId={properties[0].id}
-    >
-      {children}
-    </AdminShell>
+    <ImageConfigProvider config={imageConfig}>
+      <AdminShell
+        userEmail={viewer?.email}
+        isAdmin={can(session, "settings")}
+        systemRole={session.systemRole ?? null}
+        isSwitchingDelivered={isSwitchingDelivered}
+        authorizedPropertyId={authorizedPropertyId}
+        properties={properties}
+        tenantId={session.tenantId}
+        initialPropertyId={properties[0].id}
+      >
+        {children}
+      </AdminShell>
+    </ImageConfigProvider>
   );
 }
 

@@ -12,6 +12,7 @@
  * a manual retry control.
  */
 
+import { useImageConfig } from "@/components/global";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import type { DashboardApi } from "../../../src/dashboard/api.ts";
 import { Button } from "../ui/button.tsx";
@@ -130,6 +131,8 @@ export function MediaUploadForm({
   onAsset?: (asset: UploadedAssetSummary) => void;
   allowDuplicateControl?: boolean;
 }) {
+  const { storageProvider } = useImageConfig();
+  const uploadAvailable = storageProvider === "squarespace";
   const lockedRoomTypeId = roomTypeId?.trim() || null;
   const [rooms, setRooms] = useState<RoomOption[]>([]);
   const [roomsLoading, setRoomsLoading] = useState(false);
@@ -270,6 +273,7 @@ export function MediaUploadForm({
   }, [files, selectedRoomTypeId, lockedRoomTypeId, altText, caption, allowDuplicate, api, onAsset, patchFile]);
 
   const handleSubmit = async () => {
+    if (!uploadAvailable) return;
     if (!selectedRoomTypeId && !lockedRoomTypeId) {
       setError("Select a room type to choose the Squarespace product that hosts the images.");
       return;
@@ -411,13 +415,15 @@ export function MediaUploadForm({
           type="button"
           size="sm"
           className="gap-1.5"
-          disabled={submitting || !files.some((f) => f.status === "queued" || f.status === "failed")}
+          disabled={!uploadAvailable || submitting || !files.some((f) => f.status === "queued" || f.status === "failed")}
           onClick={handleSubmit}
         >
           <UploadCloud className="h-3.5 w-3.5" />
           {submitting ? "Uploading..." : `Upload ${files.length || ""}`.trim()}
         </Button>
       </div>
+
+      {!uploadAvailable && <p role="status" className="text-sm text-muted-foreground">Image uploads require a configured, supported storage provider.</p>}
 
       {error && (
         <div role="alert" className="flex items-start gap-2 rounded-md border border-destructive/30 bg-destructive/10 p-2.5 text-destructive">

@@ -3,6 +3,7 @@
  * visual-booking-flow/src/routes/journey.tsx.
  * Mews-shaped rooms and verified merchandising are authoritative.
  */
+import { SmartImage } from "@components/global";
 import { useMemo, useState, type ReactNode } from "react";
 import type { ShapedRoom } from "../types/mews";
 import { toPhotoTourRoom } from "@/data/photoTourRooms";
@@ -76,7 +77,7 @@ export function PhotoJournal({ adults, children, rooms, imageBaseUrl, galleries,
   return (
     <section className="relative min-h-dvh">
       {top && (
-        <img src={top.room.images[0]} alt="" aria-hidden className="fixed inset-0 h-full w-full object-cover opacity-35 transition-opacity duration-700" />
+        <SmartImage sizes="100vw" src={top.room.images[0]} alt="" aria-hidden className="fixed inset-0 h-full w-full object-cover opacity-35 transition-opacity duration-700" />
       )}
       <div
         className="fixed inset-0"
@@ -96,7 +97,7 @@ export function PhotoJournal({ adults, children, rooms, imageBaseUrl, galleries,
                   <Button key={o.id} type="button" variant="transparent" colorScheme="paper" size="small" style={{ padding: 0, borderRadius: "12px", width: "100%", display: "block", textAlign: "left" }} aria-pressed={p.occasion === o.id} onClick={() => set("occasion", o.id)}
                     className={`group relative overflow-hidden rounded-xl text-left text-paper ring-2 transition [&>span]:block [&>span]:w-full ${p.occasion === o.id ? "ring-alpine-linen" : "ring-transparent hover:ring-paper/40"}`}>
                     <span className="relative block aspect-4/3 w-full overflow-hidden">
-                      <img src={o.img} alt="" className="absolute inset-0 h-full w-full object-cover" loading="lazy" />
+                      <SmartImage src={o.img} alt="" className="absolute inset-0 h-full w-full object-cover" loading="lazy" />
                       <span aria-hidden="true" className="pointer-events-none absolute inset-0" style={{ background: "linear-gradient(to top, rgba(15, 18, 16, 0.92) 0%, rgba(15, 18, 16, 0.52) 42%, rgba(15, 18, 16, 0) 85%)" }} />
                       <span className="absolute inset-x-0 bottom-0 z-10 block p-4 text-left text-paper">
                         <span className="block font-headline text-2xl leading-none">{o.title}</span>
@@ -169,7 +170,7 @@ export function PhotoJournal({ adults, children, rooms, imageBaseUrl, galleries,
           <ol className="mt-4 space-y-3">
             {eligible.slice(0, 6).map((m, i) => (
               <li key={m.room.id} className="grid grid-cols-[64px_minmax(0,1fr)_auto] items-center gap-3">
-                <img src={m.room.images[0]} alt="" className="aspect-square w-16 rounded-md object-cover" />
+                <SmartImage sizes="64px" src={m.room.images[0]} alt="" className="aspect-square w-16 rounded-md object-cover" />
                 <div className="min-w-0">
                   <p className="truncate font-headline text-lg leading-none">{m.room.name}</p>
                   <p className="truncate text-xs text-foreground/70">{m.reasons.join(" · ") || m.room.tagline}</p>
