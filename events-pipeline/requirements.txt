@@ -1,0 +1,9 @@
+requests>=2.31.0
+icalendar>=5.0.12
+beautifulsoup4>=4.12.3
+python-dotenv>=1.0.1
+pydantic>=2.7.0
+rapidfuzz>=3.9.0
+google-genai>=0.3.0
+pytest>=8.2.0
+tzdata>=2024.1
