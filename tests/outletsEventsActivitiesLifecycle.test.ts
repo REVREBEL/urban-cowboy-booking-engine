@@ -1451,7 +1451,7 @@ test("10. Predecessor editorial links migration and rollback safety", () => {
 
   // Apply migrations up to 0021
   const migrationFiles = readdirSync(new URL("../migrations/", import.meta.url))
-    .filter((f) => f.endsWith(".sql") && !f.startsWith("0022_"))
+    .filter((f) => f.endsWith(".sql") && f < "0046_" && !f.startsWith("0022_"))
     .sort();
   for (const file of migrationFiles) {
     db.exec(read(`migrations/${file}`));
@@ -1767,6 +1767,35 @@ test("11. Admin UI editor round-trip for Outlets (latitude/longitude), Events (v
     assert.deepEqual(savedEventWeekdays.map((r) => r.weekday), [5]);
     eventView.unmount();
 
+    db.prepare("UPDATE events SET ends_at = ?, recurrence_end_at = ? WHERE id = ?")
+      .run("2027-02-02T02:30:00.000Z", "2027-02-09T00:30:00.000Z", savedEvent.id);
+    const editView = render(
+      React.createElement(
+        AdminPropertyProvider,
+        { properties: PORTFOLIO_PROPERTIES, initialPropertyId: "all", isSwitchingDelivered: true },
+        React.createElement(EventsAdminPanel, { api, referenceApi: api }),
+      ),
+    );
+    await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
+    fireEvent.click(screen.getByRole("button", { name: "Campfire Vinyl Sessions" }));
+    fireEvent.change(screen.getByLabelText("Venue Type"), { target: { value: "unknown" } });
+    fireEvent.change(screen.getByLabelText("Venue Address"), { target: { value: "" } });
+    fireEvent.change(screen.getByLabelText("Event Date and Time"), { target: { value: "2027-03-01T19:30" } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /Save Event/i }));
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    const rescheduled = db.prepare("SELECT * FROM events WHERE id = ?").get(savedEvent.id) as any;
+    assert.equal(rescheduled.venue_type, "unknown");
+    assert.equal(rescheduled.venue_name, null);
+    assert.equal(rescheduled.venue_address, null);
+    assert.equal(rescheduled.venue_outlet_id, null);
+    assert.equal(rescheduled.venue_building_id, null);
+    assert.equal(rescheduled.starts_at, "2027-03-02T00:30:00.000Z");
+    assert.equal(rescheduled.ends_at, "2027-03-02T02:30:00.000Z");
+    assert.equal(rescheduled.recurrence_end_at, "2027-03-09T00:30:00.000Z");
+    editView.unmount();
+
     // 11c. LocalInsightsAdminPanel round-trip (activity creation + property assignment toggles)
     const insightsView = render(
       React.createElement(
@@ -1810,4 +1839,72 @@ test("11. Admin UI editor round-trip for Outlets (latitude/longitude), Events (v
   } finally {
     rmSync(tmpDir, { recursive: true, force: true });
   }
+});
+
+test("automated event publication, tenant deduplication, staff locks and image persistence", async () => {
+  const db = makeDb();
+  const env: any = { DB: makeD1Adapter(db), TENANT_ID: TENANT_A };
+  const { saveEngineOption } = await import("../worker/engine-options.ts");
+  const insert = db.prepare(`INSERT INTO events
+    (id, tenant_id, title, starts_at, source, external_key, status, latitude, longitude, distance_miles, proximity_tier, source_image_url)
+    VALUES (?, ?, 'Concert', '2027-01-01T18:00:00Z', ?, ?, ?, 42, -74, 12, 'Short Drive', 'https://cdn.example.com/event.jpg')`);
+  insert.run("manual", TENANT_A, null, null, "published");
+  insert.run("default-draft", TENANT_A, "upstate_vibe", "one", "published");
+  const apply = await saveEngineOption({
+    request: new Request("https://admin.test/api/admin/engine-options", {
+      method: "POST", body: JSON.stringify({ settingKey: "events.auto_publish", value: true }),
+    }), env,
+  } as any, auth(portfolioAdmin));
+  assert.equal(apply.status, 200);
+  insert.run("auto-published", TENANT_A, "upstate_vibe", "two", "draft");
+  insert.run("other-tenant-draft", TENANT_B, "upstate_vibe", "two", "published");
+  assert.throws(() => insert.run("duplicate", TENANT_A, "upstate_vibe", "two", "draft"), /UNIQUE/);
+  const status = (id: string) => (db.prepare("SELECT status FROM events WHERE id=?").get(id) as any).status;
+  assert.equal(status("manual"), "published");
+  assert.equal(status("default-draft"), "draft");
+  assert.equal(status("auto-published"), "published");
+  assert.equal(status("other-tenant-draft"), "draft");
+  const body = { title: "Staff edit", locationId: "loc-catskills", startsAt: "2027-01-01T18:00:00Z", status: "published",
+    sourceImageUrl: "https://cdn.example.com/staff.jpg" };
+  const updated = await saveAdminEvent(new Request("https://admin.test/api/admin/events/auto-published", {
+    method: "PUT", body: JSON.stringify(body),
+  }), env, "auto-published", auth(portfolioAdmin));
+  assert.equal(updated.status, 200);
+  assert.equal((await updated.json() as any).event.is_locked, 1);
+  db.prepare("UPDATE events SET title='Sync edit' WHERE tenant_id=? AND source=? AND external_key=? AND is_locked=0")
+    .run(TENANT_A, "upstate_vibe", "two");
+  db.prepare("DELETE FROM events WHERE tenant_id=? AND source IS NOT NULL AND is_locked=0").run(TENANT_A);
+  assert.equal((db.prepare("SELECT title FROM events WHERE id='auto-published'").get() as any).title, "Staff edit");
+  assert.equal((db.prepare("SELECT source_image_url FROM events WHERE id='auto-published'").get() as any).source_image_url, body.sourceImageUrl);
+  assert.equal(status("manual"), "published");
+  const objects = new Map<string, any>();
+  env.EVENT_IMAGES = {
+    async put(key: string, bytes: Uint8Array, options: any) { objects.set(key, { body: bytes, httpMetadata: options.httpMetadata }); },
+    async get(key: string) { return objects.get(key); },
+    async delete(key: string) { objects.delete(key); },
+  };
+  const form = new FormData();
+  form.append("event", JSON.stringify({ ...body, status: "draft" }));
+  const bytes = new Uint8Array([255,216,255,224,0,16,74,70,73,70]);
+  form.append("image", new Blob([bytes], { type: "image/jpeg" }), "event.jpg");
+  const saved = await saveAdminEvent(new Request("https://admin.test/api/admin/events/auto-published", {
+    method: "POST", body: form,
+  }), env, "auto-published", auth(portfolioAdmin));
+  assert.equal(saved.status, 200);
+  const result = (await saved.json() as any).event;
+  assert.match(result.source_image_url, /^\/api\/event-images\/[0-9a-f-]{36}$/);
+  assert.equal((db.prepare("SELECT source_image_url FROM events WHERE id='auto-published'").get() as any).source_image_url, result.source_image_url);
+  const { getEventImage } = await import("../worker/events.ts");
+  const imageRequest = new Request("https://admin.test" + result.source_image_url);
+  const imageId = result.source_image_url.split("/").at(-1);
+  const unauthorized = await getEventImage(imageRequest, env, imageId, async () => new Response(null, { status: 401 }));
+  assert.equal(unauthorized.status, 404);
+  const image = await getEventImage(imageRequest, env, imageId, auth(portfolioAdmin));
+  assert.equal(image.status, 200);
+  assert.equal(image.headers.get("content-type"), "image/jpeg");
+  assert.deepEqual(new Uint8Array(await image.arrayBuffer()), bytes);
+  db.prepare("UPDATE events SET status='published' WHERE id='auto-published'").run();
+  assert.equal((await getEventImage(imageRequest, env, imageId, async () => new Response(null, { status: 401 }))).status, 200);
+  assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);
+  db.close();
 });

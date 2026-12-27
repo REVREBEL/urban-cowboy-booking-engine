@@ -27,6 +27,8 @@ import { isAllowedDashboardApiPath, proxyDashboardRequest } from "../admin-app/l
 
 const ALL_METHODS = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"];
 const NON_JSON_SUCCESS = new Set([
+  "GET /api/event-images/{imageId}",
+  "HEAD /api/event-images/{imageId}",
   "GET /api/admin/rate-cards/artwork/{file}",
   "HEAD /api/admin/rate-cards/artwork/{file}",
   "GET /api/admin/themes/fonts/file",
@@ -47,8 +49,8 @@ test.after(async () => {
 
 test("every inventory operation is catalogued and matches a real Worker dispatch", async () => {
   const operations = inventoryOperations();
-  assert.equal(operations.length, 243, "inventory operation count");
-  assert.equal(new Set(operations.map((op) => `${op.method} ${op.path}`)).size, 243, "operations are unique");
+  assert.equal(operations.length, 245, "inventory operation count");
+  assert.equal(new Set(operations.map((op) => `${op.method} ${op.path}`)).size, 245, "operations are unique");
 
   for (const operation of operations) {
     const key = `${operation.method} ${operation.path}`;
@@ -193,7 +195,7 @@ test("every unsupported path/method pair and every unknown /api path fails expli
       assert.equal(result.thrown, null, `${method} ${path} threw`);
     }
   }
-  assert.equal(unsupportedCount, 912, "all non-supported path/method pairs are exercised");
+  assert.equal(unsupportedCount, 917, "all non-supported path/method pairs are exercised");
 
   for (const path of [
     "/api", "/api/nope", "/api/admin/nope", "/api/admin/system-nope", "/api/content/nope",
@@ -436,7 +438,7 @@ test("checked-in per-operation evidence matrix is reproducible", () => {
     [resolve(root, "scripts/api/generate-route-evidence.mjs"), "--check"],
     { cwd: root, encoding: "utf8", stdio: "pipe" },
   );
-  assert.match(output, /Route evidence matrix is current \(243 operations\)/);
+  assert.match(output, /Route evidence matrix is current \(245 operations\)/);
 });
 
 test("an independent Worker pathname guard scan finds no unaccounted dispatch", () => {

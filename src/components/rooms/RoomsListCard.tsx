@@ -1,3 +1,4 @@
+import { SmartImage } from "@components/global";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Sparkles } from "lucide-react";
 import type { ShapedRoom } from "@/types/mews";
@@ -140,7 +141,7 @@ export const RoomsListCard: React.FC<RoomsListCardProps> = ({
     <div className="flex min-h-65 w-full shrink-0 flex-col self-stretch sm:min-h-75 lg:min-h-84 lg:w-[46%] xl:w-[48%]">
       <div className="group relative h-full w-full flex-1 overflow-hidden rounded-card-media bg-smoke/10">
         {imageUrl ? (
-          <img ref={imageRef} src={imageUrl} alt={room.name}
+          <SmartImage loading="eager" sizes="(max-width: 1024px) 100vw, 48vw" ref={imageRef} src={imageUrl} alt={room.name}
             onLoad={(event) => updateOverlayContrast(event.currentTarget)}
             className="absolute inset-0 block h-full w-full select-none object-cover" />
         ) : (

@@ -5,6 +5,7 @@ import { isLocalPreviewEnabled } from "./preview-auth.ts";
 
 const ALLOWED_PREFIXES = [
   "/api/admin/",
+  "/api/event-images/",
   "/api/content/",
   "/api/d1/",
   "/api/analytics/",

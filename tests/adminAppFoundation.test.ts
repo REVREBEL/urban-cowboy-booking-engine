@@ -155,5 +155,5 @@ test("admin app owns its Tailwind theme while scanning shared booking component 
   const paths = (json("admin-app/tsconfig.json").compilerOptions as {
     paths: Record<string, string[]>;
   }).paths;
-  assert.deepEqual(paths, { "@/*": ["../src/*"] });
+  assert.deepEqual(paths, { "@/*": ["../src/*"], "@admin/*": ["./*"] });
 });

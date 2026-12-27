@@ -226,7 +226,7 @@ function archiveWriteThroughStatements(
   } else if (kind === EVENT_KIND) {
     statements.push(
       db.prepare(
-        "UPDATE events SET status = 'archived', updated_at = datetime('now') WHERE id = ?1 AND tenant_id = ?2 AND " + gate,
+        "UPDATE events SET status = 'archived', is_locked = CASE WHEN source IS NOT NULL THEN 1 ELSE is_locked END, updated_at = datetime('now') WHERE id = ?1 AND tenant_id = ?2 AND " + gate,
       ).bind(canonicalId, tenantId, itemId),
     );
   }

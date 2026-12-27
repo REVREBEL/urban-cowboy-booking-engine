@@ -1,6 +1,6 @@
 "use client";
 
-import type { ImgHTMLAttributes, ReactNode, SyntheticEvent } from "react";
+import type { ComponentPropsWithRef, ReactNode, SyntheticEvent } from "react";
 import { createContext, useContext, useMemo, useState } from "react";
 import {
   buildImageUrl,
@@ -12,7 +12,7 @@ import {
   isSvgAsset,
   mergeImageConfig,
   resolveResponsiveWidths,
-} from "@lib/imageConfig";
+} from "@/lib/imageConfig";
 
 const ImageConfigContext = createContext<ImageConfig>(DEFAULT_IMAGE_CONFIG);
 
@@ -55,7 +55,7 @@ interface CandidateStage {
 }
 
 export type SmartImageProps = Omit<
-  ImgHTMLAttributes<HTMLImageElement>,
+  ComponentPropsWithRef<"img">,
   "src" | "srcSet"
 > & {
   /**

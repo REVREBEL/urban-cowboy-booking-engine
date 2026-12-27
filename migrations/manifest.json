@@ -225,6 +225,11 @@
       "id": 45,
       "file": "0045_tenant_image_settings_provisioning.sql",
       "sha256": "dfbf6783250f50af09a32576f11411a19e9643ac15f985bc0bc3f0acc521dd70"
+    },
+    {
+      "id": 46,
+      "file": "0046_event_sync_settings.sql",
+      "sha256": "ff9db70ef3220aa31026e8f5e7f174fcae5830db0b11892d9e5b9f92ac15af20"
     }
   ]
 }

@@ -1,6 +1,7 @@
 import { lazy, Suspense } from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App";
+import { TenantImageConfigProvider } from "@components/global";
 import "./styles/index.css";
 
 // Load Photo Engine styles at entry so Arrive and Journal are styled immediately.
@@ -29,7 +30,9 @@ const isManage = path === "/manage" || path === "/manage-editorial";
 const root = document.getElementById("root");
 if (!root) throw new Error("Missing application root");
 ReactDOM.createRoot(root).render(
-  <Suspense fallback={null}>
-    {isManage ? <ManageReservation variant={path === "/manage-editorial" ? "editorial" : "classic"} /> : <App />}
-  </Suspense>,
+  <TenantImageConfigProvider>
+    <Suspense fallback={null}>
+      {isManage ? <ManageReservation variant={path === "/manage-editorial" ? "editorial" : "classic"} /> : <App />}
+    </Suspense>
+  </TenantImageConfigProvider>,
 );

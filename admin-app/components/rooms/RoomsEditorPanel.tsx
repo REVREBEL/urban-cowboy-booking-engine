@@ -1,5 +1,6 @@
 "use client";
 
+import { SmartImage } from "@/components/global";
 import { PageStack, CollectionLayout, CollectionToolbar, CollectionGrid, RecordLayout, RecordContext } from "../admin-shell/page-layout.tsx";
 import React, { useCallback, useEffect, useState, useMemo, useRef } from "react";
 import type { DashboardApi } from "../../../src/dashboard/api.ts";
@@ -1357,7 +1358,7 @@ export function RoomsEditorPanel({ api }: RoomsEditorPanelProps) {
                             </span>
                             <div className="h-14 w-20 rounded bg-muted/60 border border-border overflow-hidden flex items-center justify-center shrink-0">
                               {photo.sourceUrl ? (
-                                <img
+                                <SmartImage sizes="80px"
                                   src={photo.sourceUrl}
                                   alt={photo.altText || photo.filename}
                                   className="h-full w-full object-cover"

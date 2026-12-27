@@ -1,3 +1,4 @@
+import { SmartImage } from "@components/global";
 import * as React from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { RoomType, SearchCriteria } from '@/types';
@@ -92,7 +93,7 @@ export const RoomDetailModal = React.forwardRef<HTMLDivElement, RoomDetailModalP
             <div className="grid gap-6 p-4 sm:gap-8 sm:p-6 lg:grid-cols-2 lg:p-8 xl:grid-cols-12">
               <section aria-label={`${room.name} photographs`} className="min-w-0 lg:self-start xl:col-span-6">
                 <div className="relative aspect-[4/3] overflow-hidden rounded-field bg-muted">
-                  {activeImage && <img src={activeImage} alt={`${room.name} photo ${imageIndex + 1}`} className="size-full object-cover" />}
+                  {activeImage && <SmartImage sizes="100vw" src={activeImage} alt={`${room.name} photo ${imageIndex + 1}`} className="size-full object-cover" />}
                   {room.images.length > 1 && <>
                     <div className="absolute left-3 top-1/2 -translate-y-1/2"><Button data-slot="previous-photo" type="button" variant="filled" colorScheme="smoke" size="xsmall" iconOnly icon={<ChevronLeft className="size-5" aria-hidden="true" />} onClick={() => changeImage(-1)} aria-label={`Previous photo of ${room.name}`} /></div>
                     <div className="absolute right-3 top-1/2 -translate-y-1/2"><Button data-slot="next-photo" type="button" variant="filled" colorScheme="smoke" size="xsmall" iconOnly icon={<ChevronRight className="size-5" aria-hidden="true" />} onClick={() => changeImage(1)} aria-label={`Next photo of ${room.name}`} /></div>
@@ -100,7 +101,7 @@ export const RoomDetailModal = React.forwardRef<HTMLDivElement, RoomDetailModalP
                   <p className="absolute bottom-3 left-3 rounded-field bg-smoke/90 px-3 py-2 font-label text-xs text-paper" role="status" aria-live="polite" aria-atomic="true">Photo {imageIndex + 1} of {room.images.length}</p>
                 </div>
                 {room.images.length > 1 && <div aria-label="Room photos" className="mt-3 flex gap-3 overflow-x-auto p-1">
-                  {room.images.map((image, index) => <Button key={`${image}-${index}`} data-slot="photo-thumbnail" type="button" variant={imageIndex === index ? 'outline' : 'transparent'} colorScheme="lake-forest" size="large" iconOnly icon={<img src={image} alt="" loading="lazy" className="size-11 rounded-field object-cover" />} onClick={() => setActiveImageIndex(index)} aria-label={`View photo ${index + 1} of ${room.images.length}`} aria-current={imageIndex === index ? 'true' : undefined} className="shrink-0" />)}
+                  {room.images.map((image, index) => <Button key={`${image}-${index}`} data-slot="photo-thumbnail" type="button" variant={imageIndex === index ? 'outline' : 'transparent'} colorScheme="lake-forest" size="large" iconOnly icon={<SmartImage sizes="44px" src={image} alt="" loading="lazy" className="size-11 rounded-field object-cover" />} onClick={() => setActiveImageIndex(index)} aria-label={`View photo ${index + 1} of ${room.images.length}`} aria-current={imageIndex === index ? 'true' : undefined} className="shrink-0" />)}
                 </div>}
                 {review?.quote?.trim() && <div className="mt-6 border-t border-border/15 pt-4">
                   <GuestReviewQuoteCard quote={review.quote} reviewer={review.reviewer} date={formatReviewDate(review.reviewDate)} site={review.source} sourceUrl={review.sourceUrl} size="sm" className="border-0 px-0 py-2 text-foreground sm:px-2 sm:py-2 [&_blockquote]:tracking-[0] [&_p]:tracking-[0]" />

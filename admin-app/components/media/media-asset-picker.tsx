@@ -1,5 +1,6 @@
 "use client";
 
+import { SmartImage } from "@/components/global";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import type { DashboardApi } from "../../../src/dashboard/api.ts";
 import {
@@ -452,7 +453,9 @@ export function MediaAssetPicker({
                         {/* Thumbnail */}
                         <div className="relative aspect-square w-full overflow-hidden rounded bg-muted">
                           {asset.kind === "image" && asset.sourceUrl ? (
-                            <img
+                            <SmartImage
+                              originalWidth={asset.width}
+                              mimeType={asset.mimeType}
                               src={asset.sourceUrl}
                               alt={asset.altText ?? asset.filename ?? "Media thumbnail"}
                               className="h-full w-full object-cover transition-transform group-hover:scale-105"

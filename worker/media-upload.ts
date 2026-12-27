@@ -404,7 +404,7 @@ export async function uploadAdminMedia(
   // Storage settings are JSON-encoded and tenant-scoped. Only the Squarespace
   // adapter is implemented here; other providers must not fall through to it.
   const storageProviderRow = await db.prepare(
-    "SELECT value, default_value, enabled FROM app_settings WHERE tenant_id = ?1 AND setting_key = 'images.storage_provider'",
+    "SELECT value, default_value, enabled FROM app_settings WHERE tenant_id = ?1 AND setting_key = 'images.storage_provider' AND is_global = 1 AND target_table IS NULL",
   ).bind(scope).first() as { value: string | null; default_value: string; enabled: number } | null;
   let storageProvider: unknown = "none";
   if (storageProviderRow?.enabled === 1) {

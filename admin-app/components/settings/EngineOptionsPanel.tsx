@@ -3,6 +3,7 @@
 import { useCallback, useState } from "react";
 import { Info } from "lucide-react";
 import {
+  AUTO_PUBLISH_EVENTS_KEY,
   ENGINE_OPTION_DEFINITIONS,
   LAYOUT_OPTIONS,
   notifyEngineOptionsChanged,
@@ -244,7 +245,17 @@ export function EngineOptionsPanel({ api }: { api: DashboardApi }) {
                         </div>
 
                         <div className="flex min-w-0 flex-wrap items-center gap-2 lg:justify-end">
-                          {entry.valueType === "boolean" ? (
+                          {entry.settingKey === AUTO_PUBLISH_EVENTS_KEY ? (
+                            <NativeSelect
+                              aria-label={entry.portalName}
+                              value={String(state.value === true)}
+                              disabled={pending}
+                              onChange={(event) => void save(entry, event.target.value === "true", effectiveScopeId)}
+                            >
+                              <option value="false">Save as Draft</option>
+                              <option value="true">Auto-Publish</option>
+                            </NativeSelect>
+                          ) : entry.valueType === "boolean" ? (
                             <Toggle
                               checked={state.value === true}
                               disabled={pending}
