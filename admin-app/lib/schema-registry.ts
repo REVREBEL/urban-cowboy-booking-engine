@@ -4286,7 +4286,7 @@ export function getTableSchema(tableName: string): TableSchemaInfo | undefined {
   return {
     tableName, displayName:blueprint?.displayName ?? title,
     description:blueprint?.description ?? "Live D1 storage for "+title.toLowerCase()+".",
-    evidence:"immutable_migrations_0001_0008",isLiveTable:true,storageTier:"d1",
+    evidence:"active_d1_migrations",isLiveTable:true,storageTier:"d1",
     columns:live.map(c=>c.column),
     fields:live.map(c=>{
       const documented=blueprint?.fields.find(f=>f.column===c.column);
