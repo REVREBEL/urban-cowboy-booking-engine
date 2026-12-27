@@ -12,7 +12,7 @@ if (!id || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id) || id === "revrebel" || !name?
 const quote = value => "'" + value.replaceAll("'", "''") + "'";
 const tenant = quote(id);
 const sql = [`INSERT INTO tenants(id,slug,name) VALUES(${tenant},${tenant},${quote(name.trim())}) ON CONFLICT(id) DO NOTHING;`];
-for (const table of ["ref_event_status","ref_status","ref_recurrence_type"]) {
+for (const table of ["ref_event_status","ref_status","ref_recurrence_type","ref_socials"]) {
   sql.push(`INSERT INTO ${table}(tenant_id,code,name,sort_order,is_system_owned) SELECT ${tenant},code,name,sort_order,0 FROM ${table} WHERE tenant_id='revrebel' ON CONFLICT(tenant_id,code) DO NOTHING;`);
 }
 // Tenant-owned Local Insights reference catalogs include descriptions.

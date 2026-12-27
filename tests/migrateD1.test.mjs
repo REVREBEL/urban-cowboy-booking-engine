@@ -510,6 +510,8 @@ test("Local Insights catalogs preserve content, property assignments and tenant 
     assert.throws(()=>db.exec("INSERT INTO activity_guest_types(tenant_id,activity_id,guest_type_code) VALUES('tenant-a','activity-a','custom')"),/FOREIGN KEY/);
     assert.throws(()=>db.exec("INSERT INTO activity_distribution(tenant_id,activity_id,distribution_code) VALUES('tenant-b','activity-a','property-guide')"),/FOREIGN KEY/);
     assert.throws(()=>db.exec("DELETE FROM ref_activity_categories WHERE tenant_id='tenant-a' AND code='swimming-hole'"),/FOREIGN KEY/);
+    // Provisioning targets the complete current schema.
+    db.exec(readFileSync(join(root,"migrations","0003_event_contact_and_attachments.sql"),"utf8"));
     const provision = spawnSync(process.execPath,[join(root,"scripts","provision-tenant.mjs"),"tenant-c","Tenant C","--sql"],{encoding:"utf8",cwd:root});
     assert.equal(provision.status,0,provision.stderr);
     db.exec(provision.stdout);
@@ -519,6 +521,47 @@ test("Local Insights catalogs preserve content, property assignments and tenant 
     for(const [table,count] of Object.entries(counts)) assert.equal(db.prepare("SELECT count(*) n FROM "+table+" WHERE tenant_id='tenant-c'").get().n,count);
     db.exec("DELETE FROM activities WHERE id='activity-a'");
     for(const table of ["activity_locations","activity_distribution","activity_guest_types","activity_best_fit","activity_outreach_triggers"]) assert.equal(db.prepare("SELECT count(*) n FROM "+table+" WHERE activity_id='activity-a'").get().n,0);
+    assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(),[]);
+  } finally { db.close(); }
+});
+
+test("Event contact fields, socials and attachment metadata preserve existing events and tenant scope", async () => {
+  const { DatabaseSync } = await import("node:sqlite");
+  const db = new DatabaseSync(":memory:");
+  try {
+    for(const name of ["0001_baseline.sql","0002_local_insights.sql"]) db.exec(readFileSync(join(root,"migrations",name),"utf8"));
+    db.exec(`INSERT INTO tenants(id,slug,name) VALUES('test-a','test-a','Tenant A'),('test-b','test-b','Tenant B');
+      INSERT INTO locations(id,tenant_id,slug,name) VALUES('loc-a','test-a','lodge','Lodge');
+      INSERT INTO event_venues(id,tenant_id,location_id,venue_name,venue_address) VALUES('venue-a','test-a','loc-a','Venue','Original address');
+      INSERT INTO events(id,tenant_id,location_id,title,starts_at,venue_id,venue_address) VALUES('event-a','test-a','loc-a','Event','2027-01-01T12:00:00Z','venue-a','Original address');
+      INSERT INTO event_recurrence_weekdays(tenant_id,event_id,weekday) VALUES('test-a','event-a',2);`);
+    db.exec(readFileSync(join(root,"migrations","0003_event_contact_and_attachments.sql"),"utf8"));
+    assert.equal(db.prepare("SELECT venue_address FROM events WHERE id='event-a'").get().venue_address,"Original address");
+    assert.equal(db.prepare("SELECT venue_address FROM event_venues WHERE id='venue-a'").get().venue_address,"Original address");
+    assert.equal(db.prepare("SELECT count(*) n FROM event_recurrence_weekdays WHERE event_id='event-a'").get().n,1);
+    assert.equal(db.prepare("SELECT count(*) n FROM ref_socials WHERE tenant_id='revrebel' AND is_system_owned=1").get().n,6);
+    const social = db.prepare("SELECT id FROM ref_socials WHERE tenant_id=? AND code='instagram'");
+    const own=social.get("test-a").id, foreign=social.get("test-b").id;
+    db.prepare("UPDATE events SET address_line_1=?,address_line_2=?,city=?,state=?,postal_code=?,phone=?,website=?,social_channel_1=?,social_handle_1=?,additional_info=?,additional_url=? WHERE id='event-a'").run("123 Road","Suite 2","Big Indian","NY","12410","555-0100","https://example.com",own,"@example","More info","https://example.com/info");
+    assert.equal(db.prepare("SELECT social_handle_1 FROM events WHERE id='event-a'").get().social_handle_1,"@example");
+    assert.throws(()=>db.prepare("UPDATE events SET social_channel_2=? WHERE id='event-a'").run(foreign),/event_social_scope_mismatch/);
+    assert.throws(()=>db.prepare("INSERT INTO events(id,tenant_id,title,starts_at,social_channel_1) VALUES('event-b','test-a','Invalid','2027-01-01',?)").run(foreign),/event_social_scope_mismatch/);
+    assert.throws(()=>db.prepare("DELETE FROM ref_socials WHERE id=?").run(own),/FOREIGN KEY/);
+    assert.throws(()=>db.prepare("UPDATE ref_socials SET tenant_id='test-b' WHERE id=?").run(own),/social_reference_identity_immutable/);
+    const upload=db.prepare("INSERT INTO event_content_uploads(tenant_id,event_id,name,file_name,mime_type,file_size,storage_key,sort_order) VALUES(?,?,?,?,?,?,?,?)");
+    upload.run("test-a","event-a","Guide","guide.pdf","application/pdf",100,"test-a/events/event-a/guide.pdf",10);
+    upload.run("test-a","event-a","Badge","badge.svg","image/svg+xml",200,"test-a/events/event-a/badge.svg",20);
+    assert.throws(()=>upload.run("test-b","event-a","Foreign","file.pdf","application/pdf",100,"test-b/events/event-a/file.pdf",30),/FOREIGN KEY/);
+    assert.equal(db.prepare("SELECT count(*) n FROM event_content_uploads WHERE event_id='event-a'").get().n,2);
+    const provision=spawnSync(process.execPath,[join(root,"scripts","provision-tenant.mjs"),"test-c","Test C","--sql"],{encoding:"utf8",cwd:root});
+    assert.equal(provision.status,0,provision.stderr);
+    db.exec(provision.stdout);
+    db.exec("UPDATE ref_socials SET name='Custom Instagram' WHERE tenant_id='test-c' AND code='instagram'");
+    db.exec(provision.stdout);
+    assert.equal(db.prepare("SELECT name FROM ref_socials WHERE tenant_id='test-c' AND code='instagram'").get().name,"Custom Instagram");
+    assert.equal(db.prepare("SELECT count(*) n FROM ref_socials WHERE tenant_id='test-c' AND is_system_owned=0").get().n,6);
+    db.exec("DELETE FROM events WHERE id='event-a'");
+    assert.equal(db.prepare("SELECT count(*) n FROM event_content_uploads WHERE event_id='event-a'").get().n,0);
     assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(),[]);
   } finally { db.close(); }
 });

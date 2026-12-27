@@ -10,6 +10,11 @@
       "id": 2,
       "file": "0002_local_insights.sql",
       "sha256": "2e1fd8f701cf97b5ab1fa6926ef1979a762af7ced4bb22f27f34f3d7f2fed1fb"
+    },
+    {
+      "id": 3,
+      "file": "0003_event_contact_and_attachments.sql",
+      "sha256": "0376f5ecb26271546f7422daa4a4f9120a17f68a83fafc3fd707c8fd60052cd4"
     }
   ]
 }
