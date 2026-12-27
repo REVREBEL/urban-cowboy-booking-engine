@@ -161,9 +161,13 @@ interface ProviderIdentity {
   providerAliasType: string;
   urlAliasType: string;
   mediaIdPrefix: string;
-  /** Legacy column names on media_assets / media_versions (provider-agnostic storage). */
-  assetIdColumn: "squarespace_asset_id";
-  urlColumn: "squarespace_url";
+  /**
+   * Legacy column names used only by the Squarespace upload adapter (COW-186).
+   * Cloudinary and R2 use provider-specific media_aliases exclusively so their
+   * identities never leak into Squarespace-named columns.
+   */
+  assetIdColumn: "squarespace_asset_id" | null;
+  urlColumn: "squarespace_url" | null;
 }
 
 const PROVIDER_IDENTITIES: Record<CdnImageSyncProvider, ProviderIdentity> = {
@@ -180,16 +184,16 @@ const PROVIDER_IDENTITIES: Record<CdnImageSyncProvider, ProviderIdentity> = {
     providerAliasType: "cloudinary_public_id",
     urlAliasType: "cloudinary_url",
     mediaIdPrefix: "cld",
-    assetIdColumn: "squarespace_asset_id",
-    urlColumn: "squarespace_url",
+    assetIdColumn: null,
+    urlColumn: null,
   },
   r2: {
     provider: "r2",
     providerAliasType: "r2_object_key",
     urlAliasType: "r2_url",
     mediaIdPrefix: "r2",
-    assetIdColumn: "squarespace_asset_id",
-    urlColumn: "squarespace_url",
+    assetIdColumn: null,
+    urlColumn: null,
   },
 };
 
@@ -367,7 +371,23 @@ class CloudinaryInventoryAdapter implements CdnImageInventoryAdapter {
   }
 }
 
-class R2InventoryAdapter implements CdnImageInventoryAdapter {
+/** R2Bucket.list has no AbortSignal option; race it against the request deadline. */
+function abortable<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
+  if (signal.aborted) {
+    return Promise.reject(new CdnImageProviderError("inventory_timeout", "Provider inventory timed out", 504));
+  }
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () =>
+      reject(new CdnImageProviderError("inventory_timeout", "Provider inventory timed out", 504));
+    signal.addEventListener("abort", onAbort, { once: true });
+    promise.then(
+      (value) => { signal.removeEventListener("abort", onAbort); resolve(value); },
+      (error) => { signal.removeEventListener("abort", onAbort); reject(error); },
+    );
+  });
+}
+
+export class R2InventoryAdapter implements CdnImageInventoryAdapter {
   readonly provider = "r2" as const;
   private readonly bucket: R2Bucket;
   private readonly publicBaseUrl: string;
@@ -379,11 +399,17 @@ class R2InventoryAdapter implements CdnImageInventoryAdapter {
     this.prefix = prefix;
   }
 
-  async listImages(): Promise<ProviderInventoryImage[]> {
+  async listImages(signal: AbortSignal): Promise<ProviderInventoryImage[]> {
     const out: ProviderInventoryImage[] = [];
     let cursor: string | undefined;
     for (let page = 0; page < 20; page += 1) {
-      const listed = await this.bucket.list({ prefix: this.prefix, cursor, limit: 1_000 });
+      if (signal.aborted) {
+        throw new CdnImageProviderError("inventory_timeout", "Provider inventory timed out", 504);
+      }
+      const listed = await abortable(
+        this.bucket.list({ prefix: this.prefix, cursor, limit: 1_000 }),
+        signal,
+      );
       for (const object of listed.objects) {
         if (!/\.(?:jpe?g|png|webp|avif|gif)$/i.test(object.key)) continue;
         const encoded = object.key.split("/").map(encodeURIComponent).join("/");
@@ -586,11 +612,13 @@ async function loadExistingAssets(
   const scopeClause = locationId ? "AND (m.location_id = ?2 OR m.location_id IS NULL)" : "";
   const rows = await db
     .prepare(
-      `SELECT m.id, m.location_id, m.${identity.assetIdColumn} AS asset_id,
-              m.${identity.urlColumn} AS url, m.original_filename, m.width, m.height, m.alt_text,
+      `SELECT m.id, m.location_id,
+              ${identity.assetIdColumn ? `m.${identity.assetIdColumn}` : "NULL"} AS asset_id,
+              ${identity.urlColumn ? `m.${identity.urlColumn}` : "NULL"} AS url,
+              m.original_filename, m.width, m.height, m.alt_text,
               md.status AS metadata_status, md.current_version_id AS current_version_id,
-              v.${identity.assetIdColumn} AS version_asset_id,
-              v.${identity.urlColumn} AS version_url
+              ${identity.assetIdColumn ? `v.${identity.assetIdColumn}` : "NULL"} AS version_asset_id,
+              ${identity.urlColumn ? `v.${identity.urlColumn}` : "NULL"} AS version_url
          FROM media_assets m
          LEFT JOIN ${mdTable} md
            ON md.media_asset_id = m.id AND md.tenant_id = m.tenant_id
@@ -703,28 +731,32 @@ async function linkProviderAlias(
     .run();
 }
 
-async function readLastProviderAltText(
+async function readLastProviderSyncMetadata(
   db: Db,
   tenantId: string,
   mediaId: string,
-): Promise<string | null | undefined> {
+): Promise<{ providerAltText?: string; lastUrl?: string }> {
   const row = await db
     .prepare(
       `SELECT metadata_json FROM media_revisions
         WHERE tenant_id = ?1 AND media_asset_id = ?2
           AND json_extract(metadata_json, '$.source') = 'cdn_image_sync'
-          AND json_type(metadata_json, '$.providerAltText') = 'text'
+          AND json_type(metadata_json, '$.provider') = 'text'
         ORDER BY created_at DESC, rowid DESC
         LIMIT 1`,
     )
     .bind(tenantId, mediaId)
     .first<{ metadata_json: string | null }>();
-  if (!row?.metadata_json) return undefined;
+  if (!row?.metadata_json) return {};
   try {
     const parsed = JSON.parse(row.metadata_json) as Record<string, unknown>;
-    return typeof parsed.providerAltText === "string" ? parsed.providerAltText : undefined;
+    return {
+      providerAltText: typeof parsed.providerAltText === "string" ? parsed.providerAltText : undefined,
+      lastUrl: typeof parsed.nextUrl === "string" ? parsed.nextUrl
+        : typeof parsed.url === "string" ? parsed.url : undefined,
+    };
   } catch {
-    return undefined;
+    return {};
   }
 }
 
@@ -801,15 +833,20 @@ async function reconcileInventory(
         base.mediaAssetId = mediaId;
         base.filename = image.filename ?? existing.filename;
         const isRetired = existing.metadataStatus === "retired";
-        const lastProviderAltText = isRetired ? undefined : await readLastProviderAltText(db, ctx.tenantId, mediaId);
+        const lastSync = isRetired ? {} : await readLastProviderSyncMetadata(db, ctx.tenantId, mediaId);
+        const lastProviderAltText = lastSync.providerAltText;
         const altTextManaged = isRetired
           ? false
           : existing.altText === null || existing.altText === lastProviderAltText;
         const shouldUpdateAltText =
           altTextManaged && image.altText !== null && existing.altText !== image.altText;
         const filenameChanged = image.filename !== null && image.filename !== existing.filename;
-        const urlChanged = existing.url !== url || existing.versionUrl !== url;
-        const assetIdChanged = existing.assetId !== providerId || existing.versionAssetId !== providerId;
+        const urlChanged = identity.urlColumn
+          ? existing.url !== url || existing.versionUrl !== url
+          : lastSync.lastUrl !== undefined && lastSync.lastUrl !== url;
+        const assetIdChanged = Boolean(identity.assetIdColumn) && (
+          existing.assetId !== providerId || existing.versionAssetId !== providerId
+        );
         const widthChanged = image.width !== null && existing.width !== image.width;
         const heightChanged = image.height !== null && existing.height !== image.height;
         const changed = !isRetired && (
@@ -825,25 +862,37 @@ async function reconcileInventory(
             ...(widthChanged ? ["width"] : []),
             ...(heightChanged ? ["height"] : []),
           ];
+          const setClauses: string[] = [];
+          const updateParams: unknown[] = [mediaId, ctx.tenantId];
+          let paramIndex = 3;
+          if (identity.assetIdColumn) {
+            setClauses.push(`${identity.assetIdColumn} = ?${paramIndex++}`);
+            updateParams.push(providerId);
+          }
+          if (identity.urlColumn) {
+            setClauses.push(`${identity.urlColumn} = ?${paramIndex++}`);
+            updateParams.push(url);
+          }
+          setClauses.push(
+            `original_filename = ?${paramIndex++}`,
+            `width = ?${paramIndex++}`,
+            `height = ?${paramIndex++}`,
+            `alt_text = ?${paramIndex++}`,
+            `updated_at = datetime('now')`,
+          );
+          updateParams.push(
+            image.filename ?? existing.filename,
+            image.width ?? existing.width,
+            image.height ?? existing.height,
+            shouldUpdateAltText ? image.altText : existing.altText,
+          );
           await db.batch([
             db.prepare(
               `UPDATE media_assets
-                  SET ${identity.assetIdColumn} = ?3,
-                      ${identity.urlColumn} = ?4,
-                      original_filename = ?5,
-                      width = ?6,
-                      height = ?7,
-                      alt_text = ?8,
-                      updated_at = datetime('now')
+                  SET ${setClauses.join(",\n                      ")}
                 WHERE id = ?1 AND tenant_id = ?2`,
-            ).bind(
-              mediaId, ctx.tenantId, providerId, url,
-              image.filename ?? existing.filename,
-              image.width ?? existing.width,
-              image.height ?? existing.height,
-              shouldUpdateAltText ? image.altText : existing.altText,
-            ),
-            ...(existing.currentVersionId
+            ).bind(...updateParams),
+            ...(existing.currentVersionId && identity.assetIdColumn && identity.urlColumn
               ? [db.prepare(
                   `UPDATE media_versions
                       SET ${identity.assetIdColumn} = ?3, ${identity.urlColumn} = ?4
@@ -862,7 +911,7 @@ async function reconcileInventory(
                 source: "cdn_image_sync",
                 provider: ctx.provider,
                 providerId,
-                previousUrl: existing.url,
+                previousUrl: lastSync.lastUrl ?? existing.url,
                 nextUrl: url,
                 changedFields,
                 filename: image.filename,
@@ -893,6 +942,8 @@ async function reconcileInventory(
           }
           existing.url = url;
           existing.assetId = providerId;
+          existing.versionUrl = url;
+          existing.versionAssetId = providerId;
           existing.filename = image.filename ?? existing.filename;
           existing.width = image.width ?? existing.width;
           existing.height = image.height ?? existing.height;
@@ -913,7 +964,8 @@ async function reconcileInventory(
       }
       const file: MediaFileInput = {
         sourceUrl: url,
-        sourceAssetId: providerId,
+        // Only Squarespace uses the legacy squarespace_asset_id column for identity.
+        sourceAssetId: identity.assetIdColumn ? providerId : undefined,
         mimeType: image.mimeType,
       };
       await createMediaAsset(db as unknown as D1Database, {

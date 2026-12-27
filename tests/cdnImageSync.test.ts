@@ -9,7 +9,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import test from "node:test";
 import { DatabaseSync } from "node:sqlite";
 import { isAllowedDashboardApiPath } from "../admin-app/lib/api-proxy.ts";
-import { syncCdnImages } from "../worker/cdn-image-sync.ts";
+import { R2InventoryAdapter, syncCdnImages } from "../worker/cdn-image-sync.ts";
 import { getDataSyncStatus } from "../worker/audit-sync.ts";
 
 const root = new URL("../", import.meta.url);
@@ -486,7 +486,7 @@ test("Cloudinary inventory adapter resolves from tenant config and registers pub
   const row = h.db.prepare(
     "SELECT id, squarespace_asset_id, squarespace_url, alt_text, original_filename FROM media_assets",
   ).get() as any;
-  assert.equal(row.squarespace_asset_id, "urban-cowboy/rooms/suite-a");
+  assert.notEqual(row.squarespace_asset_id, "urban-cowboy/rooms/suite-a", "Cloudinary identity must not be stored in the legacy Squarespace column");
   assert.equal(row.alt_text, "Suite A");
   assert.equal(row.original_filename, "suite-a.jpg");
   assert.ok(h.db.prepare(
@@ -496,6 +496,33 @@ test("Cloudinary inventory adapter resolves from tenant config and registers pub
   const repeat = await h.request();
   assert.equal((await repeat.json() as any).counts.unchanged, 1);
   assert.equal((h.db.prepare("SELECT COUNT(*) AS n FROM media_assets").get() as any).n, 1);
+
+  // URL change for a non-Squarespace provider reconciles via provider aliases,
+  // never through the legacy squarespace_asset_id / squarespace_url identity columns.
+  cloudinaryCalls = 0;
+  h.setFetch((async () => {
+    cloudinaryCalls += 1;
+    return new Response(JSON.stringify({
+      resources: [{
+        public_id: "urban-cowboy/rooms/suite-a",
+        secure_url: "https://res.cloudinary.com/urban-cowboy-demo/image/upload/v2/rooms/suite-a.jpg",
+        width: 1800,
+        height: 1200,
+        format: "jpg",
+        context: { custom: { alt_text: "Suite A" } },
+      }],
+    }), { status: 200, headers: { "content-type": "application/json" } });
+  }) as typeof fetch);
+  const changed = await h.request();
+  assert.equal(changed.status, 200);
+  const changedBody = await changed.json() as any;
+  assert.equal(changedBody.counts.updated, 1);
+  assert.equal(changedBody.items.updated[0].mediaAssetId, "cld-urban-cowboy-rooms-suite-a");
+  assert.ok(h.db.prepare(
+    "SELECT id FROM media_aliases WHERE alias_type = 'cloudinary_url' AND alias_value = 'https://res.cloudinary.com/urban-cowboy-demo/image/upload/v2/rooms/suite-a.jpg'",
+  ).get());
+  assert.equal((h.db.prepare("SELECT COUNT(*) AS n FROM media_assets").get() as any).n, 1);
+  assert.equal(cloudinaryCalls, 1);
 });
 
 test("R2 inventory adapter lists tenant-prefixed objects with a configured public base", async () => {
@@ -532,9 +559,25 @@ test("R2 inventory adapter lists tenant-prefixed objects with a configured publi
   const row = h.db.prepare(
     "SELECT id, squarespace_asset_id, squarespace_url FROM media_assets",
   ).get() as any;
-  assert.equal(row.squarespace_asset_id, "media/urban-cowboy/cabin.jpg");
+  assert.notEqual(row.squarespace_asset_id, "media/urban-cowboy/cabin.jpg", "R2 identity must not be stored in the legacy Squarespace column");
   assert.equal(row.squarespace_url, "https://media.urbancowboy.com/media/urban-cowboy/cabin.jpg");
   assert.ok(h.db.prepare("SELECT id FROM media_aliases WHERE alias_type = 'r2_object_key'").get());
+});
+
+test("R2 inventory listing honors the inventory abort signal", async () => {
+  let listCalls = 0;
+  const stalledBucket = {
+    async list() {
+      listCalls += 1;
+      return new Promise(() => {}); // intentionally never resolves
+    },
+  } as unknown as R2Bucket;
+  const adapter = new R2InventoryAdapter(stalledBucket, "https://media.urbancowboy.com", "media/urban-cowboy/");
+  const controller = new AbortController();
+  const pending = adapter.listImages(controller.signal);
+  controller.abort();
+  await assert.rejects(pending, (error: any) => error?.code === "inventory_timeout");
+  assert.equal(listCalls, 1);
 });
 
 test("endpoint is exposed through the Admin Portal proxy allowlist and rejects unsupported methods", async () => {
