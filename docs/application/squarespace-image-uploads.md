@@ -98,6 +98,24 @@ enforced):
    ordering and primary status stay behind the existing COW-38 draft → publish
    gate; only published D1 data is ever read by the guest experience.
 
+### Tenant image provider settings (COW-207)
+
+Uploads resolve `images.storage_provider` server-side from the authenticated
+tenant before any Squarespace API call:
+
+- missing, disabled, malformed or `"none"` (the platform default) → `400 storage_provider_none`
+- any other value without an upload adapter (e.g. `"cloudinary"`, `"r2"`) → `400 unsupported_storage_provider`
+- `"squarespace"` → the upload proceeds
+
+The five tenant-global keys are `images.storage_provider`, `images.provider`
+(delivery, independent of storage), `images.quality`, `images.widths` and
+`images.cloudinary_cloud_name`. Migration 0036 seeds existing tenants (Urban
+Cowboy explicitly selects `"squarespace"`; the platform default is `"none"`),
+and migration 0045 provisions the neutral defaults for new tenants through an
+`AFTER INSERT ON tenants` trigger plus a forward-only backfill. The client
+fallback `DEFAULT_IMAGE_CONFIG` in `src/lib/imageConfig.ts` is neutral
+(`"none"` for delivery and storage).
+
 ### Error codes
 
 | code | meaning / action |
@@ -108,6 +126,8 @@ enforced):
 | `squarespace_image_limit_reached` | 100 images on one product; curate in Squarespace (see below). |
 | `squarespace_image_error` | Provider reported `ERROR`; nothing was registered. Retry the same file. |
 | `room_product_mapping_not_found` | Run the backfill for that room type. |
+| `storage_provider_none` | Tenant `images.storage_provider` is missing, disabled, malformed or `"none"`. Set it to `"squarespace"` for the tenant. |
+| `unsupported_storage_provider` | Tenant `images.storage_provider` has no implemented upload adapter. |
 | `duplicate_detected` (per-file `duplicate` status) | Identical content already registered; select it or retry with `allowDuplicate`. |
 | `processing` + `pendingImageId` | Still processing; retry the same file with the `pendingImageId`. |
 

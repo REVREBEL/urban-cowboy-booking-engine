@@ -86,9 +86,16 @@ export const SQUARESPACE_SUPPORTED_WIDTHS: readonly number[] = [
   100, 300, 500, 750, 1000, 1500, 2500,
 ];
 
+/**
+ * Platform default is neutral: no delivery transforms and no storage provider.
+ * Tenants opt in through their own `app_settings` rows (`images.provider` and
+ * `images.storage_provider`), resolved with `resolveImageConfigFromSettings` or
+ * `worker/media-upload.ts` for uploads. Urban Cowboy explicitly selects
+ * Squarespace.
+ */
 export const DEFAULT_IMAGE_CONFIG: ImageConfig = {
-  provider: "squarespace",
-  storageProvider: "squarespace",
+  provider: "none",
+  storageProvider: "none",
   widths: [...DEFAULT_IMAGE_WIDTHS],
   quality: 80,
   isLocalDev: false,

@@ -220,6 +220,11 @@
       "id": 44,
       "file": "0044_locations_linkedin_url.sql",
       "sha256": "d8dbf74cfda301abc55d81f507ed07dd871ed1b95ade58854d0876ccf25ba7d8"
+    },
+    {
+      "id": 45,
+      "file": "0045_tenant_image_settings_provisioning.sql",
+      "sha256": "dfbf6783250f50af09a32576f11411a19e9643ac15f985bc0bc3f0acc521dd70"
     }
   ]
 }

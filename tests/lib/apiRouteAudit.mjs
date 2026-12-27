@@ -392,7 +392,7 @@ export function seedBaseline(db) {
 
     UPDATE app_settings SET value='true', enabled=1, is_global=1
       WHERE tenant_id='${TENANT}' AND setting_key='booking.configurable_rate_cards';
-    INSERT INTO app_settings (
+    INSERT OR REPLACE INTO app_settings (
       id, tenant_id, setting_key, group_name, portal_name, description, value_type,
       default_value, value, enabled, is_global, target_table, target_id
     ) VALUES

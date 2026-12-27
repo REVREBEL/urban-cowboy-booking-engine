@@ -253,6 +253,37 @@ test("malformed legacy storage settings return an explicit error without creatin
   db.raw.close();
 });
 
+test("another tenant provisioned with neutral image defaults cannot upload to Squarespace", async () => {
+  const db = d1(makeDb());
+  // A tenant created after migrations receives neutral platform defaults from
+  // the tenant provisioning trigger (migration 0045): never Squarespace.
+  db.raw.exec(`
+    INSERT INTO tenants (id, slug, name) VALUES ('foreign-tenant', 'foreign', 'Foreign Tenant');
+    INSERT INTO locations (id, tenant_id, slug, name)
+      VALUES ('foreign-location', 'foreign-tenant', 'foreign', 'Foreign Property');
+    INSERT INTO room_types (id, tenant_id, location_id, mews_room_category_id, name, slug, sort_order)
+      VALUES ('room-foreign-suite', 'foreign-tenant', 'foreign-location', 'mews-foreign-1', 'Foreign Suite', 'foreign-suite', 1);
+    INSERT INTO squarespace_room_products (tenant_id, room_type_id, mews_sku, squarespace_product_id)
+      VALUES ('foreign-tenant', 'room-foreign-suite', 'mews-foreign-1', 'sqsp-product-foreign');
+  `);
+  const foreignPrincipal: Principal = { ...adminPrincipal, tenantId: "foreign-tenant" };
+  let clientCreated = false;
+  const res = await uploadAdminMedia(
+    uploadCtx(db, multipartRequest({ roomTypeId: "room-foreign-suite" }, [{ name: "file", file: fakeImageFile() }])),
+    makeAuth(foreignPrincipal),
+    { createClient: () => { clientCreated = true; return fakeClient().client; } },
+  );
+  assert.equal(res.status, 400);
+  assert.equal((await res.json() as any).error, "storage_provider_none");
+  assert.equal(clientCreated, false);
+  // Urban Cowboy's explicit Squarespace selection remains intact.
+  assert.equal(
+    (db.raw.prepare("SELECT value FROM app_settings WHERE tenant_id = ? AND setting_key = 'images.storage_provider'").get(TENANT) as any).value,
+    '"squarespace"',
+  );
+  db.raw.close();
+});
+
 test("create upload registers the asset, aliases, version facts and audit row", async () => {
   const db = d1(makeDb());
   const { client } = fakeClient({ imageId: "img-lodge-1" });
