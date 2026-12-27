@@ -164,8 +164,6 @@ function throwForStatus(response: Response, providerMessage: string | null): nev
   );
 }
 
-export interface SquarespaceInventoryImage extends SquarespaceProductImage {}
-
 export interface SquarespaceClient {
   /** Upload a binary and return the accepted (async) image id. */
   uploadProductImage(
@@ -185,47 +183,6 @@ export interface SquarespaceClient {
     imageId: string,
     signal?: AbortSignal,
   ): Promise<SquarespaceProductImage>;
-  /**
-   * Inventory API for COW-212 CDN image sync: read all images attached to the
-   * supplied product IDs in one `GET /v2/commerce/products/{productIdCsvs}`.
-   * Optional so legacy upload-only client fakes stay valid.
-   */
-  listProductImages?(
-    productIds: string[],
-    signal?: AbortSignal,
-  ): Promise<SquarespaceInventoryImage[]>;
-}
-
-/** Parse every product image from a `ProductListResponseV2` payload. */
-export function parseSquarespaceProductImages(payload: unknown): SquarespaceInventoryImage[] {
-  if (!payload || typeof payload !== "object") {
-    throw new SquarespaceError("invalid_response", "Squarespace inventory response was not an object");
-  }
-  const products = (payload as { products?: unknown }).products;
-  if (!Array.isArray(products)) {
-    throw new SquarespaceError("invalid_response", "Squarespace inventory response had no products array");
-  }
-  const images: SquarespaceInventoryImage[] = [];
-  const seen = new Set<string>();
-  for (const entry of products) {
-    if (!entry || typeof entry !== "object" || !Array.isArray((entry as Record<string, unknown>).images)) continue;
-    for (const raw of (entry as { images: unknown[] }).images) {
-      if (!raw || typeof raw !== "object") continue;
-      const image = raw as Record<string, unknown>;
-      const id = typeof image.id === "string" ? image.id.trim() : "";
-      const url = typeof image.url === "string" ? image.url.trim() : "";
-      if (!id || !/^https?:\/\//i.test(url)) continue;
-      const dedupeKey = `${id}\0${url}`;
-      if (seen.has(dedupeKey)) continue;
-      seen.add(dedupeKey);
-      const { width, height } = parseSquarespaceDimensions(image.originalSize);
-      const altText = typeof image.altText === "string" && image.altText.trim() ? image.altText.trim() : null;
-      const orderIndex =
-        typeof image.orderIndex === "number" && Number.isInteger(image.orderIndex) ? image.orderIndex : null;
-      images.push({ id, url, altText, orderIndex, width, height });
-    }
-  }
-  return images;
 }
 
 /**
@@ -557,29 +514,6 @@ export function createSquarespaceClient(
       );
       const body: unknown = await response.json().catch(() => null);
       return parseProductImagePayload(productId, imageId, body);
-    },
-
-    async listProductImages(productIds, signal) {
-      // v2 product inventory is read via the comma-separated product id path.
-      // Batching keeps the URL bounded for tenants with many mapped products.
-      const all: SquarespaceInventoryImage[] = [];
-      const seen = new Set<string>();
-      const batchSize = 25;
-      for (let i = 0; i < productIds.length; i += batchSize) {
-        const csv = productIds.slice(i, i + batchSize).map(encodeURIComponent).join(",");
-        const response = await squarespaceFetch(
-          `/v2/commerce/products/${encodeURIComponent(csv)}`,
-          { method: "GET", signal },
-        );
-        const body: unknown = await response.json().catch(() => null);
-        for (const image of parseSquarespaceProductImages(body)) {
-          const key = `${image.id}\0${image.url}`;
-          if (seen.has(key)) continue;
-          seen.add(key);
-          all.push(image);
-        }
-      }
-      return all;
     },
   };
 }
