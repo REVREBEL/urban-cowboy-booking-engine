@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import test from "node:test";
 import { extractRoutes, normalizePattern, parseProxyAllowlist, isProxyAllowed, readSources, HTTP_METHODS } from "../scripts/api/lib/route-extractor.mjs";
 import { stringify, parse } from "../scripts/api/lib/yaml.mjs";
@@ -240,7 +241,7 @@ test("OpenAPI breaking-change gate detects breaking changes and allows additive/
         get: {
           operationId: "get_example",
           security: [],
-          parameters: [{ name: "filter", in: "query", required: false, schema: { type: "string" } }],
+          parameters: [{ name: "filter", in: "query", required: false, schema: { type: "string", maxLength: 100 } }],
           responses: {
             "200": {
               description: "OK",
@@ -248,11 +249,41 @@ test("OpenAPI breaking-change gate detects breaking changes and allows additive/
                 "application/json": {
                   schema: {
                     type: "object",
-                    properties: { id: { type: "string" }, count: { type: "integer" } },
+                    required: ["id"],
+                    properties: {
+                      id: { type: "string" },
+                      count: { type: "integer" },
+                      note: { type: ["string", "null"] },
+                      status: { type: "string", enum: ["draft", "published"] },
+                      optionalTag: { type: "string" },
+                      ratio: { type: "number" },
+                    },
                   },
                 },
               },
             },
+          },
+        },
+        post: {
+          operationId: "post_example",
+          security: [{ cloudflareAccessAssertion: [] }],
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    name: { type: "string", minLength: 1, maxLength: 100 },
+                    score: { type: "integer", maximum: 100 },
+                    mode: { type: "string", enum: ["a", "b"] },
+                  },
+                },
+              },
+            },
+          },
+          responses: {
+            "200": { description: "OK" },
           },
         },
       },
@@ -272,30 +303,82 @@ test("OpenAPI breaking-change gate detects breaking changes and allows additive/
   };
   assert.deepEqual(detectBreakingChanges(sampleBase, structuredClone(sampleBase)), []);
 
-  // Breaking: removed path
+  // Breaking: removed path, removed operation, added required query param, removed response prop, tightened security
   const removedPath = structuredClone(sampleBase);
   delete removedPath.paths["/api/opaque"];
   assert.ok(detectBreakingChanges(sampleBase, removedPath).some((f) => f.includes("path removed")));
 
-  // Breaking: removed operation
   const removedOp = structuredClone(sampleBase);
   delete removedOp.paths["/api/example"].get;
   assert.ok(detectBreakingChanges(sampleBase, removedOp).some((f) => f.includes("operation removed")));
 
-  // Breaking: added required query parameter
   const reqParam = structuredClone(sampleBase);
   reqParam.paths["/api/example"].get.parameters.push({ name: "tenant", in: "query", required: true, schema: { type: "string" } });
   assert.ok(detectBreakingChanges(sampleBase, reqParam).some((f) => f.includes("required parameter added")));
 
-  // Breaking: removed 200 response property from concrete schema
   const removedProp = structuredClone(sampleBase);
   delete removedProp.paths["/api/example"].get.responses["200"].content["application/json"].schema.properties.count;
   assert.ok(detectBreakingChanges(sampleBase, removedProp).some((f) => f.includes("response property removed")));
 
-  // Breaking: tightened security from public to authenticated
   const tightenedSec = structuredClone(sampleBase);
   tightenedSec.paths["/api/example"].get.security = [{ cloudflareAccessAssertion: [] }];
   assert.ok(detectBreakingChanges(sampleBase, tightenedSec).some((f) => f.includes("security tightened")));
+
+  // Finding 1 regressions: request contravariance & parameter schemas
+  const reqTypeChange = structuredClone(sampleBase);
+  reqTypeChange.paths["/api/example"].post.requestBody.content["application/json"].schema.properties.name.type = "integer";
+  assert.ok(detectBreakingChanges(sampleBase, reqTypeChange).some((f) => f.includes("request type changed incompatibly")));
+
+  const reqMaxLen = structuredClone(sampleBase);
+  reqMaxLen.paths["/api/example"].post.requestBody.content["application/json"].schema.properties.name.maxLength = 10;
+  assert.ok(detectBreakingChanges(sampleBase, reqMaxLen).some((f) => f.includes("request maxLength tightened")));
+
+  const reqMinLen = structuredClone(sampleBase);
+  reqMinLen.paths["/api/example"].post.requestBody.content["application/json"].schema.properties.name.minLength = 5;
+  assert.ok(detectBreakingChanges(sampleBase, reqMinLen).some((f) => f.includes("request minLength tightened")));
+
+  const reqMax = structuredClone(sampleBase);
+  reqMax.paths["/api/example"].post.requestBody.content["application/json"].schema.properties.score.maximum = 50;
+  assert.ok(detectBreakingChanges(sampleBase, reqMax).some((f) => f.includes("request maximum tightened")));
+
+  const paramTypeChange = structuredClone(sampleBase);
+  paramTypeChange.paths["/api/example"].get.parameters[0].schema.type = "integer";
+  assert.ok(detectBreakingChanges(sampleBase, paramTypeChange).some((f) => f.includes("param(query filter): request type changed incompatibly")));
+
+  const paramMaxLen = structuredClone(sampleBase);
+  paramMaxLen.paths["/api/example"].get.parameters[0].schema.maxLength = 10;
+  assert.ok(detectBreakingChanges(sampleBase, paramMaxLen).some((f) => f.includes("param(query filter): request maxLength tightened")));
+
+  // Non-breaking request widening
+  const reqWiden = structuredClone(sampleBase);
+  reqWiden.paths["/api/example"].post.requestBody.content["application/json"].schema.properties.name.maxLength = 200;
+  reqWiden.paths["/api/example"].post.requestBody.content["application/json"].schema.properties.name.type = ["string", "null"];
+  reqWiden.paths["/api/example"].post.requestBody.content["application/json"].schema.properties.score.type = "number";
+  assert.deepEqual(detectBreakingChanges(sampleBase, reqWiden), []);
+
+  // Finding 2 regressions: response covariance (outputs(head) ⊆ outputs(base))
+  const resNullable = structuredClone(sampleBase);
+  resNullable.paths["/api/example"].get.responses["200"].content["application/json"].schema.properties.id.type = ["string", "null"];
+  assert.ok(detectBreakingChanges(sampleBase, resNullable).some((f) => f.includes("response type widened incompatibly")));
+
+  const resOptionalId = structuredClone(sampleBase);
+  resOptionalId.paths["/api/example"].get.responses["200"].content["application/json"].schema.required = [];
+  assert.ok(detectBreakingChanges(sampleBase, resOptionalId).some((f) => f.includes("response property became optional (id)")));
+
+  const resIntToNum = structuredClone(sampleBase);
+  resIntToNum.paths["/api/example"].get.responses["200"].content["application/json"].schema.properties.count.type = "number";
+  assert.ok(detectBreakingChanges(sampleBase, resIntToNum).some((f) => f.includes("response type widened incompatibly")));
+
+  const resEnumAdded = structuredClone(sampleBase);
+  resEnumAdded.paths["/api/example"].get.responses["200"].content["application/json"].schema.properties.status.enum.push("archived");
+  assert.ok(detectBreakingChanges(sampleBase, resEnumAdded).some((f) => f.includes("response enum value added")));
+
+  // Non-breaking response narrowing: nullable -> non-null, optional -> required, number -> integer
+  const resNarrow = structuredClone(sampleBase);
+  resNarrow.paths["/api/example"].get.responses["200"].content["application/json"].schema.properties.note.type = "string";
+  resNarrow.paths["/api/example"].get.responses["200"].content["application/json"].schema.required.push("optionalTag");
+  resNarrow.paths["/api/example"].get.responses["200"].content["application/json"].schema.properties.ratio.type = "integer";
+  assert.deepEqual(detectBreakingChanges(sampleBase, resNarrow), []);
 
   // Non-breaking: additive path, optional parameter, refined GenericObject response
   const additive = structuredClone(sampleBase);
@@ -307,17 +390,72 @@ test("OpenAPI breaking-change gate detects breaking changes and allows additive/
     properties: { ok: { type: "boolean" } },
   };
   assert.deepEqual(detectBreakingChanges(sampleBase, additive), []);
+});
 
-  // Verify against origin/main when available in the current git checkout.
-  let hasOriginMain = false;
+test("OpenAPI breaking-change CLI honors explicit approval override independently of origin/main", () => {
+  const dir = mkdtempSync(join(tmpdir(), "uc-breaking-"));
+  const baseFile = join(dir, "base.yaml");
+  const headFile = join(dir, "head.yaml");
+  const script = resolve(root, "scripts/api/check-openapi-breaking.mjs");
   try {
-    execFileSync("git", ["rev-parse", "--verify", "origin/main"], { cwd: root, stdio: "ignore" });
-    hasOriginMain = true;
-  } catch {
-    hasOriginMain = false;
-  }
-  if (hasOriginMain) {
-    assert.match(run("scripts/api/check-openapi-breaking.mjs", ["--base", "origin/main"]), /passed \(0 breaking changes\)/);
+    writeFileSync(baseFile, stringify({
+      openapi: "3.1.0",
+      paths: {
+        "/api/item": {
+          get: {
+            operationId: "get_item",
+            responses: {
+              "200": {
+                description: "OK",
+                content: { "application/json": { schema: { type: "object", required: ["id"], properties: { id: { type: "string" } } } } },
+              },
+            },
+          },
+        },
+      },
+    }));
+    writeFileSync(headFile, stringify({
+      openapi: "3.1.0",
+      paths: {
+        "/api/item": {
+          get: {
+            operationId: "get_item",
+            responses: {
+              "200": {
+                description: "OK",
+                content: { "application/json": { schema: { type: "object", properties: { id: { type: ["string", "null"] } } } } },
+              },
+            },
+          },
+        },
+      },
+    }));
+
+    const blocked = spawnSync(process.execPath, [script, "--base-file", baseFile, "--head-file", headFile], {
+      cwd: root,
+      encoding: "utf8",
+      env: { ...process.env, ALLOW_BREAKING_API_CHANGE: "0" },
+    });
+    assert.notEqual(blocked.status, 0);
+    assert.match(blocked.stderr, /FAILED/);
+
+    const envApproved = spawnSync(process.execPath, [script, "--base-file", baseFile, "--head-file", headFile], {
+      cwd: root,
+      encoding: "utf8",
+      env: { ...process.env, ALLOW_BREAKING_API_CHANGE: "1" },
+    });
+    assert.equal(envApproved.status, 0);
+    assert.match(envApproved.stderr, /WARNING \(breaking-api-approved\)/);
+
+    const flagApproved = spawnSync(process.execPath, [script, "--base-file", baseFile, "--head-file", headFile, "--allow-breaking"], {
+      cwd: root,
+      encoding: "utf8",
+      env: { ...process.env, ALLOW_BREAKING_API_CHANGE: "0" },
+    });
+    assert.equal(flagApproved.status, 0);
+    assert.match(flagApproved.stderr, /WARNING \(breaking-api-approved\)/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
   }
 });
 

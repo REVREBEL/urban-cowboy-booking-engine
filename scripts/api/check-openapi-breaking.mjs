@@ -58,18 +58,70 @@ function collectParams(spec, pathItem, operation) {
   return map;
 }
 
+function inferConstType(value) {
+  if (value === null) return "null";
+  if (Array.isArray(value)) return "array";
+  if (typeof value === "number") return Number.isInteger(value) ? "integer" : "number";
+  if (typeof value === "object") return "object";
+  return typeof value;
+}
+
 function normalizeTypes(schema) {
   if (!schema || typeof schema !== "object") return null;
-  if (Array.isArray(schema.type)) return new Set(schema.type);
-  if (typeof schema.type === "string") return new Set([schema.type]);
-  if (schema.properties && typeof schema.properties === "object") return new Set(["object"]);
-  if (schema.items) return new Set(["array"]);
+  let set = null;
+  if (Array.isArray(schema.type)) set = new Set(schema.type);
+  else if (typeof schema.type === "string") set = new Set([schema.type]);
+  else if ("const" in schema) set = new Set([inferConstType(schema.const)]);
+  else if (schema.properties && typeof schema.properties === "object") set = new Set(["object"]);
+  else if (schema.items) set = new Set(["array"]);
+  if (set && schema.nullable === true) set.add("null");
+  return set;
+}
+
+function getEnumValues(schema) {
+  if (!schema || typeof schema !== "object") return null;
+  if (Array.isArray(schema.enum)) return schema.enum;
+  if ("const" in schema) return [schema.const];
   return null;
 }
 
-function isTypeCompatibleForResponse(baseType, headTypes) {
-  if (headTypes.has(baseType)) return true;
-  if (baseType === "integer" && headTypes.has("number")) return true;
+function effectiveUpperBound(schema) {
+  if (!schema || typeof schema !== "object") return null;
+  const candidates = [];
+  if (typeof schema.exclusiveMaximum === "number") {
+    candidates.push({ value: schema.exclusiveMaximum, exclusive: true });
+  }
+  if (typeof schema.maximum === "number") {
+    candidates.push({ value: schema.maximum, exclusive: schema.exclusiveMaximum === true });
+  }
+  if (candidates.length === 0) return null;
+  return candidates.reduce((best, cur) => {
+    if (cur.value < best.value) return cur;
+    if (cur.value === best.value && cur.exclusive && !best.exclusive) return cur;
+    return best;
+  });
+}
+
+function effectiveLowerBound(schema) {
+  if (!schema || typeof schema !== "object") return null;
+  const candidates = [];
+  if (typeof schema.exclusiveMinimum === "number") {
+    candidates.push({ value: schema.exclusiveMinimum, exclusive: true });
+  }
+  if (typeof schema.minimum === "number") {
+    candidates.push({ value: schema.minimum, exclusive: schema.exclusiveMinimum === true });
+  }
+  if (candidates.length === 0) return null;
+  return candidates.reduce((best, cur) => {
+    if (cur.value > best.value) return cur;
+    if (cur.value === best.value && cur.exclusive && !best.exclusive) return cur;
+    return best;
+  });
+}
+
+function typeAllowed(type, allowedSet) {
+  if (allowedSet.has(type)) return true;
+  if (type === "integer" && allowedSet.has("number")) return true;
   return false;
 }
 
@@ -77,38 +129,115 @@ function hasConcreteProperties(schema) {
   return Boolean(schema && typeof schema === "object" && schema.properties && typeof schema.properties === "object" && Object.keys(schema.properties).length > 0);
 }
 
+// Contravariant check for inputs (requestBody, parameters): accepted(base) ⊆ accepted(head).
 function checkRequestSchema(baseSpec, headSpec, baseRaw, headRaw, prefix, findings) {
   const baseSchema = resolveRef(baseSpec, baseRaw);
   const headSchema = resolveRef(headSpec, headRaw);
   if (!baseSchema || !headSchema) return;
 
-  if (Array.isArray(baseSchema.enum) && Array.isArray(headSchema.enum)) {
-    const headEnum = new Set(headSchema.enum.map((v) => JSON.stringify(v)));
-    for (const val of baseSchema.enum) {
-      if (!headEnum.has(JSON.stringify(val))) {
-        findings.push(`${prefix}: request enum value removed (${JSON.stringify(val)})`);
+  const baseTypes = normalizeTypes(baseSchema);
+  const headTypes = normalizeTypes(headSchema);
+  if (baseTypes && headTypes) {
+    for (const t of baseTypes) {
+      if (!typeAllowed(t, headTypes)) {
+        findings.push(`${prefix}: request type changed incompatibly (${[...baseTypes].join("|")} -> ${[...headTypes].join("|")})`);
+        return;
+      }
+    }
+  } else if (!baseTypes && headTypes) {
+    findings.push(`${prefix}: request type restricted to ${[...headTypes].join("|")}`);
+    return;
+  }
+
+  const baseEnum = getEnumValues(baseSchema);
+  const headEnum = getEnumValues(headSchema);
+  if (headEnum) {
+    if (!baseEnum) {
+      findings.push(`${prefix}: request enum constraint added`);
+    } else {
+      const headSet = new Set(headEnum.map((v) => JSON.stringify(v)));
+      for (const val of baseEnum) {
+        if (!headSet.has(JSON.stringify(val))) {
+          findings.push(`${prefix}: request enum value removed (${JSON.stringify(val)})`);
+        }
       }
     }
   }
 
-  const baseProps = hasConcreteProperties(baseSchema) ? baseSchema.properties : null;
-  const headProps = headSchema.properties && typeof headSchema.properties === "object" ? headSchema.properties : null;
+  const baseUpper = effectiveUpperBound(baseSchema);
+  const headUpper = effectiveUpperBound(headSchema);
+  if (headUpper && (!baseUpper || headUpper.value < baseUpper.value || (headUpper.value === baseUpper.value && headUpper.exclusive && !baseUpper.exclusive))) {
+    findings.push(`${prefix}: request maximum tightened (${baseUpper ? `${baseUpper.exclusive ? "<" : "<="}${baseUpper.value}` : "unbounded"} -> ${headUpper.exclusive ? "<" : "<="}${headUpper.value})`);
+  }
+
+  const baseLower = effectiveLowerBound(baseSchema);
+  const headLower = effectiveLowerBound(headSchema);
+  if (headLower && (!baseLower || headLower.value > baseLower.value || (headLower.value === baseLower.value && headLower.exclusive && !baseLower.exclusive))) {
+    findings.push(`${prefix}: request minimum tightened (${baseLower ? `${baseLower.exclusive ? ">" : ">="}${baseLower.value}` : "unbounded"} -> ${headLower.exclusive ? ">" : ">="}${headLower.value})`);
+  }
+
+  for (const key of ["maxLength", "maxItems", "maxProperties"]) {
+    if (typeof headSchema[key] === "number" && (typeof baseSchema[key] !== "number" || headSchema[key] < baseSchema[key])) {
+      findings.push(`${prefix}: request ${key} tightened (${baseSchema[key] ?? "unbounded"} -> ${headSchema[key]})`);
+    }
+  }
+
+  for (const key of ["minLength", "minItems", "minProperties"]) {
+    if (typeof headSchema[key] === "number") {
+      if (typeof baseSchema[key] !== "number") {
+        if (headSchema[key] > 0) {
+          findings.push(`${prefix}: request ${key} tightened (0 -> ${headSchema[key]})`);
+        }
+      } else if (headSchema[key] > baseSchema[key]) {
+        findings.push(`${prefix}: request ${key} tightened (${baseSchema[key]} -> ${headSchema[key]})`);
+      }
+    }
+  }
+
+  if (headSchema.pattern && headSchema.pattern !== baseSchema.pattern) {
+    findings.push(`${prefix}: request pattern changed/added`);
+  }
+
+  if (headSchema.format && headSchema.format !== baseSchema.format) {
+    findings.push(`${prefix}: request format changed/added`);
+  }
+
+  if (!baseSchema.uniqueItems && headSchema.uniqueItems === true) {
+    findings.push(`${prefix}: request uniqueItems added`);
+  }
+
+  if (typeof headSchema.multipleOf === "number" && headSchema.multipleOf > 0) {
+    if (typeof baseSchema.multipleOf !== "number" || baseSchema.multipleOf <= 0) {
+      findings.push(`${prefix}: request multipleOf tightened (none -> ${headSchema.multipleOf})`);
+    } else {
+      const ratio = baseSchema.multipleOf / headSchema.multipleOf;
+      if (Math.abs(ratio - Math.round(ratio)) > 1e-12) {
+        findings.push(`${prefix}: request multipleOf tightened (${baseSchema.multipleOf} -> ${headSchema.multipleOf})`);
+      }
+    }
+  }
+
+  if (baseSchema.additionalProperties !== false && headSchema.additionalProperties === false) {
+    findings.push(`${prefix}: request additionalProperties disallowed`);
+  }
+
   const baseReq = new Set(Array.isArray(baseSchema.required) ? baseSchema.required : []);
   const headReq = new Set(Array.isArray(headSchema.required) ? headSchema.required : []);
+  for (const reqName of headReq) {
+    if (!baseReq.has(reqName)) {
+      findings.push(`${prefix}: request property became required (${reqName})`);
+    }
+  }
 
-  if (baseProps) {
-    for (const propName of Object.keys(baseProps)) {
+  const headProps = headSchema.properties && typeof headSchema.properties === "object" ? headSchema.properties : null;
+  if (hasConcreteProperties(baseSchema)) {
+    for (const [propName, baseProp] of Object.entries(baseSchema.properties)) {
       if (!headProps || !(propName in headProps)) {
-        if (headSchema.additionalProperties !== true || hasConcreteProperties(headSchema)) {
+        if (headSchema.additionalProperties === false || (hasConcreteProperties(headSchema) && headSchema.additionalProperties !== true)) {
           findings.push(`${prefix}: request property removed (${propName})`);
         }
       } else {
-        checkRequestSchema(baseSpec, headSpec, baseProps[propName], headProps[propName], `${prefix}.${propName}`, findings);
-      }
-    }
-    for (const reqName of headReq) {
-      if (!baseReq.has(reqName)) {
-        findings.push(`${prefix}: request property became required (${reqName})`);
+        checkRequestSchema(baseSpec, headSpec, baseProp, headProps[propName], `${prefix}.${propName}`, findings);
       }
     }
   }
@@ -118,6 +247,7 @@ function checkRequestSchema(baseSpec, headSpec, baseRaw, headRaw, prefix, findin
   }
 }
 
+// Covariant check for outputs (2xx responses): outputs(head) ⊆ outputs(base).
 function checkResponseSchema(baseSpec, headSpec, baseRaw, headRaw, prefix, findings) {
   const baseSchema = resolveRef(baseSpec, baseRaw);
   const headSchema = resolveRef(headSpec, headRaw);
@@ -126,11 +256,37 @@ function checkResponseSchema(baseSpec, headSpec, baseRaw, headRaw, prefix, findi
   const baseTypes = normalizeTypes(baseSchema);
   const headTypes = normalizeTypes(headSchema);
   if (baseTypes && headTypes) {
-    for (const t of baseTypes) {
-      if (!isTypeCompatibleForResponse(t, headTypes)) {
-        findings.push(`${prefix}: response type changed incompatibly (${[...baseTypes].join("|")} -> ${[...headTypes].join("|")})`);
+    for (const t of headTypes) {
+      if (!typeAllowed(t, baseTypes)) {
+        findings.push(`${prefix}: response type widened incompatibly (${[...baseTypes].join("|")} -> ${[...headTypes].join("|")})`);
         return;
       }
+    }
+  } else if (baseTypes && !headTypes) {
+    findings.push(`${prefix}: response type constraint removed (${[...baseTypes].join("|")} -> any)`);
+    return;
+  }
+
+  const baseEnum = getEnumValues(baseSchema);
+  const headEnum = getEnumValues(headSchema);
+  if (baseEnum) {
+    if (!headEnum) {
+      findings.push(`${prefix}: response enum constraint removed`);
+    } else {
+      const baseSet = new Set(baseEnum.map((v) => JSON.stringify(v)));
+      for (const val of headEnum) {
+        if (!baseSet.has(JSON.stringify(val))) {
+          findings.push(`${prefix}: response enum value added (${JSON.stringify(val)})`);
+        }
+      }
+    }
+  }
+
+  const baseReq = new Set(Array.isArray(baseSchema.required) ? baseSchema.required : []);
+  const headReq = new Set(Array.isArray(headSchema.required) ? headSchema.required : []);
+  for (const reqName of baseReq) {
+    if (!headReq.has(reqName)) {
+      findings.push(`${prefix}: response property became optional (${reqName})`);
     }
   }
 
@@ -192,8 +348,20 @@ export function detectBreakingChanges(baseSpec, headSpec) {
         const headParam = headParams.get(key);
         if (!headParam) {
           findings.push(`${opLabel}: parameter removed (${baseParam.in} ${baseParam.name})`);
-        } else if (!baseParam.required && headParam.required === true) {
-          findings.push(`${opLabel}: parameter became required (${baseParam.in} ${baseParam.name})`);
+        } else {
+          if (!baseParam.required && headParam.required === true) {
+            findings.push(`${opLabel}: parameter became required (${baseParam.in} ${baseParam.name})`);
+          }
+          if (baseParam.schema || headParam.schema) {
+            checkRequestSchema(
+              baseSpec,
+              headSpec,
+              baseParam.schema ?? {},
+              headParam.schema ?? {},
+              `${opLabel} param(${baseParam.in} ${baseParam.name})`,
+              findings,
+            );
+          }
         }
       }
       for (const [key, headParam] of headParams) {

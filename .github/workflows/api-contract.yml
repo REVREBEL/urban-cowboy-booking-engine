@@ -2,6 +2,7 @@ name: API contract
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
   push:
     branches:
       - main
@@ -57,14 +58,14 @@ jobs:
           node scripts/api/generate-route-matrix.mjs
           git diff --exit-code -- docs/api
 
-      - name: Reject unapproved breaking OpenAPI changes
-        if: github.event_name == 'pull_request'
-        env:
-          ALLOW_BREAKING_API_CHANGE: ${{ contains(github.event.pull_request.labels.*.name, 'breaking-api-approved') && '1' || '0' }}
-        run: node scripts/api/check-openapi-breaking.mjs --base "origin/${{ github.base_ref }}"
-
       - name: Verify generated D1 schema and frontend client
         run: pnpm run api:toolchain:check
 
       - name: API contract unit tests
         run: node --test tests/apiContract.test.mjs
+
+      - name: Reject unapproved breaking OpenAPI changes
+        if: github.event_name == 'pull_request'
+        env:
+          ALLOW_BREAKING_API_CHANGE: ${{ contains(github.event.pull_request.labels.*.name, 'breaking-api-approved') && '1' || '0' }}
+        run: node scripts/api/check-openapi-breaking.mjs --base "origin/${{ github.base_ref }}"
