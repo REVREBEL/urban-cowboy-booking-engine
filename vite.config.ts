@@ -18,6 +18,7 @@ export default defineConfig(({ isSsrBuild }) => ({
   resolve: {
     alias: {
       "@": fileURLToPath(new URL("./src", import.meta.url)),
+      "@components": fileURLToPath(new URL("./src/components", import.meta.url)),
     },
   },
   build: {
