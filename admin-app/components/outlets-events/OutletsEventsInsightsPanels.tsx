@@ -448,20 +448,43 @@ export function EventsAdminPanel({ api: externalApi, referenceApi: externalRefer
         locationId = String(match.id);
         setSelectedLocationId(locationId);
       }
+      const nextStart = fromDateTimeLocal(startsAt, timeZone);
+      const previousStart = selectedEvent?.startsAt ?? selectedEvent?.starts_at;
+      const shiftBoundary = (boundary: string | null | undefined) => {
+        if (!boundary || !previousStart) return boundary ?? null;
+        const delta = Date.parse(nextStart) - Date.parse(previousStart);
+        return delta === 0 ? boundary : new Date(Date.parse(boundary) + delta).toISOString();
+      };
+      // Send a canonical payload instead of retained DB aliases. Explicit nulls
+      // must clear fields, and rescheduling must preserve schedule duration.
+      const sameVenueType = venueType === (selectedEvent?.venueType ?? selectedEvent?.venue_type);
+      const namedVenue = venueType === "custom" || venueType === "offsite" ? venueName.trim() || null : null;
       const payload = {
-        ...selectedEvent,
-        source_image_url: null,
         sourceImageUrl: sourceImageUrl.trim() || null,
         ...(selectedEvent?.source ? { isLocked } : {}),
         locationId,
         title,
         slug: slug || null,
+        shortDescription: selectedEvent?.shortDescription ?? selectedEvent?.short_description ?? null,
+        longDescription: selectedEvent?.longDescription ?? selectedEvent?.long_description ?? null,
+        readMoreUrl: selectedEvent?.readMoreUrl ?? selectedEvent?.read_more_url ?? null,
+        adultsOnly21: Boolean(selectedEvent?.adultsOnly21 ?? selectedEvent?.adults_only_21),
+        capacity: selectedEvent?.capacity ?? null,
+        displayFlag: Boolean(selectedEvent?.displayFlag ?? selectedEvent?.display_flag ?? true),
+        mediaAssetId: selectedEvent?.mediaAssetId ?? selectedEvent?.media_asset_id ?? null,
         venueType,
-        venueName: venueName || null,
-        venueAddress: venueAddress || null,
+        venueName: namedVenue,
+        venueAddress: venueAddress.trim() || null,
+        venueOutletId: sameVenueType && (venueType === "onsite" || (venueType === "offsite" && !namedVenue))
+          ? selectedEvent?.venueOutletId ?? selectedEvent?.venue_outlet_id ?? null : null,
+        venueBuildingId: sameVenueType && venueType === "onsite"
+          ? selectedEvent?.venueBuildingId ?? selectedEvent?.venue_building_id ?? null : null,
         timeZone,
-        startsAt: fromDateTimeLocal(startsAt, timeZone),
+        startsAt: nextStart,
+        endsAt: shiftBoundary(selectedEvent?.endsAt ?? selectedEvent?.ends_at),
         recurrenceType,
+        repeatEvery: recurrenceType === "one_time" ? 1 : selectedEvent?.repeatEvery ?? selectedEvent?.repeat_every ?? 1,
+        recurrenceEndAt: recurrenceType === "one_time" ? null : shiftBoundary(selectedEvent?.recurrenceEndAt ?? selectedEvent?.recurrence_end_at),
         weekdays: recurrenceType === "weekly" ? weekdays : [],
         status,
       };

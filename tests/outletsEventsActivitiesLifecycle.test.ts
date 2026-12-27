@@ -1767,6 +1767,35 @@ test("11. Admin UI editor round-trip for Outlets (latitude/longitude), Events (v
     assert.deepEqual(savedEventWeekdays.map((r) => r.weekday), [5]);
     eventView.unmount();
 
+    db.prepare("UPDATE events SET ends_at = ?, recurrence_end_at = ? WHERE id = ?")
+      .run("2027-02-02T02:30:00.000Z", "2027-02-09T00:30:00.000Z", savedEvent.id);
+    const editView = render(
+      React.createElement(
+        AdminPropertyProvider,
+        { properties: PORTFOLIO_PROPERTIES, initialPropertyId: "all", isSwitchingDelivered: true },
+        React.createElement(EventsAdminPanel, { api, referenceApi: api }),
+      ),
+    );
+    await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
+    fireEvent.click(screen.getByRole("button", { name: "Campfire Vinyl Sessions" }));
+    fireEvent.change(screen.getByLabelText("Venue Type"), { target: { value: "unknown" } });
+    fireEvent.change(screen.getByLabelText("Venue Address"), { target: { value: "" } });
+    fireEvent.change(screen.getByLabelText("Event Date and Time"), { target: { value: "2027-03-01T19:30" } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /Save Event/i }));
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    const rescheduled = db.prepare("SELECT * FROM events WHERE id = ?").get(savedEvent.id) as any;
+    assert.equal(rescheduled.venue_type, "unknown");
+    assert.equal(rescheduled.venue_name, null);
+    assert.equal(rescheduled.venue_address, null);
+    assert.equal(rescheduled.venue_outlet_id, null);
+    assert.equal(rescheduled.venue_building_id, null);
+    assert.equal(rescheduled.starts_at, "2027-03-02T00:30:00.000Z");
+    assert.equal(rescheduled.ends_at, "2027-03-02T02:30:00.000Z");
+    assert.equal(rescheduled.recurrence_end_at, "2027-03-09T00:30:00.000Z");
+    editView.unmount();
+
     // 11c. LocalInsightsAdminPanel round-trip (activity creation + property assignment toggles)
     const insightsView = render(
       React.createElement(
