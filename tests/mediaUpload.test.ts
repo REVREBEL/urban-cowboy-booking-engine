@@ -46,6 +46,7 @@ function makeDb() {
     "migration-history/0001-0031/0008_durable_hotspots.sql",
     "migration-history/0001-0031/0009_media_placement_flags.sql",
     "migration-history/0001-0031/0024_schema_metadata.sql",
+    "migration-history/0001-0031/0029_app_settings_registry.sql",
   ]) {
     db.exec(read(file));
   }
