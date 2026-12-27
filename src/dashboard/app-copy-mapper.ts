@@ -127,9 +127,11 @@ export function mapAppCopyCatalog(response: AppCopyAdminResponse | null | undefi
   if (!response) return { groups: [], definitionCount: 0, cardCount: 0 };
 
   const catalogGroups: AppCopyGroup[] = response.groups ?? [];
+  const disabledIds = new Set(catalogGroups.filter(group => group.isEnabled === false).map(group => group.id));
   const byId = new Map<string, WorkingGroup>();
   const byName = new Map<string, WorkingGroup>();
   for (const group of catalogGroups) {
+    if (disabledIds.has(group.id)) continue;
     const working: WorkingGroup = {
       id: group.id,
       title: group.name,
@@ -142,7 +144,7 @@ export function mapAppCopyCatalog(response: AppCopyAdminResponse | null | undefi
     byName.set(group.name, working);
   }
 
-  const definitions = response.definitions ?? [];
+  const definitions = (response.definitions ?? []).filter(definition => !definition.groupId || !disabledIds.has(definition.groupId));
   for (const definition of definitions) {
     const catalogGroup =
       (definition.groupId ? byId.get(definition.groupId) : undefined)

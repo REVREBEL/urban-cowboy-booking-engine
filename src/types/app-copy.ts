@@ -42,6 +42,8 @@ export interface AppCopyOverride {
 
 /** Catalog row from sys_app_copy_groups: names, descriptions and ordering. */
 export interface AppCopyGroup {
+  settingKey?: string | null;
+  isEnabled?: boolean;
   id: string;
   name: string;
   description: string;

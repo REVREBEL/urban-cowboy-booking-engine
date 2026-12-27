@@ -210,6 +210,16 @@
       "id": 42,
       "file": "0042_wordsmith_policy_limit_75.sql",
       "sha256": "4f954320162023084cb17c9a87ae1caa3e239384b3cac673396842f0fd3a373e"
+    },
+    {
+      "id": 43,
+      "file": "0043_wordsmith_group_visibility.sql",
+      "sha256": "9a7cb55b5ed95220bcbeed6520ab0514f96fe63068a851e5d464f8d4761278b6"
+    },
+    {
+      "id": 44,
+      "file": "0044_locations_linkedin_url.sql",
+      "sha256": "d8dbf74cfda301abc55d81f507ed07dd871ed1b95ade58854d0876ccf25ba7d8"
     }
   ]
 }

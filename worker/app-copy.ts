@@ -76,6 +76,8 @@ interface OverrideRow {
 }
 
 interface GroupRow {
+  setting_key: string | null;
+  is_enabled: number;
   id: string;
   name: string;
   description: string;
@@ -206,15 +208,26 @@ async function loadDefinitions(db: D1Database): Promise<DefinitionRow[]> {
   return (result.results ?? []) as unknown as DefinitionRow[];
 }
 
-async function loadGroups(db: D1Database): Promise<AppCopyGroup[]> {
+async function loadGroups(db: D1Database, tenantId: string): Promise<AppCopyGroup[]> {
   const result = await db.prepare(
-    "SELECT id, name, description, sort_order FROM sys_app_copy_groups ORDER BY sort_order, id",
-  ).all();
+    `SELECT g.id, g.name, g.description, g.sort_order, g.setting_key,
+       CASE WHEN g.setting_key IS NULL THEN 1
+            WHEN s.value_type = 'boolean'
+              AND COALESCE(a.enabled, 1) = 1
+              AND json_type(COALESCE(a.value, s.default_value)) = 'true' THEN 1
+            ELSE 0 END AS is_enabled
+       FROM sys_app_copy_groups g
+       LEFT JOIN sys_app_settings s ON s.setting_key = g.setting_key
+       LEFT JOIN app_settings a ON a.setting_key = g.setting_key AND a.tenant_id = ?1
+       ORDER BY g.sort_order, g.id`,
+  ).bind(tenantId).all();
   return ((result.results ?? []) as unknown as GroupRow[]).map((row) => ({
     id: row.id,
     name: row.name,
     description: row.description,
     sortOrder: Number(row.sort_order),
+    settingKey: row.setting_key,
+    isEnabled: row.is_enabled === 1,
   }));
 }
 
@@ -256,7 +269,7 @@ export async function listAppCopy(
 
   const [definitions, groups, overrides, icons, locations] = await Promise.all([
     loadDefinitions(db),
-    loadGroups(db),
+    loadGroups(db, principal.tenantId),
     loadOverrides(db, principal.tenantId, location),
     loadIconAvailability(db, principal.tenantId),
     db.prepare("SELECT id, name, slug FROM locations WHERE tenant_id = ?1 ORDER BY name, id")
