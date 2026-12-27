@@ -1,5 +1,6 @@
 "use client";
 
+import { SmartImage } from "@/components/global";
 import { PageStack, PageHeader, CollectionLayout, CollectionToolbar, CollectionGrid, RecordLayout, RecordContext } from "../admin-shell/page-layout.tsx";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "../ui/tabs.tsx";
 import { SiteSettingsPanel } from "../settings/SiteSettingsPanel.tsx";
@@ -259,7 +260,7 @@ function PlacementGroup({
             <div key={placement.mediaAssetId} className="flex flex-wrap items-center gap-3 rounded-md border border-border p-3">
               <div className="h-16 w-20 shrink-0 overflow-hidden rounded bg-muted">
                 {placement.sourceUrl ? (
-                  <img src={placement.sourceUrl} alt={placement.altTextOverride ?? placement.filename ?? title} className="h-full w-full object-cover" />
+                  <SmartImage sizes="80px" src={placement.sourceUrl} alt={placement.altTextOverride ?? placement.filename ?? title} className="h-full w-full object-cover" />
                 ) : (
                   <div className="flex h-full items-center justify-center text-[10px] text-muted-foreground">Preview unavailable</div>
                 )}

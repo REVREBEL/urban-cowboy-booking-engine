@@ -1,5 +1,6 @@
 "use client";
 
+import { SmartImage } from "@/components/global";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import type { DashboardApi } from "../../../src/dashboard/api.ts";
 import { useDashboardResource } from "../../../src/dashboard/useDashboardResource.ts";
@@ -438,7 +439,9 @@ export function MediaLibraryPanel({ api }: { api: DashboardApi }) {
                 {/* Thumbnail Preview */}
                 <div className="relative aspect-video w-full overflow-hidden rounded-md bg-muted">
                   {asset.kind === "image" && asset.sourceUrl ? (
-                    <img
+                    <SmartImage
+                      originalWidth={asset.width}
+                      mimeType={asset.mimeType}
                       src={asset.sourceUrl}
                       alt={asset.altText ?? asset.filename ?? "Media asset"}
                       className="h-full w-full object-cover"

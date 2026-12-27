@@ -346,6 +346,31 @@ export const COMMON_ERROR_RESPONSES = Object.fromEntries(
  * generic, explicitly-labelled contract derived from the inventory.
  */
 export const OPERATION_DETAILS = {
+  "GET /api/engine-options/flags": {
+    summary: "Read runtime flags and optional tenant image configuration",
+    description: "Returns the public rate-card flags. With include=image-config it also returns the five resolved, non-sensitive tenant image settings. Guest scope uses the deployment tenant; scope=admin requires a verified viewer assertion and uses its tenant. Missing or disabled provider settings resolve to none; unavailable configuration returns 503.",
+    security: [{}, { cloudflareAccessAssertion: [] }],
+    responses: {
+      "200": { description: "Rate-card flags and, when requested, effective tenant image settings.", content: { "application/json": { schema: {
+        type: "object", required: ["rateCardsEnabled", "rateCardsConfigured", "rateCardsState"],
+        properties: {
+          rateCardsEnabled: { type: "boolean" }, rateCardsConfigured: { type: "boolean" },
+          rateCardsState: { type: "string", enum: ["enabled", "disabled", "unconfigured"] },
+          imageConfig: { type: "object", properties: {
+            provider: { type: "string", enum: ["none", "squarespace", "cloudinary", "cloudflare"] },
+            storageProvider: { type: "string", enum: ["none", "squarespace", "cloudinary", "r2"] },
+            quality: { type: "number" }, widths: { type: "array", items: { type: "integer" } },
+            cloudinaryCloudName: { type: "string" }, isLocalDev: { type: "boolean" },
+          } },
+        },
+      } } } },
+    },
+    parameters: [
+      { name: "include", in: "query", required: false, schema: { type: "string", enum: ["image-config"] } },
+      { name: "scope", in: "query", required: false, schema: { type: "string", enum: ["guest", "admin"] } },
+      { name: "tenant", in: "query", required: false, description: "Optional assertion-scope consistency check for admin requests; never selects the guest tenant.", schema: { type: "string" } },
+    ],
+  },
   "GET /api/admin/app-copy": {
     summary: "List Wordsmith catalog groups and copy definitions with tenant/property overrides",
     description: "listAppCopy() resolves effective copy for the requested property, including catalog metadata (groupId, subgroup, subgroupDescription, maxCharacters, contentSlot), the sys_app_copy_groups catalog (groups), sparse tenant/property overrides and icon availability. Requires viewer tier and an authorized location.",

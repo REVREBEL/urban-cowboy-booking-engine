@@ -87,8 +87,8 @@ export const SQUARESPACE_SUPPORTED_WIDTHS: readonly number[] = [
 ];
 
 export const DEFAULT_IMAGE_CONFIG: ImageConfig = {
-  provider: "squarespace",
-  storageProvider: "squarespace",
+  provider: "none",
+  storageProvider: "none",
   widths: [...DEFAULT_IMAGE_WIDTHS],
   quality: 80,
   isLocalDev: false,

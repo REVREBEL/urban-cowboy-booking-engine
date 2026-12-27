@@ -3,6 +3,7 @@
  * and the production guest form. It does not create a reservation: the
  * canonical Payment step handles payment confirmation and Mews operations.
  */
+import { SmartImage } from "@components/global";
 import { lazy, Suspense, useState, type FormEvent } from "react";
 import { ShieldCheck } from "lucide-react";
 import { useBooking } from "../state/booking";
@@ -64,7 +65,7 @@ export function PhotoReviewGuest() {
       <div className="lg:sticky lg:top-0">
         {image && (
           <figure className="relative w-full lg:h-dvh">
-            <img src={image} alt={room.name} fetchPriority="high" className="block h-auto w-full lg:h-full lg:object-cover" />
+            <SmartImage sizes="(max-width: 1024px) 100vw, 50vw" src={image} alt={room.name} fetchPriority="high" className="block h-auto w-full lg:h-full lg:object-cover" />
             <div className="absolute inset-x-0 bottom-0 bg-linear-to-t from-smoke to-transparent p-6 pt-24 sm:p-8 sm:pt-32">
               <p className={`${label} text-paper/80`}>{photo.building}</p>
               <h1 className="text-balance font-heading text-4xl leading-none sm:text-5xl">{room.name}</h1>

@@ -1,3 +1,4 @@
+import { SmartImage } from "@components/global";
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import type { MerchandisedAddOn } from '@/types/add-on-cms';
 import { fmtDate, imgUrl, money } from '@/lib/format';
@@ -218,7 +219,7 @@ export const AddonCustomizerModal: React.FC<AddonCustomizerModalProps> = ({
             <div className="space-y-5 sm:space-y-6 2xl:space-y-8">
               {/* Item Card Artwork */}
               <div className="relative rounded-2xl 2xl:rounded-3xl overflow-hidden shadow-md border border-cowboy-umber/15 group">
-                <img 
+                <SmartImage
                   src={addon.imageUrl ?? imgUrl(imageBaseUrl, addon.imageId, 900) ?? undefined}
                   alt={addon.name}
                   className="w-full h-48 sm:h-56 2xl:h-72 object-cover transition-transform duration-700 group-hover:scale-105" 

@@ -410,7 +410,7 @@ async function handleRequest(request: Request, env: Env, ctx: ExecutionContext):
     // COW-146 — read-only flag view for viewers and guest consumers (least privilege).
     if (url.pathname.match(/^\/api\/engine-options\/flags\/?$/)) {
       if (request.method !== "GET") return json({ error: "not_found" }, 404);
-      return engineOptionFlagsResponse(env);
+      return engineOptionFlagsResponse(env, request);
     }
     // COW-146 — Engine Options: definition-driven typed overrides.
     if (url.pathname.match(/^\/api\/admin\/engine-options\/?$/)) {

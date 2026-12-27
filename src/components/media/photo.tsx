@@ -1,3 +1,4 @@
+import { SmartImage } from "@components/global";
 import { useEffect, useState } from "react";
 
 // Image avec fallback dégradé tropical si l'URL est absente ou renvoie une erreur (404…).
@@ -25,7 +26,7 @@ export function Photo({
     );
   }
   return (
-    <img
+    <SmartImage
       src={src}
       alt={alt}
       loading="lazy"

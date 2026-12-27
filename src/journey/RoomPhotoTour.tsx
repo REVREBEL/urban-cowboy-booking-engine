@@ -1,3 +1,4 @@
+import { SmartImage } from "@components/global";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type WheelEvent as ReactWheelEvent } from 'react';
 import { createPortal } from 'react-dom';
 import '@/styles/room-photo-tour.css';
@@ -275,18 +276,18 @@ export function RoomPhotoTour({ room, cmsHotspots = EMPTY_CMS_HOTSPOTS, cmsHotsp
         <div className="j-photo-track">
           {room.images.map((src, index) => (
             <div className="j-photo-slide" key={`${src}-${index}`} role="group" aria-roledescription="slide" aria-label={`${index + 1} of ${room.images.length}`} aria-hidden={photo !== index} inert={photo !== index} style={{ '--photo-ratio': ratios[index] ?? 1.5 } as CSSProperties}>
-              {fx?.includes('fx-backlight') && <img className="j-fx-halo" src={src} alt="" aria-hidden="true" draggable={false} />}
+              {fx?.includes('fx-backlight') && <SmartImage sizes="100vw" className="j-fx-halo" src={src} alt="" aria-hidden="true" draggable={false} />}
               {room.images.length > 1 && ([-1, 1] as const).map((direction) => {
                 const neighborIndex = (index + direction + room.images.length) % room.images.length;
                 const neighbor = room.images[neighborIndex];
                 return (
                   <div key={direction} className={`j-photo-neighbor ${direction < 0 ? "is-prev" : "is-next"}`} aria-hidden="true">
-                    <img src={neighbor} alt="" draggable={false} loading="lazy" />
+                    <SmartImage sizes="100vw" src={neighbor} alt="" draggable={false} loading="lazy" />
                   </div>
                 );
               })}
               <div className="j-photo-image">
-                <img src={src} alt={`${room.name} — photo ${index + 1}`} draggable={false}
+                <SmartImage sizes="100vw" src={src} alt={`${room.name} — photo ${index + 1}`} draggable={false}
                   style={{ filter: details && photo === index ? "brightness(.42) saturate(.8)" : undefined, transition: "filter 240ms ease" }}
                   loading={position === 0 && index === 0 ? 'eager' : 'lazy'}
                   fetchPriority={position === 0 && index === 0 ? 'high' : 'low'} decoding="async"

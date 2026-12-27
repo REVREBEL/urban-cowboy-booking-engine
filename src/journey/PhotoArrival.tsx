@@ -2,6 +2,7 @@
  * Photo-first arrival screen, ported from visual-booking-flow/src/routes/journey.tsx.
  * Only the editorial UI is imported; stay criteria use the canonical BookingProvider.
  */
+import { SmartImage } from "@components/global";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useBooking } from "../state/booking";
 import { ROOM_IMAGE_ASSETS } from "../data/roomImagePlaceholders";
@@ -173,7 +174,8 @@ export function PhotoArrival() {
 function FullFrame({ src, alt, priority }: { src: string; alt: string; priority?: boolean }) {
   return (
     <figure className="pointer-events-none absolute inset-0 z-0 m-0 h-full w-full overflow-hidden" aria-hidden="true">
-      <img
+      <SmartImage
+        sizes="100vw"
         src={src}
         alt={alt}
         className="absolute inset-0 h-full w-full object-cover object-center"
