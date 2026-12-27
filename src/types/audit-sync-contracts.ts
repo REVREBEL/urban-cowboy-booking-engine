@@ -51,8 +51,6 @@ export const FORBIDDEN_TRANSACTIONAL_TYPES = [
 export const SYNC_AUDIT_ACTIONS = [
   "mews_reference_synced",
   "mews_reference_sync_failed",
-  "cdn_images_synced",
-  "cdn_images_sync_failed",
   "snapshot_refreshed",
   "snapshot_refresh_failed",
 ] as const;

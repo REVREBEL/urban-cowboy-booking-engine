@@ -49,8 +49,8 @@ test.after(async () => {
 
 test("every inventory operation is catalogued and matches a real Worker dispatch", async () => {
   const operations = inventoryOperations();
-  assert.equal(operations.length, 246, "inventory operation count");
-  assert.equal(new Set(operations.map((op) => `${op.method} ${op.path}`)).size, 246, "operations are unique");
+  assert.equal(operations.length, 245, "inventory operation count");
+  assert.equal(new Set(operations.map((op) => `${op.method} ${op.path}`)).size, 245, "operations are unique");
 
   for (const operation of operations) {
     const key = `${operation.method} ${operation.path}`;
@@ -195,7 +195,7 @@ test("every unsupported path/method pair and every unknown /api path fails expli
       assert.equal(result.thrown, null, `${method} ${path} threw`);
     }
   }
-  assert.equal(unsupportedCount, 923, "all non-supported path/method pairs are exercised");
+  assert.equal(unsupportedCount, 917, "all non-supported path/method pairs are exercised");
 
   for (const path of [
     "/api", "/api/nope", "/api/admin/nope", "/api/admin/system-nope", "/api/content/nope",
@@ -438,7 +438,7 @@ test("checked-in per-operation evidence matrix is reproducible", () => {
     [resolve(root, "scripts/api/generate-route-evidence.mjs"), "--check"],
     { cwd: root, encoding: "utf8", stdio: "pipe" },
   );
-  assert.match(output, /Route evidence matrix is current \(246 operations\)/);
+  assert.match(output, /Route evidence matrix is current \(245 operations\)/);
 });
 
 test("an independent Worker pathname guard scan finds no unaccounted dispatch", () => {
