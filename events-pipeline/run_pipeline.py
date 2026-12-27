@@ -10,6 +10,7 @@ from connectors.ig_connector import fetch_ig_events
 from connectors.tribe_connector import fetch_tribe_events
 from pipeline.d1_sync import sync_to_d1
 from pipeline.enrich import enrich_event_descriptions
+from pipeline.moderation import moderate_events
 from pipeline.normalize import deduplicate_events, normalize_and_filter
 from pipeline.recurrence import consolidate_recurring_events
 
@@ -63,6 +64,8 @@ def fetch_and_prepare(output_path: Path = DEFAULT_OUTPUT, reconcile_path: Path =
     max_miles = float(os.getenv("MAX_RADIUS_MILES", "35.0"))
     enable_geocoding = os.getenv("ENABLE_GEOCODING", "1").strip().lower() in ("1", "true", "yes")
     enable_ai_enrichment = os.getenv("ENABLE_AI_ENRICHMENT", "1").strip().lower() in ("1", "true", "yes")
+    enable_moderation = os.getenv("ENABLE_MODERATION", "1").strip().lower() in ("1", "true", "yes")
+    check_mod_images = os.getenv("MODERATION_CHECK_IMAGES", "0").strip().lower() in ("1", "true", "yes")
 
     filtered, canceled_ids = normalize_and_filter(
         raw_events,
@@ -72,12 +75,19 @@ def fetch_and_prepare(output_path: Path = DEFAULT_OUTPUT, reconcile_path: Path =
     )
     deduped, superseded_ids = deduplicate_events(filtered, return_superseded=True)
     consolidated, collapsed_ids = consolidate_recurring_events(deduped)
-    final_events = enrich_event_descriptions(consolidated, enable_ai=enable_ai_enrichment)
+    enriched = enrich_event_descriptions(consolidated, enable_ai=enable_ai_enrichment)
+    final_events, rejected_events = moderate_events(
+        enriched,
+        enable_openai=enable_moderation,
+        check_images=check_mod_images,
+    )
+    rejected_ids = [r["id"] for r in rejected_events if r.get("id")]
 
     logger.info(
-        "Final canonical events: %d (collapsed recurring instances: %d, canceled: %d, superseded: %d)",
+        "Final canonical events: %d (collapsed: %d, moderation rejected: %d, canceled: %d, superseded: %d)",
         len(final_events),
         len(collapsed_ids),
+        len(rejected_events),
         len(canceled_ids),
         len(superseded_ids),
     )
@@ -87,7 +97,7 @@ def fetch_and_prepare(output_path: Path = DEFAULT_OUTPUT, reconcile_path: Path =
         json.dumps(
             {
                 "canceled_ids": canceled_ids,
-                "superseded_ids": superseded_ids + collapsed_ids,
+                "superseded_ids": superseded_ids + collapsed_ids + rejected_ids,
             },
             indent=2,
         ),

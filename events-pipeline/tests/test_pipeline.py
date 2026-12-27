@@ -7,6 +7,7 @@ from connectors.tribe_connector import _safe_float, clean_html, normalize_addres
 from pipeline.d1_sync import build_purge_sql, build_upsert_sql
 from pipeline.enrich import derive_short_description, enrich_event_descriptions, is_light_description
 from pipeline.geocode import resolve_event_coordinates
+from pipeline.moderation import detect_adults_only_21, moderate_events
 from pipeline.normalize import (
     deduplicate_events,
     detect_status,
@@ -199,6 +200,56 @@ class TestEventsPipelineUnit(unittest.TestCase):
         enrich_event_descriptions(events, enable_ai=False)
         self.assertEqual(events[0]["short_description"], "An all-star quartet plays jazz and funk.")
         self.assertIsNone(events[1]["short_description"])
+
+    def test_moderation_local_blocklist_and_21_plus_detection(self):
+        self.assertTrue(detect_adults_only_21("Late Night DJ Set (21+)", ""))
+        self.assertFalse(detect_adults_only_21("Family Farmers Market", "All ages welcome"))
+        events = [
+            {"id": "ok1", "source": "upstate_vibe", "external_key": "ok1", "title": "Vinyl Night (21+)", "description": "Cocktails and records"},
+            {"id": "bad1", "source": "upstate_vibe", "external_key": "bad1", "title": "Tuesday Night Swingers Meetup", "description": "Adult mixer"},
+        ]
+        allowed, rejected = moderate_events(events, enable_openai=False)
+        self.assertEqual([e["id"] for e in allowed], ["ok1"])
+        self.assertTrue(allowed[0]["adults_only_21"])
+        self.assertEqual([r["id"] for r in rejected], ["bad1"])
+
+    def test_moderation_openai_omni_latest_and_cache(self):
+        import os
+        import tempfile
+        from pathlib import Path
+        from unittest.mock import MagicMock, patch
+
+        resp_safe = MagicMock()
+        resp_safe.raise_for_status.return_value = None
+        resp_safe.json.return_value = {
+            "results": [{"flagged": False, "categories": {"sexual": False}, "category_scores": {"sexual": 0.01}}]
+        }
+        resp_flagged = MagicMock()
+        resp_flagged.raise_for_status.return_value = None
+        resp_flagged.json.return_value = {
+            "results": [{"flagged": True, "categories": {"sexual": True}, "category_scores": {"sexual": 0.92}}]
+        }
+        mock_session = MagicMock()
+        mock_session.post.side_effect = [resp_safe, resp_flagged]
+
+        events = [
+            {"id": "e1", "source": "visit_ulster", "external_key": "e1", "title": "Jazz Quartet", "venue_name": "Bearsville", "description": "Live jazz"},
+            {"id": "e2", "source": "visit_ulster", "external_key": "e2", "title": "Late Night Explicit Show", "venue_name": "Club X", "description": "Explicit content"},
+        ]
+        with tempfile.TemporaryDirectory() as tmpdir:
+            cpath = Path(tmpdir) / "mod_cache.json"
+            with patch.dict(os.environ, {"OPENAI_API_KEY": "test-openai-key"}):
+                allowed, rejected = moderate_events(events, enable_openai=True, session=mock_session, cache_path=cpath)
+                self.assertEqual([e["id"] for e in allowed], ["e1"])
+                self.assertEqual([r["id"] for r in rejected], ["e2"])
+                self.assertEqual(mock_session.post.call_count, 2)
+                self.assertEqual(mock_session.post.call_args_list[0].kwargs["json"]["model"], "omni-moderation-latest")
+
+                # Re-running hits cache without extra HTTP calls
+                allowed2, rejected2 = moderate_events(events, enable_openai=True, session=mock_session, cache_path=cpath)
+                self.assertEqual([e["id"] for e in allowed2], ["e1"])
+                self.assertEqual([r["id"] for r in rejected2], ["e2"])
+                self.assertEqual(mock_session.post.call_count, 2)
 
     def test_d1_upsert_and_3_month_purge_preserve_manual_and_locked_rows(self):
         conn = sqlite3.connect(":memory:")
