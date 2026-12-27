@@ -1,7 +1,11 @@
 import { loader } from "fumadocs-core/source";
-import { docs } from "./.source/server";
+import { defineDocs } from "fumadocs-mdx/macro";
 
-export const source = loader({
+const docs = defineDocs({
+  dir: "content/docs",
+  docs: { async: false },
+});
+
+export const source = loader(docs.toFumadocsSource(), {
   baseUrl: "/",
-  source: docs.toFumadocsSource(),
 });

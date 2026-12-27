@@ -19,7 +19,7 @@ const sauna: MerchandisedAddOn = {
   chargingMode: "perPerson",
   imageId: "sauna",
   imageUrl: `${imageBaseUrl}/assets/icons/buildings/estonian_sauna.svg`,
-  contentSource: "webflow",
+  contentSource: "d1",
   knownAddOn: null,
   property: "Urban Cowboy Catskills",
 };
