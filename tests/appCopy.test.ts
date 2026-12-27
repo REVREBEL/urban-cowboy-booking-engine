@@ -674,3 +674,31 @@ test("Wordsmith group visibility follows tenant setting without deleting copy", 
     assert.equal((db.prepare("SELECT COUNT(*) AS n FROM sys_app_copy WHERE group_id='feature-section'").get() as any).n, 9);
   } finally { db.close(); }
 });
+
+test("admin list serializes unset and cleared tenantOverride/propertyOverride as null", async () => {
+  const db = makeDb();
+  try {
+    const readPolicy = async () => (await bodyOf(await listAppCopy(
+      ctx(db, undefined, `https://example.test/api/admin/app-copy?location=${CATS}`),
+      admin,
+    ))).definitions.find((entry: any) => entry.copyKey === POLICY_KEY);
+
+    let policy = await readPolicy();
+    assert.strictEqual(policy.tenantOverride, null);
+    assert.strictEqual(policy.propertyOverride, null);
+
+    assert.equal((await saveAppCopyOverride(ctx(db, { scope: "tenant", text: "Tenant copy" }), POLICY_KEY, admin)).status, 200);
+    assert.equal((await saveAppCopyOverride(ctx(db, { scope: "property", locationId: CATS, text: "Cats copy" }), POLICY_KEY, admin)).status, 200);
+    policy = await readPolicy();
+    assert.deepEqual(policy.tenantOverride, { text: "Tenant copy", iconId: null });
+    assert.deepEqual(policy.propertyOverride, { text: "Cats copy", iconId: null });
+
+    assert.equal((await saveAppCopyOverride(ctx(db, { scope: "property", locationId: CATS, inherit: true }), POLICY_KEY, admin)).status, 200);
+    assert.equal((await saveAppCopyOverride(ctx(db, { scope: "tenant", inherit: true }), POLICY_KEY, admin)).status, 200);
+    policy = await readPolicy();
+    assert.strictEqual(policy.tenantOverride, null);
+    assert.strictEqual(policy.propertyOverride, null);
+  } finally {
+    db.close();
+  }
+});
