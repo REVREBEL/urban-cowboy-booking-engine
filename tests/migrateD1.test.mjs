@@ -412,3 +412,38 @@ test("event venue migration preserves existing events and enforces property-scop
     assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);
   } finally { db.close(); }
 });
+
+test("event status migration keeps operational state independent of publication", async () => {
+  const { DatabaseSync } = await import("node:sqlite");
+  const db = new DatabaseSync(":memory:");
+  try {
+    db.exec("PRAGMA foreign_keys=ON");
+    for (const m of committed.migrations.filter(m => m.id < 48)) {
+      db.exec(readFileSync(join(root, "migrations", m.file), "utf8"));
+    }
+    db.exec(`INSERT INTO tenants(id,slug,name) VALUES ('status-test','status-test','Status test');
+      INSERT INTO locations(id,tenant_id,slug,name) VALUES ('status-location','status-test','status-location','Property');
+      INSERT INTO events(id,tenant_id,location_id,title,starts_at,status)
+      VALUES ('status-existing','status-test','status-location','Existing','2027-01-01T12:00:00Z','published');`);
+    const migration = committed.migrations.find(m => m.id === 48);
+    db.exec(readFileSync(join(root, "migrations", migration.file), "utf8"));
+    const read = id => ({ ...db.prepare("SELECT status,event_status FROM events WHERE id=?").get(id) });
+    assert.deepEqual(read("status-existing"), { status: "published", event_status: "scheduled" });
+    for (const eventStatus of ["postponed", "sold_out", "canceled", "scheduled"]) {
+      db.prepare("UPDATE events SET event_status=? WHERE id='status-existing'").run(eventStatus);
+      assert.deepEqual(read("status-existing"), { status: "published", event_status: eventStatus });
+    }
+    assert.throws(() => db.exec("UPDATE events SET event_status='published' WHERE id='status-existing'"), /CHECK constraint failed/);
+    assert.throws(() => db.exec("UPDATE events SET event_status=NULL WHERE id='status-existing'"), /NOT NULL constraint failed/);
+    const insert = db.prepare(`INSERT INTO events(id,tenant_id,location_id,title,starts_at,source,external_key,event_status)
+      VALUES (?,'status-test','status-location','Imported','2027-01-01T12:00:00Z','feed',?,?)`);
+    insert.run("status-draft", "draft-key", "postponed");
+    assert.deepEqual(read("status-draft"), { status: "draft", event_status: "postponed" });
+    db.exec(`INSERT INTO app_settings(id,tenant_id,setting_key,portal_name,value_type,value,enabled,is_global)
+      VALUES ('status-auto-publish','status-test','events.auto_publish','Auto Publish Events','boolean','true',1,1)`);
+    insert.run("status-published", "published-key", "sold_out");
+    assert.deepEqual(read("status-published"), { status: "published", event_status: "sold_out" });
+    assert.deepEqual(read("status-draft"), { status: "draft", event_status: "postponed" });
+    assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);
+  } finally { db.close(); }
+});

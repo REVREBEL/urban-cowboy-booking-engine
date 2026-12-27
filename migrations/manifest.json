@@ -235,6 +235,11 @@
       "id": 47,
       "file": "0047_event_venues.sql",
       "sha256": "18f5762a0a2cbc430acd64611424a58b675d109ea7a2281bbdc7933227c82552"
+    },
+    {
+      "id": 48,
+      "file": "0048_event_status.sql",
+      "sha256": "85a3fd56ff2bd15055532886008952e1fd49c7e2ce67ce7866bb26b079dd0d6c"
     }
   ]
 }
