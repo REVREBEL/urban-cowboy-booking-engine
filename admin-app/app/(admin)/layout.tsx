@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { ImageConfigProvider } from "@/components/global";
-import { getAdminImageConfig } from "../../lib/image-config.ts";
+import { getAdminImageConfig } from "@admin/lib/image-config.ts";
 import { AdminShell } from "../../components/admin-shell/admin-shell.tsx";
 import { can, getAdminSession, getAdminPropertyOptions, publicSession } from "../../lib/session.ts";
 
