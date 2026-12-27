@@ -115,6 +115,51 @@ class TestEventsPipelineUnit(unittest.TestCase):
         self.assertIsNotNone(lat2)
         self.assertEqual(src2, "town:woodstock")
 
+    def test_google_places_text_search_resolves_and_caches_unknown_venue(self):
+        import os
+        import tempfile
+        from pathlib import Path
+        from unittest.mock import MagicMock, patch
+        import pipeline.geocode as geo
+
+        geo._RUNTIME_CACHE.clear()
+        mock_resp = MagicMock()
+        mock_resp.raise_for_status.return_value = None
+        mock_resp.json.return_value = {
+            "places": [
+                {
+                    "id": "ChIJTestPlace123",
+                    "displayName": {"text": "Arrowood Farms"},
+                    "formattedAddress": "236 Lower Whitfield Rd, Accord, NY 12404, USA",
+                    "location": {"latitude": 41.8051, "longitude": -74.2412},
+                }
+            ]
+        }
+        mock_session = MagicMock()
+        mock_session.post.return_value = mock_resp
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            cpath = Path(tmpdir) / "geo_cache.json"
+            with patch.dict(os.environ, {"GOOGLE_MAPS_API_KEY": "test-gmaps-key"}):
+                ev = {"title": "Arrowood Farms: Live Folk", "venue_name": "TBD", "address": ""}
+                lat, lon, src, inferred = resolve_event_coordinates(
+                    ev, enable_remote=True, session=mock_session, cache_path=cpath
+                )
+                self.assertEqual((lat, lon, src, inferred), (41.8051, -74.2412, "google_places", "Arrowood Farms"))
+                self.assertEqual(ev["address"], "236 Lower Whitfield Rd, Accord, NY 12404, USA")
+                self.assertEqual(mock_session.post.call_count, 1)
+                call_kwargs = mock_session.post.call_args.kwargs
+                self.assertEqual(call_kwargs["headers"]["X-Goog-Api-Key"], "test-gmaps-key")
+                self.assertIn("locationBias", call_kwargs["json"])
+
+                # Second call for same venue hits cache without another HTTP request
+                ev2 = {"title": "Arrowood Farms: Live Folk", "venue_name": "TBD", "address": ""}
+                lat2, lon2, src2, inferred2 = resolve_event_coordinates(
+                    ev2, enable_remote=True, session=mock_session, cache_path=cpath
+                )
+                self.assertEqual((lat2, lon2, src2, inferred2), (41.8051, -74.2412, "google_places", "Arrowood Farms"))
+                self.assertEqual(mock_session.post.call_count, 1)
+
     def test_consolidate_recurring_events_collapses_weekly_series(self):
         instances = [
             {
