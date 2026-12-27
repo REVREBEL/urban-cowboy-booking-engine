@@ -235,6 +235,24 @@ test("tenant storage settings fail closed without an implemented provider", asyn
   }
 });
 
+test("malformed legacy storage settings return an explicit error without creating a provider client", async () => {
+  const db = d1(makeDb());
+  db.raw.exec("PRAGMA ignore_check_constraints = ON");
+  db.raw.prepare("UPDATE app_settings SET value = ? WHERE tenant_id = ? AND setting_key = 'images.storage_provider'")
+    .run("squarespace", TENANT);
+  db.raw.exec("PRAGMA ignore_check_constraints = OFF");
+  let clientCreated = false;
+  const res = await uploadAdminMedia(
+    uploadCtx(db, multipartRequest({ roomTypeId: "room-lodge-suite" }, [{ name: "file", file: fakeImageFile() }])),
+    makeAuth(adminPrincipal),
+    { createClient: () => { clientCreated = true; return fakeClient().client; } },
+  );
+  assert.equal(res.status, 400);
+  assert.equal((await res.json() as any).error, "unsupported_storage_provider");
+  assert.equal(clientCreated, false);
+  db.raw.close();
+});
+
 test("create upload registers the asset, aliases, version facts and audit row", async () => {
   const db = d1(makeDb());
   const { client } = fakeClient({ imageId: "img-lodge-1" });

@@ -406,9 +406,14 @@ export async function uploadAdminMedia(
   const storageProviderRow = await db.prepare(
     "SELECT value, default_value, enabled FROM app_settings WHERE tenant_id = ?1 AND setting_key = 'images.storage_provider'",
   ).bind(scope).first() as { value: string | null; default_value: string; enabled: number } | null;
-  const storageProvider: unknown = storageProviderRow?.enabled === 1
-    ? JSON.parse(storageProviderRow.value ?? storageProviderRow.default_value)
-    : "none";
+  let storageProvider: unknown = "none";
+  if (storageProviderRow?.enabled === 1) {
+    try {
+      storageProvider = JSON.parse(storageProviderRow.value ?? storageProviderRow.default_value);
+    } catch {
+      storageProvider = undefined; // malformed legacy values are not valid upload settings
+    }
+  }
 
   if (storageProvider === "none") {
     return json({
