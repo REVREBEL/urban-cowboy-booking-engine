@@ -55,11 +55,11 @@ function authHeaders(jwt: string): Record<string, string> {
 function makeDb() {
   const db = new DatabaseSync(":memory:");
   db.exec("PRAGMA foreign_keys = ON");
-  for (const file of readdirSync(new URL("../migrations/", import.meta.url)).filter((name) => name.endsWith(".sql")).sort()) {
+  for (const file of readdirSync(new URL("../migration-history/0001-0048/", import.meta.url)).filter((name) => name.endsWith(".sql")).sort()) {
     if (file === "0036_seed_tenant_image_settings.sql") {
       db.prepare("INSERT INTO tenants (id, slug, name) VALUES (?, ?, ?)").run(TENANT, TENANT, "Urban Cowboy");
     }
-    db.exec(read(`migrations/${file}`));
+    db.exec(read(`migration-history/0001-0048/${file}`));
   }
   db.exec(`
     INSERT INTO locations (id, tenant_id, slug, name) VALUES

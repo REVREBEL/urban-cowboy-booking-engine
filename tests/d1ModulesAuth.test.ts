@@ -104,7 +104,7 @@ function createFixtureDb() {
   ];
 
   for (const filename of migrationFiles) {
-    const sql = readFileSync(`migrations/${filename}`, "utf8");
+    const sql = readFileSync(`migration-history/0001-0048/${filename}`, "utf8");
     db.exec(sql);
   }
 

@@ -71,7 +71,7 @@ function req(path: string, jwt = viewerJwt): Request {
 function makeMigratedFixture(preMigrationSql?: (db: DatabaseSync) => void) {
   const db = new DatabaseSync(":memory:");
   db.exec("PRAGMA foreign_keys = ON");
-  const manifest = JSON.parse(read("migrations/manifest.json")) as {
+  const manifest = JSON.parse(read("migration-history/0001-0048/manifest.json")) as {
     migrations: Array<{ id: number; file: string }>;
   };
 
@@ -79,7 +79,7 @@ function makeMigratedFixture(preMigrationSql?: (db: DatabaseSync) => void) {
     if (entry.id === 26 && preMigrationSql) {
       preMigrationSql(db);
     }
-    db.exec(read(`migrations/${entry.file}`));
+    db.exec(read(`migration-history/0001-0048/${entry.file}`));
   }
 
   db.exec(`

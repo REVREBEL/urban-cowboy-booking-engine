@@ -42,7 +42,7 @@ function makeDb(): DatabaseSync {
   const db = new DatabaseSync(":memory:");
   db.exec("PRAGMA foreign_keys = ON");
 
-  const migrationDir = fileURLToPath(new URL("../migrations", import.meta.url));
+  const migrationDir = fileURLToPath(new URL("../migration-history/0001-0048", import.meta.url));
   const allFiles = readdirSync(migrationDir).filter((f: string) => f.endsWith(".sql")).sort();
   const cutoff = allFiles.indexOf("0033_add_sys_theme.sql");
   assert.ok(cutoff > 0, "0033 migration must be present after earlier migrations");

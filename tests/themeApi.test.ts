@@ -1,7 +1,7 @@
 // COW-188 (M1) — Custom Theme API Acceptance Tests
 // -------------------------------------------------
 // Tests the worker/theme-api.ts export contract against an in-memory D1 shim.
-// DB is built by replaying migrations/*.sql with filename < 0033_add_sys_theme.sql,
+// DB is built by replaying migration-history/0001-0048/*.sql with filename < 0033_add_sys_theme.sql,
 // then inserting tenants, then executing 0033_add_sys_theme.sql.
 // Auth: fake ThemeApiAuthorize returning Principal|Response; vary systemRole/tenantId.
 
@@ -41,7 +41,7 @@ function makeDb() {
   const db = new DatabaseSync(":memory:");
   db.exec("PRAGMA foreign_keys = ON");
 
-  const migrationDir = fileURLToPath(new URL("../migrations", import.meta.url));
+  const migrationDir = fileURLToPath(new URL("../migration-history/0001-0048", import.meta.url));
   const allFiles = readdirSync(migrationDir).filter((f: string) => f.endsWith(".sql")).sort();
   // Replay all migrations with filename < 0033_add_sys_theme.sql in sorted order
   const cutoff = allFiles.findIndex((f: string) => f === "0033_add_sys_theme.sql");

@@ -665,7 +665,7 @@ test("COW-150 migration 0014 rollback restores the predecessor owner and scope t
       "0010_themes_and_typography.sql", "0011_cow150_editorial_kinds.sql",
       "0012_cow150_instagram_handle_fix.sql", "0013_room_match_configuration.sql",
       "0014_cow150_integrity_and_media_scope.sql",
-    ]) db.exec(readFileSync(new URL("../migrations/" + file, import.meta.url), "utf8"));
+    ]) db.exec(readFileSync(new URL("../migration-history/0001-0048/" + file, import.meta.url), "utf8"));
     db.exec(readFileSync(new URL("../scripts/d1-rollback/0014_cow150_integrity_and_media_scope_down.sql", import.meta.url), "utf8"));
     const names = new Set((db.prepare("SELECT name FROM sqlite_master WHERE type='trigger'").all() as Array<{ name: string }>).map((row) => row.name));
     for (const name of [
