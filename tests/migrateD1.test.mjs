@@ -367,3 +367,83 @@ test("0021 D1 compatibility preserves the guard and immutable checksum", async (
     assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);
   } finally { db.close(); }
 });
+
+test("event venue migration preserves existing events and enforces property-scoped place identity", async () => {
+  const { DatabaseSync } = await import("node:sqlite");
+  const db = new DatabaseSync(":memory:");
+  try {
+    db.exec("PRAGMA foreign_keys=ON");
+    for (const m of committed.migrations.filter(m => m.id < 47)) {
+      db.exec(readFileSync(join(root, "migrations", m.file), "utf8"));
+    }
+    db.exec(`INSERT INTO tenants(id, slug, name) VALUES ('venue-test-a', 'venue-test-a', 'A'), ('venue-test-b', 'venue-test-b', 'B');
+      INSERT INTO locations(id, tenant_id, slug, name) VALUES
+        ('venue-test-l1', 'venue-test-a', 'l1', 'L1'),
+        ('venue-test-l2', 'venue-test-a', 'l2', 'L2'),
+        ('venue-test-l3', 'venue-test-b', 'l3', 'L3');
+      INSERT INTO events(id, tenant_id, location_id, title, venue_type, venue_name, venue_address, starts_at, status)
+      VALUES ('venue-test-event', 'venue-test-a', 'venue-test-l1', 'Existing event', 'offsite', 'Existing venue', 'Existing address', '2027-01-01T12:00:00Z', 'published');`);
+    const migration = committed.migrations.find(m => m.id === 47);
+    db.exec(readFileSync(join(root, "migrations", migration.file), "utf8"));
+    const existing = db.prepare("SELECT venue_id, venue_name, venue_address, status FROM events WHERE id='venue-test-event'").get();
+    assert.deepEqual({ ...existing }, { venue_id: null, venue_name: "Existing venue", venue_address: "Existing address", status: "published" });
+
+    const addVenue = db.prepare(`INSERT INTO event_venues
+      (id, tenant_id, location_id, venue_name, venue_address, latitude, longitude, distance_miles, proximity_tier, google_place_id)
+      VALUES (?, ?, ?, 'Test venue', 'Test address', 42, -74, ?, ?, ?)`);
+    addVenue.run("venue-test-v1", "venue-test-a", "venue-test-l1", 12, "Short Drive", "test-place");
+    addVenue.run("venue-test-v2", "venue-test-a", "venue-test-l2", 25, "Regional Day Trip", "test-place");
+    addVenue.run("venue-test-v3", "venue-test-b", "venue-test-l3", 12, "Short Drive", "test-place");
+    assert.throws(() => addVenue.run("venue-test-dup", "venue-test-a", "venue-test-l1", 12, "Short Drive", "test-place"), /UNIQUE constraint failed/);
+    assert.throws(() => addVenue.run("venue-test-cross", "venue-test-b", "venue-test-l1", 12, "Short Drive", "other-place"), /FOREIGN KEY constraint failed/);
+    assert.throws(() => addVenue.run("venue-test-negative", "venue-test-a", "venue-test-l1", -1, null, "other-place"), /CHECK constraint failed/);
+    db.exec("UPDATE events SET venue_id='venue-test-v1' WHERE id='venue-test-event'");
+    const result = db.prepare(`SELECT v.venue_name, v.venue_address, v.latitude, v.longitude, v.distance_miles, v.proximity_tier, v.google_place_id
+      FROM events e JOIN event_venues v ON v.id=e.venue_id WHERE e.id='venue-test-event'`).get();
+    assert.deepEqual({ ...result }, { venue_name: "Test venue", venue_address: "Test address", latitude: 42, longitude: -74, distance_miles: 12, proximity_tier: "Short Drive", google_place_id: "test-place" });
+    for (const venue of ["venue-test-v2", "venue-test-v3"]) {
+      assert.throws(() => db.prepare("UPDATE events SET venue_id=? WHERE id='venue-test-event'").run(venue), /event_venue_scope_mismatch/);
+      assert.throws(() => db.prepare(`INSERT INTO events(id,tenant_id,location_id,title,starts_at,venue_id)
+        VALUES ('venue-test-invalid','venue-test-a','venue-test-l1','Invalid','2027-01-01T12:00:00Z',?)`).run(venue), /event_venue_scope_mismatch/);
+    }
+    assert.throws(() => db.exec("UPDATE events SET location_id='venue-test-l2' WHERE id='venue-test-event'"), /event_venue_scope_mismatch/);
+    assert.throws(() => db.exec("UPDATE event_venues SET location_id='venue-test-l2' WHERE id='venue-test-v1'"), /event_venue_identity_immutable/);
+    assert.throws(() => db.exec("DELETE FROM event_venues WHERE id='venue-test-v1'"), /FOREIGN KEY constraint failed/);
+    assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);
+  } finally { db.close(); }
+});
+
+test("event status migration keeps operational state independent of publication", async () => {
+  const { DatabaseSync } = await import("node:sqlite");
+  const db = new DatabaseSync(":memory:");
+  try {
+    db.exec("PRAGMA foreign_keys=ON");
+    for (const m of committed.migrations.filter(m => m.id < 48)) {
+      db.exec(readFileSync(join(root, "migrations", m.file), "utf8"));
+    }
+    db.exec(`INSERT INTO tenants(id,slug,name) VALUES ('status-test','status-test','Status test');
+      INSERT INTO locations(id,tenant_id,slug,name) VALUES ('status-location','status-test','status-location','Property');
+      INSERT INTO events(id,tenant_id,location_id,title,starts_at,status)
+      VALUES ('status-existing','status-test','status-location','Existing','2027-01-01T12:00:00Z','published');`);
+    const migration = committed.migrations.find(m => m.id === 48);
+    db.exec(readFileSync(join(root, "migrations", migration.file), "utf8"));
+    const read = id => ({ ...db.prepare("SELECT status,event_status FROM events WHERE id=?").get(id) });
+    assert.deepEqual(read("status-existing"), { status: "published", event_status: "scheduled" });
+    for (const eventStatus of ["postponed", "sold_out", "canceled", "scheduled"]) {
+      db.prepare("UPDATE events SET event_status=? WHERE id='status-existing'").run(eventStatus);
+      assert.deepEqual(read("status-existing"), { status: "published", event_status: eventStatus });
+    }
+    assert.throws(() => db.exec("UPDATE events SET event_status='published' WHERE id='status-existing'"), /CHECK constraint failed/);
+    assert.throws(() => db.exec("UPDATE events SET event_status=NULL WHERE id='status-existing'"), /NOT NULL constraint failed/);
+    const insert = db.prepare(`INSERT INTO events(id,tenant_id,location_id,title,starts_at,source,external_key,event_status)
+      VALUES (?,'status-test','status-location','Imported','2027-01-01T12:00:00Z','feed',?,?)`);
+    insert.run("status-draft", "draft-key", "postponed");
+    assert.deepEqual(read("status-draft"), { status: "draft", event_status: "postponed" });
+    db.exec(`INSERT INTO app_settings(id,tenant_id,setting_key,portal_name,value_type,value,enabled,is_global)
+      VALUES ('status-auto-publish','status-test','events.auto_publish','Auto Publish Events','boolean','true',1,1)`);
+    insert.run("status-published", "published-key", "sold_out");
+    assert.deepEqual(read("status-published"), { status: "published", event_status: "sold_out" });
+    assert.deepEqual(read("status-draft"), { status: "draft", event_status: "postponed" });
+    assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);
+  } finally { db.close(); }
+});
