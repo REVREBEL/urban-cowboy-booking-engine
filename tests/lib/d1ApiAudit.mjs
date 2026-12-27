@@ -143,6 +143,7 @@ export const NON_PERSISTING_WRITES = {
   "POST /api/admin/recovery/carts/{cartId}/revalidate": "external Mews revalidation; D1 changed only on successful refresh (COW-217)",
   "POST /api/admin/recovery/redeem": "fails closed (409) until live Mews validation is wired (COW-217)",
   "POST /api/admin/media/upload": "fails closed (503) without Squarespace credentials (COW-217)",
+  "POST /api/admin/data-sync/cdn-images": "fails closed (503) without SQUARESPACE_API_KEY (COW-217); configured inventory reconciliation and read-back are covered by tests/cdnImageSync.test.ts",
   "POST /api/admin/themes/fonts/upload": "stores the font in R2, not D1",
   "POST /api/admin/rooms/{roomId}/hotspots/plan": "read-only geometry preview",
   "POST /api/admin/rooms/{roomId}/hotspots/apply": "fixture has no changed drafts; URL-only/no-change replacement is a no-op",

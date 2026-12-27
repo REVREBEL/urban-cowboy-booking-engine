@@ -2,6 +2,7 @@ import { systemAdminRoute } from "./system-admin.ts";
 import { listAuthorizedProperties, listAdminReferences } from "./property-access.ts";
 import { inviteUser, listAccessAudit, listUsers, replaceUserLocations, updateUser } from "./user-admin.ts";
 import { getDataSyncStatus, listAuditLogs, triggerMewsReferenceSync } from "./audit-sync.ts";
+import { syncCdnImages } from "./cdn-image-sync.ts";
 import { countryToGeoRegion, filterAvailabilityByGeoTargeting } from "./rate-geo.ts";
 import { getPropertyEditorRecord } from "./property-editor.ts";
 // Worker entrypoint (modèle Workers + Static Assets).
@@ -288,6 +289,10 @@ async function handleRequest(request: Request, env: Env, ctx: ExecutionContext):
     }
     if (url.pathname.match(/^\/api\/admin\/data-sync\/mews-references\/?$/)) {
       return triggerMewsReferenceSync(request, env);
+    }
+    if (url.pathname.match(/^\/api\/admin\/data-sync\/cdn-images\/?$/)) {
+      if (request.method !== "POST") return json({ error: "not_found" }, 404);
+      return syncCdnImages(request, env);
     }
     if (url.pathname.match(/^\/api\/admin\/data-sync\/?$/)) {
       if (request.method === "GET") return getDataSyncStatus(request, env);

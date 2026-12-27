@@ -484,6 +484,56 @@ export const OPERATION_DETAILS = {
     security: [],
     responses: { "200": { description: "SVG headers only." } },
   },
+  "POST /api/admin/data-sync/cdn-images": {
+    summary: "Sync CDN Images into the D1 media registry (COW-212)",
+    description: "syncCdnImages() resolves images.storage_provider for the authenticated tenant and reads the configured provider's inventory API server-side (Squarespace Products v2, Cloudinary Admin Resources, or R2 MEDIA_BUCKET). Matches stable provider identifiers and URLs, registers new images, reconciles changed URLs and technical metadata while preserving editorial metadata, publication state and assignments, reports missing external assets without deleting D1 rows, and records cdn_images_synced / cdn_images_sync_failed in audit_logs. Admin tier and property authorization required; " +
+      "missing or unsupported providers and failed inventory requests return explicit errors, never fabricated successes.",
+    security: [{ cloudflareAccessAssertion: [] }],
+    parameters: [{ $ref: "#/components/parameters/location" }],
+    requestBody: { required: false, content: { "application/json": { schema: {
+      type: "object", additionalProperties: false,
+      properties: {
+        locationId: { type: ["string", "null"], minLength: 1, maxLength: 120 },
+        expectedProvider: { type: "string", enum: ["squarespace", "cloudinary", "r2"] },
+      },
+    } } } },
+    responses: {
+      "200": { description: "Reconciliation summary with added/updated/unchanged/missing/failed counts and item details.", content: { "application/json": { schema: {
+        type: "object", required: ["ok", "provider", "syncedAt", "counts", "items"],
+        properties: {
+          ok: { type: "boolean" },
+          provider: { type: "string", enum: ["squarespace", "cloudinary", "r2"] },
+          locationId: { type: ["string", "null"] },
+          storageProviderSetting: { type: "string" },
+          syncedAt: { type: "string", format: "date-time" },
+          auditId: { type: ["string", "null"] },
+          counts: {
+            type: "object",
+            required: ["totalProviderImages", "added", "updated", "unchanged", "missing", "failed"],
+            properties: {
+              totalProviderImages: { type: "integer", minimum: 0 },
+              added: { type: "integer", minimum: 0 },
+              updated: { type: "integer", minimum: 0 },
+              unchanged: { type: "integer", minimum: 0 },
+              missing: { type: "integer", minimum: 0 },
+              failed: { type: "integer", minimum: 0 },
+            },
+          },
+          items: {
+            type: "object",
+            required: ["added", "updated", "unchanged", "missing", "failed"],
+            properties: {
+              added: { type: "array", items: { $ref: "#/components/schemas/GenericObject" } },
+              updated: { type: "array", items: { $ref: "#/components/schemas/GenericObject" } },
+              unchanged: { type: "array", items: { $ref: "#/components/schemas/GenericObject" } },
+              missing: { type: "array", items: { $ref: "#/components/schemas/GenericObject" } },
+              failed: { type: "array", items: { $ref: "#/components/schemas/GenericObject" } },
+            },
+          },
+        },
+      } } } },
+    },
+  },
   "GET /api/theme.css": {
     summary: "Public per-hostname theme stylesheet (COW-189 M2)",
     description: "getThemeCss() resolves the stylesheet from the trusted request hostname. Non-GET returns method_not_allowed (405).",

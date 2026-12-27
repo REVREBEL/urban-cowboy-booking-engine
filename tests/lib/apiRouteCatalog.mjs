@@ -93,6 +93,7 @@ export const SPECIFIC = {
   "GET /api/admin/audit-logs": { query: { limit: "10" } },
   "GET /api/admin/data-sync": {},
   "POST /api/admin/data-sync/mews-references": { body: { referenceTypes: ["hotel"] } },
+  "POST /api/admin/data-sync/cdn-images": { body: {} },
   "GET /api/admin/site-settings": { query: { location: "catskills" } },
 
   // users & access
@@ -858,6 +859,11 @@ export const EXPECTED_FAILURES = {
     status: 503,
     error: "squarespace_not_configured",
     note: "Credential-less fail-closed probe only: the multipart request reaches uploadAdminMedia and returns 503 without SQUARESPACE_API_KEY. This does not verify a configured upload path; external-provider end-to-end behavior is tracked under COW-217.",
+  },
+  "POST /api/admin/data-sync/cdn-images": {
+    status: 503,
+    error: "squarespace_not_configured",
+    note: "Credential-less fail-closed probe only: syncCdnImages resolves the tenant's images.storage_provider (squarespace) and rejects missing SQUARESPACE_API_KEY with 503 before any inventory fetch or media write. Configured inventory sync and D1 read-back are covered by tests/cdnImageSync.test.ts; live external-provider behavior remains tracked under COW-217.",
   },
 };
 

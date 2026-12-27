@@ -12,7 +12,7 @@ Canonical contract: [`openapi.yaml`](./openapi.yaml) · inventory: [`route-inven
 - **Mutations (structural):** capture a pre-write baseline read, snapshot the full database before and after the request, assert a non-bookkeeping table changed (audit/migration/trigger-counter tables excluded), then issue a second independent GET request against the same database. The read-back must differ from the pre-write baseline (ignoring `updated_at` touch timestamps), DELETE 404s require a 200 pre-write baseline, and a fresh GET must not mutate domain tables. Exact target table/key/value assertions remain in the domain-specific tests below.
 - **No false success:** fail-closed operations (`media/upload` without provider credentials, `recovery/redeem` without live Mews validation) must exit with their explicit error and persist nothing.
 
-**228 D1-backed operations** — 92 reads, 136 writes. Structural audit failures: 0.
+**229 D1-backed operations** — 92 reads, 137 writes. Structural audit failures: 0.
 
 > **Partial coverage notice:** this generated matrix is a broad structural regression harness. It does not by itself certify field-level canonical correctness for every operation; COW-215 remains open for remaining field-level coverage. Exact SQL/field assertions are maintained in the domain-specific tests listed below.
 
@@ -20,6 +20,7 @@ Canonical contract: [`openapi.yaml`](./openapi.yaml) · inventory: [`route-inven
 
 These write-method operations are either read-only previews or fixture no-ops. Each is asserted to leave canonical domain tables unchanged:
 
+- `POST /api/admin/data-sync/cdn-images` — fails closed (503) without SQUARESPACE_API_KEY (COW-217); configured inventory reconciliation and read-back are covered by tests/cdnImageSync.test.ts
 - `POST /api/admin/icons/check` — read-only duplicate/preview check
 - `POST /api/admin/media/upload` — fails closed (503) without Squarespace credentials (COW-217)
 - `POST /api/admin/recovery/carts/{cartId}/revalidate` — external Mews revalidation; D1 changed only on successful refresh (COW-217)
@@ -148,6 +149,7 @@ These write-method operations are either read-only previews or fixture no-ops. E
 | PATCH | `/api/admin/app-copy/{copyKey}` | 200 | `app_copy` | /api/admin/app-copy (200) | read-back differs from pre-write baseline | stable after read-back |  |
 | POST | `/api/admin/app-settings` | 201 | `app_settings` | /api/admin/app-settings (200) | read-back differs from pre-write baseline | stable after read-back |  |
 | PATCH | `/api/admin/app-settings/{settingKey}` | 200 | `app_settings` | /api/admin/app-settings (200) | read-back differs from pre-write baseline | stable after read-back |  |
+| POST | `/api/admin/data-sync/cdn-images` | 503 | — | — | fail-closed, nothing persisted | not run (fail-closed) | Explicit fail-closed: squarespace_not_configured |
 | POST | `/api/admin/data-sync/mews-references` | 200 | `mews_reference_sync` | /api/admin/data-sync (200) | read-back differs from pre-write baseline | stable after read-back |  |
 | PATCH | `/api/admin/engine-options` | 200 | `app_settings` | /api/admin/engine-options (200) | read-back differs from pre-write baseline | stable after read-back |  |
 | POST | `/api/admin/events` | 201 | `events` | /api/admin/events (200) | read-back differs from pre-write baseline | stable after read-back |  |
