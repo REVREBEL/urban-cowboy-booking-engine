@@ -401,30 +401,25 @@ export async function uploadAdminMedia(
     : await resolveCreateTarget(db, authorization, scope, roomTypeId as string);
   if (target instanceof Response) return target;
 
-  // COW-207: Resolve the tenant's storage_provider from app_settings before
-  // any Squarespace API call. Reject unconfigured/unsupported providers
-  // without contacting Squarespace.
+  // Storage settings are JSON-encoded and tenant-scoped. Only the Squarespace
+  // adapter is implemented here; other providers must not fall through to it.
   const storageProviderRow = await db.prepare(
-    "SELECT value FROM app_settings WHERE tenant_id = ?1 AND setting_key = 'images.storage_provider'",
-  ).bind(scope).first() as { value: string | null } | null;
-  const storageProvider = storageProviderRow?.value
-    ? storageProviderRow.value.trim()
-    : null;
+    "SELECT value, default_value, enabled FROM app_settings WHERE tenant_id = ?1 AND setting_key = 'images.storage_provider'",
+  ).bind(scope).first() as { value: string | null; default_value: string; enabled: number } | null;
+  const storageProvider: unknown = storageProviderRow?.enabled === 1
+    ? JSON.parse(storageProviderRow.value ?? storageProviderRow.default_value)
+    : "none";
 
-  const VALID_STORAGE_PROVIDERS = new Set(["squarespace", "cloudinary", "r2", "none"]);
-  if (storageProvider !== null && !VALID_STORAGE_PROVIDERS.has(storageProvider)) {
-    return json({
-      error: "unsupported_storage_provider",
-      message: `Tenant storage provider "${storageProvider}" is not supported.`,
-    }, 400, "no-store");
-  }
-
-  // If the tenant has explicitly set storage_provider to "none", reject the upload
-  // without making a Squarespace API call.
   if (storageProvider === "none") {
     return json({
       error: "storage_provider_none",
-      message: "This tenant's image storage provider is set to \"none\". Uploads to Squarespace are not permitted. Configure images.storage_provider to \"squarespace\" or another supported provider.",
+      message: "Configure images.storage_provider to Squarespace before uploading images.",
+    }, 400, "no-store");
+  }
+  if (storageProvider !== "squarespace") {
+    return json({
+      error: "unsupported_storage_provider",
+      message: "The configured storage provider does not have an implemented upload adapter.",
     }, 400, "no-store");
   }
 

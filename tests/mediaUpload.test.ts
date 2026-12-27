@@ -4,7 +4,7 @@
 // pendingImageId idempotent retry, replace-path identity preservation,
 // partial multi-file results, audit rows and provider error mapping.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import test from "node:test";
 import { DatabaseSync } from "node:sqlite";
 import {
@@ -35,26 +35,13 @@ function fakeImageFile(name = "porch.jpg", bytes = jpegBytes()): File {
 function makeDb() {
   const db = new DatabaseSync(":memory:");
   db.exec("PRAGMA foreign_keys = ON");
-  for (const file of [
-    "migration-history/0001-0031/0001_init.sql",
-    "migration-history/0001-0031/0002_module_list_indexes.sql",
-    "migration-history/0001-0031/0003_property_scoped_contracts.sql",
-    "migration-history/0001-0031/0004_published_snapshots.sql",
-    "migration-history/0001-0031/0005_media_registry.sql",
-    "migration-history/0001-0031/0006_working_revision_pointer.sql",
-    "migration-history/0001-0031/0007_amenity_editorial.sql",
-    "migration-history/0001-0031/0008_durable_hotspots.sql",
-    "migration-history/0001-0031/0009_media_placement_flags.sql",
-    "migration-history/0001-0031/0024_schema_metadata.sql",
-  ]) {
-    db.exec(read(file));
+  for (const file of readdirSync(new URL("../migrations/", import.meta.url)).filter((name) => name.endsWith(".sql")).sort()) {
+    if (file === "0036_seed_tenant_image_settings.sql") {
+      db.prepare("INSERT INTO tenants (id, slug, name) VALUES (?, ?, ?)").run(TENANT, TENANT, "Urban Cowboy");
+    }
+    db.exec(read(`migrations/${file}`));
   }
-  // The active COW-186 migration (schema catalog + product mapping table).
-  db.exec(read("migrations/0036_seed_tenant_image_settings.sql"));
-  db.exec(read("migrations/0037_squarespace_room_products.sql"));
-  db.exec(read("migrations/0038_squarespace_pending_images.sql"));
   db.exec(`
-    INSERT INTO tenants (id, slug, name) VALUES ('${TENANT}', '${TENANT}', 'Urban Cowboy');
     INSERT INTO locations (id, tenant_id, slug, name) VALUES
       ('catskills', '${TENANT}', 'catskills', 'The Catskills'),
       ('nashville', '${TENANT}', 'nashville', 'Urban Cowboy Nashville');
@@ -221,6 +208,31 @@ test("property-scoped administrators cannot upload into another property's room"
     makeAuth(catskillsOnlyPrincipal),
   );
   assert.equal(res.status, 403);
+});
+
+test("tenant storage settings fail closed without an implemented provider", async () => {
+  for (const [value, enabled, expected] of [
+    ["none", 1, "storage_provider_none"],
+    ["squarespace", 0, "storage_provider_none"],
+    ["cloudinary", 1, "unsupported_storage_provider"],
+    ["r2", 1, "unsupported_storage_provider"],
+    ["unknown", 1, "unsupported_storage_provider"],
+    [null, 1, "storage_provider_none"],
+  ] as const) {
+    const db = d1(makeDb());
+    db.raw.prepare("UPDATE app_settings SET value = ?, enabled = ? WHERE tenant_id = ? AND setting_key = 'images.storage_provider'")
+      .run(value === null ? null : JSON.stringify(value), enabled, TENANT);
+    let clientCreated = false;
+    const res = await uploadAdminMedia(
+      uploadCtx(db, multipartRequest({ roomTypeId: "room-lodge-suite" }, [{ name: "file", file: fakeImageFile() }])),
+      makeAuth(adminPrincipal),
+      { createClient: () => { clientCreated = true; return fakeClient().client; } },
+    );
+    assert.equal(res.status, 400);
+    assert.equal((await res.json() as any).error, expected);
+    assert.equal(clientCreated, false);
+    db.raw.close();
+  }
 });
 
 test("create upload registers the asset, aliases, version facts and audit row", async () => {

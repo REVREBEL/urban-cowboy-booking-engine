@@ -193,11 +193,11 @@ export const LIVE_SCHEMA_COLUMNS: Readonly<Record<string, readonly LiveColumn[]>
     {"column":"long_description","sqlType":"TEXT","required":false},
     {"column":"location_details","sqlType":"TEXT","required":false},
     {"column":"google_maps_url","sqlType":"TEXT","required":false},
-    {"column":"linkedin_url","sqlType":"TEXT","required":false},
     {"column":"privacy_policy","sqlType":"TEXT","required":false},
     {"column":"terms_conditions","sqlType":"TEXT","required":false},
     {"column":"accessibility","sqlType":"TEXT","required":false},
     {"column":"youtube","sqlType":"TEXT","required":false},
+    {"column":"linkedin_url","sqlType":"TEXT","required":false},
   ],
   "media_assets": [
     {"column":"id","sqlType":"TEXT","required":true,"primaryKeyPosition":1},
