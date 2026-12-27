@@ -50,6 +50,7 @@ function makeDb() {
     db.exec(read(file));
   }
   // The active COW-186 migration (schema catalog + product mapping table).
+  db.exec(read("migrations/0036_seed_tenant_image_settings.sql"));
   db.exec(read("migrations/0037_squarespace_room_products.sql"));
   db.exec(read("migrations/0038_squarespace_pending_images.sql"));
   db.exec(`
