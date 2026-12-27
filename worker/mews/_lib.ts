@@ -61,6 +61,9 @@ export interface Env {
   // milliseconds (default 5000, clamped 500-25000).
   SQUARESPACE_API_BASE_URL?: string;
   SQUARESPACE_UPLOAD_POLL_BUDGET_MS?: string;
+  // Optional server-side credentials for event content moderation and venue lookup.
+  OPENAI_API_KEY?: string;
+  GOOGLE_MAPS_API_KEY?: string;
 }
 
 // POST best-effort d'un JSON vers une URL de webhook. No-op si l'URL est absente/invalide.

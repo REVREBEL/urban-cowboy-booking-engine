@@ -19,7 +19,11 @@ const selected = Object.fromEntries(bindingNames.flatMap(key => {
   const value = project[key]?.trim();
   return value ? [[key, value]] : [];
 }));
-const env = { ...process.env, UC_CF_PROJECT: "booking",
+const eventSecrets = Object.fromEntries(["OPENAI_API_KEY", "GOOGLE_MAPS_API_KEY"].flatMap(key => {
+  const secret = devVars[key]?.trim() || project[key]?.trim() || process.env[key]?.trim();
+  return secret ? [[key, secret]] : [];
+}));
+const env = { ...process.env, ...eventSecrets, UC_CF_PROJECT: "booking",
   UC_CF_BOOKING_VARS: JSON.stringify(selected),
   UC_CF_LOCAL_DEV_PREVIEW: devVars.LOCAL_DEV_PREVIEW === "1" ? "1" : "0",
   ADMIN_TOKEN: devVars.ADMIN_TOKEN || project.ADMIN_TOKEN || process.env.ADMIN_TOKEN || randomBytes(32).toString("hex"),

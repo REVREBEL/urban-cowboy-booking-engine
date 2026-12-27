@@ -83,6 +83,10 @@ export default defineConfig(({ mode }) => {
         ...text,
         LOCAL_DEV_PREVIEW: bindings.text(local && process.env.UC_CF_LOCAL_DEV_PREVIEW === "1" ? "1" : "0"),
         ADMIN_TOKEN: bindings.secret(),
+        // Optional local secrets are loaded by the development launcher. Remote
+        // keys are uploaded separately by the guarded deploy --secrets-file.
+        ...(local && process.env.OPENAI_API_KEY ? { OPENAI_API_KEY: bindings.secret() } : {}),
+        ...(local && process.env.GOOGLE_MAPS_API_KEY ? { GOOGLE_MAPS_API_KEY: bindings.secret() } : {}),
         DB: bindings.d1({ name: target.dbName, id: target.databaseId }),
         ...(local ? { MEDIA_BUCKET: bindings.r2({ name: "urban-cowboy-media-local" }) } : {}),
         EVENT_IMAGES: bindings.r2({ name: local ? "urban-cowboy-event-images-local" : staging ? "urban-cowboy-event-images-staging" : "urban-cowboy-event-images" }),
