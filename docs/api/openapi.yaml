@@ -1362,8 +1362,6 @@ paths:
                     type:
                       - string
                       - "null"
-                  auditError:
-                    type: string
                   counts:
                     type: object
                     required:

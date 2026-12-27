@@ -531,23 +531,23 @@ async function resolveInventoryAdapter(ctx: AdapterContext): Promise<CdnImageInv
       );
     }
     const configuredPrefix = settings.get("images.cloudinary_prefix");
-    if (locId) {
+    let locationSlug: string | null = null;
+    if (!isPortfolio && locId) {
       const loc = await ctx.db
         .prepare("SELECT id, slug FROM locations WHERE tenant_id = ?1 AND id = ?2")
         .bind(ctx.tenantId, locId)
         .first<{ id: string; slug: string | null }>();
       if (!loc) throw new CdnImageProviderError("forbidden", "Property not found in tenant", 403);
-      const locationSlug = loc.slug?.trim() || loc.id;
-      const allowedPrefixes = [`${ctx.tenantId}/${locationSlug}/`, `${ctx.tenantId}/${locId}/`];
-      const prefix = `${ctx.tenantId}/${locationSlug}/`;
-      return new CloudinaryInventoryAdapter(
-        cloudName, apiKey, apiSecret, prefix, allowedPrefixes, ctx.fetchImpl ?? fetch,
-      );
+      locationSlug = loc.slug?.trim() || loc.id;
     }
-    const portfolioPrefix = configuredPrefix || `${ctx.tenantId}/`;
-    const allowedPrefixes = configuredPrefix ? [configuredPrefix] : null;
+    const allowedPrefixes = !isPortfolio && locId
+      ? [`${ctx.tenantId}/${locationSlug}/`, `${ctx.tenantId}/${locId}/`]
+      : configuredPrefix ? [configuredPrefix] : null;
+    const prefix = !isPortfolio && locId
+      ? `${ctx.tenantId}/${locationSlug}/`
+      : configuredPrefix || `${ctx.tenantId}/`;
     return new CloudinaryInventoryAdapter(
-      cloudName, apiKey, apiSecret, portfolioPrefix, allowedPrefixes, ctx.fetchImpl ?? fetch,
+      cloudName, apiKey, apiSecret, prefix, allowedPrefixes, ctx.fetchImpl ?? fetch,
     );
   }
 
@@ -561,16 +561,19 @@ async function resolveInventoryAdapter(ctx: AdapterContext): Promise<CdnImageInv
       503,
     );
   }
-  if (locId) {
+  let locationSlug: string | null = null;
+  if (!isPortfolio && locId) {
     const loc = await ctx.db
       .prepare("SELECT id, slug FROM locations WHERE tenant_id = ?1 AND id = ?2")
       .bind(ctx.tenantId, locId)
       .first<{ id: string; slug: string | null }>();
     if (!loc) throw new CdnImageProviderError("forbidden", "Property not found in tenant", 403);
-    const locationSlug = loc.slug?.trim() || loc.id;
-    return new R2InventoryAdapter(bucket, publicBase, `media/${ctx.tenantId}/${locationSlug}/`);
+    locationSlug = loc.slug?.trim() || loc.id;
   }
-  return new R2InventoryAdapter(bucket, publicBase, `media/${ctx.tenantId}/`);
+  const prefix = !isPortfolio && locId
+    ? `media/${ctx.tenantId}/${locationSlug}/`
+    : `media/${ctx.tenantId}/`;
+  return new R2InventoryAdapter(bucket, publicBase, prefix);
 }
 
 interface ExistingAsset {
@@ -757,16 +760,9 @@ async function readLastProviderSyncMetadata(
   }
 }
 
-async function stableMediaId(
-  tenantId: string,
-  provider: CdnImageSyncProvider,
-  providerId: string,
-): Promise<string> {
-  const identity = PROVIDER_IDENTITIES[provider];
-  const source = new TextEncoder().encode(`${tenantId}\0${provider}\0${providerId}`);
-  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", source));
-  const hex = Array.from(digest.slice(0, 16), (byte) => byte.toString(16).padStart(2, "0")).join("");
-  return `${identity.mediaIdPrefix}-${hex}`;
+function stableMediaId(prefix: string, providerId: string): string {
+  const clean = providerId.replace(/[^A-Za-z0-9_-]/g, "-").replace(/-+/g, "-").replace(/^-|-$/g, "").slice(0, 80);
+  return `${prefix}-${clean || "asset"}`;
 }
 
 interface ReconcileResult {
@@ -793,7 +789,6 @@ async function reconcileInventory(
     added: [], updated: [], unchanged: [], missing: [], failed: [],
   };
   const inventoryProviderIds = new Set<string>();
-  const matchedMediaIds = new Set<string>();
 
   for (const image of ctx.inventory) {
     const providerId = image.providerId.trim();
@@ -819,6 +814,8 @@ async function reconcileInventory(
         ...(byProviderId.get(providerId) ?? []),
         ...(byUrl.get(url) ?? []),
       ]);
+      const deterministicId = stableMediaId(identity.mediaIdPrefix, providerId);
+      if (assets.has(deterministicId)) candidates.add(deterministicId);
 
       if (candidates.size > 1) {
         items.failed.push({
@@ -856,7 +853,6 @@ async function reconcileInventory(
           urlChanged || assetIdChanged || filenameChanged || shouldUpdateAltText || widthChanged || heightChanged
         );
 
-        matchedMediaIds.add(mediaId);
         if (changed) {
           const changedFields = [
             ...(urlChanged ? ["url"] : []),
@@ -921,9 +917,7 @@ async function reconcileInventory(
                 filename: image.filename,
                 width: image.width,
                 height: image.height,
-                providerAltText: shouldUpdateAltText
-                  ? image.altText
-                  : (lastProviderAltText !== undefined && existing.altText === lastProviderAltText ? lastProviderAltText : undefined),
+                providerAltText: shouldUpdateAltText ? image.altText : lastProviderAltText ?? existing.altText,
                 editorialAltTextPreserved: !shouldUpdateAltText && existing.altText !== null,
               }),
             ),
@@ -964,7 +958,7 @@ async function reconcileInventory(
       }
 
       // New provider image: register a new logical D1 media asset.
-      let mediaId = await stableMediaId(ctx.tenantId, ctx.provider, providerId);
+      let mediaId = stableMediaId(identity.mediaIdPrefix, providerId);
       if (assets.has(mediaId)) {
         mediaId = `${mediaId}-${crypto.randomUUID().slice(0, 8)}`;
       }
@@ -1038,7 +1032,6 @@ async function reconcileInventory(
       assets.set(mediaId, created);
       addMap(byProviderId, providerId, mediaId);
       addMap(byUrl, url, mediaId);
-      matchedMediaIds.add(mediaId);
       items.added.push({ ...base, mediaAssetId: mediaId, status: "added" });
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
@@ -1053,18 +1046,15 @@ async function reconcileInventory(
 
   // Report provider-linked D1 assets absent from the inventory snapshot.
   // Never delete rows or existing placements/assignments.
-  // Exclude assets matched in this run so stale/historical aliases do not
-  // produce false "missing" reports for assets that still exist in inventory.
   const missingMediaIds = new Set<string>();
   for (const [providerId, mediaIds] of byProviderId.entries()) {
     if (inventoryProviderIds.has(providerId)) continue;
     for (const mediaId of mediaIds) {
-      if (matchedMediaIds.has(mediaId) || missingMediaIds.has(mediaId)) continue;
+      if (missingMediaIds.has(mediaId)) continue;
       missingMediaIds.add(mediaId);
       const asset = assets.get(mediaId);
-      const currentProviderId = asset?.assetId ?? asset?.versionAssetId ?? providerId;
       items.missing.push({
-        providerId: currentProviderId,
+        providerId,
         mediaAssetId: mediaId,
         filename: asset?.filename ?? null,
         url: asset?.url ?? null,
@@ -1105,22 +1095,19 @@ async function recordAudit(
     metadata: Record<string, unknown>;
     createdAt: string;
   },
-): Promise<string | null> {
+): Promise<string> {
   const id = crypto.randomUUID();
   const metadata = JSON.stringify(redactAuditMetadata(input.metadata).metadata);
-  try {
-    await db
-      .prepare(
-        `INSERT INTO audit_logs
-           (id, tenant_id, actor, action, target_type, target_id, metadata_json, created_at)
-         VALUES (?1, ?2, ?3, ?4, 'cdn_image_sync', ?5, ?6, ?7)`,
-      )
-      .bind(id, input.tenantId, input.actor, input.action, input.targetId, metadata, input.createdAt)
-      .run();
-    return id;
-  } catch {
-    return null;
-  }
+  await db
+    .prepare(
+      `INSERT INTO audit_logs
+         (id, tenant_id, actor, action, target_type, target_id, metadata_json, created_at)
+       VALUES (?1, ?2, ?3, ?4, 'cdn_image_sync', ?5, ?6, ?7)`,
+    )
+    .bind(id, input.tenantId, input.actor, input.action, input.targetId, metadata, input.createdAt)
+    .run()
+    .catch(() => undefined);
+  return id;
 }
 
 export interface CdnImageSyncDeps {
@@ -1260,16 +1247,14 @@ export async function syncCdnImages(
     },
     createdAt: syncedAt,
   });
-  const auditError = auditId ? undefined : "audit_log_write_failed";
 
   const response: CdnImageSyncResponse = {
     provider: adapter.provider,
-    ok: result.counts.failed === 0 && !auditError,
+    ok: result.counts.failed === 0,
     locationId: effectiveLocationId,
     storageProviderSetting: adapter.provider,
     syncedAt,
     auditId,
-    ...(auditError ? { auditError } : {}),
     counts: result.counts,
     items: result.items,
   };

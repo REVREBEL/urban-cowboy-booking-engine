@@ -53,7 +53,6 @@ export interface CdnImageSyncResponse {
   storageProviderSetting: string;
   syncedAt: string;
   auditId: string | null;
-  auditError?: string;
   counts: CdnImageSyncCounts;
   items: {
     added: CdnImageSyncItem[];

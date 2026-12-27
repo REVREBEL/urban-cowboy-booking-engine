@@ -507,7 +507,6 @@ export const OPERATION_DETAILS = {
           storageProviderSetting: { type: "string" },
           syncedAt: { type: "string", format: "date-time" },
           auditId: { type: ["string", "null"] },
-          auditError: { type: "string" },
           counts: {
             type: "object",
             required: ["totalProviderImages", "added", "updated", "unchanged", "missing", "failed"],
