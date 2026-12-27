@@ -363,22 +363,108 @@ export async function getAdminEvent(
   return json({ event: { ...event, weekdays } });
 }
 
+const EVENT_IMAGE_PATH = /^\/api\/event-images\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const MAX_EVENT_IMAGE_BYTES = 10 * 1024 * 1024;
+
+function imageMime(bytes: Uint8Array): string | null {
+  if (bytes.length >= 3 && bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255) return "image/jpeg";
+  if (bytes.length >= 8 && [137,80,78,71,13,10,26,10].every((byte, i) => bytes[i] === byte)) return "image/png";
+  if (bytes.length >= 12 && String.fromCharCode(...bytes.slice(0, 4)) === "RIFF" &&
+      String.fromCharCode(...bytes.slice(8, 12)) === "WEBP") return "image/webp";
+  return null;
+}
+
+export async function getEventImage(request: Request, env: Env, imageId: string,
+  authorize: EventAuthorize = authorizeScopedRequest): Promise<Response> {
+  const path = `/api/event-images/${imageId}`;
+  if (!EVENT_IMAGE_PATH.test(path) || !env.DB || !env.EVENT_IMAGES) return json({ error: "image_not_found" }, 404);
+  const rows = await env.DB.prepare(
+    "SELECT tenant_id, location_id, status, display_flag FROM events WHERE source_image_url = ?1",
+  ).bind(path).all<{ tenant_id: string; location_id: string | null; status: string; display_flag: number }>();
+  if (!rows.results.some((row) => row.status === "published" && row.display_flag === 1)) {
+    const principal = await authorize(request, env, "admin");
+    if (principal instanceof Response || !rows.results.some((row) => row.tenant_id === principal.tenantId &&
+      (row.location_id ? isPropertyAuthorized(principal, row.location_id) : principal.authorizedProperties === "all"))) {
+      return json({ error: "image_not_found" }, 404);
+    }
+  }
+  const object = await env.EVENT_IMAGES.get(imageId);
+  if (!object) return json({ error: "image_not_found" }, 404);
+  return new Response(request.method === "HEAD" ? null : object.body, {
+    headers: { "Content-Type": object.httpMetadata?.contentType ?? "application/octet-stream",
+      "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" },
+  });
+}
+
 export async function saveAdminEvent(
   request: Request,
   env: Env,
   eventId?: string,
   authorize: EventAuthorize = authorizeScopedRequest,
+  uploadedImageUrl?: string,
 ): Promise<Response> {
   const principal = await authorize(request, env, "admin");
   if (principal instanceof Response) return principal;
   const db = env.DB;
   if (!db) return json({ error: "D1 not configured" }, 503);
 
+  if (request.headers.get("content-type")?.includes("multipart/form-data")) {
+    if (!env.EVENT_IMAGES) return json({ error: "event_image_storage_unavailable" }, 503);
+    let form: FormData;
+    let payload: Record<string, unknown>;
+    try {
+      form = await request.formData();
+      payload = JSON.parse(String(form.get("event")));
+      if (!payload || typeof payload !== "object" || Array.isArray(payload)) throw new Error("invalid payload");
+    } catch { return json({ error: "invalid_event_upload" }, 400); }
+    const file = form.get("image");
+    if (!file || typeof file === "string" || file.size === 0 || file.size > MAX_EVENT_IMAGE_BYTES) {
+      return json({ error: "invalid_event_image_size" }, 400);
+    }
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const mime = imageMime(bytes);
+    if (!mime || mime !== file.type) return json({ error: "invalid_event_image_type" }, 400);
+    const imageId = crypto.randomUUID();
+    const path = `/api/event-images/${imageId}`;
+    await env.EVENT_IMAGES.put(imageId, bytes, { httpMetadata: { contentType: mime } });
+    try {
+      const response = await saveAdminEvent(new Request(request.url, {
+        method: request.method, headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...payload, sourceImageUrl: path }),
+      }), env, eventId, async () => principal, path);
+      if (!response.ok) await env.EVENT_IMAGES.delete(imageId);
+      return response;
+    } catch (error) {
+      const linked = await db.prepare("SELECT 1 FROM events WHERE source_image_url = ?1").bind(path).first();
+      if (!linked) await env.EVENT_IMAGES.delete(imageId);
+      throw error;
+    }
+  }
+
   let rawBody: unknown;
   try {
     rawBody = await request.json();
   } catch {
     return json({ error: "invalid_json" }, 400);
+  }
+
+  const input = rawBody && typeof rawBody === "object" ? rawBody as Record<string, unknown> : null;
+  const imageProvided = input !== null && (Object.hasOwn(input, "sourceImageUrl") || Object.hasOwn(input, "source_image_url"));
+  const imageUrl = input?.sourceImageUrl ?? input?.source_image_url ?? null;
+  const storedImage = typeof imageUrl === "string" && EVENT_IMAGE_PATH.test(imageUrl);
+  if (imageUrl !== null && (typeof imageUrl !== "string" || imageUrl.length > 4096 ||
+      (!storedImage && !/^https?:\/\/[^\s]+$/i.test(imageUrl)))) {
+    return json({ error: "invalid_source_image_url" }, 400);
+  }
+  const lock = input?.isLocked ?? input?.is_locked;
+  if (lock !== undefined && lock !== true && lock !== false && lock !== 0 && lock !== 1) {
+    return json({ error: "invalid_event_lock" }, 400);
+  }
+  if (storedImage && uploadedImageUrl !== imageUrl) {
+    const linked = eventId && await db.prepare(
+      "SELECT 1 FROM events WHERE tenant_id = ?1 AND id = ?2 AND source_image_url = ?3",
+    ).bind(principal.tenantId, eventId, imageUrl).first();
+    if (!linked) return json({ error: "invalid_source_image_url" }, 400);
   }
 
   const normalized = normalizeEventInput(rawBody);
@@ -459,13 +545,13 @@ export async function saveAdminEvent(
          description, venue, recurrence_rule,
          read_more_url, adults_only_21, venue_type, venue_outlet_id, venue_building_id,
          venue_name, venue_address, time_zone, starts_at, ends_at, recurrence_type, repeat_every,
-         recurrence_end_at, capacity, display_flag, status, media_asset_id, created_at, updated_at
+         recurrence_end_at, capacity, display_flag, status, media_asset_id, source_image_url, created_at, updated_at
        ) VALUES (
          ?1, ?2, ?3, ?4, ?5, ?6, ?7,
          ?8, ?9, ?10,
          ?11, ?12, ?13, ?14, ?15,
          ?16, ?17, ?18, ?19, ?20, ?21, ?22,
-         ?23, ?24, ?25, ?26, ?27, datetime('now'), datetime('now')
+         ?23, ?24, ?25, ?26, ?27, ?28, datetime('now'), datetime('now')
        )`,
     ).bind(
       targetId,
@@ -495,6 +581,7 @@ export async function saveAdminEvent(
       value.displayFlag ? 1 : 0,
       value.status,
       value.mediaAssetId ?? null,
+      imageUrl,
     );
 
     const insertWeekdayStmts: any[] = [];
@@ -606,7 +693,9 @@ export async function saveAdminEvent(
        status = ?26,
        media_asset_id = ?27,
        updated_at = ?28,
-       mutation_version = ?29
+       mutation_version = ?29,
+       source_image_url = CASE WHEN ?32 = 1 THEN ?33 ELSE source_image_url END,
+       is_locked = CASE WHEN source IS NOT NULL THEN COALESCE(?34, 1) ELSE is_locked END
      WHERE tenant_id = ?1 AND id = ?2 AND location_id IS ?30 AND mutation_version = ?31`,
   ).bind(
     principal.tenantId,
@@ -640,6 +729,9 @@ export async function saveAdminEvent(
     mutationVersion,
     existing.location_id ?? null,
     existing.mutation_version,
+    imageProvided ? 1 : 0,
+    imageUrl,
+    lock === undefined ? null : Number(lock),
   );
 
   const deleteWeekdaysStmt = db.prepare(
@@ -729,7 +821,7 @@ export async function deleteAdminEvent(
   const url = new URL(request.url);
   if (url.searchParams.get("archive") === "true") {
     const archiveRes = await db.prepare(
-      "UPDATE events SET status = 'archived', display_flag = 0, updated_at = datetime('now') WHERE tenant_id = ?1 AND id = ?2 AND location_id IS ?3",
+      "UPDATE events SET status = 'archived', display_flag = 0, is_locked = CASE WHEN source IS NOT NULL THEN 1 ELSE is_locked END, updated_at = datetime('now') WHERE tenant_id = ?1 AND id = ?2 AND location_id IS ?3",
     ).bind(principal.tenantId, eventId, existing.location_id ?? null).run();
     if ((archiveRes.meta?.changes ?? 0) === 0) {
       const current = (await db.prepare(

@@ -59,7 +59,7 @@ The Worker must run before SPA asset handling for API paths; otherwise an unknow
 
 | Environment / path | Observed behavior | Evidence |
 | --- | --- | --- |
-| Bundled Worker + migrated local SQLite | 243 supported operations dispatch; 912 unsupported path/method pairs and unknown API paths fail explicitly. Authenticated media retirement and icon creation persist and read back; tenant/property-denied writes/reads do not mutate data. | `tests/apiRouteAudit.test.ts`; `tests/apiRuntimePersistence.test.ts` |
+| Bundled Worker + migrated local SQLite | 245 supported operations dispatch; 917 unsupported path/method pairs and unknown API paths fail explicitly. Authenticated media retirement and icon creation persist and read back; tenant/property-denied writes/reads do not mutate data. | `tests/apiRouteAudit.test.ts`; `tests/apiRuntimePersistence.test.ts` |
 | Admin Portal proxy → bundled Worker | Signed test Access assertion is forwarded server-side; independent D1 readback confirms writes. Local preview with `DB` removed returns `503 D1 not configured`. | `tests/apiRuntimePersistence.test.ts` |
 | Production, `GET /api/no-cow216-runtime-parity` | **Current deployed version fails parity:** `200 text/html` (SPA body), not the Worker’s canonical `404 {"error":"not_found"}`. Active version asset config reports `run_worker_first=false`. | Read-only probe on 2026-12-25; Cloudflare Worker version metadata |
 | Staging, `GET /api/no-cow216-runtime-parity` | **Current deployed version fails parity:** `200 text/html` (SPA body), not the Worker’s canonical `404 {"error":"not_found"}`. Active version asset config reports `run_worker_first=false`. | Read-only probe on 2026-12-25; Cloudflare Worker version metadata |

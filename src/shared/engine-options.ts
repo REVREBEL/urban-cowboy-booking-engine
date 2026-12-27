@@ -1,7 +1,7 @@
 /**
- * COW-146 — typed contract for the nine v10 `sys_app_settings` definitions.
+ * Typed contract for `sys_app_settings` definitions.
  *
- * The values mirror `seeds/reference-data-manifest.json` (v10 system seeds).
+ * Legacy values mirror the v10 system seeds; new definitions are registered by migrations.
  * They are the single source of truth for the admin Worker resolver and the
  * Engine Options UI. No tenant or property row is implied by a definition:
  * overrides are sparse and only created when an administrator saves one.
@@ -22,10 +22,11 @@ export interface EngineOptionDefinition {
 
 export const CONFIGURABLE_RATE_CARDS_KEY = "booking.configurable_rate_cards";
 export const ENABLE_FEATURE_SECTION_KEY = "booking.enable_feature_section";
+export const AUTO_PUBLISH_EVENTS_KEY = "events.auto_publish";
 export const LAYOUT_OPTIONS = ["card", "photo"] as const;
 export type LayoutOption = (typeof LAYOUT_OPTIONS)[number];
 
-/** Five tenant-global and four property-capable settings — v10 exact keys and scope. */
+/** Tenant-global and property-capable engine settings. */
 export const ENGINE_OPTION_DEFINITIONS: readonly EngineOptionDefinition[] = Object.freeze([
   {
     settingKey: "amenities_features.new_icon_global_default",
@@ -107,6 +108,15 @@ export const ENGINE_OPTION_DEFINITIONS: readonly EngineOptionDefinition[] = Obje
     valueType: "boolean",
     defaultValue: false,
     isGlobal: false,
+  },
+  {
+    settingKey: AUTO_PUBLISH_EVENTS_KEY,
+    groupName: "Events",
+    portalName: "Auto Publish Events",
+    description: "Choose whether newly synchronized events are published automatically or saved as drafts.",
+    valueType: "boolean",
+    defaultValue: false,
+    isGlobal: true,
   },
 ]);
 

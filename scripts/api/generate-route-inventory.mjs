@@ -43,6 +43,7 @@ const PREFIX_RULES = [
   ["/api/admin/engine-options", { group: "engine-options", auth: "cloudflare-access (admin)", storage: "D1 (app_settings)", scope: "tenant" }],
   ["/api/admin/instagram-posts", { group: "social-feed", auth: "cloudflare-access (admin)", storage: "D1 (instagram_posts)", scope: "tenant + location" }],
   ["/api/admin/outlet", { group: "outlets-events", auth: "cloudflare-access (admin)", storage: "D1 (outlets, outlet_types, activities)", scope: "tenant + location" }],
+  ["/api/event-images/", { group: "outlets-events", auth: "public (guest) for published events; Cloudflare Access admin for drafts", storage: "Cloudflare R2 + D1 events", scope: "published event or authorized tenant + location" }],
   ["/api/admin/events", { group: "outlets-events", auth: "cloudflare-access (admin)", storage: "D1 (events)", scope: "tenant + location" }],
   ["/api/admin/activities", { group: "outlets-events", auth: "cloudflare-access (admin)", storage: "D1 (activities, activity locations)", scope: "tenant + location" }],
   ["/api/admin/property-", { group: "property-scope", auth: "cloudflare-access (admin)", storage: "D1 (locations, buildings, property editor)", scope: "tenant + location" }],

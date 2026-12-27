@@ -20,6 +20,7 @@ export const PARAMS = {
   outletId: "outlet-1",
   activityId: "activity-1",
   eventId: "event-1",
+  imageId: "11111111-1111-4111-8111-111111111111",
   postId: "post-1",
   mediaId: "media-1",
   iconId: "11111111-1111-4111-8111-111111111111",

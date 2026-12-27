@@ -118,6 +118,7 @@ export interface DashboardApi {
   getAdminMediaItem<T>(mediaId: string): Promise<T>;
   createAdminMedia<T>(input: unknown): Promise<T>;
   /** COW-186: multipart Squarespace image upload (one file per call from the UI). */
+  saveEventWithImage?<T>(eventId: string | null, formData: FormData): Promise<T>;
   uploadAdminMediaForm<T>(formData: FormData): Promise<T>;
   replaceAdminMediaVersion<T>(mediaId: string, input: unknown): Promise<T>;
   setAdminMediaPlacement<T>(mediaId: string, input: unknown): Promise<T>;
@@ -404,6 +405,9 @@ export function createDashboardApi(options: DashboardApiOptions = {}): Dashboard
     },
     async createAdminMedia<T>(input: unknown): Promise<T> {
       return post<T>("/api/admin/media", input);
+    },
+    async saveEventWithImage<T>(eventId: string | null, formData: FormData): Promise<T> {
+      return postForm<T>(eventId ? `/api/admin/events/${encodeURIComponent(eventId)}` : "/api/admin/events", formData);
     },
     async uploadAdminMediaForm<T>(formData: FormData): Promise<T> {
       return postForm<T>("/api/admin/media/upload", formData);

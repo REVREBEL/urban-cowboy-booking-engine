@@ -114,7 +114,7 @@ function view(body: any, key: string): any {
   return found;
 }
 
-test("all nine v10 definitions resolve with exact keys, types, defaults and scope", async () => {
+test("legacy definitions and event publication resolve with exact keys, types, defaults and scope", async () => {
   // Independent expectation: the checked-in v10 seed manifest, not the shared array.
   const manifest = JSON.parse(read("seeds/reference-data-manifest.json"));
   const seedEntry = manifest.reference_tables.find((entry: any) => entry.table === "sys_app_settings");
@@ -122,9 +122,10 @@ test("all nine v10 definitions resolve with exact keys, types, defaults and scop
     seedEntry.records.map((record: any) => [record.setting_key, record]),
   );
   assert.equal(expected.size, 9);
+  expected.set("events.auto_publish", { value_type: "boolean", is_global: 1, default_value: "false" });
   const db = candidateDb();
   const body = await payload(db);
-  assert.equal(body.definitions.length, 9);
+  assert.equal(body.definitions.length, 10);
   assert.deepEqual(
     body.definitions.map((definition: any) => definition.settingKey).sort(),
     [...expected.keys()].sort(),
@@ -138,7 +139,7 @@ test("all nine v10 definitions resolve with exact keys, types, defaults and scop
     assert.ok(contract, `contract missing ${settingKey}`);
     assert.equal(contract.defaultValue, JSON.parse(record.default_value), settingKey);
   }
-  assert.equal(body.definitions.filter((definition: any) => definition.isGlobal).length, 5);
+  assert.equal(body.definitions.filter((definition: any) => definition.isGlobal).length, 6);
   assert.equal(body.definitions.filter((definition: any) => !definition.isGlobal).length, 4);
   assert.equal(body.definitions.some((definition: any) => definition.settingKey === "booking.visual_rate_product_card"), false);
   assert.equal(body.rateCardsEnabled, false);
@@ -275,7 +276,7 @@ test("deployed eight-migration D1 falls back to embedded definitions and derived
   const db = deployedDb();
   assert.equal(db.prepare("SELECT 1 AS present FROM sqlite_master WHERE type='table' AND name='sys_app_settings'").get(), undefined);
   const listed = await payload(db);
-  assert.equal(listed.definitions.length, 9);
+  assert.equal(listed.definitions.length, 10);
   assert.equal(view(listed, "booking.member_rates").tenant.source, "system");
 
   const tenantWrite = await saveEngineOption(ctx(db, { settingKey: CONFIGURABLE_RATE_CARDS_KEY, value: true }), allow);
