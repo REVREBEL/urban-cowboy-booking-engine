@@ -9,7 +9,9 @@ from dotenv import load_dotenv
 from connectors.ig_connector import fetch_ig_events
 from connectors.tribe_connector import fetch_tribe_events
 from pipeline.d1_sync import sync_to_d1
+from pipeline.enrich import enrich_event_descriptions
 from pipeline.normalize import deduplicate_events, normalize_and_filter
+from pipeline.recurrence import consolidate_recurring_events
 
 load_dotenv()
 
@@ -59,14 +61,23 @@ def fetch_and_prepare(output_path: Path = DEFAULT_OUTPUT, reconcile_path: Path =
 
     logger.info("Total raw events pulled: %d", len(raw_events))
     max_miles = float(os.getenv("MAX_RADIUS_MILES", "35.0"))
+    enable_geocoding = os.getenv("ENABLE_GEOCODING", "1").strip().lower() in ("1", "true", "yes")
+    enable_ai_enrichment = os.getenv("ENABLE_AI_ENRICHMENT", "1").strip().lower() in ("1", "true", "yes")
+
     filtered, canceled_ids = normalize_and_filter(
-        raw_events, max_miles=max_miles, return_canceled=True
+        raw_events,
+        max_miles=max_miles,
+        return_canceled=True,
+        enable_geocoding=enable_geocoding,
     )
-    final_events, superseded_ids = deduplicate_events(filtered, return_superseded=True)
+    deduped, superseded_ids = deduplicate_events(filtered, return_superseded=True)
+    consolidated, collapsed_ids = consolidate_recurring_events(deduped)
+    final_events = enrich_event_descriptions(consolidated, enable_ai=enable_ai_enrichment)
 
     logger.info(
-        "Final clean events: %d (canceled to reconcile: %d, superseded duplicates: %d)",
+        "Final canonical events: %d (collapsed recurring instances: %d, canceled: %d, superseded: %d)",
         len(final_events),
+        len(collapsed_ids),
         len(canceled_ids),
         len(superseded_ids),
     )
@@ -74,7 +85,10 @@ def fetch_and_prepare(output_path: Path = DEFAULT_OUTPUT, reconcile_path: Path =
     output_path.write_text(json.dumps(final_events, indent=2), encoding="utf-8")
     reconcile_path.write_text(
         json.dumps(
-            {"canceled_ids": canceled_ids, "superseded_ids": superseded_ids},
+            {
+                "canceled_ids": canceled_ids,
+                "superseded_ids": superseded_ids + collapsed_ids,
+            },
             indent=2,
         ),
         encoding="utf-8",
@@ -112,12 +126,12 @@ def main() -> None:
     mode.add_argument(
         "--fetch-only",
         action="store_true",
-        help="Fetch, normalize, and write events_output.json without syncing to D1.",
+        help="Fetch, normalize, consolidate, enrich, and write events_output.json without syncing to D1.",
     )
     mode.add_argument(
         "--sync-only",
         action="store_true",
-        help="Sync previously validated events_output.json to Cloudflare D1.",
+        help="Sync previously validated events_output.json to Cloudflare D1 and run 3-month purge.",
     )
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
     parser.add_argument("--reconcile", type=Path, default=DEFAULT_RECONCILE)

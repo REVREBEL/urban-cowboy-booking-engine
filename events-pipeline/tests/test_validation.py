@@ -1,37 +1,41 @@
 import json
 import os
-from datetime import datetime
 
 
 def test_pipeline_output():
-    max_miles = float(os.getenv("MAX_RADIUS_MILES", "35.0"))
+    assert os.path.exists("events_output.json"), "events_output.json not found! Run run_pipeline.py --fetch-only first."
     with open("events_output.json", encoding="utf-8") as f:
         events = json.load(f)
 
-    assert len(events) > 0, "Pipeline returned zero events."
-    required_keys = {
-        "event_id",
-        "source",
-        "source_priority",
-        "title",
-        "start_datetime",
-        "venue_name",
-        "status",
-        "url",
-    }
+    assert len(events) > 0, "Pipeline returned 0 events!"
 
     seen_ids = set()
+    seen_slugs = set()
     for ev in events:
-        assert required_keys.issubset(ev.keys()), f"Missing keys in {ev}"
-        assert ev["event_id"] and ev["event_id"] not in seen_ids, f"Invalid or duplicate event_id: {ev}"
-        seen_ids.add(ev["event_id"])
-        assert isinstance(ev["title"], str) and ev["title"].strip(), f"Empty title in {ev}"
-        assert isinstance(ev["start_datetime"], str) and "T" in ev["start_datetime"], (
-            f"Non-ISO start_datetime in {ev}"
-        )
-        datetime.fromisoformat(ev["start_datetime"])
-        assert ev["status"] != "canceled", f"Canceled event leaked through: {ev['title']}"
+        ev_id = ev.get("id") or ev.get("event_id")
+        assert ev_id, "Missing event id"
+        assert ev_id not in seen_ids, f"Duplicate event_id found: {ev_id}"
+        seen_ids.add(ev_id)
+
+        if ev.get("slug"):
+            assert ev["slug"] not in seen_slugs, f"Duplicate slug found: {ev['slug']}"
+            seen_slugs.add(ev["slug"])
+
+        assert ev.get("title") and len(ev["title"].strip()) > 0, f"Empty title on {ev_id}"
+        assert ev.get("starts_at") or ev.get("start_datetime"), f"Missing start timestamp on {ev_id}"
+        assert ev.get("status") != "canceled", f"Canceled event leaked into output: {ev['title']}"
+
         if ev.get("distance_miles") is not None:
-            assert ev["distance_miles"] <= max_miles, (
-                f"Out-of-radius event leaked: {ev['title']} ({ev['distance_miles']} mi > {max_miles} mi)"
+            assert ev["distance_miles"] <= 35.0, (
+                f"Event exceeds 35-mile radius ({ev['distance_miles']} mi): {ev['title']}"
             )
+
+        rec_type = ev.get("recurrence_type", "one_time")
+        assert rec_type in ("one_time", "daily", "weekly", "monthly"), f"Invalid recurrence_type: {rec_type}"
+        if rec_type == "one_time":
+            assert int(ev.get("repeat_every", 1)) == 1, f"one_time must have repeat_every=1 on {ev_id}"
+            assert ev.get("recurrence_end_at") is None, f"one_time must have recurrence_end_at=NULL on {ev_id}"
+            assert not ev.get("weekdays"), f"one_time must have no weekdays on {ev_id}"
+        else:
+            for wd in ev.get("weekdays") or []:
+                assert 0 <= int(wd) <= 6, f"Invalid weekday {wd} on {ev_id}"

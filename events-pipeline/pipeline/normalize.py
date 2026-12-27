@@ -1,9 +1,12 @@
+import html
 import math
 import os
 import re
 from datetime import date, datetime
 from difflib import SequenceMatcher
 from zoneinfo import ZoneInfo
+
+from pipeline.geocode import resolve_event_coordinates
 
 try:
     from rapidfuzz import fuzz, utils as rf_utils
@@ -15,12 +18,27 @@ EASTERN_TZ = ZoneInfo("America/New_York")
 DEFAULT_RESORT_LAT = 42.1045
 DEFAULT_RESORT_LON = -74.4426
 GENERIC_VENUES = {"", "tbd", "tba", "unknown", "various", "online"}
+SHORTCODE_RE = re.compile(r"\[/?[a-zA-Z0-9_]+(?:\s[^\]]*)?\]")
+HTML_TAG_RE = re.compile(r"<[^>]+>")
 
 
 def get_resort_coords() -> tuple[float, float]:
     lat = float(os.getenv("RESORT_LAT", str(DEFAULT_RESORT_LAT)))
     lon = float(os.getenv("RESORT_LON", str(DEFAULT_RESORT_LON)))
     return lat, lon
+
+
+def clean_text(raw: str | None, max_len: int | None = None) -> str:
+    """Decode HTML entities, strip tags and WordPress shortcodes, and normalize whitespace."""
+    if not raw:
+        return ""
+    text = html.unescape(str(raw))
+    text = HTML_TAG_RE.sub(" ", text)
+    text = SHORTCODE_RE.sub(" ", text)
+    text = re.sub(r"\s+", " ", html.unescape(text)).strip()
+    if max_len is not None:
+        return text[:max_len]
+    return text
 
 
 def haversine_miles(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
@@ -104,8 +122,10 @@ def normalize_and_filter(
     max_miles: float = 35.0,
     reference_date: date | None = None,
     return_canceled: bool = False,
+    enable_geocoding: bool = False,
+    geocode_session=None,
 ) -> list[dict] | tuple[list[dict], list[str]]:
-    """Normalize timestamps/status, enforce geo-radius, and separate canceled events."""
+    """Normalize text/timestamps/status, resolve venue coordinates, enforce geo-radius, and separate canceled events."""
     resort_lat, resort_lon = get_resort_coords()
     today_et = reference_date or datetime.now(EASTERN_TZ).date()
 
@@ -114,7 +134,7 @@ def normalize_and_filter(
 
     for raw_ev in events:
         ev = dict(raw_ev)
-        title = (ev.get("title") or "").strip()
+        title = clean_text(ev.get("title"), max_len=200)
         start_iso = normalize_datetime(ev.get("start_datetime"))
         if not title or not start_iso:
             continue
@@ -122,7 +142,9 @@ def normalize_and_filter(
         ev["title"] = title
         ev["start_datetime"] = start_iso
         ev["end_datetime"] = normalize_datetime(ev.get("end_datetime"))
-        ev["venue_name"] = (ev.get("venue_name") or "TBD").strip() or "TBD"
+        ev["venue_name"] = clean_text(ev.get("venue_name"), max_len=150) or "TBD"
+        ev["address"] = clean_text(ev.get("address"), max_len=200)
+        ev["description"] = clean_text(ev.get("description"), max_len=300)
 
         # Drop past events (before start of today in America/New_York)
         start_day = datetime.fromisoformat(start_iso).astimezone(EASTERN_TZ).date()
@@ -136,9 +158,20 @@ def normalize_and_filter(
             continue
 
         ev["status"] = status
-        lat, lon = ev.get("latitude"), ev.get("longitude")
+
+        lat, lon, geocode_source, inferred_venue = resolve_event_coordinates(
+            ev,
+            enable_remote=enable_geocoding,
+            session=geocode_session,
+        )
+        if inferred_venue and ev["venue_name"].lower() in GENERIC_VENUES:
+            ev["venue_name"] = inferred_venue
+
         if lat is not None and lon is not None:
-            dist = haversine_miles(resort_lat, resort_lon, float(lat), float(lon))
+            ev["latitude"] = round(float(lat), 5)
+            ev["longitude"] = round(float(lon), 5)
+            ev["geocode_source"] = geocode_source
+            dist = haversine_miles(resort_lat, resort_lon, ev["latitude"], ev["longitude"])
             if dist > max_miles:
                 continue
             ev["distance_miles"] = dist
@@ -151,6 +184,7 @@ def normalize_and_filter(
             )
         else:
             ev["distance_miles"] = None
+            ev["geocode_source"] = None
             ev["proximity_tier"] = "Unverified Distance (Needs Geocode)"
 
         cleaned.append(ev)
