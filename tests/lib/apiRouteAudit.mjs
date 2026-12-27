@@ -397,7 +397,9 @@ export function seedBaseline(db) {
       default_value, value, enabled, is_global, target_table, target_id
     ) VALUES
       ('setting-custom-1', '${TENANT}', 'ui.custom.banner', 'General',
-       'Banner', 'Audit fixture', 'boolean', 'false', 'false', 1, 1, NULL, NULL);
+       'Banner', 'Audit fixture', 'boolean', 'false', 'false', 1, 1, NULL, NULL),
+      ('setting-storage-provider', '${TENANT}', 'images.storage_provider', 'images',
+       'Image storage provider', 'Audit fixture', 'string', '"none"', '"squarespace"', 1, 1, NULL, NULL);
 
     INSERT INTO rates (id, tenant_id, location_id, name, rate_product_id, eyebrow, headline, description, cta_label, status) VALUES
       ('rate-flex', '${TENANT}', '${LOCATION}', 'Flexible Rate', 'mews-rate-flex', 'Best', 'Book now', 'Flexible cancellation', 'Reserve', 'published');

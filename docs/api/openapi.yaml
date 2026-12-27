@@ -14078,6 +14078,7 @@ x-error-codes:
   - status_failed
   - storage_binding_unavailable
   - storage_fetch_failed
+  - storage_provider_none
   - storage_read_failed
   - storage_write_failed
   - studio_live_api_disabled
@@ -14106,6 +14107,7 @@ x-error-codes:
   - too_many_files
   - transactional_authority_violation
   - unknown_location
+  - unsupported_storage_provider
   - user_admin_requires_admin
   - user_exists
   - user_not_found
