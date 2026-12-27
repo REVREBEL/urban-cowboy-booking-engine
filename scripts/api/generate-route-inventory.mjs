@@ -29,6 +29,7 @@ const PREFIX_RULES = [
   ["/api/admin/recovery/", { group: "booking-recovery", auth: "cloudflare-access (admin)", storage: "D1 (recovery state)", scope: "tenant + location" }],
   ["/api/admin/users", { group: "users-access", auth: "cloudflare-access (admin)", storage: "D1 (directory, grants)", scope: "tenant + location grants" }],
   ["/api/admin/audit-logs", { group: "audit-sync", auth: "cloudflare-access (admin)", storage: "D1 (audit_logs)", scope: "tenant" }],
+  ["/api/admin/data-sync/cdn-images", { group: "audit-sync", auth: "cloudflare-access (admin)", storage: "D1 (media_assets, media_versions, media_aliases, media_revisions, audit_logs) + configured CDN inventory API", scope: "tenant + location" }],
   ["/api/admin/data-sync", { group: "audit-sync", auth: "cloudflare-access (admin)", storage: "D1 + Mews reference sync", scope: "tenant" }],
   ["/api/admin/icons", { group: "icons-svg", auth: "cloudflare-access (admin)", storage: "D1 (icons, amenities_features) + asset registry", scope: "tenant + location overrides" }],
   ["/api/admin/media", { group: "media", auth: "cloudflare-access (admin)", storage: "D1 (media_assets, versions) + Squarespace asset URL", scope: "tenant + location" }],
@@ -84,6 +85,12 @@ function interpretation(path) {
  * pair called out by COW-211. `reason` is required so a reviewer can audit it.
  */
 const EXCEPTIONS = {
+  "/api/admin/data-sync/cdn-images": {
+    status: "implemented",
+    availability: { production: true, localPreview: "conditional", adminPortal: true },
+    notes: "COW-212 manual CDN image reconciliation. Resolves the tenant's images.storage_provider dynamically and calls the configured provider's inventory API (Squarespace Products v2, Cloudinary Admin Resources, or R2 MEDIA_BUCKET). Requires admin tier and property authorization; missing/unsupported providers or credentials fail explicitly. Local preview depends on seeded local D1 and configured provider credentials.",
+    reason: "worker/index.ts; worker/cdn-image-sync.ts",
+  },
   "/api/admin/media/upload": {
     status: "implemented",
     availability: { production: true, localPreview: "conditional", adminPortal: true },

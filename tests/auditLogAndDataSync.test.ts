@@ -1587,6 +1587,7 @@ test("7. AuditLogPanel and DataSyncPanel render scoped data, redaction notices, 
       await import(new URL(`${tmpDir}/bundle.js`, "file://" + process.cwd() + "/").href);
 
     let syncPostCalls = 0;
+    let cdnSyncPostCalls = 0;
     const mockApi: any = {
       async get(pathStr: string) {
         if (pathStr === "/api/admin/audit-logs") {
@@ -1701,6 +1702,41 @@ test("7. AuditLogPanel and DataSyncPanel render scoped data, redaction notices, 
             auditId: "aud-sync-ui",
           };
         }
+        if (pathStr === "/api/admin/data-sync/cdn-images") {
+          cdnSyncPostCalls++;
+          return {
+            ok: true,
+            provider: "squarespace",
+            locationId: "catskills",
+            storageProviderSetting: "squarespace",
+            syncedAt: "2026-12-15T12:35:00Z",
+            auditId: "aud-cdn-ui",
+            counts: {
+              totalProviderImages: 4,
+              added: 1,
+              updated: 1,
+              unchanged: 1,
+              missing: 1,
+              failed: 0,
+            },
+            items: {
+              added: [],
+              updated: [],
+              unchanged: [],
+              missing: [
+                {
+                  providerId: "img-gone",
+                  mediaAssetId: "sqsp-img-gone",
+                  filename: "gone.jpg",
+                  url: "https://images.squarespace-cdn.com/v1/600/gone.jpg",
+                  status: "missing",
+                  error: "not_in_provider_inventory",
+                },
+              ],
+              failed: [],
+            },
+          };
+        }
         return {};
       },
     };
@@ -1754,6 +1790,17 @@ test("7. AuditLogPanel and DataSyncPanel render scoped data, redaction notices, 
     });
     assert.equal(syncPostCalls, 1);
     assert.ok(screen.getByText(/Mews reference sync completed/i));
+
+    const cdnSyncBtn = screen.getByRole("button", { name: /Sync CDN Images/i });
+    await act(async () => {
+      fireEvent.click(cdnSyncBtn);
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    assert.equal(cdnSyncPostCalls, 1);
+    assert.ok(screen.getByText(/CDN image sync \(squarespace\) completed/i));
+    assert.ok(screen.getByTestId("cdn-image-sync-result"));
+    assert.ok(screen.getByText(/not_in_provider_inventory/));
+    assert.ok(screen.getByText(/D1 records, editorial metadata and room\/property assignments were preserved/i));
     syncRender.unmount();
   } finally {
     rmSync(tmpDir, { recursive: true, force: true });

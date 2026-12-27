@@ -15,6 +15,7 @@ import {
   AlertTriangle,
   CheckCircle2,
   Clock,
+  Image as ImageIcon,
   Loader2,
   RefreshCw,
   ShieldAlert,
@@ -27,6 +28,10 @@ import {
   type MewsReferenceSyncItemDto,
   type SyncHealthState,
 } from "../../../src/types/audit-sync-contracts.ts";
+import type {
+  CdnImageSyncItem,
+  CdnImageSyncResponse,
+} from "../../../src/types/cdn-image-sync-contracts.ts";
 import { createAdminDashboardApi } from "../../lib/dashboard-api.ts";
 import { useAdminProperty } from "../../lib/property-context.tsx";
 import { Button } from "../ui/button.tsx";
@@ -83,6 +88,77 @@ interface SyncTriggerResult {
   auditId: string;
 }
 
+function cdnItemLabel(item: CdnImageSyncItem): string {
+  return item.filename || item.providerId || item.mediaAssetId || "Unknown image";
+}
+
+function CdnImageSyncSummary({
+  result,
+}: {
+  result: CdnImageSyncResponse;
+}) {
+  const c = result.counts;
+  const problemItems = [...result.items.missing, ...result.items.failed];
+  return (
+    <Card data-testid="cdn-image-sync-result">
+      <CardHeader className="pb-2">
+        <CardTitle className="text-sm font-semibold flex items-center gap-2">
+          <ImageIcon className="h-4 w-4 text-primary" />
+          CDN Image Sync Result ({result.provider})
+        </CardTitle>
+        <CardDescription className="text-xs">
+          {c.totalProviderImages} provider image(s) inspected · {formatTimestamp(result.syncedAt)}
+          {result.auditId ? ` · audit ${result.auditId.slice(0, 8)}` : ""}
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-3 text-xs">
+        <div className="grid gap-2 sm:grid-cols-5">
+          <div className="rounded-md border border-border p-2.5">
+            <div className="text-muted-foreground">Added</div>
+            <div className="text-lg font-semibold text-emerald-600 dark:text-emerald-400">{c.added}</div>
+          </div>
+          <div className="rounded-md border border-border p-2.5">
+            <div className="text-muted-foreground">Updated</div>
+            <div className="text-lg font-semibold text-sky-600 dark:text-sky-400">{c.updated}</div>
+          </div>
+          <div className="rounded-md border border-border p-2.5">
+            <div className="text-muted-foreground">Unchanged</div>
+            <div className="text-lg font-semibold text-foreground">{c.unchanged}</div>
+          </div>
+          <div className="rounded-md border border-border p-2.5">
+            <div className="text-muted-foreground">Missing</div>
+            <div className="text-lg font-semibold text-amber-600 dark:text-amber-400">{c.missing}</div>
+          </div>
+          <div className="rounded-md border border-border p-2.5">
+            <div className="text-muted-foreground">Failed</div>
+            <div className="text-lg font-semibold text-destructive">{c.failed}</div>
+          </div>
+        </div>
+        {problemItems.length > 0 && (
+          <div className="rounded-md border border-amber-500/30 bg-amber-500/10 p-3 space-y-1.5">
+            <p className="font-semibold text-amber-800 dark:text-amber-300">
+              {c.missing} missing external asset(s) · {c.failed} failed item(s). D1 records, editorial
+              metadata and room/property assignments were preserved.
+            </p>
+            <ul className="space-y-1 font-mono text-[11px] text-muted-foreground">
+              {problemItems.slice(0, 12).map((item, index) => (
+                <li key={`${item.status}:${item.providerId}:${index}`}>
+                  <span className="font-semibold text-foreground">{item.status}</span>:{" "}
+                  {cdnItemLabel(item)} ({item.providerId}) — {item.error ?? "unknown"}
+                  {item.message ? ` · ${item.message}` : ""}
+                </li>
+              ))}
+              {problemItems.length > 12 && (
+                <li>…and {problemItems.length - 12} more in the audit log.</li>
+              )}
+            </ul>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
 export function DataSyncPanel({
   api: externalApi,
   canTriggerProp,
@@ -105,6 +181,8 @@ export function DataSyncPanel({
   const [statusData, setStatusData] = useState<DataSyncStatusResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
+  const [cdnSyncing, setCdnSyncing] = useState(false);
+  const [cdnResult, setCdnResult] = useState<CdnImageSyncResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [syncBanner, setSyncBanner] = useState<string | null>(null);
 
@@ -168,6 +246,44 @@ export function DataSyncPanel({
     }
   };
 
+  const handleCdnImageSync = async () => {
+    if (!canTriggerSync || cdnSyncing) return;
+    setCdnSyncing(true);
+    setError(null);
+    setSyncBanner(null);
+    setCdnResult(null);
+    try {
+      const result = await api.post<CdnImageSyncResponse>(
+        "/api/admin/data-sync/cdn-images",
+        { locationId: scopedLocationId ?? null },
+      );
+      setCdnResult(result);
+      const c = result.counts;
+      setSyncBanner(
+        `CDN image sync (${result.provider}) completed: ${c.added} added, ${c.updated} updated, ${c.unchanged} unchanged, ${c.missing} missing, ${c.failed} failed.`,
+      );
+      if (!result.ok || c.missing > 0) {
+        setError(
+          c.failed > 0
+            ? `CDN image sync finished with ${c.failed} failed item(s); see details below and the sync audit history.`
+            : c.missing > 0
+              ? `${c.missing} provider image(s) are missing from the CDN inventory; D1 records were preserved.`
+              : null,
+        );
+      }
+      await loadStatus();
+    } catch (err) {
+      const code = (err as { code?: string | null })?.code;
+      const message = (err as { message?: string | null })?.message;
+      setError(
+        [code, message].filter(Boolean).join(": ") || "CDN image sync failed.",
+      );
+      await loadStatus();
+    } finally {
+      setCdnSyncing(false);
+    }
+  };
+
   const filteredItems = useMemo(() => {
     const raw = statusData?.items ?? [];
     return raw.filter((item: MewsReferenceSyncItemDto) => {
@@ -219,7 +335,7 @@ export function DataSyncPanel({
             type="button"
             size="sm"
             onClick={() => void handleTriggerSync()}
-            disabled={!canTriggerSync || syncing || loading}
+            disabled={!canTriggerSync || syncing || cdnSyncing || loading}
           >
             {syncing ? (
               <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
@@ -227,6 +343,21 @@ export function DataSyncPanel({
               <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
             )}
             Sync Mews References
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            data-testid="sync-cdn-images-button"
+            onClick={() => void handleCdnImageSync()}
+            disabled={!canTriggerSync || cdnSyncing || syncing || loading}
+          >
+            {cdnSyncing ? (
+              <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <ImageIcon className="mr-1.5 h-3.5 w-3.5" />
+            )}
+            {cdnSyncing ? "Syncing CDN Images…" : "Sync CDN Images"}
           </Button>
         </div>
       </div>
@@ -273,6 +404,19 @@ export function DataSyncPanel({
         </div>
       )}
 
+      {cdnSyncing && (
+        <div
+          role="status"
+          className="flex items-center gap-2 rounded-md border border-border bg-muted/30 p-3 text-xs text-muted-foreground"
+        >
+          <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
+          <span>
+            Reading the configured provider inventory and reconciling D1 media records for the
+            selected authorized scope…
+          </span>
+        </div>
+      )}
+
       {syncBanner && (
         <div
           role="status"
@@ -282,6 +426,8 @@ export function DataSyncPanel({
           <span>{syncBanner}</span>
         </div>
       )}
+
+      {cdnResult && <CdnImageSyncSummary result={cdnResult} />}
 
       {/* Stale / Failure Visibility Alert Banner */}
       {summary &&
