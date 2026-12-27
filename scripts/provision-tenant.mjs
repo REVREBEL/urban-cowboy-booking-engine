@@ -15,6 +15,10 @@ const sql = [`INSERT INTO tenants(id,slug,name) VALUES(${tenant},${tenant},${quo
 for (const table of ["ref_event_status","ref_status","ref_recurrence_type"]) {
   sql.push(`INSERT INTO ${table}(tenant_id,code,name,sort_order,is_system_owned) SELECT ${tenant},code,name,sort_order,0 FROM ${table} WHERE tenant_id='revrebel' ON CONFLICT(tenant_id,code) DO NOTHING;`);
 }
+// Tenant-owned Local Insights reference catalogs include descriptions.
+for (const table of ["ref_activity_distribution","ref_activity_categories","ref_activity_guest_types","ref_activity_best_fit","ref_activity_outreach_triggers"]) {
+  sql.push(`INSERT INTO ${table}(tenant_id,code,name,description,sort_order,is_system_owned) SELECT ${tenant},code,name,description,sort_order,0 FROM ${table} WHERE tenant_id='revrebel' ON CONFLICT(tenant_id,code) DO NOTHING;`);
+}
 for(const [table,columns] of [
   ["amenity_feature_categories", "id,name,description,sort_order,active"],
   ["amenity_feature_types", "id,name,help_description,examples,sort_order,active"],

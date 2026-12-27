@@ -470,3 +470,55 @@ test("rebased database contains only REVREBEL and tenant-owned event reference d
     assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);
   } finally { db.close(); }
 });
+
+test("Local Insights catalogs preserve content, property assignments and tenant isolation", async () => {
+  const { DatabaseSync } = await import("node:sqlite");
+  const db = new DatabaseSync(":memory:");
+  const counts = {
+    ref_activity_distribution: 4,
+    ref_activity_categories: 5,
+    ref_activity_guest_types: 7,
+    ref_activity_best_fit: 5,
+    ref_activity_outreach_triggers: 4,
+  };
+  try {
+    db.exec(readFileSync(join(root,"migrations","0001_baseline.sql"),"utf8"));
+    db.exec(`INSERT INTO tenants(id,slug,name) VALUES('tenant-a','tenant-a','Tenant A'),('tenant-b','tenant-b','Tenant B');
+      INSERT INTO locations(id,tenant_id,slug,name) VALUES('loc-a','tenant-a','lodge','Lodge');
+      INSERT INTO activities(id,tenant_id,name,slug,active,short_description) VALUES('activity-a','tenant-a','Swimming','swimming',1,'Cool water'),('inactive-a','tenant-a','Trail','trail',0,NULL);
+      INSERT INTO activity_locations(tenant_id,activity_id,location_id,enabled,overrides_json) VALUES('tenant-a','activity-a','loc-a',0,'{"summary":"Local"}');`);
+    db.exec(readFileSync(join(root,"migrations","0002_local_insights.sql"),"utf8"));
+    assert.equal(db.prepare("SELECT status FROM activities WHERE id='activity-a'").get().status,"published");
+    assert.equal(db.prepare("SELECT status FROM activities WHERE id='inactive-a'").get().status,"draft");
+    assert.equal(db.prepare("SELECT short_description FROM activities WHERE id='activity-a'").get().short_description,"Cool water");
+    assert.equal(db.prepare("SELECT overrides_json FROM activity_locations WHERE activity_id='activity-a'").get().overrides_json,'{"summary":"Local"}');
+    assert.equal(db.prepare("SELECT enabled FROM activity_locations WHERE activity_id='activity-a'").get().enabled,0);
+    for (const [table,count] of Object.entries(counts)) {
+      assert.equal(db.prepare("SELECT count(*) n FROM "+table+" WHERE tenant_id='revrebel' AND is_system_owned=1").get().n,count);
+      assert.equal(db.prepare("SELECT count(*) n FROM "+table+" WHERE tenant_id='tenant-a' AND is_system_owned=0").get().n,count);
+    }
+    db.exec(`UPDATE activities SET category_code='swimming-hole',drive_time=15,status='published' WHERE id='activity-a';
+      INSERT INTO activity_distribution(tenant_id,activity_id,distribution_code) VALUES('tenant-a','activity-a','property-guide'),('tenant-a','activity-a','guest-portal');
+      INSERT INTO activity_guest_types(tenant_id,activity_id,guest_type_code) VALUES('tenant-a','activity-a','cold-plunge-wellness');
+      INSERT INTO activity_best_fit(tenant_id,activity_id,best_fit_code) VALUES('tenant-a','activity-a','morning-reset');
+      INSERT INTO activity_outreach_triggers(tenant_id,activity_id,outreach_trigger_code) VALUES('tenant-a','activity-a','pre-arrival-3d');
+      INSERT INTO ref_activity_categories(tenant_id,code,name) VALUES('tenant-b','custom','Custom');
+      INSERT INTO ref_activity_guest_types(tenant_id,code,name) VALUES('tenant-b','custom','Custom');`);
+    assert.throws(()=>db.exec("UPDATE activities SET category_code='custom' WHERE id='activity-a'"),/FOREIGN KEY/);
+    assert.throws(()=>db.exec("UPDATE activities SET drive_time=-1 WHERE id='activity-a'"),/CHECK/);
+    assert.throws(()=>db.exec("UPDATE activities SET status='invalid' WHERE id='activity-a'"),/FOREIGN KEY/);
+    assert.throws(()=>db.exec("INSERT INTO activity_guest_types(tenant_id,activity_id,guest_type_code) VALUES('tenant-a','activity-a','custom')"),/FOREIGN KEY/);
+    assert.throws(()=>db.exec("INSERT INTO activity_distribution(tenant_id,activity_id,distribution_code) VALUES('tenant-b','activity-a','property-guide')"),/FOREIGN KEY/);
+    assert.throws(()=>db.exec("DELETE FROM ref_activity_categories WHERE tenant_id='tenant-a' AND code='swimming-hole'"),/FOREIGN KEY/);
+    const provision = spawnSync(process.execPath,[join(root,"scripts","provision-tenant.mjs"),"tenant-c","Tenant C","--sql"],{encoding:"utf8",cwd:root});
+    assert.equal(provision.status,0,provision.stderr);
+    db.exec(provision.stdout);
+    db.exec("UPDATE ref_activity_categories SET name='Customized' WHERE tenant_id='tenant-c' AND code='trailhead'");
+    db.exec(provision.stdout);
+    assert.equal(db.prepare("SELECT name FROM ref_activity_categories WHERE tenant_id='tenant-c' AND code='trailhead'").get().name,"Customized");
+    for(const [table,count] of Object.entries(counts)) assert.equal(db.prepare("SELECT count(*) n FROM "+table+" WHERE tenant_id='tenant-c'").get().n,count);
+    db.exec("DELETE FROM activities WHERE id='activity-a'");
+    for(const table of ["activity_locations","activity_distribution","activity_guest_types","activity_best_fit","activity_outreach_triggers"]) assert.equal(db.prepare("SELECT count(*) n FROM "+table+" WHERE activity_id='activity-a'").get().n,0);
+    assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(),[]);
+  } finally { db.close(); }
+});

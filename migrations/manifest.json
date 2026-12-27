@@ -5,6 +5,11 @@
       "id": 1,
       "file": "0001_baseline.sql",
       "sha256": "4d40d86cc5ea8655620642a46e60d8640c5e27289a79c40be636266eb95bd2cd"
+    },
+    {
+      "id": 2,
+      "file": "0002_local_insights.sql",
+      "sha256": "2e1fd8f701cf97b5ab1fa6926ef1979a762af7ced4bb22f27f34f3d7f2fed1fb"
     }
   ]
 }
