@@ -182,7 +182,7 @@ function createFixture() {
     "0029_system_administration.sql",
   ];
   for (const file of migrationFiles) {
-    db.exec(readFileSync(new URL(`../migrations/${file}`, import.meta.url), "utf8"));
+    db.exec(readFileSync(new URL(`../migration-history/0001-0048/${file}`, import.meta.url), "utf8"));
   }
 
   db.exec(`
@@ -1379,7 +1379,7 @@ test("6. Candidate v10/v12 mews_reference_sync schema compatibility", async () =
       ('loc-nashville', '${TENANT_A}', 'nashville', 'Urban Cowboy Nashville', 'mews-hotel-nashville');
   `);
 
-  db.exec(readFileSync(new URL("../migrations/0029_system_administration.sql", import.meta.url), "utf8"));
+  db.exec(readFileSync(new URL("../migration-history/0001-0048/0029_system_administration.sql", import.meta.url), "utf8"));
 
   const env: any = {
     DB: makeD1Adapter(db),

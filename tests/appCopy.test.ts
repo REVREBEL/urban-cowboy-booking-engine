@@ -25,8 +25,8 @@ const DENVER = "denver";
 function makeDb() {
   const db = new DatabaseSync(":memory:");
   db.exec("PRAGMA foreign_keys = ON");
-  const manifest = JSON.parse(read("migrations/manifest.json")) as { migrations: { file: string }[] };
-  for (const entry of manifest.migrations) db.exec(read(`migrations/${entry.file}`));
+  const manifest = JSON.parse(read("migration-history/0001-0048/manifest.json")) as { migrations: { file: string }[] };
+  for (const entry of manifest.migrations) db.exec(read(`migration-history/0001-0048/${entry.file}`));
   db.exec(`
     INSERT INTO tenants (id, slug, name) VALUES
       ('${TENANT}','urban-cowboy','Urban Cowboy'),
@@ -216,14 +216,14 @@ test("0041/0042 canonicalize provisional metadata and restore the 75-character l
   const db = new DatabaseSync(":memory:");
   try {
     db.exec("PRAGMA foreign_keys = ON");
-    const manifest = JSON.parse(read("migrations/manifest.json")) as { migrations: { file: string }[] };
+    const manifest = JSON.parse(read("migration-history/0001-0048/manifest.json")) as { migrations: { file: string }[] };
     const parity = manifest.migrations.find((entry) => entry.file.startsWith("0041_"));
     const limit = manifest.migrations.find((entry) => entry.file.startsWith("0042_"));
     assert.ok(parity, "0041 migration is recorded");
     assert.ok(limit, "0042 migration is recorded");
     for (const entry of manifest.migrations) {
       if (entry.file === parity.file || entry.file === limit.file) continue;
-      db.exec(read(`migrations/${entry.file}`));
+      db.exec(read(`migration-history/0001-0048/${entry.file}`));
     }
     db.exec(`
       INSERT INTO tenants (id, slug, name) VALUES ('${TENANT}', 'urban-cowboy', 'Urban Cowboy');
@@ -246,7 +246,7 @@ test("0041/0042 canonicalize provisional metadata and restore the 75-character l
     db.exec("UPDATE sys_app_copy SET description = 'Provisional tooltip' WHERE copy_key = 'feature_section.headline_1'");
     db.exec("BEGIN IMMEDIATE");
     try {
-      db.exec(read(`migrations/${parity.file}`));
+      db.exec(read(`migration-history/0001-0048/${parity.file}`));
       db.exec("COMMIT");
     } catch (error) {
       db.exec("ROLLBACK");
@@ -259,7 +259,7 @@ test("0041/0042 canonicalize provisional metadata and restore the 75-character l
     );
     db.exec("BEGIN IMMEDIATE");
     try {
-      db.exec(read(`migrations/${limit.file}`));
+      db.exec(read(`migration-history/0001-0048/${limit.file}`));
       db.exec("COMMIT");
     } catch (error) {
       db.exec("ROLLBACK");
@@ -511,9 +511,9 @@ test("actual guest screens request property-scoped copy and refetch on property 
 function makeLegacyDb() {
   const db = new DatabaseSync(":memory:");
   db.exec("PRAGMA foreign_keys = ON");
-  const manifest = JSON.parse(read("migrations/manifest.json")) as { migrations: { file: string }[] };
+  const manifest = JSON.parse(read("migration-history/0001-0048/manifest.json")) as { migrations: { file: string }[] };
   for (const entry of manifest.migrations) {
-    if (entry.file < "0021_") db.exec(read(`migrations/${entry.file}`));
+    if (entry.file < "0021_") db.exec(read(`migration-history/0001-0048/${entry.file}`));
   }
   db.exec(`
     INSERT INTO tenants (id, slug, name) VALUES ('${TENANT}','urban-cowboy','Urban Cowboy');
@@ -541,7 +541,7 @@ test("populated legacy copy, editorial links and icon links survive forward and 
     assert.ok(linksBefore.some((row) => row.target_id === "legacy-icon"));
 
     db.exec("BEGIN IMMEDIATE");
-    db.exec(read("migrations/0021_wordsmith_app_copy.sql"));
+    db.exec(read("migration-history/0001-0048/0021_wordsmith_app_copy.sql"));
     db.exec("COMMIT");
     assert.equal(db.prepare("SELECT COUNT(*) AS n FROM sys_app_copy").get().n, 19);
     assert.equal(db.prepare("SELECT custom_text FROM app_copy WHERE id='legacy-text'").get().custom_text, "Legacy tenant refund");

@@ -74,7 +74,7 @@ function fixture() {
     CREATE TABLE user_locations (tenant_id TEXT NOT NULL, user_id TEXT NOT NULL, location_id TEXT NOT NULL, PRIMARY KEY (tenant_id, user_id, location_id));
     CREATE TABLE audit_logs (id TEXT PRIMARY KEY, tenant_id TEXT, actor TEXT, action TEXT NOT NULL, target_type TEXT, target_id TEXT, metadata_json TEXT, created_at TEXT DEFAULT (datetime('now')));
   `);
-  db.exec(readFileSync(new URL("../migrations/0029_system_administration.sql", import.meta.url), "utf8"));
+  db.exec(readFileSync(new URL("../migration-history/0001-0048/0029_system_administration.sql", import.meta.url), "utf8"));
   // Use relative dates so tests don't become flaky when the 30-day window shifts.
   const testDay = new Date();
   testDay.setUTCDate(testDay.getUTCDate() - 5);

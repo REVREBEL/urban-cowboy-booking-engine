@@ -55,11 +55,11 @@ const TENANT_B = "other-tenant";
 function makeDb() {
   const db = new DatabaseSync(":memory:");
   db.exec("PRAGMA foreign_keys = ON");
-  const migrationFiles = readdirSync(new URL("../migrations/", import.meta.url))
+  const migrationFiles = readdirSync(new URL("../migration-history/0001-0048/", import.meta.url))
     .filter((f) => f.endsWith(".sql"))
     .sort();
   for (const file of migrationFiles) {
-    const sql = read(`migrations/${file}`);
+    const sql = read(`migration-history/0001-0048/${file}`);
     db.exec(sql);
     if (file.includes("0001_baseline")) {
       db.exec(`
@@ -1450,11 +1450,11 @@ test("10. Predecessor editorial links migration and rollback safety", () => {
   db.exec("PRAGMA foreign_keys = ON");
 
   // Apply migrations up to 0021
-  const migrationFiles = readdirSync(new URL("../migrations/", import.meta.url))
+  const migrationFiles = readdirSync(new URL("../migration-history/0001-0048/", import.meta.url))
     .filter((f) => f.endsWith(".sql") && f < "0046_" && !f.startsWith("0022_"))
     .sort();
   for (const file of migrationFiles) {
-    db.exec(read(`migrations/${file}`));
+    db.exec(read(`migration-history/0001-0048/${file}`));
     if (file.includes("0001_baseline")) {
       db.exec(`
         INSERT OR IGNORE INTO tenants (id, slug, name) VALUES
@@ -1504,7 +1504,7 @@ test("10. Predecessor editorial links migration and rollback safety", () => {
   assert.equal(preSchedule.adultsOnly, true);
 
   // Apply migration 0022
-  const m0022 = read("migrations/0022_cow161_outlets_events_activities.sql");
+  const m0022 = read("migration-history/0001-0048/0022_cow161_outlets_events_activities.sql");
   db.exec(m0022);
 
   // Check FK integrity after migration

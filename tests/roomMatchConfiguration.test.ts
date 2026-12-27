@@ -15,7 +15,7 @@ import {
 
 const root = new URL("../", import.meta.url);
 const read = (path: string) => readFileSync(new URL(path, root), "utf8");
-const manifest = JSON.parse(read("migrations/manifest.json")) as {
+const manifest = JSON.parse(read("migration-history/0001-0048/manifest.json")) as {
   migrations: { id: number; file: string }[];
 };
 
@@ -31,7 +31,7 @@ function rows(db: DatabaseSync, sql: string, ...params: any[]): Row[] {
 function apply(db: DatabaseSync, from: number, to: number) {
   for (const migration of manifest.migrations.filter((entry) => entry.id >= from && entry.id <= to)) {
     try {
-      db.exec(read(`migrations/${migration.file}`));
+      db.exec(read(`migration-history/0001-0048/${migration.file}`));
     } catch (error) {
       throw new Error(`${migration.file} failed: ${error instanceof Error ? error.message : String(error)}`);
     }
@@ -42,7 +42,7 @@ type ProfileSeed = { roomTypeId: string; profileKey: string; mewsRoomTypeId: str
 
 /** The 0007 profile seeds are the Rooms that own matching configuration. */
 function profileSeeds(): ProfileSeed[] {
-  const sql = read("migrations/0007_accommodation_domain.sql");
+  const sql = read("migration-history/0001-0048/0007_accommodation_domain.sql");
   const pattern = /INSERT INTO room_match_profiles\(tenant_id,room_type_id,profile_key,[^;]*?SELECT 'urban-cowboy','([0-9a-f]+)','([^']+)'[^;]*?mews_room_category_id='([0-9a-f-]+)'/g;
   return [...sql.matchAll(pattern)].map((match) => ({
     roomTypeId: match[1],
@@ -396,7 +396,7 @@ test("every mapped amenity ID and name exists in the source amenity seed", () =>
     source.set(match[1], match[2]);
   }
   const migration = manifest.migrations.find((entry) => entry.file.endsWith("room_match_configuration.sql"))!;
-  const pairs = [...read(`migrations/${migration.file}`).matchAll(
+  const pairs = [...read(`migration-history/0001-0048/${migration.file}`).matchAll(
     /a\.id='([^']+)' OR lower\(trim\(a\.name\)\)='([^']+)'/g,
   )];
   assert.ok(pairs.length > 0);
@@ -473,7 +473,7 @@ test("the database and application feature vocabularies agree", () => {
   const { db } = buildDatabase();
   try {
     const migration = manifest.migrations.find((entry) => entry.file.endsWith("room_match_configuration.sql"))!;
-    const sql = read(`migrations/${migration.file}`);
+    const sql = read(`migration-history/0001-0048/${migration.file}`);
     const check = sql.match(/CREATE TABLE match_feature_definitions \([\s\S]*?CHECK\(feature_key IN \(([^)]+)\)\)/)![1];
     const databaseKeys = [...check.matchAll(/'([^']+)'/g)].map((match) => match[1]).sort();
     assert.deepEqual(databaseKeys, MATCH_FEATURE_DEFINITIONS.map((definition) => definition.key).sort());

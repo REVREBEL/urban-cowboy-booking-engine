@@ -54,16 +54,16 @@ const TENANT = "urban-cowboy";
 const OTHER = "other-tenant";
 const CATS = "catskills";
 const DENVER = "denver";
-const MIGRATION = "migrations/0020_policy_and_geo_targeting.sql";
+const MIGRATION = "migration-history/0001-0048/0020_policy_and_geo_targeting.sql";
 
 function allMigrations(): string[] {
-  return readdirSync(new URL("../migrations/", import.meta.url))
+  return readdirSync(new URL("../migration-history/0001-0048/", import.meta.url))
     .filter((file) => file.endsWith(".sql"))
     .sort();
 }
 
 function apply(db: DatabaseSync, file: string) {
-  const sql = read(`migrations/${file}`);
+  const sql = read(`migration-history/0001-0048/${file}`);
   if (file === "0020_policy_and_geo_targeting.sql") {
     db.exec("BEGIN");
     try {

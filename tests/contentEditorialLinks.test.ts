@@ -101,7 +101,7 @@ function makeDb() {
     CREATE TABLE activities (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, name TEXT,
       FOREIGN KEY (tenant_id) REFERENCES tenants(id));
   `);
-  db.exec(read("migrations/0009_editorial_entity_links.sql"));
+  db.exec(read("migration-history/0001-0048/0009_editorial_entity_links.sql"));
   db.exec("INSERT INTO tenants (id, slug, name) VALUES ('urban-cowboy','urban-cowboy','Urban Cowboy')");
   db.exec("INSERT INTO locations (id, tenant_id, slug, name) VALUES ('catskills','urban-cowboy','catskills','Catskills')");
   db.exec("INSERT INTO amenities_features (id, tenant_id, name) VALUES ('amenity-a','urban-cowboy','Amenity A')");
@@ -208,8 +208,8 @@ async function create(db: DatabaseSync, body: Record<string, unknown>) {
 test("editorial_entity_links applies idempotently and enforces exactly one owner", () => {
   const db = makeDb();
   // Apply the real migration file twice: it must be idempotent (IF NOT EXISTS).
-  db.exec(read("migrations/0009_editorial_entity_links.sql"));
-  db.exec(read("migrations/0009_editorial_entity_links.sql"));
+  db.exec(read("migration-history/0001-0048/0009_editorial_entity_links.sql"));
+  db.exec(read("migration-history/0001-0048/0009_editorial_entity_links.sql"));
   assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);
   assert.equal(db.prepare("PRAGMA integrity_check").get().integrity_check, "ok");
   db.exec("INSERT INTO content_items (id, tenant_id, kind, slug, status) VALUES ('item-1', 'urban-cowboy', 'amenity_content', 'item-1', 'draft')");
@@ -429,9 +429,9 @@ function makeMigrationDb() {
       FOREIGN KEY(tenant_id,location_id) REFERENCES locations(tenant_id,id)
     );
   `);
-  db.exec(read("migrations/0009_editorial_entity_links.sql"));
+  db.exec(read("migration-history/0001-0048/0009_editorial_entity_links.sql"));
   // COW-151: align the archived 0001-0031 lineage with the production
-  // (migrations/) names the Worker targets; the snapshot refresh path reads
+  // (migration-history/0001-0048/) names the Worker targets; the snapshot refresh path reads
   // these tables. RENAME keeps foreign keys, triggers and indexes consistent.
   db.exec("ALTER TABLE room_type_publication RENAME TO room_type_publications");
   db.exec("ALTER TABLE location_publication RENAME TO location_publications");

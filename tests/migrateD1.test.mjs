@@ -14,6 +14,8 @@ const root = fileURLToPath(new URL("../", import.meta.url));
 const runner = join(root, "scripts", "migrate-d1.mjs");
 const committed = JSON.parse(readFileSync(new URL("../migrations/manifest.json", import.meta.url), "utf8"));
 
+const historical = JSON.parse(readFileSync(new URL("../migration-history/0001-0048/manifest.json", import.meta.url), "utf8"));
+
 function migrate(dir, ...args) {
   return spawnSync(process.execPath, [runner, ...args, "--dir", dir], {
     cwd: root, encoding: "utf8",
@@ -167,7 +169,7 @@ test("baseline creates the production schema and no production content", async (
   const db = new DatabaseSync(":memory:");
   try {
     db.exec("PRAGMA foreign_keys=ON");
-    db.exec(readFileSync(join(root, "migrations", "0001_baseline.sql"), "utf8"));
+    db.exec(readFileSync(join(root, "migration-history", "0001-0048", "0001_baseline.sql"), "utf8"));
     const count = type => db.prepare("SELECT count(*) AS n FROM sqlite_schema WHERE type=? AND name NOT LIKE 'sqlite_%'").get(type).n;
     assert.equal(count("table"), 78);
     assert.equal(count("index"), 79);
@@ -200,7 +202,7 @@ test("legacy Boolean guards reject invalid inserts and updates while preserving 
       db.exec("CREATE TABLE "+name+" (id INTEGER PRIMARY KEY,"+cols.map(c=>c+" INTEGER").join(",")+")");
     }
     db.exec("CREATE TABLE amenity_registry_assertions(valid INTEGER CHECK(valid=1));");
-    db.exec(readFileSync(join(root,"migrations","0005_boolean_constraints.sql"),"utf8"));
+    db.exec(readFileSync(join(root, "migration-history", "0001-0048","0005_boolean_constraints.sql"),"utf8"));
     for (const [table,cols] of Object.entries({events:["display_flag"],media_placement_flags:["excluded"],rates:["member_only"],room_type_amenities:["excluded"],room_types:["is_suite","is_room","component_room","active"]})) {
       db.exec("INSERT INTO "+table+"(id) VALUES(1)");
       for (const col of cols) {
@@ -219,7 +221,7 @@ test("schema coverage preserves new fields and rejects cross-tenant hotspot link
   const db = new DatabaseSync(":memory:");
   try {
     db.exec("PRAGMA foreign_keys=ON");
-    for (const migration of committed.migrations) db.exec(readFileSync(join(root, "migrations", migration.file), "utf8"));
+    for (const migration of historical.migrations) db.exec(readFileSync(join(root, "migration-history", "0001-0048", migration.file), "utf8"));
     for (const [table, fields] of Object.entries({ locations: ["full_name", "postal_code", "privacy_policy"], amenities_features: ["full_name", "marketing_headline", "marketing_subheadline"], events: ["slug", "adults_only_21"], rates: ["slug"] })) {
       const actual = db.prepare(`PRAGMA table_xinfo(${table})`).all().map(row => row.name);
       for (const field of fields) assert.ok(actual.includes(field), `${table}.${field}`);
@@ -252,7 +254,7 @@ test("accommodation and source reconciliation migrations enforce scoped inventor
   const amenity = "6acfadbc62dec1d97b6312a4";
   try {
     db.exec("PRAGMA foreign_keys=ON");
-    for (const m of committed.migrations.filter(m => m.id <= 6)) db.exec(readFileSync(join(root, "migrations", m.file), "utf8"));
+    for (const m of historical.migrations.filter(m => m.id <= 6)) db.exec(readFileSync(join(root, "migration-history", "0001-0048", m.file), "utf8"));
     db.prepare("INSERT INTO tenants(id,slug,name) VALUES(?,?,?)").run(tenant,tenant,"Test");
     db.prepare("INSERT INTO locations(id,tenant_id,slug,name) VALUES(?,?,?,?)").run(location,tenant,"catskills","Catskills");
     db.prepare("INSERT INTO buildings(id,tenant_id,location_id,name) VALUES(?,?,?,?)").run(building,tenant,location,"Alpine");
@@ -260,7 +262,7 @@ test("accommodation and source reconciliation migrations enforce scoped inventor
     db.prepare("INSERT INTO amenities_features(id,tenant_id,name) VALUES(?,?,?)").run(amenity,tenant,"Fixture");
     db.prepare("INSERT INTO media_assets(id,tenant_id,kind) VALUES(?,?,?)").run("asset",tenant,"image");
     db.prepare("INSERT INTO media_aliases(id,tenant_id,media_asset_id,alias_type,alias_value) VALUES(?,?,?,?,?)").run("alias",tenant,"asset","webflow_file_id","6ae94d2439acede301414630");
-    for (const m of committed.migrations.filter(m => m.id > 6)) db.exec(readFileSync(join(root, "migrations", m.file), "utf8"));
+    for (const m of historical.migrations.filter(m => m.id > 6)) db.exec(readFileSync(join(root, "migration-history", "0001-0048", m.file), "utf8"));
     assert.equal(db.prepare("SELECT group_id FROM room_type_group_memberships WHERE room_type_id=?").get(room).group_id,"alpine");
     assert.equal(db.prepare("SELECT dog_policy FROM room_match_profiles WHERE room_type_id=?").get(room).dog_policy,"allowed");
     assert.equal(db.prepare("SELECT count(*) AS n FROM room_match_party_scores WHERE room_type_id=?").get(room).n,4);
@@ -282,7 +284,7 @@ test("accommodation and source reconciliation migrations enforce scoped inventor
 
 test("0013 D1 execution preserves immutable history and seeded results", async () => {
   const { DatabaseSync } = await import("node:sqlite");
-  const migrations = committed.migrations.map(m => ({ ...m, sql: readFileSync(join(root, "migrations", m.file), "utf8") }));
+  const migrations = historical.migrations.map(m => ({ ...m, sql: readFileSync(join(root, "migration-history", "0001-0048", m.file), "utf8") }));
   const original = migrations.find(m => m.id === 13);
   const compatible = d1ExecutionSql(original);
   assert.equal(createHash("sha256").update(original.sql).digest("hex"), original.sha256);
@@ -319,7 +321,7 @@ test("0013 D1 execution preserves immutable history and seeded results", async (
 
 test("CF execution migration directory preserves compatible SQL and immutable filenames", () => {
   const dir = mkdtempSync(join(tmpdir(), "d1-compat-test-"));
-  const migrations = committed.migrations.map(m => ({ ...m, sql: readFileSync(join(root, "migrations", m.file), "utf8") }));
+  const migrations = historical.migrations.map(m => ({ ...m, sql: readFileSync(join(root, "migration-history", "0001-0048", m.file), "utf8") }));
   try {
     for (const target of [D1_TARGET, D1_STAGING_TARGET]) {
       const targetDir = join(dir, target.dbName);
@@ -328,7 +330,7 @@ test("CF execution migration directory preserves compatible SQL and immutable fi
       assert.equal(migrationDir, join(targetDir, "migrations"));
       for (const m of migrations) {
         assert.equal(readFileSync(join(targetDir, "migrations", m.file), "utf8"), d1ExecutionSql(m));
-        assert.equal(readFileSync(join(root, "migrations", m.file), "utf8"), m.sql);
+        assert.equal(readFileSync(join(root, "migration-history", "0001-0048", m.file), "utf8"), m.sql);
       }
     }
   } finally { rmSync(dir, { recursive: true, force: true }); }
@@ -347,8 +349,8 @@ test("same-millisecond backups never share an export destination", () => {
 
 test("0021 D1 compatibility preserves the guard and immutable checksum", async () => {
   const { DatabaseSync } = await import("node:sqlite");
-  const m = committed.migrations.find(m => m.id === 21);
-  const sql = readFileSync(join(root, "migrations", m.file), "utf8");
+  const m = historical.migrations.find(m => m.id === 21);
+  const sql = readFileSync(join(root, "migration-history", "0001-0048", m.file), "utf8");
   const compatible = d1ExecutionSql({ ...m, sql });
   assert.equal(createHash("sha256").update(sql).digest("hex"), m.sha256);
   assert.equal(compatible, sql.replace("CREATE TEMP TABLE _cow159_guard (", "CREATE TABLE _cow159_guard ("));
@@ -356,8 +358,8 @@ test("0021 D1 compatibility preserves the guard and immutable checksum", async (
   const db = new DatabaseSync(":memory:");
   try {
     db.exec("PRAGMA foreign_keys=ON");
-    for (const migration of committed.migrations.filter(m => m.id < 21)) {
-      db.exec(readFileSync(join(root, "migrations", migration.file), "utf8"));
+    for (const migration of historical.migrations.filter(m => m.id < 21)) {
+      db.exec(readFileSync(join(root, "migration-history", "0001-0048", migration.file), "utf8"));
     }
     db.exec("BEGIN");
     db.exec(compatible);
@@ -373,8 +375,8 @@ test("event venue migration preserves existing events and enforces property-scop
   const db = new DatabaseSync(":memory:");
   try {
     db.exec("PRAGMA foreign_keys=ON");
-    for (const m of committed.migrations.filter(m => m.id < 47)) {
-      db.exec(readFileSync(join(root, "migrations", m.file), "utf8"));
+    for (const m of historical.migrations.filter(m => m.id < 47)) {
+      db.exec(readFileSync(join(root, "migration-history", "0001-0048", m.file), "utf8"));
     }
     db.exec(`INSERT INTO tenants(id, slug, name) VALUES ('venue-test-a', 'venue-test-a', 'A'), ('venue-test-b', 'venue-test-b', 'B');
       INSERT INTO locations(id, tenant_id, slug, name) VALUES
@@ -383,8 +385,8 @@ test("event venue migration preserves existing events and enforces property-scop
         ('venue-test-l3', 'venue-test-b', 'l3', 'L3');
       INSERT INTO events(id, tenant_id, location_id, title, venue_type, venue_name, venue_address, starts_at, status)
       VALUES ('venue-test-event', 'venue-test-a', 'venue-test-l1', 'Existing event', 'offsite', 'Existing venue', 'Existing address', '2027-01-01T12:00:00Z', 'published');`);
-    const migration = committed.migrations.find(m => m.id === 47);
-    db.exec(readFileSync(join(root, "migrations", migration.file), "utf8"));
+    const migration = historical.migrations.find(m => m.id === 47);
+    db.exec(readFileSync(join(root, "migration-history", "0001-0048", migration.file), "utf8"));
     const existing = db.prepare("SELECT venue_id, venue_name, venue_address, status FROM events WHERE id='venue-test-event'").get();
     assert.deepEqual({ ...existing }, { venue_id: null, venue_name: "Existing venue", venue_address: "Existing address", status: "published" });
 
@@ -418,15 +420,15 @@ test("event status migration keeps operational state independent of publication"
   const db = new DatabaseSync(":memory:");
   try {
     db.exec("PRAGMA foreign_keys=ON");
-    for (const m of committed.migrations.filter(m => m.id < 48)) {
-      db.exec(readFileSync(join(root, "migrations", m.file), "utf8"));
+    for (const m of historical.migrations.filter(m => m.id < 48)) {
+      db.exec(readFileSync(join(root, "migration-history", "0001-0048", m.file), "utf8"));
     }
     db.exec(`INSERT INTO tenants(id,slug,name) VALUES ('status-test','status-test','Status test');
       INSERT INTO locations(id,tenant_id,slug,name) VALUES ('status-location','status-test','status-location','Property');
       INSERT INTO events(id,tenant_id,location_id,title,starts_at,status)
       VALUES ('status-existing','status-test','status-location','Existing','2027-01-01T12:00:00Z','published');`);
-    const migration = committed.migrations.find(m => m.id === 48);
-    db.exec(readFileSync(join(root, "migrations", migration.file), "utf8"));
+    const migration = historical.migrations.find(m => m.id === 48);
+    db.exec(readFileSync(join(root, "migration-history", "0001-0048", migration.file), "utf8"));
     const read = id => ({ ...db.prepare("SELECT status,event_status FROM events WHERE id=?").get(id) });
     assert.deepEqual(read("status-existing"), { status: "published", event_status: "scheduled" });
     for (const eventStatus of ["postponed", "sold_out", "canceled", "scheduled"]) {
@@ -444,6 +446,27 @@ test("event status migration keeps operational state independent of publication"
     insert.run("status-published", "published-key", "sold_out");
     assert.deepEqual(read("status-published"), { status: "published", event_status: "sold_out" });
     assert.deepEqual(read("status-draft"), { status: "draft", event_status: "postponed" });
+    assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);
+  } finally { db.close(); }
+});
+
+test("rebased database contains only REVREBEL and tenant-owned event reference defaults", async () => {
+  const { DatabaseSync } = await import("node:sqlite");
+  const db = new DatabaseSync(":memory:");
+  try {
+    db.exec(readFileSync(join(root, "migrations", "0001_baseline.sql"), "utf8"));
+    assert.deepEqual(db.prepare("SELECT id FROM tenants").all().map(row => row.id), ["revrebel"]);
+    for (const [table, expected] of [
+      ["ref_event_status", ["scheduled", "postponed", "sold_out", "canceled"]],
+      ["ref_status", ["draft", "published", "archived"]],
+      ["ref_recurrence_type", ["one_time", "daily", "weekly", "monthly"]],
+    ]) {
+      assert.deepEqual(db.prepare("SELECT code FROM " + table + " WHERE tenant_id='revrebel' AND is_system_owned=1 ORDER BY sort_order").all().map(row => row.code), expected);
+      db.exec("INSERT OR IGNORE INTO tenants(id,slug,name) VALUES('test-tenant','test-tenant','Test Tenant')");
+      db.exec("INSERT INTO " + table + "(tenant_id,code,name,sort_order,is_system_owned) SELECT 'test-tenant',code,name,sort_order,0 FROM " + table + " WHERE tenant_id='revrebel'");
+      db.exec("UPDATE " + table + " SET name='Customized' WHERE tenant_id='test-tenant' AND code='" + expected[0] + "'");
+      assert.equal(db.prepare("SELECT count(*) AS n FROM " + table + " WHERE tenant_id='revrebel' AND name='Customized'").get().n, 0);
+    }
     assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);
   } finally { db.close(); }
 });
