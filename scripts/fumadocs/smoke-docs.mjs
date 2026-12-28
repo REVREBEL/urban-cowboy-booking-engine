@@ -247,4 +247,17 @@ if (!existsSync(staticRoot) || readdirSync(staticRoot).length === 0) fail("missi
 if (basePath && !html.includes(`${basePath}/_next/static/`)) {
   fail(`static assets are missing base path ${basePath}`);
 }
+// Verify canonical API contract & self-hosted Scalar reference are bundled.
+for (const apiFile of ["api/reference.html", "api/openapi.yaml", "api/route-inventory.json", "api/route-matrix.md"]) {
+  if (!existsSync(join(out, apiFile))) fail(`missing bundled API artifact ${apiFile}`);
+}
+const referenceHtml = readFileSync(join(out, "api/reference.html"), "utf8");
+for (const marker of ['data-url="./openapi.yaml"', "@scalar/api-reference@", 'integrity="sha384-']) {
+  if (!referenceHtml.includes(marker)) fail(`bundled api/reference.html missing marker ${marker}`);
+}
+const canonicalSpec = readFileSync(join(process.cwd(), "docs", "api", "openapi.yaml"), "utf8");
+const bundledSpec = readFileSync(join(out, "api/openapi.yaml"), "utf8");
+if (bundledSpec !== canonicalSpec) {
+  fail("bundled api/openapi.yaml does not match canonical docs/api/openapi.yaml");
+}
 console.log(`docs smoke passed: ${pages.length} pages, ${legacyPages.length} legacy redirects, static assets present`);

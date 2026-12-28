@@ -2,6 +2,9 @@
 // overrides. Definitions are system-owned and read-only; administrators write
 // app_copy (tenant) and app_copy_locations (property) rows beneath them.
 import { z } from "zod";
+import { and, eq } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/d1";
+import { app_copy, app_copy_locations } from "./db/schema.ts";
 import {
   authorizeScopedRequest,
   isPropertyAuthorized,
@@ -32,7 +35,7 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: jsonHeaders });
 const guestHeaders = { "Content-Type": "application/json", "Cache-Control": "public, max-age=60, s-maxage=300" };
 
-const overrideInput = z.object({
+export const appCopyOverrideInput = z.object({
   scope: z.enum(["tenant", "property"]),
   locationId: z.string().trim().min(1).max(200).nullable().optional(),
   text: z.string().max(APP_COPY_TEXT_MAX_LENGTH).nullable().optional(),
@@ -236,20 +239,24 @@ async function loadOverrides(
   tenantId: string,
   locationId: string | null,
 ): Promise<{ tenant: Map<string, OverrideRow>; property: Map<string, OverrideRow> }> {
-  const tenantRows = await db.prepare(
-    "SELECT a.copy_key, a.custom_text, a.icon_id FROM app_copy a WHERE a.tenant_id = ?1",
-  ).bind(tenantId).all();
-  const propertyRows = locationId
-    ? await db.prepare(
-      `SELECT a.copy_key, o.custom_text, o.icon_id
-         FROM app_copy_locations o
-         JOIN app_copy a ON a.tenant_id = o.tenant_id AND a.id = o.copy_id
-        WHERE o.tenant_id = ?1 AND o.location_id = ?2`,
-    ).bind(tenantId, locationId).all()
+  const orm = drizzle(db);
+  const tenantQuery = orm.select({
+    copy_key: app_copy.copy_key, custom_text: app_copy.custom_text, icon_id: app_copy.icon_id,
+  }).from(app_copy).where(eq(app_copy.tenant_id, tenantId));
+  // Execute the generated SQL through D1's named-column result API. This
+  // retains the same D1 result contract across production and preview adapters.
+  const tenantSql = tenantQuery.toSQL();
+  const tenantRows = await db.prepare(tenantSql.sql).bind(...tenantSql.params).all<OverrideRow>();
+  const propertyQuery = locationId ? orm.select({
+    copy_key: app_copy.copy_key, custom_text: app_copy_locations.custom_text, icon_id: app_copy_locations.icon_id,
+  }).from(app_copy_locations).innerJoin(app_copy, and(
+    eq(app_copy.tenant_id, app_copy_locations.tenant_id),
+    eq(app_copy.id, app_copy_locations.copy_id),
+  )).where(and(eq(app_copy_locations.tenant_id, tenantId), eq(app_copy_locations.location_id, locationId))).toSQL() : null;
+  const propertyRows = propertyQuery
+    ? await db.prepare(propertyQuery.sql).bind(...propertyQuery.params).all<OverrideRow>()
     : { results: [] };
-  const toMap = (rows: unknown[]) => new Map(
-    (rows as OverrideRow[]).map((row) => [row.copy_key, row]),
-  );
+  const toMap = (rows: OverrideRow[]) => new Map(rows.map(row => [row.copy_key, row]));
   return { tenant: toMap(tenantRows.results ?? []), property: toMap(propertyRows.results ?? []) };
 }
 
@@ -309,7 +316,7 @@ export async function saveAppCopyOverride(
   let raw: unknown;
   try { raw = await ctx.request.json(); }
   catch { return json({ error: "invalid_json" }, 400); }
-  const parsed = overrideInput.safeParse(raw);
+  const parsed = appCopyOverrideInput.safeParse(raw);
   if (!parsed.success) return json({ error: "invalid_override", issues: parsed.error.issues }, 400);
   const input = parsed.data;
 

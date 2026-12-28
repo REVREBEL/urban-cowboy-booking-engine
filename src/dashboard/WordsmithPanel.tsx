@@ -3,6 +3,11 @@
 // the reusable content catalog. copyKey stays the persistence identity.
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ENGINE_OPTIONS_CHANGE_EVENT } from "@/shared/engine-options";
+import {
+  getGetApiAdminAppCopyUrl, getPutApiAdminAppCopyByCopyKeyUrl,
+  type GetApiAdminAppCopy200, type GetApiAdminAppCopyParams,
+  type PutApiAdminAppCopyByCopyKeyBody, type PutApiAdminAppCopyByCopyKey200,
+} from "@/lib/api/generated/client";
 import type { DashboardApi } from "./api";
 import { ErrorPanel, LoadingPanel } from "./states";
 import { useDashboardResource } from "./useDashboardResource";
@@ -24,7 +29,7 @@ export interface WordsmithPanelProps {
 export function WordsmithPanel({ api, mapCatalog = mapAppCopyCatalog }: WordsmithPanelProps) {
   const [locationId, setLocationId] = useState<string | undefined>(undefined);
   const load = useCallback(
-    () => api.get<AppCopyAdminResponse>("/api/admin/app-copy", locationId ? { location: locationId } : {}),
+    () => api.get<GetApiAdminAppCopy200>(getGetApiAdminAppCopyUrl(), { location: locationId } satisfies GetApiAdminAppCopyParams),
     [api, locationId],
   );
   const { data, error, loading, reload } = useDashboardResource(load);
@@ -54,13 +59,14 @@ export function WordsmithPanel({ api, mapCatalog = mapAppCopyCatalog }: Wordsmit
     if (scope === "property" && !activeLocation) {
       throw new Error("Select a property to edit property overrides.");
     }
-    await api.put(`/api/admin/app-copy/${encodeURIComponent(field.id)}`, {
+    const body: PutApiAdminAppCopyByCopyKeyBody = {
       scope,
       ...(scope === "property" ? { locationId: activeLocation } : {}),
       ...(kind === "inherit"
         ? { inherit: true }
         : field.valueType === "text" ? { text: value } : { iconId: value }),
-    });
+    };
+    await api.put<PutApiAdminAppCopyByCopyKey200>(getPutApiAdminAppCopyByCopyKeyUrl(encodeURIComponent(field.id)), body);
     reload();
     return kind === "inherit" ? "Override cleared; value inherits." : "Saved.";
   }, [api, activeLocation, loading, reload]);

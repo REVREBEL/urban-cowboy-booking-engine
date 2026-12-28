@@ -139,6 +139,8 @@ These requirements are mandatory architectural conventions, not optional formatt
 - [`docs/api/README.md`](docs/api/README.md) — auth, tenant/property scope, errors, storage, verification procedure.
 - [`docs/api/reference.html`](docs/api/reference.html) — self-hosted Scalar API Reference.
 
+For migrated routes, author reusable Zod schemas in the Hono/Chanfana registration and regenerate OpenAPI and Orval clients; never duplicate their payload schema in the documentation. Run `pnpm run api:generate` and `pnpm run api:toolchain:generate`; SQL migrations remain authoritative. See the automated contracts section in `docs/api/README.md`.
+
 Before implementing or calling any endpoint, **discover the route** in the matrix and read the referenced handler (`worker/index.ts`, nested handlers, or `admin-app/lib/api-proxy.ts`). Do not invent endpoint paths, methods, request bodies or response shapes. If the route is not in the inventory, add or fix the routing guard first, then regenerate; never document an unimplemented route as functional.
 
 Generated artifacts must not be hand-edited. After any API, migration, proxy-allowlist or handler change:

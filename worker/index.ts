@@ -29,7 +29,7 @@ import { onRequestGet as geo } from "./mews/geo";
 import { onRequestGet as productsDebug } from "./mews/products-debug";
 import { runScheduledCalendarRefresh } from "./mews/calendar-engine";
 import { policyLanguageRead } from "./content-adapters.ts";
-import { guestAppCopy, listAppCopy, saveAppCopyOverride } from "./app-copy.ts";
+import { wordsmithRouter } from "./wordsmith-routes.ts";
 import { addOnsRead } from "./add-on-adapter.ts";
 import { buildingsRead, locationsRead, roomTypeReviewsRead, studioConfigRead } from "./guest-content.ts";
 import { onRequestGet as contentList } from "./d1-content";
@@ -329,19 +329,16 @@ async function handleRequest(request: Request, env: Env, ctx: ExecutionContext):
     // COW-159 Wordsmith: published guest copy and property/tenant overrides.
     if (url.pathname.match(/^\/api\/content\/app-copy\/?$/)) {
       if (request.method !== "GET") return json({ error: "not_found" }, 404);
-      return guestAppCopy({ request, env });
+      return wordsmithRouter.fetch(request, env, ctx);
     }
     const appCopyItem = url.pathname.match(/^\/api\/admin\/app-copy\/([^/]+)\/?$/);
     if (appCopyItem) {
       if (request.method !== "PUT" && request.method !== "PATCH") return json({ error: "not_found" }, 404);
-      let copyKey: string;
-      try { copyKey = decodeURIComponent(appCopyItem[1]); }
-      catch { return json({ error: "invalid_copy_key" }, 400); }
-      return saveAppCopyOverride({ request, env }, copyKey);
+      return wordsmithRouter.fetch(request, env, ctx);
     }
     if (url.pathname.match(/^\/api\/admin\/app-copy\/?$/)) {
       if (request.method !== "GET") return json({ error: "not_found" }, 404);
-      return listAppCopy({ request, env });
+      return wordsmithRouter.fetch(request, env, ctx);
     }
     if (url.pathname.match(/^\/api\/content\/rate-cards\/?$/)) {
       if (request.method !== "GET") return json({ error: "not_found" }, 404);

@@ -21,7 +21,14 @@ node scripts/api/generate-route-matrix.mjs
 node scripts/api/verify-api-contract.mjs
 ```
 
-`verify-api-contract.mjs` rejects undocumented routes, contract drift, proxy-allowlist changes and false-success fallback behaviour. The proxy forwards only `accept` / `content-type` plus a server-side Cloudflare Access assertion; cookies, `authorization` and client-supplied assertion headers are never copied. Local preview uses the constant loopback origin and the `x-local-preview: 1` marker; it never reaches production D1.
+`verify-api-contract.mjs` rejects undocumented routes, contract drift, proxy-allowlist changes and false-success fallback behaviour. The Admin Portal consumes generated types and URL builders from `src/lib/api/generated/client.ts` (via `@/lib/api/generated/client`) through its existing same-origin proxy transport:
+
+- `pnpm run api:generate` — regenerate canonical route inventory, OpenAPI 3.1 spec, and route matrix.
+- `pnpm run api:toolchain:generate` — replay SQL migrations, regenerate Drizzle read-only projections (`worker/db/schema.ts`), and regenerate the shared Orval client (`src/lib/api/generated/client.ts`).
+- `pnpm run api:toolchain:check` — verify zero drift in generated D1 read projections and frontend client.
+- `pnpm run api:breaking-check` — reject unapproved breaking OpenAPI changes against the base branch.
+
+The proxy forwards only `accept` / `content-type` plus a server-side Cloudflare Access assertion; cookies, `authorization` and client-supplied assertion headers are never copied. Local preview uses the constant loopback origin and the `x-local-preview: 1` marker; it never reaches production D1.
 
 Before declaring an API integration complete, run an **end-to-end write / read-back** with authorized test data: write, read back through the admin or guest read path, assert persistence, and assert an unsupported combination returns an explicit error (see [`../docs/api/README.md`](../docs/api/README.md#end-to-end-write--read-back-verification)). Never treat a `200` or a mock success as evidence of persistence.
 
