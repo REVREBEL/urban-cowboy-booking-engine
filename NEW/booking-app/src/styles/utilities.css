@@ -825,6 +825,14 @@
 /* Editorial Title Case is formatted via toTitleCase() in JS, not CSS text-transform: capitalize */
 @utility text-case-lowercase { text-transform: lowercase; }
 
+@utility no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
 @utility checkout-field {
   width: 100%;
   border-width: var(--bk-input-border-width);
