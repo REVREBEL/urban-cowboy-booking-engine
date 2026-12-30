@@ -1,0 +1,561 @@
+/* src/styles/theme-calculations.css
+ * Derived --bk-* tokens, modular typography scale, distance/blur shadow ladder,
+ * lockup & toolbar guardrails, and consolidated @theme scales.
+ */
+
+/* 1. Computed Application Tokens (:root & .dark) — declared BEFORE [data-*] overrides */
+:root, .dark {
+  /* Font Role Contract */
+  --bk-font-body: var(--font-sans);
+  --bk-font-headline: var(--font-display);
+  --bk-font-subheading: var(--font-serif);
+  --bk-font-button: var(--font-serif);
+  --bk-font-label: var(--font-serif);
+  --bk-font-eyebrow: var(--font-mono);
+  --bk-font-number: var(--font-mono);
+  --bk-font-blockquote: var(--font-blockquote);
+  --bk-font-emoji: var(--font-emoji);
+  --bk-font-accent: var(--font-accent);
+
+  /* Tailwind Text Scale (derived from --body-base-size & --body-ratio) */
+  --_b-ratio: var(--body-ratio, 1.1);
+  --text-size-base: var(--body-base-size);
+  --text-size-sm: clamp(0.85rem, calc(var(--body-base-size) / var(--_b-ratio)), 1.15rem);
+  --text-size-xs: clamp(0.75rem, calc(var(--body-base-size) / var(--_b-ratio) / var(--_b-ratio)), 1.05rem);
+  --text-size-xxs: clamp(0.6875rem, calc(var(--body-base-size) / var(--_b-ratio) / var(--_b-ratio) / var(--_b-ratio)), 0.95rem);
+  --text-size-md: clamp(1rem, calc(var(--body-base-size) * var(--_b-ratio)), 1.4rem);
+  --text-size-lg: clamp(1.1rem, calc(var(--body-base-size) * var(--_b-ratio) * var(--_b-ratio)), 1.6rem);
+  --text-size-xl: clamp(1.25rem, calc(var(--body-base-size) * var(--_b-ratio) * var(--_b-ratio) * var(--_b-ratio)), 1.85rem);
+
+  --text-xxs: var(--text-size-xxs);
+  --text-xs: var(--text-size-xs);
+  --text-sm: var(--text-size-sm);
+  --text-base: var(--text-size-base);
+  --text-md: var(--text-size-md);
+  --text-lg: var(--text-size-lg);
+  --text-xl: var(--text-size-xl);
+
+  /* Derived Button & Pill Font Sizes (consume Tailwind --text-* × --bk-*-font-ratio directly) */
+  --bk-button-font-ratio: var(--ratio-button-font, 1);
+  --bk-button-font-size-xs: calc(var(--text-xs) * var(--bk-button-font-ratio));
+  --bk-button-font-size-sm: calc(var(--text-sm) * var(--bk-button-font-ratio));
+  --bk-button-font-size: calc(var(--text-base) * var(--bk-button-font-ratio));
+  --bk-button-font-size-md: calc(var(--text-md) * var(--bk-button-font-ratio));
+  --bk-button-font-size-lg: calc(var(--text-lg) * var(--bk-button-font-ratio));
+  --bk-button-font-size-xl: calc(var(--text-xl) * var(--bk-button-font-ratio));
+
+  --bk-pill-font-ratio: var(--ratio-pill-font, 1);
+  --bk-pill-font-size-xs: calc(var(--text-xxs) * var(--bk-pill-font-ratio));
+  --bk-pill-font-size-sm: calc(var(--text-xs) * var(--bk-pill-font-ratio));
+  --bk-pill-font-size: calc(var(--text-sm) * var(--bk-pill-font-ratio));
+  --bk-pill-font-size-lg: calc(var(--text-base) * var(--bk-pill-font-ratio));
+
+  --bk-input-font-ratio: var(--ratio-input-font, 1);
+  --bk-input-font-size-xs: calc(var(--text-xs) * var(--bk-input-font-ratio));
+  --bk-input-font-size-sm: calc(var(--text-sm) * var(--bk-input-font-ratio));
+  --bk-input-font-size: calc(var(--text-base) * var(--bk-input-font-ratio));
+  --bk-input-font-size-md: calc(var(--text-md) * var(--bk-input-font-ratio));
+  --bk-input-font-size-lg: calc(var(--text-lg) * var(--bk-input-font-ratio));
+  --bk-input-font-size-xl: calc(var(--text-xl) * var(--bk-input-font-ratio));
+
+  /* Modular Heading Scale + User Zoom */
+  --_h-base-raw: calc(var(--heading-base-size) * var(--heading-zoom));
+  --bk-heading-font-size-base: clamp(0.95rem, var(--_h-base-raw), 2.5rem);
+  --bk-heading-font-size-sm: clamp(0.875rem, calc(var(--_h-base-raw) / var(--heading-ratio)), 2.25rem);
+  --bk-heading-font-size-xs: clamp(0.75rem, calc(var(--_h-base-raw) / var(--heading-ratio) / var(--heading-ratio)), 2rem);
+  --bk-heading-font-size-md: clamp(1.05rem, calc(var(--_h-base-raw) * var(--heading-ratio)), 3.25rem);
+  --bk-heading-font-size-lg: clamp(1.15rem, calc(var(--_h-base-raw) * var(--heading-ratio) * var(--heading-ratio)), 4.25rem);
+  --bk-heading-font-size-xl: clamp(1.25rem, calc(var(--_h-base-raw) * var(--heading-ratio) * var(--heading-ratio) * var(--heading-ratio)), 5.5rem);
+
+  --bk-body-font-size: var(--body-base-size);
+  --bk-eyebrow-min-size: 0.75rem;
+
+  /* Default Role Weights & Cases */
+  --bk-eyebrow-weight: 600;
+  --bk-eyebrow-case: uppercase;
+  --bk-headline-weight: 600;
+  --bk-headline-case: none;
+  --bk-subhead-weight: 400;
+  --bk-subhead-case: none;
+  --bk-body-weight: 400;
+  --bk-body-case: none;
+  --bk-button-case: uppercase;
+
+  /* Derived Tracking Scale (driven by --tracking-normal) */
+  --bk-tracking-tighter: calc(var(--tracking-normal) - 0.05em);
+  --bk-tracking-tight: calc(var(--tracking-normal) - 0.025em);
+  --bk-tracking-normal: var(--tracking-normal);
+  --bk-tracking-wide: calc(var(--tracking-normal) + 0.025em);
+  --bk-tracking-wider: calc(var(--tracking-normal) + 0.05em);
+  --bk-tracking-widest: calc(var(--tracking-normal) + 0.1em);
+
+  /* Derived Surface Radius Ladders (consume base --radius-* × optional --ratio-*) */
+  --bk-card-radius-xs: max(0px, calc(var(--radius-xs) * var(--ratio-card, 1)));
+  --bk-card-radius-sm: max(0px, calc(var(--radius-sm) * var(--ratio-card, 1)));
+  --bk-card-radius: max(0px, calc(var(--radius) * var(--ratio-card, 1)));
+  --bk-card-radius-md: max(0px, calc(var(--radius-md) * var(--ratio-card, 1)));
+  --bk-card-radius-lg: max(0px, calc(var(--radius-lg) * var(--ratio-card, 1)));
+  --bk-card-radius-xl: max(0px, calc(var(--radius-xl) * var(--ratio-card, 1)));
+
+  --bk-button-radius-xs: max(0px, calc(var(--radius-xs) * var(--ratio-button, 1)));
+  --bk-button-radius-sm: max(0px, calc(var(--radius-sm) * var(--ratio-button, 1)));
+  --bk-button-radius: max(0px, calc(var(--radius) * var(--ratio-button, 1)));
+  --bk-button-radius-md: max(0px, calc(var(--radius-md) * var(--ratio-button, 1)));
+  --bk-button-radius-lg: max(0px, calc(var(--radius-lg) * var(--ratio-button, 1)));
+  --bk-button-radius-xl: max(0px, calc(var(--radius-xl) * var(--ratio-button, 1)));
+
+  --bk-pill-radius-xs: max(0px, calc(var(--radius-xs) * var(--ratio-pill, 999)));
+  --bk-pill-radius-sm: max(0px, calc(var(--radius-sm) * var(--ratio-pill, 999)));
+  --bk-pill-radius: max(0px, calc(var(--radius) * var(--ratio-pill, 999)));
+  --bk-pill-radius-md: max(0px, calc(var(--radius-md) * var(--ratio-pill, 999)));
+  --bk-pill-radius-lg: max(0px, calc(var(--radius-lg) * var(--ratio-pill, 999)));
+  --bk-pill-radius-xl: max(0px, calc(var(--radius-xl) * var(--ratio-pill, 999)));
+
+  --bk-input-radius-xs: max(0px, calc(var(--radius-xs) * var(--ratio-input, 1)));
+  --bk-input-radius-sm: max(0px, calc(var(--radius-sm) * var(--ratio-input, 1)));
+  --bk-input-radius: max(0px, calc(var(--radius) * var(--ratio-input, 1)));
+  --bk-input-radius-md: max(0px, calc(var(--radius-md) * var(--ratio-input, 1)));
+  --bk-input-radius-lg: max(0px, calc(var(--radius-lg) * var(--ratio-input, 1)));
+  --bk-input-radius-xl: max(0px, calc(var(--radius-xl) * var(--ratio-input, 1)));
+
+  /* Full-Pill Rounded Tokens (Button, Pill, Input — Card excluded) */
+  --bk-button-rounded: 9999px;
+  --bk-pill-rounded: 9999px;
+  --bk-input-rounded: 9999px;
+
+  /* Derived Shadow Ladder (driven by 2 primary knobs: --shadow-distance & --shadow-blur) */
+  --_sd: var(--shadow-distance);
+  --_sb: var(--shadow-blur);
+  --_sc-ambient: oklch(from var(--shadow-color) l c h / calc(var(--shadow-opacity) * 0.6));
+  --_sc-key: oklch(from var(--shadow-color) l c h / var(--shadow-opacity));
+  --_sc-deep: oklch(from var(--shadow-color) l c h / min(1, calc(var(--shadow-opacity) * 1.35)));
+
+  --bk-shadow-2xs: 0 calc(var(--_sd) * 0.5) calc(var(--_sb) * 0.25) 0 var(--_sc-ambient);
+  --bk-shadow-xs: 0 calc(var(--_sd) * 0.5) calc(var(--_sb) * 0.5) 0 var(--_sc-ambient);
+  --bk-shadow-sm: 0 var(--_sd) var(--_sb) 0 var(--_sc-key), 0 calc(var(--_sd) * 0.5) calc(var(--_sb) * 0.5) calc(var(--_sd) * -0.5) var(--_sc-ambient);
+  --bk-shadow: 0 var(--_sd) calc(var(--_sb) * 1.5) 0 var(--_sc-key), 0 calc(var(--_sd) * 0.5) var(--_sb) calc(var(--_sd) * -0.5) var(--_sc-ambient);
+  --bk-shadow-md: 0 calc(var(--_sd) * 2) calc(var(--_sb) * 2.5) calc(var(--_sd) * -0.5) var(--_sc-key), 0 var(--_sd) var(--_sb) calc(var(--_sd) * -1) var(--_sc-ambient);
+  --bk-shadow-lg: 0 calc(var(--_sd) * 4) calc(var(--_sb) * 4) calc(var(--_sd) * -1) var(--_sc-key), 0 calc(var(--_sd) * 2) calc(var(--_sb) * 2) calc(var(--_sd) * -1.5) var(--_sc-ambient);
+  --bk-shadow-xl: 0 calc(var(--_sd) * 8) calc(var(--_sb) * 6.5) calc(var(--_sd) * -2) var(--_sc-deep), 0 calc(var(--_sd) * 4) calc(var(--_sb) * 3) calc(var(--_sd) * -2) var(--_sc-key);
+  --bk-shadow-2xl: 0 calc(var(--_sd) * 12) calc(var(--_sb) * 10) calc(var(--_sd) * -3) var(--_sc-deep);
+  --bk-shadow-card: 0 calc(var(--_sd) * 2) calc(var(--_sb) * 5) calc(var(--_sd) * -1) var(--_sc-ambient);
+  --bk-shadow-float: 0 calc(var(--_sd) * 5) calc(var(--_sb) * 7.5) calc(var(--_sd) * -2) var(--_sc-deep);
+
+  /* Buttons — Colors & Derived OKLCH Hover Mixes */
+  --bk-button-primary: var(--primary);
+  --bk-button-primary-foreground: var(--primary-foreground);
+  --bk-button-primary-hover: color-mix(in oklch, var(--primary) 88%, var(--foreground));
+
+  --bk-button-secondary: var(--secondary);
+  --bk-button-secondary-foreground: var(--secondary-foreground);
+  --bk-button-secondary-hover: color-mix(in oklch, var(--secondary) 88%, var(--foreground));
+
+  --bk-button-accent: var(--accent);
+  --bk-button-accent-foreground: var(--accent-foreground);
+  --bk-button-accent-hover: color-mix(in oklch, var(--accent) 88%, var(--foreground));
+
+  --bk-button-destructive: var(--destructive);
+  --bk-button-destructive-foreground: var(--destructive-foreground);
+  --bk-button-destructive-hover: color-mix(in oklch, var(--destructive) 86%, oklch(0% 0 0));
+
+  --bk-button-outline: var(--background);
+  --bk-button-outline-foreground: var(--foreground);
+  --bk-button-outline-border: var(--input);
+  --bk-button-outline-hover: color-mix(in oklch, var(--background) 92%, var(--foreground));
+
+  --bk-button-disabled: var(--muted);
+  --bk-button-disabled-foreground: var(--muted-foreground);
+
+  /* Derived Spacing & Padding Units (consume --spacing × --density × --control-scale) */
+  --_space-unit: calc(var(--spacing) * var(--density, 1));
+  --_ctrl-unit: calc(var(--_space-unit) * var(--control-scale, 1));
+
+  /* Card Padding — Tailwind spacing scale (8 = 2rem, 3 = 0.75rem) */
+  --bk-card-ptb: calc(var(--_space-unit) * 8 * var(--ratio-card-ptb, 1));
+  --bk-card-plr: calc(var(--_space-unit) * 8 * var(--ratio-card-plr, 1));
+  --bk-card-ptb-compact: calc(var(--_space-unit) * 3 * var(--ratio-card-ptb, 1));
+  --bk-card-plr-compact: calc(var(--_space-unit) * 3 * var(--ratio-card-plr, 1));
+  --bk-card-padding: var(--bk-card-ptb) var(--bk-card-plr);
+  --bk-card-padding-compact: var(--bk-card-ptb-compact) var(--bk-card-plr-compact);
+
+  /* Button Padding — Tailwind spacing scale (2, 2.5, 3, 3.5, 4, 5, 6) */
+  --bk-button-ptb-xs: calc(var(--_ctrl-unit) * 2 * var(--ratio-button-ptb, 1));
+  --bk-button-plr-xs: calc(var(--_ctrl-unit) * 3 * var(--ratio-button-plr, 1));
+  --bk-button-ptb-sm: calc(var(--_ctrl-unit) * 2.5 * var(--ratio-button-ptb, 1));
+  --bk-button-plr-sm: calc(var(--_ctrl-unit) * 3.5 * var(--ratio-button-plr, 1));
+  --bk-button-ptb: calc(var(--_ctrl-unit) * 2.5 * var(--ratio-button-ptb, 1));
+  --bk-button-plr: calc(var(--_ctrl-unit) * 4 * var(--ratio-button-plr, 1));
+  --bk-button-ptb-md: calc(var(--_ctrl-unit) * 3 * var(--ratio-button-ptb, 1));
+  --bk-button-plr-md: calc(var(--_ctrl-unit) * 4 * var(--ratio-button-plr, 1));
+  --bk-button-ptb-lg: calc(var(--_ctrl-unit) * 3.5 * var(--ratio-button-ptb, 1));
+  --bk-button-plr-lg: calc(var(--_ctrl-unit) * 5 * var(--ratio-button-plr, 1));
+  --bk-button-ptb-xl: calc(var(--_ctrl-unit) * 4 * var(--ratio-button-ptb, 1));
+  --bk-button-plr-xl: calc(var(--_ctrl-unit) * 6 * var(--ratio-button-plr, 1));
+  --bk-button-padding: var(--bk-button-ptb) var(--bk-button-plr);
+  --bk-button-icon-padding: calc(var(--_ctrl-unit) * 2);
+
+  /* Pill Padding — Tailwind spacing scale (0.5, 1, 1.5, 2, 2.5, 3.5, 4) */
+  --bk-pill-ptb-xs: calc(var(--_ctrl-unit) * 0.5 * var(--ratio-pill-ptb, 1));
+  --bk-pill-plr-xs: calc(var(--_ctrl-unit) * 2 * var(--ratio-pill-plr, 1));
+  --bk-pill-ptb-sm: calc(var(--_ctrl-unit) * 1 * var(--ratio-pill-ptb, 1));
+  --bk-pill-plr-sm: calc(var(--_ctrl-unit) * 2.5 * var(--ratio-pill-plr, 1));
+  --bk-pill-ptb: calc(var(--_ctrl-unit) * 1.5 * var(--ratio-pill-ptb, 1));
+  --bk-pill-plr: calc(var(--_ctrl-unit) * 3.5 * var(--ratio-pill-plr, 1));
+  --bk-pill-ptb-lg: calc(var(--_ctrl-unit) * 2 * var(--ratio-pill-ptb, 1));
+  --bk-pill-plr-lg: calc(var(--_ctrl-unit) * 4 * var(--ratio-pill-plr, 1));
+
+  /* Input Padding (ptb = top/bottom, plr = left/right) */
+  --bk-input-ptb: calc(var(--_space-unit) * 2 * var(--ratio-input-ptb, 1));
+  --bk-input-plr: calc(var(--_space-unit) * 3 * var(--ratio-input-plr, 1));
+  --bk-input-padding: var(--bk-input-ptb) var(--bk-input-plr);
+  --bk-control-py: var(--bk-input-ptb);
+  --bk-control-height: calc(var(--_space-unit) * 10);
+
+  /* Switch Scale (sm, md, lg — consumes --_ctrl-unit & --bk-input-font-size-*) */
+  --bk-switch-height-sm: calc(var(--_ctrl-unit) * 5.5);
+  --bk-switch-width-sm: calc(var(--_ctrl-unit) * 9.5);
+  --bk-switch-thumb-sm: calc(var(--_ctrl-unit) * 3.5);
+  --bk-switch-pad-sm: calc(var(--_ctrl-unit) * 0.5);
+  --bk-switch-label-size-sm: var(--bk-input-font-size-sm);
+
+  --bk-switch-height-md: calc(var(--_ctrl-unit) * 6.5);
+  --bk-switch-width-md: calc(var(--_ctrl-unit) * 11.5);
+  --bk-switch-thumb-md: calc(var(--_ctrl-unit) * 4.5);
+  --bk-switch-pad-md: calc(var(--_ctrl-unit) * 0.5);
+  --bk-switch-label-size-md: var(--bk-input-font-size);
+
+  --bk-switch-height-lg: calc(var(--_ctrl-unit) * 8);
+  --bk-switch-width-lg: calc(var(--_ctrl-unit) * 14);
+  --bk-switch-thumb-lg: calc(var(--_ctrl-unit) * 5.5);
+  --bk-switch-pad-lg: calc(var(--_ctrl-unit) * 0.75);
+  --bk-switch-label-size-lg: var(--bk-input-font-size-lg);
+
+  /* Slider Scale (sm, md, lg — consumes --_ctrl-unit, --bk-input-font-size-*, --text-*) */
+  --bk-slider-track-sm: calc(var(--_ctrl-unit) * 1.5);
+  --bk-slider-thumb-sm: calc(var(--_ctrl-unit) * 3.5);
+  --bk-slider-label-size-sm: var(--bk-input-font-size-sm);
+  --bk-slider-value-size-sm: var(--text-xs);
+
+  --bk-slider-track-md: calc(var(--_ctrl-unit) * 2);
+  --bk-slider-thumb-md: calc(var(--_ctrl-unit) * 4.5);
+  --bk-slider-label-size-md: var(--bk-input-font-size);
+  --bk-slider-value-size-md: var(--text-sm);
+
+  --bk-slider-track-lg: calc(var(--_ctrl-unit) * 2.5);
+  --bk-slider-thumb-lg: calc(var(--_ctrl-unit) * 5.5);
+  --bk-slider-label-size-lg: var(--bk-input-font-size-lg);
+  --bk-slider-value-size-lg: var(--text-base);
+
+  /* Checkbox Scale (sm, md, lg — consumes --_ctrl-unit, --bk-input-font-size-*, --text-*) */
+  --bk-checkbox-size-sm: calc(var(--_ctrl-unit) * 4);
+  --bk-checkbox-icon-sm: calc(var(--_ctrl-unit) * 2.75);
+  --bk-checkbox-label-size-sm: var(--bk-input-font-size-sm);
+  --bk-checkbox-desc-size-sm: var(--text-xs);
+
+  --bk-checkbox-size-md: calc(var(--_ctrl-unit) * 4.5);
+  --bk-checkbox-icon-md: calc(var(--_ctrl-unit) * 3.25);
+  --bk-checkbox-label-size-md: var(--bk-input-font-size);
+  --bk-checkbox-desc-size-md: var(--text-xs);
+
+  --bk-checkbox-size-lg: calc(var(--_ctrl-unit) * 5.5);
+  --bk-checkbox-icon-lg: calc(var(--_ctrl-unit) * 4);
+  --bk-checkbox-label-size-lg: var(--bk-input-font-size-lg);
+  --bk-checkbox-desc-size-lg: var(--text-sm);
+
+  /* Radio Scale (sm, md, lg — consumes --_ctrl-unit, --bk-input-font-size-*, --text-*) */
+  --bk-radio-size-sm: calc(var(--_ctrl-unit) * 4);
+  --bk-radio-dot-sm: calc(var(--_ctrl-unit) * 1.5);
+  --bk-radio-label-size-sm: var(--bk-input-font-size-sm);
+  --bk-radio-desc-size-sm: var(--text-xs);
+
+  --bk-radio-size-md: calc(var(--_ctrl-unit) * 4.5);
+  --bk-radio-dot-md: calc(var(--_ctrl-unit) * 2);
+  --bk-radio-label-size-md: var(--bk-input-font-size);
+  --bk-radio-desc-size-md: var(--text-xs);
+
+  --bk-radio-size-lg: calc(var(--_ctrl-unit) * 5.5);
+  --bk-radio-dot-lg: calc(var(--_ctrl-unit) * 2.5);
+  --bk-radio-label-size-lg: var(--bk-input-font-size-lg);
+  --bk-radio-desc-size-lg: var(--text-sm);
+
+  /* Progress Scale (sm, md, lg — consumes --_ctrl-unit, --bk-input-font-size-*, --text-*) */
+  --bk-progress-height-sm: calc(var(--_ctrl-unit) * 1.5);
+  --bk-progress-label-size-sm: var(--bk-input-font-size-sm);
+  --bk-progress-value-size-sm: var(--text-xs);
+
+  --bk-progress-height-md: calc(var(--_ctrl-unit) * 2);
+  --bk-progress-label-size-md: var(--bk-input-font-size);
+  --bk-progress-value-size-md: var(--text-sm);
+
+  --bk-progress-height-lg: calc(var(--_ctrl-unit) * 3);
+  --bk-progress-label-size-lg: var(--bk-input-font-size-lg);
+  --bk-progress-value-size-lg: var(--text-base);
+
+  /* Derived Border Widths (consume --border-width × optional --ratio-*-border) */
+  --bk-card-border-width: calc(var(--border-width, 1px) * var(--ratio-card-border, 1));
+  --bk-input-border-width: calc(var(--border-width, 1px) * var(--ratio-input-border, 1));
+  --bk-button-border-width: calc(var(--border-width, 1px) * var(--ratio-button-border, 2));
+  --bk-button-border-width-lg: calc(var(--bk-button-border-width) * 1.125);
+  --bk-switch-border-width: var(--bk-button-border-width);
+  --bk-slider-border-width: var(--bk-button-border-width);
+  --bk-checkbox-border-width: var(--bk-button-border-width);
+  --bk-radio-border-width: var(--bk-button-border-width);
+
+  /* Form & Section Rhythm */
+  --bk-form-label-gap: calc(var(--_space-unit) * 2);
+  --bk-form-row-gap: calc(var(--_space-unit) * 6);
+  --bk-form-column-gap: calc(var(--_space-unit) * 6);
+  --bk-border: var(--border);
+  --bk-section-gap: calc(var(--_space-unit) * 6);
+  --bk-section-major-gap: calc(var(--_space-unit) * 18);
+  --bk-secondary-surface: var(--background);
+  --bk-secondary-ink: var(--foreground);
+  --bk-secondary-hover-strength: 10%;
+  --bk-list-hover-multiplier: 2;
+  --bk-muted: var(--muted-foreground);
+  --bk-muted-foreground: var(--muted-foreground);
+}
+
+/* 2. Typography Scale & Role Preference Selectors (works on :root and scoped preview containers) */
+:root[data-heading-base="sm"], [data-heading-base="sm"] { --heading-base-size: 1rem; }
+:root[data-heading-base="md"], [data-heading-base="md"] { --heading-base-size: 1.25rem; }
+:root[data-heading-base="lg"], [data-heading-base="lg"] { --heading-base-size: 1.5rem; }
+:root[data-heading-base="xl"], [data-heading-base="xl"] { --heading-base-size: 1.875rem; }
+
+:root[data-body-base="sm"], [data-body-base="sm"] { --body-base-size: 0.95rem; }
+:root[data-body-base="md"], [data-body-base="md"] { --body-base-size: 1.05rem; }
+:root[data-body-base="lg"], [data-body-base="lg"] { --body-base-size: 1.15rem; }
+
+:root[data-heading-scale="x1"], [data-heading-scale="x1"] { --heading-ratio: 1.125; }
+:root[data-heading-scale="x2"], [data-heading-scale="x2"] { --heading-ratio: 1.25; }
+:root[data-heading-scale="x4"], [data-heading-scale="x4"] { --heading-ratio: 1.414; }
+:root[data-heading-scale="x6"], [data-heading-scale="x6"] { --heading-ratio: 1.618; }
+
+/* Per-Role Weight (400 | 600 | 700) & Case (lower | normal | title | upper) */
+:root[data-eyebrow-weight="normal"],   [data-eyebrow-weight="normal"]   { --bk-eyebrow-weight: 400; }
+:root[data-eyebrow-weight="semibold"], [data-eyebrow-weight="semibold"] { --bk-eyebrow-weight: 600; }
+:root[data-eyebrow-weight="bold"],     [data-eyebrow-weight="bold"]     { --bk-eyebrow-weight: 700; }
+:root[data-eyebrow-case="lower"],      [data-eyebrow-case="lower"]      { --bk-eyebrow-case: lowercase; }
+:root[data-eyebrow-case="normal"],     [data-eyebrow-case="normal"],
+:root[data-eyebrow-case="title"],      [data-eyebrow-case="title"]      { --bk-eyebrow-case: none; }
+:root[data-eyebrow-case="upper"],      [data-eyebrow-case="upper"]      { --bk-eyebrow-case: uppercase; }
+
+:root[data-headline-weight="normal"],   [data-headline-weight="normal"]   { --bk-headline-weight: 400; }
+:root[data-headline-weight="semibold"], [data-headline-weight="semibold"] { --bk-headline-weight: 600; }
+:root[data-headline-weight="bold"],     [data-headline-weight="bold"]     { --bk-headline-weight: 700; }
+:root[data-headline-case="lower"],      [data-headline-case="lower"]      { --bk-headline-case: lowercase; }
+:root[data-headline-case="normal"],     [data-headline-case="normal"],
+:root[data-headline-case="title"],      [data-headline-case="title"]      { --bk-headline-case: none; }
+:root[data-headline-case="upper"],      [data-headline-case="upper"]      { --bk-headline-case: uppercase; }
+
+:root[data-subhead-weight="normal"],   [data-subhead-weight="normal"]   { --bk-subhead-weight: 400; }
+:root[data-subhead-weight="semibold"], [data-subhead-weight="semibold"] { --bk-subhead-weight: 600; }
+:root[data-subhead-weight="bold"],     [data-subhead-weight="bold"]     { --bk-subhead-weight: 700; }
+:root[data-subhead-case="lower"],      [data-subhead-case="lower"]      { --bk-subhead-case: lowercase; }
+:root[data-subhead-case="normal"],     [data-subhead-case="normal"],
+:root[data-subhead-case="title"],      [data-subhead-case="title"]      { --bk-subhead-case: none; }
+:root[data-subhead-case="upper"],      [data-subhead-case="upper"]      { --bk-subhead-case: uppercase; }
+
+:root[data-body-weight="normal"],   [data-body-weight="normal"]   { --bk-body-weight: 400; }
+:root[data-body-weight="semibold"], [data-body-weight="semibold"] { --bk-body-weight: 600; }
+:root[data-body-weight="bold"],     [data-body-weight="bold"]     { --bk-body-weight: 700; }
+:root[data-body-case="lower"],      [data-body-case="lower"]      { --bk-body-case: lowercase; }
+:root[data-body-case="normal"],     [data-body-case="normal"],
+:root[data-body-case="title"],      [data-body-case="title"]      { --bk-body-case: none; }
+:root[data-body-case="upper"],      [data-body-case="upper"]      { --bk-body-case: uppercase; }
+
+:root[data-button-case="lower"],    [data-button-case="lower"]    { --bk-button-case: lowercase; }
+:root[data-button-case="normal"],   [data-button-case="normal"],
+:root[data-button-case="title"],    [data-button-case="title"]    { --bk-button-case: none; }
+:root[data-button-case="upper"],    [data-button-case="upper"]    { --bk-button-case: uppercase; }
+
+/* 3. Type Lockup & Toolbar Guardrails (@layer components so utilities can override) */
+@layer components {
+  .type-lockup {
+    --_headline-size: var(--bk-heading-font-size-lg);
+    --_safe-ratio: max(1.125, var(--heading-ratio, 1.25));
+    --_subhead-divisor: var(--_safe-ratio);
+  }
+
+  .type-lockup[data-size="xs"]   { --_headline-size: var(--bk-heading-font-size-xs); }
+  .type-lockup[data-size="sm"]   { --_headline-size: var(--bk-heading-font-size-sm); }
+  .type-lockup[data-size="base"] { --_headline-size: var(--bk-heading-font-size-base); }
+  .type-lockup[data-size="md"]   { --_headline-size: var(--bk-heading-font-size-md); }
+  .type-lockup[data-size="lg"]   { --_headline-size: var(--bk-heading-font-size-lg); }
+  .type-lockup[data-size="xl"]   { --_headline-size: var(--bk-heading-font-size-xl); }
+
+  .type-lockup[data-subhead-step="2"] {
+    --_subhead-divisor: calc(var(--_safe-ratio) * var(--_safe-ratio));
+  }
+
+  .type-lockup [data-role="eyebrow"] {
+    font-family: var(--bk-font-eyebrow);
+    font-size: max(var(--bk-eyebrow-min-size), calc(var(--_headline-size) / 2));
+    font-weight: var(--bk-eyebrow-weight);
+    text-transform: var(--bk-eyebrow-case);
+    line-height: 1.2;
+    letter-spacing: 0.06em;
+  }
+
+  .type-lockup [data-role="headline"] {
+    font-family: var(--bk-font-headline);
+    font-size: var(--_headline-size);
+    font-weight: var(--bk-headline-weight);
+    text-transform: var(--bk-headline-case);
+    line-height: 1.15;
+  }
+
+  .type-lockup [data-role="subhead"] {
+    font-family: var(--bk-font-subheading);
+    font-size: clamp(0.875rem, calc(var(--_headline-size) / var(--_subhead-divisor)), calc(var(--_headline-size) * 0.9));
+    font-weight: var(--bk-subhead-weight);
+    text-transform: var(--bk-subhead-case);
+    line-height: 1.35;
+  }
+
+  /* Aligned toolbar rows (Page Layout Nav, Item Layout Nav):
+     Force search inputs, dropdowns, icon toggle groups, and buttons to share
+     --bk-control-height first so heights stay identical with or without borders,
+     falling back to component-specific heights (--bk-input-height / --bk-button-height). */
+  :is([data-slot="page-layout-toolbar"], [data-slot="item-layout-toolbar"])
+    :is([data-slot="input"], [data-slot="native-select"]) {
+    box-sizing: border-box;
+    height: var(--bk-control-height, var(--bk-input-height, 2.25rem));
+  }
+
+  :is([data-slot="page-layout-toolbar"], [data-slot="item-layout-toolbar"])
+    :is([data-slot="button"], [data-slot="view-mode-toggle"]) {
+    box-sizing: border-box;
+    height: var(--bk-control-height, var(--bk-button-height, 2.25rem));
+  }
+
+  :is([data-slot="page-layout-toolbar"], [data-slot="item-layout-toolbar"])
+    [data-slot="view-mode-toggle"]
+    > [data-slot="button"] {
+    height: 100%;
+    width: auto;
+    aspect-ratio: 1 / 1;
+  }
+}
+
+/* 4. Consolidated Tailwind @theme Scales */
+@theme inline {
+  /* Font Families (base slots + semantic application roles) */
+  --font-display: var(--bk-font-headline);
+  --font-sans: var(--bk-font-body);
+  --font-serif: var(--bk-font-subheading);
+  --font-mono: var(--bk-font-eyebrow);
+
+  --font-body: var(--bk-font-body);
+  --font-headline: var(--bk-font-headline);
+  --font-heading: var(--bk-font-headline);
+  --font-subheading: var(--bk-font-subheading);
+  --font-button: var(--bk-font-button);
+  --font-label: var(--bk-font-label);
+  --font-eyebrow: var(--bk-font-eyebrow);
+  --font-number: var(--bk-font-number);
+  --font-blockquote: var(--bk-font-blockquote);
+  --font-emoji: var(--bk-font-emoji);
+  --font-accent: var(--bk-font-accent);
+
+  --font-ap-body: var(--bk-font-body);
+  --font-ap-headline: var(--bk-font-headline);
+  --font-ap-subheading: var(--bk-font-subheading);
+  --font-ap-button: var(--bk-font-button);
+  --font-ap-label: var(--bk-font-label);
+  --font-ap-eyebrow: var(--bk-font-eyebrow);
+  --font-ap-number: var(--bk-font-number);
+
+  /* UI & Modular Heading Text Sizes */
+  --text-xxs: var(--text-size-xxs);
+  --text-xs: var(--text-size-xs);
+  --text-sm: var(--text-size-sm);
+  --text-base: var(--text-size-base);
+  --text-md: var(--text-size-md);
+  --text-lg: var(--text-size-lg);
+  --text-xl: var(--text-size-xl);
+
+  --text-ap-h-xs: var(--bk-heading-font-size-xs);
+  --text-ap-h-sm: var(--bk-heading-font-size-sm);
+  --text-ap-h-base: var(--bk-heading-font-size-base);
+  --text-ap-h-md: var(--bk-heading-font-size-md);
+  --text-ap-h-lg: var(--bk-heading-font-size-lg);
+  --text-ap-h-xl: var(--bk-heading-font-size-xl);
+  --text-ap-body: var(--bk-body-font-size);
+
+  /* Surface Radii (driven by theme-base.css --radius-* & --ratio-*) */
+  --radius-button-xs: var(--bk-button-radius-xs);
+  --radius-button-sm: var(--bk-button-radius-sm);
+  --radius-button: var(--bk-button-radius);
+  --radius-button-md: var(--bk-button-radius-md);
+  --radius-button-lg: var(--bk-button-radius-lg);
+  --radius-button-xl: var(--bk-button-radius-xl);
+  --radius-button-rounded: var(--bk-button-rounded);
+
+  --radius-control-xs: var(--bk-button-radius-xs);
+  --radius-control-sm: var(--bk-button-radius-sm);
+  --radius-control: var(--bk-button-radius);
+  --radius-control-md: var(--bk-button-radius-md);
+  --radius-control-lg: var(--bk-button-radius-lg);
+  --radius-control-xl: var(--bk-button-radius-xl);
+
+  --radius-card-xs: var(--bk-card-radius-xs);
+  --radius-card-sm: var(--bk-card-radius-sm);
+  --radius-card: var(--bk-card-radius);
+  --radius-card-md: var(--bk-card-radius-md);
+  --radius-card-lg: var(--bk-card-radius-lg);
+  --radius-card-xl: var(--bk-card-radius-xl);
+  --radius-card-media: calc(var(--bk-card-radius) + 1px);
+
+  --radius-pill-xs: var(--bk-pill-radius-xs);
+  --radius-pill-sm: var(--bk-pill-radius-sm);
+  --radius-pill: var(--bk-pill-radius);
+  --radius-pill-md: var(--bk-pill-radius-md);
+  --radius-pill-lg: var(--bk-pill-radius-lg);
+  --radius-pill-xl: var(--bk-pill-radius-xl);
+  --radius-pill-rounded: var(--bk-pill-rounded);
+
+  --radius-input-xs: var(--bk-input-radius-xs);
+  --radius-input-sm: var(--bk-input-radius-sm);
+  --radius-input: var(--bk-input-radius);
+  --radius-input-md: var(--bk-input-radius-md);
+  --radius-input-lg: var(--bk-input-radius-lg);
+  --radius-input-xl: var(--bk-input-radius-xl);
+  --radius-input-rounded: var(--bk-input-rounded);
+
+  --radius-panel-xs: var(--radius-xl);
+  --radius-panel-sm: var(--radius-2xl);
+  --radius-panel: calc(var(--radius-2xl) + 2px);
+  --radius-panel-lg: calc(var(--radius-2xl) + 4px);
+  --radius-modal: var(--radius-3xl);
+  --radius-modal-lg: calc(var(--radius-3xl) + 4px);
+  --radius-modal-xl: var(--radius-4xl);
+  --radius-modal-2xl: calc(var(--radius-4xl) + 8px);
+
+  /* Derived Shadows (driven by --shadow-distance & --shadow-blur) */
+  --shadow-2xs: var(--bk-shadow-2xs);
+  --shadow-xs: var(--bk-shadow-xs);
+  --shadow-sm: var(--bk-shadow-sm);
+  --shadow: var(--bk-shadow);
+  --shadow-md: var(--bk-shadow-md);
+  --shadow-lg: var(--bk-shadow-lg);
+  --shadow-xl: var(--bk-shadow-xl);
+  --shadow-2xl: var(--bk-shadow-2xl);
+  --shadow-card: var(--bk-shadow-card);
+  --shadow-float: var(--bk-shadow-float);
+
+  /* Derived Tracking */
+  --tracking-tighter: var(--bk-tracking-tighter);
+  --tracking-tight: var(--bk-tracking-tight);
+  --tracking-normal: var(--bk-tracking-normal);
+  --tracking-wide: var(--bk-tracking-wide);
+  --tracking-wider: var(--bk-tracking-wider);
+  --tracking-widest: var(--bk-tracking-widest);
+}
+
+@theme {
+  /* Fixed Micro-Radii */
+  --radius-hairline: 2px;
+  --radius-field: 5px;
+  --radius-xl2: 1rem;
+}

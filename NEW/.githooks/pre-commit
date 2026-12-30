@@ -1,0 +1,14 @@
+#!/usr/bin/env sh
+# Pre-commit hook: checks staged files for style, component, and prop drift.
+# Install with: git config core.hooksPath .githooks
+
+node scripts/foundation-drift.mjs check --staged
+STATUS=$?
+
+if [ "$STATUS" -ne 0 ]; then
+  echo ""
+  echo "Commit blocked by Foundation Drift Check."
+  echo "Run interactive triage to mark items Fixed, Skipped, or Override:"
+  echo "  node scripts/foundation-drift.mjs check --staged --interactive"
+  exit "$STATUS"
+fi

@@ -1,0 +1,41 @@
+{
+  "compilerOptions": {
+    "target": "ES2023",
+    "useDefineForClassFields": true,
+    "lib": [
+      "ES2023",
+      "DOM",
+      "DOM.Iterable"
+    ],
+    "types": ["node"],
+    "module": "ESNext",
+    "skipLibCheck": true,
+    "moduleResolution": "bundler",
+    "allowSyntheticDefaultImports": true,
+    "esModuleInterop": true,
+    "allowImportingTsExtensions": true,
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "noEmit": true,
+    "jsx": "react-jsx",
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": false,
+    "noFallthroughCasesInSwitch": true,
+    "paths": {
+        "@/*":["./src/*"],
+        "@api/*": ["../src/api/*"],
+        "@data/*":["./src/data/*"],
+        "@icons/*":["./public/assets/icons/*"],
+        "@lib/*":["./src/lib/*"],
+        "@hooks/*":["./src/hooks/*"],
+        "@types/*":["./src/types/*"],
+        "@components/*":["./src/components/*"]        
+      }
+    },
+  "include": ["src/**/*"],
+  "exclude": [
+    "src/components/booking/summary/ExtrasStep.tsx",
+    "src/components/rates/RideEasySoloPage.tsx"
+  ]
+}

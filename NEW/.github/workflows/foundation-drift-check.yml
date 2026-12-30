@@ -1,0 +1,92 @@
+name: Foundation Drift Check
+
+on:
+  pull_request:
+    branches: [dev, main]
+  push:
+    branches: [dev, main]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  drift-check:
+    name: Check Styles, Components & Props Drift
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Run Foundation Drift Check
+        id: drift
+        continue-on-error: true
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            DIFF_ARG="--base origin/${{ github.base_ref }}"
+          elif [ "${{ github.event.before }}" != "0000000000000000000000000000000000000000" ] && [ -n "${{ github.event.before }}" ]; then
+            DIFF_ARG="--diff ${{ github.event.before }}..${{ github.sha }}"
+          else
+            DIFF_ARG="--all"
+          fi
+
+          set +e
+          node scripts/foundation-drift.mjs check $DIFF_ARG --format markdown --html .foundation/drift-report.html > drift-summary.md
+          EXIT_CODE=$?
+          set -e
+
+          cat drift-summary.md >> "$GITHUB_STEP_SUMMARY"
+          echo "exit_code=$EXIT_CODE" >> "$GITHUB_OUTPUT"
+
+      - name: Upload Interactive HTML Drift Report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: foundation-drift-report
+          path: |
+            .foundation/drift-report.html
+            .foundation/last-drift-report.json
+          retention-days: 14
+
+      - name: Comment PR with Score & Checklist
+        if: github.event_name == 'pull_request' && always()
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const body = fs.readFileSync('drift-summary.md', 'utf8');
+            const marker = '<!-- foundation-drift-report -->';
+            const { data: comments } = await github.rest.issues.listComments({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+            });
+            const existing = comments.find(c => c.body && c.body.includes(marker));
+            if (existing) {
+              await github.rest.issues.updateComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                comment_id: existing.id,
+                body,
+              });
+            } else {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: context.issue.number,
+                body,
+              });
+            }
+
+      - name: Enforce Compliance Gate
+        if: steps.drift.outputs.exit_code != '0'
+        run: |
+          echo "Foundation drift check failed. Resolve items as fixed, or add an explicit override in .foundation/drift-overrides.json."
+          exit 1

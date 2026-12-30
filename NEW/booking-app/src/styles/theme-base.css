@@ -1,0 +1,167 @@
+/* src/styles/theme-base.css
+ * Default semantic inputs mapped strictly from approved colors.css & fonts.css tokens.
+ * Runtime tenant serialization (/api/theme.css) overrides ONLY these variables on :root / .dark.
+ */
+
+:root {
+  color-scheme: light;
+
+  /* Brand Palette Seeds (each feeds *-500 in colors.css) */
+  --mist-base: oklch(96.115% 0.00011 271.152);
+  --ash-base: oklch(83.035% 0.01728 88.003);
+  --paper-base: oklch(98.2% 0 11.251);
+  --alpine-linen-base: oklch(93.112% 0.01107 89.719);
+  --nude-ember-base: oklch(80.63% 0.0853 20);
+  --bandana-red-base: oklch(61.112% 0.16959 30.026);
+  --oxblood-base: oklch(37.2% 0.0993 4.1);
+  --oxidized-teal-base: oklch(49.17% 0.0748 217.82);
+  --lake-forest-base: oklch(27.726% 0.05667 152.427);
+  --lodge-yellow-base: oklch(89.78% 0.1586 95.79);
+  --whiskey-sour-base: oklch(83.522% 0.0518 75.687);
+  --copper-base: oklch(52.61% 0.1011 45.09);
+  --cowboy-umber-base: oklch(35.13% 0.0409 33.02);
+  --smoke-base: oklch(33.51% 0.0102 139.44);
+
+  /* Semantic Brand Color Defaults (Light) */
+  --background: var(--paper);
+  --foreground: var(--smoke);
+
+  --primary: var(--lake-forest);
+  --primary-foreground: var(--paper);
+
+  --secondary: var(--alpine-linen);
+  --secondary-foreground: var(--lake-forest);
+
+  --card: var(--paper);
+  --card-foreground: var(--smoke);
+
+  --popover: var(--paper);
+  --popover-foreground: var(--smoke);
+
+  --muted: var(--alpine-linen-muted);
+  --muted-foreground: var(--smoke-300);
+
+  --accent: var(--copper);
+  --accent-foreground: var(--paper);
+
+  --destructive: var(--bandana-red);
+  --destructive-foreground: var(--paper);
+
+  /* Borders, Inputs & Focus */
+  --border: var(--alpine-linen-600);
+  --input: var(--alpine-linen-700);
+  --ring: var(--copper);
+
+  /* Charts */
+  --chart-1: var(--lodge-yellow);
+  --chart-2: var(--nude-ember);
+  --chart-3: var(--bandana-red);
+  --chart-4: var(--oxidized-teal);
+  --chart-5: var(--copper);
+
+  /* Sidebar (preserved in dark mode) */
+  --sidebar: var(--lake-forest);
+  --sidebar-foreground: var(--alpine-linen);
+  --sidebar-primary: var(--lake-forest-muted);
+  --sidebar-primary-foreground: var(--lake-forest-800);
+  --sidebar-accent: var(--lake-forest-800);
+  --sidebar-accent-foreground: var(--alpine-linen-800);
+  --sidebar-border: var(--lake-forest);
+  --sidebar-ring: var(--lake-forest-muted);
+
+  /* Core Theme-Editor Font Slots + Brand Specialty Faces */
+  --font-display: "DesertRain", Georgia, serif;
+  --font-sans: "Uchen", Georgia, serif;
+  --font-serif: "Brothers", "Rockwell", "Clarendon", Georgia, serif;
+  --font-mono: "Bianco Sans", "League Spartan", sans-serif;
+
+  --font-blockquote: "Cedarville", cursive;
+  --font-emoji: "Noto Emoji", sans-serif;
+  --font-accent: "Tequila Blanco Squat", sans-serif;
+
+  /* Configurable Typography Scale Knobs */
+  --heading-base-size: 1.25rem;     /* md */
+  --body-base-size: 1.05rem;        /* Base UI/body text size */
+  --body-ratio: 1.1;                /* Step multiplier for --text-size-xxs..xl */
+  --heading-ratio: 1.25;            /* x2 */
+  --heading-zoom: 1;                /* User multiplier */
+  --tracking-normal: 0.02em;        /* Base letter-spacing knob */
+
+  /* Base Radius Scale (individually editable; defaults derive from --radius for paste-in shadcn themes) */
+  --radius: 14px;
+  --radius-xs: max(0px, calc(var(--radius) - 4px));
+  --radius-sm: max(0px, calc(var(--radius) - 2px));
+  --radius-md: calc(var(--radius) + 2px);
+  --radius-lg: calc(var(--radius) + 4px);
+  --radius-xl: calc(var(--radius) + 6px);
+  --radius-2xl: calc(var(--radius) + 10px);
+  --radius-3xl: calc(var(--radius) + 18px);
+  --radius-4xl: calc(var(--radius) + 26px);
+
+  /* Optional Surface Radius Multipliers */
+  --ratio-card: 1;
+  --ratio-button: 1;
+  --ratio-pill: 999;
+  --ratio-input: 1;
+
+  /* Base Spatial, Density & Padding Multipliers (ptb = top/bottom, plr = left/right) */
+  --spacing: 0.25rem;
+  --density: 1;                     /* Master spacing/padding density multiplier */
+  --control-scale: 1;               /* Master multiplier for btn-* and pill-* sizes */
+  --button-step-ratio: 1.125;       /* Step multiplier between xs -> sm -> default -> md -> lg -> xl */
+
+  --ratio-card-ptb: 1;
+  --ratio-card-plr: 1;
+  --ratio-button-ptb: 1;
+  --ratio-button-plr: 1;
+  --ratio-pill-ptb: 1;
+  --ratio-pill-plr: 1;
+  --ratio-input-ptb: 1;
+  --ratio-input-plr: 1;
+
+  /* Base Border Width & Surface Multipliers */
+  --border-width: 1px;
+  --ratio-card-border: 1;
+  --ratio-input-border: 1;
+  --ratio-button-border: 2;         /* Default 2px control border */
+
+  /* Shadow Primary Knobs (distance & blur drive the full shadow ladder in theme-calculations.css) */
+  --shadow-distance: 2px;
+  --shadow-blur: 4px;
+  --shadow-color: oklch(0% 0 0);
+  --shadow-opacity: 0.14;
+}
+
+.dark {
+  color-scheme: dark;
+
+  --background: var(--smoke-950);
+  --foreground: var(--paper);
+
+  --card: var(--smoke-900);
+  --card-foreground: var(--paper);
+
+  --popover: var(--smoke-900);
+  --popover-foreground: var(--paper);
+
+  --primary: var(--alpine-linen);
+  --primary-foreground: var(--lake-forest-950);
+
+  --secondary: var(--smoke-700);
+  --secondary-foreground: var(--alpine-linen);
+
+  --accent: var(--copper-300);
+  --accent-foreground: var(--smoke-950);
+
+  --destructive: var(--bandana-red-400);
+  --destructive-foreground: var(--paper);
+
+  --muted: var(--smoke-800);
+  --muted-foreground: var(--alpine-linen-600);
+
+  --border: var(--smoke-700);
+  --input: var(--smoke-600);
+  --ring: var(--copper-300);
+
+  --shadow-opacity: 0.30;
+}

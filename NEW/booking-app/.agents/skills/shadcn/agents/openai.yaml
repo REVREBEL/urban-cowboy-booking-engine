@@ -1,0 +1,6 @@
+interface:
+  display_name: "Shadcn"
+  short_description: "Build, audit, theme and migrate shadcn/ui."
+  icon_small: "./assets/icon.svg"
+  icon_large: "./assets/shadcn.png"
+  default_prompt: "Use $shadcn to inspect my project and choose the appropriate component, design system, registry or migration workflow."

@@ -1,0 +1,7 @@
+interface:
+  display_name: Components
+  short_description: For designing, building, auditing, documenting, and distributing accessible reusable UI components, component libraries, design-system primitives, and React/Tailwind UI implementations. Select the appropriate internal guide and examples for the task. Skills include specify, design, implement, review, document, and release reusable UI components and design-system primitives.
+  icon_small: assets/icon.svg
+  icon_large: assets/icon.svg
+policy:
+  allow_implicit_invocation: true

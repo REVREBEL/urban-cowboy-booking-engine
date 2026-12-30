@@ -1,0 +1,1359 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Urban Cowboy — Component &amp; Utility Class Inspector</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
+    rel="stylesheet"
+  />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    html {
+      scroll-behavior: smooth;
+    }
+
+    /* Solid faint grey preview surface for clear button & pill legibility */
+    .checker-bg {
+      background-color: #f4f4f5;
+    }
+    .checker-bg[data-surface="dark"],
+    .bg-zinc-900 .checker-bg {
+      background-color: #27272a;
+      border-color: #3f3f46;
+    }
+
+    /* Dynamic live CSS injection targets */
+    #injected-foundation-css,
+    #injected-utilities-css,
+    #injected-workbench-css {
+      display: none;
+    }
+
+    /* State simulation helpers for pinned previews (hover, focus-visible, active, disabled) */
+    .sim-hover {
+      background-color: color-mix(in oklch, var(--_ctrl-bg) 78%, var(--_ctrl-border)) !important;
+    }
+    .sim-hover-outline {
+      background-color: color-mix(in oklch, var(--_ctrl-muted) 35%, transparent) !important;
+      border-color: var(--_ctrl-bg) !important;
+    }
+    .sim-hover-translucent {
+      background-color: color-mix(in oklch, var(--_ctrl-border) 28%, transparent) !important;
+    }
+    .sim-focus {
+      outline: 2px solid var(--_ctrl-focus-ring, var(--ring, var(--_ctrl-bg))) !important;
+      outline-offset: 3px !important;
+    }
+    .sim-active {
+      background-color: color-mix(in oklch, var(--_ctrl-bg) 62%, var(--_ctrl-border)) !important;
+      transform: translateY(1px);
+    }
+    .sim-active-outline {
+      background-color: color-mix(in oklch, var(--_ctrl-border) 45%, transparent) !important;
+      transform: translateY(1px);
+    }
+    .sim-disabled {
+      opacity: 0.6 !important;
+      cursor: not-allowed !important;
+    }
+
+    /* Base live preview control styling derived from utilities.css contract */
+    .uc-ctrl {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      font-family: var(--font-button, var(--font-sans));
+      font-weight: 400;
+      line-height: 1;
+      letter-spacing: 0.05em;
+      cursor: pointer;
+      transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, transform 120ms ease;
+      user-select: none;
+      white-space: nowrap;
+    }
+    .uc-ctrl:focus-visible {
+      outline: 2px solid var(--_ctrl-focus-ring, var(--ring, var(--_ctrl-bg)));
+      outline-offset: 3px;
+    }
+    .uc-ctrl:disabled,
+    .uc-ctrl[aria-disabled="true"] {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    /* Variant layers mirroring Layer A2 of utilities.css */
+    .uc-variant-filled {
+      --_ctrl-focus-ring: var(--_ctrl-ring-filled, var(--ring));
+      border-width: var(--border-btn, 2px);
+      border-style: solid;
+      background-color: var(--_ctrl-bg);
+      color: var(--_ctrl-fg);
+      border-color: var(--selected-control-border, var(--_ctrl-bg));
+    }
+    .uc-variant-filled:hover:not(:disabled):not([aria-disabled="true"]) {
+      background-color: color-mix(in oklch, var(--_ctrl-bg) 78%, var(--_ctrl-border));
+    }
+    .uc-variant-filled:active:not(:disabled):not([aria-disabled="true"]) {
+      background-color: color-mix(in oklch, var(--_ctrl-bg) 62%, var(--_ctrl-border));
+    }
+
+    .uc-variant-outline {
+      --_ctrl-focus-ring: var(--_ctrl-ring-outline, var(--ring));
+      border-width: var(--border-btn, 2px);
+      border-style: solid;
+      background-color: transparent;
+      color: var(--_ctrl-bg);
+      border-color: var(--selected-control-border, var(--_ctrl-bg));
+    }
+    .uc-variant-outline:hover:not(:disabled):not([aria-disabled="true"]) {
+      background-color: color-mix(in oklch, var(--_ctrl-muted) 35%, transparent);
+      border-color: var(--_ctrl-bg);
+    }
+    .uc-variant-outline:active:not(:disabled):not([aria-disabled="true"]) {
+      background-color: color-mix(in oklch, var(--_ctrl-border) 45%, transparent);
+    }
+
+    .uc-variant-translucent {
+      --_ctrl-focus-ring: var(--_ctrl-ring-translucent, var(--ring));
+      border-width: var(--border-btn, 2px);
+      border-style: solid;
+      background-color: color-mix(in oklch, var(--_ctrl-bg) 15%, transparent);
+      color: var(--_ctrl-bg);
+      border-color: var(--selected-control-border, var(--_ctrl-bg));
+    }
+    .uc-variant-translucent:hover:not(:disabled):not([aria-disabled="true"]) {
+      background-color: color-mix(in oklch, var(--_ctrl-border) 28%, transparent);
+    }
+
+    .uc-variant-transparent {
+      --_ctrl-focus-ring: color-mix(in oklch, var(--_ctrl-bg) 50%, transparent);
+      border-width: 0;
+      border-style: none;
+      background-color: transparent;
+      color: var(--_ctrl-bg);
+    }
+    .uc-variant-transparent:hover:not(:disabled):not([aria-disabled="true"]) {
+      background-color: color-mix(in oklch, var(--_ctrl-muted) 30%, transparent);
+    }
+  </style>
+</head>
+<body class="bg-zinc-50 text-zinc-900 font-sans antialiased min-h-screen">
+  <!-- Injected CSS layers -->
+  <style id="injected-foundation-css"></style>
+  <style id="injected-utilities-css"></style>
+  <style id="injected-workbench-css"></style>
+
+  <!-- Toast notification -->
+  <div
+    id="toast"
+    role="status"
+    aria-live="polite"
+    class="fixed bottom-20 right-5 z-50 pointer-events-none opacity-0 translate-y-2 transition-all duration-200 bg-zinc-900 text-white text-xs font-medium px-4 py-2.5 rounded-xl shadow-lg border border-zinc-700 flex items-center gap-2 max-w-sm"
+  >
+    <span id="toast-icon" class="shrink-0 flex items-center justify-center text-white"></span>
+    <span id="toast-message">Copied to clipboard</span>
+  </div>
+
+  <!-- Floating Scroll-to-Top Button -->
+  <button
+    id="btn-scroll-top"
+    type="button"
+    aria-label="Scroll to top"
+    title="Back to top"
+    class="fixed bottom-5 right-5 z-40 w-11 h-11 rounded-full bg-zinc-900 hover:bg-zinc-800 active:scale-95 text-white border border-zinc-700 shadow-lg flex items-center justify-center transition-all duration-200 opacity-0 translate-y-2 pointer-events-none cursor-pointer focus:outline-none focus:ring-2 focus:ring-zinc-900 focus:ring-offset-2"
+  >
+    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="m18 15-6-6-6 6"></path>
+    </svg>
+  </button>
+
+  <!-- Sticky Top Header -->
+  <header class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-zinc-200">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+      <div class="min-w-0 flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-zinc-900 text-white flex items-center justify-center shrink-0">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"></path>
+            <path d="m3.3 7 8.7 5 8.7-5"></path>
+            <path d="M12 22V12"></path>
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-lg font-semibold tracking-tight text-zinc-900 leading-tight">
+            Component &amp; Utility Class Inspector
+          </h1>
+          <p class="text-xs text-zinc-500 truncate">
+            Radii ladder, button/pill sizes, color schemes, state matrices &amp; live controls from <code class="font-mono text-zinc-700">utilities.css</code>
+          </p>
+        </div>
+      </div>
+
+      <!-- Quick Section Jump Links -->
+      <nav aria-label="Inspector sections" class="flex flex-wrap items-center gap-1.5">
+        <a href="#sec-radii" class="px-2.5 py-1.5 text-xs font-medium rounded-lg bg-zinc-100 hover:bg-zinc-200 text-zinc-800 border border-zinc-200/80 transition-colors">
+          Radii
+        </a>
+        <a href="#sec-btn-sizes" class="px-2.5 py-1.5 text-xs font-medium rounded-lg bg-zinc-100 hover:bg-zinc-200 text-zinc-800 border border-zinc-200/80 transition-colors">
+          Btn Sizes
+        </a>
+        <a href="#sec-btn-combos" class="px-2.5 py-1.5 text-xs font-medium rounded-lg bg-zinc-100 hover:bg-zinc-200 text-zinc-800 border border-zinc-200/80 transition-colors">
+          Btn Combos
+        </a>
+        <a href="#sec-pill-sizes" class="px-2.5 py-1.5 text-xs font-medium rounded-lg bg-zinc-100 hover:bg-zinc-200 text-zinc-800 border border-zinc-200/80 transition-colors">
+          Pill Sizes
+        </a>
+        <a href="#sec-pill-combos" class="px-2.5 py-1.5 text-xs font-medium rounded-lg bg-zinc-100 hover:bg-zinc-200 text-zinc-800 border border-zinc-200/80 transition-colors">
+          Pill Combos
+        </a>
+        <a href="#sec-states" class="px-2.5 py-1.5 text-xs font-medium rounded-lg bg-zinc-100 hover:bg-zinc-200 text-zinc-800 border border-zinc-200/80 transition-colors">
+          States
+        </a>
+        <a href="#sec-controls" class="px-2.5 py-1.5 text-xs font-medium rounded-lg bg-zinc-100 hover:bg-zinc-200 text-zinc-800 border border-zinc-200/80 transition-colors">
+          Controls
+        </a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-8">
+    <!-- Source Loader & Live Sizing Controls -->
+    <section class="bg-white border border-zinc-200 rounded-2xl p-5 shadow-xs space-y-5">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <h2 class="text-sm font-semibold text-zinc-900">CSS Source &amp; Control Engine Workbench</h2>
+          <p class="text-xs text-zinc-500 mt-0.5">
+            Load <code class="font-mono">utilities.css</code> (and optional <code class="font-mono">colors.css</code>) or adjust live sizing tokens to test scaling.
+          </p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <label class="px-3 py-2 text-xs font-medium rounded-xl border border-zinc-200 bg-zinc-50 hover:bg-zinc-100 text-zinc-700 cursor-pointer transition-colors">
+            Browse utilities.css
+            <input id="file-utilities" type="file" accept=".css,text/css" class="hidden" />
+          </label>
+          <label class="px-3 py-2 text-xs font-medium rounded-xl border border-zinc-200 bg-zinc-50 hover:bg-zinc-100 text-zinc-700 cursor-pointer transition-colors">
+            Browse colors.css
+            <input id="file-colors" type="file" accept=".css,text/css" class="hidden" />
+          </label>
+          <button
+            id="btn-reset-demo"
+            type="button"
+            class="px-3.5 py-2 text-xs font-semibold rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white transition-colors cursor-pointer"
+          >
+            Reset Demo &amp; Tokens
+          </button>
+        </div>
+      </div>
+
+      <!-- Interactive Sizing Engine Controls -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-2 border-t border-zinc-100">
+        <div class="bg-zinc-50 border border-zinc-200 rounded-xl p-3 space-y-1.5">
+          <div class="flex items-center justify-between text-xs">
+            <label for="ctrl-scale" class="font-medium text-zinc-800">--control-scale</label>
+            <span id="val-scale" class="font-mono text-zinc-600 tabular-nums">1.00</span>
+          </div>
+          <input id="ctrl-scale" type="range" min="0.8" max="1.35" step="0.05" value="1" class="w-full accent-zinc-900 cursor-pointer" />
+        </div>
+
+        <div class="bg-zinc-50 border border-zinc-200 rounded-xl p-3 space-y-1.5">
+          <div class="flex items-center justify-between text-xs">
+            <label for="ctrl-radius" class="font-medium text-zinc-800">--radius</label>
+            <span id="val-radius" class="font-mono text-zinc-600 tabular-nums">14px</span>
+          </div>
+          <input id="ctrl-radius" type="range" min="0" max="28" step="2" value="14" class="w-full accent-zinc-900 cursor-pointer" />
+        </div>
+
+        <div class="bg-zinc-50 border border-zinc-200 rounded-xl p-3 space-y-1.5">
+          <div class="flex items-center justify-between text-xs">
+            <label for="ctrl-step" class="font-medium text-zinc-800">--button-step-ratio</label>
+            <span id="val-step" class="font-mono text-zinc-600 tabular-nums">1.125</span>
+          </div>
+          <input id="ctrl-step" type="range" min="1.05" max="1.25" step="0.025" value="1.125" class="w-full accent-zinc-900 cursor-pointer" />
+        </div>
+
+        <div class="bg-zinc-50 border border-zinc-200 rounded-xl p-3 space-y-1.5">
+          <div class="flex items-center justify-between text-xs">
+            <label for="ctrl-border" class="font-medium text-zinc-800">--border-btn</label>
+            <span id="val-border" class="font-mono text-zinc-600 tabular-nums">2px</span>
+          </div>
+          <input id="ctrl-border" type="range" min="1" max="4" step="0.5" value="2" class="w-full accent-zinc-900 cursor-pointer" />
+        </div>
+      </div>
+
+      <!-- Global Filter Bar -->
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 pt-1">
+        <div class="relative flex-1">
+          <svg class="w-4 h-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="11" cy="11" r="8"></circle>
+            <path d="m21 21-4.3-4.3"></path>
+          </svg>
+          <input
+            id="search-utility"
+            type="search"
+            placeholder="Filter utility classes, color schemes, radii tokens, or variants (e.g. copper, btn-lg, pill-sm, outline)..."
+            class="w-full bg-zinc-50 border border-zinc-200 rounded-xl pl-9 pr-3 py-2 text-xs text-zinc-800 focus:outline-none focus:ring-2 focus:ring-zinc-900/15 focus:bg-white"
+          />
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <label for="select-border-intent" class="text-xs text-zinc-500">Border:</label>
+          <select id="select-border-intent" class="bg-zinc-50 border border-zinc-200 rounded-xl px-3 py-2 text-xs font-mono text-zinc-800">
+            <option value="default">default (faded)</option>
+            <option value="background">control-border-background</option>
+            <option value="foreground">control-border-foreground</option>
+            <option value="faded">control-border-faded</option>
+          </select>
+
+          <label class="inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-zinc-200 bg-zinc-50 text-xs font-medium text-zinc-700 cursor-pointer select-none">
+            <input id="toggle-surface-backdrop" type="checkbox" class="rounded border-zinc-300 accent-zinc-900" />
+            <span>Dark surface backdrop</span>
+          </label>
+        </div>
+      </div>
+    </section>
+
+    <!-- 1. RADII SIZES -->
+    <section id="sec-radii" class="scroll-mt-24 space-y-4">
+      <div class="border-b border-zinc-200 pb-2.5 flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <span class="font-mono text-[11px] font-semibold px-2 py-0.5 rounded bg-zinc-100 border border-zinc-300 text-zinc-800">01 · RADII</span>
+          <h2 class="text-xl font-semibold tracking-tight text-zinc-900 mt-1.5">Radii Sizes &amp; Scale Ladder</h2>
+          <p class="text-xs text-zinc-500">Computed <code class="font-mono">--radius-btn-*</code> values derived from <code class="font-mono">--radius</code> and <code class="font-mono">--control-scale</code>.</p>
+        </div>
+        <span id="count-radii" class="text-xs font-mono text-zinc-500 tabular-nums"></span>
+      </div>
+      <div id="grid-radii" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3"></div>
+    </section>
+
+    <!-- 2. BUTTON SIZES -->
+    <section id="sec-btn-sizes" class="scroll-mt-24 space-y-4">
+      <div class="border-b border-zinc-200 pb-2.5 flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <span class="font-mono text-[11px] font-semibold px-2 py-0.5 rounded bg-zinc-100 border border-zinc-300 text-zinc-800">02 · BUTTON SIZES</span>
+          <h2 class="text-xl font-semibold tracking-tight text-zinc-900 mt-1.5">Button Sizes &amp; Optical Lift</h2>
+          <p class="text-xs text-zinc-500">Inspect <code class="font-mono">btn-xs</code> through <code class="font-mono">btn-xl</code>, card buttons, and measured px dimensions.</p>
+        </div>
+        <span id="count-btn-sizes" class="text-xs font-mono text-zinc-500 tabular-nums"></span>
+      </div>
+      <div id="list-btn-sizes" class="bg-white border border-zinc-200 rounded-2xl divide-y divide-zinc-100 overflow-hidden shadow-xs"></div>
+    </section>
+
+    <!-- 3. BUTTON COLOR COMBOS -->
+    <section id="sec-btn-combos" class="scroll-mt-24 space-y-4">
+      <div class="border-b border-zinc-200 pb-2.5 flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <span class="font-mono text-[11px] font-semibold px-2 py-0.5 rounded bg-zinc-100 border border-zinc-300 text-zinc-800">03 · BUTTON COMBOS</span>
+          <h2 class="text-xl font-semibold tracking-tight text-zinc-900 mt-1.5">Button Color Combos (Layer B × Layer A2)</h2>
+          <p class="text-xs text-zinc-500">All 14 <code class="font-mono">control-color-*</code> schemes across filled, outline, translucent, and transparent variants.</p>
+        </div>
+        <span id="count-btn-combos" class="text-xs font-mono text-zinc-500 tabular-nums"></span>
+      </div>
+      <div id="grid-btn-combos" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+    </section>
+
+    <!-- 4. PILL SIZES -->
+    <section id="sec-pill-sizes" class="scroll-mt-24 space-y-4">
+      <div class="border-b border-zinc-200 pb-2.5 flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <span class="font-mono text-[11px] font-semibold px-2 py-0.5 rounded bg-zinc-100 border border-zinc-300 text-zinc-800">04 · PILL SIZES</span>
+          <h2 class="text-xl font-semibold tracking-tight text-zinc-900 mt-1.5">Pill Sizes</h2>
+          <p class="text-xs text-zinc-500">Compact <code class="font-mono">pill-xs</code>, <code class="font-mono">pill-sm</code>, <code class="font-mono">pill-default</code>, and <code class="font-mono">pill-lg</code> utilities with <code class="font-mono">rounded-full</code>.</p>
+        </div>
+        <span id="count-pill-sizes" class="text-xs font-mono text-zinc-500 tabular-nums"></span>
+      </div>
+      <div id="list-pill-sizes" class="bg-white border border-zinc-200 rounded-2xl divide-y divide-zinc-100 overflow-hidden shadow-xs"></div>
+    </section>
+
+    <!-- 5. PILL COLOR COMBOS -->
+    <section id="sec-pill-combos" class="scroll-mt-24 space-y-4">
+      <div class="border-b border-zinc-200 pb-2.5 flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <span class="font-mono text-[11px] font-semibold px-2 py-0.5 rounded bg-zinc-100 border border-zinc-300 text-zinc-800">05 · PILL COMBOS</span>
+          <h2 class="text-xl font-semibold tracking-tight text-zinc-900 mt-1.5">Pill Color Combos</h2>
+          <p class="text-xs text-zinc-500">Filled, <code class="font-mono">control-pill-outline</code>, and translucent badge pairings across approved schemes.</p>
+        </div>
+        <span id="count-pill-combos" class="text-xs font-mono text-zinc-500 tabular-nums"></span>
+      </div>
+      <div id="grid-pill-combos" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+    </section>
+
+    <!-- 6. BUTTON & PILL STATES -->
+    <section id="sec-states" class="scroll-mt-24 space-y-4">
+      <div class="border-b border-zinc-200 pb-2.5 flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <span class="font-mono text-[11px] font-semibold px-2 py-0.5 rounded bg-zinc-100 border border-zinc-300 text-zinc-800">06 · STATES</span>
+          <h2 class="text-xl font-semibold tracking-tight text-zinc-900 mt-1.5">Button &amp; Pill State Matrix</h2>
+          <p class="text-xs text-zinc-500">Pinned visual inspection of <code class="font-mono">default</code>, <code class="font-mono">hover</code>, <code class="font-mono">focus-visible</code>, <code class="font-mono">active</code>, and <code class="font-mono">disabled</code>.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="inline-flex rounded-lg border border-zinc-200 bg-zinc-100 p-0.5 text-[11px]" role="group" aria-label="State matrix background tone">
+            <button id="state-bg-light" type="button" data-state-bg="light" aria-pressed="true" class="px-2.5 py-1 rounded-md font-medium bg-white text-zinc-900 shadow-xs cursor-pointer">
+              Light grey
+            </button>
+            <button id="state-bg-dark" type="button" data-state-bg="dark" aria-pressed="false" class="px-2.5 py-1 rounded-md font-medium text-zinc-600 hover:text-zinc-900 cursor-pointer">
+              Dark grey
+            </button>
+          </div>
+          <label for="state-scheme-select" class="text-xs text-zinc-500">Scheme:</label>
+          <select id="state-scheme-select" class="bg-white border border-zinc-200 rounded-lg px-2.5 py-1 text-xs font-mono text-zinc-800"></select>
+        </div>
+      </div>
+      <div id="matrix-states" class="bg-white border border-zinc-200 rounded-2xl overflow-x-auto shadow-xs"></div>
+    </section>
+
+    <!-- 7. CONTROLS & FOCUS TOKENS -->
+    <section id="sec-controls" class="scroll-mt-24 space-y-4 pb-16">
+      <div class="border-b border-zinc-200 pb-2.5 flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <span class="font-mono text-[11px] font-semibold px-2 py-0.5 rounded bg-zinc-100 border border-zinc-300 text-zinc-800">07 · CONTROLS</span>
+          <h2 class="text-xl font-semibold tracking-tight text-zinc-900 mt-1.5">Controls, Focus Helpers &amp; Text-Case Utilities</h2>
+          <p class="text-xs text-zinc-500"><code class="font-mono">checkout-field</code>, <code class="font-mono">focus-*</code> token sets, <code class="font-mono">primary</code>/<code class="font-mono">secondary</code> aliases, and <code class="font-mono">control-not-clickable</code>.</p>
+        </div>
+      </div>
+      <div id="grid-controls" class="grid grid-cols-1 lg:grid-cols-2 gap-4"></div>
+    </section>
+  </main>
+
+  <!-- Embedded Reference Foundation & utilities.css -->
+  <script id="default-foundation-css" type="text/plain">
+    :root {
+      --spacing: 0.25rem;
+      --text-size-sm: 0.875rem;
+      --text-sm: 0.875rem;
+      --font-button: "Inter", system-ui, sans-serif;
+      --ring: oklch(0.3569 0.0491 155.2226);
+      --background: oklch(0.8611 0.0101 87.4781);
+      --foreground: oklch(0.3569 0.0491 155.2226);
+      --input: oklch(0.3569 0.0491 155.2226);
+      --muted-foreground: oklch(0.4638 0.0396 156.4351);
+      --bk-shadow-2xs: 0 1px 2px rgb(0 0 0 / 0.05);
+
+  /* Mist (Single-stop neutral) */
+  --mist-500: var(--mist-base, oklch(96.115% 0.00011 271.152));
+  --mist: var(--mist-500);
+
+  /* Ash (Single-stop neutral) */
+  --ash-500: var(--ash-base, oklch(83.035% 0.01728 88.003));
+  --ash: var(--ash-500);
+
+  /* Paper */
+  --paper-500: var(--paper-base, oklch(98.2% 0 11.251));
+  --paper: var(--paper-500);
+  --paper-muted: var(--paper-50);
+  --paper-fade: var(--paper-200);
+
+  --paper-50:  oklch(from var(--paper-500) calc(l + (1 - l) * 0.95) calc(c * 0.47) h);
+  --paper-100: oklch(from var(--paper-500) calc(l + (1 - l) * 0.80) calc(c * 0.57) h);
+  --paper-200: oklch(from var(--paper-500) calc(l + (1 - l) * 0.65) calc(c * 0.68) h);
+  --paper-300: oklch(from var(--paper-500) calc(l + (1 - l) * 0.35) calc(c * 0.79) h);
+  --paper-400: oklch(from var(--paper-500) calc(l + (1 - l) * 0.18) calc(c * 0.90) h);
+  --paper-600: oklch(from var(--paper-500) calc(l * 0.963) calc(c * 0.92) h);
+  --paper-700: oklch(from var(--paper-500) calc(l * 0.924) calc(c * 0.83) h);
+  --paper-800: oklch(from var(--paper-500) calc(l * 0.886) calc(c * 0.75) h);
+  --paper-900: oklch(from var(--paper-500) calc(l * 0.845) calc(c * 0.66) h);
+  --paper-950: oklch(from var(--paper-500) calc(l * 0.806) calc(c * 0.57) h);
+
+  /* Alpine Linen */
+  --alpine-linen-500: var(--alpine-linen-base, oklch(93.112% 0.01107 89.719));
+  --alpine-linen: var(--alpine-linen-500);
+  --alpine-linen-muted: var(--alpine-linen-50);
+  --alpine-linen-fade: var(--alpine-linen-200);
+
+  --alpine-linen-50:  oklch(from var(--alpine-linen-500) calc(l + (1 - l) * 0.48) calc(c * 0.47) h);
+  --alpine-linen-100: oklch(from var(--alpine-linen-500) calc(l + (1 - l) * 0.37) calc(c * 0.57) h);
+  --alpine-linen-200: oklch(from var(--alpine-linen-500) calc(l + (1 - l) * 0.27) calc(c * 0.68) h);
+  --alpine-linen-300: oklch(from var(--alpine-linen-500) calc(l + (1 - l) * 0.17) calc(c * 0.79) h);
+  --alpine-linen-400: oklch(from var(--alpine-linen-500) calc(l + (1 - l) * 0.08) calc(c * 0.90) h);
+  --alpine-linen-600: oklch(from var(--alpine-linen-500) calc(l * 0.93) calc(c * 0.92) h);
+  --alpine-linen-700: oklch(from var(--alpine-linen-500) calc(l * 0.88) calc(c * 0.83) h);
+  --alpine-linen-800: oklch(from var(--alpine-linen-500) calc(l * 0.84) calc(c * 0.75) h);
+  --alpine-linen-900: oklch(from var(--alpine-linen-500) calc(l * 0.80) calc(c * 0.66) h);
+  --alpine-linen-950: oklch(from var(--alpine-linen-500) calc(l * 0.76) calc(c * 0.57) h);
+
+  /* Nude Ember */
+  --nude-ember-500: var(--nude-ember-base, oklch(80.63% 0.0853 20));
+  --nude-ember: var(--nude-ember-500);
+  --nude-ember-muted: var(--nude-ember-50);
+  --nude-ember-fade: var(--nude-ember-200);
+
+  --nude-ember-50:  oklch(from var(--nude-ember-500) calc(l + (1 - l) * 0.48) calc(c * 0.47) h);
+  --nude-ember-100: oklch(from var(--nude-ember-500) calc(l + (1 - l) * 0.37) calc(c * 0.57) h);
+  --nude-ember-200: oklch(from var(--nude-ember-500) calc(l + (1 - l) * 0.27) calc(c * 0.68) h);
+  --nude-ember-300: oklch(from var(--nude-ember-500) calc(l + (1 - l) * 0.17) calc(c * 0.79) h);
+  --nude-ember-400: oklch(from var(--nude-ember-500) calc(l + (1 - l) * 0.08) calc(c * 0.90) h);
+  --nude-ember-600: oklch(from var(--nude-ember-500) calc(l * 0.93) calc(c * 0.92) h);
+  --nude-ember-700: oklch(from var(--nude-ember-500) calc(l * 0.85) calc(c * 0.83) h);
+  --nude-ember-800: oklch(from var(--nude-ember-500) calc(l * 0.77) calc(c * 0.75) h);
+  --nude-ember-900: oklch(from var(--nude-ember-500) calc(l * 0.69) calc(c * 0.66) h);
+  --nude-ember-950: oklch(from var(--nude-ember-500) calc(l * 0.61) calc(c * 0.57) h);
+
+  /* Bandana Red */
+  --bandana-red-500: var(--bandana-red-base, oklch(61.112% 0.16959 30.026));
+  --bandana-red: var(--bandana-red-500);
+  --bandana-red-muted: var(--bandana-red-50);
+  --bandana-red-fade: var(--bandana-red-200);
+
+  --bandana-red-50:  oklch(from var(--bandana-red-500) calc(l + (1 - l) * 0.48) calc(c * 0.47) h);
+  --bandana-red-100: oklch(from var(--bandana-red-500) calc(l + (1 - l) * 0.37) calc(c * 0.57) h);
+  --bandana-red-200: oklch(from var(--bandana-red-500) calc(l + (1 - l) * 0.27) calc(c * 0.68) h);
+  --bandana-red-300: oklch(from var(--bandana-red-500) calc(l + (1 - l) * 0.17) calc(c * 0.79) h);
+  --bandana-red-400: oklch(from var(--bandana-red-500) calc(l + (1 - l) * 0.08) calc(c * 0.90) h);
+  --bandana-red-600: oklch(from var(--bandana-red-500) calc(l * 0.93) calc(c * 0.92) h);
+  --bandana-red-700: oklch(from var(--bandana-red-500) calc(l * 0.85) calc(c * 0.83) h);
+  --bandana-red-800: oklch(from var(--bandana-red-500) calc(l * 0.77) calc(c * 0.75) h);
+  --bandana-red-900: oklch(from var(--bandana-red-500) calc(l * 0.69) calc(c * 0.66) h);
+  --bandana-red-950: oklch(from var(--bandana-red-500) calc(l * 0.61) calc(c * 0.57) h);
+
+  /* Oxblood */
+  --oxblood-500: var(--oxblood-base, oklch(37.2% 0.0993 4.1));
+  --oxblood: var(--oxblood-500);
+  --oxblood-muted: var(--oxblood-50);
+  --oxblood-fade: var(--oxblood-200);
+
+  --oxblood-50:  oklch(from var(--oxblood-500) calc(l + (1 - l) * 0.51) calc(c * 0.44) h);
+  --oxblood-100: oklch(from var(--oxblood-500) calc(l + (1 - l) * 0.41) calc(c * 0.54) h);
+  --oxblood-200: oklch(from var(--oxblood-500) calc(l + (1 - l) * 0.31) calc(c * 0.65) h);
+  --oxblood-300: oklch(from var(--oxblood-500) calc(l + (1 - l) * 0.21) calc(c * 0.76) h);
+  --oxblood-400: oklch(from var(--oxblood-500) calc(l + (1 - l) * 0.10) calc(c * 0.88) h);
+  --oxblood-600: oklch(from var(--oxblood-500) calc(l * 0.93) calc(c * 0.92) h);
+  --oxblood-700: oklch(from var(--oxblood-500) calc(l * 0.86) calc(c * 0.83) h);
+  --oxblood-800: oklch(from var(--oxblood-500) calc(l * 0.79) calc(c * 0.75) h);
+  --oxblood-900: oklch(from var(--oxblood-500) calc(l * 0.72) calc(c * 0.66) h);
+  --oxblood-950: oklch(from var(--oxblood-500) calc(l * 0.65) calc(c * 0.56) h);
+
+  /* Oxidized Teal */
+  --oxidized-teal-500: var(--oxidized-teal-base, oklch(49.17% 0.0748 217.82));
+  --oxidized-teal: var(--oxidized-teal-500);
+  --oxidized-teal-muted: var(--oxidized-teal-50);
+  --oxidized-teal-fade: var(--oxidized-teal-200);
+
+  --oxidized-teal-50:  oklch(from var(--oxidized-teal-500) calc(l + (1 - l) * 0.50) calc(c * 0.55) h);
+  --oxidized-teal-100: oklch(from var(--oxidized-teal-500) calc(l + (1 - l) * 0.40) calc(c * 0.65) h);
+  --oxidized-teal-200: oklch(from var(--oxidized-teal-500) calc(l + (1 - l) * 0.30) calc(c * 0.76) h);
+  --oxidized-teal-300: oklch(from var(--oxidized-teal-500) calc(l + (1 - l) * 0.20) calc(c * 0.86) h);
+  --oxidized-teal-400: oklch(from var(--oxidized-teal-500) calc(l + (1 - l) * 0.10) calc(c * 0.94) h);
+  --oxidized-teal-600: oklch(from var(--oxidized-teal-500) calc(l * 0.93) calc(c * 0.92) h);
+  --oxidized-teal-700: oklch(from var(--oxidized-teal-500) calc(l * 0.86) calc(c * 0.84) h);
+  --oxidized-teal-800: oklch(from var(--oxidized-teal-500) calc(l * 0.78) calc(c * 0.76) h);
+  --oxidized-teal-900: oklch(from var(--oxidized-teal-500) calc(l * 0.71) calc(c * 0.67) h);
+  --oxidized-teal-950: oklch(from var(--oxidized-teal-500) calc(l * 0.63) calc(c * 0.58) h);
+
+  /* Lake Forest */
+  --lake-forest-500: var(--lake-forest-base, oklch(27.726% 0.05667 152.427));
+  --lake-forest: var(--lake-forest-500);
+  --lake-forest-muted: var(--lake-forest-50);
+  --lake-forest-fade: var(--lake-forest-200);
+
+  --lake-forest-50:  oklch(from var(--lake-forest-500) calc(l + (1 - l) * 0.53) calc(c * 0.45) h);
+  --lake-forest-100: oklch(from var(--lake-forest-500) calc(l + (1 - l) * 0.43) calc(c * 0.55) h);
+  --lake-forest-200: oklch(from var(--lake-forest-500) calc(l + (1 - l) * 0.33) calc(c * 0.65) h);
+  --lake-forest-300: oklch(from var(--lake-forest-500) calc(l + (1 - l) * 0.22) calc(c * 0.76) h);
+  --lake-forest-400: oklch(from var(--lake-forest-500) calc(l + (1 - l) * 0.11) calc(c * 0.90) h);
+  --lake-forest-600: oklch(from var(--lake-forest-500) calc(l * 0.94) calc(c * 0.92) h);
+  --lake-forest-700: oklch(from var(--lake-forest-500) calc(l * 0.87) calc(c * 0.82) h);
+  --lake-forest-800: oklch(from var(--lake-forest-500) calc(l * 0.82) calc(c * 0.76) h);
+  --lake-forest-900: oklch(from var(--lake-forest-500) calc(l * 0.75) calc(c * 0.66) h);
+  --lake-forest-950: oklch(from var(--lake-forest-500) calc(l * 0.68) calc(c * 0.57) h);
+
+  /* Lodge Yellow */
+  --lodge-yellow-500: var(--lodge-yellow-base, oklch(89.78% 0.1586 95.79));
+  --lodge-yellow: var(--lodge-yellow-500);
+  --lodge-yellow-muted: var(--lodge-yellow-50);
+  --lodge-yellow-fade: var(--lodge-yellow-200);
+
+  --lodge-yellow-50:  oklch(from var(--lodge-yellow-500) calc(l + (1 - l) * 0.47) calc(c * 0.57) h);
+  --lodge-yellow-100: oklch(from var(--lodge-yellow-500) calc(l + (1 - l) * 0.36) calc(c * 0.68) h);
+  --lodge-yellow-200: oklch(from var(--lodge-yellow-500) calc(l + (1 - l) * 0.28) calc(c * 0.78) h);
+  --lodge-yellow-300: oklch(from var(--lodge-yellow-500) calc(l + (1 - l) * 0.17) calc(c * 0.86) h);
+  --lodge-yellow-400: oklch(from var(--lodge-yellow-500) calc(l + (1 - l) * 0.09) calc(c * 0.94) h);
+  --lodge-yellow-600: oklch(from var(--lodge-yellow-500) calc(l * 0.92) calc(c * 0.92) h);
+  --lodge-yellow-700: oklch(from var(--lodge-yellow-500) calc(l * 0.85) calc(c * 0.84) h);
+  --lodge-yellow-800: oklch(from var(--lodge-yellow-500) calc(l * 0.77) calc(c * 0.75) h);
+  --lodge-yellow-900: oklch(from var(--lodge-yellow-500) calc(l * 0.69) calc(c * 0.67) h);
+  --lodge-yellow-950: oklch(from var(--lodge-yellow-500) calc(l * 0.60) calc(c * 0.58) h);
+
+  /* Whiskey Sour */
+  --whiskey-sour-500: var(--whiskey-sour-base, oklch(83.522% 0.0518 75.687));
+  --whiskey-sour: var(--whiskey-sour-500);
+  --whiskey-sour-muted: var(--whiskey-sour-50);
+  --whiskey-sour-fade: var(--whiskey-sour-200);
+
+  --whiskey-sour-50:  oklch(from var(--whiskey-sour-500) calc(l + (1 - l) * 0.50) calc(c * 0.48) h);
+  --whiskey-sour-100: oklch(from var(--whiskey-sour-500) calc(l + (1 - l) * 0.40) calc(c * 0.60) h);
+  --whiskey-sour-200: oklch(from var(--whiskey-sour-500) calc(l + (1 - l) * 0.30) calc(c * 0.70) h);
+  --whiskey-sour-300: oklch(from var(--whiskey-sour-500) calc(l + (1 - l) * 0.21) calc(c * 0.81) h);
+  --whiskey-sour-400: oklch(from var(--whiskey-sour-500) calc(l + (1 - l) * 0.10) calc(c * 0.90) h);
+  --whiskey-sour-600: oklch(from var(--whiskey-sour-500) calc(l * 0.92) calc(c * 0.91) h);
+  --whiskey-sour-700: oklch(from var(--whiskey-sour-500) calc(l * 0.85) calc(c * 0.84) h);
+  --whiskey-sour-800: oklch(from var(--whiskey-sour-500) calc(l * 0.77) calc(c * 0.75) h);
+  --whiskey-sour-900: oklch(from var(--whiskey-sour-500) calc(l * 0.69) calc(c * 0.67) h);
+  --whiskey-sour-950: oklch(from var(--whiskey-sour-500) calc(l * 0.61) calc(c * 0.58) h);
+
+  /* Copper */
+  --copper-500: var(--copper-base, oklch(52.61% 0.1011 45.09));
+  --copper: var(--copper-500);
+  --copper-muted: var(--copper-50);
+  --copper-fade: var(--copper-200);
+
+  --copper-50:  oklch(from var(--copper-500) calc(l + (1 - l) * 0.51) calc(c * 0.45) h);
+  --copper-100: oklch(from var(--copper-500) calc(l + (1 - l) * 0.40) calc(c * 0.55) h);
+  --copper-200: oklch(from var(--copper-500) calc(l + (1 - l) * 0.30) calc(c * 0.66) h);
+  --copper-300: oklch(from var(--copper-500) calc(l + (1 - l) * 0.20) calc(c * 0.77) h);
+  --copper-400: oklch(from var(--copper-500) calc(l + (1 - l) * 0.10) calc(c * 0.88) h);
+  --copper-600: oklch(from var(--copper-500) calc(l * 0.93) calc(c * 0.92) h);
+  --copper-700: oklch(from var(--copper-500) calc(l * 0.85) calc(c * 0.83) h);
+  --copper-800: oklch(from var(--copper-500) calc(l * 0.78) calc(c * 0.75) h);
+  --copper-900: oklch(from var(--copper-500) calc(l * 0.70) calc(c * 0.65) h);
+  --copper-950: oklch(from var(--copper-500) calc(l * 0.62) calc(c * 0.56) h);
+
+  /* Cowboy Umber */
+  --cowboy-umber-500: var(--cowboy-umber-base, oklch(35.13% 0.0409 33.02));
+  --cowboy-umber: var(--cowboy-umber-500);
+  --cowboy-umber-muted: var(--cowboy-umber-50);
+  --cowboy-umber-fade: var(--cowboy-umber-200);
+
+  --cowboy-umber-50:  oklch(from var(--cowboy-umber-500) calc(l + (1 - l) * 0.53) calc(c * 0.42) h);
+  --cowboy-umber-100: oklch(from var(--cowboy-umber-500) calc(l + (1 - l) * 0.43) calc(c * 0.50) h);
+  --cowboy-umber-200: oklch(from var(--cowboy-umber-500) calc(l + (1 - l) * 0.32) calc(c * 0.61) h);
+  --cowboy-umber-300: oklch(from var(--cowboy-umber-500) calc(l + (1 - l) * 0.22) calc(c * 0.70) h);
+  --cowboy-umber-400: oklch(from var(--cowboy-umber-500) calc(l + (1 - l) * 0.11) calc(c * 0.87) h);
+  --cowboy-umber-600: oklch(from var(--cowboy-umber-500) calc(l * 0.93) calc(c * 0.90) h);
+  --cowboy-umber-700: oklch(from var(--cowboy-umber-500) calc(l * 0.87) calc(c * 0.81) h);
+  --cowboy-umber-800: oklch(from var(--cowboy-umber-500) calc(l * 0.80) calc(c * 0.75) h);
+  --cowboy-umber-900: oklch(from var(--cowboy-umber-500) calc(l * 0.73) calc(c * 0.64) h);
+  --cowboy-umber-950: oklch(from var(--cowboy-umber-500) calc(l * 0.66) calc(c * 0.53) h);
+
+  /* Smoke */
+  --smoke-500: var(--smoke-base, oklch(33.51% 0.0102 139.44));
+  --smoke: var(--smoke-500);
+  --smoke-muted: var(--smoke-50);
+  --smoke-fade: var(--smoke-200);
+
+  --smoke-50:  oklch(from var(--smoke-500) calc(l + (1 - l) * 0.53) calc(c * 0.48) h);
+  --smoke-100: oklch(from var(--smoke-500) calc(l + (1 - l) * 0.43) calc(c * 0.56) h);
+  --smoke-200: oklch(from var(--smoke-500) calc(l + (1 - l) * 0.33) calc(c * 0.70) h);
+  --smoke-300: oklch(from var(--smoke-500) calc(l + (1 - l) * 0.23) calc(c * 0.72) h);
+  --smoke-400: oklch(from var(--smoke-500) calc(l + (1 - l) * 0.11) calc(c * 0.95) h);
+  --smoke-600: oklch(from var(--smoke-500) calc(l * 0.93) calc(c * 0.80) h);
+  --smoke-700: oklch(from var(--smoke-500) calc(l * 0.87) calc(c * 0.81) h);
+  --smoke-800: oklch(from var(--smoke-500) calc(l * 0.80) calc(c * 0.69) h);
+  --smoke-900: oklch(from var(--smoke-500) calc(l * 0.74) calc(c * 0.70) h);
+  --smoke-950: oklch(from var(--smoke-500) calc(l * 0.67) calc(c * 0.48) h);
+    }
+  </script>
+
+  <script id="default-utilities-css" type="text/plain">
+    :root, .dark {
+      --_btn-unit: calc(var(--spacing) * var(--control-scale, 1));
+      --_btn-step: var(--button-step-ratio, 1.125);
+
+      --_btn-font-default: calc(var(--text-size-sm) * var(--control-scale, 1));
+      --_btn-font-sm: calc(var(--_btn-font-default) / var(--_btn-step));
+      --_btn-font-xs: calc(var(--_btn-font-sm) / var(--_btn-step));
+      --_btn-font-md: calc(var(--_btn-font-default) * var(--_btn-step));
+      --_btn-font-lg: calc(var(--_btn-font-md) * var(--_btn-step));
+      --_btn-font-xl: calc(var(--_btn-font-lg) * var(--_btn-step));
+
+      --radius-btn: calc(var(--radius, 14px) * var(--control-scale, 1));
+      --radius-btn-sm: calc(var(--radius-btn) * 0.857);
+      --radius-btn-xs: calc(var(--radius-btn) * 0.714);
+      --radius-btn-md: calc(var(--radius-btn) * 1.143);
+      --radius-btn-lg: calc(var(--radius-btn) * 1.286);
+      --radius-btn-xl: calc(var(--radius-btn) * 1.428);
+
+      --border-btn: 2px;
+      --border-btn-lg: 2.25px;
+    }
+  </script>
+
+  <script>
+    /**
+     * Component & Utility Class Inspector
+     * Parses Layer B color schemes and sizing tokens, applies live workbench
+     * controls, and renders interactive matrices for radii, buttons, pills,
+     * states, and controls.
+     */
+    const DEFAULT_COLOR_SCHEMES = [
+      { key: 'dark', label: 'Dark', bg: 'var(--lake-forest)', fg: 'var(--paper)', border: 'var(--lake-forest-fade)', muted: 'var(--lake-forest-muted)', ringFilled: 'var(--lake-forest-800)', ringOutline: 'var(--lake-forest-300)', ringTranslucent: 'var(--lake-forest-100)' },
+      { key: 'light', label: 'Light', bg: 'var(--paper)', fg: 'var(--lake-forest)', border: 'var(--paper-fade)', muted: 'var(--paper-muted)', ringFilled: 'var(--paper-800)', ringOutline: 'var(--paper-300)', ringTranslucent: 'var(--paper-100)' },
+      { key: 'alpine-linen', label: 'Alpine Linen', bg: 'var(--alpine-linen)', fg: 'var(--lake-forest)', border: 'var(--alpine-linen-fade)', muted: 'var(--alpine-linen-muted)', ringFilled: 'var(--alpine-linen-800)', ringOutline: 'var(--alpine-linen-300)', ringTranslucent: 'var(--alpine-linen-100)' },
+      { key: 'cowboy-umber', label: 'Cowboy Umber', bg: 'var(--cowboy-umber)', fg: 'var(--alpine-linen)', border: 'var(--cowboy-umber-fade)', muted: 'var(--cowboy-umber-muted)', ringFilled: 'var(--cowboy-umber-800)', ringOutline: 'var(--cowboy-umber-300)', ringTranslucent: 'var(--cowboy-umber-100)' },
+      { key: 'smoke', label: 'Smoke', bg: 'var(--smoke)', fg: 'var(--paper)', border: 'var(--smoke-fade)', muted: 'var(--smoke-muted)', ringFilled: 'var(--smoke-800)', ringOutline: 'var(--smoke-300)', ringTranslucent: 'var(--smoke-100)' },
+      { key: 'lake-forest', label: 'Lake Forest', bg: 'var(--lake-forest)', fg: 'var(--alpine-linen)', border: 'var(--lake-forest-fade)', muted: 'var(--lake-forest-muted)', ringFilled: 'var(--lake-forest-800)', ringOutline: 'var(--lake-forest-300)', ringTranslucent: 'var(--lake-forest-100)' },
+      { key: 'copper', label: 'Copper', bg: 'var(--copper)', fg: 'var(--alpine-linen-200)', border: 'var(--copper-fade)', muted: 'var(--copper-muted)', ringFilled: 'var(--copper-800)', ringOutline: 'var(--copper-300)', ringTranslucent: 'var(--copper-100)' },
+      { key: 'oxblood', label: 'Oxblood', bg: 'var(--oxblood)', fg: 'var(--alpine-linen-200)', border: 'var(--oxblood-fade)', muted: 'var(--oxblood-muted)', ringFilled: 'var(--oxblood-800)', ringOutline: 'var(--oxblood-300)', ringTranslucent: 'var(--oxblood-100)' },
+      { key: 'oxidized-teal', label: 'Oxidized Teal', bg: 'var(--oxidized-teal)', fg: 'var(--paper)', border: 'var(--oxidized-teal-fade)', muted: 'var(--oxidized-teal-muted)', ringFilled: 'var(--oxidized-teal-800)', ringOutline: 'var(--oxidized-teal-300)', ringTranslucent: 'var(--oxidized-teal-100)' },
+      { key: 'bandana-red', label: 'Bandana Red', bg: 'var(--bandana-red)', fg: 'var(--paper)', border: 'var(--bandana-red-fade)', muted: 'var(--bandana-red-muted)', ringFilled: 'var(--bandana-red-800)', ringOutline: 'var(--bandana-red-300)', ringTranslucent: 'var(--bandana-red-100)' },
+      { key: 'whiskey-sour', label: 'Whiskey Sour', bg: 'var(--whiskey-sour)', fg: 'var(--cowboy-umber)', border: 'var(--whiskey-sour-fade)', muted: 'var(--whiskey-sour-muted)', ringFilled: 'var(--whiskey-sour-800)', ringOutline: 'var(--whiskey-sour-300)', ringTranslucent: 'var(--whiskey-sour-100)' },
+      { key: 'lodge-yellow', label: 'Lodge Yellow', bg: 'var(--lodge-yellow)', fg: 'var(--lake-forest)', border: 'var(--lodge-yellow-fade)', muted: 'var(--lodge-yellow-muted)', ringFilled: 'var(--lodge-yellow-800)', ringOutline: 'var(--lodge-yellow-300)', ringTranslucent: 'var(--lodge-yellow-100)' },
+      { key: 'nude-ember', label: 'Nude Ember', bg: 'var(--nude-ember)', fg: 'var(--lake-forest)', border: 'var(--nude-ember-fade)', muted: 'var(--nude-ember-muted)', ringFilled: 'var(--nude-ember-800)', ringOutline: 'var(--nude-ember-300)', ringTranslucent: 'var(--nude-ember-100)' },
+      { key: 'paper', label: 'Paper', bg: 'var(--paper)', fg: 'var(--smoke)', border: 'var(--paper-fade)', muted: 'var(--paper-muted)', ringFilled: 'var(--paper-800)', ringOutline: 'var(--paper-300)', ringTranslucent: 'var(--paper-100)' },
+    ];
+    let COLOR_SCHEMES = DEFAULT_COLOR_SCHEMES.map((s) => ({ ...s }));
+
+    const RADII_TOKENS = [
+      { token: '--radius-btn-xs', cls: 'btn-xs', ratio: '0.714×' },
+      { token: '--radius-btn-sm', cls: 'btn-sm', ratio: '0.857×' },
+      { token: '--radius-btn', cls: 'btn', ratio: '1.000×' },
+      { token: '--radius-btn-md', cls: 'btn-md', ratio: '1.143×' },
+      { token: '--radius-btn-lg', cls: 'btn-lg', ratio: '1.286×' },
+      { token: '--radius-btn-xl', cls: 'btn-xl', ratio: '1.428×' },
+    ];
+
+    const DEFAULT_BTN_SIZES = [
+      { cls: 'btn-xs', radiusVar: '--radius-btn-xs', fontVar: '--_btn-font-xs', pt: 2.25, pb: 2.25, px: 3.0, borderVar: '--border-btn' },
+      { cls: 'btn-sm', radiusVar: '--radius-btn-sm', fontVar: '--_btn-font-sm', pt: 2.5, pb: 2.5, px: 3.4, borderVar: '--border-btn' },
+      { cls: 'btn', radiusVar: '--radius-btn', fontVar: '--_btn-font-default', pt: 2.75, pb: 2.75, px: 3.6, borderVar: '--border-btn' },
+      { cls: 'btn-md', radiusVar: '--radius-btn-md', fontVar: '--_btn-font-md', pt: 3.0, pb: 3.0, px: 3.8, borderVar: '--border-btn' },
+      { cls: 'btn-lg', radiusVar: '--radius-btn-lg', fontVar: '--_btn-font-lg', pt: 3.25, pb: 3.25, px: 4.0, borderVar: '--border-btn-lg' },
+      { cls: 'btn-xl', radiusVar: '--radius-btn-xl', fontVar: '--_btn-font-xl', pt: 3.5, pb: 3.5, px: 4.2, borderVar: '--border-btn-lg' },
+      { cls: 'btn-card', radiusVar: '--radius-btn-xs', fontVar: '--_btn-font-xs', pt: 2.25, pb: 2.25, px: 3.0, borderVar: '--border-btn', minH: 11 },
+      { cls: 'btn-card-fitted', radiusVar: '--radius-btn-xs', fontVar: '--_btn-font-xs', pt: 2.25, pb: 2.25, px: 3.0, borderVar: '--border-btn', minH: 10 },
+    ];
+    let BTN_SIZES = DEFAULT_BTN_SIZES.map((b) => ({ ...b }));
+
+    const PILL_SIZES = [
+      { cls: 'pill-xs', rem: 0.6875, pt: 1.0, px: 2.0, pb: 0.5 },
+      { cls: 'pill-sm', rem: 0.75, pt: 1.5, px: 2.5, pb: 1.0 },
+      { cls: 'pill-default', rem: 0.875, pt: 2.5, px: 3.5, pb: 1.5 },
+      { cls: 'pill-lg', rem: 1.0, pt: 2.75, px: 4.0, pb: 2.0 },
+    ];
+
+    const state = {
+      scale: 1,
+      radius: 14,
+      step: 1.125,
+      border: 2,
+      query: '',
+      borderIntent: 'default',
+      darkBackdrop: false,
+      comboSurfaces: {},
+      pillSurfaces: {},
+      stateSurface: 'light',
+      stateScheme: 'copper',
+    };
+
+    function esc(s) {
+      return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    let toastTimer = null;
+    function copyText(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast(`Copied ${text}`);
+      } catch {
+        showToast('Copy failed');
+      }
+      document.body.removeChild(ta);
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      document.getElementById('toast-message').textContent = msg;
+      document.getElementById('toast-icon').innerHTML = `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25"><path d="M20 6 9 17l-5-5"></path></svg>`;
+      el.classList.remove('opacity-0', 'translate-y-2');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('opacity-0', 'translate-y-2'), 2000);
+    }
+
+    function syncWorkbenchCss() {
+      const wb = document.getElementById('injected-workbench-css');
+      wb.textContent = `
+        :root {
+          --control-scale: ${state.scale};
+          --radius: ${state.radius}px;
+          --button-step-ratio: ${state.step};
+          --border-btn: ${state.border}px;
+        }
+      `;
+      document.getElementById('val-scale').textContent = Number(state.scale).toFixed(2);
+      document.getElementById('val-radius').textContent = `${state.radius}px`;
+      document.getElementById('val-step').textContent = String(state.step);
+      document.getElementById('val-border').textContent = `${state.border}px`;
+    }
+
+    function schemeVarsStyle(scheme) {
+      const borderMap = {
+        default: scheme.border,
+        background: scheme.bg,
+        foreground: scheme.fg,
+        faded: scheme.border,
+      };
+      return [
+        `--_ctrl-bg:${scheme.bg}`,
+        `--_ctrl-fg:${scheme.fg}`,
+        `--_ctrl-border:${scheme.border}`,
+        `--_ctrl-muted:${scheme.muted}`,
+        `--_ctrl-ring-filled:${scheme.ringFilled || scheme.bg}`,
+        `--_ctrl-ring-outline:${scheme.ringOutline || scheme.border}`,
+        `--_ctrl-ring-translucent:${scheme.ringTranslucent || scheme.muted}`,
+        `--selected-control-border:${borderMap[state.borderIntent] || scheme.border}`,
+      ].join(';');
+    }
+
+    function matchesQuery(text) {
+      if (!state.query) return true;
+      return text.toLowerCase().includes(state.query.toLowerCase());
+    }
+
+    function renderRadii() {
+      const grid = document.getElementById('grid-radii');
+      grid.innerHTML = '';
+      const baseBtnR = state.radius * state.scale;
+      const ratios = {
+        '--radius-btn-xs': 0.714,
+        '--radius-btn-sm': 0.857,
+        '--radius-btn': 1,
+        '--radius-btn-md': 1.143,
+        '--radius-btn-lg': 1.286,
+        '--radius-btn-xl': 1.428,
+      };
+
+      const filtered = RADII_TOKENS.filter((r) => matchesQuery(`${r.token} ${r.cls}`));
+      document.getElementById('count-radii').textContent = `${filtered.length} tokens`;
+
+      for (const r of filtered) {
+        const px = (baseBtnR * ratios[r.token]).toFixed(1);
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = 'text-left bg-white border border-zinc-200 hover:border-zinc-400 rounded-xl p-3.5 shadow-xs transition-all cursor-pointer flex flex-col gap-3';
+        card.innerHTML = `
+          <div class="h-14 w-full bg-zinc-900 text-white flex items-center justify-center font-mono text-[11px]" style="border-radius:${px}px;">
+            ${px}px
+          </div>
+          <div class="min-w-0">
+            <div class="font-mono text-xs font-semibold text-zinc-900 truncate">${esc(r.token)}</div>
+            <div class="font-mono text-[10px] text-zinc-500 mt-0.5">${esc(r.ratio)} · .${esc(r.cls)}</div>
+          </div>
+        `;
+        card.addEventListener('click', () => copyText(`var(${r.token})`));
+        grid.appendChild(card);
+      }
+    }
+
+    function renderBtnSizes() {
+      const list = document.getElementById('list-btn-sizes');
+      list.innerHTML = '';
+      const scheme = COLOR_SCHEMES.find((s) => s.key === 'lake-forest') || COLOR_SCHEMES[0];
+      const baseFont = 14 * state.scale;
+      const stepMap = {
+        '--_btn-font-xs': baseFont / state.step / state.step,
+        '--_btn-font-sm': baseFont / state.step,
+        '--_btn-font-default': baseFont,
+        '--_btn-font-md': baseFont * state.step,
+        '--_btn-font-lg': baseFont * state.step * state.step,
+        '--_btn-font-xl': baseFont * state.step * state.step * state.step,
+      };
+      const radiusMap = {
+        '--radius-btn-xs': state.radius * state.scale * 0.714,
+        '--radius-btn-sm': state.radius * state.scale * 0.857,
+        '--radius-btn': state.radius * state.scale,
+        '--radius-btn-md': state.radius * state.scale * 1.143,
+        '--radius-btn-lg': state.radius * state.scale * 1.286,
+        '--radius-btn-xl': state.radius * state.scale * 1.428,
+      };
+
+      const filtered = BTN_SIZES.filter((b) => matchesQuery(`${b.cls} ${b.radiusVar} ${b.fontVar}`));
+      document.getElementById('count-btn-sizes').textContent = `${filtered.length} utilities`;
+
+      for (const b of filtered) {
+        const unitPx = 4 * state.scale;
+        const fontPx = (stepMap[b.fontVar] || baseFont).toFixed(1);
+        const radPx = (radiusMap[b.radiusVar] || state.radius).toFixed(1);
+        const bw = b.borderVar === '--border-btn-lg' ? Math.max(2.25, state.border) : state.border;
+        const minHStyle = b.minH ? `min-height:${(unitPx * b.minH).toFixed(0)}px;` : '';
+
+        const row = document.createElement('div');
+        row.className = 'p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-zinc-50/70';
+        row.innerHTML = `
+          <div class="min-w-0 space-y-1">
+            <div class="flex items-center gap-2">
+              <button type="button" class="font-mono text-xs font-semibold text-zinc-900 hover:underline cursor-pointer" data-copy=".${esc(b.cls)}">.${esc(b.cls)}</button>
+              <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-zinc-100 text-zinc-600 border border-zinc-200 tabular-nums">
+                font ${fontPx}px · r ${radPx}px · b ${bw}px
+              </span>
+            </div>
+            <p class="font-mono text-[10px] text-zinc-500">
+              pt ${b.pt}u / pb ${b.pb}u / px ${b.px}u ${b.minH ? `· min-h ${b.minH}u` : ''}
+            </p>
+          </div>
+          <div class="flex items-center gap-3 shrink-0">
+            <button
+              type="button"
+              class="uc-ctrl uc-variant-filled"
+              style="${schemeVarsStyle(scheme)};font-size:${fontPx}px;border-radius:${radPx}px;border-width:${bw}px;padding:${(unitPx * b.pt).toFixed(1)}px ${(unitPx * b.px).toFixed(1)}px ${(unitPx * b.pb).toFixed(1)}px;${minHStyle}"
+            >
+              Reserve Stay
+            </button>
+          </div>
+        `;
+        row.querySelector('[data-copy]').addEventListener('click', (e) => copyText(e.currentTarget.dataset.copy));
+        list.appendChild(row);
+      }
+    }
+
+    function renderBtnCombos() {
+      const grid = document.getElementById('grid-btn-combos');
+      grid.innerHTML = '';
+      const filtered = COLOR_SCHEMES.filter((s) => matchesQuery(`${s.key} ${s.label} control-color-${s.key}`));
+      document.getElementById('count-btn-combos').textContent = `${filtered.length} schemes`;
+
+      const variants = [
+        { key: 'filled', label: 'Filled' },
+        { key: 'outline', label: 'Outline' },
+        { key: 'translucent', label: 'Translucent' },
+        { key: 'transparent', label: 'Ghost' },
+      ];
+
+      for (const s of filtered) {
+        const isDarkSurface = state.comboSurfaces[s.key] ?? state.darkBackdrop;
+        const card = document.createElement('div');
+        card.className = `border border-zinc-200 rounded-2xl p-4 space-y-3 shadow-xs ${state.darkBackdrop ? 'bg-zinc-900 text-zinc-100' : 'bg-white'}`;
+        card.innerHTML = `
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+              <button type="button" class="font-mono text-xs font-semibold hover:underline cursor-pointer truncate ${state.darkBackdrop ? 'text-white' : 'text-zinc-900'}" data-copy="control-color-${esc(s.key)}">
+                .control-color-${esc(s.key)}
+              </button>
+              <span class="text-[11px] shrink-0 ${state.darkBackdrop ? 'text-zinc-400' : 'text-zinc-500'}">${esc(s.label)}</span>
+            </div>
+            <div class="inline-flex rounded-lg border ${state.darkBackdrop ? 'border-zinc-700 bg-zinc-800' : 'border-zinc-200 bg-zinc-100'} p-0.5 text-[10px] shrink-0" role="group" aria-label="${esc(s.label)} preview background">
+              <button type="button" data-combo-bg="light" aria-pressed="${!isDarkSurface}" class="px-2 py-0.5 rounded-md font-medium cursor-pointer ${!isDarkSurface ? 'bg-white text-zinc-900 shadow-xs' : (state.darkBackdrop ? 'text-zinc-300 hover:text-white' : 'text-zinc-600 hover:text-zinc-900')}">Light</button>
+              <button type="button" data-combo-bg="dark" aria-pressed="${isDarkSurface}" class="px-2 py-0.5 rounded-md font-medium cursor-pointer ${isDarkSurface ? 'bg-zinc-900 text-white shadow-xs' : (state.darkBackdrop ? 'text-zinc-300 hover:text-white' : 'text-zinc-600 hover:text-zinc-900')}">Dark</button>
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center gap-2.5 checker-bg p-3 rounded-xl border border-zinc-200/80" data-surface="${isDarkSurface ? 'dark' : 'light'}">
+            ${variants
+              .map(
+                (v) => `
+              <button
+                type="button"
+                class="uc-ctrl uc-variant-${v.key} text-xs px-3.5 py-2.5"
+                style="${schemeVarsStyle(s)};border-radius:var(--radius-btn-sm);"
+              >
+                ${v.label}
+              </button>
+            `,
+              )
+              .join('')}
+          </div>
+        `;
+        card.querySelector('[data-copy]').addEventListener('click', (e) => copyText(e.currentTarget.dataset.copy));
+        card.querySelectorAll('[data-combo-bg]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.comboSurfaces[s.key] = btn.dataset.comboBg === 'dark';
+            renderBtnCombos();
+          });
+        });
+        grid.appendChild(card);
+      }
+    }
+
+    function renderPillSizes() {
+      const list = document.getElementById('list-pill-sizes');
+      list.innerHTML = '';
+      const scheme = COLOR_SCHEMES.find((s) => s.key === 'copper') || COLOR_SCHEMES[0];
+      const filtered = PILL_SIZES.filter((p) => matchesQuery(p.cls));
+      document.getElementById('count-pill-sizes').textContent = `${filtered.length} utilities`;
+
+      for (const p of filtered) {
+        const unitPx = 4 * state.scale;
+        const fontPx = (p.rem * 16 * state.scale).toFixed(1);
+        const row = document.createElement('div');
+        row.className = 'p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-zinc-50/70';
+        row.innerHTML = `
+          <div class="space-y-0.5">
+            <button type="button" class="font-mono text-xs font-semibold text-zinc-900 hover:underline cursor-pointer" data-copy=".${esc(p.cls)}">.${esc(p.cls)}</button>
+            <p class="font-mono text-[10px] text-zinc-500">font ${fontPx}px · p ${p.pt}u / ${p.px}u / ${p.pb}u · rounded-full</p>
+          </div>
+          <div class="flex items-center gap-2.5">
+            <span class="uc-ctrl uc-variant-filled rounded-full" style="${schemeVarsStyle(scheme)};font-size:${fontPx}px;padding:${(unitPx * p.pt).toFixed(1)}px ${(unitPx * p.px).toFixed(1)}px ${(unitPx * p.pb).toFixed(1)}px;">
+              Available
+            </span>
+            <span class="uc-ctrl uc-variant-outline rounded-full" style="${schemeVarsStyle(scheme)};font-size:${fontPx}px;padding:${(unitPx * p.pt).toFixed(1)}px ${(unitPx * p.px).toFixed(1)}px ${(unitPx * p.pb).toFixed(1)}px;">
+              Outline
+            </span>
+          </div>
+        `;
+        row.querySelector('[data-copy]').addEventListener('click', (e) => copyText(e.currentTarget.dataset.copy));
+        list.appendChild(row);
+      }
+    }
+
+    function renderPillCombos() {
+      const grid = document.getElementById('grid-pill-combos');
+      grid.innerHTML = '';
+      const filtered = COLOR_SCHEMES.filter((s) => matchesQuery(`${s.key} ${s.label} pill`));
+      document.getElementById('count-pill-combos').textContent = `${filtered.length} schemes`;
+
+      for (const s of filtered) {
+        const isDarkSurface = state.pillSurfaces[s.key] ?? state.darkBackdrop;
+        const card = document.createElement('div');
+        card.className = `border border-zinc-200 rounded-2xl p-3.5 space-y-2.5 shadow-xs ${state.darkBackdrop ? 'bg-zinc-900 text-zinc-100' : 'bg-white'}`;
+        card.innerHTML = `
+          <div class="flex items-center justify-between gap-2 text-xs">
+            <span class="font-mono font-semibold ${state.darkBackdrop ? 'text-white' : 'text-zinc-900'}">${esc(s.label)}</span>
+            <div class="flex items-center gap-2 shrink-0">
+              <div class="inline-flex rounded-lg border ${state.darkBackdrop ? 'border-zinc-700 bg-zinc-800' : 'border-zinc-200 bg-zinc-100'} p-0.5 text-[10px]" role="group" aria-label="${esc(s.label)} pill preview background">
+                <button type="button" data-pill-bg="light" aria-pressed="${!isDarkSurface}" class="px-2 py-0.5 rounded-md font-medium cursor-pointer ${!isDarkSurface ? 'bg-white text-zinc-900 shadow-xs' : (state.darkBackdrop ? 'text-zinc-300 hover:text-white' : 'text-zinc-600 hover:text-zinc-900')}">Light</button>
+                <button type="button" data-pill-bg="dark" aria-pressed="${isDarkSurface}" class="px-2 py-0.5 rounded-md font-medium cursor-pointer ${isDarkSurface ? 'bg-zinc-900 text-white shadow-xs' : (state.darkBackdrop ? 'text-zinc-300 hover:text-white' : 'text-zinc-600 hover:text-zinc-900')}">Dark</button>
+              </div>
+              <button type="button" class="font-mono text-[10px] hover:underline cursor-pointer ${state.darkBackdrop ? 'text-zinc-400 hover:text-white' : 'text-zinc-500 hover:text-zinc-900'}" data-copy="control-color-${esc(s.key)}">copy</button>
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 checker-bg p-2.5 rounded-xl border border-zinc-200/80" data-surface="${isDarkSurface ? 'dark' : 'light'}">
+            <span class="uc-ctrl uc-variant-filled rounded-full text-xs px-3 py-1.5" style="${schemeVarsStyle(s)}">Filled</span>
+            <span class="uc-ctrl uc-variant-outline rounded-full text-xs px-3 py-1.5" style="${schemeVarsStyle(s)}">Pill Outline</span>
+            <span class="uc-ctrl uc-variant-translucent rounded-full text-xs px-3 py-1.5" style="${schemeVarsStyle(s)}">Translucent</span>
+          </div>
+        `;
+        card.querySelector('[data-copy]').addEventListener('click', (e) => copyText(e.currentTarget.dataset.copy));
+        card.querySelectorAll('[data-pill-bg]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.pillSurfaces[s.key] = btn.dataset.pillBg === 'dark';
+            renderPillCombos();
+          });
+        });
+        grid.appendChild(card);
+      }
+    }
+
+    function renderStateMatrix() {
+      const container = document.getElementById('matrix-states');
+      const scheme = COLOR_SCHEMES.find((s) => s.key === state.stateScheme) || COLOR_SCHEMES[0];
+      const surfaceAttr = state.stateSurface === 'dark' ? 'dark' : 'light';
+      const variants = [
+        { key: 'filled', label: 'control-filled', hoverCls: 'sim-hover', activeCls: 'sim-active' },
+        { key: 'outline', label: 'control-outline', hoverCls: 'sim-hover-outline', activeCls: 'sim-active-outline' },
+        { key: 'translucent', label: 'control-translucent', hoverCls: 'sim-hover-translucent', activeCls: 'sim-active-outline' },
+        { key: 'transparent', label: 'control-transparent', hoverCls: 'sim-hover-outline', activeCls: 'sim-active-outline' },
+      ];
+
+      container.innerHTML = `
+        <table class="w-full text-left border-collapse text-xs min-w-[680px]">
+          <thead>
+            <tr class="border-b border-zinc-200 bg-zinc-50 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+              <th class="py-3 px-4">Variant</th>
+              <th class="py-3 px-4">Default</th>
+              <th class="py-3 px-4">Hover</th>
+              <th class="py-3 px-4">Focus-Visible</th>
+              <th class="py-3 px-4">Active</th>
+              <th class="py-3 px-4">Disabled</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-zinc-100">
+            ${variants
+              .map(
+                (v) => `
+              <tr>
+                <td class="py-3.5 px-4 font-mono font-semibold text-zinc-900">${v.label}</td>
+                <td class="py-3.5 px-4 checker-bg" data-surface="${surfaceAttr}">
+                  <button type="button" class="uc-ctrl uc-variant-${v.key} text-xs px-3.5 py-2" style="${schemeVarsStyle(scheme)};border-radius:var(--radius-btn-sm);">Button</button>
+                </td>
+                <td class="py-3.5 px-4 checker-bg" data-surface="${surfaceAttr}">
+                  <button type="button" class="uc-ctrl uc-variant-${v.key} ${v.hoverCls} text-xs px-3.5 py-2" style="${schemeVarsStyle(scheme)};border-radius:var(--radius-btn-sm);">Button</button>
+                </td>
+                <td class="py-3.5 px-4 checker-bg" data-surface="${surfaceAttr}">
+                  <button type="button" class="uc-ctrl uc-variant-${v.key} sim-focus text-xs px-3.5 py-2" style="${schemeVarsStyle(scheme)};border-radius:var(--radius-btn-sm);">Button</button>
+                </td>
+                <td class="py-3.5 px-4 checker-bg" data-surface="${surfaceAttr}">
+                  <button type="button" class="uc-ctrl uc-variant-${v.key} ${v.activeCls} text-xs px-3.5 py-2" style="${schemeVarsStyle(scheme)};border-radius:var(--radius-btn-sm);">Button</button>
+                </td>
+                <td class="py-3.5 px-4 checker-bg" data-surface="${surfaceAttr}">
+                  <button type="button" disabled class="uc-ctrl uc-variant-${v.key} sim-disabled text-xs px-3.5 py-2" style="${schemeVarsStyle(scheme)};border-radius:var(--radius-btn-sm);">Button</button>
+                </td>
+              </tr>
+            `,
+              )
+              .join('')}
+          </tbody>
+        </table>
+      `;
+    }
+
+    function syncStateBgButtons() {
+      const isDark = state.stateSurface === 'dark';
+      const lightBtn = document.getElementById('state-bg-light');
+      const darkBtn = document.getElementById('state-bg-dark');
+      lightBtn.setAttribute('aria-pressed', String(!isDark));
+      darkBtn.setAttribute('aria-pressed', String(isDark));
+      lightBtn.className = `px-2.5 py-1 rounded-md font-medium cursor-pointer ${!isDark ? 'bg-white text-zinc-900 shadow-xs' : 'text-zinc-600 hover:text-zinc-900'}`;
+      darkBtn.className = `px-2.5 py-1 rounded-md font-medium cursor-pointer ${isDark ? 'bg-zinc-900 text-white shadow-xs' : 'text-zinc-600 hover:text-zinc-900'}`;
+    }
+
+    function renderControlsSection() {
+      const grid = document.getElementById('grid-controls');
+      grid.innerHTML = `
+        <div class="bg-white border border-zinc-200 rounded-2xl p-5 space-y-3 shadow-xs">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-semibold text-zinc-900">.checkout-field</h3>
+            <span class="font-mono text-[10px] text-zinc-500">border-2 · rounded-btn*0.85</span>
+          </div>
+          <p class="text-xs text-zinc-500">Form input utility with focus ring and placeholder token support.</p>
+          <input
+            type="text"
+            placeholder="Guest full name (e.g. Wyatt Earp)"
+            class="w-full border-2 border-zinc-300 bg-zinc-50 px-3.5 py-2.5 text-sm text-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-900 focus:ring-offset-2"
+            style="border-radius:calc(var(--radius-btn) * 0.85);"
+          />
+        </div>
+
+        <div class="bg-white border border-zinc-200 rounded-2xl p-5 space-y-3 shadow-xs">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-semibold text-zinc-900">Text-Case &amp; Clickability Helpers</h3>
+            <span class="font-mono text-[10px] text-zinc-500">uppercase · lowercase · not-clickable</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-2.5 pt-1">
+            <span class="px-3 py-1.5 rounded-lg bg-zinc-100 border border-zinc-200 font-mono text-xs uppercase tracking-wider">.text-case-uppercase</span>
+            <span class="px-3 py-1.5 rounded-lg bg-zinc-100 border border-zinc-200 font-mono text-xs lowercase">.text-case-lowercase</span>
+            <span class="px-3 py-1.5 rounded-lg bg-zinc-100 border border-zinc-200 font-mono text-xs cursor-default">.control-not-clickable</span>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderAll() {
+      syncWorkbenchCss();
+      renderRadii();
+      renderBtnSizes();
+      renderBtnCombos();
+      renderPillSizes();
+      renderPillCombos();
+      renderStateMatrix();
+      renderControlsSection();
+    }
+
+    // Populate (or refresh) state scheme dropdown
+    const stateSelect = document.getElementById('state-scheme-select');
+    function populateStateSelect() {
+      stateSelect.innerHTML = '';
+      for (const s of COLOR_SCHEMES) {
+        const opt = document.createElement('option');
+        opt.value = s.key;
+        opt.textContent = `control-color-${s.key}`;
+        if (s.key === state.stateScheme) opt.selected = true;
+        stateSelect.appendChild(opt);
+      }
+    }
+    populateStateSelect();
+
+    /**
+     * Parse @utility btn* and @utility control-color-* blocks from utilities.css
+     * so live edits and Browse uploads update BTN_SIZES & COLOR_SCHEMES automatically.
+     */
+    function parseUtilitiesCss(cssText) {
+      const clean = String(cssText || '').replace(/\/\*[\s\S]*?\*\//g, '');
+      const utilityRe = /@utility\s+([a-zA-Z0-9_-]+)\s*\{([^}]*)\}/g;
+      const blocks = new Map();
+      let m;
+      while ((m = utilityRe.exec(clean)) !== null) {
+        blocks.set(m[1], m[2]);
+      }
+
+      // 1. Update COLOR_SCHEMES from @utility control-color-*
+      const parsedSchemes = [];
+      for (const [name, body] of blocks.entries()) {
+        if (!name.startsWith('control-color-')) continue;
+        const key = name.slice('control-color-'.length);
+        const getVar = (primary, legacy) => {
+          const re = new RegExp(`(?:${primary}|${legacy})\\s*:\\s*([^;]+);`);
+          const hit = body.match(re);
+          return hit ? hit[1].trim() : null;
+        };
+        const bg = getVar('--_ctrl-bg', '--bg');
+        const fg = getVar('--_ctrl-fg', '--fg');
+        const border = getVar('--_ctrl-border', '--border');
+        const muted = getVar('--_ctrl-muted', '--muted');
+        const ringFilled = getVar('--_ctrl-ring-filled', '--_ctrl-ring-filled');
+        const ringOutline = getVar('--_ctrl-ring-outline', '--_ctrl-ring-outline');
+        const ringTranslucent = getVar('--_ctrl-ring-translucent', '--_ctrl-ring-translucent');
+        if (bg && fg) {
+          const existing = DEFAULT_COLOR_SCHEMES.find((s) => s.key === key);
+          const label = existing
+            ? existing.label
+            : key.split('-').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+          parsedSchemes.push({
+            key,
+            label,
+            bg,
+            fg,
+            border: border || bg,
+            muted: muted || border || bg,
+            ringFilled: ringFilled || (existing && existing.ringFilled) || bg,
+            ringOutline: ringOutline || (existing && existing.ringOutline) || border || bg,
+            ringTranslucent: ringTranslucent || (existing && existing.ringTranslucent) || muted || border || bg,
+          });
+        }
+      }
+      if (parsedSchemes.length > 0) {
+        COLOR_SCHEMES = parsedSchemes;
+        if (!COLOR_SCHEMES.some((s) => s.key === state.stateScheme)) {
+          state.stateScheme = COLOR_SCHEMES[0].key;
+        }
+        populateStateSelect();
+      }
+
+      // 2. Update BTN_SIZES from @utility btn*
+      const unitVal = (body, prop) => {
+        const re = new RegExp(`${prop}\\s*:\\s*calc\\(\\s*var\\(\\s*--_btn-unit\\s*\\)\\s*\\*\\s*([0-9.]+)\\s*\\)`);
+        const hit = body.match(re);
+        return hit ? parseFloat(hit[1]) : null;
+      };
+      const updatedBtns = DEFAULT_BTN_SIZES.map((def) => {
+        const body = blocks.get(def.cls);
+        if (!body) return { ...def };
+        const next = { ...def };
+        const pb = unitVal(body, 'padding-block');
+        const pt = unitVal(body, 'padding-top');
+        const pbot = unitVal(body, 'padding-bottom');
+        const px = unitVal(body, 'padding-inline');
+        const minH = unitVal(body, 'min-height');
+        if (pb !== null) { next.pt = pb; next.pb = pb; }
+        if (pt !== null) next.pt = pt;
+        if (pbot !== null) next.pb = pbot;
+        if (px !== null) next.px = px;
+        if (minH !== null) next.minH = minH;
+        return next;
+      });
+      // Resolve @apply btn-* inheritance (e.g., btn-card / btn-card-fitted inheriting btn-xs)
+      for (const b of updatedBtns) {
+        const body = blocks.get(b.cls);
+        if (!body) continue;
+        const applyHit = body.match(/@apply\s+(btn(?:-[a-z0-9-]+)?)\s*;/);
+        if (applyHit) {
+          const parent = updatedBtns.find((p) => p.cls === applyHit[1]);
+          if (parent) {
+            if (unitVal(body, 'padding-top') === null && unitVal(body, 'padding-block') === null) b.pt = parent.pt;
+            if (unitVal(body, 'padding-bottom') === null && unitVal(body, 'padding-block') === null) b.pb = parent.pb;
+            if (unitVal(body, 'padding-inline') === null) b.px = parent.px;
+          }
+        }
+      }
+      BTN_SIZES = updatedBtns;
+    }
+
+    // Bindings
+    document.getElementById('ctrl-scale').addEventListener('input', (e) => { state.scale = parseFloat(e.target.value); renderAll(); });
+    document.getElementById('ctrl-radius').addEventListener('input', (e) => { state.radius = parseFloat(e.target.value); renderAll(); });
+    document.getElementById('ctrl-step').addEventListener('input', (e) => { state.step = parseFloat(e.target.value); renderAll(); });
+    document.getElementById('ctrl-border').addEventListener('input', (e) => { state.border = parseFloat(e.target.value); renderAll(); });
+    document.getElementById('search-utility').addEventListener('input', (e) => { state.query = e.target.value.trim(); renderAll(); });
+    document.getElementById('select-border-intent').addEventListener('change', (e) => { state.borderIntent = e.target.value; renderAll(); });
+    document.getElementById('toggle-surface-backdrop').addEventListener('change', (e) => { state.darkBackdrop = e.target.checked; renderAll(); });
+    document.getElementById('state-bg-light').addEventListener('click', () => { state.stateSurface = 'light'; syncStateBgButtons(); renderStateMatrix(); });
+    document.getElementById('state-bg-dark').addEventListener('click', () => { state.stateSurface = 'dark'; syncStateBgButtons(); renderStateMatrix(); });
+    stateSelect.addEventListener('change', (e) => { state.stateScheme = e.target.value; renderAll(); });
+
+    document.getElementById('btn-reset-demo').addEventListener('click', () => {
+      state.scale = 1;
+      state.radius = 14;
+      state.step = 1.125;
+      state.border = 2;
+      state.query = '';
+      state.borderIntent = 'default';
+      state.darkBackdrop = false;
+      state.comboSurfaces = {};
+      state.pillSurfaces = {};
+      state.stateSurface = 'light';
+      state.stateScheme = 'copper';
+      document.getElementById('ctrl-scale').value = '1';
+      document.getElementById('ctrl-radius').value = '14';
+      document.getElementById('ctrl-step').value = '1.125';
+      document.getElementById('ctrl-border').value = '2';
+      document.getElementById('search-utility').value = '';
+      document.getElementById('select-border-intent').value = 'default';
+      document.getElementById('toggle-surface-backdrop').checked = false;
+      stateSelect.value = 'copper';
+      syncStateBgButtons();
+      COLOR_SCHEMES = DEFAULT_COLOR_SCHEMES.map((s) => ({ ...s }));
+      BTN_SIZES = DEFAULT_BTN_SIZES.map((b) => ({ ...b }));
+      populateStateSelect();
+      document.getElementById('injected-foundation-css').textContent = document.getElementById('default-foundation-css').textContent;
+      document.getElementById('injected-utilities-css').textContent = document.getElementById('default-utilities-css').textContent;
+      renderAll();
+      showToast('Reset to utilities.css defaults');
+    });
+
+    document.getElementById('file-utilities').addEventListener('change', async (e) => {
+      const f = e.target.files?.[0];
+      if (!f) return;
+      const cssText = await f.text();
+      document.getElementById('injected-utilities-css').textContent = cssText;
+      parseUtilitiesCss(cssText);
+      showToast(`Loaded & parsed ${f.name}`);
+      renderAll();
+    });
+
+    document.getElementById('file-colors').addEventListener('change', async (e) => {
+      const f = e.target.files?.[0];
+      if (!f) return;
+      document.getElementById('injected-foundation-css').textContent = await f.text();
+      showToast(`Loaded ${f.name}`);
+      renderAll();
+    });
+
+    // Floating Scroll-to-Top
+    const scrollTopBtn = document.getElementById('btn-scroll-top');
+    window.addEventListener('scroll', () => {
+      const show = window.scrollY > 220;
+      scrollTopBtn.classList.toggle('opacity-0', !show);
+      scrollTopBtn.classList.toggle('translate-y-2', !show);
+      scrollTopBtn.classList.toggle('pointer-events-none', !show);
+    }, { passive: true });
+    scrollTopBtn.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
+
+    // Inject base foundation + utilities defaults on init, then auto-load live sibling CSS when served over HTTP(S)
+    document.getElementById('injected-foundation-css').textContent = document.getElementById('default-foundation-css').textContent;
+    document.getElementById('injected-utilities-css').textContent = document.getElementById('default-utilities-css').textContent;
+    renderAll();
+
+    if (window.location.protocol === 'http:' || window.location.protocol === 'https:') {
+      (async () => {
+        try {
+          const [colorsRes, utilRes] = await Promise.all([
+            fetch('./colors.css', { cache: 'no-store' }).catch(() => null),
+            fetch('./utilities.css', { cache: 'no-store' }).catch(() => null),
+          ]);
+          let updated = false;
+          if (colorsRes && colorsRes.ok) {
+            document.getElementById('injected-foundation-css').textContent = await colorsRes.text();
+            updated = true;
+          }
+          if (utilRes && utilRes.ok) {
+            const cssText = await utilRes.text();
+            document.getElementById('injected-utilities-css').textContent = cssText;
+            parseUtilitiesCss(cssText);
+            updated = true;
+          }
+          if (updated) renderAll();
+        } catch {
+          // Fall back silently to embedded defaults
+        }
+      })();
+    }
+  </script>
+</body>
+</html>

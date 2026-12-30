@@ -1,0 +1,26 @@
+/* app/styles/theme.css
+ * Canonical Tailwind v4 CSS entry point and layer import manifest.
+ */
+
+@import "tailwindcss";
+@custom-variant dark (&:is(.dark *));
+
+@import "./colors.css";
+@import "./theme-base.css";
+@import "./theme-calculations.css";
+@import "./typography.css";
+@import "./utilities.css";
+@import "./keyframes.css";
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  body {
+    @apply bg-background text-foreground;
+    font-family: var(--bk-font-body);
+    font-size: var(--bk-body-font-size);
+    letter-spacing: var(--bk-tracking-normal);
+  }
+}

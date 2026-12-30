@@ -1,0 +1,30 @@
+{
+  "$schema": "https://ui.shadcn.com/schema.json",
+  "style": "base-luma",
+  "rsc": false,
+  "tsx": true,
+  "tailwind": {
+    "config": "",
+    "css": "src/styles/theme.css",
+    "baseColor": "neutral",
+    "cssVariables": true,
+    "prefix": ""
+  },
+  "iconLibrary": "tabler",
+  "rtl": false,
+  "aliases": {
+    "api": "@api",
+    "components": "@components",
+    "data": "@data",
+    "hooks": "@hooks",
+    "assets/icons/": "@icons",
+    "lib": "@lib",
+    "primitives": "@primitives",
+    "types": "@types", 
+    "ui": "@primitives",
+    "utils": "@lib/utils"
+  },
+  "menuColor": "default",
+  "menuAccent": "bold",
+  "registries": {}
+}
