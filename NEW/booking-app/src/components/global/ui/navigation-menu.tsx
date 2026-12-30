@@ -1,4 +1,3 @@
-import * as React from "react";
 import { NavigationMenu as BaseNavigationMenu } from "@base-ui/react/navigation-menu";
 import { IconChevronDown } from "@tabler/icons-react";
 

@@ -67,7 +67,7 @@ export function ButtonGroupSeparator({
     <Separator
       data-slot="button-group-separator"
       orientation={orientation}
-      className={joinClasses("bg-(--bk-border)", className)}
+      className={typeof className === "function" ? (state) => joinClasses("bg-(--bk-border)", className(state)) : joinClasses("bg-(--bk-border)", className)}
       {...props}
     />
   );

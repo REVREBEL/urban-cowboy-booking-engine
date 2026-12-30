@@ -188,7 +188,7 @@ export function CarouselItem({ className, ...props }: CarouselItemProps) {
   );
 }
 
-export interface CarouselPreviousProps extends Partial<React.ComponentPropsWithoutRef<typeof IconButton>> {}
+export type CarouselPreviousProps = Partial<React.ComponentPropsWithoutRef<typeof IconButton>>;
 
 export function CarouselPrevious({
   variant = "outline",
@@ -209,19 +209,19 @@ export function CarouselPrevious({
       disabled={!canScrollPrev}
       onClick={scrollPrev}
       icon={<IconArrowLeft className="size-4" />}
-      className={joinClasses(
+      className={(state) => joinClasses(
         "absolute z-10",
         orientation === "horizontal"
           ? "top-1/2 -left-4 -translate-y-1/2"
           : "-top-4 left-1/2 -translate-x-1/2 rotate-90",
-        className,
+        typeof className === "function" ? className(state) : className,
       )}
       {...props}
     />
   );
 }
 
-export interface CarouselNextProps extends Partial<React.ComponentPropsWithoutRef<typeof IconButton>> {}
+export type CarouselNextProps = Partial<React.ComponentPropsWithoutRef<typeof IconButton>>;
 
 export function CarouselNext({
   variant = "outline",
@@ -242,12 +242,12 @@ export function CarouselNext({
       disabled={!canScrollNext}
       onClick={scrollNext}
       icon={<IconArrowRight className="size-4" />}
-      className={joinClasses(
+      className={(state) => joinClasses(
         "absolute z-10",
         orientation === "horizontal"
           ? "top-1/2 -right-4 -translate-y-1/2"
           : "-bottom-4 left-1/2 -translate-x-1/2 rotate-90",
-        className,
+        typeof className === "function" ? className(state) : className,
       )}
       {...props}
     />

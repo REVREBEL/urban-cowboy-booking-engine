@@ -6,7 +6,7 @@ function joinClasses(...parts: Array<string | false | null | undefined>): string
   return parts.filter(Boolean).join(" ");
 }
 
-export interface CollapsibleProps extends BaseCollapsible.Root.Props {
+export interface CollapsibleProps extends Omit<BaseCollapsible.Root.Props, "title"> {
   title?: React.ReactNode;
   description?: React.ReactNode;
   hiddenUntilFound?: boolean;

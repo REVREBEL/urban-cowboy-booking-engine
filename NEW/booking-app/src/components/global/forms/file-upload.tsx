@@ -157,7 +157,7 @@ export function FileUpload({
           isDragging
             ? "border-primary bg-primary/5"
             : "border-(--bk-border) bg-card/50 hover:border-primary/60",
-          displayError && "border-destructive",
+          Boolean(displayError) && "border-destructive",
           disabled ? "cursor-not-allowed opacity-55" : "cursor-pointer",
         )}
       >

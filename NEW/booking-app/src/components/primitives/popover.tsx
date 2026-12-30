@@ -1,4 +1,3 @@
-import * as React from "react";
 import { Popover as BasePopover } from "@base-ui/react/popover";
 
 function joinClasses(...parts: Array<string | false | null | undefined>): string {

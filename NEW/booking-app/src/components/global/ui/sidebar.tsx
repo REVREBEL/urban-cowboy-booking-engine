@@ -192,8 +192,7 @@ export function Sidebar({
   );
 }
 
-export interface SidebarTriggerProps
-  extends Partial<React.ComponentPropsWithoutRef<typeof IconButton>> {}
+export type SidebarTriggerProps = Partial<React.ComponentPropsWithoutRef<typeof IconButton>>;
 
 export function SidebarTrigger({
   variant = "transparent",
@@ -276,7 +275,7 @@ export function SidebarSeparator({ className, ...props }: SidebarSeparatorProps)
   return (
     <Separator
       data-slot="sidebar-separator"
-      className={joinClasses("mx-2 w-auto border-sidebar-accent", className)}
+      className={typeof className === "function" ? (state) => joinClasses("mx-2 w-auto border-sidebar-accent", className(state)) : joinClasses("mx-2 w-auto border-sidebar-accent", className)}
       {...props}
     />
   );

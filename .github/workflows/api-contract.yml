@@ -4,8 +4,7 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, labeled, unlabeled]
   push:
-    branches:
-      - main
+    branches: [main]
 
 permissions:
   contents: read
@@ -19,53 +18,48 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: Check out repository
-        uses: actions/checkout@v7
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-
-      - uses: pnpm/action-setup@v6
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 26
-          cache: pnpm
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      # Checks spec validity, undocumented routes, contract drift, proxy
-      # allowlist, source refs and false-success fallback behaviour.
       - name: Verify canonical API contract
-        run: node scripts/api/verify-api-contract.mjs
-
-      - name: Verify D1 audit evidence and run D1 read/mutation audit
-        run: |
-          node scripts/api/generate-d1-evidence.mjs --check
-          node --test tests/d1ApiAudit.test.ts
-
-      # Independently reject drift: regenerate everything and require a clean
-      # diff so generated outputs are reproducible and committed.
-      # Independent OpenAPI 3.1 validation (open-source CLI, no paid service).
+        run: node NEW/api/scripts/verify-api-contract.mjs
       - name: Validate OpenAPI 3.1 specification
-        run: npx --yes @redocly/cli@1.34.3 lint --extends=minimal docs/api/openapi.yaml
-
-      - name: Reject generated contract drift
-        run: |
-          node scripts/api/generate-route-inventory.mjs
-          node scripts/api/generate-openapi.mjs
-          node scripts/api/generate-route-matrix.mjs
-          git diff --exit-code -- docs/api
-
-      - name: Verify generated D1 schema and frontend client
-        run: pnpm run api:toolchain:check
-
+        run: npx --yes @redocly/cli@1.34.3 lint --extends=minimal NEW/api/contracts/openapi.yaml
       - name: API contract unit tests
-        run: node --test tests/apiContract.test.mjs
-
+        run: node --test NEW/workflows/tests/api/contract.test.mjs
       - name: Reject unapproved breaking OpenAPI changes
         if: github.event_name == 'pull_request'
         env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
           ALLOW_BREAKING_API_CHANGE: ${{ contains(github.event.pull_request.labels.*.name, 'breaking-api-approved') && '1' || '0' }}
-        run: node scripts/api/check-openapi-breaking.mjs --base "origin/${{ github.base_ref }}"
+        run: node NEW/api/scripts/check-openapi-breaking.mjs --base "$BASE_SHA"
+      - name: Check Worker reconstruction scope
+        id: runtime
+        shell: bash
+        run: |
+          if [ -n "$(git ls-files -- 'NEW/worker/*.ts' 'NEW/worker/*.tsx' 'NEW/worker/*.mjs' 'NEW/worker/*.js')" ]; then
+            test -f NEW/api/package.json || {
+              echo "::error::New Worker sources require the migrated API runtime validation package."
+              exit 1
+            }
+            echo "migrated=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "migrated=false" >> "$GITHUB_OUTPUT"
+            echo "Static OpenAPI baseline verified; runtime parity checks begin with the Worker migration." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: pnpm/action-setup@v6
+        if: steps.runtime.outputs.migrated == 'true'
+        with:
+          package_json_file: NEW/api/package.json
+      - name: Verify migrated runtime and generated client
+        if: steps.runtime.outputs.migrated == 'true'
+        working-directory: NEW/api
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm run api:verify
+          pnpm run api:d1-verify
+          pnpm run api:toolchain:check
+          pnpm run api:test

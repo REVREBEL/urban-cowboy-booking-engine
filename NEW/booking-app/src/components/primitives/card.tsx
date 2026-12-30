@@ -71,9 +71,9 @@ export function Card({
     props: mergeProps<"div">(
       { className: cardClasses },
       {
-        "data-slot": "card",
-        "data-variant": variant,
-        "data-padding": padding,
+        ...{ "data-slot": "card" },
+        ...{ "data-variant": variant },
+        ...{ "data-padding": padding },
         ...props,
       },
     ),
@@ -109,7 +109,7 @@ export function CardTitle({ className, render, ...props }: CardTitleProps) {
         ),
       },
       {
-        "data-slot": "card-title",
+        ...{ "data-slot": "card-title" },
         ...props,
       },
     ),

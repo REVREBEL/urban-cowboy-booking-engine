@@ -126,7 +126,7 @@ export function Grid({
     props: mergeProps<"div">(
       { className: gridClasses, style: autoStyle },
       {
-        "data-slot": "grid",
+        ...{ "data-slot": "grid" },
         ...props,
       },
     ),
@@ -157,7 +157,7 @@ export function GridItem({
     props: mergeProps<"div">(
       { className: itemClasses },
       {
-        "data-slot": "grid-item",
+        ...{ "data-slot": "grid-item" },
         ...props,
       },
     ),

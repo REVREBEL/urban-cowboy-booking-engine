@@ -1,0 +1,1965 @@
+{
+  "schemaVersion": 1,
+  "generatedFrom": [
+    "src/styles/theme.css",
+    "src/styles/colors.css",
+    "src/styles/theme-base.css",
+    "src/styles/theme-calculations.css",
+    "src/styles/typography.css",
+    "src/styles/utilities.css",
+    "src/styles/keyframes.css"
+  ],
+  "sourceDigests": {
+    "src/styles/theme.css": "f1f6b45bc1a442273c6f930b3d7e0209555752dbb343ca3384d2d8f0fe97895a",
+    "src/styles/colors.css": "8aed5f1fe1d9cbfbb7ede3b5216b4a19ccdba898fcc4abae348068e70602ad15",
+    "src/styles/theme-base.css": "32b2ea4ccdb66206f2cfead7a25403fc8352cdb0b906942b42ddb5439514d195",
+    "src/styles/theme-calculations.css": "67cca54829a136090d8bf78dc5bc8c9220838cfe10a58f2c9930031537a5b535",
+    "src/styles/typography.css": "ddf102acd677ccf7b9bc5bf58e8c8293549e33b300d82e4d32d5fefb7a149083",
+    "src/styles/utilities.css": "c3b5e3f45b39a62685b673a1fcc6bbf70b33f5923c8e3ea226c755a68ec36335",
+    "src/styles/keyframes.css": "0b9f4063652d0928b9627eda465ff3eb9ffe3a6619f672c4512357209120aca6"
+  },
+  "typography": {
+    "families": [
+      {
+        "family": "Bianco Sans",
+        "faces": [
+          {
+            "family": "Bianco Sans",
+            "weight": "400",
+            "style": "normal",
+            "src": "/fonts/BiancoSans/BiancoSans-Regular.woff2",
+            "asset": "fonts/BiancoSans/BiancoSans-Regular.woff2",
+            "assetExists": true
+          },
+          {
+            "family": "Bianco Sans",
+            "weight": "700",
+            "style": "normal",
+            "src": "/fonts/BiancoSans/BiancoSans-Bold.woff2",
+            "asset": "fonts/BiancoSans/BiancoSans-Bold.woff2",
+            "assetExists": true
+          }
+        ],
+        "tokens": []
+      },
+      {
+        "family": "Brothers",
+        "faces": [
+          {
+            "family": "Brothers",
+            "weight": "300",
+            "style": "normal",
+            "src": "/fonts/Brothers/Brothers-Light.woff2",
+            "asset": "fonts/Brothers/Brothers-Light.woff2",
+            "assetExists": true
+          },
+          {
+            "family": "Brothers",
+            "weight": "400",
+            "style": "normal",
+            "src": "/fonts/Brothers/Brothers-Regular.woff2",
+            "asset": "fonts/Brothers/Brothers-Regular.woff2",
+            "assetExists": true
+          },
+          {
+            "family": "Brothers",
+            "weight": "700",
+            "style": "normal",
+            "src": "/fonts/Brothers/Brothers-Bold.woff2",
+            "asset": "fonts/Brothers/Brothers-Bold.woff2",
+            "assetExists": true
+          },
+          {
+            "family": "Brothers",
+            "weight": "400",
+            "style": "italic",
+            "src": "/fonts/Brothers/Brothers-Italic.woff2",
+            "asset": "fonts/Brothers/Brothers-Italic.woff2",
+            "assetExists": true
+          }
+        ],
+        "tokens": []
+      },
+      {
+        "family": "Cedarville",
+        "faces": [
+          {
+            "family": "Cedarville",
+            "weight": "400",
+            "style": "normal",
+            "src": "/fonts/Cedarville/Cedarville-Cursive.woff2",
+            "asset": "fonts/Cedarville/Cedarville-Cursive.woff2",
+            "assetExists": true
+          }
+        ],
+        "tokens": []
+      },
+      {
+        "family": "DesertRain",
+        "faces": [
+          {
+            "family": "DesertRain",
+            "weight": "400",
+            "style": "normal",
+            "src": "/fonts/DesertRain/DesertRain-Regular.woff2",
+            "asset": "fonts/DesertRain/DesertRain-Regular.woff2",
+            "assetExists": true
+          },
+          {
+            "family": "DesertRain",
+            "weight": "600",
+            "style": "normal",
+            "src": "/fonts/DesertRain/DesertRain-SemiBold.woff2",
+            "asset": "fonts/DesertRain/DesertRain-SemiBold.woff2",
+            "assetExists": true
+          },
+          {
+            "family": "DesertRain",
+            "weight": "700",
+            "style": "normal",
+            "src": "/fonts/DesertRain/DesertRain-Bold.woff2",
+            "asset": "fonts/DesertRain/DesertRain-Bold.woff2",
+            "assetExists": true
+          }
+        ],
+        "tokens": []
+      },
+      {
+        "family": "Noto Emoji",
+        "faces": [
+          {
+            "family": "Noto Emoji",
+            "weight": "400 700",
+            "style": "normal",
+            "src": "",
+            "asset": "",
+            "assetExists": true
+          }
+        ],
+        "tokens": []
+      },
+      {
+        "family": "Uchen",
+        "faces": [
+          {
+            "family": "Uchen",
+            "weight": "400",
+            "style": "normal",
+            "src": "/fonts/Uchen/Uchen-Regular.woff2",
+            "asset": "fonts/Uchen/Uchen-Regular.woff2",
+            "assetExists": true
+          },
+          {
+            "family": "Uchen",
+            "weight": "600",
+            "style": "normal",
+            "src": "/fonts/Uchen/Uchen-SemiBold.woff2",
+            "asset": "fonts/Uchen/Uchen-SemiBold.woff2",
+            "assetExists": true
+          },
+          {
+            "family": "Uchen",
+            "weight": "700",
+            "style": "normal",
+            "src": "/fonts/Uchen/Uchen-Bold.woff2",
+            "asset": "fonts/Uchen/Uchen-Bold.woff2",
+            "assetExists": true
+          }
+        ],
+        "tokens": []
+      }
+    ],
+    "familyTokens": [],
+    "sizes": [],
+    "tracking": [],
+    "textCases": [
+      {
+        "name": "text-case-uppercase",
+        "value": "uppercase"
+      },
+      {
+        "name": "text-case-lowercase",
+        "value": "lowercase"
+      }
+    ]
+  },
+  "colors": {
+    "primitives": [
+      {
+        "name": "--alpine-linen-50",
+        "family": "alpine-linen",
+        "shade": "50",
+        "value": "oklch(from var(--alpine-linen-500) calc(l + (1 - l) * 0.48) calc(c * 0.47) h)",
+        "resolved": "oklch(from var(--alpine-linen-base, oklch(93.112% 0.01107 89.719)) calc(l + (1 - l) * 0.48) calc(c * 0.47) h)"
+      },
+      {
+        "name": "--alpine-linen-100",
+        "family": "alpine-linen",
+        "shade": "100",
+        "value": "oklch(from var(--alpine-linen-500) calc(l + (1 - l) * 0.37) calc(c * 0.57) h)",
+        "resolved": "oklch(from var(--alpine-linen-base, oklch(93.112% 0.01107 89.719)) calc(l + (1 - l) * 0.37) calc(c * 0.57) h)"
+      },
+      {
+        "name": "--alpine-linen-200",
+        "family": "alpine-linen",
+        "shade": "200",
+        "value": "oklch(from var(--alpine-linen-500) calc(l + (1 - l) * 0.27) calc(c * 0.68) h)",
+        "resolved": "oklch(from var(--alpine-linen-base, oklch(93.112% 0.01107 89.719)) calc(l + (1 - l) * 0.27) calc(c * 0.68) h)"
+      },
+      {
+        "name": "--alpine-linen-300",
+        "family": "alpine-linen",
+        "shade": "300",
+        "value": "oklch(from var(--alpine-linen-500) calc(l + (1 - l) * 0.17) calc(c * 0.79) h)",
+        "resolved": "oklch(from var(--alpine-linen-base, oklch(93.112% 0.01107 89.719)) calc(l + (1 - l) * 0.17) calc(c * 0.79) h)"
+      },
+      {
+        "name": "--alpine-linen-400",
+        "family": "alpine-linen",
+        "shade": "400",
+        "value": "oklch(from var(--alpine-linen-500) calc(l + (1 - l) * 0.08) calc(c * 0.90) h)",
+        "resolved": "oklch(from var(--alpine-linen-base, oklch(93.112% 0.01107 89.719)) calc(l + (1 - l) * 0.08) calc(c * 0.90) h)"
+      },
+      {
+        "name": "--alpine-linen-500",
+        "family": "alpine-linen",
+        "shade": "500",
+        "value": "var(--alpine-linen-base, oklch(93.112% 0.01107 89.719))",
+        "resolved": "var(--alpine-linen-base, oklch(93.112% 0.01107 89.719))"
+      },
+      {
+        "name": "--alpine-linen-600",
+        "family": "alpine-linen",
+        "shade": "600",
+        "value": "oklch(from var(--alpine-linen-500) calc(l * 0.93) calc(c * 0.92) h)",
+        "resolved": "oklch(from var(--alpine-linen-base, oklch(93.112% 0.01107 89.719)) calc(l * 0.93) calc(c * 0.92) h)"
+      },
+      {
+        "name": "--alpine-linen-700",
+        "family": "alpine-linen",
+        "shade": "700",
+        "value": "oklch(from var(--alpine-linen-500) calc(l * 0.88) calc(c * 0.83) h)",
+        "resolved": "oklch(from var(--alpine-linen-base, oklch(93.112% 0.01107 89.719)) calc(l * 0.88) calc(c * 0.83) h)"
+      },
+      {
+        "name": "--alpine-linen-800",
+        "family": "alpine-linen",
+        "shade": "800",
+        "value": "oklch(from var(--alpine-linen-500) calc(l * 0.84) calc(c * 0.75) h)",
+        "resolved": "oklch(from var(--alpine-linen-base, oklch(93.112% 0.01107 89.719)) calc(l * 0.84) calc(c * 0.75) h)"
+      },
+      {
+        "name": "--alpine-linen-900",
+        "family": "alpine-linen",
+        "shade": "900",
+        "value": "oklch(from var(--alpine-linen-500) calc(l * 0.80) calc(c * 0.66) h)",
+        "resolved": "oklch(from var(--alpine-linen-base, oklch(93.112% 0.01107 89.719)) calc(l * 0.80) calc(c * 0.66) h)"
+      },
+      {
+        "name": "--alpine-linen-950",
+        "family": "alpine-linen",
+        "shade": "950",
+        "value": "oklch(from var(--alpine-linen-500) calc(l * 0.76) calc(c * 0.57) h)",
+        "resolved": "oklch(from var(--alpine-linen-base, oklch(93.112% 0.01107 89.719)) calc(l * 0.76) calc(c * 0.57) h)"
+      },
+      {
+        "name": "--ash-500",
+        "family": "ash",
+        "shade": "500",
+        "value": "var(--ash-base, oklch(83.035% 0.01728 88.003))",
+        "resolved": "var(--ash-base, oklch(83.035% 0.01728 88.003))"
+      },
+      {
+        "name": "--bandana-red-50",
+        "family": "bandana-red",
+        "shade": "50",
+        "value": "oklch(from var(--bandana-red-500) calc(l + (1 - l) * 0.48) calc(c * 0.47) h)",
+        "resolved": "oklch(from var(--bandana-red-base, oklch(61.112% 0.16959 30.026)) calc(l + (1 - l) * 0.48) calc(c * 0.47) h)"
+      },
+      {
+        "name": "--bandana-red-100",
+        "family": "bandana-red",
+        "shade": "100",
+        "value": "oklch(from var(--bandana-red-500) calc(l + (1 - l) * 0.37) calc(c * 0.57) h)",
+        "resolved": "oklch(from var(--bandana-red-base, oklch(61.112% 0.16959 30.026)) calc(l + (1 - l) * 0.37) calc(c * 0.57) h)"
+      },
+      {
+        "name": "--bandana-red-200",
+        "family": "bandana-red",
+        "shade": "200",
+        "value": "oklch(from var(--bandana-red-500) calc(l + (1 - l) * 0.27) calc(c * 0.68) h)",
+        "resolved": "oklch(from var(--bandana-red-base, oklch(61.112% 0.16959 30.026)) calc(l + (1 - l) * 0.27) calc(c * 0.68) h)"
+      },
+      {
+        "name": "--bandana-red-300",
+        "family": "bandana-red",
+        "shade": "300",
+        "value": "oklch(from var(--bandana-red-500) calc(l + (1 - l) * 0.17) calc(c * 0.79) h)",
+        "resolved": "oklch(from var(--bandana-red-base, oklch(61.112% 0.16959 30.026)) calc(l + (1 - l) * 0.17) calc(c * 0.79) h)"
+      },
+      {
+        "name": "--bandana-red-400",
+        "family": "bandana-red",
+        "shade": "400",
+        "value": "oklch(from var(--bandana-red-500) calc(l + (1 - l) * 0.08) calc(c * 0.90) h)",
+        "resolved": "oklch(from var(--bandana-red-base, oklch(61.112% 0.16959 30.026)) calc(l + (1 - l) * 0.08) calc(c * 0.90) h)"
+      },
+      {
+        "name": "--bandana-red-500",
+        "family": "bandana-red",
+        "shade": "500",
+        "value": "var(--bandana-red-base, oklch(61.112% 0.16959 30.026))",
+        "resolved": "var(--bandana-red-base, oklch(61.112% 0.16959 30.026))"
+      },
+      {
+        "name": "--bandana-red-600",
+        "family": "bandana-red",
+        "shade": "600",
+        "value": "oklch(from var(--bandana-red-500) calc(l * 0.93) calc(c * 0.92) h)",
+        "resolved": "oklch(from var(--bandana-red-base, oklch(61.112% 0.16959 30.026)) calc(l * 0.93) calc(c * 0.92) h)"
+      },
+      {
+        "name": "--bandana-red-700",
+        "family": "bandana-red",
+        "shade": "700",
+        "value": "oklch(from var(--bandana-red-500) calc(l * 0.85) calc(c * 0.83) h)",
+        "resolved": "oklch(from var(--bandana-red-base, oklch(61.112% 0.16959 30.026)) calc(l * 0.85) calc(c * 0.83) h)"
+      },
+      {
+        "name": "--bandana-red-800",
+        "family": "bandana-red",
+        "shade": "800",
+        "value": "oklch(from var(--bandana-red-500) calc(l * 0.77) calc(c * 0.75) h)",
+        "resolved": "oklch(from var(--bandana-red-base, oklch(61.112% 0.16959 30.026)) calc(l * 0.77) calc(c * 0.75) h)"
+      },
+      {
+        "name": "--bandana-red-900",
+        "family": "bandana-red",
+        "shade": "900",
+        "value": "oklch(from var(--bandana-red-500) calc(l * 0.69) calc(c * 0.66) h)",
+        "resolved": "oklch(from var(--bandana-red-base, oklch(61.112% 0.16959 30.026)) calc(l * 0.69) calc(c * 0.66) h)"
+      },
+      {
+        "name": "--bandana-red-950",
+        "family": "bandana-red",
+        "shade": "950",
+        "value": "oklch(from var(--bandana-red-500) calc(l * 0.61) calc(c * 0.57) h)",
+        "resolved": "oklch(from var(--bandana-red-base, oklch(61.112% 0.16959 30.026)) calc(l * 0.61) calc(c * 0.57) h)"
+      },
+      {
+        "name": "--copper-50",
+        "family": "copper",
+        "shade": "50",
+        "value": "oklch(from var(--copper-500) calc(l + (1 - l) * 0.51) calc(c * 0.45) h)",
+        "resolved": "oklch(from var(--copper-base, oklch(52.61% 0.1011 45.09)) calc(l + (1 - l) * 0.51) calc(c * 0.45) h)"
+      },
+      {
+        "name": "--copper-100",
+        "family": "copper",
+        "shade": "100",
+        "value": "oklch(from var(--copper-500) calc(l + (1 - l) * 0.40) calc(c * 0.55) h)",
+        "resolved": "oklch(from var(--copper-base, oklch(52.61% 0.1011 45.09)) calc(l + (1 - l) * 0.40) calc(c * 0.55) h)"
+      },
+      {
+        "name": "--copper-200",
+        "family": "copper",
+        "shade": "200",
+        "value": "oklch(from var(--copper-500) calc(l + (1 - l) * 0.30) calc(c * 0.66) h)",
+        "resolved": "oklch(from var(--copper-base, oklch(52.61% 0.1011 45.09)) calc(l + (1 - l) * 0.30) calc(c * 0.66) h)"
+      },
+      {
+        "name": "--copper-300",
+        "family": "copper",
+        "shade": "300",
+        "value": "oklch(from var(--copper-500) calc(l + (1 - l) * 0.20) calc(c * 0.77) h)",
+        "resolved": "oklch(from var(--copper-base, oklch(52.61% 0.1011 45.09)) calc(l + (1 - l) * 0.20) calc(c * 0.77) h)"
+      },
+      {
+        "name": "--copper-400",
+        "family": "copper",
+        "shade": "400",
+        "value": "oklch(from var(--copper-500) calc(l + (1 - l) * 0.10) calc(c * 0.88) h)",
+        "resolved": "oklch(from var(--copper-base, oklch(52.61% 0.1011 45.09)) calc(l + (1 - l) * 0.10) calc(c * 0.88) h)"
+      },
+      {
+        "name": "--copper-500",
+        "family": "copper",
+        "shade": "500",
+        "value": "var(--copper-base, oklch(52.61% 0.1011 45.09))",
+        "resolved": "var(--copper-base, oklch(52.61% 0.1011 45.09))"
+      },
+      {
+        "name": "--copper-600",
+        "family": "copper",
+        "shade": "600",
+        "value": "oklch(from var(--copper-500) calc(l * 0.93) calc(c * 0.92) h)",
+        "resolved": "oklch(from var(--copper-base, oklch(52.61% 0.1011 45.09)) calc(l * 0.93) calc(c * 0.92) h)"
+      },
+      {
+        "name": "--copper-700",
+        "family": "copper",
+        "shade": "700",
+        "value": "oklch(from var(--copper-500) calc(l * 0.85) calc(c * 0.83) h)",
+        "resolved": "oklch(from var(--copper-base, oklch(52.61% 0.1011 45.09)) calc(l * 0.85) calc(c * 0.83) h)"
+      },
+      {
+        "name": "--copper-800",
+        "family": "copper",
+        "shade": "800",
+        "value": "oklch(from var(--copper-500) calc(l * 0.78) calc(c * 0.75) h)",
+        "resolved": "oklch(from var(--copper-base, oklch(52.61% 0.1011 45.09)) calc(l * 0.78) calc(c * 0.75) h)"
+      },
+      {
+        "name": "--copper-900",
+        "family": "copper",
+        "shade": "900",
+        "value": "oklch(from var(--copper-500) calc(l * 0.70) calc(c * 0.65) h)",
+        "resolved": "oklch(from var(--copper-base, oklch(52.61% 0.1011 45.09)) calc(l * 0.70) calc(c * 0.65) h)"
+      },
+      {
+        "name": "--copper-950",
+        "family": "copper",
+        "shade": "950",
+        "value": "oklch(from var(--copper-500) calc(l * 0.62) calc(c * 0.56) h)",
+        "resolved": "oklch(from var(--copper-base, oklch(52.61% 0.1011 45.09)) calc(l * 0.62) calc(c * 0.56) h)"
+      },
+      {
+        "name": "--cowboy-umber-50",
+        "family": "cowboy-umber",
+        "shade": "50",
+        "value": "oklch(from var(--cowboy-umber-500) calc(l + (1 - l) * 0.53) calc(c * 0.42) h)",
+        "resolved": "oklch(from var(--cowboy-umber-base, oklch(35.13% 0.0409 33.02)) calc(l + (1 - l) * 0.53) calc(c * 0.42) h)"
+      },
+      {
+        "name": "--cowboy-umber-100",
+        "family": "cowboy-umber",
+        "shade": "100",
+        "value": "oklch(from var(--cowboy-umber-500) calc(l + (1 - l) * 0.43) calc(c * 0.50) h)",
+        "resolved": "oklch(from var(--cowboy-umber-base, oklch(35.13% 0.0409 33.02)) calc(l + (1 - l) * 0.43) calc(c * 0.50) h)"
+      },
+      {
+        "name": "--cowboy-umber-200",
+        "family": "cowboy-umber",
+        "shade": "200",
+        "value": "oklch(from var(--cowboy-umber-500) calc(l + (1 - l) * 0.32) calc(c * 0.61) h)",
+        "resolved": "oklch(from var(--cowboy-umber-base, oklch(35.13% 0.0409 33.02)) calc(l + (1 - l) * 0.32) calc(c * 0.61) h)"
+      },
+      {
+        "name": "--cowboy-umber-300",
+        "family": "cowboy-umber",
+        "shade": "300",
+        "value": "oklch(from var(--cowboy-umber-500) calc(l + (1 - l) * 0.22) calc(c * 0.70) h)",
+        "resolved": "oklch(from var(--cowboy-umber-base, oklch(35.13% 0.0409 33.02)) calc(l + (1 - l) * 0.22) calc(c * 0.70) h)"
+      },
+      {
+        "name": "--cowboy-umber-400",
+        "family": "cowboy-umber",
+        "shade": "400",
+        "value": "oklch(from var(--cowboy-umber-500) calc(l + (1 - l) * 0.11) calc(c * 0.87) h)",
+        "resolved": "oklch(from var(--cowboy-umber-base, oklch(35.13% 0.0409 33.02)) calc(l + (1 - l) * 0.11) calc(c * 0.87) h)"
+      },
+      {
+        "name": "--cowboy-umber-500",
+        "family": "cowboy-umber",
+        "shade": "500",
+        "value": "var(--cowboy-umber-base, oklch(35.13% 0.0409 33.02))",
+        "resolved": "var(--cowboy-umber-base, oklch(35.13% 0.0409 33.02))"
+      },
+      {
+        "name": "--cowboy-umber-600",
+        "family": "cowboy-umber",
+        "shade": "600",
+        "value": "oklch(from var(--cowboy-umber-500) calc(l * 0.93) calc(c * 0.90) h)",
+        "resolved": "oklch(from var(--cowboy-umber-base, oklch(35.13% 0.0409 33.02)) calc(l * 0.93) calc(c * 0.90) h)"
+      },
+      {
+        "name": "--cowboy-umber-700",
+        "family": "cowboy-umber",
+        "shade": "700",
+        "value": "oklch(from var(--cowboy-umber-500) calc(l * 0.87) calc(c * 0.81) h)",
+        "resolved": "oklch(from var(--cowboy-umber-base, oklch(35.13% 0.0409 33.02)) calc(l * 0.87) calc(c * 0.81) h)"
+      },
+      {
+        "name": "--cowboy-umber-800",
+        "family": "cowboy-umber",
+        "shade": "800",
+        "value": "oklch(from var(--cowboy-umber-500) calc(l * 0.80) calc(c * 0.75) h)",
+        "resolved": "oklch(from var(--cowboy-umber-base, oklch(35.13% 0.0409 33.02)) calc(l * 0.80) calc(c * 0.75) h)"
+      },
+      {
+        "name": "--cowboy-umber-900",
+        "family": "cowboy-umber",
+        "shade": "900",
+        "value": "oklch(from var(--cowboy-umber-500) calc(l * 0.73) calc(c * 0.64) h)",
+        "resolved": "oklch(from var(--cowboy-umber-base, oklch(35.13% 0.0409 33.02)) calc(l * 0.73) calc(c * 0.64) h)"
+      },
+      {
+        "name": "--cowboy-umber-950",
+        "family": "cowboy-umber",
+        "shade": "950",
+        "value": "oklch(from var(--cowboy-umber-500) calc(l * 0.66) calc(c * 0.53) h)",
+        "resolved": "oklch(from var(--cowboy-umber-base, oklch(35.13% 0.0409 33.02)) calc(l * 0.66) calc(c * 0.53) h)"
+      },
+      {
+        "name": "--lake-forest-50",
+        "family": "lake-forest",
+        "shade": "50",
+        "value": "oklch(from var(--lake-forest-500) calc(l + (1 - l) * 0.53) calc(c * 0.45) h)",
+        "resolved": "oklch(from var(--lake-forest-base, oklch(27.726% 0.05667 152.427)) calc(l + (1 - l) * 0.53) calc(c * 0.45) h)"
+      },
+      {
+        "name": "--lake-forest-100",
+        "family": "lake-forest",
+        "shade": "100",
+        "value": "oklch(from var(--lake-forest-500) calc(l + (1 - l) * 0.43) calc(c * 0.55) h)",
+        "resolved": "oklch(from var(--lake-forest-base, oklch(27.726% 0.05667 152.427)) calc(l + (1 - l) * 0.43) calc(c * 0.55) h)"
+      },
+      {
+        "name": "--lake-forest-200",
+        "family": "lake-forest",
+        "shade": "200",
+        "value": "oklch(from var(--lake-forest-500) calc(l + (1 - l) * 0.33) calc(c * 0.65) h)",
+        "resolved": "oklch(from var(--lake-forest-base, oklch(27.726% 0.05667 152.427)) calc(l + (1 - l) * 0.33) calc(c * 0.65) h)"
+      },
+      {
+        "name": "--lake-forest-300",
+        "family": "lake-forest",
+        "shade": "300",
+        "value": "oklch(from var(--lake-forest-500) calc(l + (1 - l) * 0.22) calc(c * 0.76) h)",
+        "resolved": "oklch(from var(--lake-forest-base, oklch(27.726% 0.05667 152.427)) calc(l + (1 - l) * 0.22) calc(c * 0.76) h)"
+      },
+      {
+        "name": "--lake-forest-400",
+        "family": "lake-forest",
+        "shade": "400",
+        "value": "oklch(from var(--lake-forest-500) calc(l + (1 - l) * 0.11) calc(c * 0.90) h)",
+        "resolved": "oklch(from var(--lake-forest-base, oklch(27.726% 0.05667 152.427)) calc(l + (1 - l) * 0.11) calc(c * 0.90) h)"
+      },
+      {
+        "name": "--lake-forest-500",
+        "family": "lake-forest",
+        "shade": "500",
+        "value": "var(--lake-forest-base, oklch(27.726% 0.05667 152.427))",
+        "resolved": "var(--lake-forest-base, oklch(27.726% 0.05667 152.427))"
+      },
+      {
+        "name": "--lake-forest-600",
+        "family": "lake-forest",
+        "shade": "600",
+        "value": "oklch(from var(--lake-forest-500) calc(l * 0.94) calc(c * 0.92) h)",
+        "resolved": "oklch(from var(--lake-forest-base, oklch(27.726% 0.05667 152.427)) calc(l * 0.94) calc(c * 0.92) h)"
+      },
+      {
+        "name": "--lake-forest-700",
+        "family": "lake-forest",
+        "shade": "700",
+        "value": "oklch(from var(--lake-forest-500) calc(l * 0.87) calc(c * 0.82) h)",
+        "resolved": "oklch(from var(--lake-forest-base, oklch(27.726% 0.05667 152.427)) calc(l * 0.87) calc(c * 0.82) h)"
+      },
+      {
+        "name": "--lake-forest-800",
+        "family": "lake-forest",
+        "shade": "800",
+        "value": "oklch(from var(--lake-forest-500) calc(l * 0.82) calc(c * 0.76) h)",
+        "resolved": "oklch(from var(--lake-forest-base, oklch(27.726% 0.05667 152.427)) calc(l * 0.82) calc(c * 0.76) h)"
+      },
+      {
+        "name": "--lake-forest-900",
+        "family": "lake-forest",
+        "shade": "900",
+        "value": "oklch(from var(--lake-forest-500) calc(l * 0.75) calc(c * 0.66) h)",
+        "resolved": "oklch(from var(--lake-forest-base, oklch(27.726% 0.05667 152.427)) calc(l * 0.75) calc(c * 0.66) h)"
+      },
+      {
+        "name": "--lake-forest-950",
+        "family": "lake-forest",
+        "shade": "950",
+        "value": "oklch(from var(--lake-forest-500) calc(l * 0.68) calc(c * 0.57) h)",
+        "resolved": "oklch(from var(--lake-forest-base, oklch(27.726% 0.05667 152.427)) calc(l * 0.68) calc(c * 0.57) h)"
+      },
+      {
+        "name": "--lodge-yellow-50",
+        "family": "lodge-yellow",
+        "shade": "50",
+        "value": "oklch(from var(--lodge-yellow-500) calc(l + (1 - l) * 0.47) calc(c * 0.57) h)",
+        "resolved": "oklch(from var(--lodge-yellow-base, oklch(89.78% 0.1586 95.79)) calc(l + (1 - l) * 0.47) calc(c * 0.57) h)"
+      },
+      {
+        "name": "--lodge-yellow-100",
+        "family": "lodge-yellow",
+        "shade": "100",
+        "value": "oklch(from var(--lodge-yellow-500) calc(l + (1 - l) * 0.36) calc(c * 0.68) h)",
+        "resolved": "oklch(from var(--lodge-yellow-base, oklch(89.78% 0.1586 95.79)) calc(l + (1 - l) * 0.36) calc(c * 0.68) h)"
+      },
+      {
+        "name": "--lodge-yellow-200",
+        "family": "lodge-yellow",
+        "shade": "200",
+        "value": "oklch(from var(--lodge-yellow-500) calc(l + (1 - l) * 0.28) calc(c * 0.78) h)",
+        "resolved": "oklch(from var(--lodge-yellow-base, oklch(89.78% 0.1586 95.79)) calc(l + (1 - l) * 0.28) calc(c * 0.78) h)"
+      },
+      {
+        "name": "--lodge-yellow-300",
+        "family": "lodge-yellow",
+        "shade": "300",
+        "value": "oklch(from var(--lodge-yellow-500) calc(l + (1 - l) * 0.17) calc(c * 0.86) h)",
+        "resolved": "oklch(from var(--lodge-yellow-base, oklch(89.78% 0.1586 95.79)) calc(l + (1 - l) * 0.17) calc(c * 0.86) h)"
+      },
+      {
+        "name": "--lodge-yellow-400",
+        "family": "lodge-yellow",
+        "shade": "400",
+        "value": "oklch(from var(--lodge-yellow-500) calc(l + (1 - l) * 0.09) calc(c * 0.94) h)",
+        "resolved": "oklch(from var(--lodge-yellow-base, oklch(89.78% 0.1586 95.79)) calc(l + (1 - l) * 0.09) calc(c * 0.94) h)"
+      },
+      {
+        "name": "--lodge-yellow-500",
+        "family": "lodge-yellow",
+        "shade": "500",
+        "value": "var(--lodge-yellow-base, oklch(89.78% 0.1586 95.79))",
+        "resolved": "var(--lodge-yellow-base, oklch(89.78% 0.1586 95.79))"
+      },
+      {
+        "name": "--lodge-yellow-600",
+        "family": "lodge-yellow",
+        "shade": "600",
+        "value": "oklch(from var(--lodge-yellow-500) calc(l * 0.92) calc(c * 0.92) h)",
+        "resolved": "oklch(from var(--lodge-yellow-base, oklch(89.78% 0.1586 95.79)) calc(l * 0.92) calc(c * 0.92) h)"
+      },
+      {
+        "name": "--lodge-yellow-700",
+        "family": "lodge-yellow",
+        "shade": "700",
+        "value": "oklch(from var(--lodge-yellow-500) calc(l * 0.85) calc(c * 0.84) h)",
+        "resolved": "oklch(from var(--lodge-yellow-base, oklch(89.78% 0.1586 95.79)) calc(l * 0.85) calc(c * 0.84) h)"
+      },
+      {
+        "name": "--lodge-yellow-800",
+        "family": "lodge-yellow",
+        "shade": "800",
+        "value": "oklch(from var(--lodge-yellow-500) calc(l * 0.77) calc(c * 0.75) h)",
+        "resolved": "oklch(from var(--lodge-yellow-base, oklch(89.78% 0.1586 95.79)) calc(l * 0.77) calc(c * 0.75) h)"
+      },
+      {
+        "name": "--lodge-yellow-900",
+        "family": "lodge-yellow",
+        "shade": "900",
+        "value": "oklch(from var(--lodge-yellow-500) calc(l * 0.69) calc(c * 0.67) h)",
+        "resolved": "oklch(from var(--lodge-yellow-base, oklch(89.78% 0.1586 95.79)) calc(l * 0.69) calc(c * 0.67) h)"
+      },
+      {
+        "name": "--lodge-yellow-950",
+        "family": "lodge-yellow",
+        "shade": "950",
+        "value": "oklch(from var(--lodge-yellow-500) calc(l * 0.60) calc(c * 0.58) h)",
+        "resolved": "oklch(from var(--lodge-yellow-base, oklch(89.78% 0.1586 95.79)) calc(l * 0.60) calc(c * 0.58) h)"
+      },
+      {
+        "name": "--mist-500",
+        "family": "mist",
+        "shade": "500",
+        "value": "var(--mist-base, oklch(96.115% 0.00011 271.152))",
+        "resolved": "var(--mist-base, oklch(96.115% 0.00011 271.152))"
+      },
+      {
+        "name": "--nude-ember-50",
+        "family": "nude-ember",
+        "shade": "50",
+        "value": "oklch(from var(--nude-ember-500) calc(l + (1 - l) * 0.48) calc(c * 0.47) h)",
+        "resolved": "oklch(from var(--nude-ember-base, oklch(80.63% 0.0853 20)) calc(l + (1 - l) * 0.48) calc(c * 0.47) h)"
+      },
+      {
+        "name": "--nude-ember-100",
+        "family": "nude-ember",
+        "shade": "100",
+        "value": "oklch(from var(--nude-ember-500) calc(l + (1 - l) * 0.37) calc(c * 0.57) h)",
+        "resolved": "oklch(from var(--nude-ember-base, oklch(80.63% 0.0853 20)) calc(l + (1 - l) * 0.37) calc(c * 0.57) h)"
+      },
+      {
+        "name": "--nude-ember-200",
+        "family": "nude-ember",
+        "shade": "200",
+        "value": "oklch(from var(--nude-ember-500) calc(l + (1 - l) * 0.27) calc(c * 0.68) h)",
+        "resolved": "oklch(from var(--nude-ember-base, oklch(80.63% 0.0853 20)) calc(l + (1 - l) * 0.27) calc(c * 0.68) h)"
+      },
+      {
+        "name": "--nude-ember-300",
+        "family": "nude-ember",
+        "shade": "300",
+        "value": "oklch(from var(--nude-ember-500) calc(l + (1 - l) * 0.17) calc(c * 0.79) h)",
+        "resolved": "oklch(from var(--nude-ember-base, oklch(80.63% 0.0853 20)) calc(l + (1 - l) * 0.17) calc(c * 0.79) h)"
+      },
+      {
+        "name": "--nude-ember-400",
+        "family": "nude-ember",
+        "shade": "400",
+        "value": "oklch(from var(--nude-ember-500) calc(l + (1 - l) * 0.08) calc(c * 0.90) h)",
+        "resolved": "oklch(from var(--nude-ember-base, oklch(80.63% 0.0853 20)) calc(l + (1 - l) * 0.08) calc(c * 0.90) h)"
+      },
+      {
+        "name": "--nude-ember-500",
+        "family": "nude-ember",
+        "shade": "500",
+        "value": "var(--nude-ember-base, oklch(80.63% 0.0853 20))",
+        "resolved": "var(--nude-ember-base, oklch(80.63% 0.0853 20))"
+      },
+      {
+        "name": "--nude-ember-600",
+        "family": "nude-ember",
+        "shade": "600",
+        "value": "oklch(from var(--nude-ember-500) calc(l * 0.93) calc(c * 0.92) h)",
+        "resolved": "oklch(from var(--nude-ember-base, oklch(80.63% 0.0853 20)) calc(l * 0.93) calc(c * 0.92) h)"
+      },
+      {
+        "name": "--nude-ember-700",
+        "family": "nude-ember",
+        "shade": "700",
+        "value": "oklch(from var(--nude-ember-500) calc(l * 0.85) calc(c * 0.83) h)",
+        "resolved": "oklch(from var(--nude-ember-base, oklch(80.63% 0.0853 20)) calc(l * 0.85) calc(c * 0.83) h)"
+      },
+      {
+        "name": "--nude-ember-800",
+        "family": "nude-ember",
+        "shade": "800",
+        "value": "oklch(from var(--nude-ember-500) calc(l * 0.77) calc(c * 0.75) h)",
+        "resolved": "oklch(from var(--nude-ember-base, oklch(80.63% 0.0853 20)) calc(l * 0.77) calc(c * 0.75) h)"
+      },
+      {
+        "name": "--nude-ember-900",
+        "family": "nude-ember",
+        "shade": "900",
+        "value": "oklch(from var(--nude-ember-500) calc(l * 0.69) calc(c * 0.66) h)",
+        "resolved": "oklch(from var(--nude-ember-base, oklch(80.63% 0.0853 20)) calc(l * 0.69) calc(c * 0.66) h)"
+      },
+      {
+        "name": "--nude-ember-950",
+        "family": "nude-ember",
+        "shade": "950",
+        "value": "oklch(from var(--nude-ember-500) calc(l * 0.61) calc(c * 0.57) h)",
+        "resolved": "oklch(from var(--nude-ember-base, oklch(80.63% 0.0853 20)) calc(l * 0.61) calc(c * 0.57) h)"
+      },
+      {
+        "name": "--oxblood-50",
+        "family": "oxblood",
+        "shade": "50",
+        "value": "oklch(from var(--oxblood-500) calc(l + (1 - l) * 0.51) calc(c * 0.44) h)",
+        "resolved": "oklch(from var(--oxblood-base, oklch(37.2% 0.0993 4.1)) calc(l + (1 - l) * 0.51) calc(c * 0.44) h)"
+      },
+      {
+        "name": "--oxblood-100",
+        "family": "oxblood",
+        "shade": "100",
+        "value": "oklch(from var(--oxblood-500) calc(l + (1 - l) * 0.41) calc(c * 0.54) h)",
+        "resolved": "oklch(from var(--oxblood-base, oklch(37.2% 0.0993 4.1)) calc(l + (1 - l) * 0.41) calc(c * 0.54) h)"
+      },
+      {
+        "name": "--oxblood-200",
+        "family": "oxblood",
+        "shade": "200",
+        "value": "oklch(from var(--oxblood-500) calc(l + (1 - l) * 0.31) calc(c * 0.65) h)",
+        "resolved": "oklch(from var(--oxblood-base, oklch(37.2% 0.0993 4.1)) calc(l + (1 - l) * 0.31) calc(c * 0.65) h)"
+      },
+      {
+        "name": "--oxblood-300",
+        "family": "oxblood",
+        "shade": "300",
+        "value": "oklch(from var(--oxblood-500) calc(l + (1 - l) * 0.21) calc(c * 0.76) h)",
+        "resolved": "oklch(from var(--oxblood-base, oklch(37.2% 0.0993 4.1)) calc(l + (1 - l) * 0.21) calc(c * 0.76) h)"
+      },
+      {
+        "name": "--oxblood-400",
+        "family": "oxblood",
+        "shade": "400",
+        "value": "oklch(from var(--oxblood-500) calc(l + (1 - l) * 0.10) calc(c * 0.88) h)",
+        "resolved": "oklch(from var(--oxblood-base, oklch(37.2% 0.0993 4.1)) calc(l + (1 - l) * 0.10) calc(c * 0.88) h)"
+      },
+      {
+        "name": "--oxblood-500",
+        "family": "oxblood",
+        "shade": "500",
+        "value": "var(--oxblood-base, oklch(37.2% 0.0993 4.1))",
+        "resolved": "var(--oxblood-base, oklch(37.2% 0.0993 4.1))"
+      },
+      {
+        "name": "--oxblood-600",
+        "family": "oxblood",
+        "shade": "600",
+        "value": "oklch(from var(--oxblood-500) calc(l * 0.93) calc(c * 0.92) h)",
+        "resolved": "oklch(from var(--oxblood-base, oklch(37.2% 0.0993 4.1)) calc(l * 0.93) calc(c * 0.92) h)"
+      },
+      {
+        "name": "--oxblood-700",
+        "family": "oxblood",
+        "shade": "700",
+        "value": "oklch(from var(--oxblood-500) calc(l * 0.86) calc(c * 0.83) h)",
+        "resolved": "oklch(from var(--oxblood-base, oklch(37.2% 0.0993 4.1)) calc(l * 0.86) calc(c * 0.83) h)"
+      },
+      {
+        "name": "--oxblood-800",
+        "family": "oxblood",
+        "shade": "800",
+        "value": "oklch(from var(--oxblood-500) calc(l * 0.79) calc(c * 0.75) h)",
+        "resolved": "oklch(from var(--oxblood-base, oklch(37.2% 0.0993 4.1)) calc(l * 0.79) calc(c * 0.75) h)"
+      },
+      {
+        "name": "--oxblood-900",
+        "family": "oxblood",
+        "shade": "900",
+        "value": "oklch(from var(--oxblood-500) calc(l * 0.72) calc(c * 0.66) h)",
+        "resolved": "oklch(from var(--oxblood-base, oklch(37.2% 0.0993 4.1)) calc(l * 0.72) calc(c * 0.66) h)"
+      },
+      {
+        "name": "--oxblood-950",
+        "family": "oxblood",
+        "shade": "950",
+        "value": "oklch(from var(--oxblood-500) calc(l * 0.65) calc(c * 0.56) h)",
+        "resolved": "oklch(from var(--oxblood-base, oklch(37.2% 0.0993 4.1)) calc(l * 0.65) calc(c * 0.56) h)"
+      },
+      {
+        "name": "--oxidized-teal-50",
+        "family": "oxidized-teal",
+        "shade": "50",
+        "value": "oklch(from var(--oxidized-teal-500) calc(l + (1 - l) * 0.50) calc(c * 0.55) h)",
+        "resolved": "oklch(from var(--oxidized-teal-base, oklch(49.17% 0.0748 217.82)) calc(l + (1 - l) * 0.50) calc(c * 0.55) h)"
+      },
+      {
+        "name": "--oxidized-teal-100",
+        "family": "oxidized-teal",
+        "shade": "100",
+        "value": "oklch(from var(--oxidized-teal-500) calc(l + (1 - l) * 0.40) calc(c * 0.65) h)",
+        "resolved": "oklch(from var(--oxidized-teal-base, oklch(49.17% 0.0748 217.82)) calc(l + (1 - l) * 0.40) calc(c * 0.65) h)"
+      },
+      {
+        "name": "--oxidized-teal-200",
+        "family": "oxidized-teal",
+        "shade": "200",
+        "value": "oklch(from var(--oxidized-teal-500) calc(l + (1 - l) * 0.30) calc(c * 0.76) h)",
+        "resolved": "oklch(from var(--oxidized-teal-base, oklch(49.17% 0.0748 217.82)) calc(l + (1 - l) * 0.30) calc(c * 0.76) h)"
+      },
+      {
+        "name": "--oxidized-teal-300",
+        "family": "oxidized-teal",
+        "shade": "300",
+        "value": "oklch(from var(--oxidized-teal-500) calc(l + (1 - l) * 0.20) calc(c * 0.86) h)",
+        "resolved": "oklch(from var(--oxidized-teal-base, oklch(49.17% 0.0748 217.82)) calc(l + (1 - l) * 0.20) calc(c * 0.86) h)"
+      },
+      {
+        "name": "--oxidized-teal-400",
+        "family": "oxidized-teal",
+        "shade": "400",
+        "value": "oklch(from var(--oxidized-teal-500) calc(l + (1 - l) * 0.10) calc(c * 0.94) h)",
+        "resolved": "oklch(from var(--oxidized-teal-base, oklch(49.17% 0.0748 217.82)) calc(l + (1 - l) * 0.10) calc(c * 0.94) h)"
+      },
+      {
+        "name": "--oxidized-teal-500",
+        "family": "oxidized-teal",
+        "shade": "500",
+        "value": "var(--oxidized-teal-base, oklch(49.17% 0.0748 217.82))",
+        "resolved": "var(--oxidized-teal-base, oklch(49.17% 0.0748 217.82))"
+      },
+      {
+        "name": "--oxidized-teal-600",
+        "family": "oxidized-teal",
+        "shade": "600",
+        "value": "oklch(from var(--oxidized-teal-500) calc(l * 0.93) calc(c * 0.92) h)",
+        "resolved": "oklch(from var(--oxidized-teal-base, oklch(49.17% 0.0748 217.82)) calc(l * 0.93) calc(c * 0.92) h)"
+      },
+      {
+        "name": "--oxidized-teal-700",
+        "family": "oxidized-teal",
+        "shade": "700",
+        "value": "oklch(from var(--oxidized-teal-500) calc(l * 0.86) calc(c * 0.84) h)",
+        "resolved": "oklch(from var(--oxidized-teal-base, oklch(49.17% 0.0748 217.82)) calc(l * 0.86) calc(c * 0.84) h)"
+      },
+      {
+        "name": "--oxidized-teal-800",
+        "family": "oxidized-teal",
+        "shade": "800",
+        "value": "oklch(from var(--oxidized-teal-500) calc(l * 0.78) calc(c * 0.76) h)",
+        "resolved": "oklch(from var(--oxidized-teal-base, oklch(49.17% 0.0748 217.82)) calc(l * 0.78) calc(c * 0.76) h)"
+      },
+      {
+        "name": "--oxidized-teal-900",
+        "family": "oxidized-teal",
+        "shade": "900",
+        "value": "oklch(from var(--oxidized-teal-500) calc(l * 0.71) calc(c * 0.67) h)",
+        "resolved": "oklch(from var(--oxidized-teal-base, oklch(49.17% 0.0748 217.82)) calc(l * 0.71) calc(c * 0.67) h)"
+      },
+      {
+        "name": "--oxidized-teal-950",
+        "family": "oxidized-teal",
+        "shade": "950",
+        "value": "oklch(from var(--oxidized-teal-500) calc(l * 0.63) calc(c * 0.58) h)",
+        "resolved": "oklch(from var(--oxidized-teal-base, oklch(49.17% 0.0748 217.82)) calc(l * 0.63) calc(c * 0.58) h)"
+      },
+      {
+        "name": "--paper-50",
+        "family": "paper",
+        "shade": "50",
+        "value": "oklch(from var(--paper-500) calc(l + (1 - l) * 0.95) calc(c * 0.47) h)",
+        "resolved": "oklch(from var(--paper-base, oklch(98.2% 0 11.251)) calc(l + (1 - l) * 0.95) calc(c * 0.47) h)"
+      },
+      {
+        "name": "--paper-100",
+        "family": "paper",
+        "shade": "100",
+        "value": "oklch(from var(--paper-500) calc(l + (1 - l) * 0.80) calc(c * 0.57) h)",
+        "resolved": "oklch(from var(--paper-base, oklch(98.2% 0 11.251)) calc(l + (1 - l) * 0.80) calc(c * 0.57) h)"
+      },
+      {
+        "name": "--paper-200",
+        "family": "paper",
+        "shade": "200",
+        "value": "oklch(from var(--paper-500) calc(l + (1 - l) * 0.65) calc(c * 0.68) h)",
+        "resolved": "oklch(from var(--paper-base, oklch(98.2% 0 11.251)) calc(l + (1 - l) * 0.65) calc(c * 0.68) h)"
+      },
+      {
+        "name": "--paper-300",
+        "family": "paper",
+        "shade": "300",
+        "value": "oklch(from var(--paper-500) calc(l + (1 - l) * 0.35) calc(c * 0.79) h)",
+        "resolved": "oklch(from var(--paper-base, oklch(98.2% 0 11.251)) calc(l + (1 - l) * 0.35) calc(c * 0.79) h)"
+      },
+      {
+        "name": "--paper-400",
+        "family": "paper",
+        "shade": "400",
+        "value": "oklch(from var(--paper-500) calc(l + (1 - l) * 0.18) calc(c * 0.90) h)",
+        "resolved": "oklch(from var(--paper-base, oklch(98.2% 0 11.251)) calc(l + (1 - l) * 0.18) calc(c * 0.90) h)"
+      },
+      {
+        "name": "--paper-500",
+        "family": "paper",
+        "shade": "500",
+        "value": "var(--paper-base, oklch(98.2% 0 11.251))",
+        "resolved": "var(--paper-base, oklch(98.2% 0 11.251))"
+      },
+      {
+        "name": "--paper-600",
+        "family": "paper",
+        "shade": "600",
+        "value": "oklch(from var(--paper-500) calc(l * 0.963) calc(c * 0.92) h)",
+        "resolved": "oklch(from var(--paper-base, oklch(98.2% 0 11.251)) calc(l * 0.963) calc(c * 0.92) h)"
+      },
+      {
+        "name": "--paper-700",
+        "family": "paper",
+        "shade": "700",
+        "value": "oklch(from var(--paper-500) calc(l * 0.924) calc(c * 0.83) h)",
+        "resolved": "oklch(from var(--paper-base, oklch(98.2% 0 11.251)) calc(l * 0.924) calc(c * 0.83) h)"
+      },
+      {
+        "name": "--paper-800",
+        "family": "paper",
+        "shade": "800",
+        "value": "oklch(from var(--paper-500) calc(l * 0.886) calc(c * 0.75) h)",
+        "resolved": "oklch(from var(--paper-base, oklch(98.2% 0 11.251)) calc(l * 0.886) calc(c * 0.75) h)"
+      },
+      {
+        "name": "--paper-900",
+        "family": "paper",
+        "shade": "900",
+        "value": "oklch(from var(--paper-500) calc(l * 0.845) calc(c * 0.66) h)",
+        "resolved": "oklch(from var(--paper-base, oklch(98.2% 0 11.251)) calc(l * 0.845) calc(c * 0.66) h)"
+      },
+      {
+        "name": "--paper-950",
+        "family": "paper",
+        "shade": "950",
+        "value": "oklch(from var(--paper-500) calc(l * 0.806) calc(c * 0.57) h)",
+        "resolved": "oklch(from var(--paper-base, oklch(98.2% 0 11.251)) calc(l * 0.806) calc(c * 0.57) h)"
+      },
+      {
+        "name": "--smoke-50",
+        "family": "smoke",
+        "shade": "50",
+        "value": "oklch(from var(--smoke-500) calc(l + (1 - l) * 0.53) calc(c * 0.48) h)",
+        "resolved": "oklch(from var(--smoke-base, oklch(33.51% 0.0102 139.44)) calc(l + (1 - l) * 0.53) calc(c * 0.48) h)"
+      },
+      {
+        "name": "--smoke-100",
+        "family": "smoke",
+        "shade": "100",
+        "value": "oklch(from var(--smoke-500) calc(l + (1 - l) * 0.43) calc(c * 0.56) h)",
+        "resolved": "oklch(from var(--smoke-base, oklch(33.51% 0.0102 139.44)) calc(l + (1 - l) * 0.43) calc(c * 0.56) h)"
+      },
+      {
+        "name": "--smoke-200",
+        "family": "smoke",
+        "shade": "200",
+        "value": "oklch(from var(--smoke-500) calc(l + (1 - l) * 0.33) calc(c * 0.70) h)",
+        "resolved": "oklch(from var(--smoke-base, oklch(33.51% 0.0102 139.44)) calc(l + (1 - l) * 0.33) calc(c * 0.70) h)"
+      },
+      {
+        "name": "--smoke-300",
+        "family": "smoke",
+        "shade": "300",
+        "value": "oklch(from var(--smoke-500) calc(l + (1 - l) * 0.23) calc(c * 0.72) h)",
+        "resolved": "oklch(from var(--smoke-base, oklch(33.51% 0.0102 139.44)) calc(l + (1 - l) * 0.23) calc(c * 0.72) h)"
+      },
+      {
+        "name": "--smoke-400",
+        "family": "smoke",
+        "shade": "400",
+        "value": "oklch(from var(--smoke-500) calc(l + (1 - l) * 0.11) calc(c * 0.95) h)",
+        "resolved": "oklch(from var(--smoke-base, oklch(33.51% 0.0102 139.44)) calc(l + (1 - l) * 0.11) calc(c * 0.95) h)"
+      },
+      {
+        "name": "--smoke-500",
+        "family": "smoke",
+        "shade": "500",
+        "value": "var(--smoke-base, oklch(33.51% 0.0102 139.44))",
+        "resolved": "var(--smoke-base, oklch(33.51% 0.0102 139.44))"
+      },
+      {
+        "name": "--smoke-600",
+        "family": "smoke",
+        "shade": "600",
+        "value": "oklch(from var(--smoke-500) calc(l * 0.93) calc(c * 0.80) h)",
+        "resolved": "oklch(from var(--smoke-base, oklch(33.51% 0.0102 139.44)) calc(l * 0.93) calc(c * 0.80) h)"
+      },
+      {
+        "name": "--smoke-700",
+        "family": "smoke",
+        "shade": "700",
+        "value": "oklch(from var(--smoke-500) calc(l * 0.87) calc(c * 0.81) h)",
+        "resolved": "oklch(from var(--smoke-base, oklch(33.51% 0.0102 139.44)) calc(l * 0.87) calc(c * 0.81) h)"
+      },
+      {
+        "name": "--smoke-800",
+        "family": "smoke",
+        "shade": "800",
+        "value": "oklch(from var(--smoke-500) calc(l * 0.80) calc(c * 0.69) h)",
+        "resolved": "oklch(from var(--smoke-base, oklch(33.51% 0.0102 139.44)) calc(l * 0.80) calc(c * 0.69) h)"
+      },
+      {
+        "name": "--smoke-900",
+        "family": "smoke",
+        "shade": "900",
+        "value": "oklch(from var(--smoke-500) calc(l * 0.74) calc(c * 0.70) h)",
+        "resolved": "oklch(from var(--smoke-base, oklch(33.51% 0.0102 139.44)) calc(l * 0.74) calc(c * 0.70) h)"
+      },
+      {
+        "name": "--smoke-950",
+        "family": "smoke",
+        "shade": "950",
+        "value": "oklch(from var(--smoke-500) calc(l * 0.67) calc(c * 0.48) h)",
+        "resolved": "oklch(from var(--smoke-base, oklch(33.51% 0.0102 139.44)) calc(l * 0.67) calc(c * 0.48) h)"
+      },
+      {
+        "name": "--whiskey-sour-50",
+        "family": "whiskey-sour",
+        "shade": "50",
+        "value": "oklch(from var(--whiskey-sour-500) calc(l + (1 - l) * 0.50) calc(c * 0.48) h)",
+        "resolved": "oklch(from var(--whiskey-sour-base, oklch(83.522% 0.0518 75.687)) calc(l + (1 - l) * 0.50) calc(c * 0.48) h)"
+      },
+      {
+        "name": "--whiskey-sour-100",
+        "family": "whiskey-sour",
+        "shade": "100",
+        "value": "oklch(from var(--whiskey-sour-500) calc(l + (1 - l) * 0.40) calc(c * 0.60) h)",
+        "resolved": "oklch(from var(--whiskey-sour-base, oklch(83.522% 0.0518 75.687)) calc(l + (1 - l) * 0.40) calc(c * 0.60) h)"
+      },
+      {
+        "name": "--whiskey-sour-200",
+        "family": "whiskey-sour",
+        "shade": "200",
+        "value": "oklch(from var(--whiskey-sour-500) calc(l + (1 - l) * 0.30) calc(c * 0.70) h)",
+        "resolved": "oklch(from var(--whiskey-sour-base, oklch(83.522% 0.0518 75.687)) calc(l + (1 - l) * 0.30) calc(c * 0.70) h)"
+      },
+      {
+        "name": "--whiskey-sour-300",
+        "family": "whiskey-sour",
+        "shade": "300",
+        "value": "oklch(from var(--whiskey-sour-500) calc(l + (1 - l) * 0.21) calc(c * 0.81) h)",
+        "resolved": "oklch(from var(--whiskey-sour-base, oklch(83.522% 0.0518 75.687)) calc(l + (1 - l) * 0.21) calc(c * 0.81) h)"
+      },
+      {
+        "name": "--whiskey-sour-400",
+        "family": "whiskey-sour",
+        "shade": "400",
+        "value": "oklch(from var(--whiskey-sour-500) calc(l + (1 - l) * 0.10) calc(c * 0.90) h)",
+        "resolved": "oklch(from var(--whiskey-sour-base, oklch(83.522% 0.0518 75.687)) calc(l + (1 - l) * 0.10) calc(c * 0.90) h)"
+      },
+      {
+        "name": "--whiskey-sour-500",
+        "family": "whiskey-sour",
+        "shade": "500",
+        "value": "var(--whiskey-sour-base, oklch(83.522% 0.0518 75.687))",
+        "resolved": "var(--whiskey-sour-base, oklch(83.522% 0.0518 75.687))"
+      },
+      {
+        "name": "--whiskey-sour-600",
+        "family": "whiskey-sour",
+        "shade": "600",
+        "value": "oklch(from var(--whiskey-sour-500) calc(l * 0.92) calc(c * 0.91) h)",
+        "resolved": "oklch(from var(--whiskey-sour-base, oklch(83.522% 0.0518 75.687)) calc(l * 0.92) calc(c * 0.91) h)"
+      },
+      {
+        "name": "--whiskey-sour-700",
+        "family": "whiskey-sour",
+        "shade": "700",
+        "value": "oklch(from var(--whiskey-sour-500) calc(l * 0.85) calc(c * 0.84) h)",
+        "resolved": "oklch(from var(--whiskey-sour-base, oklch(83.522% 0.0518 75.687)) calc(l * 0.85) calc(c * 0.84) h)"
+      },
+      {
+        "name": "--whiskey-sour-800",
+        "family": "whiskey-sour",
+        "shade": "800",
+        "value": "oklch(from var(--whiskey-sour-500) calc(l * 0.77) calc(c * 0.75) h)",
+        "resolved": "oklch(from var(--whiskey-sour-base, oklch(83.522% 0.0518 75.687)) calc(l * 0.77) calc(c * 0.75) h)"
+      },
+      {
+        "name": "--whiskey-sour-900",
+        "family": "whiskey-sour",
+        "shade": "900",
+        "value": "oklch(from var(--whiskey-sour-500) calc(l * 0.69) calc(c * 0.67) h)",
+        "resolved": "oklch(from var(--whiskey-sour-base, oklch(83.522% 0.0518 75.687)) calc(l * 0.69) calc(c * 0.67) h)"
+      },
+      {
+        "name": "--whiskey-sour-950",
+        "family": "whiskey-sour",
+        "shade": "950",
+        "value": "oklch(from var(--whiskey-sour-500) calc(l * 0.61) calc(c * 0.58) h)",
+        "resolved": "oklch(from var(--whiskey-sour-base, oklch(83.522% 0.0518 75.687)) calc(l * 0.61) calc(c * 0.58) h)"
+      }
+    ],
+    "familyAliases": [
+      {
+        "name": "--alpine-linen",
+        "value": "var(--alpine-linen-500)",
+        "resolved": "var(--alpine-linen-base, oklch(93.112% 0.01107 89.719))"
+      },
+      {
+        "name": "--alpine-linen-fade",
+        "value": "var(--alpine-linen-200)",
+        "resolved": "oklch(from var(--alpine-linen-base, oklch(93.112% 0.01107 89.719)) calc(l + (1 - l) * 0.27) calc(c * 0.68) h)"
+      },
+      {
+        "name": "--alpine-linen-muted",
+        "value": "var(--alpine-linen-50)",
+        "resolved": "oklch(from var(--alpine-linen-base, oklch(93.112% 0.01107 89.719)) calc(l + (1 - l) * 0.48) calc(c * 0.47) h)"
+      },
+      {
+        "name": "--ash",
+        "value": "var(--ash-500)",
+        "resolved": "var(--ash-base, oklch(83.035% 0.01728 88.003))"
+      },
+      {
+        "name": "--bandana-red",
+        "value": "var(--bandana-red-500)",
+        "resolved": "var(--bandana-red-base, oklch(61.112% 0.16959 30.026))"
+      },
+      {
+        "name": "--bandana-red-fade",
+        "value": "var(--bandana-red-200)",
+        "resolved": "oklch(from var(--bandana-red-base, oklch(61.112% 0.16959 30.026)) calc(l + (1 - l) * 0.27) calc(c * 0.68) h)"
+      },
+      {
+        "name": "--bandana-red-muted",
+        "value": "var(--bandana-red-50)",
+        "resolved": "oklch(from var(--bandana-red-base, oklch(61.112% 0.16959 30.026)) calc(l + (1 - l) * 0.48) calc(c * 0.47) h)"
+      },
+      {
+        "name": "--copper",
+        "value": "var(--copper-500)",
+        "resolved": "var(--copper-base, oklch(52.61% 0.1011 45.09))"
+      },
+      {
+        "name": "--copper-fade",
+        "value": "var(--copper-200)",
+        "resolved": "oklch(from var(--copper-base, oklch(52.61% 0.1011 45.09)) calc(l + (1 - l) * 0.30) calc(c * 0.66) h)"
+      },
+      {
+        "name": "--copper-muted",
+        "value": "var(--copper-50)",
+        "resolved": "oklch(from var(--copper-base, oklch(52.61% 0.1011 45.09)) calc(l + (1 - l) * 0.51) calc(c * 0.45) h)"
+      },
+      {
+        "name": "--cowboy-umber",
+        "value": "var(--cowboy-umber-500)",
+        "resolved": "var(--cowboy-umber-base, oklch(35.13% 0.0409 33.02))"
+      },
+      {
+        "name": "--cowboy-umber-fade",
+        "value": "var(--cowboy-umber-200)",
+        "resolved": "oklch(from var(--cowboy-umber-base, oklch(35.13% 0.0409 33.02)) calc(l + (1 - l) * 0.32) calc(c * 0.61) h)"
+      },
+      {
+        "name": "--cowboy-umber-muted",
+        "value": "var(--cowboy-umber-50)",
+        "resolved": "oklch(from var(--cowboy-umber-base, oklch(35.13% 0.0409 33.02)) calc(l + (1 - l) * 0.53) calc(c * 0.42) h)"
+      },
+      {
+        "name": "--lake-forest",
+        "value": "var(--lake-forest-500)",
+        "resolved": "var(--lake-forest-base, oklch(27.726% 0.05667 152.427))"
+      },
+      {
+        "name": "--lake-forest-fade",
+        "value": "var(--lake-forest-200)",
+        "resolved": "oklch(from var(--lake-forest-base, oklch(27.726% 0.05667 152.427)) calc(l + (1 - l) * 0.33) calc(c * 0.65) h)"
+      },
+      {
+        "name": "--lake-forest-muted",
+        "value": "var(--lake-forest-50)",
+        "resolved": "oklch(from var(--lake-forest-base, oklch(27.726% 0.05667 152.427)) calc(l + (1 - l) * 0.53) calc(c * 0.45) h)"
+      },
+      {
+        "name": "--lodge-yellow",
+        "value": "var(--lodge-yellow-500)",
+        "resolved": "var(--lodge-yellow-base, oklch(89.78% 0.1586 95.79))"
+      },
+      {
+        "name": "--lodge-yellow-fade",
+        "value": "var(--lodge-yellow-200)",
+        "resolved": "oklch(from var(--lodge-yellow-base, oklch(89.78% 0.1586 95.79)) calc(l + (1 - l) * 0.28) calc(c * 0.78) h)"
+      },
+      {
+        "name": "--lodge-yellow-muted",
+        "value": "var(--lodge-yellow-50)",
+        "resolved": "oklch(from var(--lodge-yellow-base, oklch(89.78% 0.1586 95.79)) calc(l + (1 - l) * 0.47) calc(c * 0.57) h)"
+      },
+      {
+        "name": "--mist",
+        "value": "var(--mist-500)",
+        "resolved": "var(--mist-base, oklch(96.115% 0.00011 271.152))"
+      },
+      {
+        "name": "--nude-ember",
+        "value": "var(--nude-ember-500)",
+        "resolved": "var(--nude-ember-base, oklch(80.63% 0.0853 20))"
+      },
+      {
+        "name": "--nude-ember-fade",
+        "value": "var(--nude-ember-200)",
+        "resolved": "oklch(from var(--nude-ember-base, oklch(80.63% 0.0853 20)) calc(l + (1 - l) * 0.27) calc(c * 0.68) h)"
+      },
+      {
+        "name": "--nude-ember-muted",
+        "value": "var(--nude-ember-50)",
+        "resolved": "oklch(from var(--nude-ember-base, oklch(80.63% 0.0853 20)) calc(l + (1 - l) * 0.48) calc(c * 0.47) h)"
+      },
+      {
+        "name": "--oxblood",
+        "value": "var(--oxblood-500)",
+        "resolved": "var(--oxblood-base, oklch(37.2% 0.0993 4.1))"
+      },
+      {
+        "name": "--oxblood-fade",
+        "value": "var(--oxblood-200)",
+        "resolved": "oklch(from var(--oxblood-base, oklch(37.2% 0.0993 4.1)) calc(l + (1 - l) * 0.31) calc(c * 0.65) h)"
+      },
+      {
+        "name": "--oxblood-muted",
+        "value": "var(--oxblood-50)",
+        "resolved": "oklch(from var(--oxblood-base, oklch(37.2% 0.0993 4.1)) calc(l + (1 - l) * 0.51) calc(c * 0.44) h)"
+      },
+      {
+        "name": "--oxidized-teal",
+        "value": "var(--oxidized-teal-500)",
+        "resolved": "var(--oxidized-teal-base, oklch(49.17% 0.0748 217.82))"
+      },
+      {
+        "name": "--oxidized-teal-fade",
+        "value": "var(--oxidized-teal-200)",
+        "resolved": "oklch(from var(--oxidized-teal-base, oklch(49.17% 0.0748 217.82)) calc(l + (1 - l) * 0.30) calc(c * 0.76) h)"
+      },
+      {
+        "name": "--oxidized-teal-muted",
+        "value": "var(--oxidized-teal-50)",
+        "resolved": "oklch(from var(--oxidized-teal-base, oklch(49.17% 0.0748 217.82)) calc(l + (1 - l) * 0.50) calc(c * 0.55) h)"
+      },
+      {
+        "name": "--paper",
+        "value": "var(--paper-500)",
+        "resolved": "var(--paper-base, oklch(98.2% 0 11.251))"
+      },
+      {
+        "name": "--paper-fade",
+        "value": "var(--paper-200)",
+        "resolved": "oklch(from var(--paper-base, oklch(98.2% 0 11.251)) calc(l + (1 - l) * 0.65) calc(c * 0.68) h)"
+      },
+      {
+        "name": "--paper-muted",
+        "value": "var(--paper-50)",
+        "resolved": "oklch(from var(--paper-base, oklch(98.2% 0 11.251)) calc(l + (1 - l) * 0.95) calc(c * 0.47) h)"
+      },
+      {
+        "name": "--smoke",
+        "value": "var(--smoke-500)",
+        "resolved": "var(--smoke-base, oklch(33.51% 0.0102 139.44))"
+      },
+      {
+        "name": "--smoke-fade",
+        "value": "var(--smoke-200)",
+        "resolved": "oklch(from var(--smoke-base, oklch(33.51% 0.0102 139.44)) calc(l + (1 - l) * 0.33) calc(c * 0.70) h)"
+      },
+      {
+        "name": "--smoke-muted",
+        "value": "var(--smoke-50)",
+        "resolved": "oklch(from var(--smoke-base, oklch(33.51% 0.0102 139.44)) calc(l + (1 - l) * 0.53) calc(c * 0.48) h)"
+      },
+      {
+        "name": "--whiskey-sour",
+        "value": "var(--whiskey-sour-500)",
+        "resolved": "var(--whiskey-sour-base, oklch(83.522% 0.0518 75.687))"
+      },
+      {
+        "name": "--whiskey-sour-fade",
+        "value": "var(--whiskey-sour-200)",
+        "resolved": "oklch(from var(--whiskey-sour-base, oklch(83.522% 0.0518 75.687)) calc(l + (1 - l) * 0.30) calc(c * 0.70) h)"
+      },
+      {
+        "name": "--whiskey-sour-muted",
+        "value": "var(--whiskey-sour-50)",
+        "resolved": "oklch(from var(--whiskey-sour-base, oklch(83.522% 0.0518 75.687)) calc(l + (1 - l) * 0.50) calc(c * 0.48) h)"
+      }
+    ],
+    "semantic": [
+      {
+        "name": "--accent",
+        "value": "var(--copper)",
+        "resolved": "var(--copper-base, oklch(52.61% 0.1011 45.09))"
+      },
+      {
+        "name": "--accent-foreground",
+        "value": "var(--paper)",
+        "resolved": "var(--paper-base, oklch(98.2% 0 11.251))"
+      },
+      {
+        "name": "--background",
+        "value": "var(--paper)",
+        "resolved": "var(--paper-base, oklch(98.2% 0 11.251))"
+      },
+      {
+        "name": "--border",
+        "value": "var(--alpine-linen-600)",
+        "resolved": "oklch(from var(--alpine-linen-base, oklch(93.112% 0.01107 89.719)) calc(l * 0.93) calc(c * 0.92) h)"
+      },
+      {
+        "name": "--card",
+        "value": "var(--paper)",
+        "resolved": "var(--paper-base, oklch(98.2% 0 11.251))"
+      },
+      {
+        "name": "--card-foreground",
+        "value": "var(--smoke)",
+        "resolved": "var(--smoke-base, oklch(33.51% 0.0102 139.44))"
+      },
+      {
+        "name": "--color-button-primary",
+        "value": "var(--bk-button-primary)",
+        "resolved": "var(--bk-button-primary)"
+      },
+      {
+        "name": "--color-button-primary-foreground",
+        "value": "var(--bk-button-primary-foreground)",
+        "resolved": "var(--bk-button-primary-foreground)"
+      },
+      {
+        "name": "--color-button-primary-hover",
+        "value": "var(--bk-button-primary-hover)",
+        "resolved": "var(--bk-button-primary-hover)"
+      },
+      {
+        "name": "--color-button-secondary",
+        "value": "var(--bk-button-secondary)",
+        "resolved": "var(--bk-button-secondary)"
+      },
+      {
+        "name": "--color-button-secondary-foreground",
+        "value": "var(--bk-button-secondary-foreground)",
+        "resolved": "var(--bk-button-secondary-foreground)"
+      },
+      {
+        "name": "--color-button-secondary-hover",
+        "value": "var(--bk-button-secondary-hover)",
+        "resolved": "var(--bk-button-secondary-hover)"
+      },
+      {
+        "name": "--destructive",
+        "value": "var(--bandana-red)",
+        "resolved": "var(--bandana-red-base, oklch(61.112% 0.16959 30.026))"
+      },
+      {
+        "name": "--destructive-foreground",
+        "value": "var(--paper)",
+        "resolved": "var(--paper-base, oklch(98.2% 0 11.251))"
+      },
+      {
+        "name": "--foreground",
+        "value": "var(--smoke)",
+        "resolved": "var(--smoke-base, oklch(33.51% 0.0102 139.44))"
+      },
+      {
+        "name": "--input",
+        "value": "var(--alpine-linen-700)",
+        "resolved": "oklch(from var(--alpine-linen-base, oklch(93.112% 0.01107 89.719)) calc(l * 0.88) calc(c * 0.83) h)"
+      },
+      {
+        "name": "--muted",
+        "value": "var(--alpine-linen-muted)",
+        "resolved": "oklch(from var(--alpine-linen-base, oklch(93.112% 0.01107 89.719)) calc(l + (1 - l) * 0.48) calc(c * 0.47) h)"
+      },
+      {
+        "name": "--muted-foreground",
+        "value": "var(--smoke-300)",
+        "resolved": "oklch(from var(--smoke-base, oklch(33.51% 0.0102 139.44)) calc(l + (1 - l) * 0.23) calc(c * 0.72) h)"
+      },
+      {
+        "name": "--popover",
+        "value": "var(--paper)",
+        "resolved": "var(--paper-base, oklch(98.2% 0 11.251))"
+      },
+      {
+        "name": "--popover-foreground",
+        "value": "var(--smoke)",
+        "resolved": "var(--smoke-base, oklch(33.51% 0.0102 139.44))"
+      },
+      {
+        "name": "--primary",
+        "value": "var(--lake-forest)",
+        "resolved": "var(--lake-forest-base, oklch(27.726% 0.05667 152.427))"
+      },
+      {
+        "name": "--primary-foreground",
+        "value": "var(--paper)",
+        "resolved": "var(--paper-base, oklch(98.2% 0 11.251))"
+      },
+      {
+        "name": "--ring",
+        "value": "var(--copper)",
+        "resolved": "var(--copper-base, oklch(52.61% 0.1011 45.09))"
+      },
+      {
+        "name": "--secondary",
+        "value": "var(--alpine-linen)",
+        "resolved": "var(--alpine-linen-base, oklch(93.112% 0.01107 89.719))"
+      },
+      {
+        "name": "--secondary-foreground",
+        "value": "var(--lake-forest)",
+        "resolved": "var(--lake-forest-base, oklch(27.726% 0.05667 152.427))"
+      },
+      {
+        "name": "--sidebar",
+        "value": "var(--lake-forest)",
+        "resolved": "var(--lake-forest-base, oklch(27.726% 0.05667 152.427))"
+      },
+      {
+        "name": "--sidebar-accent",
+        "value": "var(--lake-forest-800)",
+        "resolved": "oklch(from var(--lake-forest-base, oklch(27.726% 0.05667 152.427)) calc(l * 0.82) calc(c * 0.76) h)"
+      },
+      {
+        "name": "--sidebar-border",
+        "value": "var(--lake-forest)",
+        "resolved": "var(--lake-forest-base, oklch(27.726% 0.05667 152.427))"
+      },
+      {
+        "name": "--sidebar-foreground",
+        "value": "var(--alpine-linen)",
+        "resolved": "var(--alpine-linen-base, oklch(93.112% 0.01107 89.719))"
+      },
+      {
+        "name": "--sidebar-primary",
+        "value": "var(--lake-forest-muted)",
+        "resolved": "oklch(from var(--lake-forest-base, oklch(27.726% 0.05667 152.427)) calc(l + (1 - l) * 0.53) calc(c * 0.45) h)"
+      },
+      {
+        "name": "--sidebar-ring",
+        "value": "var(--lake-forest-muted)",
+        "resolved": "oklch(from var(--lake-forest-base, oklch(27.726% 0.05667 152.427)) calc(l + (1 - l) * 0.53) calc(c * 0.45) h)"
+      }
+    ],
+    "controlColors": [
+      {
+        "name": "control-color-alpine-linen",
+        "bg": "",
+        "fg": "",
+        "border": "",
+        "resolvedBg": ""
+      },
+      {
+        "name": "control-color-bandana-red",
+        "bg": "",
+        "fg": "",
+        "border": "",
+        "resolvedBg": ""
+      },
+      {
+        "name": "control-color-copper",
+        "bg": "",
+        "fg": "",
+        "border": "",
+        "resolvedBg": ""
+      },
+      {
+        "name": "control-color-cowboy-umber",
+        "bg": "",
+        "fg": "",
+        "border": "",
+        "resolvedBg": ""
+      },
+      {
+        "name": "control-color-dark",
+        "bg": "",
+        "fg": "",
+        "border": "",
+        "resolvedBg": ""
+      },
+      {
+        "name": "control-color-lake-forest",
+        "bg": "",
+        "fg": "",
+        "border": "",
+        "resolvedBg": ""
+      },
+      {
+        "name": "control-color-light",
+        "bg": "",
+        "fg": "",
+        "border": "",
+        "resolvedBg": ""
+      },
+      {
+        "name": "control-color-lodge-yellow",
+        "bg": "",
+        "fg": "",
+        "border": "",
+        "resolvedBg": ""
+      },
+      {
+        "name": "control-color-nude-ember",
+        "bg": "",
+        "fg": "",
+        "border": "",
+        "resolvedBg": ""
+      },
+      {
+        "name": "control-color-oxblood",
+        "bg": "",
+        "fg": "",
+        "border": "",
+        "resolvedBg": ""
+      },
+      {
+        "name": "control-color-oxidized-teal",
+        "bg": "",
+        "fg": "",
+        "border": "",
+        "resolvedBg": ""
+      },
+      {
+        "name": "control-color-paper",
+        "bg": "",
+        "fg": "",
+        "border": "",
+        "resolvedBg": ""
+      },
+      {
+        "name": "control-color-smoke",
+        "bg": "",
+        "fg": "",
+        "border": "",
+        "resolvedBg": ""
+      },
+      {
+        "name": "control-color-whiskey-sour",
+        "bg": "",
+        "fg": "",
+        "border": "",
+        "resolvedBg": ""
+      }
+    ],
+    "pairings": [
+      {
+        "background": "--accent",
+        "foreground": "--accent-foreground",
+        "value": "var(--accent)",
+        "foregroundValue": "var(--accent-foreground)"
+      },
+      {
+        "background": "--card",
+        "foreground": "--card-foreground",
+        "value": "var(--card)",
+        "foregroundValue": "var(--card-foreground)"
+      },
+      {
+        "background": "--color-button-primary",
+        "foreground": "--color-button-primary-foreground",
+        "value": "var(--color-button-primary)",
+        "foregroundValue": "var(--color-button-primary-foreground)"
+      },
+      {
+        "background": "--color-button-secondary",
+        "foreground": "--color-button-secondary-foreground",
+        "value": "var(--color-button-secondary)",
+        "foregroundValue": "var(--color-button-secondary-foreground)"
+      },
+      {
+        "background": "--destructive",
+        "foreground": "--destructive-foreground",
+        "value": "var(--destructive)",
+        "foregroundValue": "var(--destructive-foreground)"
+      },
+      {
+        "background": "--muted",
+        "foreground": "--muted-foreground",
+        "value": "var(--muted)",
+        "foregroundValue": "var(--muted-foreground)"
+      },
+      {
+        "background": "--popover",
+        "foreground": "--popover-foreground",
+        "value": "var(--popover)",
+        "foregroundValue": "var(--popover-foreground)"
+      },
+      {
+        "background": "--primary",
+        "foreground": "--primary-foreground",
+        "value": "var(--primary)",
+        "foregroundValue": "var(--primary-foreground)"
+      },
+      {
+        "background": "--secondary",
+        "foreground": "--secondary-foreground",
+        "value": "var(--secondary)",
+        "foregroundValue": "var(--secondary-foreground)"
+      },
+      {
+        "background": "--sidebar",
+        "foreground": "--sidebar-foreground",
+        "value": "var(--sidebar)",
+        "foregroundValue": "var(--sidebar-foreground)"
+      },
+      {
+        "background": "control-color-alpine-linen",
+        "foreground": "control-color-alpine-linen / --fg",
+        "value": "var()",
+        "foregroundValue": "var()"
+      },
+      {
+        "background": "control-color-bandana-red",
+        "foreground": "control-color-bandana-red / --fg",
+        "value": "var()",
+        "foregroundValue": "var()"
+      },
+      {
+        "background": "control-color-copper",
+        "foreground": "control-color-copper / --fg",
+        "value": "var()",
+        "foregroundValue": "var()"
+      },
+      {
+        "background": "control-color-cowboy-umber",
+        "foreground": "control-color-cowboy-umber / --fg",
+        "value": "var()",
+        "foregroundValue": "var()"
+      },
+      {
+        "background": "control-color-dark",
+        "foreground": "control-color-dark / --fg",
+        "value": "var()",
+        "foregroundValue": "var()"
+      },
+      {
+        "background": "control-color-lake-forest",
+        "foreground": "control-color-lake-forest / --fg",
+        "value": "var()",
+        "foregroundValue": "var()"
+      },
+      {
+        "background": "control-color-light",
+        "foreground": "control-color-light / --fg",
+        "value": "var()",
+        "foregroundValue": "var()"
+      },
+      {
+        "background": "control-color-lodge-yellow",
+        "foreground": "control-color-lodge-yellow / --fg",
+        "value": "var()",
+        "foregroundValue": "var()"
+      },
+      {
+        "background": "control-color-nude-ember",
+        "foreground": "control-color-nude-ember / --fg",
+        "value": "var()",
+        "foregroundValue": "var()"
+      },
+      {
+        "background": "control-color-oxblood",
+        "foreground": "control-color-oxblood / --fg",
+        "value": "var()",
+        "foregroundValue": "var()"
+      },
+      {
+        "background": "control-color-oxidized-teal",
+        "foreground": "control-color-oxidized-teal / --fg",
+        "value": "var()",
+        "foregroundValue": "var()"
+      },
+      {
+        "background": "control-color-paper",
+        "foreground": "control-color-paper / --fg",
+        "value": "var()",
+        "foregroundValue": "var()"
+      },
+      {
+        "background": "control-color-smoke",
+        "foreground": "control-color-smoke / --fg",
+        "value": "var()",
+        "foregroundValue": "var()"
+      },
+      {
+        "background": "control-color-whiskey-sour",
+        "foreground": "control-color-whiskey-sour / --fg",
+        "value": "var()",
+        "foregroundValue": "var()"
+      }
+    ]
+  },
+  "general": {
+    "radii": [
+      {
+        "name": "--radius-hairline",
+        "value": "2px",
+        "cssValue": "var(--radius-hairline)"
+      },
+      {
+        "name": "--radius-field",
+        "value": "5px",
+        "cssValue": "var(--radius-field)"
+      },
+      {
+        "name": "--radius-xl2",
+        "value": "1rem",
+        "cssValue": "var(--radius-xl2)"
+      }
+    ],
+    "buttonRadii": [],
+    "shadows": [
+      {
+        "name": "--shadow-2xl",
+        "value": "var(--bk-shadow-2xl)",
+        "cssValue": "var(--shadow-2xl)"
+      },
+      {
+        "name": "--shadow-2xs",
+        "value": "var(--bk-shadow-2xs)",
+        "cssValue": "var(--shadow-2xs)"
+      },
+      {
+        "name": "--shadow-card",
+        "value": "var(--bk-shadow-card)",
+        "cssValue": "var(--shadow-card)"
+      },
+      {
+        "name": "--shadow-float",
+        "value": "var(--bk-shadow-float)",
+        "cssValue": "var(--shadow-float)"
+      },
+      {
+        "name": "--shadow-lg",
+        "value": "var(--bk-shadow-lg)",
+        "cssValue": "var(--shadow-lg)"
+      },
+      {
+        "name": "--shadow-md",
+        "value": "var(--bk-shadow-md)",
+        "cssValue": "var(--shadow-md)"
+      },
+      {
+        "name": "--shadow-sm",
+        "value": "var(--bk-shadow-sm)",
+        "cssValue": "var(--shadow-sm)"
+      },
+      {
+        "name": "--shadow-xl",
+        "value": "var(--bk-shadow-xl)",
+        "cssValue": "var(--shadow-xl)"
+      },
+      {
+        "name": "--shadow-xs",
+        "value": "var(--bk-shadow-xs)",
+        "cssValue": "var(--shadow-xs)"
+      }
+    ],
+    "buttonBorderWidths": [],
+    "controlSizes": [
+      {
+        "name": "btn",
+        "fontSize": "var(--bk-button-font-size)",
+        "lineHeight": "1",
+        "letterSpacing": "0.05em",
+        "paddingTop": "var(--bk-button-ptb)",
+        "paddingBottom": "var(--bk-button-ptb)",
+        "paddingInline": "var(--bk-button-plr)",
+        "borderRadius": "var(--bk-button-radius)",
+        "borderWidth": "var(--bk-button-border-width)"
+      },
+      {
+        "name": "btn-xs",
+        "fontSize": "var(--bk-button-font-size-xs)",
+        "lineHeight": "1",
+        "letterSpacing": "0.05em",
+        "paddingTop": "var(--bk-button-ptb-xs)",
+        "paddingBottom": "var(--bk-button-ptb-xs)",
+        "paddingInline": "var(--bk-button-plr-xs)",
+        "borderRadius": "var(--bk-button-radius-xs)",
+        "borderWidth": "var(--bk-button-border-width)"
+      },
+      {
+        "name": "btn-sm",
+        "fontSize": "var(--bk-button-font-size-sm)",
+        "lineHeight": "1",
+        "letterSpacing": "0.05em",
+        "paddingTop": "var(--bk-button-ptb-sm)",
+        "paddingBottom": "var(--bk-button-ptb-sm)",
+        "paddingInline": "var(--bk-button-plr-sm)",
+        "borderRadius": "var(--bk-button-radius-sm)",
+        "borderWidth": "var(--bk-button-border-width)"
+      },
+      {
+        "name": "btn-md",
+        "fontSize": "var(--bk-button-font-size-md)",
+        "lineHeight": "1",
+        "letterSpacing": "0.05em",
+        "paddingTop": "var(--bk-button-ptb-md)",
+        "paddingBottom": "var(--bk-button-ptb-md)",
+        "paddingInline": "var(--bk-button-plr-md)",
+        "borderRadius": "var(--bk-button-radius-md)",
+        "borderWidth": "var(--bk-button-border-width)"
+      },
+      {
+        "name": "btn-lg",
+        "fontSize": "var(--bk-button-font-size-lg)",
+        "lineHeight": "1",
+        "letterSpacing": "0.05em",
+        "paddingTop": "var(--bk-button-ptb-lg)",
+        "paddingBottom": "var(--bk-button-ptb-lg)",
+        "paddingInline": "var(--bk-button-plr-lg)",
+        "borderRadius": "var(--bk-button-radius-lg)",
+        "borderWidth": "var(--bk-button-border-width-lg)"
+      },
+      {
+        "name": "btn-xl",
+        "fontSize": "var(--bk-button-font-size-xl)",
+        "lineHeight": "1",
+        "letterSpacing": "0.05em",
+        "paddingTop": "var(--bk-button-ptb-xl)",
+        "paddingBottom": "var(--bk-button-ptb-xl)",
+        "paddingInline": "var(--bk-button-plr-xl)",
+        "borderRadius": "var(--bk-button-radius-xl)",
+        "borderWidth": "var(--bk-button-border-width-lg)"
+      }
+    ],
+    "utilityBorderWidths": [
+      {
+        "value": "0",
+        "utilities": [
+          "switch-transparent"
+        ]
+      },
+      {
+        "value": "2px",
+        "utilities": [
+          "control-filled",
+          "control-outline",
+          "control-pill-outline"
+        ]
+      },
+      {
+        "value": "var(--_sw-bw)",
+        "utilities": [
+          "switch-filled",
+          "switch-outline"
+        ]
+      },
+      {
+        "value": "var(--bk-button-border-width-lg)",
+        "utilities": [
+          "btn-lg",
+          "btn-xl"
+        ]
+      },
+      {
+        "value": "var(--bk-button-border-width)",
+        "utilities": [
+          "btn",
+          "btn-xs",
+          "btn-sm",
+          "btn-md"
+        ]
+      },
+      {
+        "value": "var(--bk-checkbox-border-width, 2px)",
+        "utilities": [
+          "checkbox-box"
+        ]
+      },
+      {
+        "value": "var(--bk-input-border-width)",
+        "utilities": [
+          "checkout-field"
+        ]
+      },
+      {
+        "value": "var(--bk-radio-border-width, 2px)",
+        "utilities": [
+          "radio-control"
+        ]
+      },
+      {
+        "value": "var(--bk-slider-border-width, 2px)",
+        "utilities": [
+          "slider-thumb"
+        ]
+      }
+    ]
+  },
+  "gaps": [
+    {
+      "kind": "undefined-family",
+      "family": "spacing",
+      "pattern": "--spacing-[\\w-]+",
+      "references": 0,
+      "note": "No named project custom property is defined for this family. Utility or media-query defaults are not promoted to tokens here."
+    },
+    {
+      "kind": "undefined-family",
+      "family": "breakpoint",
+      "pattern": "--breakpoint-[\\w-]+",
+      "references": 0,
+      "note": "No named project custom property is defined for this family. Utility or media-query defaults are not promoted to tokens here."
+    },
+    {
+      "kind": "undefined-family",
+      "family": "opacity",
+      "pattern": "--opacity-[\\w-]+",
+      "references": 0,
+      "note": "No named project custom property is defined for this family. Utility or media-query defaults are not promoted to tokens here."
+    },
+    {
+      "kind": "undefined-family",
+      "family": "border width",
+      "pattern": "--border-width-[\\w-]+",
+      "references": 0,
+      "note": "No named project custom property is defined for this family. Utility or media-query defaults are not promoted to tokens here."
+    }
+  ],
+  "totals": {
+    "fontFamilies": 6,
+    "fontFaces": 14,
+    "fontRoles": 0,
+    "typeSizes": 0,
+    "primitiveColors": 134,
+    "familyAliases": 38,
+    "semanticColors": 31,
+    "controlColors": 14,
+    "radii": 3,
+    "shadows": 9,
+    "gaps": 4
+  }
+}

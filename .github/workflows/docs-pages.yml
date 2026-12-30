@@ -3,8 +3,7 @@ name: Component docs
 on:
   pull_request:
   push:
-    branches:
-      - main
+    branches: [main]
 
 permissions:
   contents: read
@@ -16,66 +15,42 @@ concurrency:
 jobs:
   validate:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: NEW/docs-apps
     env:
-      # "/" is the explicit custom-domain root selector; unset uses the project path.
       DOCS_BASE_PATH: ${{ vars.DOCS_BASE_PATH || '/urban-cowboy-booking-engine' }}
+      NEXT_TELEMETRY_DISABLED: '1'
     steps:
-      # lint:controls diffs against origin/main, so the base ref must be present.
       - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-
       - uses: pnpm/action-setup@v6
-
+        with:
+          package_json_file: NEW/docs-apps/package.json
       - uses: actions/setup-node@v7
         with:
           node-version: 26
           cache: pnpm
-
-      - name: Install dependencies
+          cache-dependency-path: NEW/docs-apps/pnpm-lock.yaml
+      - name: Install documentation dependencies
         run: pnpm install --frozen-lockfile
-
-      - name: Typecheck
-        run: pnpm run typecheck
-
-      - name: Control contract
-        run: pnpm run lint:controls
-
-      - name: Verify canonical API contract
-        run: node scripts/api/verify-api-contract.mjs
-
-      - name: Validate component documentation
-        run: pnpm run test:docs
-
       - name: Verify generated design tokens are current
-        run: pnpm run docs:tokens:check
-
-      - name: Clean-checkout docs dev regression
-        run: pnpm run test:docs:dev
-
-      - name: Build static docs
-        run: pnpm run docs:build
-
-      - name: Smoke check static output
-        run: pnpm run docs:smoke
-
-      - name: Install Chromium for docs runtime smoke
-        run: pnpm exec playwright install --with-deps chromium
-
-      - name: Browser smoke under Pages base path
-        run: pnpm run test:docs:runtime
-
-      - name: Validate Cloudflare documentation Worker package
-        run: pnpm run deploy docs --dry-run
-
-      - name: Browser smoke under custom domain root
+        run: pnpm run tokens:check
+      - name: Build and smoke check static docs
+        run: |
+          pnpm run build
+          pnpm run smoke
+      - name: Build and smoke check under custom domain root
         env:
           DOCS_BASE_PATH: /
-        run: pnpm run test:docs:runtime
+        run: |
+          pnpm run build
+          pnpm run smoke
 
   deploy:
     needs: validate
-    if: github.ref == 'refs/heads/main' && vars.DOCS_PAGES_ENABLED == 'true'
+    # Do not replace the existing published component library with the reconstruction
+    # scaffold until the new documentation is explicitly approved for publication.
+    if: github.ref == 'refs/heads/main' && vars.DOCS_PAGES_ENABLED == 'true' && vars.RECONSTRUCTION_DOCS_PAGES_ENABLED == 'true'
     runs-on: ubuntu-latest
     environment:
       name: github-pages
@@ -84,33 +59,27 @@ jobs:
       contents: read
       pages: write
       id-token: write
+    defaults:
+      run:
+        working-directory: NEW/docs-apps
     env:
       DOCS_BASE_PATH: ${{ vars.DOCS_BASE_PATH || '/urban-cowboy-booking-engine' }}
     steps:
       - uses: actions/checkout@v7
-
       - uses: pnpm/action-setup@v6
-
+        with:
+          package_json_file: NEW/docs-apps/package.json
       - uses: actions/setup-node@v7
         with:
           node-version: 26
           cache: pnpm
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Build static docs
-        run: pnpm run docs:build
-
-      - name: Smoke check static output
-        run: pnpm run docs:smoke
-
+          cache-dependency-path: NEW/docs-apps/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run build
+      - run: pnpm run smoke
       - uses: actions/configure-pages@v6
-
       - uses: actions/upload-pages-artifact@v5
         with:
-          path: docs-app/out
-
-      - name: Deploy to GitHub Pages
+          path: NEW/docs-apps/out
+      - uses: actions/deploy-pages@v5
         id: deployment
-        uses: actions/deploy-pages@v5

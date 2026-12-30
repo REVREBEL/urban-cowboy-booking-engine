@@ -158,7 +158,7 @@ export function PaginationLink({
       variant={isActive ? "filled" : "transparent"}
       size={size}
       color={color}
-      className={joinClasses("min-w-8 font-number tabular-nums", className)}
+      className={typeof className === "function" ? (state) => joinClasses("min-w-8 font-number tabular-nums", className(state)) : joinClasses("min-w-8 font-number tabular-nums", className)}
       {...props}
     />
   );
