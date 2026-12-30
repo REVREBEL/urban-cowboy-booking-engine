@@ -47,15 +47,15 @@ Every component must have one canonical location and one authoritative implement
 
 Shadcn-style repositories tend to drift over time because true atomic primitives and massive composite widgets end up in the same flat folder, importing each other freely until no one knows where anything lives. To prevent this, this repo enforces a hard two-layer boundary:
 
-1. **Primitives (`src/primitives/`):** Truly atomic, single-concern building blocks (`button`, `input`, `badge`, `dialog`, etc.). Every primitive is a **single, self-contained `.tsx` file** with **zero local imports**.
+1. **Primitives (`src/components/primitives/`):** Truly atomic, single-concern building blocks (`button`, `input`, `badge`, `dialog`, etc.). Every primitive is a **single, self-contained `.tsx` file** with **zero local imports**.
 
 2. **Composites (`src/components/`):** Higher-level widgets (`calendar`, `data-table`, `combobox`, `command`, `sidebar`, `form`, etc.) that legitimately compose multiple primitives together.
 
-**One-way dependency rule:** `src/components/` and app code may import from `@primitives`. Files inside `src/primitives/` may **never** import from each other, from `src/components/`, or from any local utility/alias.
+**One-way dependency rule:** `src/components/` and app code may import from `@primitives`. Files inside `src/components/primitives/` may **never** import from each other, from `src/components/`, or from any local utility/alias.
 
 ---
 
-## 5. Primitive vs. Composite Classification**
+## 5. Primitive vs. Composite Classification
 
 ### **Tier 1: Atomic Primitives**
 
@@ -204,6 +204,8 @@ Component size, complexity or composition does not determine whether it belongs 
 
 ## 9. Component Placement Decision
 
+Classify foundational primitives first, structural layouts second, and non-primitive components by actual page ownership. Shared forms belong in `global/forms/`; other cross-page components belong in `global/ui/`. Otherwise use the owning page directory.
+
 
 ---
 
@@ -215,7 +217,7 @@ Dependencies flow downward. Higher-level components may consume lower-level comp
 
 | Consumer   | Primitives | Global | Layouts | Pages         |
 | ---------- | ---------- | ------ | ------- | ------------- |
-| Primitives | Yes        | No     | No      | No            |
+| Primitives | No         | No     | No      | No            |
 | Global     | Yes        | Yes    | No      | No            |
 | Layouts    | Yes        | Yes    | Yes     | No            |
 | Pages      | Yes        | Yes    | Yes     | Own page only |
@@ -269,7 +271,7 @@ Every component category and page directory must expose its public components th
 Use the established `@components/*` alias for cross-directory component imports.
 
 ```typescript
-import { Button, Dialog } from "@components/primitives";
+import { Button, Dialog } from "@primitives";
 import { ReservationSummary } from "@components/global/ui";
 import { BookingLayout } from "@components/layouts";
 ```
@@ -278,8 +280,8 @@ Deep imports that bypass public component exports are prohibited.
 
 Same-directory relative imports are permitted for internal implementation details. Components must not import from their own barrel when doing so creates circular dependencies.
 
-* `src/primitives/index.ts` is the canonical barrel file re-exporting every primitive (`export * from "./<name>";`).
-* Outside of `src/primitives/`, always import primitives from `@primitives` (never deep relative paths).
+* `src/components/primitives/index.ts` is the canonical barrel file re-exporting every primitive (`export * from "./<name>";`).
+* Outside of `src/components/primitives/`, always import primitives from `@primitives` (never deep relative paths).
 
 Keep all internal repository paths behind standardized `@*` aliases defined in `tsconfig.json` so moving folders later never requires rewriting imports:
 
@@ -299,6 +301,8 @@ Barrel exports must be deliberate. Internal implementation details should not au
 ---
 
 ## 14. Design System Requirements
+
+Follow [Styling Standards](STYLING-STANDARDS.md) for all styling, including the embedded component-scoped CSS exception.
 
 All component tiers must consume the established design system and semantic design tokens.
 
@@ -343,29 +347,10 @@ Do not create standalone `config/` or `state/` directories. Classify configurati
 
 ---
 
-## 16. Component Migration Requirements
-
-When migrating components from `OLD` to `NEW`, the implementing agent must:
-
-1. Identify the component's actual responsibility and usage.
-2. Determine its canonical destination using these guidelines.
-3. Check whether an equivalent implementation already exists in `NEW`.
-4. Copy only required components and their confirmed dependencies.
-5. Consolidate duplicate implementations without losing required functionality.
-6. Correct imports, aliases and barrel exports.
-7. Preserve approved design tokens, accessibility and component behavior.
-8. Validate the component within its intended page.
-9. Record the original and new file locations.
-10. Obtain approval before completing the page migration.
-
-The legacy directory structure is not authoritative. Existing components must be classified according to their responsibilities before being introduced into `NEW`.
-
----
-
-## 17. Mandatory Architecture Rules
+## 16. Mandatory Architecture Rules
 
 * Every component has one canonical implementation.
-* All visual components reside within components/.
+* All visual components reside within `src/components/`.
 * Primitives remain application-agnostic.
 * Global components require established cross-page reuse.
 * Layouts own structure, not business logic.
@@ -376,4 +361,4 @@ The legacy directory structure is not authoritative. Existing components must be
 * Components consume the established design system.
 * No speculative abstractions or duplicate implementations.
 * No automatic component deletion or export removal.
-* These requirements apply to all newly created, migrated and modified Booking Engine components.
+* These requirements apply to all Booking Engine components.
