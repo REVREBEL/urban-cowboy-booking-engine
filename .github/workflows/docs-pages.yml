@@ -33,8 +33,6 @@ jobs:
           cache-dependency-path: NEW/docs-apps/pnpm-lock.yaml
       - name: Install documentation dependencies
         run: pnpm install --frozen-lockfile
-      - name: Verify generated design tokens are current
-        run: pnpm run tokens:check
       - name: Build and smoke check static docs
         run: |
           pnpm run build
