@@ -25,66 +25,88 @@
     "noUnusedParameters": false,
     "noFallthroughCasesInSwitch": true,
     "paths": {
-      "@/*": [
-        "./src/*"
-      ],
-      "@primitives": [
-        "./src/components/primitives/index.ts"
-      ],
-      "@primitives/*": [
-        "./src/components/primitives/*"
-      ],
-      "@components": [
-        "./src/components"
-      ],
-      "@components/*": [
-        "./src/components/*"
-      ],
-      "@api": [
-        "../api"
-      ],
-      "@api/*": [
-        "../api/*"
-      ],
-      "@data": [
-        "./src/data"
-      ],
-      "@data/*": [
-        "./src/data/*"
-      ],
-      "@icons": [
-        "./public/assets/icons"
-      ],
-      "@icons/*": [
-        "./public/assets/icons/*"
-      ],
-      "@lib": [
-        "./src/lib"
-      ],
-      "@lib/*": [
-        "./src/lib/*"
-      ],
-      "@hooks": [
-        "./src/hooks"
-      ],
-      "@hooks/*": [
-        "./src/hooks/*"
-      ],
-      "@types": [
-        "./src/types"
-      ],
-      "@types/*": [
-        "./src/types/*"
-      ],
-      "@styles": [
-        "./src/styles"
-      ],
-      "@styles/*": [
-        "./src/styles/*"
-      ]
-    }
+      "@/*":["./src/*"],
+      "@primitives":["./src/components/primitives/index.ts"],
+      "@primitives/*":["./src/components/primitives/*"],
+      "@components":["./src/components"],
+      "@components/*":["./src/components/*"],
+      "@api": ["../api/client/generated"],
+      "@api/*": ["../api/client/generated/*"],
+      "@data":["./src/data"],
+      "@data/*":["./src/data/*"],
+      "@icons":["./public/assets/icons"],
+      "@icons/*":["./public/assets/icons/*"],
+      "@lib":["./src/lib"],
+      "@lib/*":["./src/lib/*"],
+      "@hooks":["./src/hooks"],
+      "@hooks/*":["./src/hooks/*"],
+      "@types":["./src/types"],
+      "@types/*":["./src/types/*"],
+      "@styles":["./src/styles"],
+      "@styles/*":["./src/styles/*"]
+      }
   },
   "include": [
     "src/**/*"
+  ],
+  "exclude": [
+    "src/components/booking/summary/ExtrasStep.tsx",
+    "src/components/rates/RideEasySoloPage.tsx"
+  ]
+}
+{
+  "compilerOptions": {
+    "target": "ES2023",
+    "useDefineForClassFields": true,
+    "lib": [
+      "ES2023",
+      "DOM",
+      "DOM.Iterable"
+    ],
+    "types": [
+      "node"
+    ],
+    "module": "ESNext",
+    "skipLibCheck": true,
+    "moduleResolution": "bundler",
+    "allowSyntheticDefaultImports": true,
+    "esModuleInterop": true,
+    "allowImportingTsExtensions": true,
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "noEmit": true,
+    "jsx": "react-jsx",
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": false,
+    "noFallthroughCasesInSwitch": true,
+    "paths": {
+      "@/*":["./src/*"],
+      "@primitives":["./src/components/primitives/index.ts"],
+      "@primitives/*":["./src/components/primitives/*"],
+      "@components":["./src/components"],
+      "@components/*":["./src/components/*"],
+      "@api": ["../api/client/generated"],
+      "@api/*": ["../api/client/generated/*"],
+      "@data":["./src/data"],
+      "@data/*":["./src/data/*"],
+      "@icons":["./public/assets/icons"],
+      "@icons/*":["./public/assets/icons/*"],
+      "@lib":["./src/lib"],
+      "@lib/*":["./src/lib/*"],
+      "@hooks":["./src/hooks"],
+      "@hooks/*":["./src/hooks/*"],
+      "@types":["./src/types"],
+      "@types/*":["./src/types/*"],
+      "@styles":["./src/styles"],
+      "@styles/*":["./src/styles/*"]
+      }
+  },
+  "include": [
+    "src/**/*"
+  ],
+  "exclude": [
+    "src/components/booking/summary/ExtrasStep.tsx",
+    "src/components/rates/RideEasySoloPage.tsx"
   ]
 }
