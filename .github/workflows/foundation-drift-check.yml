@@ -2,9 +2,9 @@ name: Foundation Drift Check
 
 on:
   pull_request:
-    branches: [dev, main]
+    branches: [main]
   push:
-    branches: [dev, main]
+    branches: [main]
 
 permissions:
   contents: read
@@ -27,18 +27,23 @@ jobs:
 
       - name: Run Foundation Drift Check
         id: drift
-        continue-on-error: true
+        working-directory: NEW/booking-app
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+          BEFORE_SHA: ${{ github.event.before }}
+          HEAD_SHA: ${{ github.sha }}
         run: |
-          if [ "${{ github.event_name }}" = "pull_request" ]; then
-            DIFF_ARG="--base origin/${{ github.base_ref }}"
-          elif [ "${{ github.event.before }}" != "0000000000000000000000000000000000000000" ] && [ -n "${{ github.event.before }}" ]; then
-            DIFF_ARG="--diff ${{ github.event.before }}..${{ github.sha }}"
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            args=(--base "origin/$BASE_REF")
+          elif [ -n "$BEFORE_SHA" ] && [ "$BEFORE_SHA" != "0000000000000000000000000000000000000000" ]; then
+            args=(--diff "$BEFORE_SHA..$HEAD_SHA")
           else
-            DIFF_ARG="--all"
+            args=(--all)
           fi
 
           set +e
-          node scripts/foundation-drift.mjs check $DIFF_ARG --format markdown --html .foundation/drift-report.html > drift-summary.md
+          node scripts/foundation-drift.mjs check "${args[@]}" --format markdown --html .foundation/drift-report.html > drift-summary.md 2>&1
           EXIT_CODE=$?
           set -e
 
@@ -51,19 +56,20 @@ jobs:
         with:
           name: foundation-drift-report
           path: |
-            .foundation/drift-report.html
-            .foundation/last-drift-report.json
+            NEW/booking-app/.foundation/drift-report.html
+            NEW/booking-app/.foundation/last-drift-report.json
           retention-days: 14
 
       - name: Comment PR with Score & Checklist
-        if: github.event_name == 'pull_request' && always()
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && always()
         uses: actions/github-script@v7
         with:
           script: |
             const fs = require('fs');
-            const body = fs.readFileSync('drift-summary.md', 'utf8');
             const marker = '<!-- foundation-drift-report -->';
-            const { data: comments } = await github.rest.issues.listComments({
+            const report = fs.existsSync('NEW/booking-app/drift-summary.md') ? fs.readFileSync('NEW/booking-app/drift-summary.md', 'utf8') : 'Foundation drift check did not complete.';
+            const body = marker + '\n' + report.slice(0, 60000);
+            const comments = await github.paginate(github.rest.issues.listComments, {
               owner: context.repo.owner,
               repo: context.repo.repo,
               issue_number: context.issue.number,
@@ -86,7 +92,7 @@ jobs:
             }
 
       - name: Enforce Compliance Gate
-        if: steps.drift.outputs.exit_code != '0'
+        if: always() && steps.drift.outputs.exit_code != '0'
         run: |
           echo "Foundation drift check failed. Resolve items as fixed, or add an explicit override in .foundation/drift-overrides.json."
           exit 1
