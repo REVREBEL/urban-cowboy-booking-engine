@@ -5,6 +5,7 @@ on:
     branches: [main]
   push:
     branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -19,11 +20,16 @@ jobs:
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: "22"
+
+      - name: Test Foundation Drift Runner
+        working-directory: NEW/booking-app
+        run: node --test scripts/foundation-drift.test.mjs
 
       - name: Run Foundation Drift Check
         id: drift
@@ -68,7 +74,7 @@ jobs:
             const fs = require('fs');
             const marker = '<!-- foundation-drift-report -->';
             const report = fs.existsSync('NEW/booking-app/drift-summary.md') ? fs.readFileSync('NEW/booking-app/drift-summary.md', 'utf8') : 'Foundation drift check did not complete.';
-            const body = marker + '\n' + report.slice(0, 60000);
+            const body = report.includes(marker) ? report.slice(0, 60000) : marker + '\n' + report.slice(0, 60000);
             const comments = await github.paginate(github.rest.issues.listComments, {
               owner: context.repo.owner,
               repo: context.repo.repo,

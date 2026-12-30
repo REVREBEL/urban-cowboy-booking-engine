@@ -35,6 +35,10 @@ jobs:
         run: |
           node scripts/foundation-drift.mjs update --reason "$UPDATE_REASON"
 
+      - name: Verify Updated Locks
+        working-directory: NEW/booking-app
+        run: node scripts/foundation-drift.mjs check --all
+
       - name: Check for Lock File Changes
         id: changes
         working-directory: NEW/booking-app
