@@ -197,21 +197,21 @@ function BookingApp() {
     };
   }, [studio]);
 
-  if (allowed === null || layout === null) {
-    return (
-      <div className="grid min-h-dvh place-items-center bg-background text-foreground">
-        <Spinner size="lg" color="primary" label="Loading booking configuration…" />
-      </div>
-    );
-  }
-
-  if (!allowed) {
+  if (allowed === false) {
     return (
       <main className="grid min-h-dvh place-items-center bg-background p-8 text-foreground">
         <p className="font-body text-sm text-muted-foreground">
           Booking Studio is disabled for this location.
         </p>
       </main>
+    );
+  }
+
+  if (allowed === null || layout === null) {
+    return (
+      <div className="grid min-h-dvh place-items-center bg-background text-foreground">
+        <Spinner size="lg" color="primary" label="Loading booking configuration…" />
+      </div>
     );
   }
 

@@ -1,8 +1,16 @@
 import { Hono, type Context } from "hono";
 import { fromHono, OpenAPIRoute } from "chanfana";
 import { z } from "zod";
-import { jsonError } from "../middleware/cors.ts";
-import type { Env, WorkerEnv } from "../types/env.ts";
+import {
+  serveEngineOptionFlags,
+  serveIconSvg,
+  serveLocations,
+  serveSiteSettings,
+  serveStudioConfig,
+} from "../lib/content-reads.ts";
+import { serveMewsHotel } from "../lib/mews-hotel.ts";
+import { serveThemeCss } from "../lib/theme-css.ts";
+import type { WorkerEnv } from "../types/env.ts";
 
 type BootstrapContext = Context<WorkerEnv>;
 
@@ -12,11 +20,16 @@ const response = (schema: z.ZodType, description: string) => ({
   content: { "application/json": { schema } },
 });
 
-const missingD1 = (c: BootstrapContext) => jsonError(c, "d1_not_configured", 503);
-const missingMews = (c: BootstrapContext) => jsonError(c, "mews_not_configured", 503);
-
-const hasMewsConfig = (env: Env): boolean =>
-  Boolean(env.MEWS_BASE_URL && env.MEWS_CLIENT && env.MEWS_HOTEL_ID && env.MEWS_CONFIG_ID);
+/** Explicit list of routes implemented in the migrated Worker (Slice 01). */
+export const MIGRATED_BOOTSTRAP_ROUTES = [
+  { method: "GET", path: "/api/theme.css", openapiPath: "/api/theme.css" },
+  { method: "GET", path: "/api/icons/:id.svg", openapiPath: "/api/icons/{iconId}.svg" },
+  { method: "GET", path: "/api/engine-options/flags", openapiPath: "/api/engine-options/flags" },
+  { method: "GET", path: "/api/content/site-settings", openapiPath: "/api/content/site-settings" },
+  { method: "GET", path: "/api/content/locations", openapiPath: "/api/content/locations" },
+  { method: "GET", path: "/api/studio/config", openapiPath: "/api/studio/config" },
+  { method: "GET", path: "/api/mews/hotel", openapiPath: "/api/mews/hotel" },
+] as const;
 
 class ThemeCssRoute extends OpenAPIRoute {
   schema = {
@@ -24,12 +37,14 @@ class ThemeCssRoute extends OpenAPIRoute {
     security: [],
     responses: {
       200: { description: "CSS stylesheet", content: { "text/css": { schema: z.string() } } },
+      304: { description: "Not modified" },
+      400: response(errorSchema, "Invalid request hostname"),
+      404: response(errorSchema, "Hostname or theme not found"),
       503: response(errorSchema, "D1 binding unavailable"),
     },
   };
   handle(c: BootstrapContext) {
-    if (!c.env.DB) return missingD1(c);
-    return jsonError(c, "route_not_yet_migrated", 503);
+    return serveThemeCss(c.req.raw, c.env);
   }
 }
 
@@ -47,12 +62,15 @@ class IconSvgRoute extends OpenAPIRoute {
     },
     responses: {
       200: { description: "SVG asset", content: { "image/svg+xml": { schema: z.string() } } },
+      304: { description: "Not modified" },
+      404: { description: "Icon not found or out of scope" },
       503: response(errorSchema, "D1 binding unavailable"),
     },
   };
   handle(c: BootstrapContext) {
-    if (!c.env.DB) return missingD1(c);
-    return jsonError(c, "route_not_yet_migrated", 503);
+    const match = new URL(c.req.raw.url).pathname.match(/^\/api\/icons\/([0-9a-f-]+)\.svg$/i);
+    if (!match) return c.json({ error: "not_found" }, 404);
+    return serveIconSvg(c.req.raw, c.env, match[1]);
   }
 }
 
@@ -67,13 +85,21 @@ class EngineOptionFlagsRoute extends OpenAPIRoute {
       }),
     },
     responses: {
-      200: response(z.object({ imageConfig: z.record(z.string(), z.unknown()).optional() }), "Resolved flags"),
-      503: response(errorSchema, "D1 binding unavailable"),
+      200: response(
+        z.object({
+          rateCardsEnabled: z.boolean(),
+          rateCardsConfigured: z.boolean(),
+          rateCardsState: z.enum(["enabled", "disabled", "unconfigured"]),
+          imageConfig: z.record(z.string(), z.unknown()).optional(),
+        }),
+        "Resolved flags",
+      ),
+      401: response(errorSchema, "Admin scope requires Cloudflare Access"),
+      503: response(errorSchema, "D1 binding or image configuration unavailable"),
     },
   };
   handle(c: BootstrapContext) {
-    if (!c.env.DB) return missingD1(c);
-    return jsonError(c, "route_not_yet_migrated", 503);
+    return serveEngineOptionFlags(c.req.raw, c.env);
   }
 }
 
@@ -82,13 +108,21 @@ class SiteSettingsRoute extends OpenAPIRoute {
     summary: "Read published guest site settings",
     security: [],
     responses: {
-      200: response(z.object({ source: z.literal("d1"), settings: z.record(z.string(), z.unknown()) }), "Published site settings"),
-      503: response(errorSchema, "D1 binding unavailable"),
+      200: response(
+        z.object({
+          source: z.literal("d1"),
+          itemId: z.string(),
+          settings: z.record(z.string(), z.unknown()),
+        }),
+        "Published site settings",
+      ),
+      400: response(errorSchema, "Invalid property scope"),
+      404: response(errorSchema, "Property not found"),
+      503: response(errorSchema, "D1 binding unavailable or content incomplete"),
     },
   };
   handle(c: BootstrapContext) {
-    if (!c.env.DB) return missingD1(c);
-    return jsonError(c, "route_not_yet_migrated", 503);
+    return serveSiteSettings(c.req.raw, c.env);
   }
 }
 
@@ -103,13 +137,21 @@ class LocationsRoute extends OpenAPIRoute {
       }),
     },
     responses: {
-      200: response(z.object({ locations: z.record(z.string(), z.unknown()) }), "Published locations"),
-      503: response(errorSchema, "D1 binding unavailable"),
+      200: response(
+        z.object({
+          locations: z.record(z.string(), z.unknown()),
+          generatedAt: z.string(),
+          stale: z.boolean(),
+        }),
+        "Published locations",
+      ),
+      400: response(errorSchema, "Invalid property scope"),
+      404: response(errorSchema, "Property not found"),
+      503: response(errorSchema, "D1 binding unavailable or content incomplete"),
     },
   };
   handle(c: BootstrapContext) {
-    if (!c.env.DB) return missingD1(c);
-    return jsonError(c, "route_not_yet_migrated", 503);
+    return serveLocations(c.req.raw, c.env);
   }
 }
 
@@ -121,13 +163,21 @@ class StudioConfigRoute extends OpenAPIRoute {
       query: z.object({ property: z.string().optional() }),
     },
     responses: {
-      200: response(z.object({ enabled: z.boolean(), demoLayout: z.enum(["card", "photo"]) }), "Studio config"),
-      503: response(errorSchema, "D1 binding unavailable"),
+      200: response(
+        z.object({
+          enabled: z.boolean(),
+          property: z.string(),
+          demoLayout: z.enum(["card", "photo"]),
+        }),
+        "Studio config",
+      ),
+      400: response(errorSchema, "Invalid property scope"),
+      404: response(errorSchema, "Property not found"),
+      503: response(errorSchema, "D1 binding unavailable or content incomplete"),
     },
   };
   handle(c: BootstrapContext) {
-    if (!c.env.DB) return missingD1(c);
-    return jsonError(c, "route_not_yet_migrated", 503);
+    return serveStudioConfig(c.req.raw, c.env);
   }
 }
 
@@ -140,12 +190,12 @@ class MewsHotelRoute extends OpenAPIRoute {
     },
     responses: {
       200: response(z.record(z.string(), z.unknown()), "Hotel configuration"),
+      502: response(errorSchema, "Mews upstream error"),
       503: response(errorSchema, "Mews binding unavailable"),
     },
   };
   handle(c: BootstrapContext) {
-    if (!hasMewsConfig(c.env)) return missingMews(c);
-    return jsonError(c, "route_not_yet_migrated", 503);
+    return serveMewsHotel(c.req.raw, c.env);
   }
 }
 

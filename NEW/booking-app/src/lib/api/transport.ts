@@ -71,6 +71,11 @@ async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
 
 let locationsPromise: Promise<BookingLocationCmsMap> | null = null;
 
+/** Clears the cached locations promise (used by tests and explicit retries). */
+export function resetLocationsCache(): void {
+  locationsPromise = null;
+}
+
 export const bootstrapApi = {
   hotel: (signal?: AbortSignal): Promise<HotelConfig> =>
     fetchJson<HotelConfig>(
@@ -84,7 +89,11 @@ export const bootstrapApi = {
         `${getGetApiContentLocationsUrl()}?cmsVersion=7`,
       )
         .then((response) => response.locations ?? {})
-        .catch(() => ({}));
+        .catch(() => {
+          // Do not cache transient failures; allow subsequent calls to retry.
+          locationsPromise = null;
+          return {};
+        });
     }
     return locationsPromise;
   },
