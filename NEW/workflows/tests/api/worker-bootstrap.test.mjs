@@ -4,7 +4,8 @@ import { DatabaseSync } from "node:sqlite";
 import { dirname, resolve } from "node:path";
 import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
-import worker, { bootstrapOpenApi } from "../../../worker/src/index.ts";
+import worker, { app, bootstrapOpenApi } from "../../../worker/src/index.ts";
+import { MIGRATED_BOOTSTRAP_ROUTES } from "../../../worker/src/routes/bootstrap-manifest.ts";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..");
 const TENANT_ID = "urban-cowboy";
@@ -439,6 +440,16 @@ test("GET /api/mews/hotel curates Mews payload, handles upstream failure, and fa
   }
 });
 
-test("Chanfana OpenAPI router exports cleanly", () => {
+test("Chanfana OpenAPI router exports cleanly and registers every manifest route", () => {
   assert.ok(bootstrapOpenApi);
+  const registered = new Set(
+    app.routes.map((route) => `${route.method.toUpperCase()} ${route.path}`),
+  );
+  for (const entry of MIGRATED_BOOTSTRAP_ROUTES) {
+    const key = `${entry.method.toUpperCase()} ${entry.path}`;
+    assert.ok(
+      registered.has(key),
+      `Manifest route not registered on worker app.routes: ${key}`,
+    );
+  }
 });

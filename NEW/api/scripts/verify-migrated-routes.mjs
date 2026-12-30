@@ -4,7 +4,7 @@
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { MIGRATED_BOOTSTRAP_ROUTES } from "../../worker/src/routes/bootstrap.ts";
+import { MIGRATED_BOOTSTRAP_ROUTES } from "../../worker/src/routes/bootstrap-manifest.ts";
 import { parse } from "./lib/yaml.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
