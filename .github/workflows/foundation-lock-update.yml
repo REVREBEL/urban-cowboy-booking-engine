@@ -15,13 +15,14 @@ permissions:
 
 jobs:
   update-locks:
+    if: github.ref_type == 'branch'
     name: Update Style & Component Lock Files
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
-          ref: main
+          ref: ${{ github.ref_name }}
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -58,8 +59,8 @@ jobs:
           body: |
             Manual lock update triggered via `workflow_dispatch`.
             Reason: ${{ inputs.reason }}
-          base: main
-          branch: chore/update-foundation-locks
+          base: ${{ github.ref_name }}
+          branch: chore/update-foundation-locks-${{ github.run_id }}
           add-paths: |
             NEW/booking-app/.foundation/style-definitions.lock.json
             NEW/booking-app/.foundation/component-definition-props.json
