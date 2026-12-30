@@ -1,7 +1,7 @@
 {
   "schemaVersion": "1.0.0",
   "generator": "foundation-drift/1.0.0",
-  "generatedAt": "2026-12-30T09:27:28.207Z",
+  "generatedAt": "2026-12-30T09:42:56.858Z",
   "files": {
     "src/styles/colors.css": {
       "sha256": "8aed5f1fe1d9cbfb",
@@ -12,8 +12,8 @@
       "bytes": 1872
     },
     "src/styles/theme-base.css": {
-      "sha256": "32b2ea4ccdb66206",
-      "bytes": 5491
+      "sha256": "4ee79df8b14770f4",
+      "bytes": 6129
     },
     "src/styles/theme-calculations.css": {
       "sha256": "67cca54829a13609",
@@ -28,14 +28,14 @@
       "bytes": 2647
     },
     "src/styles/utilities.css": {
-      "sha256": "c3b5e3f45b39a626",
-      "bytes": 30059
+      "sha256": "2d600e50901585a8",
+      "bytes": 30187
     }
   },
   "summary": {
     "cssFileCount": 7,
     "tokenCount": 807,
-    "utilityCount": 87,
+    "utilityCount": 88,
     "themeUtilityCount": 304,
     "keyframeCount": 7
   },
@@ -577,6 +577,12 @@
           "value": "var(--smoke-950)",
           "file": "src/styles/theme-base.css",
           "line": 136
+        },
+        {
+          "selector": ".photo-journey",
+          "value": "var(--smoke-950)",
+          "file": "src/styles/theme-base.css",
+          "line": 170
         }
       ]
     },
@@ -3619,6 +3625,12 @@
           "value": "var(--smoke-700)",
           "file": "src/styles/theme-base.css",
           "line": 160
+        },
+        {
+          "selector": ".photo-journey",
+          "value": "color-mix(in oklch, var(--paper) 25%, transparent)",
+          "file": "src/styles/theme-base.css",
+          "line": 185
         }
       ]
     },
@@ -3661,6 +3673,12 @@
           "value": "var(--smoke-900)",
           "file": "src/styles/theme-base.css",
           "line": 139
+        },
+        {
+          "selector": ".photo-journey",
+          "value": "var(--paper)",
+          "file": "src/styles/theme-base.css",
+          "line": 173
         }
       ]
     },
@@ -3679,6 +3697,12 @@
           "value": "var(--paper)",
           "file": "src/styles/theme-base.css",
           "line": 140
+        },
+        {
+          "selector": ".photo-journey",
+          "value": "var(--lake-forest)",
+          "file": "src/styles/theme-base.css",
+          "line": 174
         }
       ]
     },
@@ -6979,6 +7003,12 @@
           "value": "var(--paper)",
           "file": "src/styles/theme-base.css",
           "line": 137
+        },
+        {
+          "selector": ".photo-journey",
+          "value": "var(--paper)",
+          "file": "src/styles/theme-base.css",
+          "line": 171
         }
       ]
     },
@@ -7495,6 +7525,12 @@
           "value": "var(--smoke-800)",
           "file": "src/styles/theme-base.css",
           "line": 157
+        },
+        {
+          "selector": ".photo-journey",
+          "value": "var(--smoke-800)",
+          "file": "src/styles/theme-base.css",
+          "line": 182
         }
       ]
     },
@@ -7513,6 +7549,12 @@
           "value": "var(--alpine-linen-600)",
           "file": "src/styles/theme-base.css",
           "line": 158
+        },
+        {
+          "selector": ".photo-journey",
+          "value": "var(--alpine-linen-fade)",
+          "file": "src/styles/theme-base.css",
+          "line": 183
         }
       ]
     },
@@ -8287,6 +8329,12 @@
           "value": "var(--alpine-linen)",
           "file": "src/styles/theme-base.css",
           "line": 145
+        },
+        {
+          "selector": ".photo-journey",
+          "value": "var(--paper)",
+          "file": "src/styles/theme-base.css",
+          "line": 176
         }
       ]
     },
@@ -8305,6 +8353,12 @@
           "value": "var(--lake-forest-950)",
           "file": "src/styles/theme-base.css",
           "line": 146
+        },
+        {
+          "selector": ".photo-journey",
+          "value": "var(--lake-forest)",
+          "file": "src/styles/theme-base.css",
+          "line": 177
         }
       ]
     },
@@ -9151,6 +9205,12 @@
           "value": "var(--copper-300)",
           "file": "src/styles/theme-base.css",
           "line": 162
+        },
+        {
+          "selector": ".photo-journey",
+          "value": "var(--paper)",
+          "file": "src/styles/theme-base.css",
+          "line": 186
         }
       ]
     },
@@ -9169,6 +9229,12 @@
           "value": "var(--smoke-700)",
           "file": "src/styles/theme-base.css",
           "line": 148
+        },
+        {
+          "selector": ".photo-journey",
+          "value": "var(--alpine-linen)",
+          "file": "src/styles/theme-base.css",
+          "line": 179
         }
       ]
     },
@@ -9187,6 +9253,12 @@
           "value": "var(--alpine-linen)",
           "file": "src/styles/theme-base.css",
           "line": 149
+        },
+        {
+          "selector": ".photo-journey",
+          "value": "var(--lake-forest)",
+          "file": "src/styles/theme-base.css",
+          "line": 180
         }
       ]
     },
@@ -10575,7 +10647,7 @@
     "checkout-field": {
       "name": "checkout-field",
       "file": "src/styles/utilities.css",
-      "line": 826,
+      "line": 834,
       "consumedTokens": [
         "--background",
         "--bk-input-border-width",
@@ -11094,7 +11166,7 @@
     "focus-active": {
       "name": "focus-active",
       "file": "src/styles/utilities.css",
-      "line": 888,
+      "line": 896,
       "consumedTokens": [
         "--accent",
         "--accent-foreground",
@@ -11113,7 +11185,7 @@
     "focus-default": {
       "name": "focus-default",
       "file": "src/styles/utilities.css",
-      "line": 869,
+      "line": 877,
       "consumedTokens": [
         "--secondary",
         "--secondary-foreground"
@@ -11131,7 +11203,7 @@
     "focus-disabled": {
       "name": "focus-disabled",
       "file": "src/styles/utilities.css",
-      "line": 897,
+      "line": 905,
       "consumedTokens": [
         "--alpine-linen-muted",
         "--secondary",
@@ -11151,7 +11223,7 @@
     "focus-hover": {
       "name": "focus-hover",
       "file": "src/styles/utilities.css",
-      "line": 879,
+      "line": 887,
       "consumedTokens": [
         "--accent",
         "--accent-foreground",
@@ -11178,6 +11250,18 @@
         "border-radius": "var(--bk-input-rounded)"
       },
       "hash": "327d11f41a05f092"
+    },
+    "no-scrollbar": {
+      "name": "no-scrollbar",
+      "file": "src/styles/utilities.css",
+      "line": 826,
+      "consumedTokens": [],
+      "declarations": {
+        "scrollbar-width": "none",
+        "-ms-overflow-style": "none",
+        "display": "none"
+      },
+      "hash": "37d4593933d5ffd7"
     },
     "pill-default": {
       "name": "pill-default",
@@ -11266,7 +11350,7 @@
     "primary": {
       "name": "primary",
       "file": "src/styles/utilities.css",
-      "line": 849,
+      "line": 857,
       "consumedTokens": [
         "--alpine-linen",
         "--cowboy-umber",
@@ -11552,7 +11636,7 @@
     "secondary": {
       "name": "secondary",
       "file": "src/styles/utilities.css",
-      "line": 859,
+      "line": 867,
       "consumedTokens": [
         "--alpine-linen",
         "--alpine-linen-100",
@@ -14145,5 +14229,5 @@
     "--button-text",
     "--button-border"
   ],
-  "updateReason": "Foundation typecheck corrections and booking Vite scaffold"
+  "updateReason": "COW-233: establish booking-app shell, media/icon globals, no-scrollbar utility, and .photo-journey scope"
 }

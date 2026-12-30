@@ -1,0 +1,214 @@
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
+import { bootstrapApi } from "@lib/api/transport";
+import { nights as countNights } from "@lib/formatting/format";
+import { getLang } from "@lib/utils/lang";
+import type { HotelConfig, ShapedRoomRef } from "@/types/mews";
+
+export type Step =
+  | "dates"
+  | "results"
+  | "rates"
+  | "guest"
+  | "upgrade"
+  | "extras"
+  | "payment"
+  | "confirmation";
+
+export const STEP_ORDER: readonly Step[] = [
+  "dates",
+  "results",
+  "rates",
+  "guest",
+  "upgrade",
+  "extras",
+  "payment",
+  "confirmation",
+];
+
+export const DEFAULT_PROPERTIES = ["hotel", "creole", "villas"];
+
+export interface BookingState {
+  step: Step;
+  checkIn: string;
+  checkOut: string;
+  adults: number;
+  children: number;
+  infants: number;
+  voucherCode: string;
+  properties: string[];
+  roomTypeId: string | null;
+  rateId: string | null;
+  productIds: string[];
+  rgid: string | null;
+}
+
+function readUrl(): Partial<BookingState> {
+  if (typeof window === "undefined") return {};
+  const q = new URLSearchParams(window.location.search);
+  const num = (k: string, fallback: number) => {
+    const v = Number.parseInt(q.get(k) ?? "", 10);
+    return Number.isFinite(v) ? v : fallback;
+  };
+  const stepRaw = q.get("step") as Step | null;
+  const out: Partial<BookingState> = {};
+  if (q.get("in")) out.checkIn = q.get("in")!;
+  if (q.get("out")) out.checkOut = q.get("out")!;
+  if (q.has("adults")) out.adults = num("adults", 2);
+  if (q.has("children")) out.children = num("children", 0);
+  if (q.has("babies")) out.infants = num("babies", 0);
+  if (q.get("voucher")) out.voucherCode = q.get("voucher")!;
+  if (q.get("props")) out.properties = q.get("props")!.split(",").filter(Boolean);
+  if (q.get("cat")) out.roomTypeId = q.get("cat");
+  if (q.get("rate")) out.rateId = q.get("rate");
+  if (q.get("products")) out.productIds = q.get("products")!.split(",").filter(Boolean);
+  if (q.get("rgid")) out.rgid = q.get("rgid");
+  if (out.rgid) out.step = "confirmation";
+  else if (stepRaw && STEP_ORDER.includes(stepRaw)) out.step = stepRaw;
+  return out;
+}
+
+/**
+ * Serializes only non-personal booking criteria into the shareable URL.
+ * Guest PII is intentionally never stored in query parameters.
+ */
+function writeUrl(s: BookingState): void {
+  if (typeof window === "undefined") return;
+  const current = new URLSearchParams(window.location.search);
+  const q = new URLSearchParams();
+  if (s.checkIn) q.set("in", s.checkIn);
+  if (s.checkOut) q.set("out", s.checkOut);
+  q.set("adults", String(s.adults));
+  if (s.children) q.set("children", String(s.children));
+  if (s.infants) q.set("babies", String(s.infants));
+  if (s.voucherCode) q.set("voucher", s.voucherCode);
+  if (s.properties.length && s.properties.length < DEFAULT_PROPERTIES.length) {
+    q.set("props", s.properties.join(","));
+  }
+  if (s.step !== "dates") q.set("step", s.step);
+  if (s.roomTypeId) q.set("cat", s.roomTypeId);
+  if (s.rateId) q.set("rate", s.rateId);
+  if (s.productIds.length) q.set("products", s.productIds.join(","));
+  if (s.rgid) q.set("rgid", s.rgid);
+  if (getLang() === "fr") q.set("lang", "fr");
+  for (const key of ["party", "dog", "interest", "interest2"] as const) {
+    const value = current.get(key);
+    if (value) q.set(key, value);
+  }
+  if (
+    window.location.pathname === "/booking/studio" ||
+    window.location.pathname === "/booking/studio/"
+  ) {
+    const layout = current.get("roomLayout");
+    if (layout === "photo" || layout === "card") q.set("roomLayout", layout);
+  }
+  const photoPath = current.get("photoPath");
+  if (photoPath === "journal" || photoPath === "rooms") q.set("photoPath", photoPath);
+  const photoSource = current.get("photoSource");
+  if (photoSource === "mews" || photoSource === "editorial") q.set("photoSource", photoSource);
+  const qs = q.toString();
+  const nextUrl = qs ? `${window.location.pathname}?${qs}` : window.location.pathname;
+  window.history.replaceState(null, "", nextUrl);
+}
+
+const defaults: BookingState = {
+  step: "dates",
+  checkIn: "",
+  checkOut: "",
+  adults: 2,
+  children: 0,
+  infants: 0,
+  voucherCode: "",
+  properties: DEFAULT_PROPERTIES,
+  roomTypeId: null,
+  rateId: null,
+  productIds: [],
+  rgid: null,
+};
+
+export interface BookingContextValue extends BookingState {
+  hotel: HotelConfig | null;
+  hotelLoading: boolean;
+  hotelError: boolean;
+  hydrating: boolean;
+  selectedRoom: ShapedRoomRef | null;
+  nightsCount: number;
+  guestsCount: number;
+  reloadHotel: () => void;
+  goTo: (step: Step) => void;
+  resetAll: () => void;
+}
+
+const BookingCtx = createContext<BookingContextValue | null>(null);
+
+export function BookingProvider({ children }: { children: ReactNode }) {
+  const [state, setState] = useState<BookingState>(() => ({ ...defaults, ...readUrl() }));
+  const [hotel, setHotel] = useState<HotelConfig | null>(null);
+  const [hotelLoading, setHotelLoading] = useState(true);
+  const [hotelError, setHotelError] = useState(false);
+
+  useEffect(() => {
+    writeUrl(state);
+  }, [state]);
+
+  const loadHotel = useCallback(() => {
+    setHotelLoading(true);
+    setHotelError(false);
+    void bootstrapApi
+      .hotel()
+      .then((nextHotel) => setHotel(nextHotel))
+      .catch(() => setHotelError(true))
+      .finally(() => setHotelLoading(false));
+  }, []);
+
+  useEffect(() => {
+    loadHotel();
+  }, [loadHotel]);
+
+  const goTo = useCallback((step: Step) => {
+    setState((prev) => ({ ...prev, step }));
+  }, []);
+
+  const resetAll = useCallback(() => {
+    setState({ ...defaults });
+  }, []);
+
+  const nightsCount = useMemo(
+    () => (state.checkIn && state.checkOut ? countNights(state.checkIn, state.checkOut) : 0),
+    [state.checkIn, state.checkOut],
+  );
+
+  const guestsCount = state.adults + state.children;
+
+  const value = useMemo<BookingContextValue>(
+    () => ({
+      ...state,
+      hotel,
+      hotelLoading,
+      hotelError,
+      hydrating: false,
+      selectedRoom: null,
+      nightsCount,
+      guestsCount,
+      reloadHotel: loadHotel,
+      goTo,
+      resetAll,
+    }),
+    [state, hotel, hotelLoading, hotelError, nightsCount, guestsCount, loadHotel, goTo, resetAll],
+  );
+
+  return <BookingCtx.Provider value={value}>{children}</BookingCtx.Provider>;
+}
+
+export function useBooking(): BookingContextValue {
+  const ctx = useContext(BookingCtx);
+  if (!ctx) throw new Error("useBooking must be used within BookingProvider");
+  return ctx;
+}

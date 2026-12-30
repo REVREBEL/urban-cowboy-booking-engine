@@ -7,4 +7,7 @@ export * from "./data-table";
 export * from "./menubar";
 export * from "./navigation-menu";
 export * from "./pagination";
+export * from "./RegistryIcon";
 export * from "./sidebar";
+export * from "./SmartImage";
+export * from "./TenantImageConfigProvider";

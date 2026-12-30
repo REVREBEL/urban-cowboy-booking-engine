@@ -1,0 +1,245 @@
+import { useEffect, useMemo, useState } from "react";
+import { Card, Spinner } from "@primitives";
+import { BookingShellLayout } from "@components/layouts";
+import {
+  bootstrapApi,
+  isStudioRoute,
+  selectProductionLayout,
+} from "@lib/api/transport";
+import { BookingProvider, useBooking, type Step } from "@lib/booking/bookingContext";
+import { t } from "@lib/content/i18n";
+import { getLang } from "@lib/utils/lang";
+import type { BookingLocationCms, BookingLocationCmsMap } from "@/types/location-cms";
+import type { BookingLayoutMode } from "@/types/site-settings";
+
+const PROGRESS_NUMBER: Record<Step, number> = {
+  dates: 1,
+  results: 2,
+  rates: 2,
+  guest: 3,
+  upgrade: 3,
+  extras: 4,
+  payment: 5,
+  confirmation: 6,
+};
+
+const STEP_LABELS: Record<Step, { title: string; slice: string }> = {
+  dates: { title: "Arrival & Dates", slice: "COW-234" },
+  results: { title: "Room Selection", slice: "COW-235" },
+  rates: { title: "Rate Selection", slice: "COW-236" },
+  extras: { title: "Extras & Upgrades", slice: "COW-237" },
+  upgrade: { title: "Room Upgrade", slice: "COW-237" },
+  guest: { title: "Guest Details", slice: "COW-238" },
+  payment: { title: "Payment & Review", slice: "COW-239" },
+  confirmation: { title: "Confirmation", slice: "COW-240" },
+};
+
+function resolveBookingLocation(
+  locations: BookingLocationCmsMap,
+  selectedRoomProperty: string | null | undefined,
+  activePropertyKeys: readonly string[],
+  configuredPropertyKeys: readonly string[],
+): BookingLocationCms | null {
+  const candidates = [
+    selectedRoomProperty,
+    ...activePropertyKeys,
+    ...configuredPropertyKeys,
+  ].filter((key): key is string => Boolean(key));
+
+  for (const key of candidates) {
+    const location = locations[key];
+    if (location) return location;
+  }
+
+  const configuredLocations = Object.values(locations);
+  return configuredLocations.length === 1 ? configuredLocations[0] : null;
+}
+
+function HydrateLoader() {
+  return (
+    <div className="grid min-h-[60vh] place-items-center px-5">
+      <Spinner size="lg" color="primary" label={t("common.restoring")} />
+    </div>
+  );
+}
+
+function StepPlaceholder({ step, layout }: { step: Step; layout: BookingLayoutMode }) {
+  const meta = STEP_LABELS[step];
+  return (
+    <section
+      className={
+        layout === "photo"
+          ? "mx-auto flex min-h-dvh max-w-400 items-center justify-center px-6 pt-24 pb-16"
+          : "mx-auto flex min-h-[60vh] max-w-400 items-center justify-center px-4 py-16 sm:px-6 lg:px-8"
+      }
+    >
+      <Card className="w-full max-w-xl p-8 text-center">
+        <p className="font-label text-xs uppercase tracking-widest text-muted-foreground">
+          Foundation Shell · {layout === "photo" ? "Photo Mode" : "Card Mode"}
+        </p>
+        <h1 className="mt-2 font-heading text-3xl text-card-foreground">{meta.title}</h1>
+        <p className="mt-3 font-body text-sm text-muted-foreground">
+          Application foundation established in COW-233. This step reconstructs in {meta.slice}.
+        </p>
+      </Card>
+    </section>
+  );
+}
+
+function Shell({
+  layout,
+  locations,
+}: {
+  layout: BookingLayoutMode;
+  locations: BookingLocationCmsMap;
+}) {
+  const {
+    step,
+    hotel,
+    hotelError,
+    reloadHotel,
+    resetAll,
+    goTo,
+    hydrating,
+    nightsCount,
+    guestsCount,
+    properties,
+    selectedRoom,
+  } = useBooking();
+  const photoJourney = layout === "photo";
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: photoJourney ? "auto" : "smooth" });
+  }, [step, photoJourney]);
+
+  useEffect(() => {
+    document.title = t("meta.title");
+  }, []);
+
+  const location = useMemo(
+    () =>
+      resolveBookingLocation(
+        locations,
+        selectedRoom?.property,
+        properties,
+        hotel?.Properties?.map((property) => property.key) ?? [],
+      ),
+    [locations, selectedRoom?.property, properties, hotel?.Properties],
+  );
+
+  return (
+    <BookingShellLayout
+      layout={layout}
+      step={step}
+      nightsCount={nightsCount}
+      guestsCount={guestsCount}
+      hotelError={hotelError}
+      onReloadHotel={reloadHotel}
+      onNavigate={goTo}
+      onHome={() => {
+        resetAll();
+        goTo("dates");
+      }}
+      canNavigate={(target) => PROGRESS_NUMBER[target] < PROGRESS_NUMBER[step]}
+      location={location}
+      activeLanguage={getLang()}
+    >
+      {hydrating ? <HydrateLoader /> : <StepPlaceholder step={step} layout={layout} />}
+    </BookingShellLayout>
+  );
+}
+
+function BookingApp() {
+  const studio = isStudioRoute();
+  const [allowed, setAllowed] = useState<boolean | null>(studio ? null : true);
+  const [layout, setLayout] = useState<BookingLayoutMode | null>(null);
+  const [locations, setLocations] = useState<BookingLocationCmsMap>({});
+
+  useEffect(() => {
+    const controller = new AbortController();
+    let active = true;
+
+    if (!studio) {
+      void Promise.all([bootstrapApi.locations(), bootstrapApi.siteSettings(controller.signal)])
+        .then(([nextLocations, settings]) => {
+          if (!active) return;
+          setLocations(nextLocations);
+          setLayout(
+            selectProductionLayout(
+              settings,
+              nextLocations.hotel?.productionLayout === "photo" ? "photo" : "card",
+            ),
+          );
+        })
+        .catch(() => {
+          if (active) setLayout("card");
+        });
+      return () => {
+        active = false;
+        controller.abort();
+      };
+    }
+
+    void bootstrapApi
+      .studioConfig(controller.signal)
+      .then((data) => {
+        if (!active) return;
+        setLayout(data.demoLayout === "photo" ? "photo" : "card");
+        setAllowed(data.enabled === true);
+      })
+      .catch(() => {
+        if (active) setAllowed(false);
+      });
+
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [studio]);
+
+  if (allowed === false) {
+    return (
+      <main className="grid min-h-dvh place-items-center bg-background p-8 text-foreground">
+        <p className="font-body text-sm text-muted-foreground">
+          Booking Studio is disabled for this location.
+        </p>
+      </main>
+    );
+  }
+
+  if (allowed === null || layout === null) {
+    return (
+      <div className="grid min-h-dvh place-items-center bg-background text-foreground">
+        <Spinner size="lg" color="primary" label="Loading booking configuration…" />
+      </div>
+    );
+  }
+
+  return (
+    <BookingProvider>
+      <Shell layout={layout} locations={locations} />
+    </BookingProvider>
+  );
+}
+
+const RATE_CARD_LAB_PATHS = new Set(["/rate-card", "/rate-card/", "/rate-cards", "/rate-cards/"]);
+
+export default function App() {
+  if (typeof window !== "undefined" && RATE_CARD_LAB_PATHS.has(window.location.pathname)) {
+    return (
+      <main className="grid min-h-dvh place-items-center bg-background p-8 text-foreground">
+        <Card className="w-full max-w-lg p-8 text-center">
+          <p className="font-label text-xs uppercase tracking-widest text-muted-foreground">
+            Standalone Route
+          </p>
+          <h1 className="mt-2 font-heading text-3xl">Rate Card Lab</h1>
+          <p className="mt-3 font-body text-sm text-muted-foreground">
+            Shell route reserved in COW-233. Rate card reconstruction follows in COW-236.
+          </p>
+        </Card>
+      </main>
+    );
+  }
+
+  return <BookingApp />;
+}

@@ -42,7 +42,7 @@ const eslintConfig = defineConfig([
   },
   {
     // Allow the single underlying <img> tag inside SmartImage itself
-    files: ["**/components/SmartImage.tsx"],
+    files: ["**/components/global/ui/SmartImage.tsx"],
     rules: {
       "no-restricted-syntax": "off",
     },

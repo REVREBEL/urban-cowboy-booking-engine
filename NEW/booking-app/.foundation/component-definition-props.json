@@ -1,12 +1,12 @@
 {
   "schemaVersion": "1.0.0",
   "generator": "foundation-drift/1.0.0",
-  "generatedAt": "2026-12-30T09:27:28.282Z",
+  "generatedAt": "2026-12-30T09:42:56.938Z",
   "summary": {
-    "sourceFileCount": 66,
-    "componentCount": 373,
-    "variantTypeCount": 98,
-    "barrelCount": 3
+    "sourceFileCount": 74,
+    "componentCount": 382,
+    "variantTypeCount": 99,
+    "barrelCount": 4
   },
   "barrels": {
     "src/components/global/forms/index.ts": {
@@ -31,9 +31,22 @@
         "./menubar",
         "./navigation-menu",
         "./pagination",
-        "./sidebar"
+        "./RegistryIcon",
+        "./sidebar",
+        "./SmartImage",
+        "./TenantImageConfigProvider"
       ],
-      "sha256": "5ff38963a58e46e6"
+      "sha256": "4b5d803674773f8b"
+    },
+    "src/components/layouts/index.ts": {
+      "exports": [
+        "./BookingFooter",
+        "./BookingHeader",
+        "./BookingShellLayout",
+        "./ContactBar",
+        "./PhotoJourneyHeader"
+      ],
+      "sha256": "0c72833384ca70d1"
     },
     "src/components/primitives/index.ts": {
       "exports": [
@@ -568,6 +581,17 @@
         "ghost"
       ],
       "file": "src/components/primitives/empty.tsx"
+    },
+    "FailoverStageKind": {
+      "name": "FailoverStageKind",
+      "raw": "| \"transformed\" | \"original\" | \"fallback\" | \"placeholder\"",
+      "allowedValues": [
+        "transformed",
+        "original",
+        "fallback",
+        "placeholder"
+      ],
+      "file": "src/components/global/ui/SmartImage.tsx"
     },
     "GridAlign": {
       "name": "GridAlign",
@@ -2100,6 +2124,122 @@
         ]
       },
       "hash": "da8eaffdf8f1e7a1"
+    },
+    "BookingFooter": {
+      "name": "BookingFooter",
+      "tier": "composite",
+      "file": "src/components/layouts/BookingFooter.tsx",
+      "line": 18,
+      "propsInterface": "BookingFooterProps",
+      "spreadsExternalProps": false,
+      "props": {
+        "activeLanguage": {
+          "type": "Lang",
+          "required": true
+        },
+        "location": {
+          "type": "BookingLocationCms | null",
+          "required": true
+        },
+        "onChangeLanguage": {
+          "type": "(lang: Lang) => void",
+          "required": false
+        }
+      },
+      "variants": {},
+      "hash": "8cb98ba21c3ae8be"
+    },
+    "BookingHeader": {
+      "name": "BookingHeader",
+      "tier": "composite",
+      "file": "src/components/layouts/BookingHeader.tsx",
+      "line": 77,
+      "propsInterface": "BookingHeaderProps",
+      "spreadsExternalProps": false,
+      "props": {
+        "canNavigate": {
+          "type": "(step: Step) => boolean",
+          "required": true
+        },
+        "onHome": {
+          "type": "() => void",
+          "required": true
+        },
+        "onNavigate": {
+          "type": "(step: Step) => void",
+          "required": true
+        },
+        "step": {
+          "type": "Step",
+          "required": true
+        }
+      },
+      "variants": {},
+      "hash": "d0fe3e343253fd14"
+    },
+    "BookingShellLayout": {
+      "name": "BookingShellLayout",
+      "tier": "composite",
+      "file": "src/components/layouts/BookingShellLayout.tsx",
+      "line": 29,
+      "propsInterface": "BookingShellLayoutProps",
+      "spreadsExternalProps": false,
+      "props": {
+        "activeLanguage": {
+          "type": "Lang",
+          "required": true
+        },
+        "canNavigate": {
+          "type": "(step: Step) => boolean",
+          "required": true
+        },
+        "children": {
+          "type": "ReactNode",
+          "required": true
+        },
+        "guestsCount": {
+          "type": "number",
+          "required": true
+        },
+        "hotelError": {
+          "type": "boolean",
+          "required": false
+        },
+        "layout": {
+          "type": "BookingLayoutMode",
+          "required": true
+        },
+        "location": {
+          "type": "BookingLocationCms | null",
+          "required": true
+        },
+        "nightsCount": {
+          "type": "number",
+          "required": true
+        },
+        "onChangeLanguage": {
+          "type": "(lang: Lang) => void",
+          "required": false
+        },
+        "onHome": {
+          "type": "() => void",
+          "required": true
+        },
+        "onNavigate": {
+          "type": "(step: Step) => void",
+          "required": true
+        },
+        "onReloadHotel": {
+          "type": "() => void",
+          "required": false
+        },
+        "step": {
+          "type": "Step",
+          "required": true
+        }
+      },
+      "variants": {},
+      "hash": "8d31d7b1f37911fd"
     },
     "Box": {
       "name": "Box",
@@ -4315,6 +4455,34 @@
       },
       "variants": {},
       "hash": "c873d58d655ffddf"
+    },
+    "ContactBar": {
+      "name": "ContactBar",
+      "tier": "composite",
+      "file": "src/components/layouts/ContactBar.tsx",
+      "line": 17,
+      "propsInterface": "ContactBarProps",
+      "spreadsExternalProps": false,
+      "props": {
+        "email": {
+          "type": "string",
+          "required": false
+        },
+        "phone": {
+          "type": "string",
+          "required": false
+        },
+        "phoneDisplay": {
+          "type": "string",
+          "required": false
+        },
+        "preview": {
+          "type": "boolean",
+          "required": false
+        }
+      },
+      "variants": {},
+      "hash": "4f8674b238d94579"
     },
     "ContextMenu": {
       "name": "ContextMenu",
@@ -6680,6 +6848,26 @@
       },
       "hash": "263b87b3737249b5"
     },
+    "ImageConfigProvider": {
+      "name": "ImageConfigProvider",
+      "tier": "global/ui",
+      "file": "src/components/global/ui/SmartImage.tsx",
+      "line": 29,
+      "propsInterface": "ImageConfigProviderProps",
+      "spreadsExternalProps": false,
+      "props": {
+        "children": {
+          "type": "ReactNode",
+          "required": true
+        },
+        "config": {
+          "type": "ImageConfig",
+          "required": false
+        }
+      },
+      "variants": {},
+      "hash": "6ddbdb75cc337af4"
+    },
     "Input": {
       "name": "Input",
       "tier": "primitive",
@@ -8606,6 +8794,34 @@
       },
       "hash": "117a9b686f34acbb"
     },
+    "PhotoJourneyHeader": {
+      "name": "PhotoJourneyHeader",
+      "tier": "composite",
+      "file": "src/components/layouts/PhotoJourneyHeader.tsx",
+      "line": 80,
+      "propsInterface": "PhotoJourneyHeaderProps",
+      "spreadsExternalProps": false,
+      "props": {
+        "guestsCount": {
+          "type": "number",
+          "required": true
+        },
+        "nightsCount": {
+          "type": "number",
+          "required": true
+        },
+        "onNavigate": {
+          "type": "(step: Step) => void",
+          "required": true
+        },
+        "step": {
+          "type": "Step",
+          "required": true
+        }
+      },
+      "variants": {},
+      "hash": "f04192bf8b19a358"
+    },
     "Popover": {
       "name": "Popover",
       "tier": "primitive",
@@ -9081,6 +9297,62 @@
         ]
       },
       "hash": "c2eda1acced0ef04"
+    },
+    "RegistryIcon": {
+      "name": "RegistryIcon",
+      "tier": "global/ui",
+      "file": "src/components/global/ui/RegistryIcon.tsx",
+      "line": 48,
+      "propsInterface": "RegistryIconProps",
+      "spreadsExternalProps": true,
+      "props": {
+        "adminPreview": {
+          "type": "boolean",
+          "required": false
+        },
+        "className": {
+          "type": "inferred",
+          "required": false
+        },
+        "iconId": {
+          "type": "string | null",
+          "required": false
+        },
+        "label": {
+          "type": "string",
+          "required": false
+        },
+        "locationId": {
+          "type": "string | null",
+          "required": false
+        },
+        "scopeRevision": {
+          "type": "number | string | null",
+          "required": false
+        },
+        "size": {
+          "type": "number | string",
+          "required": false
+        },
+        "src": {
+          "type": "string | null",
+          "required": false
+        },
+        "style": {
+          "type": "inferred",
+          "required": false
+        },
+        "svgHash": {
+          "type": "string | null",
+          "required": false
+        },
+        "versionToken": {
+          "type": "string | null",
+          "required": false
+        }
+      },
+      "variants": {},
+      "hash": "ef026d4bba7c45f4"
     },
     "ResizableHandle": {
       "name": "ResizableHandle",
@@ -10844,6 +11116,78 @@
       "variants": {},
       "hash": "05fb8f0ef3f1e787"
     },
+    "SmartImage": {
+      "name": "SmartImage",
+      "tier": "global/ui",
+      "file": "src/components/global/ui/SmartImage.tsx",
+      "line": 93,
+      "propsInterface": "SmartImageProps",
+      "spreadsExternalProps": true,
+      "props": {
+        "allowLocalPreview": {
+          "type": "inferred",
+          "required": false
+        },
+        "alt": {
+          "type": "inferred",
+          "required": false
+        },
+        "availableFormats": {
+          "type": "inferred",
+          "required": false
+        },
+        "config": {
+          "type": "inferred",
+          "required": false
+        },
+        "decoding": {
+          "type": "inferred",
+          "required": false
+        },
+        "fallbackSrc": {
+          "type": "inferred",
+          "required": false
+        },
+        "kind": {
+          "type": "inferred",
+          "required": false
+        },
+        "loading": {
+          "type": "inferred",
+          "required": false
+        },
+        "mimeType": {
+          "type": "inferred",
+          "required": false
+        },
+        "onError": {
+          "type": "inferred",
+          "required": false
+        },
+        "originalWidth": {
+          "type": "inferred",
+          "required": false
+        },
+        "placeholderSrc": {
+          "type": "inferred",
+          "required": false
+        },
+        "sizes": {
+          "type": "inferred",
+          "required": false
+        },
+        "src": {
+          "type": "inferred",
+          "required": false
+        },
+        "srcSet": {
+          "type": "inferred",
+          "required": false
+        }
+      },
+      "variants": {},
+      "hash": "20a9c7cf64a0f56a"
+    },
     "Spinner": {
       "name": "Spinner",
       "tier": "primitive",
@@ -11418,6 +11762,26 @@
       },
       "variants": {},
       "hash": "5a02f5f3a0304c96"
+    },
+    "TenantImageConfigProvider": {
+      "name": "TenantImageConfigProvider",
+      "tier": "global/ui",
+      "file": "src/components/global/ui/TenantImageConfigProvider.tsx",
+      "line": 8,
+      "propsInterface": "TenantImageConfigProviderProps",
+      "spreadsExternalProps": true,
+      "props": {
+        "children": {
+          "type": "inferred",
+          "required": false
+        },
+        "scope": {
+          "type": "inferred",
+          "required": false
+        }
+      },
+      "variants": {},
+      "hash": "144b6ee5bbc763d8"
     },
     "Textarea": {
       "name": "Textarea",
@@ -12312,5 +12676,5 @@
       "hash": "5a02f5f3a0304c96"
     }
   },
-  "updateReason": "Foundation typecheck corrections and booking Vite scaffold"
+  "updateReason": "COW-233: establish booking-app shell, media/icon globals, no-scrollbar utility, and .photo-journey scope"
 }

@@ -165,3 +165,28 @@
 
   --shadow-opacity: 0.30;
 }
+
+/* Photo Journey semantic scope — binds to canonical palette tokens without
+ * redefining brand OKLCH seeds or duplicating declarations.
+ */
+.photo-journey {
+  color-scheme: dark;
+
+  --background: var(--smoke-950);
+  --foreground: var(--paper);
+
+  --card: var(--paper);
+  --card-foreground: var(--lake-forest);
+
+  --primary: var(--paper);
+  --primary-foreground: var(--lake-forest);
+
+  --secondary: var(--alpine-linen);
+  --secondary-foreground: var(--lake-forest);
+
+  --muted: var(--smoke-800);
+  --muted-foreground: var(--alpine-linen-fade);
+
+  --border: color-mix(in oklch, var(--paper) 25%, transparent);
+  --ring: var(--paper);
+}

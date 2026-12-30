@@ -1,0 +1,21 @@
+{
+  "name": "urban-cowboy-api",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Urban Cowboy API contract, Orval client generation, and migrated runtime verification package",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "packageManager": "pnpm@12.30.1",
+  "scripts": {
+    "api:verify": "node scripts/verify-api-contract.mjs && node scripts/verify-migrated-routes.mjs",
+    "api:d1-verify": "node scripts/verify-d1-schema.mjs",
+    "api:toolchain:check": "pnpm --dir ../worker install --frozen-lockfile && pnpm --dir ../worker run typecheck && node scripts/check-orval-client.mjs",
+    "api:test": "node --test ../workflows/tests/api/contract.test.mjs ../workflows/tests/api/worker-bootstrap.test.mjs"
+  },
+  "devDependencies": {
+    "orval": "8.56.0",
+    "typescript": "^5.9.3"
+  }
+}
