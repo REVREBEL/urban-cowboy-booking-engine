@@ -4,8 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "next dev",
-    "build": "pnpm run search:build && next build",
+    "dev": "pnpm run tokens:generate && next dev",
+    "build": "pnpm run tokens:generate && pnpm run tokens:check && pnpm run search:build && next build",
     "start": "next start",
     "tokens:generate": "node scripts/generate-design-tokens.mjs",
     "tokens:check": "node scripts/generate-design-tokens.mjs --check",
