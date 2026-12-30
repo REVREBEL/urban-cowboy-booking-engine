@@ -24,13 +24,15 @@
     "noFallthroughCasesInSwitch": true,
     "paths": {
         "@/*":["./src/*"],
-        "@api/*": ["../src/api/*"],
+        "@api/*": ["../api/client/generated/*"],
+        "@components/*":["./src/components/*"],
         "@data/*":["./src/data/*"],
-        "@icons/*":["./public/assets/icons/*"],
+        "@icons/*":["../public/assets/icons/*"],
         "@lib/*":["./src/lib/*"],
         "@hooks/*":["./src/hooks/*"],
-        "@types/*":["./src/types/*"],
-        "@components/*":["./src/components/*"]        
+        "@primitives/*":["./src/components/primitives/*"],
+        "@styles/*":["./src/primitives/*"],        
+        "@types/*":["./src/types/*"]
       }
     },
   "include": ["src/**/*"],
