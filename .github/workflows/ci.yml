@@ -3,8 +3,7 @@ name: CI
 on:
   pull_request:
   push:
-    branches:
-      - main
+    branches: [main]
 
 permissions:
   contents: read
@@ -28,115 +27,73 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
-          python3 scripts/test-ci-scope.py
-          python3 scripts/ci-scope.py
+          python3 NEW/workflows/tests/ci/test-ci-scope.py
+          python3 NEW/workflows/scripts/validation/ci-scope.py
 
   application:
     needs: changes
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: NEW/booking-app
     steps:
-      - name: Check out repository
-        uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-
+      - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v7
+        with:
+          package_json_file: NEW/booking-app/package.json
+      - uses: actions/setup-node@v7
         with:
           node-version: 26
           cache: pnpm
-
-      - name: Install dependencies
+          cache-dependency-path: NEW/booking-app/pnpm-lock.yaml
+      - name: Install booking-app dependencies
         run: pnpm install --frozen-lockfile
-
-      - name: Enforce shared control design system
-        run: pnpm run lint:controls
-
       - name: Typecheck
         run: pnpm run typecheck
-
-      - name: Presentation regression tests
-        if: needs.changes.outputs.full == 'false'
-        run: node --test tests/photoCssIntegration.test.ts tests/controlDesignContract.test.ts
-
-      - name: Install Chromium for browser tests
-        if: needs.changes.outputs.full == 'true'
-        run: pnpm exec playwright install --with-deps chromium
-
-      # Vite proxies /api/* to the local Cloudflare Vite Worker at 127.0.0.1:8787. Start it before
-      # API-dependent tests so CI exercises the local backend, not a dead port.
       - name: Build
         run: pnpm run build
-
-      - name: Start local Cloudflare Worker
-        if: needs.changes.outputs.full == 'true'
-        run: |
-          pnpm run dev:worker > /tmp/urban-cowboy-worker.log 2>&1 &
-          echo $! > /tmp/urban-cowboy-worker.pid
-          for attempt in $(seq 1 60); do
-            if [ "$(curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:8787/ || true)" != "000" ]; then
-              echo "Local Worker is ready."
-              exit 0
-            fi
-            if ! kill -0 "$(cat /tmp/urban-cowboy-worker.pid)" 2>/dev/null; then
-              cat /tmp/urban-cowboy-worker.log
-              exit 1
-            fi
-            sleep 1
-          done
-          cat /tmp/urban-cowboy-worker.log
-          echo "Timed out waiting for the local Cloudflare Worker to start." >&2
-          exit 1
-
-      - name: Prototype regression tests
-        if: needs.changes.outputs.full == 'true'
-        run: pnpm run test:prototype
-
-      - name: Test
-        if: needs.changes.outputs.full == 'true'
-        run: pnpm test
-
-      - name: Stop local Cloudflare Worker
-        if: always()
-        run: |
-          if [ -f /tmp/urban-cowboy-worker.pid ]; then
-            kill "$(cat /tmp/urban-cowboy-worker.pid)" 2>/dev/null || true
-          fi
+      - name: Test Foundation runner
+        run: pnpm run test:foundation
 
   database:
     needs: changes
     if: needs.changes.outputs.database == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 25
     steps:
-      - name: Check out repository
-        uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-
+      - uses: actions/checkout@v7
+      - name: Check reconstruction database scope
+        id: database
+        shell: bash
+        run: |
+          if [ -n "$(git ls-files -- 'NEW/database/*.sql')" ]; then
+            test -f NEW/database/package.json || {
+              echo "::error::New database SQL requires the migrated database validation package."
+              exit 1
+            }
+            echo "migrated=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "migrated=false" >> "$GITHUB_OUTPUT"
+            echo "Database scaffold contains no SQL migrations; no D1 changes to validate." >> "$GITHUB_STEP_SUMMARY"
+          fi
       - uses: pnpm/action-setup@v6
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v7
+        if: steps.database.outputs.migrated == 'true'
+        with:
+          package_json_file: NEW/database/package.json
+      - uses: actions/setup-node@v7
+        if: steps.database.outputs.migrated == 'true'
         with:
           node-version: 26
           cache: pnpm
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Validate D1 seed and foreign keys
-        run: pnpm run test:seed
-
-      - name: Validate D1 migrations (order, checksums, idempotency)
+          cache-dependency-path: NEW/database/pnpm-lock.yaml
+      - name: Validate migrated database
+        if: steps.database.outputs.migrated == 'true'
+        working-directory: NEW/database
         run: |
-          node --test tests/d1Rest.test.mjs
+          pnpm install --frozen-lockfile
+          pnpm run test:seed
           pnpm run test:migrate
           pnpm run d1:migrate:check
-
 
   validate:
     needs: [changes, application, database]

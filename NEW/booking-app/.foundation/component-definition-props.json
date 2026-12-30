@@ -1,7 +1,7 @@
 {
   "schemaVersion": "1.0.0",
   "generator": "foundation-drift/1.0.0",
-  "generatedAt": "2026-12-30T09:07:01.005Z",
+  "generatedAt": "2026-12-30T09:27:28.282Z",
   "summary": {
     "sourceFileCount": 66,
     "componentCount": 373,
@@ -1249,7 +1249,7 @@
       "name": "Accordion",
       "tier": "primitive",
       "file": "src/components/primitives/accordion.tsx",
-      "line": 25,
+      "line": 24,
       "propsInterface": "AccordionProps",
       "spreadsExternalProps": true,
       "props": {
@@ -1296,7 +1296,7 @@
       "name": "AccordionHeader",
       "tier": "primitive",
       "file": "src/components/primitives/accordion.tsx",
-      "line": 67,
+      "line": 66,
       "propsInterface": "AccordionHeaderProps",
       "spreadsExternalProps": true,
       "props": {
@@ -1312,7 +1312,7 @@
       "name": "AccordionItem",
       "tier": "primitive",
       "file": "src/components/primitives/accordion.tsx",
-      "line": 51,
+      "line": 50,
       "propsInterface": "AccordionItemProps",
       "spreadsExternalProps": true,
       "props": {
@@ -1328,7 +1328,7 @@
       "name": "AccordionPanel",
       "tier": "primitive",
       "file": "src/components/primitives/accordion.tsx",
-      "line": 112,
+      "line": 111,
       "propsInterface": "AccordionPanelProps",
       "spreadsExternalProps": true,
       "props": {
@@ -1348,7 +1348,7 @@
       "name": "AccordionTrigger",
       "tier": "primitive",
       "file": "src/components/primitives/accordion.tsx",
-      "line": 81,
+      "line": 80,
       "propsInterface": "AccordionTriggerProps",
       "spreadsExternalProps": true,
       "props": {
@@ -2105,7 +2105,7 @@
       "name": "Box",
       "tier": "primitive",
       "file": "src/components/primitives/box.tsx",
-      "line": 84,
+      "line": 83,
       "propsInterface": "BoxProps",
       "spreadsExternalProps": true,
       "props": {
@@ -3257,7 +3257,7 @@
       "name": "Cluster",
       "tier": "primitive",
       "file": "src/components/primitives/cluster.tsx",
-      "line": 47,
+      "line": 46,
       "propsInterface": "ClusterProps",
       "spreadsExternalProps": true,
       "props": {
@@ -4192,7 +4192,7 @@
       "name": "CommandEmpty",
       "tier": "global/ui",
       "file": "src/components/global/ui/command.tsx",
-      "line": 104,
+      "line": 107,
       "propsInterface": "CommandEmptyProps",
       "spreadsExternalProps": true,
       "props": {
@@ -4208,7 +4208,7 @@
       "name": "CommandGroup",
       "tier": "global/ui",
       "file": "src/components/global/ui/command.tsx",
-      "line": 119,
+      "line": 122,
       "propsInterface": "CommandGroupProps",
       "spreadsExternalProps": true,
       "props": {
@@ -4224,7 +4224,7 @@
       "name": "CommandInput",
       "tier": "global/ui",
       "file": "src/components/global/ui/command.tsx",
-      "line": 67,
+      "line": 70,
       "propsInterface": "CommandInputProps",
       "spreadsExternalProps": true,
       "props": {
@@ -4240,7 +4240,7 @@
       "name": "CommandItem",
       "tier": "global/ui",
       "file": "src/components/global/ui/command.tsx",
-      "line": 146,
+      "line": 149,
       "propsInterface": "CommandItemProps",
       "spreadsExternalProps": true,
       "props": {
@@ -4256,7 +4256,7 @@
       "name": "CommandList",
       "tier": "global/ui",
       "file": "src/components/global/ui/command.tsx",
-      "line": 92,
+      "line": 95,
       "propsInterface": "CommandListProps",
       "spreadsExternalProps": true,
       "props": {
@@ -4272,7 +4272,7 @@
       "name": "CommandLoading",
       "tier": "global/ui",
       "file": "src/components/global/ui/command.tsx",
-      "line": 176,
+      "line": 179,
       "propsInterface": "CommandLoadingProps",
       "spreadsExternalProps": true,
       "props": {
@@ -4288,7 +4288,7 @@
       "name": "CommandSeparator",
       "tier": "global/ui",
       "file": "src/components/global/ui/command.tsx",
-      "line": 134,
+      "line": 137,
       "propsInterface": "CommandSeparatorProps",
       "spreadsExternalProps": true,
       "props": {
@@ -4304,7 +4304,7 @@
       "name": "CommandShortcut",
       "tier": "global/ui",
       "file": "src/components/global/ui/command.tsx",
-      "line": 161,
+      "line": 164,
       "propsInterface": "CommandShortcutProps",
       "spreadsExternalProps": true,
       "props": {
@@ -6361,7 +6361,7 @@
       "name": "HoverCard",
       "tier": "primitive",
       "file": "src/components/primitives/hover-card.tsx",
-      "line": 8,
+      "line": 7,
       "propsInterface": "HoverCardPopupProps",
       "spreadsExternalProps": true,
       "props": {
@@ -6377,7 +6377,7 @@
       "name": "HoverCardArrow",
       "tier": "primitive",
       "file": "src/components/primitives/hover-card.tsx",
-      "line": 32,
+      "line": 31,
       "propsInterface": "HoverCardArrowProps",
       "spreadsExternalProps": true,
       "props": {
@@ -6393,7 +6393,7 @@
       "name": "HoverCardContent",
       "tier": "primitive",
       "file": "src/components/primitives/hover-card.tsx",
-      "line": 57,
+      "line": 56,
       "propsInterface": "HoverCardContentProps",
       "spreadsExternalProps": true,
       "props": {
@@ -6429,7 +6429,7 @@
       "name": "HoverCardPopup",
       "tier": "primitive",
       "file": "src/components/primitives/hover-card.tsx",
-      "line": 16,
+      "line": 15,
       "propsInterface": "HoverCardPopupProps",
       "spreadsExternalProps": true,
       "props": {
@@ -6445,7 +6445,7 @@
       "name": "HoverCardPortal",
       "tier": "primitive",
       "file": "src/components/primitives/hover-card.tsx",
-      "line": 11,
+      "line": 10,
       "propsInterface": "HoverCardPopupProps",
       "spreadsExternalProps": true,
       "props": {
@@ -6461,7 +6461,7 @@
       "name": "HoverCardPositioner",
       "tier": "primitive",
       "file": "src/components/primitives/hover-card.tsx",
-      "line": 12,
+      "line": 11,
       "propsInterface": "HoverCardPopupProps",
       "spreadsExternalProps": true,
       "props": {
@@ -6477,7 +6477,7 @@
       "name": "HoverCardRoot",
       "tier": "primitive",
       "file": "src/components/primitives/hover-card.tsx",
-      "line": 9,
+      "line": 8,
       "propsInterface": "HoverCardPopupProps",
       "spreadsExternalProps": true,
       "props": {
@@ -6493,7 +6493,7 @@
       "name": "HoverCardTrigger",
       "tier": "primitive",
       "file": "src/components/primitives/hover-card.tsx",
-      "line": 10,
+      "line": 9,
       "propsInterface": "HoverCardPopupProps",
       "spreadsExternalProps": true,
       "props": {
@@ -7783,7 +7783,7 @@
       "name": "NavigationMenu",
       "tier": "global/ui",
       "file": "src/components/global/ui/navigation-menu.tsx",
-      "line": 19,
+      "line": 18,
       "propsInterface": "NavigationMenuProps",
       "spreadsExternalProps": true,
       "props": {
@@ -7807,7 +7807,7 @@
       "name": "NavigationMenuArrow",
       "tier": "global/ui",
       "file": "src/components/global/ui/navigation-menu.tsx",
-      "line": 159,
+      "line": 158,
       "propsInterface": "NavigationMenuArrowProps",
       "spreadsExternalProps": true,
       "props": {
@@ -7823,7 +7823,7 @@
       "name": "NavigationMenuContent",
       "tier": "global/ui",
       "file": "src/components/global/ui/navigation-menu.tsx",
-      "line": 110,
+      "line": 109,
       "propsInterface": "NavigationMenuContentProps",
       "spreadsExternalProps": true,
       "props": {
@@ -7839,7 +7839,7 @@
       "name": "NavigationMenuItem",
       "tier": "global/ui",
       "file": "src/components/global/ui/navigation-menu.tsx",
-      "line": 13,
+      "line": 12,
       "propsInterface": "NavigationMenuProps",
       "spreadsExternalProps": true,
       "props": {
@@ -7863,7 +7863,7 @@
       "name": "NavigationMenuLink",
       "tier": "global/ui",
       "file": "src/components/global/ui/navigation-menu.tsx",
-      "line": 132,
+      "line": 131,
       "propsInterface": "NavigationMenuLinkProps",
       "spreadsExternalProps": true,
       "props": {
@@ -7883,7 +7883,7 @@
       "name": "NavigationMenuList",
       "tier": "global/ui",
       "file": "src/components/global/ui/navigation-menu.tsx",
-      "line": 63,
+      "line": 62,
       "propsInterface": "NavigationMenuListProps",
       "spreadsExternalProps": true,
       "props": {
@@ -7899,7 +7899,7 @@
       "name": "NavigationMenuPopup",
       "tier": "global/ui",
       "file": "src/components/global/ui/navigation-menu.tsx",
-      "line": 11,
+      "line": 10,
       "propsInterface": "NavigationMenuProps",
       "spreadsExternalProps": true,
       "props": {
@@ -7923,7 +7923,7 @@
       "name": "NavigationMenuPortal",
       "tier": "global/ui",
       "file": "src/components/global/ui/navigation-menu.tsx",
-      "line": 9,
+      "line": 8,
       "propsInterface": "NavigationMenuProps",
       "spreadsExternalProps": true,
       "props": {
@@ -7947,7 +7947,7 @@
       "name": "NavigationMenuPositioner",
       "tier": "global/ui",
       "file": "src/components/global/ui/navigation-menu.tsx",
-      "line": 10,
+      "line": 9,
       "propsInterface": "NavigationMenuProps",
       "spreadsExternalProps": true,
       "props": {
@@ -7971,7 +7971,7 @@
       "name": "NavigationMenuTrigger",
       "tier": "global/ui",
       "file": "src/components/global/ui/navigation-menu.tsx",
-      "line": 81,
+      "line": 80,
       "propsInterface": "NavigationMenuTriggerProps",
       "spreadsExternalProps": true,
       "props": {
@@ -7991,7 +7991,7 @@
       "name": "NavigationMenuViewport",
       "tier": "global/ui",
       "file": "src/components/global/ui/navigation-menu.tsx",
-      "line": 12,
+      "line": 11,
       "propsInterface": "NavigationMenuProps",
       "spreadsExternalProps": true,
       "props": {
@@ -8610,7 +8610,7 @@
       "name": "Popover",
       "tier": "primitive",
       "file": "src/components/primitives/popover.tsx",
-      "line": 8,
+      "line": 7,
       "propsInterface": "PopoverPopupProps",
       "spreadsExternalProps": true,
       "props": {
@@ -8626,7 +8626,7 @@
       "name": "PopoverArrow",
       "tier": "primitive",
       "file": "src/components/primitives/popover.tsx",
-      "line": 32,
+      "line": 31,
       "propsInterface": "PopoverArrowProps",
       "spreadsExternalProps": true,
       "props": {
@@ -8642,7 +8642,7 @@
       "name": "PopoverBackdrop",
       "tier": "primitive",
       "file": "src/components/primitives/popover.tsx",
-      "line": 11,
+      "line": 10,
       "propsInterface": "PopoverPopupProps",
       "spreadsExternalProps": true,
       "props": {
@@ -8658,7 +8658,7 @@
       "name": "PopoverClose",
       "tier": "primitive",
       "file": "src/components/primitives/popover.tsx",
-      "line": 14,
+      "line": 13,
       "propsInterface": "PopoverPopupProps",
       "spreadsExternalProps": true,
       "props": {
@@ -8674,7 +8674,7 @@
       "name": "PopoverContent",
       "tier": "primitive",
       "file": "src/components/primitives/popover.tsx",
-      "line": 91,
+      "line": 90,
       "propsInterface": "PopoverContentProps",
       "spreadsExternalProps": true,
       "props": {
@@ -8710,7 +8710,7 @@
       "name": "PopoverDescription",
       "tier": "primitive",
       "file": "src/components/primitives/popover.tsx",
-      "line": 66,
+      "line": 65,
       "propsInterface": "PopoverDescriptionProps",
       "spreadsExternalProps": true,
       "props": {
@@ -8726,7 +8726,7 @@
       "name": "PopoverPopup",
       "tier": "primitive",
       "file": "src/components/primitives/popover.tsx",
-      "line": 18,
+      "line": 17,
       "propsInterface": "PopoverPopupProps",
       "spreadsExternalProps": true,
       "props": {
@@ -8742,7 +8742,7 @@
       "name": "PopoverPortal",
       "tier": "primitive",
       "file": "src/components/primitives/popover.tsx",
-      "line": 12,
+      "line": 11,
       "propsInterface": "PopoverPopupProps",
       "spreadsExternalProps": true,
       "props": {
@@ -8758,7 +8758,7 @@
       "name": "PopoverPositioner",
       "tier": "primitive",
       "file": "src/components/primitives/popover.tsx",
-      "line": 13,
+      "line": 12,
       "propsInterface": "PopoverPopupProps",
       "spreadsExternalProps": true,
       "props": {
@@ -8774,7 +8774,7 @@
       "name": "PopoverRoot",
       "tier": "primitive",
       "file": "src/components/primitives/popover.tsx",
-      "line": 9,
+      "line": 8,
       "propsInterface": "PopoverPopupProps",
       "spreadsExternalProps": true,
       "props": {
@@ -8790,7 +8790,7 @@
       "name": "PopoverTitle",
       "tier": "primitive",
       "file": "src/components/primitives/popover.tsx",
-      "line": 52,
+      "line": 51,
       "propsInterface": "PopoverTitleProps",
       "spreadsExternalProps": true,
       "props": {
@@ -8806,7 +8806,7 @@
       "name": "PopoverTrigger",
       "tier": "primitive",
       "file": "src/components/primitives/popover.tsx",
-      "line": 10,
+      "line": 9,
       "propsInterface": "PopoverPopupProps",
       "spreadsExternalProps": true,
       "props": {
@@ -9181,7 +9181,7 @@
       "name": "ScrollArea",
       "tier": "primitive",
       "file": "src/components/primitives/scroll-area.tsx",
-      "line": 33,
+      "line": 32,
       "propsInterface": "ScrollAreaProps",
       "spreadsExternalProps": true,
       "props": {
@@ -9229,7 +9229,7 @@
       "name": "ScrollAreaContent",
       "tier": "primitive",
       "file": "src/components/primitives/scroll-area.tsx",
-      "line": 115,
+      "line": 114,
       "propsInterface": "ScrollAreaContentProps",
       "spreadsExternalProps": true,
       "props": {},
@@ -9240,7 +9240,7 @@
       "name": "ScrollAreaCorner",
       "tier": "primitive",
       "file": "src/components/primitives/scroll-area.tsx",
-      "line": 118,
+      "line": 117,
       "propsInterface": "ScrollAreaCornerProps",
       "spreadsExternalProps": true,
       "props": {},
@@ -9251,7 +9251,7 @@
       "name": "ScrollAreaRoot",
       "tier": "primitive",
       "file": "src/components/primitives/scroll-area.tsx",
-      "line": 113,
+      "line": 112,
       "propsInterface": "ScrollAreaRootProps",
       "spreadsExternalProps": true,
       "props": {},
@@ -9262,7 +9262,7 @@
       "name": "ScrollAreaScrollbar",
       "tier": "primitive",
       "file": "src/components/primitives/scroll-area.tsx",
-      "line": 116,
+      "line": 115,
       "propsInterface": "ScrollAreaScrollbarProps",
       "spreadsExternalProps": true,
       "props": {},
@@ -9273,7 +9273,7 @@
       "name": "ScrollAreaThumb",
       "tier": "primitive",
       "file": "src/components/primitives/scroll-area.tsx",
-      "line": 117,
+      "line": 116,
       "propsInterface": "ScrollAreaThumbProps",
       "spreadsExternalProps": true,
       "props": {},
@@ -9284,7 +9284,7 @@
       "name": "ScrollAreaViewport",
       "tier": "primitive",
       "file": "src/components/primitives/scroll-area.tsx",
-      "line": 114,
+      "line": 113,
       "propsInterface": "ScrollAreaViewportProps",
       "spreadsExternalProps": true,
       "props": {},
@@ -10266,7 +10266,7 @@
       "name": "SidebarContent",
       "tier": "global/ui",
       "file": "src/components/global/ui/sidebar.tsx",
-      "line": 251,
+      "line": 250,
       "propsInterface": "SidebarContentProps",
       "spreadsExternalProps": true,
       "props": {
@@ -10282,7 +10282,7 @@
       "name": "SidebarFooter",
       "tier": "global/ui",
       "file": "src/components/global/ui/sidebar.tsx",
-      "line": 263,
+      "line": 262,
       "propsInterface": "SidebarFooterProps",
       "spreadsExternalProps": true,
       "props": {
@@ -10298,7 +10298,7 @@
       "name": "SidebarGroup",
       "tier": "global/ui",
       "file": "src/components/global/ui/sidebar.tsx",
-      "line": 287,
+      "line": 286,
       "propsInterface": "SidebarGroupProps",
       "spreadsExternalProps": true,
       "props": {
@@ -10314,7 +10314,7 @@
       "name": "SidebarGroupContent",
       "tier": "global/ui",
       "file": "src/components/global/ui/sidebar.tsx",
-      "line": 314,
+      "line": 313,
       "propsInterface": "SidebarGroupContentProps",
       "spreadsExternalProps": true,
       "props": {
@@ -10330,7 +10330,7 @@
       "name": "SidebarGroupLabel",
       "tier": "global/ui",
       "file": "src/components/global/ui/sidebar.tsx",
-      "line": 299,
+      "line": 298,
       "propsInterface": "SidebarGroupLabelProps",
       "spreadsExternalProps": true,
       "props": {
@@ -10346,7 +10346,7 @@
       "name": "SidebarHeader",
       "tier": "global/ui",
       "file": "src/components/global/ui/sidebar.tsx",
-      "line": 239,
+      "line": 238,
       "propsInterface": "SidebarHeaderProps",
       "spreadsExternalProps": true,
       "props": {
@@ -10362,7 +10362,7 @@
       "name": "SidebarInset",
       "tier": "global/ui",
       "file": "src/components/global/ui/sidebar.tsx",
-      "line": 227,
+      "line": 226,
       "propsInterface": "SidebarInsetProps",
       "spreadsExternalProps": true,
       "props": {
@@ -10378,7 +10378,7 @@
       "name": "SidebarMenu",
       "tier": "global/ui",
       "file": "src/components/global/ui/sidebar.tsx",
-      "line": 322,
+      "line": 321,
       "propsInterface": "SidebarMenuProps",
       "spreadsExternalProps": true,
       "props": {
@@ -10394,7 +10394,7 @@
       "name": "SidebarMenuBadge",
       "tier": "global/ui",
       "file": "src/components/global/ui/sidebar.tsx",
-      "line": 401,
+      "line": 400,
       "propsInterface": "SidebarMenuBadgeProps",
       "spreadsExternalProps": true,
       "props": {
@@ -10410,7 +10410,7 @@
       "name": "SidebarMenuButton",
       "tier": "global/ui",
       "file": "src/components/global/ui/sidebar.tsx",
-      "line": 350,
+      "line": 349,
       "propsInterface": "SidebarMenuButtonProps",
       "spreadsExternalProps": true,
       "props": {
@@ -10442,7 +10442,7 @@
       "name": "SidebarMenuItem",
       "tier": "global/ui",
       "file": "src/components/global/ui/sidebar.tsx",
-      "line": 334,
+      "line": 333,
       "propsInterface": "SidebarMenuItemProps",
       "spreadsExternalProps": true,
       "props": {
@@ -10458,7 +10458,7 @@
       "name": "SidebarMenuSub",
       "tier": "global/ui",
       "file": "src/components/global/ui/sidebar.tsx",
-      "line": 416,
+      "line": 415,
       "propsInterface": "SidebarMenuSubProps",
       "spreadsExternalProps": true,
       "props": {
@@ -10474,7 +10474,7 @@
       "name": "SidebarMenuSubButton",
       "tier": "global/ui",
       "file": "src/components/global/ui/sidebar.tsx",
-      "line": 439,
+      "line": 438,
       "propsInterface": "SidebarMenuSubButtonProps",
       "spreadsExternalProps": true,
       "props": {
@@ -10494,7 +10494,7 @@
       "name": "SidebarMenuSubItem",
       "tier": "global/ui",
       "file": "src/components/global/ui/sidebar.tsx",
-      "line": 431,
+      "line": 430,
       "propsInterface": "SidebarMenuSubItemProps",
       "spreadsExternalProps": true,
       "props": {},
@@ -10541,7 +10541,7 @@
       "name": "SidebarSeparator",
       "tier": "global/ui",
       "file": "src/components/global/ui/sidebar.tsx",
-      "line": 275,
+      "line": 274,
       "propsInterface": "SidebarSeparatorProps",
       "spreadsExternalProps": true,
       "props": {
@@ -10596,7 +10596,7 @@
       "name": "SidebarTrigger",
       "tier": "global/ui",
       "file": "src/components/global/ui/sidebar.tsx",
-      "line": 198,
+      "line": 197,
       "propsInterface": "SidebarTriggerProps",
       "spreadsExternalProps": true,
       "props": {
@@ -10913,7 +10913,7 @@
       "name": "Stack",
       "tier": "primitive",
       "file": "src/components/primitives/stack.tsx",
-      "line": 59,
+      "line": 58,
       "propsInterface": "StackProps",
       "spreadsExternalProps": true,
       "props": {
@@ -11291,7 +11291,7 @@
       "name": "Tabs",
       "tier": "primitive",
       "file": "src/components/primitives/tabs.tsx",
-      "line": 27,
+      "line": 26,
       "propsInterface": "TabsProps",
       "spreadsExternalProps": true,
       "props": {
@@ -11359,7 +11359,7 @@
       "name": "TabsIndicator",
       "tier": "primitive",
       "file": "src/components/primitives/tabs.tsx",
-      "line": 89,
+      "line": 88,
       "propsInterface": "TabsIndicatorProps",
       "spreadsExternalProps": true,
       "props": {
@@ -11375,7 +11375,7 @@
       "name": "TabsList",
       "tier": "primitive",
       "file": "src/components/primitives/tabs.tsx",
-      "line": 61,
+      "line": 60,
       "propsInterface": "TabsListProps",
       "spreadsExternalProps": true,
       "props": {
@@ -11391,7 +11391,7 @@
       "name": "TabsPanel",
       "tier": "primitive",
       "file": "src/components/primitives/tabs.tsx",
-      "line": 105,
+      "line": 104,
       "propsInterface": "TabsPanelProps",
       "spreadsExternalProps": true,
       "props": {
@@ -11407,7 +11407,7 @@
       "name": "TabsTab",
       "tier": "primitive",
       "file": "src/components/primitives/tabs.tsx",
-      "line": 75,
+      "line": 74,
       "propsInterface": "TabsTabProps",
       "spreadsExternalProps": true,
       "props": {
@@ -12311,5 +12311,6 @@
       "variants": {},
       "hash": "5a02f5f3a0304c96"
     }
-  }
+  },
+  "updateReason": "Foundation typecheck corrections and booking Vite scaffold"
 }

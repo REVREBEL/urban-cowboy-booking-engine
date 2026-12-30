@@ -1,4 +1,3 @@
-import * as React from "react";
 import { Tabs as BaseTabs } from "@base-ui/react/tabs";
 
 export type TabsVariant = "underline" | "pills" | "enclosed";

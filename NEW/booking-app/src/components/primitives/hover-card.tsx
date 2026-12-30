@@ -1,4 +1,3 @@
-import * as React from "react";
 import { PreviewCard as BasePreviewCard } from "@base-ui/react/preview-card";
 
 function joinClasses(...parts: Array<string | false | null | undefined>): string {

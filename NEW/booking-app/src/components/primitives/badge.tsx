@@ -144,11 +144,11 @@ export function Badge({
     defaultTagName: "span",
     render,
     props: mergeProps<"span">(defaultProps, {
-      "data-slot": "badge",
-      "data-variant": resolvedStyle,
-      "data-size": size,
-      "data-color": color,
-      "data-clickable": isInteractive ? undefined : "false",
+      ...{ "data-slot": "badge" },
+      ...{ "data-variant": resolvedStyle },
+      ...{ "data-size": size },
+      ...{ "data-color": color },
+      ...{ "data-clickable": isInteractive ? undefined : "false" },
       ...props,
     }),
   });

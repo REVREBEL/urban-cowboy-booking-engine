@@ -41,8 +41,7 @@ export function CommandDialog({
   children,
   ...props
 }: CommandDialogProps) {
-  return (
-    <Dialog {...props}>
+  const renderContent = (content: React.ReactNode) => (
       <DialogContent size="md" showCloseButton={false} className="overflow-hidden p-0 gap-0">
         <DialogHeader className="sr-only">
           <DialogTitle>{title}</DialogTitle>
@@ -55,9 +54,13 @@ export function CommandDialog({
             commandProps?.className,
           )}
         >
-          {children}
+          {content}
         </Command>
       </DialogContent>
+  );
+  return (
+    <Dialog {...props}>
+      {typeof children === "function" ? (payload) => renderContent(children(payload)) : renderContent(children)}
     </Dialog>
   );
 }

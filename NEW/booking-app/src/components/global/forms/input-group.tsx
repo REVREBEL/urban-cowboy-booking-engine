@@ -140,7 +140,7 @@ export function InputGroupButton({
       size={size}
       variant={variant}
       color={color}
-      className={joinClasses("h-full rounded-none border-0", className)}
+      className={typeof className === "function" ? (state) => joinClasses("h-full rounded-none border-0", className(state)) : joinClasses("h-full rounded-none border-0", className)}
       {...props}
     />
   );

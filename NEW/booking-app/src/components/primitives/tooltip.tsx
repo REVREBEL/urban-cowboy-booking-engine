@@ -96,9 +96,9 @@ export function Tooltip({
     return <BaseTooltip.Root {...props}>{children}</BaseTooltip.Root>;
   }
 
-  return (
-    <BaseTooltip.Root {...props}>
-      {children}
+  const renderContent = (trigger: React.ReactNode) => (
+    <>
+      {trigger}
       <TooltipContent
         side={side}
         align={align}
@@ -108,6 +108,11 @@ export function Tooltip({
       >
         {content}
       </TooltipContent>
+    </>
+  );
+  return (
+    <BaseTooltip.Root {...props}>
+      {typeof children === "function" ? (payload) => renderContent(children(payload)) : renderContent(children)}
     </BaseTooltip.Root>
   );
 }

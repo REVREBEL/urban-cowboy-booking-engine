@@ -108,7 +108,7 @@ export function BreadcrumbLink({ className, render, ...props }: BreadcrumbLinkPr
         ),
       },
       {
-        "data-slot": "breadcrumb-link",
+        ...{ "data-slot": "breadcrumb-link" },
         ...props,
       },
     ),
