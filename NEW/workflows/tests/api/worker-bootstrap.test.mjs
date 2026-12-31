@@ -5,7 +5,7 @@ import { dirname, resolve } from "node:path";
 import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import worker, { app, bootstrapOpenApi } from "../../../worker/src/index.ts";
-import { MIGRATED_BOOTSTRAP_ROUTES } from "../../../worker/src/routes/bootstrap-manifest.ts";
+import { MIGRATED_ROUTES } from "../../../worker/src/routes/bootstrap-manifest.ts";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..");
 const TENANT_ID = "urban-cowboy";
@@ -445,7 +445,7 @@ test("Chanfana OpenAPI router exports cleanly and registers every manifest route
   const registered = new Set(
     app.routes.map((route) => `${route.method.toUpperCase()} ${route.path}`),
   );
-  for (const entry of MIGRATED_BOOTSTRAP_ROUTES) {
+  for (const entry of MIGRATED_ROUTES) {
     const key = `${entry.method.toUpperCase()} ${entry.path}`;
     assert.ok(
       registered.has(key),

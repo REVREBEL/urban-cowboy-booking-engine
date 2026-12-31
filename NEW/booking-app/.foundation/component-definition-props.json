@@ -1,12 +1,12 @@
 {
   "schemaVersion": "1.0.0",
   "generator": "foundation-drift/1.0.0",
-  "generatedAt": "2026-12-30T09:42:56.938Z",
+  "generatedAt": "2026-12-31T00:31:54.867Z",
   "summary": {
-    "sourceFileCount": 74,
-    "componentCount": 382,
-    "variantTypeCount": 99,
-    "barrelCount": 4
+    "sourceFileCount": 87,
+    "componentCount": 397,
+    "variantTypeCount": 100,
+    "barrelCount": 5
   },
   "barrels": {
     "src/components/global/forms/index.ts": {
@@ -47,6 +47,10 @@
         "./PhotoJourneyHeader"
       ],
       "sha256": "0c72833384ca70d1"
+    },
+    "src/components/pages/arrival/index.ts": {
+      "exports": [],
+      "sha256": "7786e07a7f6c9647"
     },
     "src/components/primitives/index.ts": {
       "exports": [
@@ -879,6 +883,15 @@
         "both"
       ],
       "file": "src/components/primitives/scroll-area.tsx"
+    },
+    "SearchBarExpandedVariant": {
+      "name": "SearchBarExpandedVariant",
+      "raw": "\"circle\" | \"square\"",
+      "allowedValues": [
+        "circle",
+        "square"
+      ],
+      "file": "src/components/pages/arrival/SearchBarExpanded.tsx"
     },
     "SelectSize": {
       "name": "SelectSize",
@@ -1755,6 +1768,118 @@
       },
       "variants": {},
       "hash": "5a02f5f3a0304c96"
+    },
+    "Arrive": {
+      "name": "Arrive",
+      "tier": "composite",
+      "file": "src/components/pages/arrival/PhotoArrivalPage.tsx",
+      "line": 245,
+      "propsInterface": "ArriveProps",
+      "spreadsExternalProps": false,
+      "props": {
+        "accessible": {
+          "type": "boolean",
+          "required": true
+        },
+        "activeSection": {
+          "type": "ActiveDropdownSection",
+          "required": true
+        },
+        "adults": {
+          "type": "number",
+          "required": true
+        },
+        "checkIn": {
+          "type": "string | null",
+          "required": true
+        },
+        "checkOut": {
+          "type": "string | null",
+          "required": true
+        },
+        "children": {
+          "type": "number",
+          "required": true
+        },
+        "dailyRates": {
+          "type": "Record<string, DailyRate>",
+          "required": true
+        },
+        "heroSrc": {
+          "type": "string",
+          "required": false
+        },
+        "infants": {
+          "type": "number",
+          "required": true
+        },
+        "loadCalendar": {
+          "type": "(startDate: string, endDate: string) => Promise<void>",
+          "required": true
+        },
+        "location": {
+          "type": "string",
+          "required": true
+        },
+        "nights": {
+          "type": "number",
+          "required": true
+        },
+        "onBrowse": {
+          "type": "() => void",
+          "required": true
+        },
+        "onMatch": {
+          "type": "() => void",
+          "required": true
+        },
+        "promoCode": {
+          "type": "string",
+          "required": true
+        },
+        "setAccessible": {
+          "type": "(value: boolean) => void",
+          "required": true
+        },
+        "setActiveSection": {
+          "type": "(section: ActiveDropdownSection) => void",
+          "required": true
+        },
+        "setAdults": {
+          "type": "(n: number) => void",
+          "required": true
+        },
+        "setChildren": {
+          "type": "(n: number) => void",
+          "required": true
+        },
+        "setInfants": {
+          "type": "(n: number) => void",
+          "required": true
+        },
+        "setLocation": {
+          "type": "(value: string) => void",
+          "required": true
+        },
+        "setPromoCode": {
+          "type": "(value: string) => void",
+          "required": true
+        },
+        "setRange": {
+          "type": "(a: string | null, b: string | null) => void",
+          "required": true
+        },
+        "showQuickSelect": {
+          "type": "boolean",
+          "required": true
+        },
+        "stories": {
+          "type": "readonly ArrivalStory[] | null",
+          "required": true
+        }
+      },
+      "variants": {},
+      "hash": "35a7346a5ad1d8da"
     },
     "AspectRatio": {
       "name": "AspectRatio",
@@ -4823,6 +4948,17 @@
       "variants": {},
       "hash": "5a02f5f3a0304c96"
     },
+    "DEFAULT_LOCATIONS": {
+      "name": "DEFAULT_LOCATIONS",
+      "tier": "composite",
+      "file": "src/components/pages/arrival/SearchBarLocationDropdown.tsx",
+      "line": 23,
+      "propsInterface": "DEFAULT_LOCATIONSProps",
+      "spreadsExternalProps": true,
+      "props": {},
+      "variants": {},
+      "hash": "bf98245116336215"
+    },
     "DataTable": {
       "name": "DataTable",
       "tier": "global/ui",
@@ -5106,6 +5242,132 @@
         ]
       },
       "hash": "98f99bf0cc0dcb8a"
+    },
+    "DateSearchDropdown": {
+      "name": "DateSearchDropdown",
+      "tier": "composite",
+      "file": "src/components/pages/arrival/DateSearchDropdown.tsx",
+      "line": 24,
+      "propsInterface": "DateSearchDropdownProps",
+      "spreadsExternalProps": false,
+      "props": {
+        "checkIn": {
+          "type": "string",
+          "required": true
+        },
+        "checkOut": {
+          "type": "string",
+          "required": true
+        },
+        "dailyRates": {
+          "type": "Record<string, DailyRate>",
+          "required": true
+        },
+        "onChange": {
+          "type": "(checkIn: string, checkOut: string) => void",
+          "required": true
+        },
+        "onClose": {
+          "type": "() => void",
+          "required": true
+        },
+        "onVisibleRangeChange": {
+          "type": "(startDate: string, endDate: string) => void",
+          "required": true
+        },
+        "showQuickSelect": {
+          "type": "boolean",
+          "required": false
+        },
+        "triggerRef": {
+          "type": "RefObject<HTMLElement | null>",
+          "required": false
+        },
+        "variant": {
+          "type": "\"confirm\" | \"external-actions\"",
+          "required": false,
+          "allowedValues": [
+            "confirm",
+            "external-actions"
+          ]
+        }
+      },
+      "variants": {
+        "variant": [
+          "confirm",
+          "external-actions"
+        ]
+      },
+      "hash": "a26e9b56aea0095b"
+    },
+    "DateWheelPicker": {
+      "name": "DateWheelPicker",
+      "tier": "composite",
+      "file": "src/components/pages/arrival/DateWheelPicker.tsx",
+      "line": 20,
+      "propsInterface": "DateWheelPickerProps",
+      "spreadsExternalProps": true,
+      "props": {
+        "children": {
+          "type": "ReactNode",
+          "required": false
+        },
+        "className": {
+          "type": "inferred",
+          "required": false
+        },
+        "maxDate": {
+          "type": "string",
+          "required": false
+        },
+        "maxYear": {
+          "type": "number",
+          "required": false
+        },
+        "minDate": {
+          "type": "string",
+          "required": true
+        },
+        "onChange": {
+          "type": "(date: string) => void",
+          "required": true
+        },
+        "size": {
+          "type": "\"small\" | \"standard\"",
+          "required": false,
+          "allowedValues": [
+            "small",
+            "standard"
+          ]
+        },
+        "value": {
+          "type": "string",
+          "required": true
+        }
+      },
+      "variants": {
+        "size": [
+          "small",
+          "standard"
+        ]
+      },
+      "hash": "e78dfdf2c9e3961f"
+    },
+    "DatesPage": {
+      "name": "DatesPage",
+      "tier": "composite",
+      "file": "src/components/pages/arrival/DatesPage.tsx",
+      "line": 40,
+      "propsInterface": "DatesPageProps",
+      "spreadsExternalProps": false,
+      "props": {
+        "location": {
+          "type": "BookingLocationCms | null",
+          "required": false
+        }
+      },
+      "variants": {},
+      "hash": "311b062d7c3fc553"
     },
     "Dialog": {
       "name": "Dialog",
@@ -6266,6 +6528,54 @@
       "variants": {},
       "hash": "8afdba22fdd93fcb"
     },
+    "FindYourStayView": {
+      "name": "FindYourStayView",
+      "tier": "composite",
+      "file": "src/components/pages/arrival/FindYourStayView.tsx",
+      "line": 17,
+      "propsInterface": "FindYourStayViewProps",
+      "spreadsExternalProps": false,
+      "props": {
+        "adults": {
+          "type": "number",
+          "required": true
+        },
+        "availableCount": {
+          "type": "number",
+          "required": false
+        },
+        "checkIn": {
+          "type": "string",
+          "required": true
+        },
+        "checkOut": {
+          "type": "string",
+          "required": true
+        },
+        "children": {
+          "type": "number",
+          "required": true
+        },
+        "infants": {
+          "type": "number",
+          "required": false
+        },
+        "onBrowseAll": {
+          "type": "() => void",
+          "required": true
+        },
+        "onChangeSearch": {
+          "type": "() => void",
+          "required": true
+        },
+        "onHelpMeChoose": {
+          "type": "() => void",
+          "required": true
+        }
+      },
+      "variants": {},
+      "hash": "401fe17a87b99b63"
+    },
     "Form": {
       "name": "Form",
       "tier": "global/forms",
@@ -6524,6 +6834,71 @@
       },
       "variants": {},
       "hash": "84a51d2496dbe477"
+    },
+    "GuestCounter": {
+      "name": "GuestCounter",
+      "tier": "composite",
+      "file": "src/components/pages/arrival/GuestCounter.tsx",
+      "line": 18,
+      "propsInterface": "GuestCounterProps",
+      "spreadsExternalProps": true,
+      "props": {
+        "className": {
+          "type": "inferred",
+          "required": false
+        },
+        "description": {
+          "type": "string",
+          "required": false
+        },
+        "label": {
+          "type": "string",
+          "required": true
+        },
+        "max": {
+          "type": "number",
+          "required": false
+        },
+        "min": {
+          "type": "number",
+          "required": false
+        },
+        "onChange": {
+          "type": "(value: number) => void",
+          "required": true
+        },
+        "size": {
+          "type": "\"small\" | \"standard\"",
+          "required": false,
+          "allowedValues": [
+            "small",
+            "standard"
+          ]
+        },
+        "value": {
+          "type": "number",
+          "required": true
+        },
+        "variant": {
+          "type": "\"standard\" | \"on-photo\"",
+          "required": false,
+          "allowedValues": [
+            "standard",
+            "on-photo"
+          ]
+        }
+      },
+      "variants": {
+        "size": [
+          "small",
+          "standard"
+        ],
+        "variant": [
+          "standard",
+          "on-photo"
+        ]
+      },
+      "hash": "ca42d88910bc6f4e"
     },
     "HoverCard": {
       "name": "HoverCard",
@@ -6867,6 +7242,67 @@
       },
       "variants": {},
       "hash": "6ddbdb75cc337af4"
+    },
+    "InlineDateRangePicker": {
+      "name": "InlineDateRangePicker",
+      "tier": "composite",
+      "file": "src/components/pages/arrival/InlineDateRangePicker.tsx",
+      "line": 123,
+      "propsInterface": "InlineDateRangePickerProps",
+      "spreadsExternalProps": true,
+      "props": {
+        "checkIn": {
+          "type": "string",
+          "required": true
+        },
+        "checkOut": {
+          "type": "string",
+          "required": true
+        },
+        "dailyRates": {
+          "type": "Record<string, DailyRate>",
+          "required": false
+        },
+        "formatRate": {
+          "type": "(rate: DailyRate) => string",
+          "required": false
+        },
+        "maxDate": {
+          "type": "string",
+          "required": false
+        },
+        "minDate": {
+          "type": "string",
+          "required": false
+        },
+        "onChange": {
+          "type": "(checkIn: string, checkOut: string) => void",
+          "required": true
+        },
+        "onVisibleRangeChange": {
+          "type": "(startDate: string, endDate: string) => void",
+          "required": false
+        },
+        "stayNights": {
+          "type": "number",
+          "required": false
+        },
+        "variant": {
+          "type": "\"standard\" | \"rate-first\"",
+          "required": false,
+          "allowedValues": [
+            "standard",
+            "rate-first"
+          ]
+        }
+      },
+      "variants": {
+        "variant": [
+          "standard",
+          "rate-first"
+        ]
+      },
+      "hash": "39373c11cb3cf944"
     },
     "Input": {
       "name": "Input",
@@ -8199,6 +8635,47 @@
       "variants": {},
       "hash": "5d270f97c95ddc9a"
     },
+    "NightsWheelPicker": {
+      "name": "NightsWheelPicker",
+      "tier": "composite",
+      "file": "src/components/pages/arrival/NightsWheelPicker.tsx",
+      "line": 14,
+      "propsInterface": "NightsWheelPickerProps",
+      "spreadsExternalProps": true,
+      "props": {
+        "className": {
+          "type": "inferred",
+          "required": false
+        },
+        "max": {
+          "type": "number",
+          "required": true
+        },
+        "onChange": {
+          "type": "(nights: number) => void",
+          "required": true
+        },
+        "size": {
+          "type": "\"small\" | \"standard\"",
+          "required": false,
+          "allowedValues": [
+            "small",
+            "standard"
+          ]
+        },
+        "value": {
+          "type": "number",
+          "required": true
+        }
+      },
+      "variants": {
+        "size": [
+          "small",
+          "standard"
+        ]
+      },
+      "hash": "8ad7451ca631a8ee"
+    },
     "Pagination": {
       "name": "Pagination",
       "tier": "global/ui",
@@ -8793,6 +9270,22 @@
         ]
       },
       "hash": "117a9b686f34acbb"
+    },
+    "PhotoArrivalPage": {
+      "name": "PhotoArrivalPage",
+      "tier": "composite",
+      "file": "src/components/pages/arrival/PhotoArrivalPage.tsx",
+      "line": 71,
+      "propsInterface": "PhotoArrivalPageProps",
+      "spreadsExternalProps": false,
+      "props": {
+        "location": {
+          "type": "BookingLocationCms | null",
+          "required": false
+        }
+      },
+      "variants": {},
+      "hash": "311b062d7c3fc553"
     },
     "PhotoJourneyHeader": {
       "name": "PhotoJourneyHeader",
@@ -9562,6 +10055,212 @@
       "props": {},
       "variants": {},
       "hash": "05fb8f0ef3f1e787"
+    },
+    "SearchBarExpanded": {
+      "name": "SearchBarExpanded",
+      "tier": "composite",
+      "file": "src/components/pages/arrival/SearchBarExpanded.tsx",
+      "line": 117,
+      "propsInterface": "SearchBarExpandedProps",
+      "spreadsExternalProps": false,
+      "props": {
+        "activeSection": {
+          "type": "ActiveDropdownSection",
+          "required": false
+        },
+        "buttonSlot": {
+          "type": "ReactNode",
+          "required": false
+        },
+        "className": {
+          "type": "string",
+          "required": false
+        },
+        "constrainAboveToViewport": {
+          "type": "boolean",
+          "required": false
+        },
+        "dropdownPlacement": {
+          "type": "\"above\" | \"below\"",
+          "required": false,
+          "allowedValues": [
+            "above",
+            "below"
+          ]
+        },
+        "dropdownSlot": {
+          "type": "ReactNode",
+          "required": false
+        },
+        "dropdownVisible": {
+          "type": "boolean",
+          "required": false
+        },
+        "initialValues": {
+          "type": "Partial<SearchBarExpandedValues>",
+          "required": false
+        },
+        "isLoading": {
+          "type": "boolean",
+          "required": false
+        },
+        "onSearch": {
+          "type": "(values: SearchBarExpandedValues) => Promise<void> | void",
+          "required": false
+        },
+        "onSectionClick": {
+          "type": "(section: ActiveDropdownSection) => void",
+          "required": false
+        },
+        "promoTriggerRef": {
+          "type": "RefObject<HTMLButtonElement | null>",
+          "required": false
+        },
+        "showSearchButton": {
+          "type": "boolean",
+          "required": false
+        },
+        "values": {
+          "type": "SearchBarExpandedValues",
+          "required": false
+        },
+        "variant": {
+          "type": "SearchBarExpandedVariant",
+          "required": false,
+          "allowedValues": [
+            "circle",
+            "square"
+          ],
+          "typeRef": "SearchBarExpandedVariant"
+        }
+      },
+      "variants": {
+        "dropdownPlacement": [
+          "above",
+          "below"
+        ],
+        "variant": [
+          "circle",
+          "square"
+        ]
+      },
+      "hash": "438e0247cc6042fd"
+    },
+    "SearchBarGuestDropdown": {
+      "name": "SearchBarGuestDropdown",
+      "tier": "composite",
+      "file": "src/components/pages/arrival/SearchBarGuestDropdown.tsx",
+      "line": 21,
+      "propsInterface": "SearchBarGuestDropdownProps",
+      "spreadsExternalProps": false,
+      "props": {
+        "className": {
+          "type": "string",
+          "required": false
+        },
+        "counts": {
+          "type": "GuestCounts",
+          "required": false
+        },
+        "initialCounts": {
+          "type": "Partial<GuestCounts>",
+          "required": false
+        },
+        "onChange": {
+          "type": "(counts: GuestCounts) => void",
+          "required": false
+        },
+        "onClose": {
+          "type": "() => void",
+          "required": false
+        }
+      },
+      "variants": {},
+      "hash": "f648123eec541a5e"
+    },
+    "SearchBarLocationDropdown": {
+      "name": "SearchBarLocationDropdown",
+      "tier": "composite",
+      "file": "src/components/pages/arrival/SearchBarLocationDropdown.tsx",
+      "line": 34,
+      "propsInterface": "SearchBarLocationDropdownProps",
+      "spreadsExternalProps": false,
+      "props": {
+        "className": {
+          "type": "string",
+          "required": false
+        },
+        "focusOnOpen": {
+          "type": "boolean",
+          "required": false
+        },
+        "initialValue": {
+          "type": "string",
+          "required": false
+        },
+        "locations": {
+          "type": "readonly LocationOption[]",
+          "required": false
+        },
+        "onChange": {
+          "type": "(location: string) => void",
+          "required": false
+        },
+        "onClose": {
+          "type": "() => void",
+          "required": false
+        },
+        "value": {
+          "type": "string",
+          "required": false
+        }
+      },
+      "variants": {},
+      "hash": "9804893c4699def6"
+    },
+    "SearchBarPromoDropdown": {
+      "name": "SearchBarPromoDropdown",
+      "tier": "composite",
+      "file": "src/components/pages/arrival/SearchBarPromoDropdown.tsx",
+      "line": 24,
+      "propsInterface": "SearchBarPromoDropdownProps",
+      "spreadsExternalProps": false,
+      "props": {
+        "className": {
+          "type": "string",
+          "required": false
+        },
+        "closeOnApply": {
+          "type": "boolean",
+          "required": false
+        },
+        "initialValue": {
+          "type": "string",
+          "required": false
+        },
+        "onApply": {
+          "type": "(val: string, signal?: AbortSignal) => Promise<void> | void",
+          "required": false
+        },
+        "onChange": {
+          "type": "(val: string) => void",
+          "required": false
+        },
+        "onClose": {
+          "type": "() => void",
+          "required": false
+        },
+        "triggerRef": {
+          "type": "RefObject<HTMLElement | null>",
+          "required": false
+        },
+        "value": {
+          "type": "string",
+          "required": false
+        }
+      },
+      "variants": {},
+      "hash": "bb886f7743872a7a"
     },
     "Select": {
       "name": "Select",
@@ -12674,7 +13373,38 @@
       },
       "variants": {},
       "hash": "5a02f5f3a0304c96"
+    },
+    "WheelColumn": {
+      "name": "WheelColumn",
+      "tier": "composite",
+      "file": "src/components/pages/arrival/WheelColumn.tsx",
+      "line": 12,
+      "propsInterface": "WheelColumnProps",
+      "spreadsExternalProps": true,
+      "props": {
+        "className": {
+          "type": "inferred",
+          "required": false
+        },
+        "label": {
+          "type": "string",
+          "required": true
+        },
+        "onChange": {
+          "type": "(value: number) => void",
+          "required": true
+        },
+        "options": {
+          "type": "readonly { value: number; label: string }[]",
+          "required": true
+        },
+        "value": {
+          "type": "number",
+          "required": true
+        }
+      },
+      "variants": {},
+      "hash": "9c68c9c9f7843856"
     }
-  },
-  "updateReason": "COW-233: establish booking-app shell, media/icon globals, no-scrollbar utility, and .photo-journey scope"
+  }
 }

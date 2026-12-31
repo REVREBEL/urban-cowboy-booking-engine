@@ -8,3 +8,16 @@ export const MIGRATED_BOOTSTRAP_ROUTES = [
   { method: "GET", path: "/api/studio/config", openapiPath: "/api/studio/config" },
   { method: "GET", path: "/api/mews/hotel", openapiPath: "/api/mews/hotel" },
 ] as const;
+
+/** Explicit list of routes implemented in Slice 02 (Arrival & Dates). */
+export const MIGRATED_ARRIVAL_ROUTES = [
+  { method: "POST", path: "/api/mews/calendar", openapiPath: "/api/mews/calendar" },
+  { method: "GET", path: "/api/content/app-copy", openapiPath: "/api/content/app-copy" },
+  { method: "POST", path: "/api/mews/voucher", openapiPath: "/api/mews/voucher" },
+] as const;
+
+/** Combined manifest of every route implemented in the migrated Worker. */
+export const MIGRATED_ROUTES = [
+  ...MIGRATED_BOOTSTRAP_ROUTES,
+  ...MIGRATED_ARRIVAL_ROUTES,
+] as const;

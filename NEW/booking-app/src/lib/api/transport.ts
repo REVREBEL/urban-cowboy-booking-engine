@@ -1,11 +1,16 @@
 import {
+  getGetApiContentAppCopyUrl,
   getGetApiContentLocationsUrl,
   getGetApiContentSiteSettingsUrl,
   getGetApiMewsHotelUrl,
   getGetApiStudioConfigUrl,
+  getPostApiMewsCalendarUrl,
+  getPostApiMewsVoucherUrl,
 } from "@api/client";
 import { getLang } from "@lib/utils/lang";
 import { t } from "@lib/content/i18n";
+import type { GuestAppCopyItem } from "@/types/app-copy";
+import type { CalendarRequest, CalendarResponse } from "@/types/calendar-restrictions";
 import type { BookingLocationCmsMap } from "@/types/location-cms";
 import type { HotelConfig } from "@/types/mews";
 import { parseSiteSettings, type BookingLayoutMode, type SiteSettings } from "@/types/site-settings";
@@ -119,6 +124,37 @@ export const bootstrapApi = {
   studioConfig: (signal?: AbortSignal): Promise<StudioConfigResponse> =>
     fetchJson<StudioConfigResponse>(`${getGetApiStudioConfigUrl()}?property=hotel`, {
       cache: "no-store",
+      signal,
+    }),
+};
+
+export const arrivalApi = {
+  calendar: (body: CalendarRequest, signal?: AbortSignal): Promise<CalendarResponse> =>
+    fetchJson<CalendarResponse>(getPostApiMewsCalendarUrl(), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      signal,
+    }),
+
+  appCopy: async (property?: string, signal?: AbortSignal): Promise<GuestAppCopyItem[]> => {
+    try {
+      const url = getGetApiContentAppCopyUrl(property ? { property } : undefined);
+      const data = await fetchJson<{ items?: unknown }>(url, { signal });
+      return Array.isArray(data.items) ? (data.items as GuestAppCopyItem[]) : [];
+    } catch {
+      return [];
+    }
+  },
+
+  validateVoucher: (
+    voucherCode: string,
+    signal?: AbortSignal,
+  ): Promise<Record<string, unknown>> =>
+    fetchJson<Record<string, unknown>>(getPostApiMewsVoucherUrl(), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ voucherCode }),
       signal,
     }),
 };

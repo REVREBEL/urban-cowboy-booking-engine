@@ -42,6 +42,7 @@ export interface BookingState {
   adults: number;
   children: number;
   infants: number;
+  accessible: boolean;
   voucherCode: string;
   properties: string[];
   roomTypeId: string | null;
@@ -64,6 +65,7 @@ function readUrl(): Partial<BookingState> {
   if (q.has("adults")) out.adults = num("adults", 2);
   if (q.has("children")) out.children = num("children", 0);
   if (q.has("babies")) out.infants = num("babies", 0);
+  if (q.get("accessible") === "1" || q.get("accessible") === "true") out.accessible = true;
   if (q.get("voucher")) out.voucherCode = q.get("voucher")!;
   if (q.get("props")) out.properties = q.get("props")!.split(",").filter(Boolean);
   if (q.get("cat")) out.roomTypeId = q.get("cat");
@@ -88,6 +90,7 @@ function writeUrl(s: BookingState): void {
   q.set("adults", String(s.adults));
   if (s.children) q.set("children", String(s.children));
   if (s.infants) q.set("babies", String(s.infants));
+  if (s.accessible) q.set("accessible", "1");
   if (s.voucherCode) q.set("voucher", s.voucherCode);
   if (s.properties.length && s.properties.length < DEFAULT_PROPERTIES.length) {
     q.set("props", s.properties.join(","));
@@ -125,6 +128,7 @@ const defaults: BookingState = {
   adults: 2,
   children: 0,
   infants: 0,
+  accessible: false,
   voucherCode: "",
   properties: DEFAULT_PROPERTIES,
   roomTypeId: null,
@@ -132,6 +136,20 @@ const defaults: BookingState = {
   productIds: [],
   rgid: null,
 };
+
+export type SearchCriteriaUpdate = Partial<
+  Pick<
+    BookingState,
+    | "checkIn"
+    | "checkOut"
+    | "adults"
+    | "children"
+    | "infants"
+    | "accessible"
+    | "voucherCode"
+    | "properties"
+  >
+>;
 
 export interface BookingContextValue extends BookingState {
   hotel: HotelConfig | null;
@@ -142,6 +160,7 @@ export interface BookingContextValue extends BookingState {
   nightsCount: number;
   guestsCount: number;
   reloadHotel: () => void;
+  setSearch: (next: SearchCriteriaUpdate) => void;
   goTo: (step: Step) => void;
   resetAll: () => void;
 }
@@ -172,6 +191,18 @@ export function BookingProvider({ children }: { children: ReactNode }) {
     loadHotel();
   }, [loadHotel]);
 
+  const setSearch = useCallback((next: SearchCriteriaUpdate) => {
+    setState((prev) => ({
+      ...prev,
+      ...next,
+      // Reset downstream selection whenever search criteria change.
+      roomTypeId: null,
+      rateId: null,
+      productIds: [],
+      rgid: null,
+    }));
+  }, []);
+
   const goTo = useCallback((step: Step) => {
     setState((prev) => ({ ...prev, step }));
   }, []);
@@ -185,7 +216,7 @@ export function BookingProvider({ children }: { children: ReactNode }) {
     [state.checkIn, state.checkOut],
   );
 
-  const guestsCount = state.adults + state.children;
+  const guestsCount = state.adults + state.children + state.infants;
 
   const value = useMemo<BookingContextValue>(
     () => ({
@@ -198,10 +229,11 @@ export function BookingProvider({ children }: { children: ReactNode }) {
       nightsCount,
       guestsCount,
       reloadHotel: loadHotel,
+      setSearch,
       goTo,
       resetAll,
     }),
-    [state, hotel, hotelLoading, hotelError, nightsCount, guestsCount, loadHotel, goTo, resetAll],
+    [state, hotel, hotelLoading, hotelError, nightsCount, guestsCount, loadHotel, setSearch, goTo, resetAll],
   );
 
   return <BookingCtx.Provider value={value}>{children}</BookingCtx.Provider>;

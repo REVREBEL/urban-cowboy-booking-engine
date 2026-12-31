@@ -4,7 +4,7 @@
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { MIGRATED_BOOTSTRAP_ROUTES } from "../../worker/src/routes/bootstrap-manifest.ts";
+import { MIGRATED_ROUTES } from "../../worker/src/routes/bootstrap-manifest.ts";
 import { parse } from "./lib/yaml.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -21,7 +21,7 @@ for (const [path, item] of Object.entries(spec?.paths ?? {})) {
 }
 
 const failures = [];
-for (const route of MIGRATED_BOOTSTRAP_ROUTES) {
+for (const route of MIGRATED_ROUTES) {
   const op = `${route.method.toUpperCase()} ${route.openapiPath}`;
   if (!specOps.has(op)) {
     failures.push(`Migrated route missing from canonical OpenAPI baseline: ${op}`);
@@ -34,11 +34,11 @@ if (failures.length) {
 }
 
 const totalBaseline = specOps.size;
-const migratedCount = MIGRATED_BOOTSTRAP_ROUTES.length;
+const migratedCount = MIGRATED_ROUTES.length;
 const legacyRemaining = totalBaseline - migratedCount;
 console.log(
   `  ok  migrated runtime routes match canonical OpenAPI (${migratedCount} migrated / ${legacyRemaining} preserved legacy baseline / ${totalBaseline} total in inventory=${inventory.routes.length} paths)`,
 );
-for (const route of MIGRATED_BOOTSTRAP_ROUTES) {
+for (const route of MIGRATED_ROUTES) {
   console.log(`      migrated: ${route.method} ${route.openapiPath}`);
 }

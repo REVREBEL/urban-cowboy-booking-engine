@@ -1,7 +1,7 @@
 {
   "schemaVersion": "1.0.0",
   "generator": "foundation-drift/1.0.0",
-  "generatedAt": "2026-12-30T09:42:56.858Z",
+  "generatedAt": "2026-12-31T00:31:54.764Z",
   "files": {
     "src/styles/colors.css": {
       "sha256": "8aed5f1fe1d9cbfb",
@@ -16,8 +16,8 @@
       "bytes": 6129
     },
     "src/styles/theme-calculations.css": {
-      "sha256": "67cca54829a13609",
-      "bytes": 29525
+      "sha256": "aeff084b3dc5ca32",
+      "bytes": 30663
     },
     "src/styles/theme.css": {
       "sha256": "f1f6b45bc1a44227",
@@ -34,7 +34,7 @@
   },
   "summary": {
     "cssFileCount": 7,
-    "tokenCount": 807,
+    "tokenCount": 822,
     "utilityCount": 88,
     "themeUtilityCount": 304,
     "keyframeCount": 7
@@ -60,7 +60,7 @@
           "selector": ":root, .dark",
           "value": "calc(var(--_space-unit) * var(--control-scale, 1))",
           "file": "src/styles/theme-calculations.css",
-          "line": 165
+          "line": 182
         }
       ]
     },
@@ -84,43 +84,43 @@
           "selector": ".type-lockup",
           "value": "var(--bk-heading-font-size-lg)",
           "file": "src/styles/theme-calculations.css",
-          "line": 374
+          "line": 391
         },
         {
           "selector": ".type-lockup[data-size=\"xs\"]",
           "value": "var(--bk-heading-font-size-xs)",
           "file": "src/styles/theme-calculations.css",
-          "line": 378
+          "line": 395
         },
         {
           "selector": ".type-lockup[data-size=\"sm\"]",
           "value": "var(--bk-heading-font-size-sm)",
           "file": "src/styles/theme-calculations.css",
-          "line": 380
+          "line": 397
         },
         {
           "selector": ".type-lockup[data-size=\"base\"]",
           "value": "var(--bk-heading-font-size-base)",
           "file": "src/styles/theme-calculations.css",
-          "line": 381
+          "line": 398
         },
         {
           "selector": ".type-lockup[data-size=\"md\"]",
           "value": "var(--bk-heading-font-size-md)",
           "file": "src/styles/theme-calculations.css",
-          "line": 382
+          "line": 399
         },
         {
           "selector": ".type-lockup[data-size=\"lg\"]",
           "value": "var(--bk-heading-font-size-lg)",
           "file": "src/styles/theme-calculations.css",
-          "line": 383
+          "line": 400
         },
         {
           "selector": ".type-lockup[data-size=\"xl\"]",
           "value": "var(--bk-heading-font-size-xl)",
           "file": "src/styles/theme-calculations.css",
-          "line": 384
+          "line": 401
         }
       ]
     },
@@ -132,7 +132,7 @@
           "selector": ".type-lockup",
           "value": "max(1.125, var(--heading-ratio, 1.25))",
           "file": "src/styles/theme-calculations.css",
-          "line": 375
+          "line": 392
         }
       ]
     },
@@ -144,7 +144,7 @@
           "selector": ":root, .dark",
           "value": "var(--shadow-blur)",
           "file": "src/styles/theme-calculations.css",
-          "line": 122
+          "line": 139
         }
       ]
     },
@@ -156,7 +156,7 @@
           "selector": ":root, .dark",
           "value": "oklch(from var(--shadow-color) l c h / calc(var(--shadow-opacity) * 0.6))",
           "file": "src/styles/theme-calculations.css",
-          "line": 123
+          "line": 140
         }
       ]
     },
@@ -168,7 +168,7 @@
           "selector": ":root, .dark",
           "value": "oklch(from var(--shadow-color) l c h / min(1, calc(var(--shadow-opacity) * 1.35)))",
           "file": "src/styles/theme-calculations.css",
-          "line": 125
+          "line": 142
         }
       ]
     },
@@ -180,7 +180,7 @@
           "selector": ":root, .dark",
           "value": "oklch(from var(--shadow-color) l c h / var(--shadow-opacity))",
           "file": "src/styles/theme-calculations.css",
-          "line": 124
+          "line": 141
         }
       ]
     },
@@ -192,7 +192,7 @@
           "selector": ":root, .dark",
           "value": "var(--shadow-distance)",
           "file": "src/styles/theme-calculations.css",
-          "line": 121
+          "line": 138
         }
       ]
     },
@@ -204,7 +204,7 @@
           "selector": ":root, .dark",
           "value": "calc(var(--spacing) * var(--density, 1))",
           "file": "src/styles/theme-calculations.css",
-          "line": 164
+          "line": 181
         }
       ]
     },
@@ -216,13 +216,13 @@
           "selector": ".type-lockup",
           "value": "var(--_safe-ratio)",
           "file": "src/styles/theme-calculations.css",
-          "line": 376
+          "line": 393
         },
         {
           "selector": ".type-lockup[data-subhead-step=\"2\"]",
           "value": "calc(var(--_safe-ratio) * var(--_safe-ratio))",
           "file": "src/styles/theme-calculations.css",
-          "line": 386
+          "line": 403
         }
       ]
     },
@@ -780,19 +780,19 @@
           "selector": ":root[data-body-case=\"lower\"], [data-body-case=\"lower\"]",
           "value": "lowercase",
           "file": "src/styles/theme-calculations.css",
-          "line": 361
+          "line": 378
         },
         {
           "selector": ":root[data-body-case=\"normal\"], [data-body-case=\"normal\"], :root[data-body-case=\"title\"], [data-body-case=\"title\"]",
           "value": "none",
           "file": "src/styles/theme-calculations.css",
-          "line": 362
+          "line": 379
         },
         {
           "selector": ":root[data-body-case=\"upper\"], [data-body-case=\"upper\"]",
           "value": "uppercase",
           "file": "src/styles/theme-calculations.css",
-          "line": 364
+          "line": 381
         }
       ]
     },
@@ -822,19 +822,19 @@
           "selector": ":root[data-body-weight=\"normal\"], [data-body-weight=\"normal\"]",
           "value": "400",
           "file": "src/styles/theme-calculations.css",
-          "line": 357
+          "line": 374
         },
         {
           "selector": ":root[data-body-weight=\"semibold\"], [data-body-weight=\"semibold\"]",
           "value": "600",
           "file": "src/styles/theme-calculations.css",
-          "line": 359
+          "line": 376
         },
         {
           "selector": ":root[data-body-weight=\"bold\"], [data-body-weight=\"bold\"]",
           "value": "700",
           "file": "src/styles/theme-calculations.css",
-          "line": 360
+          "line": 377
         }
       ]
     },
@@ -846,7 +846,7 @@
           "selector": ":root, .dark",
           "value": "var(--border)",
           "file": "src/styles/theme-calculations.css",
-          "line": 302
+          "line": 319
         }
       ]
     },
@@ -858,7 +858,7 @@
           "selector": ":root, .dark",
           "value": "var(--accent)",
           "file": "src/styles/theme-calculations.css",
-          "line": 147
+          "line": 164
         }
       ]
     },
@@ -870,7 +870,7 @@
           "selector": ":root, .dark",
           "value": "var(--accent-foreground)",
           "file": "src/styles/theme-calculations.css",
-          "line": 148
+          "line": 165
         }
       ]
     },
@@ -882,7 +882,7 @@
           "selector": ":root, .dark",
           "value": "color-mix(in oklch, var(--accent) 88%, var(--foreground))",
           "file": "src/styles/theme-calculations.css",
-          "line": 149
+          "line": 166
         }
       ]
     },
@@ -894,7 +894,7 @@
           "selector": ":root, .dark",
           "value": "calc(var(--border-width, 1px) * var(--ratio-button-border, 2))",
           "file": "src/styles/theme-calculations.css",
-          "line": 291
+          "line": 308
         }
       ]
     },
@@ -906,7 +906,7 @@
           "selector": ":root, .dark",
           "value": "calc(var(--bk-button-border-width) * 1.125)",
           "file": "src/styles/theme-calculations.css",
-          "line": 292
+          "line": 309
         }
       ]
     },
@@ -924,19 +924,19 @@
           "selector": ":root[data-button-case=\"lower\"], [data-button-case=\"lower\"]",
           "value": "lowercase",
           "file": "src/styles/theme-calculations.css",
-          "line": 365
+          "line": 382
         },
         {
           "selector": ":root[data-button-case=\"normal\"], [data-button-case=\"normal\"], :root[data-button-case=\"title\"], [data-button-case=\"title\"]",
           "value": "none",
           "file": "src/styles/theme-calculations.css",
-          "line": 367
+          "line": 384
         },
         {
           "selector": ":root[data-button-case=\"upper\"], [data-button-case=\"upper\"]",
           "value": "uppercase",
           "file": "src/styles/theme-calculations.css",
-          "line": 369
+          "line": 386
         }
       ]
     },
@@ -948,7 +948,7 @@
           "selector": ":root, .dark",
           "value": "var(--destructive)",
           "file": "src/styles/theme-calculations.css",
-          "line": 151
+          "line": 168
         }
       ]
     },
@@ -960,7 +960,7 @@
           "selector": ":root, .dark",
           "value": "var(--destructive-foreground)",
           "file": "src/styles/theme-calculations.css",
-          "line": 152
+          "line": 169
         }
       ]
     },
@@ -972,7 +972,7 @@
           "selector": ":root, .dark",
           "value": "color-mix(in oklch, var(--destructive) 86%, oklch(0% 0 0))",
           "file": "src/styles/theme-calculations.css",
-          "line": 153
+          "line": 170
         }
       ]
     },
@@ -984,7 +984,7 @@
           "selector": ":root, .dark",
           "value": "var(--muted)",
           "file": "src/styles/theme-calculations.css",
-          "line": 160
+          "line": 177
         }
       ]
     },
@@ -996,7 +996,7 @@
           "selector": ":root, .dark",
           "value": "var(--muted-foreground)",
           "file": "src/styles/theme-calculations.css",
-          "line": 161
+          "line": 178
         }
       ]
     },
@@ -1092,7 +1092,7 @@
           "selector": ":root, .dark",
           "value": "calc(var(--_ctrl-unit) * 2)",
           "file": "src/styles/theme-calculations.css",
-          "line": 189
+          "line": 206
         }
       ]
     },
@@ -1104,7 +1104,7 @@
           "selector": ":root, .dark",
           "value": "var(--background)",
           "file": "src/styles/theme-calculations.css",
-          "line": 155
+          "line": 172
         }
       ]
     },
@@ -1116,7 +1116,7 @@
           "selector": ":root, .dark",
           "value": "var(--input)",
           "file": "src/styles/theme-calculations.css",
-          "line": 157
+          "line": 174
         }
       ]
     },
@@ -1128,7 +1128,7 @@
           "selector": ":root, .dark",
           "value": "var(--foreground)",
           "file": "src/styles/theme-calculations.css",
-          "line": 156
+          "line": 173
         }
       ]
     },
@@ -1140,7 +1140,7 @@
           "selector": ":root, .dark",
           "value": "color-mix(in oklch, var(--background) 92%, var(--foreground))",
           "file": "src/styles/theme-calculations.css",
-          "line": 158
+          "line": 175
         }
       ]
     },
@@ -1152,7 +1152,7 @@
           "selector": ":root, .dark",
           "value": "var(--bk-button-ptb) var(--bk-button-plr)",
           "file": "src/styles/theme-calculations.css",
-          "line": 188
+          "line": 205
         }
       ]
     },
@@ -1164,7 +1164,7 @@
           "selector": ":root, .dark",
           "value": "calc(var(--_ctrl-unit) * 4 * var(--ratio-button-plr, 1))",
           "file": "src/styles/theme-calculations.css",
-          "line": 181
+          "line": 198
         }
       ]
     },
@@ -1176,7 +1176,7 @@
           "selector": ":root, .dark",
           "value": "calc(var(--_ctrl-unit) * 5 * var(--ratio-button-plr, 1))",
           "file": "src/styles/theme-calculations.css",
-          "line": 185
+          "line": 202
         }
       ]
     },
@@ -1188,7 +1188,7 @@
           "selector": ":root, .dark",
           "value": "calc(var(--_ctrl-unit) * 4 * var(--ratio-button-plr, 1))",
           "file": "src/styles/theme-calculations.css",
-          "line": 183
+          "line": 200
         }
       ]
     },
@@ -1200,7 +1200,7 @@
           "selector": ":root, .dark",
           "value": "calc(var(--_ctrl-unit) * 3.5 * var(--ratio-button-plr, 1))",
           "file": "src/styles/theme-calculations.css",
-          "line": 179
+          "line": 196
         }
       ]
     },
@@ -1212,7 +1212,7 @@
           "selector": ":root, .dark",
           "value": "calc(var(--_ctrl-unit) * 6 * var(--ratio-button-plr, 1))",
           "file": "src/styles/theme-calculations.css",
-          "line": 187
+          "line": 204
         }
       ]
     },
@@ -1224,7 +1224,7 @@
           "selector": ":root, .dark",
           "value": "calc(var(--_ctrl-unit) * 3 * var(--ratio-button-plr, 1))",
           "file": "src/styles/theme-calculations.css",
-          "line": 177
+          "line": 194
         }
       ]
     },
@@ -1236,7 +1236,7 @@
           "selector": ":root, .dark",
           "value": "var(--primary)",
           "file": "src/styles/theme-calculations.css",
-          "line": 139
+          "line": 156
         }
       ]
     },
@@ -1248,7 +1248,7 @@
           "selector": ":root, .dark",
           "value": "var(--primary-foreground)",
           "file": "src/styles/theme-calculations.css",
-          "line": 140
+          "line": 157
         }
       ]
     },
@@ -1260,7 +1260,7 @@
           "selector": ":root, .dark",
           "value": "color-mix(in oklch, var(--primary) 88%, var(--foreground))",
           "file": "src/styles/theme-calculations.css",
-          "line": 141
+          "line": 158
         }
       ]
     },
@@ -1272,7 +1272,7 @@
           "selector": ":root, .dark",
           "value": "calc(var(--_ctrl-unit) * 2.5 * var(--ratio-button-ptb, 1))",
           "file": "src/styles/theme-calculations.css",
-          "line": 180
+          "line": 197
         }
       ]
     },
@@ -1284,7 +1284,7 @@
           "selector": ":root, .dark",
           "value": "calc(var(--_ctrl-unit) * 3.5 * var(--ratio-button-ptb, 1))",
           "file": "src/styles/theme-calculations.css",
-          "line": 184
+          "line": 201
         }
       ]
     },
@@ -1296,7 +1296,7 @@
           "selector": ":root, .dark",
           "value": "calc(var(--_ctrl-unit) * 3 * var(--ratio-button-ptb, 1))",
           "file": "src/styles/theme-calculations.css",
-          "line": 182
+          "line": 199
         }
       ]
     },
@@ -1308,7 +1308,7 @@
           "selector": ":root, .dark",
           "value": "calc(var(--_ctrl-unit) * 2.5 * var(--ratio-button-ptb, 1))",
           "file": "src/styles/theme-calculations.css",
-          "line": 178
+          "line": 195
         }
       ]
     },
@@ -1320,7 +1320,7 @@
           "selector": ":root, .dark",
           "value": "calc(var(--_ctrl-unit) * 4 * var(--ratio-button-ptb, 1))",
           "file": "src/styles/theme-calculations.css",
-          "line": 186
+          "line": 203
         }
       ]
     },
@@ -1332,7 +1332,7 @@
           "selector": ":root, .dark",
           "value": "calc(var(--_ctrl-unit) * 2 * var(--ratio-button-ptb, 1))",
           "file": "src/styles/theme-calculations.css",
-          "line": 176
+          "line": 193
         }
       ]
     },
@@ -1344,7 +1344,7 @@
           "selector": ":root, .dark",
           "value": "max(0px, calc(var(--radius) * var(--ratio-button, 1)))",
           "file": "src/styles/theme-calculations.css",
-          "line": 96
+          "line": 113
         }
       ]
     },
@@ -1356,7 +1356,7 @@
           "selector": ":root, .dark",
           "value": "max(0px, calc(var(--radius-lg) * var(--ratio-button, 1)))",
           "file": "src/styles/theme-calculations.css",
-          "line": 98
+          "line": 115
         }
       ]
     },
@@ -1368,7 +1368,7 @@
           "selector": ":root, .dark",
           "value": "max(0px, calc(var(--radius-md) * var(--ratio-button, 1)))",
           "file": "src/styles/theme-calculations.css",
-          "line": 97
+          "line": 114
         }
       ]
     },
@@ -1380,7 +1380,7 @@
           "selector": ":root, .dark",
           "value": "max(0px, calc(var(--radius-sm) * var(--ratio-button, 1)))",
           "file": "src/styles/theme-calculations.css",
-          "line": 95
+          "line": 112
         }
       ]
     },
@@ -1392,7 +1392,7 @@
           "selector": ":root, .dark",
           "value": "max(0px, calc(var(--radius-xl) * var(--ratio-button, 1)))",
           "file": "src/styles/theme-calculations.css",
-          "line": 99
+          "line": 116
         }
       ]
     },
@@ -1404,7 +1404,7 @@
           "selector": ":root, .dark",
           "value": "max(0px, calc(var(--radius-xs) * var(--ratio-button, 1)))",
           "file": "src/styles/theme-calculations.css",
-          "line": 94
+          "line": 111
         }
       ]
     },
@@ -1416,7 +1416,7 @@
           "selector": ":root, .dark",
           "value": "9999px",
           "file": "src/styles/theme-calculations.css",
-          "line": 116
+          "line": 133
         }
       ]
     },
@@ -1428,7 +1428,7 @@
           "selector": ":root, .dark",
           "value": "var(--secondary)",
           "file": "src/styles/theme-calculations.css",
-          "line": 143
+          "line": 160
         }
       ]
     },
@@ -1440,7 +1440,7 @@
           "selector": ":root, .dark",
           "value": "var(--secondary-foreground)",
           "file": "src/styles/theme-calculations.css",
-          "line": 144
+          "line": 161
         }
       ]
     },
@@ -1452,7 +1452,7 @@
           "selector": ":root, .dark",
           "value": "color-mix(in oklch, var(--secondary) 88%, var(--foreground))",
           "file": "src/styles/theme-calculations.css",
-          "line": 145
+          "line": 162
         }
       ]
     },
@@ -1464,7 +1464,7 @@
           "selector": ":root, .dark",
           "value": "calc(var(--border-width, 1px) * var(--ratio-card-border, 1))",
           "file": "src/styles/theme-calculations.css",
-          "line": 289
+          "line": 306
         }
       ]
     },
@@ -1476,7 +1476,7 @@
           "selector": ":root, .dark",
           "value": "var(--bk-card-ptb) var(--bk-card-plr)",
           "file": "src/styles/theme-calculations.css",
-          "line": 172
+          "line": 189
         }
       ]
     },
@@ -1488,7 +1488,7 @@
           "selector": ":root, .dark",
           "value": "var(--bk-card-ptb-compact) var(--bk-card-plr-compact)",
           "file": "src/styles/theme-calculations.css",
-          "line": 173
+          "line": 190
         }
       ]
     },
@@ -1500,7 +1500,7 @@
           "selector": ":root, .dark",
           "value": "calc(var(--_space-unit) * 8 * var(--ratio-card-plr, 1))",
           "file": "src/styles/theme-calculations.css",
-          "line": 169
+          "line": 186
         }
       ]
     },
@@ -1512,7 +1512,7 @@
           "selector": ":root, .dark",
           "value": "calc(var(--_space-unit) * 3 * var(--ratio-card-plr, 1))",
           "file": "src/styles/theme-calculations.css",
-          "line": 171
+          "line": 188
         }
       ]
     },
@@ -1524,7 +1524,7 @@
           "selector": ":root, .dark",
           "value": "calc(var(--_space-unit) * 8 * var(--ratio-card-ptb, 1))",
           "file": "src/styles/theme-calculations.css",
-          "line": 168
+          "line": 185
         }
       ]
     },
@@ -1536,7 +1536,7 @@
           "selector": ":root, .dark",
           "value": "calc(var(--_space-unit) * 3 * var(--ratio-card-ptb, 1))",
           "file": "src/styles/theme-calculations.css",
-          "line": 170
+          "line": 187
         }
       ]
     },
@@ -1548,7 +1548,7 @@
           "selector": ":root, .dark",
           "value": "max(0px, calc(var(--radius) * var(--ratio-card, 1)))",
           "file": "src/styles/theme-calculations.css",
-          "line": 89
+          "line": 106
         }
       ]
     },
@@ -1560,7 +1560,7 @@
           "selector": ":root, .dark",
           "value": "max(0px, calc(var(--radius-lg) * var(--ratio-card, 1)))",
           "file": "src/styles/theme-calculations.css",
-          "line": 91
+          "line": 108
         }
       ]
     },
@@ -1572,7 +1572,7 @@
           "selector": ":root, .dark",
           "value": "max(0px, calc(var(--radius-md) * var(--ratio-card, 1)))",
           "file": "src/styles/theme-calculations.css",
-          "line": 90
+          "line": 107
         }
       ]
     },
@@ -1584,7 +1584,7 @@
           "selector": ":root, .dark",
           "value": "max(0px, calc(var(--radius-sm) * var(--ratio-card, 1)))",
           "file": "src/styles/theme-calculations.css",
-          "line": 88
+          "line": 105
         }
       ]
     },
@@ -1596,7 +1596,7 @@
           "selector": ":root, .dark",
           "value": "max(0px, calc(var(--radius-xl) * var(--ratio-card, 1)))",
           "file": "src/styles/theme-calculations.css",
-          "line": 92
+          "line": 109
         }
       ]
     },
@@ -1608,7 +1608,7 @@
           "selector": ":root, .dark",
           "value": "max(0px, calc(var(--radius-xs) * var(--ratio-card, 1)))",
           "file": "src/styles/theme-calculations.css",
-          "line": 87
+          "line": 104
         }
       ]
     },
@@ -1620,7 +1620,7 @@
           "selector": ":root, .dark",
           "value": "var(--bk-button-border-width)",
           "file": "src/styles/theme-calculations.css",
-          "line": 295
+          "line": 312
         }
       ]
     },
@@ -1632,7 +1632,7 @@
           "selector": ":root, .dark",
           "value": "var(--text-sm)",
           "file": "src/styles/theme-calculations.css",
-          "line": 257
+          "line": 274
         }
       ]
     },
@@ -1644,7 +1644,7 @@
           "selector": ":root, .dark",
           "value": "var(--text-xs)",
           "file": "src/styles/theme-calculations.css",
-          "line": 252
+          "line": 269
         }
       ]
     },
@@ -1656,7 +1656,7 @@
           "selector": ":root, .dark",
           "value": "var(--text-xs)",
           "file": "src/styles/theme-calculations.css",
-          "line": 247
+          "line": 264
         }
       ]
     },
@@ -1668,7 +1668,7 @@
           "selector": ":root, .dark",
           "value": "calc(var(--_ctrl-unit) * 4)",
           "file": "src/styles/theme-calculations.css",
-          "line": 255
+          "line": 272
         }
       ]
     },
@@ -1680,7 +1680,7 @@
           "selector": ":root, .dark",
           "value": "calc(var(--_ctrl-unit) * 3.25)",
           "file": "src/styles/theme-calculations.css",
-          "line": 250
+          "line": 267
         }
       ]
     },
@@ -1692,7 +1692,7 @@
           "selector": ":root, .dark",
           "value": "calc(var(--_ctrl-unit) * 2.75)",
           "file": "src/styles/theme-calculations.css",
-          "line": 245
+          "line": 262
         }
       ]
     },
@@ -1704,7 +1704,7 @@
           "selector": ":root, .dark",
           "value": "var(--bk-input-font-size-lg)",
           "file": "src/styles/theme-calculations.css",
-          "line": 256
+          "line": 273
         }
       ]
     },
@@ -1716,7 +1716,7 @@
           "selector": ":root, .dark",
           "value": "var(--bk-input-font-size)",
           "file": "src/styles/theme-calculations.css",
-          "line": 251
+          "line": 268
         }
       ]
     },
@@ -1728,7 +1728,7 @@
           "selector": ":root, .dark",
           "value": "var(--bk-input-font-size-sm)",
           "file": "src/styles/theme-calculations.css",
-          "line": 246
+          "line": 263
         }
       ]
     },
@@ -1740,7 +1740,7 @@
           "selector": ":root, .dark",
           "value": "calc(var(--_ctrl-unit) * 5.5)",
           "file": "src/styles/theme-calculations.css",
-          "line": 254
+          "line": 271
         }
       ]
     },
@@ -1752,7 +1752,7 @@
           "selector": ":root, .dark",
           "value": "calc(var(--_ctrl-unit) * 4.5)",
           "file": "src/styles/theme-calculations.css",
-          "line": 249
+          "line": 266
         }
       ]
     },
@@ -1764,7 +1764,7 @@
           "selector": ":root, .dark",
           "value": "calc(var(--_ctrl-unit) * 4)",
           "file": "src/styles/theme-calculations.css",
-          "line": 244
+          "line": 261
         }
       ]
     },
@@ -1776,7 +1776,7 @@
           "selector": ":root, .dark",
           "value": "calc(var(--_space-unit) * 10)",
           "file": "src/styles/theme-calculations.css",
-          "line": 206
+          "line": 223
         }
       ]
     },
@@ -1788,7 +1788,7 @@
           "selector": ":root, .dark",
           "value": "var(--bk-input-ptb)",
           "file": "src/styles/theme-calculations.css",
-          "line": 205
+          "line": 222
         }
       ]
     },
@@ -1806,19 +1806,19 @@
           "selector": ":root[data-eyebrow-case=\"lower\"], [data-eyebrow-case=\"lower\"]",
           "value": "lowercase",
           "file": "src/styles/theme-calculations.css",
-          "line": 337
+          "line": 354
         },
         {
           "selector": ":root[data-eyebrow-case=\"normal\"], [data-eyebrow-case=\"normal\"], :root[data-eyebrow-case=\"title\"], [data-eyebrow-case=\"title\"]",
           "value": "none",
           "file": "src/styles/theme-calculations.css",
-          "line": 338
+          "line": 355
         },
         {
           "selector": ":root[data-eyebrow-case=\"upper\"], [data-eyebrow-case=\"upper\"]",
           "value": "uppercase",
           "file": "src/styles/theme-calculations.css",
-          "line": 340
+          "line": 357
         }
       ]
     },
@@ -1848,19 +1848,19 @@
           "selector": ":root[data-eyebrow-weight=\"normal\"], [data-eyebrow-weight=\"normal\"]",
           "value": "400",
           "file": "src/styles/theme-calculations.css",
-          "line": 332
+          "line": 349
         },
         {
           "selector": ":root[data-eyebrow-weight=\"semibold\"], [data-eyebrow-weight=\"semibold\"]",
           "value": "600",
           "file": "src/styles/theme-calculations.css",
-          "line": 335
+          "line": 352
         },
         {
           "selector": ":root[data-eyebrow-weight=\"bold\"], [data-eyebrow-weight=\"bold\"]",
           "value": "700",
           "file": "src/styles/theme-calculations.css",
-          "line": 336
+          "line": 353
         }
       ]
     },
@@ -1992,7 +1992,7 @@
           "selector": ":root, .dark",
           "value": "calc(var(--_space-unit) * 6)",
           "file": "src/styles/theme-calculations.css",
-          "line": 301
+          "line": 318
         }
       ]
     },
@@ -2004,7 +2004,7 @@
           "selector": ":root, .dark",
           "value": "calc(var(--_space-unit) * 2)",
           "file": "src/styles/theme-calculations.css",
-          "line": 299
+          "line": 316
         }
       ]
     },
@@ -2016,7 +2016,7 @@
           "selector": ":root, .dark",
           "value": "calc(var(--_space-unit) * 6)",
           "file": "src/styles/theme-calculations.css",
-          "line": 300
+          "line": 317
         }
       ]
     },
@@ -2106,19 +2106,19 @@
           "selector": ":root[data-headline-case=\"lower\"], [data-headline-case=\"lower\"]",
           "value": "lowercase",
           "file": "src/styles/theme-calculations.css",
-          "line": 345
+          "line": 362
         },
         {
           "selector": ":root[data-headline-case=\"normal\"], [data-headline-case=\"normal\"], :root[data-headline-case=\"title\"], [data-headline-case=\"title\"]",
           "value": "none",
           "file": "src/styles/theme-calculations.css",
-          "line": 346
+          "line": 363
         },
         {
           "selector": ":root[data-headline-case=\"upper\"], [data-headline-case=\"upper\"]",
           "value": "uppercase",
           "file": "src/styles/theme-calculations.css",
-          "line": 348
+          "line": 365
         }
       ]
     },
@@ -2136,19 +2136,19 @@
           "selector": ":root[data-headline-weight=\"normal\"], [data-headline-weight=\"normal\"]",
           "value": "400",
           "file": "src/styles/theme-calculations.css",
-          "line": 341
+          "line": 358
         },
         {
           "selector": ":root[data-headline-weight=\"semibold\"], [data-headline-weight=\"semibold\"]",
           "value": "600",
           "file": "src/styles/theme-calculations.css",
-          "line": 343
+          "line": 360
         },
         {
           "selector": ":root[data-headline-weight=\"bold\"], [data-headline-weight=\"bold\"]",
           "value": "700",
           "file": "src/styles/theme-calculations.css",
-          "line": 344
+          "line": 361
         }
       ]
     },
@@ -2160,7 +2160,7 @@
           "selector": ":root, .dark",
           "value": "calc(var(--border-width, 1px) * var(--ratio-input-border, 1))",
           "file": "src/styles/theme-calculations.css",
-          "line": 290
+          "line": 307
         }
       ]
     },
@@ -2256,7 +2256,7 @@
           "selector": ":root, .dark",
           "value": "var(--bk-input-ptb) var(--bk-input-plr)",
           "file": "src/styles/theme-calculations.css",
-          "line": 204
+          "line": 221
         }
       ]
     },
@@ -2268,7 +2268,7 @@
           "selector": ":root, .dark",
           "value": "calc(var(--_space-unit) * 3 * var(--ratio-input-plr, 1))",
           "file": "src/styles/theme-calculations.css",
-          "line": 203
+          "line": 220
         }
       ]
     },
@@ -2280,7 +2280,7 @@
           "selector": ":root, .dark",
           "value": "calc(var(--_space-unit) * 2 * var(--ratio-input-ptb, 1))",
           "file": "src/styles/theme-calculations.css",
-          "line": 202
+          "line": 219
         }
       ]
     },
@@ -2292,7 +2292,7 @@
           "selector": ":root, .dark",
           "value": "max(0px, calc(var(--radius) * var(--ratio-input, 1)))",
           "file": "src/styles/theme-calculations.css",
-          "line": 110
+          "line": 127
         }
       ]
     },
@@ -2304,7 +2304,7 @@
           "selector": ":root, .dark",
           "value": "max(0px, calc(var(--radius-lg) * var(--ratio-input, 1)))",
           "file": "src/styles/theme-calculations.css",
-          "line": 112
+          "line": 129
         }
       ]
     },
@@ -2316,7 +2316,7 @@
           "selector": ":root, .dark",
           "value": "max(0px, calc(var(--radius-md) * var(--ratio-input, 1)))",
           "file": "src/styles/theme-calculations.css",
-          "line": 111
+          "line": 128
         }
       ]
     },
@@ -2328,7 +2328,7 @@
           "selector": ":root, .dark",
           "value": "max(0px, calc(var(--radius-sm) * var(--ratio-input, 1)))",
           "file": "src/styles/theme-calculations.css",
-          "line": 109
+          "line": 126
         }
       ]
     },
@@ -2340,7 +2340,7 @@
           "selector": ":root, .dark",
           "value": "max(0px, calc(var(--radius-xl) * var(--ratio-input, 1)))",
           "file": "src/styles/theme-calculations.css",
-          "line": 113
+          "line": 130
         }
       ]
     },
@@ -2352,7 +2352,7 @@
           "selector": ":root, .dark",
           "value": "max(0px, calc(var(--radius-xs) * var(--ratio-input, 1)))",
           "file": "src/styles/theme-calculations.css",
-          "line": 108
+          "line": 125
         }
       ]
     },
@@ -2364,7 +2364,7 @@
           "selector": ":root, .dark",
           "value": "9999px",
           "file": "src/styles/theme-calculations.css",
-          "line": 118
+          "line": 135
         }
       ]
     },
@@ -2376,7 +2376,7 @@
           "selector": ":root, .dark",
           "value": "2",
           "file": "src/styles/theme-calculations.css",
-          "line": 308
+          "line": 325
         }
       ]
     },
@@ -2388,7 +2388,7 @@
           "selector": ":root, .dark",
           "value": "var(--muted-foreground)",
           "file": "src/styles/theme-calculations.css",
-          "line": 309
+          "line": 326
         }
       ]
     },
@@ -2400,7 +2400,7 @@
           "selector": ":root, .dark",
           "value": "var(--muted-foreground)",
           "file": "src/styles/theme-calculations.css",
-          "line": 310
+          "line": 327
         }
       ]
     },
@@ -2472,7 +2472,7 @@
           "selector": ":root, .dark",
           "value": "calc(var(--_ctrl-unit) * 3.5 * var(--ratio-pill-plr, 1))",
           "file": "src/styles/theme-calculations.css",
-          "line": 197
+          "line": 214
         }
       ]
     },
@@ -2484,7 +2484,7 @@
           "selector": ":root, .dark",
           "value": "calc(var(--_ctrl-unit) * 4 * var(--ratio-pill-plr, 1))",
           "file": "src/styles/theme-calculations.css",
-          "line": 199
+          "line": 216
         }
       ]
     },
@@ -2496,7 +2496,7 @@
           "selector": ":root, .dark",
           "value": "calc(var(--_ctrl-unit) * 2.5 * var(--ratio-pill-plr, 1))",
           "file": "src/styles/theme-calculations.css",
-          "line": 195
+          "line": 212
         }
       ]
     },
@@ -2508,7 +2508,7 @@
           "selector": ":root, .dark",
           "value": "calc(var(--_ctrl-unit) * 2 * var(--ratio-pill-plr, 1))",
           "file": "src/styles/theme-calculations.css",
-          "line": 193
+          "line": 210
         }
       ]
     },
@@ -2520,7 +2520,7 @@
           "selector": ":root, .dark",
           "value": "calc(var(--_ctrl-unit) * 1.5 * var(--ratio-pill-ptb, 1))",
           "file": "src/styles/theme-calculations.css",
-          "line": 196
+          "line": 213
         }
       ]
     },
@@ -2532,7 +2532,7 @@
           "selector": ":root, .dark",
           "value": "calc(var(--_ctrl-unit) * 2 * var(--ratio-pill-ptb, 1))",
           "file": "src/styles/theme-calculations.css",
-          "line": 198
+          "line": 215
         }
       ]
     },
@@ -2544,7 +2544,7 @@
           "selector": ":root, .dark",
           "value": "calc(var(--_ctrl-unit) * 1 * var(--ratio-pill-ptb, 1))",
           "file": "src/styles/theme-calculations.css",
-          "line": 194
+          "line": 211
         }
       ]
     },
@@ -2556,7 +2556,7 @@
           "selector": ":root, .dark",
           "value": "calc(var(--_ctrl-unit) * 0.5 * var(--ratio-pill-ptb, 1))",
           "file": "src/styles/theme-calculations.css",
-          "line": 192
+          "line": 209
         }
       ]
     },
@@ -2568,7 +2568,7 @@
           "selector": ":root, .dark",
           "value": "max(0px, calc(var(--radius) * var(--ratio-pill, 999)))",
           "file": "src/styles/theme-calculations.css",
-          "line": 103
+          "line": 120
         }
       ]
     },
@@ -2580,7 +2580,7 @@
           "selector": ":root, .dark",
           "value": "max(0px, calc(var(--radius-lg) * var(--ratio-pill, 999)))",
           "file": "src/styles/theme-calculations.css",
-          "line": 105
+          "line": 122
         }
       ]
     },
@@ -2592,7 +2592,7 @@
           "selector": ":root, .dark",
           "value": "max(0px, calc(var(--radius-md) * var(--ratio-pill, 999)))",
           "file": "src/styles/theme-calculations.css",
-          "line": 104
+          "line": 121
         }
       ]
     },
@@ -2604,7 +2604,7 @@
           "selector": ":root, .dark",
           "value": "max(0px, calc(var(--radius-sm) * var(--ratio-pill, 999)))",
           "file": "src/styles/theme-calculations.css",
-          "line": 102
+          "line": 119
         }
       ]
     },
@@ -2616,7 +2616,7 @@
           "selector": ":root, .dark",
           "value": "max(0px, calc(var(--radius-xl) * var(--ratio-pill, 999)))",
           "file": "src/styles/theme-calculations.css",
-          "line": 106
+          "line": 123
         }
       ]
     },
@@ -2628,7 +2628,7 @@
           "selector": ":root, .dark",
           "value": "max(0px, calc(var(--radius-xs) * var(--ratio-pill, 999)))",
           "file": "src/styles/theme-calculations.css",
-          "line": 101
+          "line": 118
         }
       ]
     },
@@ -2640,7 +2640,7 @@
           "selector": ":root, .dark",
           "value": "9999px",
           "file": "src/styles/theme-calculations.css",
-          "line": 117
+          "line": 134
         }
       ]
     },
@@ -2652,7 +2652,7 @@
           "selector": ":root, .dark",
           "value": "calc(var(--_ctrl-unit) * 3)",
           "file": "src/styles/theme-calculations.css",
-          "line": 284
+          "line": 301
         }
       ]
     },
@@ -2664,7 +2664,7 @@
           "selector": ":root, .dark",
           "value": "calc(var(--_ctrl-unit) * 2)",
           "file": "src/styles/theme-calculations.css",
-          "line": 280
+          "line": 297
         }
       ]
     },
@@ -2676,7 +2676,7 @@
           "selector": ":root, .dark",
           "value": "calc(var(--_ctrl-unit) * 1.5)",
           "file": "src/styles/theme-calculations.css",
-          "line": 276
+          "line": 293
         }
       ]
     },
@@ -2688,7 +2688,7 @@
           "selector": ":root, .dark",
           "value": "var(--bk-input-font-size-lg)",
           "file": "src/styles/theme-calculations.css",
-          "line": 285
+          "line": 302
         }
       ]
     },
@@ -2700,7 +2700,7 @@
           "selector": ":root, .dark",
           "value": "var(--bk-input-font-size)",
           "file": "src/styles/theme-calculations.css",
-          "line": 281
+          "line": 298
         }
       ]
     },
@@ -2712,7 +2712,7 @@
           "selector": ":root, .dark",
           "value": "var(--bk-input-font-size-sm)",
           "file": "src/styles/theme-calculations.css",
-          "line": 277
+          "line": 294
         }
       ]
     },
@@ -2724,7 +2724,7 @@
           "selector": ":root, .dark",
           "value": "var(--text-base)",
           "file": "src/styles/theme-calculations.css",
-          "line": 286
+          "line": 303
         }
       ]
     },
@@ -2736,7 +2736,7 @@
           "selector": ":root, .dark",
           "value": "var(--text-sm)",
           "file": "src/styles/theme-calculations.css",
-          "line": 282
+          "line": 299
         }
       ]
     },
@@ -2748,7 +2748,7 @@
           "selector": ":root, .dark",
           "value": "var(--text-xs)",
           "file": "src/styles/theme-calculations.css",
-          "line": 278
+          "line": 295
         }
       ]
     },
@@ -2760,7 +2760,7 @@
           "selector": ":root, .dark",
           "value": "var(--bk-button-border-width)",
           "file": "src/styles/theme-calculations.css",
-          "line": 296
+          "line": 313
         }
       ]
     },
@@ -2772,7 +2772,7 @@
           "selector": ":root, .dark",
           "value": "var(--text-sm)",
           "file": "src/styles/theme-calculations.css",
-          "line": 273
+          "line": 290
         }
       ]
     },
@@ -2784,7 +2784,7 @@
           "selector": ":root, .dark",
           "value": "var(--text-xs)",
           "file": "src/styles/theme-calculations.css",
-          "line": 268
+          "line": 285
         }
       ]
     },
@@ -2796,7 +2796,7 @@
           "selector": ":root, .dark",
           "value": "var(--text-xs)",
           "file": "src/styles/theme-calculations.css",
-          "line": 263
+          "line": 280
         }
       ]
     },
@@ -2808,7 +2808,7 @@
           "selector": ":root, .dark",
           "value": "calc(var(--_ctrl-unit) * 2.5)",
           "file": "src/styles/theme-calculations.css",
-          "line": 271
+          "line": 288
         }
       ]
     },
@@ -2820,7 +2820,7 @@
           "selector": ":root, .dark",
           "value": "calc(var(--_ctrl-unit) * 2)",
           "file": "src/styles/theme-calculations.css",
-          "line": 266
+          "line": 283
         }
       ]
     },
@@ -2832,7 +2832,7 @@
           "selector": ":root, .dark",
           "value": "calc(var(--_ctrl-unit) * 1.5)",
           "file": "src/styles/theme-calculations.css",
-          "line": 261
+          "line": 278
         }
       ]
     },
@@ -2844,7 +2844,7 @@
           "selector": ":root, .dark",
           "value": "var(--bk-input-font-size-lg)",
           "file": "src/styles/theme-calculations.css",
-          "line": 272
+          "line": 289
         }
       ]
     },
@@ -2856,7 +2856,7 @@
           "selector": ":root, .dark",
           "value": "var(--bk-input-font-size)",
           "file": "src/styles/theme-calculations.css",
-          "line": 267
+          "line": 284
         }
       ]
     },
@@ -2868,7 +2868,7 @@
           "selector": ":root, .dark",
           "value": "var(--bk-input-font-size-sm)",
           "file": "src/styles/theme-calculations.css",
-          "line": 262
+          "line": 279
         }
       ]
     },
@@ -2880,7 +2880,7 @@
           "selector": ":root, .dark",
           "value": "calc(var(--_ctrl-unit) * 5.5)",
           "file": "src/styles/theme-calculations.css",
-          "line": 270
+          "line": 287
         }
       ]
     },
@@ -2892,7 +2892,7 @@
           "selector": ":root, .dark",
           "value": "calc(var(--_ctrl-unit) * 4.5)",
           "file": "src/styles/theme-calculations.css",
-          "line": 265
+          "line": 282
         }
       ]
     },
@@ -2904,7 +2904,7 @@
           "selector": ":root, .dark",
           "value": "calc(var(--_ctrl-unit) * 4)",
           "file": "src/styles/theme-calculations.css",
-          "line": 260
+          "line": 277
         }
       ]
     },
@@ -2916,7 +2916,7 @@
           "selector": ":root, .dark",
           "value": "10%",
           "file": "src/styles/theme-calculations.css",
-          "line": 307
+          "line": 324
         }
       ]
     },
@@ -2928,7 +2928,7 @@
           "selector": ":root, .dark",
           "value": "var(--foreground)",
           "file": "src/styles/theme-calculations.css",
-          "line": 306
+          "line": 323
         }
       ]
     },
@@ -2940,7 +2940,7 @@
           "selector": ":root, .dark",
           "value": "var(--background)",
           "file": "src/styles/theme-calculations.css",
-          "line": 305
+          "line": 322
         }
       ]
     },
@@ -2952,7 +2952,7 @@
           "selector": ":root, .dark",
           "value": "calc(var(--_space-unit) * 6)",
           "file": "src/styles/theme-calculations.css",
-          "line": 303
+          "line": 320
         }
       ]
     },
@@ -2964,7 +2964,7 @@
           "selector": ":root, .dark",
           "value": "calc(var(--_space-unit) * 18)",
           "file": "src/styles/theme-calculations.css",
-          "line": 304
+          "line": 321
         }
       ]
     },
@@ -2976,7 +2976,7 @@
           "selector": ":root, .dark",
           "value": "0 var(--_sd) calc(var(--_sb) * 1.5) 0 var(--_sc-key), 0 calc(var(--_sd) * 0.5) var(--_sb) calc(var(--_sd) * -0.5) var(--_sc-ambient)",
           "file": "src/styles/theme-calculations.css",
-          "line": 130
+          "line": 147
         }
       ]
     },
@@ -2988,7 +2988,7 @@
           "selector": ":root, .dark",
           "value": "0 calc(var(--_sd) * 12) calc(var(--_sb) * 10) calc(var(--_sd) * -3) var(--_sc-deep)",
           "file": "src/styles/theme-calculations.css",
-          "line": 134
+          "line": 151
         }
       ]
     },
@@ -3000,7 +3000,7 @@
           "selector": ":root, .dark",
           "value": "0 calc(var(--_sd) * 0.5) calc(var(--_sb) * 0.25) 0 var(--_sc-ambient)",
           "file": "src/styles/theme-calculations.css",
-          "line": 127
+          "line": 144
         }
       ]
     },
@@ -3012,7 +3012,7 @@
           "selector": ":root, .dark",
           "value": "0 calc(var(--_sd) * 2) calc(var(--_sb) * 5) calc(var(--_sd) * -1) var(--_sc-ambient)",
           "file": "src/styles/theme-calculations.css",
-          "line": 135
+          "line": 152
         }
       ]
     },
@@ -3024,7 +3024,7 @@
           "selector": ":root, .dark",
           "value": "0 calc(var(--_sd) * 5) calc(var(--_sb) * 7.5) calc(var(--_sd) * -2) var(--_sc-deep)",
           "file": "src/styles/theme-calculations.css",
-          "line": 136
+          "line": 153
         }
       ]
     },
@@ -3036,7 +3036,7 @@
           "selector": ":root, .dark",
           "value": "0 calc(var(--_sd) * 4) calc(var(--_sb) * 4) calc(var(--_sd) * -1) var(--_sc-key), 0 calc(var(--_sd) * 2) calc(var(--_sb) * 2) calc(var(--_sd) * -1.5) var(--_sc-ambient)",
           "file": "src/styles/theme-calculations.css",
-          "line": 132
+          "line": 149
         }
       ]
     },
@@ -3048,7 +3048,7 @@
           "selector": ":root, .dark",
           "value": "0 calc(var(--_sd) * 2) calc(var(--_sb) * 2.5) calc(var(--_sd) * -0.5) var(--_sc-key), 0 var(--_sd) var(--_sb) calc(var(--_sd) * -1) var(--_sc-ambient)",
           "file": "src/styles/theme-calculations.css",
-          "line": 131
+          "line": 148
         }
       ]
     },
@@ -3060,7 +3060,7 @@
           "selector": ":root, .dark",
           "value": "0 var(--_sd) var(--_sb) 0 var(--_sc-key), 0 calc(var(--_sd) * 0.5) calc(var(--_sb) * 0.5) calc(var(--_sd) * -0.5) var(--_sc-ambient)",
           "file": "src/styles/theme-calculations.css",
-          "line": 129
+          "line": 146
         }
       ]
     },
@@ -3072,7 +3072,7 @@
           "selector": ":root, .dark",
           "value": "0 calc(var(--_sd) * 8) calc(var(--_sb) * 6.5) calc(var(--_sd) * -2) var(--_sc-deep), 0 calc(var(--_sd) * 4) calc(var(--_sb) * 3) calc(var(--_sd) * -2) var(--_sc-key)",
           "file": "src/styles/theme-calculations.css",
-          "line": 133
+          "line": 150
         }
       ]
     },
@@ -3084,7 +3084,7 @@
           "selector": ":root, .dark",
           "value": "0 calc(var(--_sd) * 0.5) calc(var(--_sb) * 0.5) 0 var(--_sc-ambient)",
           "file": "src/styles/theme-calculations.css",
-          "line": 128
+          "line": 145
         }
       ]
     },
@@ -3096,7 +3096,7 @@
           "selector": ":root, .dark",
           "value": "var(--bk-button-border-width)",
           "file": "src/styles/theme-calculations.css",
-          "line": 294
+          "line": 311
         }
       ]
     },
@@ -3108,7 +3108,7 @@
           "selector": ":root, .dark",
           "value": "var(--bk-input-font-size-lg)",
           "file": "src/styles/theme-calculations.css",
-          "line": 240
+          "line": 257
         }
       ]
     },
@@ -3120,7 +3120,7 @@
           "selector": ":root, .dark",
           "value": "var(--bk-input-font-size)",
           "file": "src/styles/theme-calculations.css",
-          "line": 235
+          "line": 252
         }
       ]
     },
@@ -3132,7 +3132,7 @@
           "selector": ":root, .dark",
           "value": "var(--bk-input-font-size-sm)",
           "file": "src/styles/theme-calculations.css",
-          "line": 230
+          "line": 247
         }
       ]
     },
@@ -3144,7 +3144,7 @@
           "selector": ":root, .dark",
           "value": "calc(var(--_ctrl-unit) * 5.5)",
           "file": "src/styles/theme-calculations.css",
-          "line": 239
+          "line": 256
         }
       ]
     },
@@ -3156,7 +3156,7 @@
           "selector": ":root, .dark",
           "value": "calc(var(--_ctrl-unit) * 4.5)",
           "file": "src/styles/theme-calculations.css",
-          "line": 234
+          "line": 251
         }
       ]
     },
@@ -3168,7 +3168,7 @@
           "selector": ":root, .dark",
           "value": "calc(var(--_ctrl-unit) * 3.5)",
           "file": "src/styles/theme-calculations.css",
-          "line": 229
+          "line": 246
         }
       ]
     },
@@ -3180,7 +3180,7 @@
           "selector": ":root, .dark",
           "value": "calc(var(--_ctrl-unit) * 2.5)",
           "file": "src/styles/theme-calculations.css",
-          "line": 238
+          "line": 255
         }
       ]
     },
@@ -3192,7 +3192,7 @@
           "selector": ":root, .dark",
           "value": "calc(var(--_ctrl-unit) * 2)",
           "file": "src/styles/theme-calculations.css",
-          "line": 233
+          "line": 250
         }
       ]
     },
@@ -3204,7 +3204,7 @@
           "selector": ":root, .dark",
           "value": "calc(var(--_ctrl-unit) * 1.5)",
           "file": "src/styles/theme-calculations.css",
-          "line": 228
+          "line": 245
         }
       ]
     },
@@ -3216,7 +3216,7 @@
           "selector": ":root, .dark",
           "value": "var(--text-base)",
           "file": "src/styles/theme-calculations.css",
-          "line": 241
+          "line": 258
         }
       ]
     },
@@ -3228,7 +3228,7 @@
           "selector": ":root, .dark",
           "value": "var(--text-sm)",
           "file": "src/styles/theme-calculations.css",
-          "line": 236
+          "line": 253
         }
       ]
     },
@@ -3240,7 +3240,7 @@
           "selector": ":root, .dark",
           "value": "var(--text-xs)",
           "file": "src/styles/theme-calculations.css",
-          "line": 231
+          "line": 248
         }
       ]
     },
@@ -3258,19 +3258,19 @@
           "selector": ":root[data-subhead-case=\"lower\"], [data-subhead-case=\"lower\"]",
           "value": "lowercase",
           "file": "src/styles/theme-calculations.css",
-          "line": 353
+          "line": 370
         },
         {
           "selector": ":root[data-subhead-case=\"normal\"], [data-subhead-case=\"normal\"], :root[data-subhead-case=\"title\"], [data-subhead-case=\"title\"]",
           "value": "none",
           "file": "src/styles/theme-calculations.css",
-          "line": 354
+          "line": 371
         },
         {
           "selector": ":root[data-subhead-case=\"upper\"], [data-subhead-case=\"upper\"]",
           "value": "uppercase",
           "file": "src/styles/theme-calculations.css",
-          "line": 356
+          "line": 373
         }
       ]
     },
@@ -3288,19 +3288,19 @@
           "selector": ":root[data-subhead-weight=\"normal\"], [data-subhead-weight=\"normal\"]",
           "value": "400",
           "file": "src/styles/theme-calculations.css",
-          "line": 349
+          "line": 366
         },
         {
           "selector": ":root[data-subhead-weight=\"semibold\"], [data-subhead-weight=\"semibold\"]",
           "value": "600",
           "file": "src/styles/theme-calculations.css",
-          "line": 351
+          "line": 368
         },
         {
           "selector": ":root[data-subhead-weight=\"bold\"], [data-subhead-weight=\"bold\"]",
           "value": "700",
           "file": "src/styles/theme-calculations.css",
-          "line": 352
+          "line": 369
         }
       ]
     },
@@ -3312,7 +3312,7 @@
           "selector": ":root, .dark",
           "value": "var(--bk-button-border-width)",
           "file": "src/styles/theme-calculations.css",
-          "line": 293
+          "line": 310
         }
       ]
     },
@@ -3324,7 +3324,7 @@
           "selector": ":root, .dark",
           "value": "calc(var(--_ctrl-unit) * 8)",
           "file": "src/styles/theme-calculations.css",
-          "line": 221
+          "line": 238
         }
       ]
     },
@@ -3336,7 +3336,7 @@
           "selector": ":root, .dark",
           "value": "calc(var(--_ctrl-unit) * 6.5)",
           "file": "src/styles/theme-calculations.css",
-          "line": 215
+          "line": 232
         }
       ]
     },
@@ -3348,7 +3348,7 @@
           "selector": ":root, .dark",
           "value": "calc(var(--_ctrl-unit) * 5.5)",
           "file": "src/styles/theme-calculations.css",
-          "line": 209
+          "line": 226
         }
       ]
     },
@@ -3360,7 +3360,7 @@
           "selector": ":root, .dark",
           "value": "var(--bk-input-font-size-lg)",
           "file": "src/styles/theme-calculations.css",
-          "line": 225
+          "line": 242
         }
       ]
     },
@@ -3372,7 +3372,7 @@
           "selector": ":root, .dark",
           "value": "var(--bk-input-font-size)",
           "file": "src/styles/theme-calculations.css",
-          "line": 219
+          "line": 236
         }
       ]
     },
@@ -3384,7 +3384,7 @@
           "selector": ":root, .dark",
           "value": "var(--bk-input-font-size-sm)",
           "file": "src/styles/theme-calculations.css",
-          "line": 213
+          "line": 230
         }
       ]
     },
@@ -3396,7 +3396,7 @@
           "selector": ":root, .dark",
           "value": "calc(var(--_ctrl-unit) * 0.75)",
           "file": "src/styles/theme-calculations.css",
-          "line": 224
+          "line": 241
         }
       ]
     },
@@ -3408,7 +3408,7 @@
           "selector": ":root, .dark",
           "value": "calc(var(--_ctrl-unit) * 0.5)",
           "file": "src/styles/theme-calculations.css",
-          "line": 218
+          "line": 235
         }
       ]
     },
@@ -3420,7 +3420,7 @@
           "selector": ":root, .dark",
           "value": "calc(var(--_ctrl-unit) * 0.5)",
           "file": "src/styles/theme-calculations.css",
-          "line": 212
+          "line": 229
         }
       ]
     },
@@ -3432,7 +3432,7 @@
           "selector": ":root, .dark",
           "value": "calc(var(--_ctrl-unit) * 5.5)",
           "file": "src/styles/theme-calculations.css",
-          "line": 223
+          "line": 240
         }
       ]
     },
@@ -3444,7 +3444,7 @@
           "selector": ":root, .dark",
           "value": "calc(var(--_ctrl-unit) * 4.5)",
           "file": "src/styles/theme-calculations.css",
-          "line": 217
+          "line": 234
         }
       ]
     },
@@ -3456,7 +3456,7 @@
           "selector": ":root, .dark",
           "value": "calc(var(--_ctrl-unit) * 3.5)",
           "file": "src/styles/theme-calculations.css",
-          "line": 211
+          "line": 228
         }
       ]
     },
@@ -3468,7 +3468,7 @@
           "selector": ":root, .dark",
           "value": "calc(var(--_ctrl-unit) * 14)",
           "file": "src/styles/theme-calculations.css",
-          "line": 222
+          "line": 239
         }
       ]
     },
@@ -3480,7 +3480,7 @@
           "selector": ":root, .dark",
           "value": "calc(var(--_ctrl-unit) * 11.5)",
           "file": "src/styles/theme-calculations.css",
-          "line": 216
+          "line": 233
         }
       ]
     },
@@ -3492,7 +3492,7 @@
           "selector": ":root, .dark",
           "value": "calc(var(--_ctrl-unit) * 9.5)",
           "file": "src/styles/theme-calculations.css",
-          "line": 210
+          "line": 227
         }
       ]
     },
@@ -3582,19 +3582,19 @@
           "selector": ":root[data-body-base=\"sm\"], [data-body-base=\"sm\"]",
           "value": "0.95rem",
           "file": "src/styles/theme-calculations.css",
-          "line": 323
+          "line": 340
         },
         {
           "selector": ":root[data-body-base=\"md\"], [data-body-base=\"md\"]",
           "value": "1.05rem",
           "file": "src/styles/theme-calculations.css",
-          "line": 325
+          "line": 342
         },
         {
           "selector": ":root[data-body-base=\"lg\"], [data-body-base=\"lg\"]",
           "value": "1.15rem",
           "file": "src/styles/theme-calculations.css",
-          "line": 326
+          "line": 343
         }
       ]
     },
@@ -3655,6 +3655,186 @@
           "value": "1.125",
           "file": "src/styles/theme-base.css",
           "line": 106
+        }
+      ]
+    },
+    "--calendar-date-disabled-foreground": {
+      "name": "--calendar-date-disabled-foreground",
+      "layer": "base",
+      "definitions": [
+        {
+          "selector": ":root, .dark",
+          "value": "color-mix(in oklch, var(--card-foreground) 25%, transparent)",
+          "file": "src/styles/theme-calculations.css",
+          "line": 89
+        }
+      ]
+    },
+    "--calendar-date-focus-ring": {
+      "name": "--calendar-date-focus-ring",
+      "layer": "base",
+      "definitions": [
+        {
+          "selector": ":root, .dark",
+          "value": "var(--accent)",
+          "file": "src/styles/theme-calculations.css",
+          "line": 100
+        }
+      ]
+    },
+    "--calendar-date-foreground": {
+      "name": "--calendar-date-foreground",
+      "layer": "base",
+      "definitions": [
+        {
+          "selector": ":root, .dark",
+          "value": "var(--card-foreground)",
+          "file": "src/styles/theme-calculations.css",
+          "line": 87
+        }
+      ]
+    },
+    "--calendar-date-hover-bg": {
+      "name": "--calendar-date-hover-bg",
+      "layer": "base",
+      "definitions": [
+        {
+          "selector": ":root, .dark",
+          "value": "var(--accent)",
+          "file": "src/styles/theme-calculations.css",
+          "line": 95
+        }
+      ]
+    },
+    "--calendar-date-hover-cell-bg": {
+      "name": "--calendar-date-hover-cell-bg",
+      "layer": "base",
+      "definitions": [
+        {
+          "selector": ":root, .dark",
+          "value": "color-mix(in oklch, var(--card-foreground) 10%, transparent)",
+          "file": "src/styles/theme-calculations.css",
+          "line": 96
+        }
+      ]
+    },
+    "--calendar-date-hover-foreground": {
+      "name": "--calendar-date-hover-foreground",
+      "layer": "base",
+      "definitions": [
+        {
+          "selector": ":root, .dark",
+          "value": "var(--paper)",
+          "file": "src/styles/theme-calculations.css",
+          "line": 97
+        }
+      ]
+    },
+    "--calendar-date-muted-foreground": {
+      "name": "--calendar-date-muted-foreground",
+      "layer": "base",
+      "definitions": [
+        {
+          "selector": ":root, .dark",
+          "value": "color-mix(in oklch, var(--card-foreground) 45%, transparent)",
+          "file": "src/styles/theme-calculations.css",
+          "line": 88
+        }
+      ]
+    },
+    "--calendar-date-range-bg": {
+      "name": "--calendar-date-range-bg",
+      "layer": "base",
+      "definitions": [
+        {
+          "selector": ":root, .dark",
+          "value": "color-mix(in oklch, var(--accent) 12%, transparent)",
+          "file": "src/styles/theme-calculations.css",
+          "line": 92
+        }
+      ]
+    },
+    "--calendar-date-rate-foreground": {
+      "name": "--calendar-date-rate-foreground",
+      "layer": "base",
+      "definitions": [
+        {
+          "selector": ":root, .dark",
+          "value": "color-mix(in oklch, var(--card-foreground) 65%, transparent)",
+          "file": "src/styles/theme-calculations.css",
+          "line": 98
+        }
+      ]
+    },
+    "--calendar-date-rate-unavailable-foreground": {
+      "name": "--calendar-date-rate-unavailable-foreground",
+      "layer": "base",
+      "definitions": [
+        {
+          "selector": ":root, .dark",
+          "value": "color-mix(in oklch, var(--card-foreground) 32%, transparent)",
+          "file": "src/styles/theme-calculations.css",
+          "line": 99
+        }
+      ]
+    },
+    "--calendar-date-restricted-foreground": {
+      "name": "--calendar-date-restricted-foreground",
+      "layer": "base",
+      "definitions": [
+        {
+          "selector": ":root, .dark",
+          "value": "var(--accent)",
+          "file": "src/styles/theme-calculations.css",
+          "line": 93
+        }
+      ]
+    },
+    "--calendar-date-restricted-ring": {
+      "name": "--calendar-date-restricted-ring",
+      "layer": "base",
+      "definitions": [
+        {
+          "selector": ":root, .dark",
+          "value": "color-mix(in oklch, var(--accent) 35%, transparent)",
+          "file": "src/styles/theme-calculations.css",
+          "line": 94
+        }
+      ]
+    },
+    "--calendar-date-ring-offset-bg": {
+      "name": "--calendar-date-ring-offset-bg",
+      "layer": "base",
+      "definitions": [
+        {
+          "selector": ":root, .dark",
+          "value": "var(--card)",
+          "file": "src/styles/theme-calculations.css",
+          "line": 101
+        }
+      ]
+    },
+    "--calendar-date-selected-bg": {
+      "name": "--calendar-date-selected-bg",
+      "layer": "base",
+      "definitions": [
+        {
+          "selector": ":root, .dark",
+          "value": "var(--card-foreground)",
+          "file": "src/styles/theme-calculations.css",
+          "line": 90
+        }
+      ]
+    },
+    "--calendar-date-selected-foreground": {
+      "name": "--calendar-date-selected-foreground",
+      "layer": "base",
+      "definitions": [
+        {
+          "selector": ":root, .dark",
+          "value": "var(--card)",
+          "file": "src/styles/theme-calculations.css",
+          "line": 91
         }
       ]
     },
@@ -6696,7 +6876,7 @@
           "selector": "@theme inline",
           "value": "var(--bk-font-accent)",
           "file": "src/styles/theme-calculations.css",
-          "line": 456
+          "line": 473
         }
       ]
     },
@@ -6708,7 +6888,7 @@
           "selector": "@theme inline",
           "value": "var(--bk-font-body)",
           "file": "src/styles/theme-calculations.css",
-          "line": 458
+          "line": 475
         }
       ]
     },
@@ -6720,7 +6900,7 @@
           "selector": "@theme inline",
           "value": "var(--bk-font-button)",
           "file": "src/styles/theme-calculations.css",
-          "line": 461
+          "line": 478
         }
       ]
     },
@@ -6732,7 +6912,7 @@
           "selector": "@theme inline",
           "value": "var(--bk-font-eyebrow)",
           "file": "src/styles/theme-calculations.css",
-          "line": 463
+          "line": 480
         }
       ]
     },
@@ -6744,7 +6924,7 @@
           "selector": "@theme inline",
           "value": "var(--bk-font-headline)",
           "file": "src/styles/theme-calculations.css",
-          "line": 459
+          "line": 476
         }
       ]
     },
@@ -6756,7 +6936,7 @@
           "selector": "@theme inline",
           "value": "var(--bk-font-label)",
           "file": "src/styles/theme-calculations.css",
-          "line": 462
+          "line": 479
         }
       ]
     },
@@ -6768,7 +6948,7 @@
           "selector": "@theme inline",
           "value": "var(--bk-font-number)",
           "file": "src/styles/theme-calculations.css",
-          "line": 464
+          "line": 481
         }
       ]
     },
@@ -6780,7 +6960,7 @@
           "selector": "@theme inline",
           "value": "var(--bk-font-subheading)",
           "file": "src/styles/theme-calculations.css",
-          "line": 460
+          "line": 477
         }
       ]
     },
@@ -6798,7 +6978,7 @@
           "selector": "@theme inline",
           "value": "var(--bk-font-blockquote)",
           "file": "src/styles/theme-calculations.css",
-          "line": 454
+          "line": 471
         }
       ]
     },
@@ -6810,7 +6990,7 @@
           "selector": "@theme inline",
           "value": "var(--bk-font-body)",
           "file": "src/styles/theme-calculations.css",
-          "line": 446
+          "line": 463
         }
       ]
     },
@@ -6822,7 +7002,7 @@
           "selector": "@theme inline",
           "value": "var(--bk-font-button)",
           "file": "src/styles/theme-calculations.css",
-          "line": 450
+          "line": 467
         }
       ]
     },
@@ -6840,7 +7020,7 @@
           "selector": "@theme inline",
           "value": "var(--bk-font-headline)",
           "file": "src/styles/theme-calculations.css",
-          "line": 441
+          "line": 458
         }
       ]
     },
@@ -6858,7 +7038,7 @@
           "selector": "@theme inline",
           "value": "var(--bk-font-emoji)",
           "file": "src/styles/theme-calculations.css",
-          "line": 455
+          "line": 472
         }
       ]
     },
@@ -6870,7 +7050,7 @@
           "selector": "@theme inline",
           "value": "var(--bk-font-eyebrow)",
           "file": "src/styles/theme-calculations.css",
-          "line": 452
+          "line": 469
         }
       ]
     },
@@ -6882,7 +7062,7 @@
           "selector": "@theme inline",
           "value": "var(--bk-font-headline)",
           "file": "src/styles/theme-calculations.css",
-          "line": 448
+          "line": 465
         }
       ]
     },
@@ -6894,7 +7074,7 @@
           "selector": "@theme inline",
           "value": "var(--bk-font-headline)",
           "file": "src/styles/theme-calculations.css",
-          "line": 447
+          "line": 464
         }
       ]
     },
@@ -6906,7 +7086,7 @@
           "selector": "@theme inline",
           "value": "var(--bk-font-label)",
           "file": "src/styles/theme-calculations.css",
-          "line": 451
+          "line": 468
         }
       ]
     },
@@ -6924,7 +7104,7 @@
           "selector": "@theme inline",
           "value": "var(--bk-font-eyebrow)",
           "file": "src/styles/theme-calculations.css",
-          "line": 444
+          "line": 461
         }
       ]
     },
@@ -6936,7 +7116,7 @@
           "selector": "@theme inline",
           "value": "var(--bk-font-number)",
           "file": "src/styles/theme-calculations.css",
-          "line": 453
+          "line": 470
         }
       ]
     },
@@ -6954,7 +7134,7 @@
           "selector": "@theme inline",
           "value": "var(--bk-font-body)",
           "file": "src/styles/theme-calculations.css",
-          "line": 442
+          "line": 459
         }
       ]
     },
@@ -6972,7 +7152,7 @@
           "selector": "@theme inline",
           "value": "var(--bk-font-subheading)",
           "file": "src/styles/theme-calculations.css",
-          "line": 443
+          "line": 460
         }
       ]
     },
@@ -6984,7 +7164,7 @@
           "selector": "@theme inline",
           "value": "var(--bk-font-subheading)",
           "file": "src/styles/theme-calculations.css",
-          "line": 449
+          "line": 466
         }
       ]
     },
@@ -7026,25 +7206,25 @@
           "selector": ":root[data-heading-base=\"sm\"], [data-heading-base=\"sm\"]",
           "value": "1rem",
           "file": "src/styles/theme-calculations.css",
-          "line": 317
+          "line": 334
         },
         {
           "selector": ":root[data-heading-base=\"md\"], [data-heading-base=\"md\"]",
           "value": "1.25rem",
           "file": "src/styles/theme-calculations.css",
-          "line": 320
+          "line": 337
         },
         {
           "selector": ":root[data-heading-base=\"lg\"], [data-heading-base=\"lg\"]",
           "value": "1.5rem",
           "file": "src/styles/theme-calculations.css",
-          "line": 321
+          "line": 338
         },
         {
           "selector": ":root[data-heading-base=\"xl\"], [data-heading-base=\"xl\"]",
           "value": "1.875rem",
           "file": "src/styles/theme-calculations.css",
-          "line": 322
+          "line": 339
         }
       ]
     },
@@ -7062,25 +7242,25 @@
           "selector": ":root[data-heading-scale=\"x1\"], [data-heading-scale=\"x1\"]",
           "value": "1.125",
           "file": "src/styles/theme-calculations.css",
-          "line": 327
+          "line": 344
         },
         {
           "selector": ":root[data-heading-scale=\"x2\"], [data-heading-scale=\"x2\"]",
           "value": "1.25",
           "file": "src/styles/theme-calculations.css",
-          "line": 329
+          "line": 346
         },
         {
           "selector": ":root[data-heading-scale=\"x4\"], [data-heading-scale=\"x4\"]",
           "value": "1.414",
           "file": "src/styles/theme-calculations.css",
-          "line": 330
+          "line": 347
         },
         {
           "selector": ":root[data-heading-scale=\"x6\"], [data-heading-scale=\"x6\"]",
           "value": "1.618",
           "file": "src/styles/theme-calculations.css",
-          "line": 331
+          "line": 348
         }
       ]
     },
@@ -8418,7 +8598,7 @@
           "selector": "@theme inline",
           "value": "var(--bk-button-radius)",
           "file": "src/styles/theme-calculations.css",
-          "line": 486
+          "line": 503
         }
       ]
     },
@@ -8430,7 +8610,7 @@
           "selector": "@theme inline",
           "value": "var(--bk-button-radius-lg)",
           "file": "src/styles/theme-calculations.css",
-          "line": 488
+          "line": 505
         }
       ]
     },
@@ -8442,7 +8622,7 @@
           "selector": "@theme inline",
           "value": "var(--bk-button-radius-md)",
           "file": "src/styles/theme-calculations.css",
-          "line": 487
+          "line": 504
         }
       ]
     },
@@ -8454,7 +8634,7 @@
           "selector": "@theme inline",
           "value": "var(--bk-button-rounded)",
           "file": "src/styles/theme-calculations.css",
-          "line": 490
+          "line": 507
         }
       ]
     },
@@ -8466,7 +8646,7 @@
           "selector": "@theme inline",
           "value": "var(--bk-button-radius-sm)",
           "file": "src/styles/theme-calculations.css",
-          "line": 485
+          "line": 502
         }
       ]
     },
@@ -8478,7 +8658,7 @@
           "selector": "@theme inline",
           "value": "var(--bk-button-radius-xl)",
           "file": "src/styles/theme-calculations.css",
-          "line": 489
+          "line": 506
         }
       ]
     },
@@ -8490,7 +8670,7 @@
           "selector": "@theme inline",
           "value": "var(--bk-button-radius-xs)",
           "file": "src/styles/theme-calculations.css",
-          "line": 484
+          "line": 501
         }
       ]
     },
@@ -8502,7 +8682,7 @@
           "selector": "@theme inline",
           "value": "var(--bk-card-radius)",
           "file": "src/styles/theme-calculations.css",
-          "line": 501
+          "line": 518
         }
       ]
     },
@@ -8514,7 +8694,7 @@
           "selector": "@theme inline",
           "value": "var(--bk-card-radius-lg)",
           "file": "src/styles/theme-calculations.css",
-          "line": 503
+          "line": 520
         }
       ]
     },
@@ -8526,7 +8706,7 @@
           "selector": "@theme inline",
           "value": "var(--bk-card-radius-md)",
           "file": "src/styles/theme-calculations.css",
-          "line": 502
+          "line": 519
         }
       ]
     },
@@ -8538,7 +8718,7 @@
           "selector": "@theme inline",
           "value": "calc(var(--bk-card-radius) + 1px)",
           "file": "src/styles/theme-calculations.css",
-          "line": 505
+          "line": 522
         }
       ]
     },
@@ -8550,7 +8730,7 @@
           "selector": "@theme inline",
           "value": "var(--bk-card-radius-sm)",
           "file": "src/styles/theme-calculations.css",
-          "line": 500
+          "line": 517
         }
       ]
     },
@@ -8562,7 +8742,7 @@
           "selector": "@theme inline",
           "value": "var(--bk-card-radius-xl)",
           "file": "src/styles/theme-calculations.css",
-          "line": 504
+          "line": 521
         }
       ]
     },
@@ -8574,7 +8754,7 @@
           "selector": "@theme inline",
           "value": "var(--bk-card-radius-xs)",
           "file": "src/styles/theme-calculations.css",
-          "line": 499
+          "line": 516
         }
       ]
     },
@@ -8586,7 +8766,7 @@
           "selector": "@theme inline",
           "value": "var(--bk-button-radius)",
           "file": "src/styles/theme-calculations.css",
-          "line": 494
+          "line": 511
         }
       ]
     },
@@ -8598,7 +8778,7 @@
           "selector": "@theme inline",
           "value": "var(--bk-button-radius-lg)",
           "file": "src/styles/theme-calculations.css",
-          "line": 496
+          "line": 513
         }
       ]
     },
@@ -8610,7 +8790,7 @@
           "selector": "@theme inline",
           "value": "var(--bk-button-radius-md)",
           "file": "src/styles/theme-calculations.css",
-          "line": 495
+          "line": 512
         }
       ]
     },
@@ -8622,7 +8802,7 @@
           "selector": "@theme inline",
           "value": "var(--bk-button-radius-sm)",
           "file": "src/styles/theme-calculations.css",
-          "line": 493
+          "line": 510
         }
       ]
     },
@@ -8634,7 +8814,7 @@
           "selector": "@theme inline",
           "value": "var(--bk-button-radius-xl)",
           "file": "src/styles/theme-calculations.css",
-          "line": 497
+          "line": 514
         }
       ]
     },
@@ -8646,7 +8826,7 @@
           "selector": "@theme inline",
           "value": "var(--bk-button-radius-xs)",
           "file": "src/styles/theme-calculations.css",
-          "line": 492
+          "line": 509
         }
       ]
     },
@@ -8658,7 +8838,7 @@
           "selector": "@theme",
           "value": "5px",
           "file": "src/styles/theme-calculations.css",
-          "line": 557
+          "line": 574
         }
       ]
     },
@@ -8670,7 +8850,7 @@
           "selector": "@theme",
           "value": "2px",
           "file": "src/styles/theme-calculations.css",
-          "line": 556
+          "line": 573
         }
       ]
     },
@@ -8682,7 +8862,7 @@
           "selector": "@theme inline",
           "value": "var(--bk-input-radius)",
           "file": "src/styles/theme-calculations.css",
-          "line": 517
+          "line": 534
         }
       ]
     },
@@ -8694,7 +8874,7 @@
           "selector": "@theme inline",
           "value": "var(--bk-input-radius-lg)",
           "file": "src/styles/theme-calculations.css",
-          "line": 519
+          "line": 536
         }
       ]
     },
@@ -8706,7 +8886,7 @@
           "selector": "@theme inline",
           "value": "var(--bk-input-radius-md)",
           "file": "src/styles/theme-calculations.css",
-          "line": 518
+          "line": 535
         }
       ]
     },
@@ -8718,7 +8898,7 @@
           "selector": "@theme inline",
           "value": "var(--bk-input-rounded)",
           "file": "src/styles/theme-calculations.css",
-          "line": 521
+          "line": 538
         }
       ]
     },
@@ -8730,7 +8910,7 @@
           "selector": "@theme inline",
           "value": "var(--bk-input-radius-sm)",
           "file": "src/styles/theme-calculations.css",
-          "line": 516
+          "line": 533
         }
       ]
     },
@@ -8742,7 +8922,7 @@
           "selector": "@theme inline",
           "value": "var(--bk-input-radius-xl)",
           "file": "src/styles/theme-calculations.css",
-          "line": 520
+          "line": 537
         }
       ]
     },
@@ -8754,7 +8934,7 @@
           "selector": "@theme inline",
           "value": "var(--bk-input-radius-xs)",
           "file": "src/styles/theme-calculations.css",
-          "line": 515
+          "line": 532
         }
       ]
     },
@@ -8790,7 +8970,7 @@
           "selector": "@theme inline",
           "value": "var(--radius-3xl)",
           "file": "src/styles/theme-calculations.css",
-          "line": 527
+          "line": 544
         }
       ]
     },
@@ -8802,7 +8982,7 @@
           "selector": "@theme inline",
           "value": "calc(var(--radius-4xl) + 8px)",
           "file": "src/styles/theme-calculations.css",
-          "line": 530
+          "line": 547
         }
       ]
     },
@@ -8814,7 +8994,7 @@
           "selector": "@theme inline",
           "value": "calc(var(--radius-3xl) + 4px)",
           "file": "src/styles/theme-calculations.css",
-          "line": 528
+          "line": 545
         }
       ]
     },
@@ -8826,7 +9006,7 @@
           "selector": "@theme inline",
           "value": "var(--radius-4xl)",
           "file": "src/styles/theme-calculations.css",
-          "line": 529
+          "line": 546
         }
       ]
     },
@@ -8838,7 +9018,7 @@
           "selector": "@theme inline",
           "value": "calc(var(--radius-2xl) + 2px)",
           "file": "src/styles/theme-calculations.css",
-          "line": 525
+          "line": 542
         }
       ]
     },
@@ -8850,7 +9030,7 @@
           "selector": "@theme inline",
           "value": "calc(var(--radius-2xl) + 4px)",
           "file": "src/styles/theme-calculations.css",
-          "line": 526
+          "line": 543
         }
       ]
     },
@@ -8862,7 +9042,7 @@
           "selector": "@theme inline",
           "value": "var(--radius-2xl)",
           "file": "src/styles/theme-calculations.css",
-          "line": 524
+          "line": 541
         }
       ]
     },
@@ -8874,7 +9054,7 @@
           "selector": "@theme inline",
           "value": "var(--radius-xl)",
           "file": "src/styles/theme-calculations.css",
-          "line": 523
+          "line": 540
         }
       ]
     },
@@ -8886,7 +9066,7 @@
           "selector": "@theme inline",
           "value": "var(--bk-pill-radius)",
           "file": "src/styles/theme-calculations.css",
-          "line": 509
+          "line": 526
         }
       ]
     },
@@ -8898,7 +9078,7 @@
           "selector": "@theme inline",
           "value": "var(--bk-pill-radius-lg)",
           "file": "src/styles/theme-calculations.css",
-          "line": 511
+          "line": 528
         }
       ]
     },
@@ -8910,7 +9090,7 @@
           "selector": "@theme inline",
           "value": "var(--bk-pill-radius-md)",
           "file": "src/styles/theme-calculations.css",
-          "line": 510
+          "line": 527
         }
       ]
     },
@@ -8922,7 +9102,7 @@
           "selector": "@theme inline",
           "value": "var(--bk-pill-rounded)",
           "file": "src/styles/theme-calculations.css",
-          "line": 513
+          "line": 530
         }
       ]
     },
@@ -8934,7 +9114,7 @@
           "selector": "@theme inline",
           "value": "var(--bk-pill-radius-sm)",
           "file": "src/styles/theme-calculations.css",
-          "line": 508
+          "line": 525
         }
       ]
     },
@@ -8946,7 +9126,7 @@
           "selector": "@theme inline",
           "value": "var(--bk-pill-radius-xl)",
           "file": "src/styles/theme-calculations.css",
-          "line": 512
+          "line": 529
         }
       ]
     },
@@ -8958,7 +9138,7 @@
           "selector": "@theme inline",
           "value": "var(--bk-pill-radius-xs)",
           "file": "src/styles/theme-calculations.css",
-          "line": 507
+          "line": 524
         }
       ]
     },
@@ -8994,7 +9174,7 @@
           "selector": "@theme",
           "value": "1rem",
           "file": "src/styles/theme-calculations.css",
-          "line": 558
+          "line": 575
         }
       ]
     },
@@ -9270,7 +9450,7 @@
           "selector": "@theme inline",
           "value": "var(--bk-shadow)",
           "file": "src/styles/theme-calculations.css",
-          "line": 536
+          "line": 553
         }
       ]
     },
@@ -9282,7 +9462,7 @@
           "selector": "@theme inline",
           "value": "var(--bk-shadow-2xl)",
           "file": "src/styles/theme-calculations.css",
-          "line": 540
+          "line": 557
         }
       ]
     },
@@ -9294,7 +9474,7 @@
           "selector": "@theme inline",
           "value": "var(--bk-shadow-2xs)",
           "file": "src/styles/theme-calculations.css",
-          "line": 533
+          "line": 550
         }
       ]
     },
@@ -9318,7 +9498,7 @@
           "selector": "@theme inline",
           "value": "var(--bk-shadow-card)",
           "file": "src/styles/theme-calculations.css",
-          "line": 541
+          "line": 558
         }
       ]
     },
@@ -9354,7 +9534,7 @@
           "selector": "@theme inline",
           "value": "var(--bk-shadow-float)",
           "file": "src/styles/theme-calculations.css",
-          "line": 542
+          "line": 559
         }
       ]
     },
@@ -9366,7 +9546,7 @@
           "selector": "@theme inline",
           "value": "var(--bk-shadow-lg)",
           "file": "src/styles/theme-calculations.css",
-          "line": 538
+          "line": 555
         }
       ]
     },
@@ -9378,7 +9558,7 @@
           "selector": "@theme inline",
           "value": "var(--bk-shadow-md)",
           "file": "src/styles/theme-calculations.css",
-          "line": 537
+          "line": 554
         }
       ]
     },
@@ -9408,7 +9588,7 @@
           "selector": "@theme inline",
           "value": "var(--bk-shadow-sm)",
           "file": "src/styles/theme-calculations.css",
-          "line": 535
+          "line": 552
         }
       ]
     },
@@ -9420,7 +9600,7 @@
           "selector": "@theme inline",
           "value": "var(--bk-shadow-xl)",
           "file": "src/styles/theme-calculations.css",
-          "line": 539
+          "line": 556
         }
       ]
     },
@@ -9432,7 +9612,7 @@
           "selector": "@theme inline",
           "value": "var(--bk-shadow-xs)",
           "file": "src/styles/theme-calculations.css",
-          "line": 534
+          "line": 551
         }
       ]
     },
@@ -9732,7 +9912,7 @@
           "selector": "@theme inline",
           "value": "var(--bk-body-font-size)",
           "file": "src/styles/theme-calculations.css",
-          "line": 481
+          "line": 498
         }
       ]
     },
@@ -9744,7 +9924,7 @@
           "selector": "@theme inline",
           "value": "var(--bk-heading-font-size-base)",
           "file": "src/styles/theme-calculations.css",
-          "line": 477
+          "line": 494
         }
       ]
     },
@@ -9756,7 +9936,7 @@
           "selector": "@theme inline",
           "value": "var(--bk-heading-font-size-lg)",
           "file": "src/styles/theme-calculations.css",
-          "line": 479
+          "line": 496
         }
       ]
     },
@@ -9768,7 +9948,7 @@
           "selector": "@theme inline",
           "value": "var(--bk-heading-font-size-md)",
           "file": "src/styles/theme-calculations.css",
-          "line": 478
+          "line": 495
         }
       ]
     },
@@ -9780,7 +9960,7 @@
           "selector": "@theme inline",
           "value": "var(--bk-heading-font-size-sm)",
           "file": "src/styles/theme-calculations.css",
-          "line": 476
+          "line": 493
         }
       ]
     },
@@ -9792,7 +9972,7 @@
           "selector": "@theme inline",
           "value": "var(--bk-heading-font-size-xl)",
           "file": "src/styles/theme-calculations.css",
-          "line": 480
+          "line": 497
         }
       ]
     },
@@ -9804,7 +9984,7 @@
           "selector": "@theme inline",
           "value": "var(--bk-heading-font-size-xs)",
           "file": "src/styles/theme-calculations.css",
-          "line": 475
+          "line": 492
         }
       ]
     },
@@ -9822,7 +10002,7 @@
           "selector": "@theme inline",
           "value": "var(--text-size-base)",
           "file": "src/styles/theme-calculations.css",
-          "line": 470
+          "line": 487
         }
       ]
     },
@@ -9840,7 +10020,7 @@
           "selector": "@theme inline",
           "value": "var(--text-size-lg)",
           "file": "src/styles/theme-calculations.css",
-          "line": 472
+          "line": 489
         }
       ]
     },
@@ -9858,7 +10038,7 @@
           "selector": "@theme inline",
           "value": "var(--text-size-md)",
           "file": "src/styles/theme-calculations.css",
-          "line": 471
+          "line": 488
         }
       ]
     },
@@ -9960,7 +10140,7 @@
           "selector": "@theme inline",
           "value": "var(--text-size-sm)",
           "file": "src/styles/theme-calculations.css",
-          "line": 469
+          "line": 486
         }
       ]
     },
@@ -9978,7 +10158,7 @@
           "selector": "@theme inline",
           "value": "var(--text-size-xl)",
           "file": "src/styles/theme-calculations.css",
-          "line": 473
+          "line": 490
         }
       ]
     },
@@ -9996,7 +10176,7 @@
           "selector": "@theme inline",
           "value": "var(--text-size-xs)",
           "file": "src/styles/theme-calculations.css",
-          "line": 468
+          "line": 485
         }
       ]
     },
@@ -10014,7 +10194,7 @@
           "selector": "@theme inline",
           "value": "var(--text-size-xxs)",
           "file": "src/styles/theme-calculations.css",
-          "line": 467
+          "line": 484
         }
       ]
     },
@@ -10032,7 +10212,7 @@
           "selector": "@theme inline",
           "value": "var(--bk-tracking-normal)",
           "file": "src/styles/theme-calculations.css",
-          "line": 547
+          "line": 564
         }
       ]
     },
@@ -10044,7 +10224,7 @@
           "selector": "@theme inline",
           "value": "var(--bk-tracking-tight)",
           "file": "src/styles/theme-calculations.css",
-          "line": 546
+          "line": 563
         }
       ]
     },
@@ -10056,7 +10236,7 @@
           "selector": "@theme inline",
           "value": "var(--bk-tracking-tighter)",
           "file": "src/styles/theme-calculations.css",
-          "line": 545
+          "line": 562
         }
       ]
     },
@@ -10068,7 +10248,7 @@
           "selector": "@theme inline",
           "value": "var(--bk-tracking-wide)",
           "file": "src/styles/theme-calculations.css",
-          "line": 548
+          "line": 565
         }
       ]
     },
@@ -10080,7 +10260,7 @@
           "selector": "@theme inline",
           "value": "var(--bk-tracking-wider)",
           "file": "src/styles/theme-calculations.css",
-          "line": 549
+          "line": 566
         }
       ]
     },
@@ -10092,7 +10272,7 @@
           "selector": "@theme inline",
           "value": "var(--bk-tracking-widest)",
           "file": "src/styles/theme-calculations.css",
-          "line": 550
+          "line": 567
         }
       ]
     },
@@ -13535,630 +13715,630 @@
       "token": "--font-accent",
       "value": "var(--bk-font-accent)",
       "file": "src/styles/theme-calculations.css",
-      "line": 456
+      "line": 473
     },
     "font-ap-body": {
       "utility": "font-ap-body",
       "token": "--font-ap-body",
       "value": "var(--bk-font-body)",
       "file": "src/styles/theme-calculations.css",
-      "line": 458
+      "line": 475
     },
     "font-ap-button": {
       "utility": "font-ap-button",
       "token": "--font-ap-button",
       "value": "var(--bk-font-button)",
       "file": "src/styles/theme-calculations.css",
-      "line": 461
+      "line": 478
     },
     "font-ap-eyebrow": {
       "utility": "font-ap-eyebrow",
       "token": "--font-ap-eyebrow",
       "value": "var(--bk-font-eyebrow)",
       "file": "src/styles/theme-calculations.css",
-      "line": 463
+      "line": 480
     },
     "font-ap-headline": {
       "utility": "font-ap-headline",
       "token": "--font-ap-headline",
       "value": "var(--bk-font-headline)",
       "file": "src/styles/theme-calculations.css",
-      "line": 459
+      "line": 476
     },
     "font-ap-label": {
       "utility": "font-ap-label",
       "token": "--font-ap-label",
       "value": "var(--bk-font-label)",
       "file": "src/styles/theme-calculations.css",
-      "line": 462
+      "line": 479
     },
     "font-ap-number": {
       "utility": "font-ap-number",
       "token": "--font-ap-number",
       "value": "var(--bk-font-number)",
       "file": "src/styles/theme-calculations.css",
-      "line": 464
+      "line": 481
     },
     "font-ap-subheading": {
       "utility": "font-ap-subheading",
       "token": "--font-ap-subheading",
       "value": "var(--bk-font-subheading)",
       "file": "src/styles/theme-calculations.css",
-      "line": 460
+      "line": 477
     },
     "font-blockquote": {
       "utility": "font-blockquote",
       "token": "--font-blockquote",
       "value": "var(--bk-font-blockquote)",
       "file": "src/styles/theme-calculations.css",
-      "line": 454
+      "line": 471
     },
     "font-body": {
       "utility": "font-body",
       "token": "--font-body",
       "value": "var(--bk-font-body)",
       "file": "src/styles/theme-calculations.css",
-      "line": 446
+      "line": 463
     },
     "font-button": {
       "utility": "font-button",
       "token": "--font-button",
       "value": "var(--bk-font-button)",
       "file": "src/styles/theme-calculations.css",
-      "line": 450
+      "line": 467
     },
     "font-display": {
       "utility": "font-display",
       "token": "--font-display",
       "value": "var(--bk-font-headline)",
       "file": "src/styles/theme-calculations.css",
-      "line": 441
+      "line": 458
     },
     "font-emoji": {
       "utility": "font-emoji",
       "token": "--font-emoji",
       "value": "var(--bk-font-emoji)",
       "file": "src/styles/theme-calculations.css",
-      "line": 455
+      "line": 472
     },
     "font-eyebrow": {
       "utility": "font-eyebrow",
       "token": "--font-eyebrow",
       "value": "var(--bk-font-eyebrow)",
       "file": "src/styles/theme-calculations.css",
-      "line": 452
+      "line": 469
     },
     "font-heading": {
       "utility": "font-heading",
       "token": "--font-heading",
       "value": "var(--bk-font-headline)",
       "file": "src/styles/theme-calculations.css",
-      "line": 448
+      "line": 465
     },
     "font-headline": {
       "utility": "font-headline",
       "token": "--font-headline",
       "value": "var(--bk-font-headline)",
       "file": "src/styles/theme-calculations.css",
-      "line": 447
+      "line": 464
     },
     "font-label": {
       "utility": "font-label",
       "token": "--font-label",
       "value": "var(--bk-font-label)",
       "file": "src/styles/theme-calculations.css",
-      "line": 451
+      "line": 468
     },
     "font-mono": {
       "utility": "font-mono",
       "token": "--font-mono",
       "value": "var(--bk-font-eyebrow)",
       "file": "src/styles/theme-calculations.css",
-      "line": 444
+      "line": 461
     },
     "font-number": {
       "utility": "font-number",
       "token": "--font-number",
       "value": "var(--bk-font-number)",
       "file": "src/styles/theme-calculations.css",
-      "line": 453
+      "line": 470
     },
     "font-sans": {
       "utility": "font-sans",
       "token": "--font-sans",
       "value": "var(--bk-font-body)",
       "file": "src/styles/theme-calculations.css",
-      "line": 442
+      "line": 459
     },
     "font-serif": {
       "utility": "font-serif",
       "token": "--font-serif",
       "value": "var(--bk-font-subheading)",
       "file": "src/styles/theme-calculations.css",
-      "line": 443
+      "line": 460
     },
     "font-subheading": {
       "utility": "font-subheading",
       "token": "--font-subheading",
       "value": "var(--bk-font-subheading)",
       "file": "src/styles/theme-calculations.css",
-      "line": 449
+      "line": 466
     },
     "rounded-button": {
       "utility": "rounded-button",
       "token": "--radius-button",
       "value": "var(--bk-button-radius)",
       "file": "src/styles/theme-calculations.css",
-      "line": 486
+      "line": 503
     },
     "rounded-button-lg": {
       "utility": "rounded-button-lg",
       "token": "--radius-button-lg",
       "value": "var(--bk-button-radius-lg)",
       "file": "src/styles/theme-calculations.css",
-      "line": 488
+      "line": 505
     },
     "rounded-button-md": {
       "utility": "rounded-button-md",
       "token": "--radius-button-md",
       "value": "var(--bk-button-radius-md)",
       "file": "src/styles/theme-calculations.css",
-      "line": 487
+      "line": 504
     },
     "rounded-button-rounded": {
       "utility": "rounded-button-rounded",
       "token": "--radius-button-rounded",
       "value": "var(--bk-button-rounded)",
       "file": "src/styles/theme-calculations.css",
-      "line": 490
+      "line": 507
     },
     "rounded-button-sm": {
       "utility": "rounded-button-sm",
       "token": "--radius-button-sm",
       "value": "var(--bk-button-radius-sm)",
       "file": "src/styles/theme-calculations.css",
-      "line": 485
+      "line": 502
     },
     "rounded-button-xl": {
       "utility": "rounded-button-xl",
       "token": "--radius-button-xl",
       "value": "var(--bk-button-radius-xl)",
       "file": "src/styles/theme-calculations.css",
-      "line": 489
+      "line": 506
     },
     "rounded-button-xs": {
       "utility": "rounded-button-xs",
       "token": "--radius-button-xs",
       "value": "var(--bk-button-radius-xs)",
       "file": "src/styles/theme-calculations.css",
-      "line": 484
+      "line": 501
     },
     "rounded-card": {
       "utility": "rounded-card",
       "token": "--radius-card",
       "value": "var(--bk-card-radius)",
       "file": "src/styles/theme-calculations.css",
-      "line": 501
+      "line": 518
     },
     "rounded-card-lg": {
       "utility": "rounded-card-lg",
       "token": "--radius-card-lg",
       "value": "var(--bk-card-radius-lg)",
       "file": "src/styles/theme-calculations.css",
-      "line": 503
+      "line": 520
     },
     "rounded-card-md": {
       "utility": "rounded-card-md",
       "token": "--radius-card-md",
       "value": "var(--bk-card-radius-md)",
       "file": "src/styles/theme-calculations.css",
-      "line": 502
+      "line": 519
     },
     "rounded-card-media": {
       "utility": "rounded-card-media",
       "token": "--radius-card-media",
       "value": "calc(var(--bk-card-radius) + 1px)",
       "file": "src/styles/theme-calculations.css",
-      "line": 505
+      "line": 522
     },
     "rounded-card-sm": {
       "utility": "rounded-card-sm",
       "token": "--radius-card-sm",
       "value": "var(--bk-card-radius-sm)",
       "file": "src/styles/theme-calculations.css",
-      "line": 500
+      "line": 517
     },
     "rounded-card-xl": {
       "utility": "rounded-card-xl",
       "token": "--radius-card-xl",
       "value": "var(--bk-card-radius-xl)",
       "file": "src/styles/theme-calculations.css",
-      "line": 504
+      "line": 521
     },
     "rounded-card-xs": {
       "utility": "rounded-card-xs",
       "token": "--radius-card-xs",
       "value": "var(--bk-card-radius-xs)",
       "file": "src/styles/theme-calculations.css",
-      "line": 499
+      "line": 516
     },
     "rounded-control": {
       "utility": "rounded-control",
       "token": "--radius-control",
       "value": "var(--bk-button-radius)",
       "file": "src/styles/theme-calculations.css",
-      "line": 494
+      "line": 511
     },
     "rounded-control-lg": {
       "utility": "rounded-control-lg",
       "token": "--radius-control-lg",
       "value": "var(--bk-button-radius-lg)",
       "file": "src/styles/theme-calculations.css",
-      "line": 496
+      "line": 513
     },
     "rounded-control-md": {
       "utility": "rounded-control-md",
       "token": "--radius-control-md",
       "value": "var(--bk-button-radius-md)",
       "file": "src/styles/theme-calculations.css",
-      "line": 495
+      "line": 512
     },
     "rounded-control-sm": {
       "utility": "rounded-control-sm",
       "token": "--radius-control-sm",
       "value": "var(--bk-button-radius-sm)",
       "file": "src/styles/theme-calculations.css",
-      "line": 493
+      "line": 510
     },
     "rounded-control-xl": {
       "utility": "rounded-control-xl",
       "token": "--radius-control-xl",
       "value": "var(--bk-button-radius-xl)",
       "file": "src/styles/theme-calculations.css",
-      "line": 497
+      "line": 514
     },
     "rounded-control-xs": {
       "utility": "rounded-control-xs",
       "token": "--radius-control-xs",
       "value": "var(--bk-button-radius-xs)",
       "file": "src/styles/theme-calculations.css",
-      "line": 492
+      "line": 509
     },
     "rounded-field": {
       "utility": "rounded-field",
       "token": "--radius-field",
       "value": "5px",
       "file": "src/styles/theme-calculations.css",
-      "line": 557
+      "line": 574
     },
     "rounded-hairline": {
       "utility": "rounded-hairline",
       "token": "--radius-hairline",
       "value": "2px",
       "file": "src/styles/theme-calculations.css",
-      "line": 556
+      "line": 573
     },
     "rounded-input": {
       "utility": "rounded-input",
       "token": "--radius-input",
       "value": "var(--bk-input-radius)",
       "file": "src/styles/theme-calculations.css",
-      "line": 517
+      "line": 534
     },
     "rounded-input-lg": {
       "utility": "rounded-input-lg",
       "token": "--radius-input-lg",
       "value": "var(--bk-input-radius-lg)",
       "file": "src/styles/theme-calculations.css",
-      "line": 519
+      "line": 536
     },
     "rounded-input-md": {
       "utility": "rounded-input-md",
       "token": "--radius-input-md",
       "value": "var(--bk-input-radius-md)",
       "file": "src/styles/theme-calculations.css",
-      "line": 518
+      "line": 535
     },
     "rounded-input-rounded": {
       "utility": "rounded-input-rounded",
       "token": "--radius-input-rounded",
       "value": "var(--bk-input-rounded)",
       "file": "src/styles/theme-calculations.css",
-      "line": 521
+      "line": 538
     },
     "rounded-input-sm": {
       "utility": "rounded-input-sm",
       "token": "--radius-input-sm",
       "value": "var(--bk-input-radius-sm)",
       "file": "src/styles/theme-calculations.css",
-      "line": 516
+      "line": 533
     },
     "rounded-input-xl": {
       "utility": "rounded-input-xl",
       "token": "--radius-input-xl",
       "value": "var(--bk-input-radius-xl)",
       "file": "src/styles/theme-calculations.css",
-      "line": 520
+      "line": 537
     },
     "rounded-input-xs": {
       "utility": "rounded-input-xs",
       "token": "--radius-input-xs",
       "value": "var(--bk-input-radius-xs)",
       "file": "src/styles/theme-calculations.css",
-      "line": 515
+      "line": 532
     },
     "rounded-modal": {
       "utility": "rounded-modal",
       "token": "--radius-modal",
       "value": "var(--radius-3xl)",
       "file": "src/styles/theme-calculations.css",
-      "line": 527
+      "line": 544
     },
     "rounded-modal-2xl": {
       "utility": "rounded-modal-2xl",
       "token": "--radius-modal-2xl",
       "value": "calc(var(--radius-4xl) + 8px)",
       "file": "src/styles/theme-calculations.css",
-      "line": 530
+      "line": 547
     },
     "rounded-modal-lg": {
       "utility": "rounded-modal-lg",
       "token": "--radius-modal-lg",
       "value": "calc(var(--radius-3xl) + 4px)",
       "file": "src/styles/theme-calculations.css",
-      "line": 528
+      "line": 545
     },
     "rounded-modal-xl": {
       "utility": "rounded-modal-xl",
       "token": "--radius-modal-xl",
       "value": "var(--radius-4xl)",
       "file": "src/styles/theme-calculations.css",
-      "line": 529
+      "line": 546
     },
     "rounded-panel": {
       "utility": "rounded-panel",
       "token": "--radius-panel",
       "value": "calc(var(--radius-2xl) + 2px)",
       "file": "src/styles/theme-calculations.css",
-      "line": 525
+      "line": 542
     },
     "rounded-panel-lg": {
       "utility": "rounded-panel-lg",
       "token": "--radius-panel-lg",
       "value": "calc(var(--radius-2xl) + 4px)",
       "file": "src/styles/theme-calculations.css",
-      "line": 526
+      "line": 543
     },
     "rounded-panel-sm": {
       "utility": "rounded-panel-sm",
       "token": "--radius-panel-sm",
       "value": "var(--radius-2xl)",
       "file": "src/styles/theme-calculations.css",
-      "line": 524
+      "line": 541
     },
     "rounded-panel-xs": {
       "utility": "rounded-panel-xs",
       "token": "--radius-panel-xs",
       "value": "var(--radius-xl)",
       "file": "src/styles/theme-calculations.css",
-      "line": 523
+      "line": 540
     },
     "rounded-pill": {
       "utility": "rounded-pill",
       "token": "--radius-pill",
       "value": "var(--bk-pill-radius)",
       "file": "src/styles/theme-calculations.css",
-      "line": 509
+      "line": 526
     },
     "rounded-pill-lg": {
       "utility": "rounded-pill-lg",
       "token": "--radius-pill-lg",
       "value": "var(--bk-pill-radius-lg)",
       "file": "src/styles/theme-calculations.css",
-      "line": 511
+      "line": 528
     },
     "rounded-pill-md": {
       "utility": "rounded-pill-md",
       "token": "--radius-pill-md",
       "value": "var(--bk-pill-radius-md)",
       "file": "src/styles/theme-calculations.css",
-      "line": 510
+      "line": 527
     },
     "rounded-pill-rounded": {
       "utility": "rounded-pill-rounded",
       "token": "--radius-pill-rounded",
       "value": "var(--bk-pill-rounded)",
       "file": "src/styles/theme-calculations.css",
-      "line": 513
+      "line": 530
     },
     "rounded-pill-sm": {
       "utility": "rounded-pill-sm",
       "token": "--radius-pill-sm",
       "value": "var(--bk-pill-radius-sm)",
       "file": "src/styles/theme-calculations.css",
-      "line": 508
+      "line": 525
     },
     "rounded-pill-xl": {
       "utility": "rounded-pill-xl",
       "token": "--radius-pill-xl",
       "value": "var(--bk-pill-radius-xl)",
       "file": "src/styles/theme-calculations.css",
-      "line": 512
+      "line": 529
     },
     "rounded-pill-xs": {
       "utility": "rounded-pill-xs",
       "token": "--radius-pill-xs",
       "value": "var(--bk-pill-radius-xs)",
       "file": "src/styles/theme-calculations.css",
-      "line": 507
+      "line": 524
     },
     "rounded-xl2": {
       "utility": "rounded-xl2",
       "token": "--radius-xl2",
       "value": "1rem",
       "file": "src/styles/theme-calculations.css",
-      "line": 558
+      "line": 575
     },
     "shadow-2xl": {
       "utility": "shadow-2xl",
       "token": "--shadow-2xl",
       "value": "var(--bk-shadow-2xl)",
       "file": "src/styles/theme-calculations.css",
-      "line": 540
+      "line": 557
     },
     "shadow-2xs": {
       "utility": "shadow-2xs",
       "token": "--shadow-2xs",
       "value": "var(--bk-shadow-2xs)",
       "file": "src/styles/theme-calculations.css",
-      "line": 533
+      "line": 550
     },
     "shadow-card": {
       "utility": "shadow-card",
       "token": "--shadow-card",
       "value": "var(--bk-shadow-card)",
       "file": "src/styles/theme-calculations.css",
-      "line": 541
+      "line": 558
     },
     "shadow-float": {
       "utility": "shadow-float",
       "token": "--shadow-float",
       "value": "var(--bk-shadow-float)",
       "file": "src/styles/theme-calculations.css",
-      "line": 542
+      "line": 559
     },
     "shadow-lg": {
       "utility": "shadow-lg",
       "token": "--shadow-lg",
       "value": "var(--bk-shadow-lg)",
       "file": "src/styles/theme-calculations.css",
-      "line": 538
+      "line": 555
     },
     "shadow-md": {
       "utility": "shadow-md",
       "token": "--shadow-md",
       "value": "var(--bk-shadow-md)",
       "file": "src/styles/theme-calculations.css",
-      "line": 537
+      "line": 554
     },
     "shadow-sm": {
       "utility": "shadow-sm",
       "token": "--shadow-sm",
       "value": "var(--bk-shadow-sm)",
       "file": "src/styles/theme-calculations.css",
-      "line": 535
+      "line": 552
     },
     "shadow-xl": {
       "utility": "shadow-xl",
       "token": "--shadow-xl",
       "value": "var(--bk-shadow-xl)",
       "file": "src/styles/theme-calculations.css",
-      "line": 539
+      "line": 556
     },
     "shadow-xs": {
       "utility": "shadow-xs",
       "token": "--shadow-xs",
       "value": "var(--bk-shadow-xs)",
       "file": "src/styles/theme-calculations.css",
-      "line": 534
+      "line": 551
     },
     "text-ap-body": {
       "utility": "text-ap-body",
       "token": "--text-ap-body",
       "value": "var(--bk-body-font-size)",
       "file": "src/styles/theme-calculations.css",
-      "line": 481
+      "line": 498
     },
     "text-ap-h-base": {
       "utility": "text-ap-h-base",
       "token": "--text-ap-h-base",
       "value": "var(--bk-heading-font-size-base)",
       "file": "src/styles/theme-calculations.css",
-      "line": 477
+      "line": 494
     },
     "text-ap-h-lg": {
       "utility": "text-ap-h-lg",
       "token": "--text-ap-h-lg",
       "value": "var(--bk-heading-font-size-lg)",
       "file": "src/styles/theme-calculations.css",
-      "line": 479
+      "line": 496
     },
     "text-ap-h-md": {
       "utility": "text-ap-h-md",
       "token": "--text-ap-h-md",
       "value": "var(--bk-heading-font-size-md)",
       "file": "src/styles/theme-calculations.css",
-      "line": 478
+      "line": 495
     },
     "text-ap-h-sm": {
       "utility": "text-ap-h-sm",
       "token": "--text-ap-h-sm",
       "value": "var(--bk-heading-font-size-sm)",
       "file": "src/styles/theme-calculations.css",
-      "line": 476
+      "line": 493
     },
     "text-ap-h-xl": {
       "utility": "text-ap-h-xl",
       "token": "--text-ap-h-xl",
       "value": "var(--bk-heading-font-size-xl)",
       "file": "src/styles/theme-calculations.css",
-      "line": 480
+      "line": 497
     },
     "text-ap-h-xs": {
       "utility": "text-ap-h-xs",
       "token": "--text-ap-h-xs",
       "value": "var(--bk-heading-font-size-xs)",
       "file": "src/styles/theme-calculations.css",
-      "line": 475
+      "line": 492
     },
     "text-base": {
       "utility": "text-base",
       "token": "--text-base",
       "value": "var(--text-size-base)",
       "file": "src/styles/theme-calculations.css",
-      "line": 470
+      "line": 487
     },
     "text-lg": {
       "utility": "text-lg",
       "token": "--text-lg",
       "value": "var(--text-size-lg)",
       "file": "src/styles/theme-calculations.css",
-      "line": 472
+      "line": 489
     },
     "text-md": {
       "utility": "text-md",
       "token": "--text-md",
       "value": "var(--text-size-md)",
       "file": "src/styles/theme-calculations.css",
-      "line": 471
+      "line": 488
     },
     "text-sm": {
       "utility": "text-sm",
       "token": "--text-sm",
       "value": "var(--text-size-sm)",
       "file": "src/styles/theme-calculations.css",
-      "line": 469
+      "line": 486
     },
     "text-xl": {
       "utility": "text-xl",
       "token": "--text-xl",
       "value": "var(--text-size-xl)",
       "file": "src/styles/theme-calculations.css",
-      "line": 473
+      "line": 490
     },
     "text-xs": {
       "utility": "text-xs",
       "token": "--text-xs",
       "value": "var(--text-size-xs)",
       "file": "src/styles/theme-calculations.css",
-      "line": 468
+      "line": 485
     },
     "text-xxs": {
       "utility": "text-xxs",
       "token": "--text-xxs",
       "value": "var(--text-size-xxs)",
       "file": "src/styles/theme-calculations.css",
-      "line": 467
+      "line": 484
     }
   },
   "keyframes": {
@@ -14228,6 +14408,5 @@
     "--button-bg",
     "--button-text",
     "--button-border"
-  ],
-  "updateReason": "COW-233: establish booking-app shell, media/icon globals, no-scrollbar utility, and .photo-journey scope"
+  ]
 }

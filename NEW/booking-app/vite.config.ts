@@ -23,7 +23,9 @@ export default defineConfig({
     port: 5173,
     proxy: {
       "/api": {
-        target: `http://127.0.0.1:${process.env.UC_CF_DEV_PORT?.trim() || "8787"}`,
+        target:
+          process.env.VITE_API_PROXY_TARGET?.trim() ||
+          `http://127.0.0.1:${process.env.UC_CF_DEV_PORT?.trim() || "8787"}`,
         changeOrigin: true,
       },
     },

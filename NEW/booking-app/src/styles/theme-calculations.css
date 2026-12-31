@@ -89,6 +89,23 @@
   --bk-tracking-wider: calc(var(--tracking-normal) + 0.05em);
   --bk-tracking-widest: calc(var(--tracking-normal) + 0.1em);
 
+  /* Semantic Calendar Date Status Tokens (card + photo modes) */
+  --calendar-date-foreground: var(--card-foreground);
+  --calendar-date-muted-foreground: color-mix(in oklch, var(--card-foreground) 45%, transparent);
+  --calendar-date-disabled-foreground: color-mix(in oklch, var(--card-foreground) 25%, transparent);
+  --calendar-date-selected-bg: var(--card-foreground);
+  --calendar-date-selected-foreground: var(--card);
+  --calendar-date-range-bg: color-mix(in oklch, var(--accent) 12%, transparent);
+  --calendar-date-restricted-foreground: var(--accent);
+  --calendar-date-restricted-ring: color-mix(in oklch, var(--accent) 35%, transparent);
+  --calendar-date-hover-bg: var(--accent);
+  --calendar-date-hover-cell-bg: color-mix(in oklch, var(--card-foreground) 10%, transparent);
+  --calendar-date-hover-foreground: var(--paper);
+  --calendar-date-rate-foreground: color-mix(in oklch, var(--card-foreground) 65%, transparent);
+  --calendar-date-rate-unavailable-foreground: color-mix(in oklch, var(--card-foreground) 32%, transparent);
+  --calendar-date-focus-ring: var(--accent);
+  --calendar-date-ring-offset-bg: var(--card);
+
   /* Derived Surface Radius Ladders (consume base --radius-* × optional --ratio-*) */
   --bk-card-radius-xs: max(0px, calc(var(--radius-xs) * var(--ratio-card, 1)));
   --bk-card-radius-sm: max(0px, calc(var(--radius-sm) * var(--ratio-card, 1)));

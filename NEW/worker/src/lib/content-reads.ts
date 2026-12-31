@@ -238,6 +238,45 @@ export async function serveLocations(request: Request, env: Env): Promise<Respon
         }
       }
 
+      const featureRows = await env.DB.prepare(
+        `SELECT ci.id, cr.payload_json
+           FROM content_sections cs
+           JOIN content_section_items csi
+             ON csi.tenant_id = cs.tenant_id
+            AND csi.location_id = cs.location_id
+            AND csi.section_id = cs.id
+            AND csi.content_kind = 'location_feature'
+           JOIN content_items ci
+             ON ci.tenant_id = csi.tenant_id
+            AND ci.location_id = csi.location_id
+            AND ci.id = csi.content_item_id
+            AND ci.kind = 'location_feature'
+            AND ci.status = 'published'
+           JOIN content_revisions cr
+             ON cr.content_item_id = ci.id
+            AND cr.id = ci.current_revision_id
+            AND cr.published_at IS NOT NULL
+          WHERE cs.tenant_id = ?1 AND cs.location_id = ?2 AND cs.slug = 'location-feature'
+          ORDER BY ci.id`,
+      )
+        .bind(tenantId, locationId)
+        .all<{ id: string; payload_json: string }>();
+
+      const features = (featureRows.results ?? []).flatMap((item) => {
+        try {
+          const payload = JSON.parse(item.payload_json) as Record<string, unknown>;
+          const headline = text(payload.headline);
+          const paragraph = text(payload.paragraph);
+          const iconUrl =
+            typeof payload.iconUrl === "string" && payload.iconUrl.trim()
+              ? payload.iconUrl.trim()
+              : null;
+          return headline || paragraph ? [{ headline, paragraph, iconUrl }] : [];
+        } catch {
+          return [];
+        }
+      });
+
       locationsMap[property.key] = {
         id: locationId,
         fullLocationName: text(row.full_name) || text(row.name),
@@ -246,7 +285,7 @@ export async function serveLocations(request: Request, env: Env): Promise<Respon
         enableDemoEngine: settings.settings.enableDemoEngine,
         enableEventDatesQuickSelection: settings.settings.enableEventDatesQuickSelection,
         featureSectionEnabled,
-        features: [],
+        features,
         heroImageUrl,
         city: text(row.city) || null,
         state: text(row.state) || null,
