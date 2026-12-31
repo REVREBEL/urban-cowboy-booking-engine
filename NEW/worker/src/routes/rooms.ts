@@ -39,6 +39,7 @@ class MewsAvailabilityRoute extends OpenAPIRoute {
       ),
       400: response(errorSchema, "Invalid dates or date range"),
       403: response(errorSchema, "Studio referer blocked"),
+      502: response(errorSchema, "Mews upstream error"),
       503: response(errorSchema, "Mews binding unavailable"),
     },
   };

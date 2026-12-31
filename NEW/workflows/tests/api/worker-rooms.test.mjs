@@ -477,10 +477,42 @@ test("GET /api/content/room-type-reviews returns published reviews, snapshots, a
   assert.equal(body.amenities[MEWS_CAT_ID][0].iconPath, "/assets/icons/icons-simple/tub.svg");
   assert.equal(body.amenities[MEWS_CAT_ID][1].restricted, true);
 
-  const roomHotspots = body.hotspotsByRoom[ROOM_ID]["file:6ac89730346974fa55ed2a44"];
+  const roomHotspots = body.hotspotsByRoom[MEWS_CAT_ID]["file:6ac89730346974fa55ed2a44"];
+  assert.equal(body.hotspotsByRoom[ROOM_ID], undefined);
   assert.equal(roomHotspots.length, 1);
   assert.equal(roomHotspots[0].id, "hs-1");
   assert.equal(roomHotspots[0].x, 50);
   assert.equal(roomHotspots[0].y, 50);
   assert.equal(body.hotspotSourceCount, 1);
+});
+
+test("POST /api/mews/availability defaults to USD/en-US and returns 502 when all Mews calls fail", async () => {
+  const capturedBodies = [];
+  globalThis.fetch = async (_url, init) => {
+    capturedBodies.push(JSON.parse(String(init?.body ?? "{}")));
+    return new Response(JSON.stringify({ Message: "upstream boom" }), {
+      status: 500,
+      headers: { "Content-Type": "application/json" },
+    });
+  };
+  const res = await worker.fetch(
+    new Request("https://book.example.test/api/mews/availability", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        startUtc: "2027-07-10",
+        endUtc: "2027-07-12",
+        adults: 2,
+      }),
+    }),
+    baseEnv(),
+    ctx,
+  );
+  assert.equal(res.status, 502);
+  assert.deepEqual(await res.json(), { error: "mews_upstream_error" });
+  assert.ok(capturedBodies.length > 0);
+  for (const sent of capturedBodies) {
+    assert.equal(sent.CurrencyCode, "USD");
+    assert.equal(sent.LanguageCode, "en-US");
+  }
 });

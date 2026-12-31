@@ -39,9 +39,9 @@ const PHOTO_GALLERY_STYLES = `
   pointer-events: none;
   background: linear-gradient(
     to top,
-    rgba(24, 20, 17, 0.72) 0%,
-    rgba(24, 20, 17, 0.16) 40%,
-    rgba(24, 20, 17, 0.34) 100%
+    color-mix(in oklch, var(--smoke) 72%, transparent) 0%,
+    color-mix(in oklch, var(--smoke) 16%, transparent) 40%,
+    color-mix(in oklch, var(--smoke) 34%, transparent) 100%
   );
 }
 .photo-gallery_fx-grain {
@@ -49,7 +49,10 @@ const PHOTO_GALLERY_STYLES = `
   inset: 0;
   pointer-events: none;
   opacity: 0.06;
-  background-image: radial-gradient(rgba(255, 255, 255, 0.5) 0.5px, transparent 0.5px);
+  background-image: radial-gradient(
+    color-mix(in oklch, var(--paper) 50%, transparent) 0.5px,
+    transparent 0.5px
+  );
   background-size: 3px 3px;
 }
 @media (prefers-reduced-motion: reduce) {

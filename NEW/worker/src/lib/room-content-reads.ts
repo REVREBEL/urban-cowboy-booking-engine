@@ -692,9 +692,16 @@ export async function serveRoomTypeReviews(request: Request, env: Env): Promise<
     const filteredGalleries = Object.fromEntries(
       Object.entries(galleries).filter(([id]) => allowedMewsIds.has(id)),
     );
-    const filteredHotspotsByRoom = Object.fromEntries(
-      Object.entries(hotspotsByRoom).filter(([roomId]) => canonicalIds.has(roomId)),
+    const mewsIdByRoomId = new Map(
+      publishedRooms.map((room) => [room.id, room.mews_room_category_id] as const),
     );
+    const filteredHotspotsByRoom: CmsPhotoHotspotMapByRoom = {};
+    for (const [roomId, byPhoto] of Object.entries(hotspotsByRoom)) {
+      const mewsId = mewsIdByRoomId.get(roomId);
+      if (mewsId && allowedMewsIds.has(mewsId)) {
+        filteredHotspotsByRoom[mewsId] = byPhoto;
+      }
+    }
     const hotspotSourceCount = Object.values(filteredHotspotsByRoom).reduce(
       (total, byPhoto) =>
         total + Object.values(byPhoto).reduce((count, items) => count + items.length, 0),

@@ -1,5 +1,5 @@
 import { imgUrl } from "@lib/formatting/format";
-import { ROOM_IMAGE_ASSETS, getRoomImagesByRoomId } from "./roomImagePlaceholders";
+import { getRoomImagesByRoomId } from "./roomImagePlaceholders";
 import { roomTypeGroupName } from "./roomTypeGroups";
 import { buildRoomCardPills } from "./roomCardPills";
 import { photoSourceFromUrl, selectPhotoImages, type PhotoSource } from "./photoGalleries";
@@ -58,14 +58,21 @@ export function toPhotoTourRoom(
   };
 }
 
-export function toDetailRoom(room: ShapedRoom, imageBaseUrl: string): RoomType {
+export function toDetailRoom(
+  room: ShapedRoom,
+  imageBaseUrl: string,
+  gallery?: RoomTypeCmsGallery,
+  source: PhotoSource = photoSourceFromUrl(),
+): RoomType {
   const merchandising = room.merchandising;
   const roomTypeGroupKey = merchandising?.roomTypeGroupKey ?? "other";
   const groupName = roomTypeGroupName(roomTypeGroupKey);
   const tags = buildRoomCardPills(room).map((pill) => pill.label);
-  const images = room.imageIds
+  const mewsImages = room.imageIds
     .map((imageId) => imgUrl(imageBaseUrl, imageId, 1600))
     .filter((image): image is string => Boolean(image));
+  const fallbackImages = getRoomImagesByRoomId(merchandising?.key ?? "");
+  const { images: displayImages } = selectPhotoImages(mewsImages, gallery, source);
   const soakType: RoomType["soakType"] = merchandising?.features.outdoorSoak
     ? "outdoor-cedar-tub"
     : merchandising?.features.fireplace
@@ -89,7 +96,7 @@ export function toDetailRoom(room: ShapedRoom, imageBaseUrl: string): RoomType {
     ageRestricted21: merchandising?.agePolicy === "adultsOnly21",
     soakType,
     soakHighlight: tags[0] || "Private bathing experience",
-    images: images.length ? images : [ROOM_IMAGE_ASSETS.ALPINE_BATHING_SUITE],
+    images: displayImages.length ? displayImages : fallbackImages,
     features: tags,
     tags,
   };

@@ -1,7 +1,7 @@
 {
   "schemaVersion": "1.0.0",
   "generator": "foundation-drift/1.0.0",
-  "generatedAt": "2026-12-31T06:44:16.857Z",
+  "generatedAt": "2026-12-31T09:07:43.512Z",
   "summary": {
     "sourceFileCount": 109,
     "componentCount": 421,
@@ -9824,7 +9824,7 @@
       "name": "PhotoGallery",
       "tier": "composite",
       "file": "src/components/pages/rooms/PhotoGallery.tsx",
-      "line": 71,
+      "line": 74,
       "propsInterface": "PhotoGalleryProps",
       "spreadsExternalProps": false,
       "props": {
@@ -9860,7 +9860,7 @@
       "name": "PhotoHotspots",
       "tier": "composite",
       "file": "src/components/pages/rooms/PhotoHotspots.tsx",
-      "line": 34,
+      "line": 40,
       "propsInterface": "PhotoHotspotsProps",
       "spreadsExternalProps": false,
       "props": {
@@ -9956,7 +9956,7 @@
       "name": "PhotoRoomStage",
       "tier": "composite",
       "file": "src/components/pages/rooms/PhotoRoomStage.tsx",
-      "line": 59,
+      "line": 60,
       "propsInterface": "PhotoRoomStageProps",
       "spreadsExternalProps": false,
       "props": {
@@ -10008,10 +10008,6 @@
           "type": "RoomTypeCmsReviewMap",
           "required": true
         },
-        "roomIdToD1Id": {
-          "type": "Record<string, string>",
-          "required": false
-        },
         "rooms": {
           "type": "readonly ShapedRoom[]",
           "required": true
@@ -10022,7 +10018,7 @@
         }
       },
       "variants": {},
-      "hash": "09ca54c0c23dcac8"
+      "hash": "399252ac96147abc"
     },
     "PhotoRoomTour": {
       "name": "PhotoRoomTour",
@@ -10080,7 +10076,7 @@
       "name": "PhotoRoomsPage",
       "tier": "composite",
       "file": "src/components/pages/rooms/PhotoRoomsPage.tsx",
-      "line": 38,
+      "line": 39,
       "propsInterface": "PhotoRoomsPageProps",
       "spreadsExternalProps": false,
       "props": {
@@ -10727,7 +10723,7 @@
       "name": "ResultsPage",
       "tier": "composite",
       "file": "src/components/pages/rooms/ResultsPage.tsx",
-      "line": 43,
+      "line": 44,
       "propsInterface": "ResultsPageProps",
       "spreadsExternalProps": true,
       "props": {},
@@ -14395,5 +14391,6 @@
       "variants": {},
       "hash": "9c68c9c9f7843856"
     }
-  }
+  },
+  "updateReason": "Remove unused roomIdToD1Id prop from PhotoRoomStage (PR #733 #2)"
 }

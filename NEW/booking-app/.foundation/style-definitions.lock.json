@@ -1,7 +1,7 @@
 {
   "schemaVersion": "1.0.0",
   "generator": "foundation-drift/1.0.0",
-  "generatedAt": "2026-12-31T06:44:16.748Z",
+  "generatedAt": "2026-12-31T09:07:43.367Z",
   "files": {
     "src/styles/colors.css": {
       "sha256": "8aed5f1fe1d9cbfb",
@@ -14408,5 +14408,6 @@
     "--button-bg",
     "--button-text",
     "--button-border"
-  ]
+  ],
+  "updateReason": "Remove unused roomIdToD1Id prop from PhotoRoomStage (PR #733 #2)"
 }

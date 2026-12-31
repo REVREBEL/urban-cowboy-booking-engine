@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { money } from "@lib/formatting/format";
+import { studioEditorialRoomTypeId } from "@lib/rooms/photoGalleries";
 import { roomTypeGroupName } from "@lib/rooms/roomTypeGroups";
 import { ROOM_TYPE_GROUP_PRESENTATION } from "@lib/rooms/roomTypeGroupPresentation";
 import { roomViewLabel, roomViewOptions, type RoomView } from "@lib/rooms/roomView";
@@ -46,7 +47,6 @@ export interface PhotoRoomStageProps {
   reviews: RoomTypeCmsReviewMap;
   hotspots?: CmsPhotoHotspotMap;
   hotspotsByRoom: CmsPhotoHotspotMapByRoom;
-  roomIdToD1Id?: Record<string, string>;
   nights: number;
   currency?: string;
   comparisonEnabled: boolean;
@@ -76,7 +76,7 @@ export function PhotoRoomStage({
   const [view, setView] = useState<RoomView>(defaultView);
   const [buildingFilter, setBuildingFilter] = useState<string>("all");
   const [dogOnly, setDogOnly] = useState(false);
-  const [sortPrice, setSortPrice] = useState<"asc" | "desc">("asc");
+  const [sortPrice, setSortPrice] = useState<"default" | "asc" | "desc">("default");
   const [filtersOpen, setFiltersOpen] = useState(false);
   const spreadRefs = useRef<Array<HTMLDivElement | null>>([]);
 
@@ -104,11 +104,13 @@ export function PhotoRoomStage({
         if (dogOnly && shaped.merchandising?.dogPolicy !== "allowed") return false;
         return true;
       });
-    pairs.sort((a, b) => {
-      const aPrice = a.shaped.rates[0]?.perNightGross ?? a.shaped.fromGross ?? Infinity;
-      const bPrice = b.shaped.rates[0]?.perNightGross ?? b.shaped.fromGross ?? Infinity;
-      return sortPrice === "asc" ? aPrice - bPrice : bPrice - aPrice;
-    });
+    if (sortPrice !== "default") {
+      pairs.sort((a, b) => {
+        const aPrice = a.shaped.rates[0]?.perNightGross ?? a.shaped.fromGross ?? Infinity;
+        const bPrice = b.shaped.rates[0]?.perNightGross ?? b.shaped.fromGross ?? Infinity;
+        return sortPrice === "asc" ? aPrice - bPrice : bPrice - aPrice;
+      });
+    }
     return pairs;
   }, [rooms, tourRooms, buildingFilter, dogOnly, sortPrice]);
 
@@ -187,10 +189,16 @@ export function PhotoRoomStage({
                 variant="outline"
                 color="light"
                 size="xs"
-                onClick={() => setSortPrice((dir) => (dir === "asc" ? "desc" : "asc"))}
+                onClick={() =>
+                  setSortPrice((dir) => (dir === "default" ? "asc" : dir === "asc" ? "desc" : "default"))
+                }
                 leadingIcon={<IconArrowsSort className="size-3.5" aria-hidden="true" />}
               >
-                Price: {sortPrice === "asc" ? "Low → High" : "High → Low"}
+                {sortPrice === "default"
+                  ? "Order: Featured"
+                  : sortPrice === "asc"
+                    ? "Price: Low → High"
+                    : "Price: High → Low"}
               </Button>
               <div className="flex items-center gap-1 rounded-full border border-paper/25 p-0.5">
                 {availableViews.map((option) => (
@@ -271,26 +279,33 @@ export function PhotoRoomStage({
           </div>
         ) : view === "spreads" ? (
           <div className="photo-room-stage_spreads">
-            {filteredPairs.map(({ shaped, tour }, index) => (
-              <div
-                key={shaped.roomTypeId}
-                ref={(node) => {
-                  spreadRefs.current[index] = node;
-                }}
-              >
-                <PhotoRoomTour
-                  room={tour}
-                  hotspots={hotspotsByRoom[shaped.roomTypeId] ?? hotspots}
-                  review={reviews[shaped.roomTypeId] ?? null}
-                  nights={nights}
-                  currency={currency}
-                  availableCount={shaped.availableRoomCount}
-                  onSelectRoom={() => onSelectRoom(shaped)}
-                  onPrevRoom={index > 0 ? () => scrollToSpread(index - 1) : undefined}
-                  onNextRoom={index < filteredPairs.length - 1 ? () => scrollToSpread(index + 1) : undefined}
-                />
-              </div>
-            ))}
+            {filteredPairs.map(({ shaped, tour }, index) => {
+              const editorialId = studioEditorialRoomTypeId(shaped.roomTypeId);
+              return (
+                <div
+                  key={shaped.roomTypeId}
+                  ref={(node) => {
+                    spreadRefs.current[index] = node;
+                  }}
+                >
+                  <PhotoRoomTour
+                    room={tour}
+                    hotspots={
+                      hotspotsByRoom[editorialId] ??
+                      hotspotsByRoom[shaped.roomTypeId] ??
+                      hotspots
+                    }
+                    review={reviews[editorialId] ?? reviews[shaped.roomTypeId] ?? null}
+                    nights={nights}
+                    currency={currency}
+                    availableCount={shaped.availableRoomCount}
+                    onSelectRoom={() => onSelectRoom(shaped)}
+                    onPrevRoom={index > 0 ? () => scrollToSpread(index - 1) : undefined}
+                    onNextRoom={index < filteredPairs.length - 1 ? () => scrollToSpread(index + 1) : undefined}
+                  />
+                </div>
+              );
+            })}
           </div>
         ) : view === "fitted" ? (
           <div className="mx-auto max-w-400 px-4 py-8 sm:px-6">

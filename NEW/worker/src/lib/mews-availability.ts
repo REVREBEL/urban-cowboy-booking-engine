@@ -41,8 +41,8 @@ const clampInt = (v: unknown, min: number, max: number, fallback: number): numbe
 };
 
 const mewsLang = (v: unknown): "fr-FR" | "en-US" => {
-  const s = String(v ?? "").toLowerCase();
-  return s === "en" || s === "en-gb" || s === "en-us" ? "en-US" : "fr-FR";
+  const s = String(v ?? "").trim().toLowerCase();
+  return s.startsWith("fr") ? "fr-FR" : "en-US";
 };
 
 const json = (body: unknown, status = 200) =>
@@ -104,7 +104,7 @@ export async function serveMewsAvailability(request: Request, env: Env): Promise
   const CurrencyCode =
     typeof raw.currencyCode === "string" && /^[A-Z]{3}$/.test(raw.currencyCode)
       ? raw.currencyCode
-      : "EUR";
+      : "USD";
 
   const results = await Promise.all(
     selected.map((prop) =>
@@ -120,6 +120,10 @@ export async function serveMewsAvailability(request: Request, env: Env): Promise
       }),
     ),
   );
+
+  if (results.every((res) => !res.ok || !res.data)) {
+    return json({ error: "mews_upstream_error" }, 502);
+  }
 
   const rca: Array<Record<string, unknown>> = [];
   const seenCat = new Set<string>();

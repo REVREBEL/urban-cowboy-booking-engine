@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { errorMessage, isStudioRoute, roomsApi } from "@lib/api/transport";
 import { useBooking } from "@lib/booking/bookingContext";
 import { getLang } from "@lib/utils/lang";
+import { photoGalleryForRoom, photoSourceFromUrl, studioEditorialRoomTypeId } from "@lib/rooms/photoGalleries";
 import { toDetailRoom } from "@lib/rooms/photoTourRooms";
 import { rankRecommendedRooms } from "@lib/rooms/roomMatching";
 import { buildRooms } from "@lib/rooms/shaping";
@@ -150,14 +151,35 @@ export function ResultsPage() {
     goTo,
   ]);
 
+  const dogRequested = useMemo(() => {
+    if (typeof window === "undefined") return false;
+    const raw = new URLSearchParams(window.location.search).get("dog");
+    return raw === "yes" || raw === "1";
+  }, []);
+
+  const photoSource = useMemo(() => photoSourceFromUrl(), []);
+
   const ranked = useMemo(
     () =>
-      rankRecommendedRooms(availableRooms, preferences, {
-        children,
-        infants,
-      }),
-    [availableRooms, preferences, children, infants],
+      studio
+        ? availableRooms
+        : rankRecommendedRooms(availableRooms, preferences, {
+            children,
+            infants,
+            dogRequested,
+          }),
+    [studio, availableRooms, preferences, children, infants, dogRequested],
   );
+
+  const openDetails = (room: ShapedRoom) =>
+    setDetailRoom(
+      toDetailRoom(
+        room,
+        imageBaseUrl,
+        photoGalleryForRoom(room.roomTypeId, roomContent.galleries, studio),
+        photoSource,
+      ),
+    );
 
   const criteria: SearchCriteria = {
     property: properties[0] ?? "hotel",
@@ -200,7 +222,7 @@ export function ResultsPage() {
     );
   }
 
-  if (availableRooms.length === 0) {
+  if (ranked.length === 0) {
     return (
       <section className="mx-auto flex min-h-[60vh] max-w-lg items-center justify-center px-6 py-16">
         <Card className="w-full p-8 text-center">
@@ -226,7 +248,7 @@ export function ResultsPage() {
       {mode === "choice" ? (
         <MatchOrBrowseScreen
           criteria={criteria}
-          availableCount={availableRooms.length}
+          availableCount={ranked.length}
           onFindYourStay={() => setMode("matcher")}
           onShowAllRooms={() => setMode("browse")}
           onChangeDates={() => goTo("dates")}
@@ -272,7 +294,7 @@ export function ResultsPage() {
                 theme="paper"
                 isTopMatch
                 onSelectRoom={(room) => selectRoom(room)}
-                onOpenRoomDetails={(room) => setDetailRoom(toDetailRoom(room, imageBaseUrl))}
+                onOpenRoomDetails={openDetails}
               />
             </div>
           </div>
@@ -289,7 +311,7 @@ export function ResultsPage() {
                     theme={idx % 2 === 0 ? "copper" : "lake-forest"}
                     layout={idx % 2 === 0 ? "right" : "left"}
                     onSelectRoom={(r) => selectRoom(r)}
-                    onOpenRoomDetails={(r) => setDetailRoom(toDetailRoom(r, imageBaseUrl))}
+                    onOpenRoomDetails={openDetails}
                   />
                 ))}
               </div>
@@ -299,12 +321,12 @@ export function ResultsPage() {
       ) : (
         <BuildingExperienceList
           criteria={criteria}
-          rooms={availableRooms}
+          rooms={ranked}
           imageBaseUrl={imageBaseUrl}
           buildings={buildings}
           topMatchRoomId={topMatch?.roomTypeId ?? null}
           onSelectRoom={(room) => selectRoom(room)}
-          onOpenRoomDetails={(room) => setDetailRoom(toDetailRoom(room, imageBaseUrl))}
+          onOpenRoomDetails={openDetails}
           onOpenHelpMeChoose={() => setHelpModalOpen(true)}
           onBackToSearch={() => goTo("dates")}
         />
@@ -320,11 +342,17 @@ export function ResultsPage() {
       <RoomDetailModal
         room={detailRoom}
         criteria={criteria}
-        review={detailRoom ? (roomContent.reviews[detailRoom.id] ?? null) : null}
+        review={
+          detailRoom
+            ? (roomContent.reviews[studioEditorialRoomTypeId(detailRoom.id)] ??
+              roomContent.reviews[detailRoom.id] ??
+              null)
+            : null
+        }
         currency={hotel?.DefaultCurrencyCode || "USD"}
         onClose={() => setDetailRoom(null)}
         onProceedToRates={(room) => {
-          const matched = availableRooms.find((candidate) => candidate.roomTypeId === room.id);
+          const matched = ranked.find((candidate) => candidate.roomTypeId === room.id);
           setDetailRoom(null);
           if (matched) selectRoom(matched);
         }}

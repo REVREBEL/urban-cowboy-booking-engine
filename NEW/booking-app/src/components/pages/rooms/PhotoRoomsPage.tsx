@@ -5,6 +5,7 @@ import { getLang } from "@lib/utils/lang";
 import { buildRooms } from "@lib/rooms/shaping";
 import { photoGalleryForRoom, photoSourceFromUrl, studioEditorialRoomTypeId } from "@lib/rooms/photoGalleries";
 import { toDetailRoom, toPhotoTourRoom } from "@lib/rooms/photoTourRooms";
+import { rankRecommendedRooms } from "@lib/rooms/roomMatching";
 import { studioPhotoRoomCatalog } from "@lib/rooms/studioFixtures";
 import { parseRecommendationPreferences, writeRecommendationPreferencesToUrl } from "@lib/rooms/topMatch";
 import { Button, Card, Spinner } from "@primitives";
@@ -152,10 +153,28 @@ export function PhotoRoomsPage({
     goTo,
   ]);
 
+  const dogRequested = useMemo(() => {
+    if (typeof window === "undefined") return false;
+    const raw = new URLSearchParams(window.location.search).get("dog");
+    return raw === "yes" || raw === "1";
+  }, []);
+
+  const eligibleRooms = useMemo(
+    () =>
+      studio
+        ? availableRooms
+        : rankRecommendedRooms(availableRooms, preferences, {
+            children,
+            infants,
+            dogRequested,
+          }),
+    [studio, availableRooms, preferences, children, infants, dogRequested],
+  );
+
   const photoSource = useMemo(() => photoSourceFromUrl(), []);
   const tourRooms = useMemo(
     () =>
-      availableRooms.map((room) => {
+      eligibleRooms.map((room) => {
         const editorialId = studioEditorialRoomTypeId(room.roomTypeId);
         return toPhotoTourRoom(
           room,
@@ -165,7 +184,7 @@ export function PhotoRoomsPage({
           roomContent.amenities[editorialId] ?? roomContent.amenities[room.roomTypeId],
         );
       }),
-    [availableRooms, imageBaseUrl, roomContent, photoSource, studio],
+    [eligibleRooms, imageBaseUrl, roomContent, photoSource, studio],
   );
 
   const criteria: SearchCriteria = {
@@ -202,7 +221,7 @@ export function PhotoRoomsPage({
     );
   }
 
-  if (availableRooms.length === 0) {
+  if (eligibleRooms.length === 0) {
     return (
       <section className="grid min-h-dvh place-items-center bg-smoke px-6 text-paper">
         <Card className="max-w-md border-(length:--bk-card-border-width) border-(--bk-border) bg-card p-8 text-center text-card-foreground">
@@ -222,7 +241,7 @@ export function PhotoRoomsPage({
     return (
       <div className="min-h-dvh bg-smoke">
         <PhotoJournal
-          rooms={availableRooms}
+          rooms={eligibleRooms}
           tourRooms={tourRooms}
           checkIn={checkIn}
           childrenCount={children}
@@ -245,7 +264,7 @@ export function PhotoRoomsPage({
   return (
     <>
       <PhotoRoomStage
-        rooms={availableRooms}
+        rooms={eligibleRooms}
         tourRooms={tourRooms}
         buildings={buildings}
         reviews={roomContent.reviews}
@@ -256,18 +275,33 @@ export function PhotoRoomsPage({
         comparisonEnabled={comparisonEnabled}
         defaultView={multiRoomLayout === "fitted" && comparisonEnabled ? "fitted" : "spreads"}
         onSelectRoom={(room) => selectRoom(room)}
-        onOpenDetails={(room) => setDetailRoom(toDetailRoom(room, imageBaseUrl))}
+        onOpenDetails={(room) =>
+          setDetailRoom(
+            toDetailRoom(
+              room,
+              imageBaseUrl,
+              photoGalleryForRoom(room.roomTypeId, roomContent.galleries, studio),
+              photoSource,
+            ),
+          )
+        }
         onOpenJournal={() => setShowJournal(true)}
         onChangeDates={() => goTo("dates")}
       />
       <RoomDetailModal
         room={detailRoom}
         criteria={criteria}
-        review={detailRoom ? (roomContent.reviews[detailRoom.id] ?? null) : null}
+        review={
+          detailRoom
+            ? (roomContent.reviews[studioEditorialRoomTypeId(detailRoom.id)] ??
+              roomContent.reviews[detailRoom.id] ??
+              null)
+            : null
+        }
         currency={hotel?.DefaultCurrencyCode || "USD"}
         onClose={() => setDetailRoom(null)}
         onProceedToRates={(room) => {
-          const matched = availableRooms.find((candidate) => candidate.roomTypeId === room.id);
+          const matched = eligibleRooms.find((candidate) => candidate.roomTypeId === room.id);
           setDetailRoom(null);
           if (matched) selectRoom(matched);
         }}

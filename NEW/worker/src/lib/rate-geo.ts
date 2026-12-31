@@ -140,7 +140,7 @@ export async function filterAvailabilityByGeoTargeting<T extends Record<string, 
     .filter((id): id is string => Boolean(id));
   if (!mewsIds.length) return payload;
 
-  const placeholders = mewsIds.map(() => "?").join(",");
+  const placeholders = mewsIds.map((_, index) => `?${index + 2}`).join(",");
   const mappedResult = await db
     .prepare(
       `SELECT id, location_id, rate_product_id
@@ -170,7 +170,7 @@ export async function filterAvailabilityByGeoTargeting<T extends Record<string, 
   };
 
   const d1Ids = mapped.map((row) => row.d1Id);
-  const d1Placeholders = d1Ids.map(() => "?").join(",");
+  const d1Placeholders = d1Ids.map((_, index) => `?${index + 2}`).join(",");
   const [rulesResult, regionsResult] = await Promise.all([
     db
       .prepare(

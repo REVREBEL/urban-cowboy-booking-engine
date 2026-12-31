@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { FIND_YOUR_STAY_PREFERENCES, ROOM_MATCHER_PARTY_OPTIONS } from "@lib/rooms/findYourStayPreferences";
 import {
   Button,
@@ -33,6 +33,17 @@ export function HelpMeChooseModal({
       ? ([initialPreferences.interests[0], initialPreferences.interests[1]].filter(Boolean) as MatchInterest[])
       : [],
   );
+
+  useEffect(() => {
+    if (!isOpen) return;
+    setParty(initialPreferences?.party ?? null);
+    setDog(initialPreferences?.dog ?? false);
+    setInterests(
+      initialPreferences?.interests
+        ? ([initialPreferences.interests[0], initialPreferences.interests[1]].filter(Boolean) as MatchInterest[])
+        : [],
+    );
+  }, [isOpen, initialPreferences]);
 
   const toggleInterest = (interest: MatchInterest) => {
     setInterests((cur) => {

@@ -1,11 +1,16 @@
+import { act } from "react";
+import { createRoot } from "react-dom/client";
 import { describe, expect, it } from "vitest";
 import { toPropertyUtc } from "../src/lib/formatting/format";
 import { buildRooms } from "../src/lib/rooms/shaping";
 import { isRoomRecommendationEligible, rankRecommendedRooms } from "../src/lib/rooms/roomMatching";
+import { toDetailRoom } from "../src/lib/rooms/photoTourRooms";
+import { getRoomImagesByRoomId } from "../src/lib/rooms/roomImagePlaceholders";
 import { buildTopMatchCopy, parseRecommendationPreferences } from "../src/lib/rooms/topMatch";
 import { cmsHighlightsForPhoto, roomAmenities } from "../src/lib/rooms/cmsTour";
 import { groupBuildingRows, packBuildingRows } from "../src/lib/rooms/roomView";
 import { STUDIO_HOTEL, studioAvailability } from "../src/lib/rooms/studioFixtures";
+import { HelpMeChooseModal } from "../src/components/pages/rooms/HelpMeChooseModal";
 import type { AvailabilityResponse, HotelConfig } from "../src/types/mews";
 
 const ALPINE_MEWS_ID = "9cbb022a-742f-4abe-9586-b10600706caf";
@@ -194,5 +199,88 @@ describe("room view grid packing", () => {
     expect(packed[0].startsRow).toBe(true);
     expect(packed[1].startsRow).toBe(false);
     expect(packed[2].startsRow).toBe(true);
+  });
+});
+
+describe("browse eligibility, detail images, and modal sync", () => {
+  const rooms = buildRooms(testAvailability, testHotel);
+
+  it("excludes 21+ rooms with children and preserves price order when preferences is null", () => {
+    const eligible = rankRecommendedRooms(rooms, null, { children: 1, infants: 0 });
+    expect(eligible.some((r) => r.roomTypeId === ALPINE_MEWS_ID)).toBe(false);
+    expect(eligible.some((r) => r.roomTypeId === CABIN_MEWS_ID)).toBe(true);
+    const prices = eligible.map((r) => r.fromGross ?? Infinity);
+    expect(prices).toEqual([...prices].sort((a, b) => a - b));
+  });
+
+  it("excludes non-dog-friendly rooms when dogRequested is true even with null preferences", () => {
+    const eligible = rankRecommendedRooms(rooms, null, {
+      children: 0,
+      infants: 0,
+      dogRequested: true,
+    });
+    expect(eligible.some((r) => r.roomTypeId === WALDEN_NO_DOG_ID)).toBe(false);
+    expect(eligible.some((r) => r.roomTypeId === CABIN_MEWS_ID)).toBe(true);
+  });
+
+  it("uses published CMS gallery images in toDetailRoom and falls back to room-specific assets", () => {
+    const cabin = rooms.find((r) => r.roomTypeId === CABIN_MEWS_ID)!;
+    const cabinNoMewsImages = { ...cabin, imageIds: [] };
+    const cmsUrl = "https://cdn.prod.website-files.com/example/cabin-cms.jpg";
+
+    const withGallery = toDetailRoom(
+      cabinNoMewsImages,
+      "",
+      { roomTypeId: CABIN_MEWS_ID, images: [cmsUrl] },
+      "editorial",
+    );
+    expect(withGallery.images).toEqual([cmsUrl]);
+
+    const withFallback = toDetailRoom(cabinNoMewsImages, "");
+    expect(withFallback.images).toEqual(getRoomImagesByRoomId(cabin.merchandising?.key ?? ""));
+  });
+
+  it("syncs HelpMeChooseModal state when re-opened after initialPreferences changes or clears", async () => {
+    (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+    const container = document.createElement("div");
+    document.body.appendChild(container);
+    const root = createRoot(container);
+
+    const renderModal = async (
+      isOpen: boolean,
+      initialPreferences?: { party: "solo" | "partner"; dog: boolean; interests: ["indoor-sanctuaries"] },
+    ) => {
+      await act(async () => {
+        root.render(
+          <HelpMeChooseModal
+            isOpen={isOpen}
+            onClose={() => {}}
+            onSubmit={() => {}}
+            initialPreferences={initialPreferences}
+          />,
+        );
+      });
+    };
+
+    try {
+      await renderModal(false, undefined);
+      await renderModal(true, { party: "solo", dog: true, interests: ["indoor-sanctuaries"] });
+      const soloBtn = Array.from(document.body.querySelectorAll("button")).find(
+        (b) => b.textContent?.trim() === "Solo",
+      );
+      expect(soloBtn?.getAttribute("aria-pressed")).toBe("true");
+
+      await renderModal(false, undefined);
+      await renderModal(true, undefined);
+      const soloBtnAfterClear = Array.from(document.body.querySelectorAll("button")).find(
+        (b) => b.textContent?.trim() === "Solo",
+      );
+      expect(soloBtnAfterClear?.getAttribute("aria-pressed")).toBe("false");
+    } finally {
+      await act(async () => {
+        root.unmount();
+      });
+      container.remove();
+    }
   });
 });
