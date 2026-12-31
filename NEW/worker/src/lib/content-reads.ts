@@ -37,6 +37,13 @@ const safeUrl = (value: unknown): string | null => {
   const candidate = text(value);
   return /^https:\/\//i.test(candidate) ? candidate : null;
 };
+const safeIconUrl = (value: unknown): string | null => {
+  const candidate = text(value);
+  if (!candidate) return null;
+  return /^https:\/\//i.test(candidate) || (candidate.startsWith("/") && !candidate.startsWith("//"))
+    ? candidate
+    : null;
+};
 
 function parseSiteSettings(value: unknown): SiteSettings | null {
   if (!value || typeof value !== "object") return null;
@@ -238,6 +245,72 @@ export async function serveLocations(request: Request, env: Env): Promise<Respon
         }
       }
 
+      let features: Array<{ headline: string; paragraph: string; iconUrl: string | null }> = [];
+      if (featureSectionEnabled) {
+        const featureRows = await env.DB.prepare(
+          `SELECT ci.id, ci.slug, cr.payload_json
+             FROM content_sections cs
+             JOIN content_section_items csi
+               ON csi.tenant_id = cs.tenant_id
+              AND csi.location_id = cs.location_id
+              AND csi.section_id = cs.id
+              AND csi.content_kind = 'location_feature'
+             JOIN content_items ci
+               ON ci.tenant_id = csi.tenant_id
+              AND ci.location_id = csi.location_id
+              AND ci.id = csi.content_item_id
+              AND ci.kind = 'location_feature'
+              AND ci.status = 'published'
+             JOIN content_revisions cr
+               ON cr.content_item_id = ci.id
+              AND cr.id = ci.current_revision_id
+              AND cr.published_at IS NOT NULL
+            WHERE cs.tenant_id = ?1 AND cs.location_id = ?2 AND cs.slug = 'location-feature'
+            ORDER BY ci.slug, ci.id`,
+        )
+          .bind(tenantId, locationId)
+          .all<{ id: string; slug: string | null; payload_json: string }>();
+
+        const bySlot = new Map<
+          number,
+          { headline: string; paragraph: string; iconUrl: string | null }
+        >();
+        for (const [idx, item] of (featureRows.results ?? []).entries()) {
+          try {
+            const payload = JSON.parse(item.payload_json) as Record<string, unknown>;
+            const headline = text(payload.headline);
+            const paragraph = text(payload.paragraph);
+            if (!headline && !paragraph) continue;
+            const slugMatch = /^feature-([1-3])$/.exec(text(item.slug));
+            const slot =
+              typeof payload.displayOrder === "number" && Number.isInteger(payload.displayOrder)
+                ? payload.displayOrder
+                : slugMatch
+                  ? Number(slugMatch[1])
+                  : idx + 1;
+            if (!bySlot.has(slot)) {
+              bySlot.set(slot, { headline, paragraph, iconUrl: safeIconUrl(payload.iconUrl) });
+            }
+          } catch {
+            // Ignore malformed revision JSON in advisory fallback list.
+          }
+        }
+        for (const placement of placements.results ?? []) {
+          if (
+            placement.placement_type === "icon" &&
+            placement.display_order >= 0 &&
+            placement.display_order < 3
+          ) {
+            const target = bySlot.get(placement.display_order + 1);
+            const url = safeUrl(placement.source_url);
+            if (target && !target.iconUrl && url) target.iconUrl = url;
+          }
+        }
+        features = [...bySlot.entries()]
+          .sort(([a], [b]) => a - b)
+          .map(([, value]) => value);
+      }
+
       locationsMap[property.key] = {
         id: locationId,
         fullLocationName: text(row.full_name) || text(row.name),
@@ -246,7 +319,7 @@ export async function serveLocations(request: Request, env: Env): Promise<Respon
         enableDemoEngine: settings.settings.enableDemoEngine,
         enableEventDatesQuickSelection: settings.settings.enableEventDatesQuickSelection,
         featureSectionEnabled,
-        features: [],
+        features,
         heroImageUrl,
         city: text(row.city) || null,
         state: text(row.state) || null,

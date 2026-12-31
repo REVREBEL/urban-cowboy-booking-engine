@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
-import { Card, Spinner } from "@primitives";
+import { Button, Card, Spinner } from "@primitives";
 import { BookingShellLayout } from "@components/layouts";
+import { DatesPage, PhotoArrivalPage } from "@components/pages/arrival";
 import {
   bootstrapApi,
   isStudioRoute,
@@ -63,8 +64,33 @@ function HydrateLoader() {
   );
 }
 
-function StepPlaceholder({ step, layout }: { step: Step; layout: BookingLayoutMode }) {
+function StepPlaceholder({
+  step,
+  layout,
+  checkIn,
+  checkOut,
+  nightsCount,
+  guestsCount,
+  voucherCode,
+  accessible,
+  onBackToDates,
+}: {
+  step: Step;
+  layout: BookingLayoutMode;
+  checkIn: string;
+  checkOut: string;
+  nightsCount: number;
+  guestsCount: number;
+  voucherCode: string;
+  accessible: boolean;
+  onBackToDates: () => void;
+}) {
   const meta = STEP_LABELS[step];
+  const photoPath =
+    typeof window !== "undefined"
+      ? new URLSearchParams(window.location.search).get("photoPath")
+      : null;
+
   return (
     <section
       className={
@@ -74,13 +100,51 @@ function StepPlaceholder({ step, layout }: { step: Step; layout: BookingLayoutMo
       }
     >
       <Card className="w-full max-w-xl p-8 text-center">
-        <p className="font-label text-xs uppercase tracking-widest text-muted-foreground">
+        <p className="font-label text-xs uppercase tracking-widest text-card-foreground/65">
           Foundation Shell · {layout === "photo" ? "Photo Mode" : "Card Mode"}
         </p>
         <h1 className="mt-2 font-heading text-3xl text-card-foreground">{meta.title}</h1>
-        <p className="mt-3 font-body text-sm text-muted-foreground">
+        <p className="mt-3 font-body text-sm text-card-foreground/75">
           Application foundation established in COW-233. This step reconstructs in {meta.slice}.
         </p>
+        {step === "results" && (checkIn || checkOut) ? (
+          <dl className="mt-6 grid grid-cols-2 gap-3 rounded-card border-(length:--bk-card-border-width) border-(--bk-border) bg-secondary/40 p-4 text-left font-body text-xs text-card-foreground">
+            <div>
+              <dt className="font-label uppercase text-card-foreground/65">Check-in</dt>
+              <dd className="font-number text-sm text-card-foreground">{checkIn || "—"}</dd>
+            </div>
+            <div>
+              <dt className="font-label uppercase text-card-foreground/65">Check-out</dt>
+              <dd className="font-number text-sm text-card-foreground">{checkOut || "—"}</dd>
+            </div>
+            <div>
+              <dt className="font-label uppercase text-card-foreground/65">Stay</dt>
+              <dd className="font-number text-sm text-card-foreground">
+                {nightsCount} night{nightsCount === 1 ? "" : "s"} · {guestsCount} guest
+                {guestsCount === 1 ? "" : "s"}
+              </dd>
+            </div>
+            <div>
+              <dt className="font-label uppercase text-card-foreground/65">Options</dt>
+              <dd className="font-body text-sm text-card-foreground">
+                {[
+                  voucherCode ? `Promo: ${voucherCode}` : null,
+                  accessible ? "ADA" : null,
+                  photoPath ? `Path: ${photoPath}` : null,
+                ]
+                  .filter(Boolean)
+                  .join(" · ") || "Standard"}
+              </dd>
+            </div>
+          </dl>
+        ) : null}
+        {step !== "dates" ? (
+          <div className="mt-6 flex justify-center">
+            <Button type="button" variant="outline" color="dark" size="sm" onClick={onBackToDates}>
+              Back to Dates
+            </Button>
+          </div>
+        ) : null}
       </Card>
     </section>
   );
@@ -89,9 +153,11 @@ function StepPlaceholder({ step, layout }: { step: Step; layout: BookingLayoutMo
 function Shell({
   layout,
   locations,
+  siteQuickSelect,
 }: {
   layout: BookingLayoutMode;
   locations: BookingLocationCmsMap;
+  siteQuickSelect?: boolean;
 }) {
   const {
     step,
@@ -101,8 +167,13 @@ function Shell({
     resetAll,
     goTo,
     hydrating,
+    checkIn,
+    checkOut,
+    voucherCode,
+    accessible,
     nightsCount,
     guestsCount,
+    resetVersion,
     properties,
     selectedRoom,
   } = useBooking();
@@ -127,6 +198,8 @@ function Shell({
     [locations, selectedRoom?.property, properties, hotel?.Properties],
   );
 
+  const showQuickSelect = siteQuickSelect ?? location?.enableEventDatesQuickSelection === true;
+
   return (
     <BookingShellLayout
       layout={layout}
@@ -144,7 +217,35 @@ function Shell({
       location={location}
       activeLanguage={getLang()}
     >
-      {hydrating ? <HydrateLoader /> : <StepPlaceholder step={step} layout={layout} />}
+      {hydrating ? (
+        <HydrateLoader />
+      ) : step === "dates" ? (
+        photoJourney ? (
+          <PhotoArrivalPage
+            key={resetVersion}
+            location={location}
+            showQuickSelect={showQuickSelect}
+          />
+        ) : (
+          <DatesPage
+            key={resetVersion}
+            location={location}
+            showQuickSelect={showQuickSelect}
+          />
+        )
+      ) : (
+        <StepPlaceholder
+          step={step}
+          layout={layout}
+          checkIn={checkIn}
+          checkOut={checkOut}
+          nightsCount={nightsCount}
+          guestsCount={guestsCount}
+          voucherCode={voucherCode}
+          accessible={accessible}
+          onBackToDates={() => goTo("dates")}
+        />
+      )}
     </BookingShellLayout>
   );
 }
@@ -154,6 +255,7 @@ function BookingApp() {
   const [allowed, setAllowed] = useState<boolean | null>(studio ? null : true);
   const [layout, setLayout] = useState<BookingLayoutMode | null>(null);
   const [locations, setLocations] = useState<BookingLocationCmsMap>({});
+  const [siteQuickSelect, setSiteQuickSelect] = useState<boolean | undefined>(undefined);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -164,6 +266,7 @@ function BookingApp() {
         .then(([nextLocations, settings]) => {
           if (!active) return;
           setLocations(nextLocations);
+          setSiteQuickSelect(settings?.settings.enableEventDatesQuickSelection);
           setLayout(
             selectProductionLayout(
               settings,
@@ -184,7 +287,17 @@ function BookingApp() {
       .studioConfig(controller.signal)
       .then((data) => {
         if (!active) return;
-        setLayout(data.demoLayout === "photo" ? "photo" : "card");
+        const override =
+          typeof window !== "undefined"
+            ? new URLSearchParams(window.location.search).get("roomLayout")
+            : null;
+        setLayout(
+          override === "card" || override === "photo"
+            ? override
+            : data.demoLayout === "photo"
+              ? "photo"
+              : "card",
+        );
         setAllowed(data.enabled === true);
       })
       .catch(() => {
@@ -217,7 +330,7 @@ function BookingApp() {
 
   return (
     <BookingProvider>
-      <Shell layout={layout} locations={locations} />
+      <Shell layout={layout} locations={locations} siteQuickSelect={siteQuickSelect} />
     </BookingProvider>
   );
 }

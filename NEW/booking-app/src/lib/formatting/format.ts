@@ -10,4 +10,16 @@ export function nights(start: string, end: string): number {
   return Math.max(0, Math.round((b - a) / 86_400_000));
 }
 
+export function fmtDate(value: string): string {
+  if (!value) return "";
+  const date = new Date(toUtc(value));
+  if (Number.isNaN(date.getTime())) return value;
+  return new Intl.DateTimeFormat("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(date);
+}
+
 export const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;

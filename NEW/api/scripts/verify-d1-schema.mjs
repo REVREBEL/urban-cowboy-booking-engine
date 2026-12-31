@@ -25,6 +25,12 @@ const REQUIRED_OBJECTS = [
   "media_assets",
   "media_assets_metadata",
   "media_versions",
+  "content_sections",
+  "content_section_items",
+  "sys_app_copy",
+  "sys_app_copy_groups",
+  "app_copy",
+  "app_copy_locations",
 ];
 
 const db = new DatabaseSync(":memory:");
@@ -49,7 +55,7 @@ try {
     }
   }
   console.log(
-    `  ok  D1 migrations checksum-verified (${manifest.migrations.length} files) and ${REQUIRED_OBJECTS.length} Slice 01 schema objects present`,
+    `  ok  D1 migrations checksum-verified (${manifest.migrations.length} files) and ${REQUIRED_OBJECTS.length} Slice 01-02 schema objects present`,
   );
 } finally {
   db.close();

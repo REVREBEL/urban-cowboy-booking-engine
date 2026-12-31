@@ -5,7 +5,7 @@ import { dirname, resolve } from "node:path";
 import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import worker, { app, bootstrapOpenApi } from "../../../worker/src/index.ts";
-import { MIGRATED_BOOTSTRAP_ROUTES } from "../../../worker/src/routes/bootstrap-manifest.ts";
+import { MIGRATED_ROUTES } from "../../../worker/src/routes/bootstrap-manifest.ts";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..");
 const TENANT_ID = "urban-cowboy";
@@ -445,11 +445,91 @@ test("Chanfana OpenAPI router exports cleanly and registers every manifest route
   const registered = new Set(
     app.routes.map((route) => `${route.method.toUpperCase()} ${route.path}`),
   );
-  for (const entry of MIGRATED_BOOTSTRAP_ROUTES) {
+  for (const entry of MIGRATED_ROUTES) {
     const key = `${entry.method.toUpperCase()} ${entry.path}`;
     assert.ok(
       registered.has(key),
       `Manifest route not registered on worker app.routes: ${key}`,
     );
   }
+});
+
+test("GET /api/content/locations orders features by slot/slug, sanitizes iconUrl, falls back to icon placements, and skips when disabled", async () => {
+  // Seed feature section & two published location_feature items (feature-2 inserted before feature-1).
+  sqlite.prepare(
+    `INSERT INTO content_sections (tenant_id, location_id, id, slug, name, settings_content_id, setting_key, settings_kind)
+     VALUES (?, ?, 'sec-lf', 'location-feature', 'Location Features', 'ci-site-1', 'enableFeatureSection', 'site_settings')`,
+  ).run(TENANT_ID, LOCATION_ID);
+
+  sqlite.prepare(
+    `INSERT INTO content_items (id, tenant_id, location_id, kind, slug, status, current_revision_id)
+     VALUES
+       ('ci-lf-2', ?, ?, 'location_feature', 'feature-2', 'published', 'cr-lf-2'),
+       ('ci-lf-1', ?, ?, 'location_feature', 'feature-1', 'published', 'cr-lf-1')`,
+  ).run(TENANT_ID, LOCATION_ID, TENANT_ID, LOCATION_ID);
+  sqlite.prepare(
+    `INSERT INTO content_revisions (id, content_item_id, revision, payload_json, published_at)
+     VALUES
+       ('cr-lf-2', 'ci-lf-2', 1, ?, '2026-01-01T00:00:00Z'),
+       ('cr-lf-1', 'ci-lf-1', 1, ?, '2026-01-01T00:00:00Z')`,
+  ).run(
+    JSON.stringify({ headline: "Second Slot", paragraph: "Body 2", iconUrl: "javascript:alert(1)" }),
+    JSON.stringify({ headline: "First Slot", paragraph: "Body 1", iconUrl: "//evil.example/a.svg" }),
+  );
+  sqlite.prepare(
+    `INSERT INTO content_section_items (tenant_id, location_id, section_id, content_item_id, content_kind)
+     VALUES
+       (?, ?, 'sec-lf', 'ci-lf-2', 'location_feature'),
+       (?, ?, 'sec-lf', 'ci-lf-1', 'location_feature')`,
+  ).run(TENANT_ID, LOCATION_ID, TENANT_ID, LOCATION_ID);
+  sqlite.prepare(
+    `INSERT INTO media_assets (id, tenant_id, location_id, kind, original_filename, squarespace_url)
+     VALUES ('ma-icon-1', ?, ?, 'image', 'icon1.svg', 'https://images.squarespace-cdn.com/icon1.svg')`,
+  ).run(TENANT_ID, LOCATION_ID);
+  sqlite.prepare(
+    `INSERT INTO media_assets_metadata (media_asset_id, tenant_id, status)
+     VALUES ('ma-icon-1', ?, 'active')`,
+  ).run(TENANT_ID);
+  sqlite.prepare(
+    `INSERT INTO media_placements (id, tenant_id, media_asset_id, target_table, target_id, placement_type, display_order)
+     VALUES ('mp-icon-0', ?, 'ma-icon-1', 'locations', ?, 'icon', 0)`,
+  ).run(TENANT_ID, LOCATION_ID);
+
+  // Disabled -> features array stays empty.
+  sqlite.prepare(
+    `INSERT INTO app_settings (id, tenant_id, setting_key, group_name, portal_name, value_type, default_value, value, enabled, is_global, target_table)
+     VALUES ('s-feat', ?, 'booking.enable_feature_section', 'test', 'Feature Section', 'boolean', 'false', 'false', 1, 1, NULL)
+     ON CONFLICT (tenant_id, setting_key) DO UPDATE SET value = 'false', enabled = 1`,
+  ).run(TENANT_ID);
+  const disabledRes = await worker.fetch(
+    new Request("https://book.urbancowboy.test/api/content/locations?cmsVersion=7"),
+    envWithDb(),
+    {},
+  );
+  assert.equal(disabledRes.status, 200);
+  assert.deepEqual((await disabledRes.json()).locations.hotel.features, []);
+
+  // Enabled -> sorted by slot (feature-1 before feature-2), unsafe iconUrls stripped, placement icon fills slot 1.
+  sqlite.prepare(
+    `UPDATE app_settings SET value = 'true' WHERE tenant_id = ? AND setting_key = 'booking.enable_feature_section'`,
+  ).run(TENANT_ID);
+  const enabledRes = await worker.fetch(
+    new Request("https://book.urbancowboy.test/api/content/locations?cmsVersion=7"),
+    envWithDb(),
+    {},
+  );
+  assert.equal(enabledRes.status, 200);
+  const features = (await enabledRes.json()).locations.hotel.features;
+  assert.deepEqual(features, [
+    {
+      headline: "First Slot",
+      paragraph: "Body 1",
+      iconUrl: "https://images.squarespace-cdn.com/icon1.svg",
+    },
+    {
+      headline: "Second Slot",
+      paragraph: "Body 2",
+      iconUrl: null,
+    },
+  ]);
 });
