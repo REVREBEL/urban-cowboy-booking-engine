@@ -1,13 +1,8 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { IconCheck } from "@tabler/icons-react";
 import { Button, Separator } from "@primitives";
+import { DEFAULT_LOCATIONS, type LocationOption } from "@lib/booking/arrivalFields";
 import { cn } from "@lib/utils";
-
-export interface LocationOption {
-  id: string;
-  name: string;
-  label: string;
-}
 
 export interface SearchBarLocationDropdownProps {
   locations?: readonly LocationOption[];
@@ -19,12 +14,6 @@ export interface SearchBarLocationDropdownProps {
   focusOnOpen?: boolean;
   className?: string;
 }
-
-export const DEFAULT_LOCATIONS: readonly LocationOption[] = [
-  { id: "catskills", name: "CATSKILLS", label: "CATSKILLS" },
-  { id: "nashville", name: "NASHVILLE", label: "NASHVILLE" },
-  { id: "denver", name: "DENVER", label: "DENVER" },
-];
 
 function locationIndex(options: readonly LocationOption[], location: string): number {
   const index = options.findIndex((item) => item.name === location.toUpperCase());

@@ -25,9 +25,17 @@ const REFRESH_BATCH_SIZE = 8;
 const EASTERN_TIME_ZONE = "America/New_York";
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
+const isIsoCalendarDate = (value: string): boolean => {
+  if (!DATE_RE.test(value)) return false;
+  const parsed = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+};
+
+const isoDateField = z.string().refine(isIsoCalendarDate, "Invalid ISO calendar date");
+
 export const calendarBodySchema = z.object({
-  startDate: z.string().regex(DATE_RE),
-  endDate: z.string().regex(DATE_RE),
+  startDate: isoDateField,
+  endDate: isoDateField,
   property: z.string().optional(),
   currencyCode: z.string().optional(),
 });
@@ -556,8 +564,8 @@ async function mergeRangeIntoMonths(
 
 async function refreshCalendarRange(env: Env, request: RefreshRequest): Promise<void> {
   if (
-    !DATE_RE.test(request.startDate) ||
-    !DATE_RE.test(request.endDate) ||
+    !isIsoCalendarDate(request.startDate) ||
+    !isIsoCalendarDate(request.endDate) ||
     request.endDate <= request.startDate
   ) {
     return;
@@ -654,7 +662,9 @@ export async function serveMewsCalendar(
     (Date.parse(`${body.endDate}T00:00:00Z`) - Date.parse(`${body.startDate}T00:00:00Z`)) /
       86_400_000,
   );
-  if (days < 1 || days > 70) return json({ error: "calendar_range_out_of_bounds" }, 400);
+  if (!Number.isFinite(days) || days < 1 || days > 70) {
+    return json({ error: "calendar_range_out_of_bounds" }, 400);
+  }
 
   const property = propertyByKey(env, body.property ?? "hotel");
   if (!property) return json({ error: "unknown_property" }, 400);

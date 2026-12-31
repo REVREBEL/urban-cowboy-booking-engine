@@ -1,4 +1,5 @@
 import { arrivalApi } from "@lib/api/transport";
+import { propertyToday } from "@lib/booking/dateWheel";
 import type { CalendarRequest, DailyRate } from "@/types/calendar-restrictions";
 
 export const CALENDAR_STORAGE_VERSION = "v5";
@@ -44,7 +45,7 @@ function writeStoredCalendar(cacheKey: string, cached: CachedCalendar): void {
 
 export function visibleMonthRange(value: string): { startDate: string; endDate: string } {
   const base =
-    value && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : new Date().toISOString().slice(0, 10);
+    value && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : propertyToday();
   const [year, month] = base.split("-").map(Number);
   const end = new Date(Date.UTC(year, month + 1, 1));
   return {

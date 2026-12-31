@@ -186,6 +186,23 @@ test("POST /api/mews/calendar validates input, blocks studio Referer, infers Min
   );
   assert.equal(invalid.status, 400);
 
+  for (const [startDate, endDate] of [
+    ["2027-13-01", "2027-13-03"],
+    ["2027-02-29", "2027-03-01"],
+  ]) {
+    const badCalendarDate = await worker.fetch(
+      new Request("https://book.test/api/mews/calendar", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ startDate, endDate }),
+      }),
+      mewsEnv(),
+      {},
+    );
+    assert.equal(badCalendarDate.status, 400, `Expected 400 for ${startDate}..${endDate}`);
+    assert.equal((await badCalendarDate.json()).error, "missing_or_invalid_dates");
+  }
+
   const tooWide = await worker.fetch(
     new Request("https://book.test/api/mews/calendar", {
       method: "POST",

@@ -37,9 +37,7 @@ export {
   type SearchBarGuestDropdownProps,
 } from "./SearchBarGuestDropdown";
 export {
-  DEFAULT_LOCATIONS,
   SearchBarLocationDropdown,
-  type LocationOption,
   type SearchBarLocationDropdownProps,
 } from "./SearchBarLocationDropdown";
 export {

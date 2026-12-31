@@ -159,6 +159,7 @@ export interface BookingContextValue extends BookingState {
   selectedRoom: ShapedRoomRef | null;
   nightsCount: number;
   guestsCount: number;
+  resetVersion: number;
   reloadHotel: () => void;
   setSearch: (next: SearchCriteriaUpdate) => void;
   goTo: (step: Step) => void;
@@ -172,6 +173,7 @@ export function BookingProvider({ children }: { children: ReactNode }) {
   const [hotel, setHotel] = useState<HotelConfig | null>(null);
   const [hotelLoading, setHotelLoading] = useState(true);
   const [hotelError, setHotelError] = useState(false);
+  const [resetVersion, setResetVersion] = useState(0);
 
   useEffect(() => {
     writeUrl(state);
@@ -209,6 +211,7 @@ export function BookingProvider({ children }: { children: ReactNode }) {
 
   const resetAll = useCallback(() => {
     setState({ ...defaults });
+    setResetVersion((version) => version + 1);
   }, []);
 
   const nightsCount = useMemo(
@@ -228,12 +231,13 @@ export function BookingProvider({ children }: { children: ReactNode }) {
       selectedRoom: null,
       nightsCount,
       guestsCount,
+      resetVersion,
       reloadHotel: loadHotel,
       setSearch,
       goTo,
       resetAll,
     }),
-    [state, hotel, hotelLoading, hotelError, nightsCount, guestsCount, loadHotel, setSearch, goTo, resetAll],
+    [state, hotel, hotelLoading, hotelError, nightsCount, guestsCount, resetVersion, loadHotel, setSearch, goTo, resetAll],
   );
 
   return <BookingCtx.Provider value={value}>{children}</BookingCtx.Provider>;

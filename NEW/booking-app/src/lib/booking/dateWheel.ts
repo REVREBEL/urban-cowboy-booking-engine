@@ -32,3 +32,15 @@ export function stayDeparture(arrival: string, nights: number): string {
 export function remainingNights(arrival: string, lastDate: string): number {
   return Math.max(0, Math.round((Date.parse(lastDate) - Date.parse(arrival)) / 86_400_000));
 }
+
+/** Current calendar date in the property's local time zone (YYYY-MM-DD). */
+export function propertyToday(timeZone = "America/New_York", now = new Date()): string {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(now);
+  const get = (type: string) => parts.find((part) => part.type === type)?.value ?? "";
+  return `${get("year")}-${get("month")}-${get("day")}`;
+}

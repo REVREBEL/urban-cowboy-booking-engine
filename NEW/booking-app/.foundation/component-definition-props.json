@@ -1,10 +1,10 @@
 {
   "schemaVersion": "1.0.0",
   "generator": "foundation-drift/1.0.0",
-  "generatedAt": "2026-12-31T00:31:54.867Z",
+  "generatedAt": "2026-12-31T05:55:33.784Z",
   "summary": {
     "sourceFileCount": 87,
-    "componentCount": 397,
+    "componentCount": 396,
     "variantTypeCount": 100,
     "barrelCount": 5
   },
@@ -50,7 +50,7 @@
     },
     "src/components/pages/arrival/index.ts": {
       "exports": [],
-      "sha256": "7786e07a7f6c9647"
+      "sha256": "43cf8dd078cf576a"
     },
     "src/components/primitives/index.ts": {
       "exports": [
@@ -1773,7 +1773,7 @@
       "name": "Arrive",
       "tier": "composite",
       "file": "src/components/pages/arrival/PhotoArrivalPage.tsx",
-      "line": 245,
+      "line": 267,
       "propsInterface": "ArriveProps",
       "spreadsExternalProps": false,
       "props": {
@@ -4948,17 +4948,6 @@
       "variants": {},
       "hash": "5a02f5f3a0304c96"
     },
-    "DEFAULT_LOCATIONS": {
-      "name": "DEFAULT_LOCATIONS",
-      "tier": "composite",
-      "file": "src/components/pages/arrival/SearchBarLocationDropdown.tsx",
-      "line": 23,
-      "propsInterface": "DEFAULT_LOCATIONSProps",
-      "spreadsExternalProps": true,
-      "props": {},
-      "variants": {},
-      "hash": "bf98245116336215"
-    },
     "DataTable": {
       "name": "DataTable",
       "tier": "global/ui",
@@ -5357,17 +5346,21 @@
       "name": "DatesPage",
       "tier": "composite",
       "file": "src/components/pages/arrival/DatesPage.tsx",
-      "line": 40,
+      "line": 42,
       "propsInterface": "DatesPageProps",
       "spreadsExternalProps": false,
       "props": {
         "location": {
           "type": "BookingLocationCms | null",
           "required": false
+        },
+        "showQuickSelect": {
+          "type": "boolean",
+          "required": false
         }
       },
       "variants": {},
-      "hash": "311b062d7c3fc553"
+      "hash": "b6c5997dfd40bcae"
     },
     "Dialog": {
       "name": "Dialog",
@@ -9275,17 +9268,21 @@
       "name": "PhotoArrivalPage",
       "tier": "composite",
       "file": "src/components/pages/arrival/PhotoArrivalPage.tsx",
-      "line": 71,
+      "line": 72,
       "propsInterface": "PhotoArrivalPageProps",
       "spreadsExternalProps": false,
       "props": {
         "location": {
           "type": "BookingLocationCms | null",
           "required": false
+        },
+        "showQuickSelect": {
+          "type": "boolean",
+          "required": false
         }
       },
       "variants": {},
-      "hash": "311b062d7c3fc553"
+      "hash": "b6c5997dfd40bcae"
     },
     "PhotoJourneyHeader": {
       "name": "PhotoJourneyHeader",
@@ -10182,7 +10179,7 @@
       "name": "SearchBarLocationDropdown",
       "tier": "composite",
       "file": "src/components/pages/arrival/SearchBarLocationDropdown.tsx",
-      "line": 34,
+      "line": 23,
       "propsInterface": "SearchBarLocationDropdownProps",
       "spreadsExternalProps": false,
       "props": {

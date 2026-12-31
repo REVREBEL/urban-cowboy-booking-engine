@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { IconChevronLeft, IconChevronRight } from "@tabler/icons-react";
 import { Button, IconButton } from "@primitives";
-import { stayDeparture } from "@lib/booking/dateWheel";
+import { stayDeparture, propertyToday } from "@lib/booking/dateWheel";
 import { cn } from "@lib/utils";
 import type { DailyRate, RestrictionType } from "@/types/calendar-restrictions";
 
@@ -130,7 +130,7 @@ export const InlineDateRangePicker = React.forwardRef<HTMLDivElement, InlineDate
       checkIn,
       checkOut,
       onChange,
-      minDate = new Date().toISOString().slice(0, 10),
+      minDate = propertyToday(),
       maxDate,
       dailyRates,
       formatRate = defaultFormatRate,

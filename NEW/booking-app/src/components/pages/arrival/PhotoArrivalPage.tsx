@@ -10,12 +10,12 @@ import {
   NativeSelect,
   Switch,
 } from "@primitives";
-import { SmartImage } from "@components/global/ui";
+import { RegistryIcon, SmartImage } from "@components/global/ui";
 import { arrivalApi, bootstrapApi, isStudioRoute } from "@lib/api/transport";
-import { arrivalRange, validArrivalGuests } from "@lib/booking/arrivalFields";
+import { arrivalRange, DEFAULT_LOCATIONS, validArrivalGuests } from "@lib/booking/arrivalFields";
 import { useBooking } from "@lib/booking/bookingContext";
 import { loadCalendarRange } from "@lib/booking/calendarCache";
-import { remainingNights, stayDeparture } from "@lib/booking/dateWheel";
+import { propertyToday, remainingNights, stayDeparture } from "@lib/booking/dateWheel";
 import { resetPhotoJourney, setPhotoPath } from "@lib/booking/photoSession";
 import { ARRIVAL_HERO_FALLBACK_URL } from "@lib/media/arrivalHero";
 import { featureSectionStories } from "@/types/app-copy";
@@ -28,7 +28,7 @@ import { InlineDateRangePicker } from "./InlineDateRangePicker";
 import { NightsWheelPicker } from "./NightsWheelPicker";
 import { SearchBarExpanded, type ActiveDropdownSection } from "./SearchBarExpanded";
 import { SearchBarGuestDropdown } from "./SearchBarGuestDropdown";
-import { DEFAULT_LOCATIONS, SearchBarLocationDropdown } from "./SearchBarLocationDropdown";
+import { SearchBarLocationDropdown } from "./SearchBarLocationDropdown";
 import { SearchBarPromoDropdown } from "./SearchBarPromoDropdown";
 
 interface ArrivalStory {
@@ -66,9 +66,13 @@ function displayDate(value: string | null): string {
 
 export interface PhotoArrivalPageProps {
   location?: BookingLocationCms | null;
+  showQuickSelect?: boolean;
 }
 
-export function PhotoArrivalPage({ location: locationCms }: PhotoArrivalPageProps) {
+export function PhotoArrivalPage({
+  location: locationCms,
+  showQuickSelect: showQuickSelectProp,
+}: PhotoArrivalPageProps) {
   const booking = useBooking();
   const [checkIn, setCheckIn] = useState<string | null>(booking.checkIn || null);
   const [checkOut, setCheckOut] = useState<string | null>(booking.checkOut || null);
@@ -81,42 +85,43 @@ export function PhotoArrivalPage({ location: locationCms }: PhotoArrivalPageProp
   const [activeSection, setActiveSection] = useState<ActiveDropdownSection>(null);
   const [dailyRates, setDailyRates] = useState<Record<string, DailyRate>>({});
   const [stories, setStories] = useState<readonly ArrivalStory[] | null>(null);
-  const [showQuickSelect, setShowQuickSelect] = useState(
+  const [fallbackQuickSelect, setFallbackQuickSelect] = useState(
     locationCms?.enableEventDatesQuickSelection === true,
   );
+  const showQuickSelect = showQuickSelectProp ?? fallbackQuickSelect;
   const nights =
     checkIn && checkOut
       ? Math.max(0, Math.round((Date.parse(checkOut) - Date.parse(checkIn)) / 86_400_000))
       : 0;
 
   useEffect(() => {
+    const controller = new AbortController();
     let active = true;
-    void Promise.all([bootstrapApi.locations(), bootstrapApi.siteSettings()])
-      .then(async ([locations, settings]) => {
-        if (!active) return;
-        const locationContent = locations.hotel;
-        const published = settings?.settings;
-        setShowQuickSelect(
-          published
-            ? published.enableEventDatesQuickSelection
-            : locationContent?.enableEventDatesQuickSelection === true,
+
+    const resolveStories = async (locationContent: BookingLocationCms | null) => {
+      if (!active) return;
+      if (showQuickSelectProp === undefined) {
+        setFallbackQuickSelect(locationContent?.enableEventDatesQuickSelection === true);
+      }
+      if (!locationContent) {
+        setStories(FALLBACK_PILLARS);
+        return;
+      }
+      if (locationContent.featureSectionEnabled !== true) {
+        setStories([]);
+        return;
+      }
+      const cmsStories = locationContent.features
+        .filter((feature) => feature.headline || feature.paragraph)
+        .map((feature) => ({
+          title: feature.headline,
+          text: feature.paragraph,
+          icon: feature.iconUrl,
+        }));
+      try {
+        const wordsmithStories = featureSectionStories(
+          await arrivalApi.appCopy("hotel", controller.signal),
         );
-        if (!locationContent) {
-          setStories(FALLBACK_PILLARS);
-          return;
-        }
-        if (locationContent.featureSectionEnabled !== true) {
-          setStories([]);
-          return;
-        }
-        const cmsStories = locationContent.features
-          .filter((feature) => feature.headline || feature.paragraph)
-          .map((feature) => ({
-            title: feature.headline,
-            text: feature.paragraph,
-            icon: feature.iconUrl,
-          }));
-        const wordsmithStories = featureSectionStories(await arrivalApi.appCopy("hotel"));
         if (!active) return;
         setStories(
           wordsmithStories.length
@@ -125,14 +130,29 @@ export function PhotoArrivalPage({ location: locationCms }: PhotoArrivalPageProp
               ? cmsStories
               : FALLBACK_PILLARS,
         );
-      })
-      .catch(() => {
-        if (active) setStories(FALLBACK_PILLARS);
-      });
+      } catch {
+        if (active && !controller.signal.aborted) {
+          setStories(cmsStories.length ? cmsStories : FALLBACK_PILLARS);
+        }
+      }
+    };
+
+    if (locationCms !== undefined) {
+      void resolveStories(locationCms);
+    } else {
+      void bootstrapApi
+        .locations()
+        .then((locations) => resolveStories(locations.hotel ?? null))
+        .catch(() => {
+          if (active && !controller.signal.aborted) setStories(FALLBACK_PILLARS);
+        });
+    }
+
     return () => {
       active = false;
+      controller.abort();
     };
-  }, []);
+  }, [locationCms, showQuickSelectProp]);
 
   const loadCalendar = useCallback(async (startDate: string, endDate: string) => {
     // Studio requests must never hit live Mews endpoints.
@@ -290,7 +310,7 @@ export function Arrive(props: ArriveProps) {
 
   const ready =
     props.nights > 0 && validArrivalGuests(props.adults, props.children, props.infants);
-  const today = new Date().toISOString().slice(0, 10);
+  const today = propertyToday();
   const availabilityEnd = stayDeparture(today, 365);
   const maxNights = remainingNights(props.checkIn || today, availabilityEnd);
   const childCount = props.children + props.infants;
@@ -668,14 +688,7 @@ export function Arrive(props: ArriveProps) {
               {props.stories.map((story, index) => (
                 <article key={`${story.title}-${index}`} className="text-paper">
                   {story.icon ? (
-                    <span
-                      aria-hidden="true"
-                      className="mb-3 block size-11 bg-current"
-                      style={{
-                        WebkitMask: `url("${story.icon}") center / contain no-repeat`,
-                        mask: `url("${story.icon}") center / contain no-repeat`,
-                      }}
-                    />
+                    <RegistryIcon src={story.icon} size={44} className="mb-3 block" />
                   ) : null}
                   {story.title ? (
                     <h2 className="font-label text-xs font-bold uppercase leading-none tracking-widest text-paper">

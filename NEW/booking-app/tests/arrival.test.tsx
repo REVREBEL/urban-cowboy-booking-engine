@@ -8,10 +8,11 @@ import {
   PhotoArrivalPage,
 } from "@components/pages/arrival";
 import { arrivalRange, validArrivalGuests } from "@lib/booking/arrivalFields";
-import { BookingProvider } from "@lib/booking/bookingContext";
+import { BookingProvider, useBooking } from "@lib/booking/bookingContext";
 import { resetCalendarCache } from "@lib/booking/calendarCache";
 import {
   pickerYears,
+  propertyToday,
   remainingNights,
   stayDeparture,
   wheelDate,
@@ -103,6 +104,8 @@ describe("arrival date and guest helpers", () => {
     expect(stayDeparture("2027-03-13", 2)).toBe("2027-03-15");
     expect(remainingNights("2027-01-07", "2027-01-12")).toBe(5);
     expect(pickerYears(2027)).toEqual([2027, 2028, 2029]);
+    // 2027-01-02 02:30 UTC is still 2027-01-01 21:30 EST in America/New_York.
+    expect(propertyToday("America/New_York", new Date("2027-01-02T02:30:00Z"))).toBe("2027-01-01");
   });
 
   it("validates guest bounds and clears invalid departure dates", () => {
@@ -354,5 +357,58 @@ describe("DatesPage (Card mode) validation, advisories, and submission", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: "Search accommodations" }));
     expect(screen.getByRole("alert").textContent).toBe("Choose your check-in and check-out dates.");
+  });
+
+  it("skips duplicate siteSettings fetches when props are provided and resets local form state on resetAll()", async () => {
+    window.history.replaceState(null, "", "/?in=2027-06-01&out=2027-06-03&adults=3");
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(JSON.stringify({ dates: {}, generatedAt: null, stale: false, refreshing: false }), {
+        status: 200,
+      }),
+    );
+
+    function ResetHarness() {
+      const { resetAll, resetVersion } = useBooking();
+      return (
+        <>
+          <button type="button" onClick={resetAll}>
+            Reset Home
+          </button>
+          <DatesPage
+            key={resetVersion}
+            showQuickSelect
+            location={{
+              id: "loc-1",
+              fullLocationName: "Catskills",
+              enableEventDatesQuickSelection: true,
+              featureSectionEnabled: false,
+              features: [],
+              city: "Big Indian",
+              state: "NY",
+              privacyPolicyUrl: null,
+              termsConditionsUrl: null,
+              accessibilityUrl: null,
+            }}
+          />
+        </>
+      );
+    }
+
+    render(
+      <BookingProvider>
+        <ResetHarness />
+      </BookingProvider>,
+    );
+
+    expect(screen.getByText(/2 nights · 3 guests/)).toBeTruthy();
+    const calledSiteSettings = fetchMock.mock.calls.some(([url]) =>
+      String(url).includes("/api/content/site-settings"),
+    );
+    expect(calledSiteSettings).toBe(false);
+
+    fireEvent.click(screen.getByRole("button", { name: "Reset Home" }));
+    await waitFor(() => {
+      expect(screen.queryByText(/2 nights · 3 guests/)).toBeNull();
+    });
   });
 });

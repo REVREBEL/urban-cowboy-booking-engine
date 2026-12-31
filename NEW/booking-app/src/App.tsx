@@ -153,9 +153,11 @@ function StepPlaceholder({
 function Shell({
   layout,
   locations,
+  siteQuickSelect,
 }: {
   layout: BookingLayoutMode;
   locations: BookingLocationCmsMap;
+  siteQuickSelect?: boolean;
 }) {
   const {
     step,
@@ -171,6 +173,7 @@ function Shell({
     accessible,
     nightsCount,
     guestsCount,
+    resetVersion,
     properties,
     selectedRoom,
   } = useBooking();
@@ -195,6 +198,8 @@ function Shell({
     [locations, selectedRoom?.property, properties, hotel?.Properties],
   );
 
+  const showQuickSelect = siteQuickSelect ?? location?.enableEventDatesQuickSelection === true;
+
   return (
     <BookingShellLayout
       layout={layout}
@@ -216,9 +221,17 @@ function Shell({
         <HydrateLoader />
       ) : step === "dates" ? (
         photoJourney ? (
-          <PhotoArrivalPage location={location} />
+          <PhotoArrivalPage
+            key={resetVersion}
+            location={location}
+            showQuickSelect={showQuickSelect}
+          />
         ) : (
-          <DatesPage location={location} />
+          <DatesPage
+            key={resetVersion}
+            location={location}
+            showQuickSelect={showQuickSelect}
+          />
         )
       ) : (
         <StepPlaceholder
@@ -242,6 +255,7 @@ function BookingApp() {
   const [allowed, setAllowed] = useState<boolean | null>(studio ? null : true);
   const [layout, setLayout] = useState<BookingLayoutMode | null>(null);
   const [locations, setLocations] = useState<BookingLocationCmsMap>({});
+  const [siteQuickSelect, setSiteQuickSelect] = useState<boolean | undefined>(undefined);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -252,6 +266,7 @@ function BookingApp() {
         .then(([nextLocations, settings]) => {
           if (!active) return;
           setLocations(nextLocations);
+          setSiteQuickSelect(settings?.settings.enableEventDatesQuickSelection);
           setLayout(
             selectProductionLayout(
               settings,
@@ -315,7 +330,7 @@ function BookingApp() {
 
   return (
     <BookingProvider>
-      <Shell layout={layout} locations={locations} />
+      <Shell layout={layout} locations={locations} siteQuickSelect={siteQuickSelect} />
     </BookingProvider>
   );
 }

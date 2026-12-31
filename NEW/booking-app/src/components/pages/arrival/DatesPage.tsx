@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { bootstrapApi, isStudioRoute } from "@lib/api/transport";
+import { RegistryIcon } from "@components/global/ui";
+import { isStudioRoute } from "@lib/api/transport";
 import { DEFAULT_PROPERTIES, useBooking } from "@lib/booking/bookingContext";
 import { loadCalendarRange, visibleMonthRange } from "@lib/booking/calendarCache";
 import { fmtDate, nights as countNights } from "@lib/formatting/format";
@@ -35,9 +36,13 @@ function displayDate(value: string): string {
 
 export interface DatesPageProps {
   location?: BookingLocationCms | null;
+  showQuickSelect?: boolean;
 }
 
-export function DatesPage({ location: locationCms }: DatesPageProps) {
+export function DatesPage({
+  location: locationCms,
+  showQuickSelect: showQuickSelectProp,
+}: DatesPageProps) {
   const booking = useBooking();
   const [form, setForm] = useState({
     checkIn: booking.checkIn || "",
@@ -54,28 +59,8 @@ export function DatesPage({ location: locationCms }: DatesPageProps) {
   const promoTriggerRef = useRef<HTMLButtonElement>(null);
   const [error, setError] = useState("");
   const [dailyRates, setDailyRates] = useState<Record<string, DailyRate>>({});
-  const [showQuickSelect, setShowQuickSelect] = useState(
-    locationCms?.enableEventDatesQuickSelection === true,
-  );
-
-  useEffect(() => {
-    let active = true;
-    void Promise.all([bootstrapApi.locations(), bootstrapApi.siteSettings()])
-      .then(([locations, settings]) => {
-        if (!active) return;
-        setShowQuickSelect(
-          settings
-            ? settings.settings.enableEventDatesQuickSelection
-            : locations.hotel?.enableEventDatesQuickSelection === true,
-        );
-      })
-      .catch(() => {
-        if (active) setShowQuickSelect(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
+  const showQuickSelect =
+    showQuickSelectProp ?? locationCms?.enableEventDatesQuickSelection === true;
 
   const loadCalendar = useCallback(async (startDate: string, endDate: string) => {
     // Studio requests must never hit live Mews endpoints.
@@ -255,14 +240,7 @@ export function DatesPage({ location: locationCms }: DatesPageProps) {
         <div className="mx-auto grid max-w-5xl gap-12 md:grid-cols-3">
           {PILLARS.map((pillar) => (
             <article key={pillar.title} className="text-center text-foreground md:text-left">
-              <span
-                aria-hidden="true"
-                className="mx-auto mb-4 block h-14 w-14 bg-current md:mx-0"
-                style={{
-                  WebkitMask: `url("${pillar.icon}") center / contain no-repeat`,
-                  mask: `url("${pillar.icon}") center / contain no-repeat`,
-                }}
-              />
+              <RegistryIcon src={pillar.icon} size={56} className="mx-auto mb-4 block md:mx-0" />
               <h2 className="font-label text-base font-bold uppercase tracking-wider">
                 {pillar.title}
               </h2>
