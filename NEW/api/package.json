@@ -12,7 +12,7 @@
     "api:verify": "node scripts/verify-api-contract.mjs && node scripts/verify-migrated-routes.mjs",
     "api:d1-verify": "node scripts/verify-d1-schema.mjs",
     "api:toolchain:check": "pnpm --dir ../worker install --frozen-lockfile && pnpm --dir ../worker run typecheck && node scripts/check-orval-client.mjs",
-    "api:test": "node --test ../workflows/tests/api/contract.test.mjs ../workflows/tests/api/worker-bootstrap.test.mjs ../workflows/tests/api/worker-arrival.test.mjs ../workflows/tests/api/worker-rooms.test.mjs"
+    "api:test": "node --test ../workflows/tests/api/contract.test.mjs ../workflows/tests/api/worker-bootstrap.test.mjs ../workflows/tests/api/worker-arrival.test.mjs ../workflows/tests/api/worker-rooms.test.mjs ../workflows/tests/api/worker-rates.test.mjs"
   },
   "devDependencies": {
     "orval": "8.56.0",

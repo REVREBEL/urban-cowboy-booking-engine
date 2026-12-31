@@ -1,12 +1,12 @@
 {
   "schemaVersion": "1.0.0",
   "generator": "foundation-drift/1.0.0",
-  "generatedAt": "2026-12-31T09:07:43.512Z",
+  "generatedAt": "2026-12-31T23:15:52.285Z",
   "summary": {
-    "sourceFileCount": 109,
-    "componentCount": 421,
+    "sourceFileCount": 116,
+    "componentCount": 428,
     "variantTypeCount": 104,
-    "barrelCount": 6
+    "barrelCount": 7
   },
   "barrels": {
     "src/components/global/forms/index.ts": {
@@ -51,6 +51,10 @@
     "src/components/pages/arrival/index.ts": {
       "exports": [],
       "sha256": "43cf8dd078cf576a"
+    },
+    "src/components/pages/rates/index.ts": {
+      "exports": [],
+      "sha256": "fe8faa22380bce55"
     },
     "src/components/pages/rooms/index.ts": {
       "exports": [],
@@ -2295,6 +2299,209 @@
         ]
       },
       "hash": "da8eaffdf8f1e7a1"
+    },
+    "BasicPolicyTimeline": {
+      "name": "BasicPolicyTimeline",
+      "tier": "composite",
+      "file": "src/components/pages/rates/BasicPolicyTimeline.tsx",
+      "line": 26,
+      "propsInterface": "BasicPolicyTimelineProps",
+      "spreadsExternalProps": false,
+      "props": {
+        "arrivalDate": {
+          "type": "string",
+          "required": true
+        },
+        "currency": {
+          "type": "string",
+          "required": true
+        },
+        "language": {
+          "type": "Partial<PolicyLanguage>",
+          "required": false
+        },
+        "timeline": {
+          "type": "CancellationTimeline",
+          "required": true
+        }
+      },
+      "variants": {},
+      "hash": "94d2098e2bef9ad0"
+    },
+    "BasicRateCard": {
+      "name": "BasicRateCard",
+      "tier": "composite",
+      "file": "src/components/pages/rates/BasicRateCard.tsx",
+      "line": 24,
+      "propsInterface": "BasicRateCardProps",
+      "spreadsExternalProps": false,
+      "props": {
+        "confirmLabel": {
+          "type": "string",
+          "required": false
+        },
+        "currency": {
+          "type": "string",
+          "required": true
+        },
+        "description": {
+          "type": "string | null",
+          "required": false
+        },
+        "detailsLabel": {
+          "type": "string",
+          "required": false
+        },
+        "disabled": {
+          "type": "boolean",
+          "required": false
+        },
+        "eyebrow": {
+          "type": "string",
+          "required": true
+        },
+        "isDetailsOpen": {
+          "type": "boolean",
+          "required": false
+        },
+        "isSelected": {
+          "type": "boolean",
+          "required": false
+        },
+        "name": {
+          "type": "string",
+          "required": true
+        },
+        "onConfirm": {
+          "type": "() => void",
+          "required": true
+        },
+        "onDetails": {
+          "type": "() => void",
+          "required": true
+        },
+        "perks": {
+          "type": "readonly string[]",
+          "required": false
+        },
+        "policy": {
+          "type": "string",
+          "required": true
+        },
+        "roomSummary": {
+          "type": "string",
+          "required": true
+        },
+        "total": {
+          "type": "number | null | undefined",
+          "required": true
+        },
+        "variant": {
+          "type": "\"default\" | \"member\" | \"package\"",
+          "required": false,
+          "allowedValues": [
+            "default",
+            "member",
+            "package"
+          ]
+        }
+      },
+      "variants": {
+        "variant": [
+          "default",
+          "member",
+          "package"
+        ]
+      },
+      "hash": "8467a4ef387314f7"
+    },
+    "BasicRateDetailPopup": {
+      "name": "BasicRateDetailPopup",
+      "tier": "composite",
+      "file": "src/components/pages/rates/BasicRateDetailPopup.tsx",
+      "line": 31,
+      "propsInterface": "BasicRateDetailPopupProps",
+      "spreadsExternalProps": false,
+      "props": {
+        "arrivalDate": {
+          "type": "string",
+          "required": true
+        },
+        "confirmLabel": {
+          "type": "string",
+          "required": false
+        },
+        "currency": {
+          "type": "string",
+          "required": true
+        },
+        "description": {
+          "type": "string",
+          "required": true
+        },
+        "disabled": {
+          "type": "boolean",
+          "required": false
+        },
+        "dueToday": {
+          "type": "number | null",
+          "required": true
+        },
+        "eyebrow": {
+          "type": "string",
+          "required": true
+        },
+        "language": {
+          "type": "Partial<PolicyLanguage>",
+          "required": false
+        },
+        "name": {
+          "type": "string",
+          "required": true
+        },
+        "nightly": {
+          "type": "number | null",
+          "required": true
+        },
+        "nights": {
+          "type": "number",
+          "required": true
+        },
+        "onClose": {
+          "type": "() => void",
+          "required": true
+        },
+        "onConfirm": {
+          "type": "() => void",
+          "required": true
+        },
+        "policyText": {
+          "type": "string",
+          "required": true
+        },
+        "subtotal": {
+          "type": "number | null",
+          "required": true
+        },
+        "supportingText": {
+          "type": "string | null",
+          "required": false
+        },
+        "taxes": {
+          "type": "number | null",
+          "required": true
+        },
+        "timeline": {
+          "type": "CancellationTimeline | null",
+          "required": true
+        },
+        "total": {
+          "type": "number | null",
+          "required": true
+        }
+      },
+      "variants": {},
+      "hash": "e7e2e6b440eb79f7"
     },
     "BookingFooter": {
       "name": "BookingFooter",
@@ -9952,6 +10159,17 @@
       "variants": {},
       "hash": "f04192bf8b19a358"
     },
+    "PhotoRateStepPage": {
+      "name": "PhotoRateStepPage",
+      "tier": "composite",
+      "file": "src/components/pages/rates/PhotoRateStepPage.tsx",
+      "line": 12,
+      "propsInterface": "PhotoRateStepPageProps",
+      "spreadsExternalProps": true,
+      "props": {},
+      "variants": {},
+      "hash": "bf98245116336215"
+    },
     "PhotoRoomStage": {
       "name": "PhotoRoomStage",
       "tier": "composite",
@@ -10304,6 +10522,66 @@
       "variants": {},
       "hash": "5a02f5f3a0304c96"
     },
+    "ProductionRateTray": {
+      "name": "ProductionRateTray",
+      "tier": "composite",
+      "file": "src/components/pages/rates/ProductionRateTray.tsx",
+      "line": 54,
+      "propsInterface": "ProductionRateTrayProps",
+      "spreadsExternalProps": false,
+      "props": {
+        "checkIn": {
+          "type": "string",
+          "required": true
+        },
+        "configs": {
+          "type": "readonly RateCardConfig[]",
+          "required": true
+        },
+        "invertedHeader": {
+          "type": "boolean",
+          "required": false
+        },
+        "nights": {
+          "type": "number",
+          "required": true
+        },
+        "onChangeRoom": {
+          "type": "() => void",
+          "required": true
+        },
+        "onSelectRate": {
+          "type": "(rate: ShapedRate) => void",
+          "required": true
+        },
+        "onUnlockMember": {
+          "type": "( email: string, rate: ShapedRate, ) => Promise<{ eligible: boolean; rate?: ShapedRate | null }>",
+          "required": false
+        },
+        "policyLanguage": {
+          "type": "Partial<PolicyLanguage>",
+          "required": false
+        },
+        "rates": {
+          "type": "readonly ShapedRate[]",
+          "required": true
+        },
+        "roomName": {
+          "type": "string",
+          "required": true
+        },
+        "selectedRateId": {
+          "type": "string | null",
+          "required": false
+        },
+        "showChangeRoomAction": {
+          "type": "boolean",
+          "required": false
+        }
+      },
+      "variants": {},
+      "hash": "39dd386d9563a96a"
+    },
     "Progress": {
       "name": "Progress",
       "tier": "primitive",
@@ -10567,6 +10845,37 @@
         ]
       },
       "hash": "c2eda1acced0ef04"
+    },
+    "RateCardLab": {
+      "name": "RateCardLab",
+      "tier": "composite",
+      "file": "src/components/pages/rates/RateCardLab.tsx",
+      "line": 414,
+      "propsInterface": "RateCardLabProps",
+      "spreadsExternalProps": false,
+      "props": {
+        "initialMode": {
+          "type": "RateCardLabMode",
+          "required": false
+        },
+        "initialScenario": {
+          "type": "RateCardLabScenario",
+          "required": false
+        }
+      },
+      "variants": {},
+      "hash": "1caba49284084447"
+    },
+    "RatesPage": {
+      "name": "RatesPage",
+      "tier": "composite",
+      "file": "src/components/pages/rates/RatesPage.tsx",
+      "line": 8,
+      "propsInterface": "RatesPageProps",
+      "spreadsExternalProps": true,
+      "props": {},
+      "variants": {},
+      "hash": "bf98245116336215"
     },
     "RegistryIcon": {
       "name": "RegistryIcon",
@@ -14392,5 +14701,5 @@
       "hash": "9c68c9c9f7843856"
     }
   },
-  "updateReason": "Remove unused roomIdToD1Id prop from PhotoRoomStage (PR #733 #2)"
+  "updateReason": "Add Slice 04 Rate Selection components (COW-236)"
 }

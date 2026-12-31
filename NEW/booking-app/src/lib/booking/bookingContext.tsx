@@ -169,6 +169,7 @@ export interface BookingContextValue extends BookingState {
   setSearch: (next: SearchCriteriaUpdate) => void;
   setProperties: (properties: string[]) => void;
   selectRoom: (room: ShapedRoom, rateId?: string) => void;
+  selectRoomRate: (room: ShapedRoom, rate: ShapedRate) => void;
   goTo: (step: Step) => void;
   resetAll: () => void;
 }
@@ -237,6 +238,14 @@ export function BookingProvider({ children }: { children: ReactNode }) {
     }));
   }, []);
 
+  const selectRoomRate = useCallback((room: ShapedRoom, rate: ShapedRate) => {
+    setState((prev) => ({
+      ...prev,
+      roomTypeId: room.roomTypeId,
+      rateId: rate.rateId,
+    }));
+  }, []);
+
   const goTo = useCallback((step: Step) => {
     setState((prev) => ({ ...prev, step }));
   }, []);
@@ -291,6 +300,7 @@ export function BookingProvider({ children }: { children: ReactNode }) {
       setSearch,
       setProperties,
       selectRoom,
+      selectRoomRate,
       goTo,
       resetAll,
     }),
@@ -310,6 +320,7 @@ export function BookingProvider({ children }: { children: ReactNode }) {
       setSearch,
       setProperties,
       selectRoom,
+      selectRoomRate,
       goTo,
       resetAll,
     ],
