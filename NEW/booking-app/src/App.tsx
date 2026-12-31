@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Button, Card, Spinner } from "@primitives";
 import { BookingShellLayout } from "@components/layouts";
 import { DatesPage, PhotoArrivalPage } from "@components/pages/arrival";
+import { PhotoRoomsPage, ResultsPage } from "@components/pages/rooms";
 import {
   bootstrapApi,
   isStudioRoute,
@@ -11,7 +12,7 @@ import { BookingProvider, useBooking, type Step } from "@lib/booking/bookingCont
 import { t } from "@lib/content/i18n";
 import { getLang } from "@lib/utils/lang";
 import type { BookingLocationCms, BookingLocationCmsMap } from "@/types/location-cms";
-import type { BookingLayoutMode } from "@/types/site-settings";
+import type { BookingLayoutMode, MultiRoomLayout } from "@/types/site-settings";
 
 const PROGRESS_NUMBER: Record<Step, number> = {
   dates: 1,
@@ -73,7 +74,10 @@ function StepPlaceholder({
   guestsCount,
   voucherCode,
   accessible,
+  selectedRoomName,
+  selectedRoomRate,
   onBackToDates,
+  onBackToRooms,
 }: {
   step: Step;
   layout: BookingLayoutMode;
@@ -83,7 +87,10 @@ function StepPlaceholder({
   guestsCount: number;
   voucherCode: string;
   accessible: boolean;
+  selectedRoomName?: string | null;
+  selectedRoomRate?: number | null;
   onBackToDates: () => void;
+  onBackToRooms?: () => void;
 }) {
   const meta = STEP_LABELS[step];
   const photoPath =
@@ -138,8 +145,27 @@ function StepPlaceholder({
             </div>
           </dl>
         ) : null}
+        {step === "rates" && selectedRoomName ? (
+          <dl className="mt-6 grid grid-cols-2 gap-3 rounded-card border-(length:--bk-card-border-width) border-(--bk-border) bg-secondary/40 p-4 text-left font-body text-xs text-card-foreground">
+            <div>
+              <dt className="font-label uppercase text-card-foreground/65">Selected Room</dt>
+              <dd className="font-heading text-sm uppercase text-card-foreground">{selectedRoomName}</dd>
+            </div>
+            <div>
+              <dt className="font-label uppercase text-card-foreground/65">Starting Rate</dt>
+              <dd className="font-number text-sm text-card-foreground">
+                {selectedRoomRate != null ? `$${Math.round(selectedRoomRate)} / night` : "—"}
+              </dd>
+            </div>
+          </dl>
+        ) : null}
         {step !== "dates" ? (
-          <div className="mt-6 flex justify-center">
+          <div className="mt-6 flex flex-wrap justify-center gap-3">
+            {step === "rates" && onBackToRooms ? (
+              <Button type="button" variant="outline" color="dark" size="sm" onClick={onBackToRooms}>
+                Back to Rooms
+              </Button>
+            ) : null}
             <Button type="button" variant="outline" color="dark" size="sm" onClick={onBackToDates}>
               Back to Dates
             </Button>
@@ -154,10 +180,12 @@ function Shell({
   layout,
   locations,
   siteQuickSelect,
+  multiRoomLayout,
 }: {
   layout: BookingLayoutMode;
   locations: BookingLocationCmsMap;
   siteQuickSelect?: boolean;
+  multiRoomLayout?: MultiRoomLayout;
 }) {
   const {
     step,
@@ -233,6 +261,15 @@ function Shell({
             showQuickSelect={showQuickSelect}
           />
         )
+      ) : step === "results" ? (
+        photoJourney ? (
+          <PhotoRoomsPage
+            multiRoomLayout={multiRoomLayout}
+            comparisonEnabled={multiRoomLayout === "fitted"}
+          />
+        ) : (
+          <ResultsPage />
+        )
       ) : (
         <StepPlaceholder
           step={step}
@@ -243,7 +280,10 @@ function Shell({
           guestsCount={guestsCount}
           voucherCode={voucherCode}
           accessible={accessible}
+          selectedRoomName={selectedRoom?.name ?? null}
+          selectedRoomRate={selectedRoom?.rates[0]?.perNightGross ?? null}
           onBackToDates={() => goTo("dates")}
+          onBackToRooms={() => goTo("results")}
         />
       )}
     </BookingShellLayout>
@@ -256,6 +296,7 @@ function BookingApp() {
   const [layout, setLayout] = useState<BookingLayoutMode | null>(null);
   const [locations, setLocations] = useState<BookingLocationCmsMap>({});
   const [siteQuickSelect, setSiteQuickSelect] = useState<boolean | undefined>(undefined);
+  const [multiRoomLayout, setMultiRoomLayout] = useState<MultiRoomLayout>("list");
 
   useEffect(() => {
     const controller = new AbortController();
@@ -267,6 +308,9 @@ function BookingApp() {
           if (!active) return;
           setLocations(nextLocations);
           setSiteQuickSelect(settings?.settings.enableEventDatesQuickSelection);
+          if (settings?.settings.multiRoomLayout) {
+            setMultiRoomLayout(settings.settings.multiRoomLayout);
+          }
           setLayout(
             selectProductionLayout(
               settings,
@@ -330,7 +374,12 @@ function BookingApp() {
 
   return (
     <BookingProvider>
-      <Shell layout={layout} locations={locations} siteQuickSelect={siteQuickSelect} />
+      <Shell
+        layout={layout}
+        locations={locations}
+        siteQuickSelect={siteQuickSelect}
+        multiRoomLayout={multiRoomLayout}
+      />
     </BookingProvider>
   );
 }

@@ -16,8 +16,16 @@ export const MIGRATED_ARRIVAL_ROUTES = [
   { method: "POST", path: "/api/mews/voucher", openapiPath: "/api/mews/voucher" },
 ] as const;
 
+/** Explicit list of routes implemented in Slice 03 (Room Selection). */
+export const MIGRATED_ROOMS_ROUTES = [
+  { method: "POST", path: "/api/mews/availability", openapiPath: "/api/mews/availability" },
+  { method: "GET", path: "/api/content/buildings", openapiPath: "/api/content/buildings" },
+  { method: "GET", path: "/api/content/room-type-reviews", openapiPath: "/api/content/room-type-reviews" },
+] as const;
+
 /** Combined manifest of every route implemented in the migrated Worker. */
 export const MIGRATED_ROUTES = [
   ...MIGRATED_BOOTSTRAP_ROUTES,
   ...MIGRATED_ARRIVAL_ROUTES,
+  ...MIGRATED_ROOMS_ROUTES,
 ] as const;

@@ -25,7 +25,7 @@ const REFRESH_BATCH_SIZE = 8;
 const EASTERN_TIME_ZONE = "America/New_York";
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
-const isIsoCalendarDate = (value: string): boolean => {
+export const isIsoCalendarDate = (value: string): boolean => {
   if (!DATE_RE.test(value)) return false;
   const parsed = new Date(`${value}T00:00:00Z`);
   return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
