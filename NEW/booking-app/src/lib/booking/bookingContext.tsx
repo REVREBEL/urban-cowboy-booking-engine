@@ -7,10 +7,11 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { bootstrapApi } from "@lib/api/transport";
+import { bootstrapApi, isStudioRoute } from "@lib/api/transport";
+import { STUDIO_HOTEL } from "@lib/rooms/studioFixtures";
 import { nights as countNights } from "@lib/formatting/format";
 import { getLang } from "@lib/utils/lang";
-import type { HotelConfig, ShapedRoomRef } from "@/types/mews";
+import type { HotelConfig, ShapedRate, ShapedRoom } from "@/types/mews";
 
 export type Step =
   | "dates"
@@ -156,12 +157,18 @@ export interface BookingContextValue extends BookingState {
   hotelLoading: boolean;
   hotelError: boolean;
   hydrating: boolean;
-  selectedRoom: ShapedRoomRef | null;
+  availableRooms: ShapedRoom[];
+  setAvailableRooms: (rooms: ShapedRoom[]) => void;
+  selectedRoom: ShapedRoom | null;
+  selectedRate: ShapedRate | null;
+  imageBaseUrl: string;
   nightsCount: number;
   guestsCount: number;
   resetVersion: number;
   reloadHotel: () => void;
   setSearch: (next: SearchCriteriaUpdate) => void;
+  setProperties: (properties: string[]) => void;
+  selectRoom: (room: ShapedRoom, rateId?: string) => void;
   goTo: (step: Step) => void;
   resetAll: () => void;
 }
@@ -173,6 +180,7 @@ export function BookingProvider({ children }: { children: ReactNode }) {
   const [hotel, setHotel] = useState<HotelConfig | null>(null);
   const [hotelLoading, setHotelLoading] = useState(true);
   const [hotelError, setHotelError] = useState(false);
+  const [availableRooms, setAvailableRooms] = useState<ShapedRoom[]>([]);
   const [resetVersion, setResetVersion] = useState(0);
 
   useEffect(() => {
@@ -182,6 +190,11 @@ export function BookingProvider({ children }: { children: ReactNode }) {
   const loadHotel = useCallback(() => {
     setHotelLoading(true);
     setHotelError(false);
+    if (isStudioRoute()) {
+      setHotel(STUDIO_HOTEL);
+      setHotelLoading(false);
+      return;
+    }
     void bootstrapApi
       .hotel()
       .then((nextHotel) => setHotel(nextHotel))
@@ -194,14 +207,33 @@ export function BookingProvider({ children }: { children: ReactNode }) {
   }, [loadHotel]);
 
   const setSearch = useCallback((next: SearchCriteriaUpdate) => {
+    setAvailableRooms([]);
     setState((prev) => ({
       ...prev,
       ...next,
-      // Reset downstream selection whenever search criteria change.
       roomTypeId: null,
       rateId: null,
       productIds: [],
       rgid: null,
+    }));
+  }, []);
+
+  const setProperties = useCallback((properties: string[]) => {
+    setAvailableRooms([]);
+    setState((prev) => ({
+      ...prev,
+      properties,
+      roomTypeId: null,
+      rateId: null,
+    }));
+  }, []);
+
+  const selectRoom = useCallback((room: ShapedRoom, rateId?: string) => {
+    setState((prev) => ({
+      ...prev,
+      roomTypeId: room.roomTypeId,
+      rateId: rateId ?? room.rates[0]?.rateId ?? null,
+      step: "rates",
     }));
   }, []);
 
@@ -210,9 +242,28 @@ export function BookingProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const resetAll = useCallback(() => {
+    setAvailableRooms([]);
     setState({ ...defaults });
     setResetVersion((version) => version + 1);
   }, []);
+
+  const selectedRoom = useMemo(
+    () =>
+      state.roomTypeId
+        ? (availableRooms.find((room) => room.roomTypeId === state.roomTypeId) ?? null)
+        : null,
+    [availableRooms, state.roomTypeId],
+  );
+
+  const selectedRate = useMemo(
+    () =>
+      selectedRoom && state.rateId
+        ? (selectedRoom.rates.find((rate) => rate.rateId === state.rateId) ?? null)
+        : null,
+    [selectedRoom, state.rateId],
+  );
+
+  const imageBaseUrl = hotel?.ImageBaseUrl ?? "";
 
   const nightsCount = useMemo(
     () => (state.checkIn && state.checkOut ? countNights(state.checkIn, state.checkOut) : 0),
@@ -228,16 +279,40 @@ export function BookingProvider({ children }: { children: ReactNode }) {
       hotelLoading,
       hotelError,
       hydrating: false,
-      selectedRoom: null,
+      availableRooms,
+      setAvailableRooms,
+      selectedRoom,
+      selectedRate,
+      imageBaseUrl,
       nightsCount,
       guestsCount,
       resetVersion,
       reloadHotel: loadHotel,
       setSearch,
+      setProperties,
+      selectRoom,
       goTo,
       resetAll,
     }),
-    [state, hotel, hotelLoading, hotelError, nightsCount, guestsCount, resetVersion, loadHotel, setSearch, goTo, resetAll],
+    [
+      state,
+      hotel,
+      hotelLoading,
+      hotelError,
+      availableRooms,
+      selectedRoom,
+      selectedRate,
+      imageBaseUrl,
+      nightsCount,
+      guestsCount,
+      resetVersion,
+      loadHotel,
+      setSearch,
+      setProperties,
+      selectRoom,
+      goTo,
+      resetAll,
+    ],
   );
 
   return <BookingCtx.Provider value={value}>{children}</BookingCtx.Provider>;

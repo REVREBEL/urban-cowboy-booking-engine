@@ -31,6 +31,22 @@ const REQUIRED_OBJECTS = [
   "sys_app_copy_groups",
   "app_copy",
   "app_copy_locations",
+  "buildings",
+  "room_type_group_buildings",
+  "room_types",
+  "room_type_publications",
+  "room_type_reviews",
+  "review_sources",
+  "policy_assignments",
+  "policies",
+  "published_snapshots",
+  "snapshot_pointers",
+  "photo_hotspot_mappings",
+  "media_version_fingerprints",
+  "rates",
+  "ref_geo_rules",
+  "ref_geo_rule_regions",
+  "app_settings_locations",
 ];
 
 const db = new DatabaseSync(":memory:");
@@ -55,7 +71,7 @@ try {
     }
   }
   console.log(
-    `  ok  D1 migrations checksum-verified (${manifest.migrations.length} files) and ${REQUIRED_OBJECTS.length} Slice 01-02 schema objects present`,
+    `  ok  D1 migrations checksum-verified (${manifest.migrations.length} files) and ${REQUIRED_OBJECTS.length} Slice 01-03 schema objects present`,
   );
 } finally {
   db.close();

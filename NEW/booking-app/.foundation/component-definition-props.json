@@ -1,12 +1,12 @@
 {
   "schemaVersion": "1.0.0",
   "generator": "foundation-drift/1.0.0",
-  "generatedAt": "2026-12-31T05:55:33.784Z",
+  "generatedAt": "2026-12-31T06:44:16.857Z",
   "summary": {
-    "sourceFileCount": 87,
-    "componentCount": 396,
-    "variantTypeCount": 100,
-    "barrelCount": 5
+    "sourceFileCount": 109,
+    "componentCount": 421,
+    "variantTypeCount": 104,
+    "barrelCount": 6
   },
   "barrels": {
     "src/components/global/forms/index.ts": {
@@ -51,6 +51,10 @@
     "src/components/pages/arrival/index.ts": {
       "exports": [],
       "sha256": "43cf8dd078cf576a"
+    },
+    "src/components/pages/rooms/index.ts": {
+      "exports": [],
+      "sha256": "e0f0056ea7022f56"
     },
     "src/components/primitives/index.ts": {
       "exports": [
@@ -329,6 +333,17 @@
       ],
       "file": "src/components/primitives/breadcrumb.tsx"
     },
+    "BuildingDescriptionLayout": {
+      "name": "BuildingDescriptionLayout",
+      "raw": "\"StackedCenter\" | \"Row\" | \"Row Reverse\" | \"StackedLeft\"",
+      "allowedValues": [
+        "StackedCenter",
+        "Row",
+        "Row Reverse",
+        "StackedLeft"
+      ],
+      "file": "src/components/pages/rooms/MultiRoomViewBuilding.tsx"
+    },
     "ButtonBorderIntent": {
       "name": "ButtonBorderIntent",
       "raw": "\"background\" | \"foreground\" | \"faded\"",
@@ -596,6 +611,18 @@
         "placeholder"
       ],
       "file": "src/components/global/ui/SmartImage.tsx"
+    },
+    "FocusAmenityState": {
+      "name": "FocusAmenityState",
+      "raw": "\"Default\" | \"Hover\" | \"Active\" | \"Inactive\" | \"Disabled\"",
+      "allowedValues": [
+        "Default",
+        "Hover",
+        "Active",
+        "Inactive",
+        "Disabled"
+      ],
+      "file": "src/components/pages/rooms/FocusAmenity.tsx"
     },
     "GridAlign": {
       "name": "GridAlign",
@@ -873,6 +900,25 @@
         "lg"
       ],
       "file": "src/components/primitives/radio.tsx"
+    },
+    "RoomCardLayout": {
+      "name": "RoomCardLayout",
+      "raw": "\"left\" | \"right\"",
+      "allowedValues": [
+        "left",
+        "right"
+      ],
+      "file": "src/components/pages/rooms/RoomsListCard.tsx"
+    },
+    "RoomCardTheme": {
+      "name": "RoomCardTheme",
+      "raw": "\"paper\" | \"copper\" | \"lake-forest\"",
+      "allowedValues": [
+        "paper",
+        "copper",
+        "lake-forest"
+      ],
+      "file": "src/components/pages/rooms/RoomsListCard.tsx"
     },
     "ScrollAreaOrientation": {
       "name": "ScrollAreaOrientation",
@@ -2633,6 +2679,74 @@
       "variants": {},
       "hash": "f6cc9be6d40ec3f7"
     },
+    "BuildingExperienceList": {
+      "name": "BuildingExperienceList",
+      "tier": "composite",
+      "file": "src/components/pages/rooms/BuildingExperienceList.tsx",
+      "line": 30,
+      "propsInterface": "BuildingExperienceListProps",
+      "spreadsExternalProps": false,
+      "props": {
+        "buildings": {
+          "type": "BuildingCmsMap",
+          "required": false
+        },
+        "criteria": {
+          "type": "SearchCriteria",
+          "required": true
+        },
+        "imageBaseUrl": {
+          "type": "string",
+          "required": true
+        },
+        "onBackToSearch": {
+          "type": "() => void",
+          "required": true
+        },
+        "onOpenHelpMeChoose": {
+          "type": "() => void",
+          "required": true
+        },
+        "onOpenRoomDetails": {
+          "type": "(room: ShapedRoom) => void",
+          "required": true
+        },
+        "onSelectRoom": {
+          "type": "(room: ShapedRoom) => void",
+          "required": true
+        },
+        "rooms": {
+          "type": "ShapedRoom[]",
+          "required": true
+        },
+        "topMatchRoomId": {
+          "type": "string | null",
+          "required": false
+        }
+      },
+      "variants": {},
+      "hash": "095281201bc23f32"
+    },
+    "BuildingWoodcut": {
+      "name": "BuildingWoodcut",
+      "tier": "composite",
+      "file": "src/components/pages/rooms/RoomIcons.tsx",
+      "line": 53,
+      "propsInterface": "BuildingWoodcutProps",
+      "spreadsExternalProps": true,
+      "props": {
+        "className": {
+          "type": "inferred",
+          "required": false
+        },
+        "group": {
+          "type": "inferred",
+          "required": false
+        }
+      },
+      "variants": {},
+      "hash": "749082dcff1d188b"
+    },
     "Button": {
       "name": "Button",
       "tier": "primitive",
@@ -3601,6 +3715,38 @@
         ]
       },
       "hash": "a423f14227e4d64a"
+    },
+    "CmsAmenityIcon": {
+      "name": "CmsAmenityIcon",
+      "tier": "composite",
+      "file": "src/components/pages/rooms/CmsAmenityIcon.tsx",
+      "line": 8,
+      "propsInterface": "CmsAmenityIconProps",
+      "spreadsExternalProps": true,
+      "props": {
+        "className": {
+          "type": "inferred",
+          "required": false
+        },
+        "fallback": {
+          "type": "inferred",
+          "required": false
+        },
+        "iconPath": {
+          "type": "inferred",
+          "required": false
+        },
+        "imageUrl": {
+          "type": "inferred",
+          "required": false
+        },
+        "monochrome": {
+          "type": "inferred",
+          "required": false
+        }
+      },
+      "variants": {},
+      "hash": "c10e52042a9a5888"
     },
     "Code": {
       "name": "Code",
@@ -6569,6 +6715,100 @@
       "variants": {},
       "hash": "401fe17a87b99b63"
     },
+    "FocusAmenity": {
+      "name": "FocusAmenity",
+      "tier": "composite",
+      "file": "src/components/pages/rooms/FocusAmenity.tsx",
+      "line": 23,
+      "propsInterface": "FocusAmenityProps",
+      "spreadsExternalProps": false,
+      "props": {
+        "active": {
+          "type": "boolean",
+          "required": false
+        },
+        "cardAlign": {
+          "type": "\"top\" | \"center\" | \"bottom\"",
+          "required": false,
+          "allowedValues": [
+            "top",
+            "center",
+            "bottom"
+          ]
+        },
+        "cardSide": {
+          "type": "\"left\" | \"right\"",
+          "required": false,
+          "allowedValues": [
+            "left",
+            "right"
+          ]
+        },
+        "className": {
+          "type": "string",
+          "required": false
+        },
+        "count": {
+          "type": "number | string",
+          "required": false
+        },
+        "description": {
+          "type": "string | null",
+          "required": false
+        },
+        "icon": {
+          "type": "TourIconName",
+          "required": true
+        },
+        "iconPath": {
+          "type": "string | null",
+          "required": false
+        },
+        "imageUrl": {
+          "type": "string | null",
+          "required": false
+        },
+        "onSelect": {
+          "type": "() => void",
+          "required": false
+        },
+        "state": {
+          "type": "FocusAmenityState",
+          "required": false,
+          "allowedValues": [
+            "Default",
+            "Hover",
+            "Active",
+            "Inactive",
+            "Disabled"
+          ],
+          "typeRef": "FocusAmenityState"
+        },
+        "title": {
+          "type": "string",
+          "required": true
+        }
+      },
+      "variants": {
+        "cardAlign": [
+          "top",
+          "center",
+          "bottom"
+        ],
+        "cardSide": [
+          "left",
+          "right"
+        ],
+        "state": [
+          "Default",
+          "Hover",
+          "Active",
+          "Inactive",
+          "Disabled"
+        ]
+      },
+      "hash": "2c29f6957814e2ab"
+    },
     "Form": {
       "name": "Form",
       "tier": "global/forms",
@@ -6892,6 +7132,83 @@
         ]
       },
       "hash": "ca42d88910bc6f4e"
+    },
+    "GuestReviewQuoteCard": {
+      "name": "GuestReviewQuoteCard",
+      "tier": "composite",
+      "file": "src/components/pages/rooms/GuestReviewQuoteCard.tsx",
+      "line": 16,
+      "propsInterface": "GuestReviewQuoteCardProps",
+      "spreadsExternalProps": false,
+      "props": {
+        "className": {
+          "type": "string",
+          "required": false
+        },
+        "date": {
+          "type": "string | null",
+          "required": false
+        },
+        "quote": {
+          "type": "string",
+          "required": true
+        },
+        "reviewer": {
+          "type": "string | null",
+          "required": false
+        },
+        "site": {
+          "type": "string | null",
+          "required": false
+        },
+        "size": {
+          "type": "\"sm\" | \"md\"",
+          "required": false,
+          "allowedValues": [
+            "sm",
+            "md"
+          ]
+        },
+        "sourceUrl": {
+          "type": "string | null",
+          "required": false
+        }
+      },
+      "variants": {
+        "size": [
+          "sm",
+          "md"
+        ]
+      },
+      "hash": "6af4b9d0f718f4ec"
+    },
+    "HelpMeChooseModal": {
+      "name": "HelpMeChooseModal",
+      "tier": "composite",
+      "file": "src/components/pages/rooms/HelpMeChooseModal.tsx",
+      "line": 23,
+      "propsInterface": "HelpMeChooseModalProps",
+      "spreadsExternalProps": false,
+      "props": {
+        "initialPreferences": {
+          "type": "RecommendationPreferences",
+          "required": false
+        },
+        "isOpen": {
+          "type": "boolean",
+          "required": true
+        },
+        "onClose": {
+          "type": "() => void",
+          "required": true
+        },
+        "onSubmit": {
+          "type": "(preferences: RecommendationPreferences) => void",
+          "required": true
+        }
+      },
+      "variants": {},
+      "hash": "e50ce81d8e46e445"
     },
     "HoverCard": {
       "name": "HoverCard",
@@ -8034,6 +8351,58 @@
       },
       "hash": "8d5d19c62b007194"
     },
+    "MatchBenefitsCard": {
+      "name": "MatchBenefitsCard",
+      "tier": "composite",
+      "file": "src/components/pages/rooms/MatchBenefitsCard.tsx",
+      "line": 11,
+      "propsInterface": "MatchBenefitsCardProps",
+      "spreadsExternalProps": false,
+      "props": {
+        "className": {
+          "type": "string",
+          "required": false
+        },
+        "copy": {
+          "type": "TopMatchCopy",
+          "required": true
+        }
+      },
+      "variants": {},
+      "hash": "40d18b09b458a77f"
+    },
+    "MatchOrBrowseScreen": {
+      "name": "MatchOrBrowseScreen",
+      "tier": "composite",
+      "file": "src/components/pages/rooms/MatchOrBrowseScreen.tsx",
+      "line": 22,
+      "propsInterface": "MatchOrBrowseScreenProps",
+      "spreadsExternalProps": false,
+      "props": {
+        "availableCount": {
+          "type": "number",
+          "required": false
+        },
+        "criteria": {
+          "type": "SearchCriteria",
+          "required": true
+        },
+        "onChangeDates": {
+          "type": "() => void",
+          "required": true
+        },
+        "onFindYourStay": {
+          "type": "() => void",
+          "required": true
+        },
+        "onShowAllRooms": {
+          "type": "() => void",
+          "required": true
+        }
+      },
+      "variants": {},
+      "hash": "44f07eccd55911b2"
+    },
     "Menubar": {
       "name": "Menubar",
       "tier": "global/ui",
@@ -8321,6 +8690,173 @@
       },
       "variants": {},
       "hash": "c873d58d655ffddf"
+    },
+    "MultiRoomViewBuilding": {
+      "name": "MultiRoomViewBuilding",
+      "tier": "composite",
+      "file": "src/components/pages/rooms/MultiRoomViewBuilding.tsx",
+      "line": 18,
+      "propsInterface": "MultiRoomViewBuildingProps",
+      "spreadsExternalProps": false,
+      "props": {
+        "buildingDescription": {
+          "type": "string | null",
+          "required": false
+        },
+        "buildingIconSlot": {
+          "type": "ReactNode | null",
+          "required": false
+        },
+        "buildingName": {
+          "type": "string",
+          "required": true
+        },
+        "buildingTagline": {
+          "type": "string | null",
+          "required": false
+        },
+        "className": {
+          "type": "string",
+          "required": false
+        },
+        "displayBuildingIcon": {
+          "type": "boolean",
+          "required": false
+        },
+        "groupKey": {
+          "type": "RoomTypeGroupKey",
+          "required": false
+        },
+        "layout": {
+          "type": "BuildingDescriptionLayout",
+          "required": false,
+          "allowedValues": [
+            "StackedCenter",
+            "Row",
+            "Row Reverse",
+            "StackedLeft"
+          ],
+          "typeRef": "BuildingDescriptionLayout"
+        }
+      },
+      "variants": {
+        "layout": [
+          "StackedCenter",
+          "Row",
+          "Row Reverse",
+          "StackedLeft"
+        ]
+      },
+      "hash": "3d8f0a57ec90f55b"
+    },
+    "MultiRoomViewFittedGrid": {
+      "name": "MultiRoomViewFittedGrid",
+      "tier": "composite",
+      "file": "src/components/pages/rooms/MultiRoomViewGrid.tsx",
+      "line": 45,
+      "propsInterface": "MultiRoomViewFittedGridProps",
+      "spreadsExternalProps": true,
+      "props": {
+        "buildings": {
+          "type": "inferred",
+          "required": false
+        },
+        "columns": {
+          "type": "inferred",
+          "required": false
+        }
+      },
+      "variants": {},
+      "hash": "e284003b96e8f5a5"
+    },
+    "MultiRoomViewListItem": {
+      "name": "MultiRoomViewListItem",
+      "tier": "composite",
+      "file": "src/components/pages/rooms/MultiRoomViewGrid.tsx",
+      "line": 19,
+      "propsInterface": "MultiRoomViewListItemProps",
+      "spreadsExternalProps": false,
+      "props": {
+        "buildingSectionSlot": {
+          "type": "ReactNode",
+          "required": true
+        },
+        "className": {
+          "type": "string",
+          "required": false
+        },
+        "roomTypes": {
+          "type": "readonly MultiRoomViewRoomData[]",
+          "required": true
+        }
+      },
+      "variants": {},
+      "hash": "aa69d94fc791776d"
+    },
+    "MultiRoomViewRoomTypeCard": {
+      "name": "MultiRoomViewRoomTypeCard",
+      "tier": "composite",
+      "file": "src/components/pages/rooms/MultiRoomViewRoomTypeCard.tsx",
+      "line": 18,
+      "propsInterface": "MultiRoomViewRoomTypeCardProps",
+      "spreadsExternalProps": false,
+      "props": {
+        "buildingName": {
+          "type": "string",
+          "required": true
+        },
+        "className": {
+          "type": "string",
+          "required": false
+        },
+        "fit": {
+          "type": "\"content\" | \"row\"",
+          "required": false,
+          "allowedValues": [
+            "content",
+            "row"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "required": false
+        },
+        "imageUrl": {
+          "type": "string | null",
+          "required": false
+        },
+        "numberOfBeds": {
+          "type": "string",
+          "required": true
+        },
+        "onOpenDetails": {
+          "type": "() => void",
+          "required": false
+        },
+        "onSelect": {
+          "type": "() => void",
+          "required": false
+        },
+        "price": {
+          "type": "string",
+          "required": true
+        },
+        "priceCaption": {
+          "type": "string",
+          "required": false
+        },
+        "roomTypeName": {
+          "type": "string",
+          "required": true
+        }
+      },
+      "variants": {
+        "fit": [
+          "content",
+          "row"
+        ]
+      },
+      "hash": "7d43b789f81ebcc2"
     },
     "NativeSelect": {
       "name": "NativeSelect",
@@ -9284,6 +9820,110 @@
       "variants": {},
       "hash": "b6c5997dfd40bcae"
     },
+    "PhotoGallery": {
+      "name": "PhotoGallery",
+      "tier": "composite",
+      "file": "src/components/pages/rooms/PhotoGallery.tsx",
+      "line": 71,
+      "propsInterface": "PhotoGalleryProps",
+      "spreadsExternalProps": false,
+      "props": {
+        "activeIndex": {
+          "type": "number",
+          "required": true
+        },
+        "images": {
+          "type": "readonly string[]",
+          "required": true
+        },
+        "isDetailsOpen": {
+          "type": "boolean",
+          "required": false
+        },
+        "onIndexChange": {
+          "type": "(index: number) => void",
+          "required": true
+        },
+        "overlay": {
+          "type": "ReactNode",
+          "required": false
+        },
+        "roomName": {
+          "type": "string",
+          "required": true
+        }
+      },
+      "variants": {},
+      "hash": "491ddfa69a6dc2d6"
+    },
+    "PhotoHotspots": {
+      "name": "PhotoHotspots",
+      "tier": "composite",
+      "file": "src/components/pages/rooms/PhotoHotspots.tsx",
+      "line": 34,
+      "propsInterface": "PhotoHotspotsProps",
+      "spreadsExternalProps": false,
+      "props": {
+        "highlights": {
+          "type": "readonly PhotoHighlight[]",
+          "required": true
+        },
+        "isDetailsOpen": {
+          "type": "boolean",
+          "required": false
+        }
+      },
+      "variants": {},
+      "hash": "ae5645cd7bfff0f9"
+    },
+    "PhotoJournal": {
+      "name": "PhotoJournal",
+      "tier": "composite",
+      "file": "src/components/pages/rooms/PhotoJournal.tsx",
+      "line": 25,
+      "propsInterface": "PhotoJournalProps",
+      "spreadsExternalProps": false,
+      "props": {
+        "checkIn": {
+          "type": "string",
+          "required": true
+        },
+        "childrenCount": {
+          "type": "number",
+          "required": true
+        },
+        "currency": {
+          "type": "string",
+          "required": false
+        },
+        "infantsCount": {
+          "type": "number",
+          "required": true
+        },
+        "initialPreferences": {
+          "type": "RecommendationPreferences | null",
+          "required": false
+        },
+        "onBrowseAll": {
+          "type": "(preferences?: RecommendationPreferences) => void",
+          "required": true
+        },
+        "onSelectRoom": {
+          "type": "(room: ShapedRoom) => void",
+          "required": true
+        },
+        "rooms": {
+          "type": "readonly ShapedRoom[]",
+          "required": true
+        },
+        "tourRooms": {
+          "type": "readonly JourneyRoom[]",
+          "required": true
+        }
+      },
+      "variants": {},
+      "hash": "b757fed4c9559247"
+    },
     "PhotoJourneyHeader": {
       "name": "PhotoJourneyHeader",
       "tier": "composite",
@@ -9311,6 +9951,150 @@
       },
       "variants": {},
       "hash": "f04192bf8b19a358"
+    },
+    "PhotoRoomStage": {
+      "name": "PhotoRoomStage",
+      "tier": "composite",
+      "file": "src/components/pages/rooms/PhotoRoomStage.tsx",
+      "line": 59,
+      "propsInterface": "PhotoRoomStageProps",
+      "spreadsExternalProps": false,
+      "props": {
+        "buildings": {
+          "type": "BuildingCmsMap",
+          "required": true
+        },
+        "comparisonEnabled": {
+          "type": "boolean",
+          "required": true
+        },
+        "currency": {
+          "type": "string",
+          "required": false
+        },
+        "defaultView": {
+          "type": "RoomView",
+          "required": false
+        },
+        "hotspots": {
+          "type": "CmsPhotoHotspotMap",
+          "required": false
+        },
+        "hotspotsByRoom": {
+          "type": "CmsPhotoHotspotMapByRoom",
+          "required": true
+        },
+        "nights": {
+          "type": "number",
+          "required": true
+        },
+        "onChangeDates": {
+          "type": "() => void",
+          "required": true
+        },
+        "onOpenDetails": {
+          "type": "(room: ShapedRoom) => void",
+          "required": true
+        },
+        "onOpenJournal": {
+          "type": "() => void",
+          "required": true
+        },
+        "onSelectRoom": {
+          "type": "(room: ShapedRoom) => void",
+          "required": true
+        },
+        "reviews": {
+          "type": "RoomTypeCmsReviewMap",
+          "required": true
+        },
+        "roomIdToD1Id": {
+          "type": "Record<string, string>",
+          "required": false
+        },
+        "rooms": {
+          "type": "readonly ShapedRoom[]",
+          "required": true
+        },
+        "tourRooms": {
+          "type": "readonly JourneyRoom[]",
+          "required": true
+        }
+      },
+      "variants": {},
+      "hash": "09ca54c0c23dcac8"
+    },
+    "PhotoRoomTour": {
+      "name": "PhotoRoomTour",
+      "tier": "composite",
+      "file": "src/components/pages/rooms/PhotoRoomTour.tsx",
+      "line": 48,
+      "propsInterface": "PhotoRoomTourProps",
+      "spreadsExternalProps": false,
+      "props": {
+        "availableCount": {
+          "type": "number",
+          "required": true
+        },
+        "currency": {
+          "type": "string",
+          "required": false
+        },
+        "hotspots": {
+          "type": "CmsPhotoHotspotMap",
+          "required": true
+        },
+        "isActive": {
+          "type": "boolean",
+          "required": false
+        },
+        "nights": {
+          "type": "number",
+          "required": true
+        },
+        "onNextRoom": {
+          "type": "() => void",
+          "required": false
+        },
+        "onPrevRoom": {
+          "type": "() => void",
+          "required": false
+        },
+        "onSelectRoom": {
+          "type": "() => void",
+          "required": true
+        },
+        "review": {
+          "type": "RoomTypeCmsReview | null",
+          "required": false
+        },
+        "room": {
+          "type": "JourneyRoom",
+          "required": true
+        }
+      },
+      "variants": {},
+      "hash": "4580a91ac1c9c7ba"
+    },
+    "PhotoRoomsPage": {
+      "name": "PhotoRoomsPage",
+      "tier": "composite",
+      "file": "src/components/pages/rooms/PhotoRoomsPage.tsx",
+      "line": 38,
+      "propsInterface": "PhotoRoomsPageProps",
+      "spreadsExternalProps": false,
+      "props": {
+        "comparisonEnabled": {
+          "type": "boolean",
+          "required": false
+        },
+        "multiRoomLayout": {
+          "type": "MultiRoomLayout",
+          "required": false
+        }
+      },
+      "variants": {},
+      "hash": "14a7746bcb1e024f"
     },
     "Popover": {
       "name": "Popover",
@@ -9938,6 +10722,166 @@
       },
       "variants": {},
       "hash": "4dc48849dce371d7"
+    },
+    "ResultsPage": {
+      "name": "ResultsPage",
+      "tier": "composite",
+      "file": "src/components/pages/rooms/ResultsPage.tsx",
+      "line": 43,
+      "propsInterface": "ResultsPageProps",
+      "spreadsExternalProps": true,
+      "props": {},
+      "variants": {},
+      "hash": "bf98245116336215"
+    },
+    "RoomDetailModal": {
+      "name": "RoomDetailModal",
+      "tier": "composite",
+      "file": "src/components/pages/rooms/RoomDetailModal.tsx",
+      "line": 37,
+      "propsInterface": "RoomDetailModalProps",
+      "spreadsExternalProps": false,
+      "props": {
+        "criteria": {
+          "type": "SearchCriteria",
+          "required": true
+        },
+        "currency": {
+          "type": "string",
+          "required": false
+        },
+        "onClose": {
+          "type": "() => void",
+          "required": true
+        },
+        "onProceedToRates": {
+          "type": "(room: RoomType) => void",
+          "required": true
+        },
+        "review": {
+          "type": "RoomTypeCmsReview | null",
+          "required": false
+        },
+        "room": {
+          "type": "RoomType | null",
+          "required": true
+        }
+      },
+      "variants": {},
+      "hash": "e006c90ff2d80720"
+    },
+    "RoomMatcherPage": {
+      "name": "RoomMatcherPage",
+      "tier": "composite",
+      "file": "src/components/pages/rooms/RoomMatcherPage.tsx",
+      "line": 13,
+      "propsInterface": "RoomMatcherPageProps",
+      "spreadsExternalProps": false,
+      "props": {
+        "initialPreferences": {
+          "type": "RecommendationPreferences",
+          "required": false
+        },
+        "onBack": {
+          "type": "() => void",
+          "required": true
+        },
+        "onSubmit": {
+          "type": "(preferences: RecommendationPreferences) => void",
+          "required": true
+        }
+      },
+      "variants": {},
+      "hash": "09818509fd0376f6"
+    },
+    "RoomPhotoReviewBadge": {
+      "name": "RoomPhotoReviewBadge",
+      "tier": "composite",
+      "file": "src/components/pages/rooms/GuestReviewQuoteCard.tsx",
+      "line": 66,
+      "propsInterface": "RoomPhotoReviewBadgeProps",
+      "spreadsExternalProps": true,
+      "props": {
+        "className": {
+          "type": "inferred",
+          "required": false
+        },
+        "review": {
+          "type": "inferred",
+          "required": false
+        }
+      },
+      "variants": {},
+      "hash": "e8de84a499016881"
+    },
+    "RoomsListCard": {
+      "name": "RoomsListCard",
+      "tier": "composite",
+      "file": "src/components/pages/rooms/RoomsListCard.tsx",
+      "line": 43,
+      "propsInterface": "RoomsListCardProps",
+      "spreadsExternalProps": false,
+      "props": {
+        "className": {
+          "type": "string",
+          "required": false
+        },
+        "customImage": {
+          "type": "string",
+          "required": false
+        },
+        "imageBaseUrl": {
+          "type": "string",
+          "required": true
+        },
+        "isTopMatch": {
+          "type": "boolean",
+          "required": false
+        },
+        "layout": {
+          "type": "RoomCardLayout",
+          "required": false,
+          "allowedValues": [
+            "left",
+            "right"
+          ],
+          "typeRef": "RoomCardLayout"
+        },
+        "onOpenRoomDetails": {
+          "type": "(room: ShapedRoom) => void",
+          "required": false
+        },
+        "onSelectRoom": {
+          "type": "(room: ShapedRoom) => void",
+          "required": false
+        },
+        "room": {
+          "type": "ShapedRoom",
+          "required": true
+        },
+        "theme": {
+          "type": "RoomCardTheme",
+          "required": false,
+          "allowedValues": [
+            "paper",
+            "copper",
+            "lake-forest"
+          ],
+          "typeRef": "RoomCardTheme"
+        }
+      },
+      "variants": {
+        "layout": [
+          "left",
+          "right"
+        ],
+        "theme": [
+          "paper",
+          "copper",
+          "lake-forest"
+        ]
+      },
+      "hash": "cae1b7ab5d2dce3f"
     },
     "ScrollArea": {
       "name": "ScrollArea",
@@ -11176,6 +12120,34 @@
       },
       "variants": {},
       "hash": "5a02f5f3a0304c96"
+    },
+    "SideBarFocusAmenity": {
+      "name": "SideBarFocusAmenity",
+      "tier": "composite",
+      "file": "src/components/pages/rooms/SideBarFocusAmenity.tsx",
+      "line": 23,
+      "propsInterface": "SideBarFocusAmenityProps",
+      "spreadsExternalProps": false,
+      "props": {
+        "amenities": {
+          "type": "readonly SideFocusAmenityItem[]",
+          "required": true
+        },
+        "className": {
+          "type": "string",
+          "required": false
+        },
+        "onOpenChange": {
+          "type": "(open: boolean) => void",
+          "required": false
+        },
+        "open": {
+          "type": "boolean",
+          "required": false
+        }
+      },
+      "variants": {},
+      "hash": "9f01165b2bb3b03a"
     },
     "Sidebar": {
       "name": "Sidebar",
@@ -13370,6 +14342,26 @@
       },
       "variants": {},
       "hash": "5a02f5f3a0304c96"
+    },
+    "TourIcon": {
+      "name": "TourIcon",
+      "tier": "composite",
+      "file": "src/components/pages/rooms/RoomIcons.tsx",
+      "line": 18,
+      "propsInterface": "TourIconProps",
+      "spreadsExternalProps": true,
+      "props": {
+        "className": {
+          "type": "inferred",
+          "required": false
+        },
+        "name": {
+          "type": "inferred",
+          "required": false
+        }
+      },
+      "variants": {},
+      "hash": "e8a013175b137fe3"
     },
     "WheelColumn": {
       "name": "WheelColumn",

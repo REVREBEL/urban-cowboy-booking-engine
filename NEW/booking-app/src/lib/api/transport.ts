@@ -1,18 +1,24 @@
 import {
   getGetApiContentAppCopyUrl,
+  getGetApiContentBuildingsUrl,
   getGetApiContentLocationsUrl,
+  getGetApiContentRoomTypeReviewsUrl,
   getGetApiContentSiteSettingsUrl,
   getGetApiMewsHotelUrl,
   getGetApiStudioConfigUrl,
+  getPostApiMewsAvailabilityUrl,
   getPostApiMewsCalendarUrl,
   getPostApiMewsVoucherUrl,
 } from "@api/client";
+import { toPropertyUtc } from "@lib/formatting/format";
 import { getLang } from "@lib/utils/lang";
 import { t } from "@lib/content/i18n";
 import type { GuestAppCopyItem } from "@/types/app-copy";
+import type { BuildingCmsGroups, BuildingCmsMap } from "@/types/building-cms";
 import type { CalendarRequest, CalendarResponse } from "@/types/calendar-restrictions";
 import type { BookingLocationCmsMap } from "@/types/location-cms";
-import type { HotelConfig } from "@/types/mews";
+import type { AvailabilityRequest, AvailabilityResponse, HotelConfig } from "@/types/mews";
+import type { GuestRoomContent } from "@/types/room-type-cms";
 import { parseSiteSettings, type BookingLayoutMode, type SiteSettings } from "@/types/site-settings";
 
 export const isStudioRoute = (): boolean =>
@@ -157,6 +163,72 @@ export const arrivalApi = {
       body: JSON.stringify({ voucherCode }),
       signal,
     }),
+};
+
+export interface BuildingsContentResponse {
+  buildings: BuildingCmsMap;
+  buildingGroups?: BuildingCmsGroups;
+  generatedAt?: string;
+  stale?: boolean;
+}
+
+const buildingsCache = new Map<string, Promise<BuildingsContentResponse>>();
+const roomContentCache = new Map<string, Promise<GuestRoomContent>>();
+
+export function resetRoomsCache(): void {
+  buildingsCache.clear();
+  roomContentCache.clear();
+}
+
+export const roomsApi = {
+  availability: (body: AvailabilityRequest, signal?: AbortSignal): Promise<AvailabilityResponse> =>
+    fetchJson<AvailabilityResponse>(getPostApiMewsAvailabilityUrl(), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        ...body,
+        startUtc: toPropertyUtc(body.startUtc),
+        endUtc: toPropertyUtc(body.endUtc),
+      }),
+      signal,
+    }),
+
+  buildings: (property?: string): Promise<BuildingsContentResponse> => {
+    const key = property?.trim() || "";
+    const existing = buildingsCache.get(key);
+    if (existing) return existing;
+    const url = getGetApiContentBuildingsUrl(key ? { property: key } : undefined);
+    const promise = fetchJson<BuildingsContentResponse>(url, {
+      headers: { accept: "application/json" },
+    }).catch(() => {
+      buildingsCache.delete(key);
+      return { buildings: {}, buildingGroups: {} };
+    });
+    buildingsCache.set(key, promise);
+    return promise;
+  },
+
+  roomTypeReviews: (property?: string): Promise<GuestRoomContent> => {
+    const key = property?.trim() || "";
+    const existing = roomContentCache.get(key);
+    if (existing) return existing;
+    const url = getGetApiContentRoomTypeReviewsUrl(key ? { property: key } : undefined);
+    const promise = fetchJson<GuestRoomContent>(url, {
+      headers: { accept: "application/json" },
+    }).catch(() => {
+      roomContentCache.delete(key);
+      return {
+        reviews: {},
+        descriptions: {},
+        galleries: {},
+        amenities: {},
+        hotspots: {},
+        hotspotsByRoom: {},
+      };
+    });
+    roomContentCache.set(key, promise);
+    return promise;
+  },
 };
 
 export function errorMessage(err: unknown): string {
