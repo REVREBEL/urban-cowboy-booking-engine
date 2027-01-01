@@ -441,13 +441,12 @@ export function RateCardLab({
           Design lab · Rate card
         </p>
 
-        <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Preview layout">
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Preview layout">
           {LAB_MODES.map((option) => (
             <Button
               key={option.id}
               type="button"
-              role="radio"
-              aria-checked={mode === option.id}
+              aria-pressed={mode === option.id}
               rounded
               size="xs"
               variant={mode === option.id ? "filled" : "outline"}
@@ -461,15 +460,14 @@ export function RateCardLab({
 
         <div
           className="flex flex-wrap gap-2"
-          role="radiogroup"
+          role="group"
           aria-label="Preview booking scenario"
         >
           {LAB_SCENARIOS.map((option) => (
             <Button
               key={option.id}
               type="button"
-              role="radio"
-              aria-checked={scenario === option.id}
+              aria-pressed={scenario === option.id}
               rounded
               size="xs"
               variant={scenario === option.id ? "filled" : "outline"}

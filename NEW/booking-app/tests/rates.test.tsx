@@ -13,6 +13,9 @@ import {
 } from "../src/lib/rates/ratePricing";
 import { ProductionRateTray } from "../src/components/pages/rates/ProductionRateTray";
 import { RateCardLab } from "../src/components/pages/rates/RateCardLab";
+import { BasicPolicyTimeline } from "../src/components/pages/rates/BasicPolicyTimeline";
+import { BookingProvider, useBooking } from "../src/lib/booking/bookingContext";
+import { studioPhotoRoomCatalog } from "../src/lib/rooms/studioFixtures";
 import type { ShapedRate } from "../src/types/mews";
 import type { RateCardConfig } from "../src/types/rate-card";
 
@@ -305,11 +308,146 @@ describe("ProductionRateTray and RateCardLab rendering", () => {
         trayModeBtn.click();
       });
       expect(container.textContent).toContain("Sunup Before the Trail");
+      expect(container.querySelectorAll('[role="radio"]')).toHaveLength(0);
+      expect(container.querySelectorAll('[role="group"]')).toHaveLength(2);
+      expect(trayModeBtn.getAttribute("aria-pressed")).toBe("true");
     } finally {
       await act(async () => {
         root.unmount();
       });
       container.remove();
+    }
+  });
+});
+
+describe("PR #734 review regressions (#1-#7)", () => {
+  it("guards buildCancellationTimeline and timelineForRate against past or malformed dates", () => {
+    const policy = { freeCancelDays: 14, balanceDueDays: 5, depositShare: 0.5 };
+    const pastTl = buildCancellationTimeline("2027-06-25", "2027-06-20", 1000, policy);
+    expect(pastTl.currentPhase).toBe("locked");
+    expect(pastTl.daysToArrival).toBe(0);
+
+    const badTl = buildCancellationTimeline("not-a-date", "also-bad", 1000, policy);
+    expect(badTl.phases.length).toBeGreaterThan(0);
+    expect(badTl.charges[0].date).toBe("1970-01-01");
+
+    expect(timelineForRate(flexRate, flexConfig, "2027-06-20", "2027-06-25")).toBeNull();
+    expect(timelineForRate(flexRate, flexConfig, "bad-date", "2027-06-01")).toBeNull();
+  });
+
+  it("prevents default RateCardConfig from overwriting unmapped Mews rates, order, or gating", async () => {
+    const leakyDefault: RateCardConfig = {
+      ...defaultConfig,
+      sortOrder: 0,
+      memberOnly: true,
+      headline: "Wrong Default Headline",
+      description: "Wrong default description",
+    };
+    const sorted = sortRatesByConfig([nonRefRate, flexRate], [leakyDefault, flexConfig]);
+    expect(sorted.map((r) => r.rateId)).toEqual(["r-flex", "r-nr"]);
+
+    (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+    const container = document.createElement("div");
+    document.body.appendChild(container);
+    const root = createRoot(container);
+    const onSelect = vi.fn();
+
+    try {
+      await act(async () => {
+        root.render(
+          <ProductionRateTray
+            roomName="Alpine Bathing Suite"
+            checkIn="2027-06-20"
+            nights={2}
+            rates={[nonRefRate, flexRate]}
+            configs={[leakyDefault, flexConfig]}
+            onSelectRate={onSelect}
+            onChangeRoom={() => {}}
+          />,
+        );
+      });
+
+      expect(container.textContent).not.toContain("Wrong Default Headline");
+      expect(container.textContent).not.toContain("Unlock this rate");
+      expect(container.textContent).toContain("Non-Refundable");
+      expect(container.textContent).toContain("Ride Easy");
+    } finally {
+      await act(async () => {
+        root.unmount();
+      });
+      container.remove();
+    }
+  });
+
+  it("displays days-before labels in BasicPolicyTimeline instead of duplicating subtitles", async () => {
+    const policy = { freeCancelDays: 14, balanceDueDays: 5, depositShare: 0.5 };
+    const tl = buildCancellationTimeline("2027-05-01", "2027-06-20", 1000, policy);
+    (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+    const container = document.createElement("div");
+    document.body.appendChild(container);
+    const root = createRoot(container);
+
+    try {
+      await act(async () => {
+        root.render(
+          <BasicPolicyTimeline timeline={tl} currency="USD" arrivalDate="2027-06-20" />,
+        );
+      });
+      expect(container.textContent).toContain("14 days before");
+      expect(container.textContent).toContain("5 days before");
+      const matches = container.textContent?.match(/Cancellation fee applies/g) ?? [];
+      expect(matches).toHaveLength(1);
+    } finally {
+      await act(async () => {
+        root.unmount();
+      });
+      container.remove();
+    }
+  });
+
+  it("rehydrates studio deep links and does not pre-select rateId in selectRoom", async () => {
+    const originalPath = window.location.pathname + window.location.search;
+    window.history.replaceState(null, "", "/booking/studio?step=rates&cat=demo-alpine");
+    (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+    const container = document.createElement("div");
+    document.body.appendChild(container);
+    const root = createRoot(container);
+
+    let capturedSelectRoom: ((room: ReturnType<typeof studioPhotoRoomCatalog>[number]) => void) | null = null;
+    function Probe() {
+      const ctx = useBooking();
+      capturedSelectRoom = ctx.selectRoom;
+      return (
+        <div
+          data-hydrating={String(ctx.hydrating)}
+          data-room={ctx.selectedRoom?.name ?? ""}
+          data-rate={ctx.rateId ?? ""}
+        />
+      );
+    }
+
+    try {
+      await act(async () => {
+        root.render(
+          <BookingProvider>
+            <Probe />
+          </BookingProvider>,
+        );
+      });
+      const probe = container.querySelector("div")!;
+      expect(probe.getAttribute("data-hydrating")).toBe("false");
+      expect(probe.getAttribute("data-room")).toBe("Alpine Bathing Suite");
+
+      await act(async () => {
+        capturedSelectRoom!(studioPhotoRoomCatalog()[0]);
+      });
+      expect(probe.getAttribute("data-rate")).toBe("");
+    } finally {
+      await act(async () => {
+        root.unmount();
+      });
+      container.remove();
+      window.history.replaceState(null, "", originalPath);
     }
   });
 });

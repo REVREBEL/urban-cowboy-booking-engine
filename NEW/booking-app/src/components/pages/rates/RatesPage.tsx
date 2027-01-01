@@ -9,7 +9,6 @@ export function RatesPage() {
   const {
     selectedRoom,
     selectedRate,
-    roomTypeId,
     hydrating,
     checkIn,
     nightsCount,
@@ -43,12 +42,12 @@ export function RatesPage() {
   }, [policyProperty]);
 
   useEffect(() => {
-    if (!hydrating && !selectedRoom && !roomTypeId) {
+    if (!hydrating && !selectedRoom) {
       goTo("results");
     }
-  }, [hydrating, selectedRoom, roomTypeId, goTo]);
+  }, [hydrating, selectedRoom, goTo]);
 
-  if (!selectedRoom) return null;
+  if (hydrating || !selectedRoom) return null;
 
   return (
     <ProductionRateTray

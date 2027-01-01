@@ -41,8 +41,9 @@ const DAY = 86_400_000;
 const COMPRESS_AFTER_DAYS = 60;
 const WEIGHTS: Record<PhaseKind, number> = { refundable: 40, "deposit-kept": 30, locked: 30 };
 
-function parse(iso: string) {
-  const [y, m, d] = iso.split("-").map(Number);
+function parse(isoDate: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return Number.NaN;
+  const [y, m, d] = isoDate.split("-").map(Number);
   return Date.UTC(y, m - 1, d);
 }
 
@@ -59,7 +60,9 @@ const shortDateFmt = new Intl.DateTimeFormat("en-US", {
 });
 
 export function formatShortDate(isoDate: string): string {
-  return shortDateFmt.format(new Date(parse(isoDate)));
+  const ms = parse(isoDate);
+  if (!Number.isFinite(ms)) return isoDate;
+  return shortDateFmt.format(new Date(ms));
 }
 
 export function buildCancellationTimeline(
@@ -68,8 +71,11 @@ export function buildCancellationTimeline(
   total: number,
   policy: TimelinePolicy,
 ): CancellationTimeline {
-  const t = parse(today);
-  const arrival = parse(checkIn);
+  const parsedToday = parse(today);
+  const parsedArrival = parse(checkIn);
+  const t = Number.isFinite(parsedToday) ? parsedToday : 0;
+  const arrival = Number.isFinite(parsedArrival) ? Math.max(t, parsedArrival) : t;
+  const safeToday = iso(t);
   const daysToArrival = Math.max(0, Math.round((arrival - t) / DAY));
   const freeCutoff = arrival - policy.freeCancelDays * DAY;
   const balanceCutoff = arrival - policy.balanceDueDays * DAY;
@@ -101,9 +107,9 @@ export function buildCancellationTimeline(
   const currentPhase = phases[0].kind;
   const charges: TimelineCharge[] =
     currentPhase === "locked"
-      ? [{ date: today, amount: total, label: "Due today" }]
+      ? [{ date: safeToday, amount: total, label: "Due today" }]
       : [
-          { date: today, amount: deposit, label: "Due today" },
+          { date: safeToday, amount: deposit, label: "Due today" },
           { date: iso(balanceCutoff), amount: balance, label: "Remaining balance" },
         ];
 

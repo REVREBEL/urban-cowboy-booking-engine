@@ -95,6 +95,9 @@ export function timelineForRate(
   today = propertyToday(PROPERTY_TIME_ZONE),
 ): CancellationTimeline | null {
   if (rate.knownRateGroup === "NON_REFUNDABLE") return null;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(checkIn) || !/^\d{4}-\d{2}-\d{2}$/.test(today) || checkIn < today) {
+    return null;
+  }
 
   const total = rate.totalGross ?? 0;
   if (total <= 0) return null;
@@ -126,8 +129,10 @@ export function sortRatesByConfig(
   return [...rates].sort((a, b) => {
     const configA = resolveRateCardConfig(configs, a.rateId);
     const configB = resolveRateCardConfig(configs, b.rateId);
-    const orderA = configA?.sortOrder ?? Number.MAX_SAFE_INTEGER;
-    const orderB = configB?.sortOrder ?? Number.MAX_SAFE_INTEGER;
+    const orderA =
+      configA?.matchedBy === "mews-rate-id" ? configA.sortOrder : Number.MAX_SAFE_INTEGER;
+    const orderB =
+      configB?.matchedBy === "mews-rate-id" ? configB.sortOrder : Number.MAX_SAFE_INTEGER;
     if (orderA !== orderB) return orderA - orderB;
     return (a.totalGross ?? Number.MAX_SAFE_INTEGER) - (b.totalGross ?? Number.MAX_SAFE_INTEGER);
   });

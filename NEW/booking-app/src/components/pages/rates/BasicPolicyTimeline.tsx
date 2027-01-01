@@ -61,7 +61,17 @@ export function BasicPolicyTimeline({
                     <time dateTime={phase.start}>{formatShortDate(phase.start)}</time>
                   </strong>
                   <small className="font-body text-xs text-card-foreground/70">
-                    {phaseSubtitle(phase.kind, resolved)}
+                    {(() => {
+                      const daysBefore = Math.max(
+                        0,
+                        Math.round(
+                          (Date.parse(`${arrivalDate}T00:00:00Z`) -
+                            Date.parse(`${phase.start}T00:00:00Z`)) /
+                            86_400_000,
+                        ),
+                      );
+                      return daysBefore === 1 ? "1 day before" : `${daysBefore} days before`;
+                    })()}
                   </small>
                 </div>
               )}

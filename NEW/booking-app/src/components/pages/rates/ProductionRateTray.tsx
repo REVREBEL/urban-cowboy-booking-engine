@@ -85,6 +85,8 @@ export function ProductionRateTray({
   const openConfig = openRate
     ? resolveRateCardConfig(configs, openRate.rateId)
     : null;
+  const openDirectConfig =
+    openConfig?.matchedBy === "mews-rate-id" ? openConfig : null;
   const openPricing = openRate ? pricingForRate(openRate, nights) : null;
 
   const requestSelection = (rate: ShapedRate, config: RateCardConfig | null) => {
@@ -163,18 +165,19 @@ export function ProductionRateTray({
         <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
           {sortedRates.map((rate, index) => {
             const config = resolveRateCardConfig(configs, rate.rateId);
+            const directConfig = config?.matchedBy === "mews-rate-id" ? config : null;
             const timeline = timelineForRate(rate, config, checkIn);
             const isOpen = openRateId === rate.rateId;
             const isSelected = selectedRateId === rate.rateId;
             const eyebrow =
-              config?.eyebrow ||
+              directConfig?.eyebrow ||
               (rate.isPrivate
                 ? "Exclusive rate"
                 : index === 0
                   ? "Most flexible"
                   : rate.knownRateGroup?.replace(/_/g, " ") || "Available rate");
-            const headline = config?.headline || rate.name;
-            const description = config?.description || rate.description;
+            const headline = directConfig?.headline || rate.name;
+            const description = directConfig?.description || rate.description;
             const policyText = config
               ? cancellationConfirmation(rate, config, checkIn)
               : rate.knownRateGroup === "NON_REFUNDABLE"
@@ -198,7 +201,7 @@ export function ProductionRateTray({
                 description={description}
                 perks={
                   rate.knownRateGroup === "PACKAGE"
-                    ? ratePerksFromSupportingText(config?.supportingText)
+                    ? ratePerksFromSupportingText(directConfig?.supportingText)
                     : undefined
                 }
                 policy={policySummary}
@@ -206,7 +209,7 @@ export function ProductionRateTray({
                 total={rate.totalGross}
                 currency={rate.currency}
                 variant={
-                  config?.memberOnly
+                  directConfig?.memberOnly
                     ? "member"
                     : rate.knownRateGroup === "PACKAGE"
                       ? "package"
@@ -216,14 +219,16 @@ export function ProductionRateTray({
                 isDetailsOpen={isOpen}
                 onDetails={() => setOpenRateId(isOpen ? null : rate.rateId)}
                 detailsLabel={isOpen ? "Hide Details" : "View Details"}
-                onConfirm={() => requestSelection(rate, config)}
+                onConfirm={() => requestSelection(rate, directConfig)}
                 confirmLabel={
-                  config?.memberOnly ? "Unlock this rate" : config?.ctaLabel?.trim() || undefined
+                  directConfig?.memberOnly
+                    ? "Unlock this rate"
+                    : config?.ctaLabel?.trim() || undefined
                 }
                 disabled={
                   rate.totalGross == null ||
-                  (Boolean(config?.memberOnly) && !onUnlockMember) ||
-                  (rate.isPrivate && !config?.memberOnly)
+                  (Boolean(directConfig?.memberOnly) && !onUnlockMember) ||
+                  (rate.isPrivate && !directConfig?.memberOnly)
                 }
               />
             );
@@ -255,18 +260,18 @@ export function ProductionRateTray({
       >
         <SheetContent side="bottom" size="xl" showCloseButton={false} className="p-0">
           <SheetTitle className="sr-only">
-            {openRate ? `${openConfig?.headline || openRate.name} details` : "Rate details"}
+            {openRate ? `${openDirectConfig?.headline || openRate.name} details` : "Rate details"}
           </SheetTitle>
           {openRate && openPricing ? (
             <BasicRateDetailPopup
-              name={openConfig?.headline || openRate.name}
-              eyebrow={openConfig?.eyebrow || "Rate details"}
+              name={openDirectConfig?.headline || openRate.name}
+              eyebrow={openDirectConfig?.eyebrow || "Rate details"}
               description={
-                openConfig?.description ||
+                openDirectConfig?.description ||
                 openRate.description ||
                 "Book direct for the best available offer."
               }
-              supportingText={openConfig?.supportingText}
+              supportingText={openDirectConfig?.supportingText}
               nightly={openPricing.nightly}
               subtotal={openPricing.subtotal}
               taxes={openPricing.taxes}
@@ -289,16 +294,16 @@ export function ProductionRateTray({
               arrivalDate={checkIn}
               language={language}
               onClose={() => setOpenRateId(null)}
-              onConfirm={() => requestSelection(openRate, openConfig)}
+              onConfirm={() => requestSelection(openRate, openDirectConfig)}
               confirmLabel={
-                openConfig?.memberOnly
+                openDirectConfig?.memberOnly
                   ? "Unlock this rate"
                   : openConfig?.ctaLabel?.trim() || "Confirm rate"
               }
               disabled={
                 openRate.totalGross == null ||
-                (Boolean(openConfig?.memberOnly) && !onUnlockMember) ||
-                (openRate.isPrivate && !openConfig?.memberOnly)
+                (Boolean(openDirectConfig?.memberOnly) && !onUnlockMember) ||
+                (openRate.isPrivate && !openDirectConfig?.memberOnly)
               }
             />
           ) : null}
