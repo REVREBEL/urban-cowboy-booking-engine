@@ -1,12 +1,12 @@
 {
   "schemaVersion": "1.0.0",
   "generator": "foundation-drift/1.0.0",
-  "generatedAt": "2026-12-31T23:15:52.285Z",
+  "generatedAt": "2027-01-02T05:08:34.597Z",
   "summary": {
-    "sourceFileCount": 116,
-    "componentCount": 428,
+    "sourceFileCount": 123,
+    "componentCount": 435,
     "variantTypeCount": 104,
-    "barrelCount": 7
+    "barrelCount": 8
   },
   "barrels": {
     "src/components/global/forms/index.ts": {
@@ -32,11 +32,12 @@
         "./navigation-menu",
         "./pagination",
         "./RegistryIcon",
+        "./ReservationSummary",
         "./sidebar",
         "./SmartImage",
         "./TenantImageConfigProvider"
       ],
-      "sha256": "4b5d803674773f8b"
+      "sha256": "c88be405b8bfd534"
     },
     "src/components/layouts/index.ts": {
       "exports": [
@@ -51,6 +52,10 @@
     "src/components/pages/arrival/index.ts": {
       "exports": [],
       "sha256": "43cf8dd078cf576a"
+    },
+    "src/components/pages/extras/index.ts": {
+      "exports": [],
+      "sha256": "004e3902d54e4782"
     },
     "src/components/pages/rates/index.ts": {
       "exports": [],
@@ -1450,6 +1455,98 @@
       },
       "variants": {},
       "hash": "14a273c81a68faf6"
+    },
+    "AddonCard": {
+      "name": "AddonCard",
+      "tier": "composite",
+      "file": "src/components/pages/extras/AddonCard.tsx",
+      "line": 22,
+      "propsInterface": "AddonCardProps",
+      "spreadsExternalProps": false,
+      "props": {
+        "className": {
+          "type": "string",
+          "required": false
+        },
+        "guestsCount": {
+          "type": "number",
+          "required": true
+        },
+        "imageBaseUrl": {
+          "type": "string",
+          "required": true
+        },
+        "locked": {
+          "type": "boolean",
+          "required": false
+        },
+        "nightsCount": {
+          "type": "number",
+          "required": true
+        },
+        "onOpenCustomize": {
+          "type": "() => void",
+          "required": false
+        },
+        "onToggle": {
+          "type": "() => void",
+          "required": true
+        },
+        "preference": {
+          "type": "AddonSchedulePreference",
+          "required": false
+        },
+        "product": {
+          "type": "MerchandisedAddOn",
+          "required": true
+        },
+        "selected": {
+          "type": "boolean",
+          "required": true
+        }
+      },
+      "variants": {},
+      "hash": "342bc568b97883bc"
+    },
+    "AddonCustomizerModal": {
+      "name": "AddonCustomizerModal",
+      "tier": "composite",
+      "file": "src/components/pages/extras/AddonCustomizerModal.tsx",
+      "line": 54,
+      "propsInterface": "AddonCustomizerModalProps",
+      "spreadsExternalProps": false,
+      "props": {
+        "addon": {
+          "type": "MerchandisedAddOn",
+          "required": true
+        },
+        "currentPreference": {
+          "type": "AddonSchedulePreference",
+          "required": false
+        },
+        "imageBaseUrl": {
+          "type": "string",
+          "required": true
+        },
+        "isOpen": {
+          "type": "boolean",
+          "required": true
+        },
+        "onClose": {
+          "type": "() => void",
+          "required": true
+        },
+        "onSave": {
+          "type": "(preference: AddonSchedulePreference) => void",
+          "required": true
+        },
+        "searchCriteria": {
+          "type": "AddonStayCriteria",
+          "required": true
+        }
+      },
+      "variants": {},
+      "hash": "df1c64698cfa72fd"
     },
     "Alert": {
       "name": "Alert",
@@ -6794,6 +6891,118 @@
       "variants": {},
       "hash": "5a02f5f3a0304c96"
     },
+    "ExtrasPage": {
+      "name": "ExtrasPage",
+      "tier": "composite",
+      "file": "src/components/pages/extras/ExtrasPage.tsx",
+      "line": 24,
+      "propsInterface": "ExtrasPageProps",
+      "spreadsExternalProps": false,
+      "props": {
+        "photoMode": {
+          "type": "boolean",
+          "required": false
+        }
+      },
+      "variants": {},
+      "hash": "2c2de74115c729b9"
+    },
+    "ExtrasStep": {
+      "name": "ExtrasStep",
+      "tier": "composite",
+      "file": "src/components/pages/extras/ExtrasStep.tsx",
+      "line": 35,
+      "propsInterface": "ExtrasStepProps",
+      "spreadsExternalProps": false,
+      "props": {
+        "airportTransfer": {
+          "type": "boolean",
+          "required": true
+        },
+        "checkIn": {
+          "type": "string",
+          "required": true
+        },
+        "checkOut": {
+          "type": "string",
+          "required": true
+        },
+        "currency": {
+          "type": "string",
+          "required": true
+        },
+        "extrasTotal": {
+          "type": "number",
+          "required": true
+        },
+        "guestsCount": {
+          "type": "number",
+          "required": true
+        },
+        "imageBaseUrl": {
+          "type": "string",
+          "required": true
+        },
+        "lockedProductIds": {
+          "type": "ReadonlySet<string>",
+          "required": true
+        },
+        "nightsCount": {
+          "type": "number",
+          "required": true
+        },
+        "onBack": {
+          "type": "() => void",
+          "required": true
+        },
+        "onProceedToPay": {
+          "type": "() => void",
+          "required": true
+        },
+        "onSavePreference": {
+          "type": "(product: MerchandisedAddOn, preference: AddonSchedulePreference) => void",
+          "required": true
+        },
+        "onToggle": {
+          "type": "(product: MerchandisedAddOn) => void",
+          "required": true
+        },
+        "onToggleAirportTransfer": {
+          "type": "() => void",
+          "required": true
+        },
+        "preferences": {
+          "type": "Record<string, AddonSchedulePreference>",
+          "required": true
+        },
+        "products": {
+          "type": "readonly MerchandisedAddOn[]",
+          "required": true
+        },
+        "rateName": {
+          "type": "string | null",
+          "required": false
+        },
+        "roomName": {
+          "type": "string | null",
+          "required": false
+        },
+        "selectedDisplayByProduct": {
+          "type": "Record<string, string>",
+          "required": true
+        },
+        "selectedProductIds": {
+          "type": "readonly string[]",
+          "required": true
+        },
+        "showAirportTransfer": {
+          "type": "boolean",
+          "required": false
+        }
+      },
+      "variants": {},
+      "hash": "06b0423a4bc5f28d"
+    },
     "FileUpload": {
       "name": "FileUpload",
       "tier": "global/forms",
@@ -10027,6 +10236,86 @@
       "variants": {},
       "hash": "b6c5997dfd40bcae"
     },
+    "PhotoExtrasStep": {
+      "name": "PhotoExtrasStep",
+      "tier": "composite",
+      "file": "src/components/pages/extras/PhotoExtrasStep.tsx",
+      "line": 29,
+      "propsInterface": "PhotoExtrasStepProps",
+      "spreadsExternalProps": false,
+      "props": {
+        "checkIn": {
+          "type": "string",
+          "required": true
+        },
+        "checkOut": {
+          "type": "string",
+          "required": true
+        },
+        "currency": {
+          "type": "string",
+          "required": true
+        },
+        "guestsCount": {
+          "type": "number",
+          "required": true
+        },
+        "imageBaseUrl": {
+          "type": "string",
+          "required": true
+        },
+        "lockedProductIds": {
+          "type": "ReadonlySet<string>",
+          "required": true
+        },
+        "nights": {
+          "type": "number",
+          "required": true
+        },
+        "onBack": {
+          "type": "() => void",
+          "required": true
+        },
+        "onNext": {
+          "type": "() => void",
+          "required": true
+        },
+        "onSavePreference": {
+          "type": "(product: MerchandisedAddOn, preference: AddonSchedulePreference) => void",
+          "required": true
+        },
+        "onToggle": {
+          "type": "(product: MerchandisedAddOn) => void",
+          "required": true
+        },
+        "preferences": {
+          "type": "Record<string, AddonSchedulePreference>",
+          "required": true
+        },
+        "products": {
+          "type": "readonly MerchandisedAddOn[]",
+          "required": true
+        },
+        "roomName": {
+          "type": "string",
+          "required": true
+        },
+        "selectedDisplayByProduct": {
+          "type": "Record<string, string>",
+          "required": true
+        },
+        "selectedProductIds": {
+          "type": "readonly string[]",
+          "required": true
+        },
+        "total": {
+          "type": "number",
+          "required": true
+        }
+      },
+      "variants": {},
+      "hash": "c080d0357ac994d4"
+    },
     "PhotoGallery": {
       "name": "PhotoGallery",
       "tier": "composite",
@@ -10932,6 +11221,62 @@
       },
       "variants": {},
       "hash": "ef026d4bba7c45f4"
+    },
+    "ReservationSummary": {
+      "name": "ReservationSummary",
+      "tier": "global/ui",
+      "file": "src/components/global/ui/ReservationSummary.tsx",
+      "line": 19,
+      "propsInterface": "ReservationSummaryProps",
+      "spreadsExternalProps": false,
+      "props": {
+        "className": {
+          "type": "string",
+          "required": false
+        },
+        "ctaDisabled": {
+          "type": "boolean",
+          "required": false
+        },
+        "ctaLabel": {
+          "type": "string",
+          "required": true
+        },
+        "currency": {
+          "type": "string",
+          "required": false
+        },
+        "customizedCount": {
+          "type": "number",
+          "required": false
+        },
+        "extrasTotal": {
+          "type": "number",
+          "required": false
+        },
+        "nightsCount": {
+          "type": "number",
+          "required": true
+        },
+        "onCta": {
+          "type": "() => void",
+          "required": true
+        },
+        "rateName": {
+          "type": "string | null",
+          "required": false
+        },
+        "roomName": {
+          "type": "string | null",
+          "required": false
+        },
+        "selectedCount": {
+          "type": "number",
+          "required": false
+        }
+      },
+      "variants": {},
+      "hash": "4a137b2724de1288"
     },
     "ResizableHandle": {
       "name": "ResizableHandle",
@@ -14668,6 +15013,17 @@
       "variants": {},
       "hash": "e8a013175b137fe3"
     },
+    "UpgradePage": {
+      "name": "UpgradePage",
+      "tier": "composite",
+      "file": "src/components/pages/extras/UpgradePage.tsx",
+      "line": 17,
+      "propsInterface": "UpgradePageProps",
+      "spreadsExternalProps": true,
+      "props": {},
+      "variants": {},
+      "hash": "bf98245116336215"
+    },
     "WheelColumn": {
       "name": "WheelColumn",
       "tier": "composite",
@@ -14701,5 +15057,5 @@
       "hash": "9c68c9c9f7843856"
     }
   },
-  "updateReason": "Add Slice 04 Rate Selection components (COW-236)"
+  "updateReason": "Add Slice 05 Extras, Upgrade, and ReservationSummary components (COW-237)"
 }

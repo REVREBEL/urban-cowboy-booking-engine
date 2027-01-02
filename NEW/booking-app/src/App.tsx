@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Button, Card, Spinner } from "@primitives";
 import { BookingShellLayout } from "@components/layouts";
 import { DatesPage, PhotoArrivalPage } from "@components/pages/arrival";
+import { ExtrasPage, UpgradePage } from "@components/pages/extras";
 import { PhotoRateStepPage, RateCardLab, RatesPage } from "@components/pages/rates";
 import { PhotoRoomsPage, ResultsPage } from "@components/pages/rooms";
 import {
@@ -81,9 +82,13 @@ function StepPlaceholder({
   selectedRateName,
   selectedRateTotal,
   selectedRateCurrency,
+  selectedExtrasCount,
+  selectedExtrasTotal,
   onBackToDates,
   onBackToRooms,
   onBackToRates,
+  onBackToExtras,
+  onContinueToExtras,
 }: {
   step: Step;
   layout: BookingLayoutMode;
@@ -98,9 +103,13 @@ function StepPlaceholder({
   selectedRateName?: string | null;
   selectedRateTotal?: number | null;
   selectedRateCurrency?: string | null;
+  selectedExtrasCount?: number;
+  selectedExtrasTotal?: number;
   onBackToDates: () => void;
   onBackToRooms?: () => void;
   onBackToRates?: () => void;
+  onBackToExtras?: () => void;
+  onContinueToExtras?: () => void;
 }) {
   const meta = STEP_LABELS[step];
   const photoPath =
@@ -169,7 +178,7 @@ function StepPlaceholder({
             </div>
           </dl>
         ) : null}
-        {(step === "extras" || step === "guest") && selectedRoomName ? (
+        {(step === "extras" || step === "guest" || step === "payment") && selectedRoomName ? (
           <dl className="mt-6 grid grid-cols-1 gap-3 rounded-card border-(length:--bk-card-border-width) border-(--bk-border) bg-secondary/40 p-4 text-left font-body text-xs text-card-foreground sm:grid-cols-2">
             <div>
               <dt className="font-label uppercase text-card-foreground/65">Selected Room</dt>
@@ -184,10 +193,29 @@ function StepPlaceholder({
                   : ""}
               </dd>
             </div>
+            {selectedExtrasCount && selectedExtrasCount > 0 ? (
+              <div className="sm:col-span-2">
+                <dt className="font-label uppercase text-card-foreground/65">Add-ons</dt>
+                <dd className="font-number text-sm font-semibold text-card-foreground">
+                  {selectedExtrasCount} selected ·{" "}
+                  {money(selectedExtrasTotal ?? 0, selectedRateCurrency || "USD", { decimals: 2 })}
+                </dd>
+              </div>
+            ) : null}
           </dl>
         ) : null}
         {step !== "dates" ? (
           <div className="mt-6 flex flex-wrap justify-center gap-3">
+            {step === "guest" && layout === "card" && onContinueToExtras ? (
+              <Button type="button" variant="filled" color="primary" size="sm" onClick={onContinueToExtras}>
+                Continue to Extras
+              </Button>
+            ) : null}
+            {step === "payment" && onBackToExtras ? (
+              <Button type="button" variant="outline" color="dark" size="sm" onClick={onBackToExtras}>
+                Back to Extras
+              </Button>
+            ) : null}
             {(step === "extras" || step === "guest") && onBackToRates ? (
               <Button type="button" variant="outline" color="dark" size="sm" onClick={onBackToRates}>
                 Back to Rates
@@ -237,6 +265,9 @@ function Shell({
     properties,
     selectedRoom,
     selectedRate,
+    productIds,
+    productsTotal,
+    currency,
   } = useBooking();
   const photoJourney = layout === "photo";
 
@@ -309,6 +340,10 @@ function Shell({
         ) : (
           <RatesPage />
         )
+      ) : step === "extras" ? (
+        <ExtrasPage photoMode={photoJourney} />
+      ) : step === "upgrade" ? (
+        <UpgradePage />
       ) : (
         <StepPlaceholder
           step={step}
@@ -323,10 +358,14 @@ function Shell({
           selectedRoomRate={selectedRoom?.rates[0]?.perNightGross ?? null}
           selectedRateName={selectedRate?.name ?? null}
           selectedRateTotal={selectedRate?.totalGross ?? null}
-          selectedRateCurrency={selectedRate?.currency ?? null}
+          selectedRateCurrency={currency}
+          selectedExtrasCount={productIds.length}
+          selectedExtrasTotal={productsTotal}
           onBackToDates={() => goTo("dates")}
           onBackToRooms={() => goTo("results")}
           onBackToRates={() => goTo("rates")}
+          onBackToExtras={() => goTo("extras")}
+          onContinueToExtras={() => goTo("extras")}
         />
       )}
     </BookingShellLayout>

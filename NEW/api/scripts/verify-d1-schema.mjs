@@ -49,6 +49,11 @@ const REQUIRED_OBJECTS = [
   "ref_themes",
   "effective_app_copy",
   "effective_app_copy_locations",
+  "extras",
+  "location_extras",
+  "editorial_entity_links",
+  "media_placement_flags",
+  "upgrades",
   "ref_geo_rules",
   "ref_geo_rule_regions",
   "app_settings_locations",
@@ -76,7 +81,7 @@ try {
     }
   }
   console.log(
-    `  ok  D1 migrations checksum-verified (${manifest.migrations.length} files) and ${REQUIRED_OBJECTS.length} Slice 01-04 schema objects present`,
+    `  ok  D1 migrations checksum-verified (${manifest.migrations.length} files) and ${REQUIRED_OBJECTS.length} Slice 01-05 schema objects present`,
   );
 } finally {
   db.close();

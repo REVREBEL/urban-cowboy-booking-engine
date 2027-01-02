@@ -91,6 +91,106 @@ const DICT = {
     fr: "Le service de réservation a renvoyé une erreur. Merci de réessayer.",
     en: "The booking service returned an error. Please try again.",
   },
+  "extras.serviceSection": {
+    fr: "Services sur demande",
+    en: "Requested Services",
+  },
+  "extras.transferTitle": {
+    fr: "Transfert aéroport / gare",
+    en: "Airport / Train Transfer",
+  },
+  "extras.transferDesc": {
+    fr: "Notre concierge vous recontacte après la réservation pour organiser votre arrivée privée.",
+    en: "Our concierge follows up after booking to coordinate private arrival transportation.",
+  },
+  "extras.transferBadge": {
+    fr: "Sur devis",
+    en: "Quoted separately",
+  },
+  "upgrade.title": {
+    fr: "Surclassez votre séjour",
+    en: "Upgrade Your Stay",
+  },
+  "upgrade.subtitle": {
+    fr: "Découvrez nos catégories supérieures disponibles aux mêmes dates.",
+    en: "Explore higher-tier rooms available for your exact dates.",
+  },
+  "upgrade.backLabel": {
+    fr: "Retour aux coordonnées",
+    en: "Back to Guest Details",
+  },
+  "upgrade.currentChoice": {
+    fr: "Votre choix actuel",
+    en: "Current selection",
+  },
+  "upgrade.bestAlready": {
+    fr: "Vous avez déjà la meilleure chambre disponible",
+    en: "You already have our top available room",
+  },
+  "upgrade.noneAvailable": {
+    fr: "Aucun surclassement supplémentaire n'est disponible pour ces dates.",
+    en: "No higher-tier room upgrades are available for these dates.",
+  },
+  "upgrade.countAvailable": {
+    fr: (p) => `${p.count} surclassement${Number(p.count) === 1 ? "" : "s"} disponible${Number(p.count) === 1 ? "" : "s"}`,
+    en: (p) => `${p.count} upgrade${Number(p.count) === 1 ? "" : "s"} available`,
+  },
+  "upgrade.perStay": {
+    fr: "pour le séjour",
+    en: "per stay",
+  },
+  "upgrade.persons": {
+    fr: (p) => `${p.count} pers.`,
+    en: (p) => `${p.count} guest${Number(p.count) === 1 ? "" : "s"}`,
+  },
+  "upgrade.beds": {
+    fr: (p) => `${p.count} lit${Number(p.count) === 1 ? "" : "s"}`,
+    en: (p) => `${p.count} bed${Number(p.count) === 1 ? "" : "s"}`,
+  },
+  "upgrade.soit": {
+    fr: "Soit",
+    en: "Total",
+  },
+  "upgrade.nights": {
+    fr: (p) => `${p.count} nuit${Number(p.count) === 1 ? "" : "s"}`,
+    en: (p) => `${p.count} night${Number(p.count) === 1 ? "" : "s"}`,
+  },
+  "upgrade.selectedRemove": {
+    fr: "Surclassement sélectionné · Retirer",
+    en: "Upgrade selected · Revert",
+  },
+  "upgrade.upgradeFor": {
+    fr: "Surclasser pour",
+    en: "Upgrade for",
+  },
+  "upgrade.continueWith": {
+    fr: "Continuer avec ce surclassement",
+    en: "Continue with upgrade",
+  },
+  "upgrade.noThanks": {
+    fr: "Non merci, garder ma chambre",
+    en: "No thanks, keep my room",
+  },
+  "upgrade.continueToExtras": {
+    fr: "Continuer vers les extras",
+    en: "Continue to Extras",
+  },
+  "upgradeBenefit.space": {
+    fr: (p) => `Catégorie supérieure : ${p.label}`,
+    en: (p) => `Upgraded space: ${p.label}`,
+  },
+  "upgradeBenefit.capacity": {
+    fr: (p) => `Jusqu'à ${p.count} personnes (+${p.delta})`,
+    en: (p) => `Sleeps up to ${p.count} (+${p.delta})`,
+  },
+  "upgradeBenefit.beds": {
+    fr: (p) => `+${p.count} lit${Number(p.count) === 1 ? "" : "s"} supplémentaire${Number(p.count) === 1 ? "" : "s"}`,
+    en: (p) => `+${p.count} additional bed${Number(p.count) === 1 ? "" : "s"}`,
+  },
+  "upgradeBenefit.comfort": {
+    fr: "Plus d'espace et de confort",
+    en: "More space and signature Cowboy details",
+  },
 } satisfies Record<string, { fr: Entry; en: Entry }>;
 
 export type TKey = keyof typeof DICT;

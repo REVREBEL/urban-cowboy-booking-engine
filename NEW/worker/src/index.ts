@@ -3,6 +3,7 @@ import { isStudioReferer } from "./lib/mews-client.ts";
 import { apiHeadersMiddleware, jsonError } from "./middleware/cors.ts";
 import { arrivalOpenApi, arrivalRouter } from "./routes/arrival.ts";
 import { bootstrapOpenApi, bootstrapRouter } from "./routes/bootstrap.ts";
+import { extrasOpenApi, extrasRouter } from "./routes/extras.ts";
 import { ratesOpenApi, ratesRouter } from "./routes/rates.ts";
 import { roomsOpenApi, roomsRouter } from "./routes/rooms.ts";
 import type { Env, WorkerEnv } from "./types/env.ts";
@@ -23,6 +24,7 @@ app.route("/", bootstrapRouter);
 app.route("/", arrivalRouter);
 app.route("/", roomsRouter);
 app.route("/", ratesRouter);
+app.route("/", extrasRouter);
 
 // Unknown /api/* routes fail explicitly; never fabricate successful responses.
 app.all("/api/*", (c) => jsonError(c, "not_found", 404));
@@ -34,7 +36,7 @@ app.notFound((c) => {
   return jsonError(c, "not_found", 404);
 });
 
-export { app, arrivalOpenApi, bootstrapOpenApi, ratesOpenApi, roomsOpenApi };
+export { app, arrivalOpenApi, bootstrapOpenApi, extrasOpenApi, ratesOpenApi, roomsOpenApi };
 
 export default {
   fetch(request: Request, env: Env, ctx: ExecutionContext) {
