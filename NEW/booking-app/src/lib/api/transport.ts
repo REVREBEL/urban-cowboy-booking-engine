@@ -2,6 +2,8 @@ import {
   getGetApiContentAppCopyUrl,
   getGetApiContentBuildingsUrl,
   getGetApiContentLocationsUrl,
+  getGetApiContentPolicyLanguageUrl,
+  getGetApiContentRateCardsUrl,
   getGetApiContentRoomTypeReviewsUrl,
   getGetApiContentSiteSettingsUrl,
   getGetApiMewsHotelUrl,
@@ -18,6 +20,8 @@ import type { BuildingCmsGroups, BuildingCmsMap } from "@/types/building-cms";
 import type { CalendarRequest, CalendarResponse } from "@/types/calendar-restrictions";
 import type { BookingLocationCmsMap } from "@/types/location-cms";
 import type { AvailabilityRequest, AvailabilityResponse, HotelConfig } from "@/types/mews";
+import type { PolicyLanguage } from "@/types/policy-language";
+import type { RateCardConfig } from "@/types/rate-card";
 import type { GuestRoomContent } from "@/types/room-type-cms";
 import { parseSiteSettings, type BookingLayoutMode, type SiteSettings } from "@/types/site-settings";
 
@@ -227,6 +231,50 @@ export const roomsApi = {
       };
     });
     roomContentCache.set(key, promise);
+    return promise;
+  },
+};
+
+const policyLanguageCache = new Map<string, Promise<Partial<PolicyLanguage>>>();
+const rateCardsCache = new Map<string, Promise<RateCardConfig[]>>();
+
+export function resetRatesCache(): void {
+  policyLanguageCache.clear();
+  rateCardsCache.clear();
+}
+
+export const ratesApi = {
+  policyLanguage: (property?: string | null): Promise<Partial<PolicyLanguage>> => {
+    const key = property?.trim() || "";
+    const existing = policyLanguageCache.get(key);
+    if (existing) return existing;
+    const url = getGetApiContentPolicyLanguageUrl(key ? { property: key } : undefined);
+    const promise = fetchJson<{ language?: Partial<PolicyLanguage> }>(url, {
+      headers: { accept: "application/json" },
+    })
+      .then((res) => res.language ?? {})
+      .catch(() => {
+        policyLanguageCache.delete(key);
+        return {};
+      });
+    policyLanguageCache.set(key, promise);
+    return promise;
+  },
+
+  rateCards: (property?: string | null): Promise<RateCardConfig[]> => {
+    const key = property?.trim() || "";
+    const existing = rateCardsCache.get(key);
+    if (existing) return existing;
+    const url = getGetApiContentRateCardsUrl(key ? { property: key } : undefined);
+    const promise = fetchJson<{ cards?: RateCardConfig[] }>(url, {
+      headers: { accept: "application/json" },
+    })
+      .then((res) => (Array.isArray(res.cards) ? res.cards : []))
+      .catch(() => {
+        rateCardsCache.delete(key);
+        return [];
+      });
+    rateCardsCache.set(key, promise);
     return promise;
   },
 };

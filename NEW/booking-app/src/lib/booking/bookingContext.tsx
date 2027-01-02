@@ -7,8 +7,9 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { bootstrapApi, isStudioRoute } from "@lib/api/transport";
-import { STUDIO_HOTEL } from "@lib/rooms/studioFixtures";
+import { bootstrapApi, isStudioRoute, roomsApi } from "@lib/api/transport";
+import { buildRooms } from "@lib/rooms/shaping";
+import { STUDIO_HOTEL, studioPhotoRoomCatalog } from "@lib/rooms/studioFixtures";
 import { nights as countNights } from "@lib/formatting/format";
 import { getLang } from "@lib/utils/lang";
 import type { HotelConfig, ShapedRate, ShapedRoom } from "@/types/mews";
@@ -35,6 +36,8 @@ export const STEP_ORDER: readonly Step[] = [
 ];
 
 export const DEFAULT_PROPERTIES = ["hotel", "creole", "villas"];
+
+const DEEP_STEPS: readonly Step[] = ["rates", "guest", "upgrade", "extras", "payment"];
 
 export interface BookingState {
   step: Step;
@@ -169,6 +172,7 @@ export interface BookingContextValue extends BookingState {
   setSearch: (next: SearchCriteriaUpdate) => void;
   setProperties: (properties: string[]) => void;
   selectRoom: (room: ShapedRoom, rateId?: string) => void;
+  selectRoomRate: (room: ShapedRoom, rate: ShapedRate) => void;
   goTo: (step: Step) => void;
   resetAll: () => void;
 }
@@ -181,6 +185,13 @@ export function BookingProvider({ children }: { children: ReactNode }) {
   const [hotelLoading, setHotelLoading] = useState(true);
   const [hotelError, setHotelError] = useState(false);
   const [availableRooms, setAvailableRooms] = useState<ShapedRoom[]>([]);
+  const [hydrating, setHydrating] = useState<boolean>(() =>
+    Boolean(
+      DEEP_STEPS.includes(state.step) &&
+        state.roomTypeId &&
+        ((state.checkIn && state.checkOut) || isStudioRoute()),
+    ),
+  );
   const [resetVersion, setResetVersion] = useState(0);
 
   useEffect(() => {
@@ -205,6 +216,53 @@ export function BookingProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     loadHotel();
   }, [loadHotel]);
+
+  useEffect(() => {
+    if (!hydrating) return;
+    if (isStudioRoute()) {
+      setAvailableRooms(studioPhotoRoomCatalog());
+      setHydrating(false);
+      return;
+    }
+    if (hotelLoading) return;
+    if (!hotel) {
+      setState((prev) => ({ ...prev, step: "results" }));
+      setHydrating(false);
+      return;
+    }
+    let cancelled = false;
+    const controller = new AbortController();
+    void roomsApi
+      .availability(
+        {
+          startUtc: state.checkIn,
+          endUtc: state.checkOut,
+          adults: state.adults,
+          children: state.children,
+          infants: state.infants,
+          properties: state.properties.length ? state.properties : ["hotel"],
+          voucherCode: state.voucherCode || undefined,
+          languageCode: getLang() === "fr" ? "fr-FR" : "en-US",
+          currencyCode: hotel.DefaultCurrencyCode || "USD",
+        },
+        controller.signal,
+      )
+      .then((avail) => {
+        if (!cancelled) setAvailableRooms(buildRooms(avail, hotel));
+      })
+      .catch(() => {
+        if (!cancelled) setState((prev) => ({ ...prev, step: "results" }));
+      })
+      .finally(() => {
+        if (!cancelled) setHydrating(false);
+      });
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+    // Intentionally rehydrates deep-linked URLs on boot once hotel config settles.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hydrating, hotelLoading, hotel]);
 
   const setSearch = useCallback((next: SearchCriteriaUpdate) => {
     setAvailableRooms([]);
@@ -232,8 +290,16 @@ export function BookingProvider({ children }: { children: ReactNode }) {
     setState((prev) => ({
       ...prev,
       roomTypeId: room.roomTypeId,
-      rateId: rateId ?? room.rates[0]?.rateId ?? null,
+      rateId: rateId ?? null,
       step: "rates",
+    }));
+  }, []);
+
+  const selectRoomRate = useCallback((room: ShapedRoom, rate: ShapedRate) => {
+    setState((prev) => ({
+      ...prev,
+      roomTypeId: room.roomTypeId,
+      rateId: rate.rateId,
     }));
   }, []);
 
@@ -278,7 +344,7 @@ export function BookingProvider({ children }: { children: ReactNode }) {
       hotel,
       hotelLoading,
       hotelError,
-      hydrating: false,
+      hydrating,
       availableRooms,
       setAvailableRooms,
       selectedRoom,
@@ -291,6 +357,7 @@ export function BookingProvider({ children }: { children: ReactNode }) {
       setSearch,
       setProperties,
       selectRoom,
+      selectRoomRate,
       goTo,
       resetAll,
     }),
@@ -299,6 +366,7 @@ export function BookingProvider({ children }: { children: ReactNode }) {
       hotel,
       hotelLoading,
       hotelError,
+      hydrating,
       availableRooms,
       selectedRoom,
       selectedRate,
@@ -310,6 +378,7 @@ export function BookingProvider({ children }: { children: ReactNode }) {
       setSearch,
       setProperties,
       selectRoom,
+      selectRoomRate,
       goTo,
       resetAll,
     ],

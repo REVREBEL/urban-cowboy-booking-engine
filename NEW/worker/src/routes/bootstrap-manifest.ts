@@ -23,9 +23,16 @@ export const MIGRATED_ROOMS_ROUTES = [
   { method: "GET", path: "/api/content/room-type-reviews", openapiPath: "/api/content/room-type-reviews" },
 ] as const;
 
+/** Explicit list of routes implemented in Slice 04 (Rate Selection). */
+export const MIGRATED_RATES_ROUTES = [
+  { method: "GET", path: "/api/content/policy-language", openapiPath: "/api/content/policy-language" },
+  { method: "GET", path: "/api/content/rate-cards", openapiPath: "/api/content/rate-cards" },
+] as const;
+
 /** Combined manifest of every route implemented in the migrated Worker. */
 export const MIGRATED_ROUTES = [
   ...MIGRATED_BOOTSTRAP_ROUTES,
   ...MIGRATED_ARRIVAL_ROUTES,
   ...MIGRATED_ROOMS_ROUTES,
+  ...MIGRATED_RATES_ROUTES,
 ] as const;

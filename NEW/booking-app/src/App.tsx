@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Button, Card, Spinner } from "@primitives";
 import { BookingShellLayout } from "@components/layouts";
 import { DatesPage, PhotoArrivalPage } from "@components/pages/arrival";
+import { PhotoRateStepPage, RateCardLab, RatesPage } from "@components/pages/rates";
 import { PhotoRoomsPage, ResultsPage } from "@components/pages/rooms";
 import {
   bootstrapApi,
@@ -10,6 +11,7 @@ import {
 } from "@lib/api/transport";
 import { BookingProvider, useBooking, type Step } from "@lib/booking/bookingContext";
 import { t } from "@lib/content/i18n";
+import { money } from "@lib/formatting/format";
 import { getLang } from "@lib/utils/lang";
 import type { BookingLocationCms, BookingLocationCmsMap } from "@/types/location-cms";
 import type { BookingLayoutMode, MultiRoomLayout } from "@/types/site-settings";
@@ -76,8 +78,12 @@ function StepPlaceholder({
   accessible,
   selectedRoomName,
   selectedRoomRate,
+  selectedRateName,
+  selectedRateTotal,
+  selectedRateCurrency,
   onBackToDates,
   onBackToRooms,
+  onBackToRates,
 }: {
   step: Step;
   layout: BookingLayoutMode;
@@ -89,8 +95,12 @@ function StepPlaceholder({
   accessible: boolean;
   selectedRoomName?: string | null;
   selectedRoomRate?: number | null;
+  selectedRateName?: string | null;
+  selectedRateTotal?: number | null;
+  selectedRateCurrency?: string | null;
   onBackToDates: () => void;
   onBackToRooms?: () => void;
+  onBackToRates?: () => void;
 }) {
   const meta = STEP_LABELS[step];
   const photoPath =
@@ -159,8 +169,30 @@ function StepPlaceholder({
             </div>
           </dl>
         ) : null}
+        {(step === "extras" || step === "guest") && selectedRoomName ? (
+          <dl className="mt-6 grid grid-cols-1 gap-3 rounded-card border-(length:--bk-card-border-width) border-(--bk-border) bg-secondary/40 p-4 text-left font-body text-xs text-card-foreground sm:grid-cols-2">
+            <div>
+              <dt className="font-label uppercase text-card-foreground/65">Selected Room</dt>
+              <dd className="font-heading text-sm uppercase text-card-foreground">{selectedRoomName}</dd>
+            </div>
+            <div>
+              <dt className="font-label uppercase text-card-foreground/65">Selected Rate</dt>
+              <dd className="font-body text-sm font-semibold text-card-foreground">
+                {selectedRateName || "—"}
+                {selectedRateTotal != null
+                  ? ` · ${money(selectedRateTotal, selectedRateCurrency || "USD", { decimals: 2 })}`
+                  : ""}
+              </dd>
+            </div>
+          </dl>
+        ) : null}
         {step !== "dates" ? (
           <div className="mt-6 flex flex-wrap justify-center gap-3">
+            {(step === "extras" || step === "guest") && onBackToRates ? (
+              <Button type="button" variant="outline" color="dark" size="sm" onClick={onBackToRates}>
+                Back to Rates
+              </Button>
+            ) : null}
             {step === "rates" && onBackToRooms ? (
               <Button type="button" variant="outline" color="dark" size="sm" onClick={onBackToRooms}>
                 Back to Rooms
@@ -204,6 +236,7 @@ function Shell({
     resetVersion,
     properties,
     selectedRoom,
+    selectedRate,
   } = useBooking();
   const photoJourney = layout === "photo";
 
@@ -270,6 +303,12 @@ function Shell({
         ) : (
           <ResultsPage />
         )
+      ) : step === "rates" ? (
+        photoJourney ? (
+          <PhotoRateStepPage />
+        ) : (
+          <RatesPage />
+        )
       ) : (
         <StepPlaceholder
           step={step}
@@ -282,8 +321,12 @@ function Shell({
           accessible={accessible}
           selectedRoomName={selectedRoom?.name ?? null}
           selectedRoomRate={selectedRoom?.rates[0]?.perNightGross ?? null}
+          selectedRateName={selectedRate?.name ?? null}
+          selectedRateTotal={selectedRate?.totalGross ?? null}
+          selectedRateCurrency={selectedRate?.currency ?? null}
           onBackToDates={() => goTo("dates")}
           onBackToRooms={() => goTo("results")}
+          onBackToRates={() => goTo("rates")}
         />
       )}
     </BookingShellLayout>
@@ -388,19 +431,7 @@ const RATE_CARD_LAB_PATHS = new Set(["/rate-card", "/rate-card/", "/rate-cards",
 
 export default function App() {
   if (typeof window !== "undefined" && RATE_CARD_LAB_PATHS.has(window.location.pathname)) {
-    return (
-      <main className="grid min-h-dvh place-items-center bg-background p-8 text-foreground">
-        <Card className="w-full max-w-lg p-8 text-center">
-          <p className="font-label text-xs uppercase tracking-widest text-muted-foreground">
-            Standalone Route
-          </p>
-          <h1 className="mt-2 font-heading text-3xl">Rate Card Lab</h1>
-          <p className="mt-3 font-body text-sm text-muted-foreground">
-            Shell route reserved in COW-233. Rate card reconstruction follows in COW-236.
-          </p>
-        </Card>
-      </main>
-    );
+    return <RateCardLab />;
   }
 
   return <BookingApp />;
