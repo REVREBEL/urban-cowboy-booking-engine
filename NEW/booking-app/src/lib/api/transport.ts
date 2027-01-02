@@ -1,4 +1,5 @@
 import {
+  getGetApiContentAddOnsUrl,
   getGetApiContentAppCopyUrl,
   getGetApiContentBuildingsUrl,
   getGetApiContentLocationsUrl,
@@ -15,6 +16,7 @@ import {
 import { toPropertyUtc } from "@lib/formatting/format";
 import { getLang } from "@lib/utils/lang";
 import { t } from "@lib/content/i18n";
+import type { AddOnCmsItem } from "@/types/add-on-cms";
 import type { GuestAppCopyItem } from "@/types/app-copy";
 import type { BuildingCmsGroups, BuildingCmsMap } from "@/types/building-cms";
 import type { CalendarRequest, CalendarResponse } from "@/types/calendar-restrictions";
@@ -275,6 +277,31 @@ export const ratesApi = {
         return [];
       });
     rateCardsCache.set(key, promise);
+    return promise;
+  },
+};
+
+const addOnsCache = new Map<string, Promise<AddOnCmsItem[]>>();
+
+export function resetExtrasCache(): void {
+  addOnsCache.clear();
+}
+
+export const extrasApi = {
+  addOns: (property?: string | null): Promise<AddOnCmsItem[]> => {
+    const key = property?.trim() || "";
+    const existing = addOnsCache.get(key);
+    if (existing) return existing;
+    const url = getGetApiContentAddOnsUrl(key ? { property: key } : undefined);
+    const promise = fetchJson<{ addOns?: AddOnCmsItem[] }>(url, {
+      headers: { accept: "application/json" },
+    })
+      .then((res) => (Array.isArray(res.addOns) ? res.addOns : []))
+      .catch(() => {
+        addOnsCache.delete(key);
+        return [];
+      });
+    addOnsCache.set(key, promise);
     return promise;
   },
 };

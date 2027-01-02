@@ -1,7 +1,7 @@
 {
   "schemaVersion": "1.0.0",
   "generator": "foundation-drift/1.0.0",
-  "generatedAt": "2026-12-31T23:15:52.130Z",
+  "generatedAt": "2027-01-02T05:08:34.446Z",
   "files": {
     "src/styles/colors.css": {
       "sha256": "8aed5f1fe1d9cbfb",
@@ -14409,5 +14409,5 @@
     "--button-text",
     "--button-border"
   ],
-  "updateReason": "Add Slice 04 Rate Selection components (COW-236)"
+  "updateReason": "Add Slice 05 Extras, Upgrade, and ReservationSummary components (COW-237)"
 }

@@ -8,11 +8,13 @@ import {
   type ReactNode,
 } from "react";
 import { bootstrapApi, isStudioRoute, roomsApi } from "@lib/api/transport";
-import { buildRooms } from "@lib/rooms/shaping";
+import { buildRooms, shapeProducts } from "@lib/rooms/shaping";
 import { STUDIO_HOTEL, studioPhotoRoomCatalog } from "@lib/rooms/studioFixtures";
+import { mandatoryReveillon, productLineTotal } from "@lib/extras/extrasFiltering";
 import { nights as countNights } from "@lib/formatting/format";
 import { getLang } from "@lib/utils/lang";
-import type { HotelConfig, ShapedRate, ShapedRoom } from "@/types/mews";
+import type { AddonSchedulePreference, ProductPresentation } from "@/types/add-on-cms";
+import type { HotelConfig, ShapedProduct, ShapedRate, ShapedRoom } from "@/types/mews";
 
 export type Step =
   | "dates"
@@ -164,6 +166,16 @@ export interface BookingContextValue extends BookingState {
   setAvailableRooms: (rooms: ShapedRoom[]) => void;
   selectedRoom: ShapedRoom | null;
   selectedRate: ShapedRate | null;
+  products: ShapedProduct[];
+  selectedProducts: ShapedProduct[];
+  productsTotal: number;
+  roomTotal: number;
+  grandTotal: number;
+  currency: string;
+  addonPreferences: Record<string, AddonSchedulePreference>;
+  selectedAddOnDisplayByProduct: Record<string, string>;
+  productPresentations: Record<string, ProductPresentation>;
+  airportTransfer: boolean;
   imageBaseUrl: string;
   nightsCount: number;
   guestsCount: number;
@@ -173,6 +185,11 @@ export interface BookingContextValue extends BookingState {
   setProperties: (properties: string[]) => void;
   selectRoom: (room: ShapedRoom, rateId?: string) => void;
   selectRoomRate: (room: ShapedRoom, rate: ShapedRate) => void;
+  toggleProduct: (id: string) => void;
+  setProductPresentation: (id: string, presentation: ProductPresentation | null) => void;
+  setAddonPreference: (displayId: string, preference: AddonSchedulePreference | null) => void;
+  setSelectedAddOnDisplay: (productId: string, displayId: string | null) => void;
+  setAirportTransfer: (value: boolean) => void;
   goTo: (step: Step) => void;
   resetAll: () => void;
 }
@@ -185,6 +202,10 @@ export function BookingProvider({ children }: { children: ReactNode }) {
   const [hotelLoading, setHotelLoading] = useState(true);
   const [hotelError, setHotelError] = useState(false);
   const [availableRooms, setAvailableRooms] = useState<ShapedRoom[]>([]);
+  const [addonPreferences, setAddonPreferences] = useState<Record<string, AddonSchedulePreference>>({});
+  const [selectedAddOnDisplayByProduct, setSelectedAddOnDisplayByProduct] = useState<Record<string, string>>({});
+  const [productPresentations, setProductPresentations] = useState<Record<string, ProductPresentation>>({});
+  const [airportTransfer, setAirportTransfer] = useState(false);
   const [hydrating, setHydrating] = useState<boolean>(() =>
     Boolean(
       DEEP_STEPS.includes(state.step) &&
@@ -264,8 +285,27 @@ export function BookingProvider({ children }: { children: ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hydrating, hotelLoading, hotel]);
 
+  const products = useMemo(() => shapeProducts(hotel), [hotel]);
+
+  const validProductsFor = useCallback(
+    (ids: string[], roomProperty: string | null | undefined) => {
+      if (!products.length) return ids;
+      const allowed = new Set(
+        products
+          .filter((product) => !product.property || product.property === roomProperty)
+          .map((product) => product.id),
+      );
+      return ids.filter((id) => allowed.has(id));
+    },
+    [products],
+  );
+
   const setSearch = useCallback((next: SearchCriteriaUpdate) => {
     setAvailableRooms([]);
+    setAddonPreferences({});
+    setSelectedAddOnDisplayByProduct({});
+    setProductPresentations({});
+    setAirportTransfer(false);
     setState((prev) => ({
       ...prev,
       ...next,
@@ -286,21 +326,80 @@ export function BookingProvider({ children }: { children: ReactNode }) {
     }));
   }, []);
 
-  const selectRoom = useCallback((room: ShapedRoom, rateId?: string) => {
+  const selectRoom = useCallback(
+    (room: ShapedRoom, rateId?: string) => {
+      setState((prev) => ({
+        ...prev,
+        roomTypeId: room.roomTypeId,
+        rateId: rateId ?? null,
+        productIds: validProductsFor(prev.productIds, room.property),
+        step: "rates",
+      }));
+    },
+    [validProductsFor],
+  );
+
+  const selectRoomRate = useCallback(
+    (room: ShapedRoom, rate: ShapedRate) => {
+      setState((prev) => ({
+        ...prev,
+        roomTypeId: room.roomTypeId,
+        rateId: rate.rateId,
+        productIds: validProductsFor(prev.productIds, room.property),
+      }));
+    },
+    [validProductsFor],
+  );
+
+  const toggleProduct = useCallback((id: string) => {
     setState((prev) => ({
       ...prev,
-      roomTypeId: room.roomTypeId,
-      rateId: rateId ?? null,
-      step: "rates",
+      productIds: prev.productIds.includes(id)
+        ? prev.productIds.filter((item) => item !== id)
+        : [...prev.productIds, id],
     }));
   }, []);
 
-  const selectRoomRate = useCallback((room: ShapedRoom, rate: ShapedRate) => {
-    setState((prev) => ({
-      ...prev,
-      roomTypeId: room.roomTypeId,
-      rateId: rate.rateId,
-    }));
+  const setProductPresentation = useCallback(
+    (id: string, presentation: ProductPresentation | null) => {
+      setProductPresentations((current) => {
+        if (!presentation) {
+          if (!(id in current)) return current;
+          const next = { ...current };
+          delete next[id];
+          return next;
+        }
+        return { ...current, [id]: presentation };
+      });
+    },
+    [],
+  );
+
+  const setAddonPreference = useCallback(
+    (displayId: string, preference: AddonSchedulePreference | null) => {
+      setAddonPreferences((current) => {
+        if (!preference) {
+          if (!(displayId in current)) return current;
+          const next = { ...current };
+          delete next[displayId];
+          return next;
+        }
+        return { ...current, [displayId]: preference };
+      });
+    },
+    [],
+  );
+
+  const setSelectedAddOnDisplay = useCallback((productId: string, displayId: string | null) => {
+    setSelectedAddOnDisplayByProduct((current) => {
+      if (!displayId) {
+        if (!(productId in current)) return current;
+        const next = { ...current };
+        delete next[productId];
+        return next;
+      }
+      return { ...current, [productId]: displayId };
+    });
   }, []);
 
   const goTo = useCallback((step: Step) => {
@@ -309,6 +408,10 @@ export function BookingProvider({ children }: { children: ReactNode }) {
 
   const resetAll = useCallback(() => {
     setAvailableRooms([]);
+    setAddonPreferences({});
+    setSelectedAddOnDisplayByProduct({});
+    setProductPresentations({});
+    setAirportTransfer(false);
     setState({ ...defaults });
     setResetVersion((version) => version + 1);
   }, []);
@@ -338,6 +441,41 @@ export function BookingProvider({ children }: { children: ReactNode }) {
 
   const guestsCount = state.adults + state.children + state.infants;
 
+  const currency = selectedRate?.currency ?? hotel?.DefaultCurrencyCode ?? "USD";
+
+  // Auto-include mandatory Reveillon gala add-ons when stay covers Dec 24 / Dec 31.
+  useEffect(() => {
+    if (!selectedRoom || !state.checkIn || !state.checkOut || !products.length) return;
+    const forcedIds = [
+      mandatoryReveillon(products, selectedRoom.property ?? null, "noel", state.checkIn, state.checkOut),
+      mandatoryReveillon(products, selectedRoom.property ?? null, "sylvestre", state.checkIn, state.checkOut),
+    ]
+      .filter((item): item is ShapedProduct => Boolean(item))
+      .map((item) => item.id);
+    if (!forcedIds.length) return;
+    setState((prev) => {
+      const missing = forcedIds.filter((id) => !prev.productIds.includes(id));
+      return missing.length ? { ...prev, productIds: [...prev.productIds, ...missing] } : prev;
+    });
+  }, [selectedRoom, state.checkIn, state.checkOut, products]);
+
+  const selectedProducts = useMemo(
+    () => products.filter((product) => state.productIds.includes(product.id)),
+    [products, state.productIds],
+  );
+
+  const productsTotal = useMemo(
+    () =>
+      selectedProducts.reduce(
+        (sum, product) => sum + productLineTotal(product, nightsCount, guestsCount),
+        0,
+      ),
+    [selectedProducts, nightsCount, guestsCount],
+  );
+
+  const roomTotal = selectedRate?.totalGross ?? selectedRoom?.fromGross ?? 0;
+  const grandTotal = roomTotal + productsTotal;
+
   const value = useMemo<BookingContextValue>(
     () => ({
       ...state,
@@ -349,6 +487,16 @@ export function BookingProvider({ children }: { children: ReactNode }) {
       setAvailableRooms,
       selectedRoom,
       selectedRate,
+      products,
+      selectedProducts,
+      productsTotal,
+      roomTotal,
+      grandTotal,
+      currency,
+      addonPreferences,
+      selectedAddOnDisplayByProduct,
+      productPresentations,
+      airportTransfer,
       imageBaseUrl,
       nightsCount,
       guestsCount,
@@ -358,6 +506,11 @@ export function BookingProvider({ children }: { children: ReactNode }) {
       setProperties,
       selectRoom,
       selectRoomRate,
+      toggleProduct,
+      setProductPresentation,
+      setAddonPreference,
+      setSelectedAddOnDisplay,
+      setAirportTransfer,
       goTo,
       resetAll,
     }),
@@ -370,6 +523,16 @@ export function BookingProvider({ children }: { children: ReactNode }) {
       availableRooms,
       selectedRoom,
       selectedRate,
+      products,
+      selectedProducts,
+      productsTotal,
+      roomTotal,
+      grandTotal,
+      currency,
+      addonPreferences,
+      selectedAddOnDisplayByProduct,
+      productPresentations,
+      airportTransfer,
       imageBaseUrl,
       nightsCount,
       guestsCount,
@@ -379,6 +542,10 @@ export function BookingProvider({ children }: { children: ReactNode }) {
       setProperties,
       selectRoom,
       selectRoomRate,
+      toggleProduct,
+      setProductPresentation,
+      setAddonPreference,
+      setSelectedAddOnDisplay,
       goTo,
       resetAll,
     ],

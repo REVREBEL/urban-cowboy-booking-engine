@@ -29,10 +29,16 @@ export const MIGRATED_RATES_ROUTES = [
   { method: "GET", path: "/api/content/rate-cards", openapiPath: "/api/content/rate-cards" },
 ] as const;
 
+/** Explicit list of routes implemented in Slice 05 (Extras & Upgrades). */
+export const MIGRATED_EXTRAS_ROUTES = [
+  { method: "GET", path: "/api/content/add-ons", openapiPath: "/api/content/add-ons" },
+] as const;
+
 /** Combined manifest of every route implemented in the migrated Worker. */
 export const MIGRATED_ROUTES = [
   ...MIGRATED_BOOTSTRAP_ROUTES,
   ...MIGRATED_ARRIVAL_ROUTES,
   ...MIGRATED_ROOMS_ROUTES,
   ...MIGRATED_RATES_ROUTES,
+  ...MIGRATED_EXTRAS_ROUTES,
 ] as const;
